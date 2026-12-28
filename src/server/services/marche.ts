@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { altereesALaCarte } from "@/src/core/economie/denreesAlterees";
 import { facteurDeLaScene, marcheOuvertA, politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
@@ -146,14 +147,16 @@ export async function carteAuMarche(
     siteId = chaine.map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
     politiques = (await laVilleDesParents())?.settlement.policies;
   }
+  // V4-215 : la foire et les réfugiés changent les prix de la scène ; une page du wiki garde les cours ordinaires.
+  const commerce = marches && (p.scene ? commerceDeLaScene(marches.commerce, p.scene, siteId ?? null) : marches.commerce);
   // V4-87 : ce que le MJ a posé sur la page de la ville passe avant ce que son État a édicté.
-  const marche = siteId && marches ? marches.commerce.marche(siteId, politiques) : marcheSousPolitiquesSeules(politiques);
+  const marche = siteId && commerce ? commerce.marche(siteId, politiques) : marcheSousPolitiquesSeules(politiques);
   const pays = suit ? await lePays() : null;
   if (!pays) return appliquerLeMarcheSeul();
   const { offers, reserves, horsSaison } = carteDuPays({ carte: p.carte, lieu: p.locationId, pays, lexique: LEXIQUE_DU_PAYS_FR });
   const { raretes, ...prix } = appliquerLeMarche(offers, marche, reserves);
   // V4-103 : la denrée altérée du pays, servie à la portion.
-  const alterees = !p.carte.shop && siteId && marches ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => marches.commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
+  const alterees = !p.carte.shop && siteId && commerce ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
   return { ...prix, offers: [...prix.offers, ...alterees], nature: { raretes, horsSaison } };
 
   function laVilleDesParents() {

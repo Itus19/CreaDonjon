@@ -188,7 +188,7 @@ if (sim.state.moeurs) {
 }
 
 // V4-32 (spec §30) — le physique des gens : ce que les lignées font à deux villes reliées, et à deux villes prises loin l'une de l'autre.
-const { ancestry } = presentDeLaSimulation(sim);
+const { ancestry } = presentDeLaSimulation(sim, world);
 if (ancestry) {
   const gens = new Map(
     ancestry.towns.map(([id, plat]) => {

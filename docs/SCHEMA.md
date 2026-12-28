@@ -1690,6 +1690,12 @@ scene_states
 - bloc `generated_world`, `roads[].relais` : les relais déjà nés en page, `{ rang, nom, entity }`.
 - `state.voyage` : `troncons[].trafic` (`cran`, `garde`), figé pour le trajet, et `relais`, celui où l'on fait étape.
 
+**Les gens qui passent (V4-215).** Ajouts facultatifs, sans table ni colonne :
+- bloc `generated_world`, instantané, clé `routes` : `foireDepuis` (l'année où la ville a pris sa foire, ou `null`) et `foireSerie`, un nombre par ville. Le calendrier des passages n'est jamais gardé.
+- bloc `generated_world`, `history.present.passages` : `[genre, ville, semaines ou null, d'où ou quelle foi]` ; bloc `settlement`, `history_present.passages` : les mêmes, pour la ville (`genre`, `weeks` de 0 à 51 à partir du cœur de l'hiver, `from`).
+- `state.life.annee` et `state.voyage.annee` : où tombe l'année au lieu (`longueur`, `decalage`), lu une fois du calendrier.
+- `state.voyage.troncons[].passages` : ceux qui passent sur ce tronçon, figés pour le trajet ; `state.sketches[].archetype` : le métier d'une personne croisée.
+
 **Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
 
 **RLS** alignée sur la campagne, sans règle parallèle : `app.is_world_member(app.campaign_world_id(...))` en lecture, `app.is_world_admin(...)` en écriture — le même idiome que `campaign_characters` et `campaign_members`.

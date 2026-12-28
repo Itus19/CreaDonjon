@@ -386,6 +386,8 @@ export const zZoneScene = z.object({
    * cela s'ajoute au terrain difficile (un mètre de terrain difficile y coûte quatre), au contraire de deux terrains.
    */
   half_speed: z.boolean().optional(),
+  /** V4-195 (Tempête de neige) : les flammes exposées dans la zone s'éteignent (l'effet En feu de qui s'y trouve). */
+  douses_flames: z.boolean().optional(),
   silence: z.boolean().optional(),
   /**
    * V4-181 : la zone éclaire : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà,
