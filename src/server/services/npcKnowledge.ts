@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, type Ability, type Skill } from "@/src/core/rules/abilities";
 import { facetsRevealedByCheck } from "@/src/core/rules/facetReveal";
-import { describeKnowledge, factsToShare, rumourClaim, visibleFacetsAtSight, type KnowledgeFact } from "@/src/core/rules/npcKnowledge";
+import { factsToShare, rumourClaim, visibleFacetsAtSight, type KnowledgeFact } from "@/src/core/rules/npcKnowledge";
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -148,62 +148,46 @@ export async function learnFromNpcCheckOnPc(
   return faits.map((f) => f.claim!);
 }
 
-/** Un PNJ raconte à un autre ce qu'il sait du personnage (`npc_share`). Rend le nombre de faits transmis. */
+/**
+ * V4-22 — Un PNJ dit à un autre UNE chose qu'il sait du personnage, choisie par
+ * le moteur (`tirerLaParole`). Vérifié contre ce qu'il sait vraiment : sans ce
+ * fait, ou si l'autre le savait déjà, rien ne s'écrit.
+ */
 export async function shareNpcKnowledge(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; pcEntityId: string; fromId: string; toId: string; callerId: string; sourceEventId: string | null }
-): Promise<number> {
-  if (params.fromId === params.toId || params.fromId === params.pcEntityId || params.toId === params.pcEntityId) return 0;
-  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return 0;
+  params: { worldId: string; campaignId: string; pcEntityId: string; fromId: string; toId: string; fait: Pick<KnowledgeFact, "facet" | "claim">; callerId: string; sourceEventId: string | null }
+): Promise<boolean> {
+  if (params.fromId === params.toId || params.fromId === params.pcEntityId || params.toId === params.pcEntityId) return false;
+  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return false;
   const tous = await listNpcKnowledge(supabase, { campaignId: params.campaignId, subjectId: params.pcEntityId, knowerIds: [params.fromId, params.toId] });
   const faits = factsToShare(
-    tous.filter((k) => k.knowerId === params.fromId),
+    tous.filter((k) => k.knowerId === params.fromId && k.facet === params.fait.facet && k.claim === params.fait.claim),
     tous.filter((k) => k.knowerId === params.toId),
     params.toId
   );
   await insertNpcKnowledge(supabase, { campaignId: params.campaignId, subjectId: params.pcEntityId, facts: faits, sourceEventId: params.sourceEventId });
-  return faits.length;
+  return faits.length > 0;
 }
 
 /**
- * Le récit fait courir une rumeur sur le personnage (`npc_rumour`) : le PNJ
- * la croit, et le moteur la retient comme fausse. Une rumeur vraie n'existe
- * que par un partage (`npc_share`) de ce qu'un PNJ a vraiment appris.
+ * V4-22 — Un PNJ hostile invente une rumeur sur le personnage (table
+ * `RUMEURS_FAUSSES`) et la dit à un autre, qui la croit : le moteur la retient
+ * comme fausse, tenue de lui.
  */
 export async function spreadRumour(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; pcEntityId: string; npcId: string; claim: string; callerId: string; sourceEventId: string | null }
+  params: { worldId: string; campaignId: string; pcEntityId: string; fromId: string; toId: string; claim: string; callerId: string; sourceEventId: string | null }
 ): Promise<boolean> {
   const claim = rumourClaim(params.claim);
-  if (!claim || params.npcId === params.pcEntityId) return false;
+  if (!claim || params.toId === params.pcEntityId || params.fromId === params.toId) return false;
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return false;
-  const connus = await listNpcKnowledge(supabase, { campaignId: params.campaignId, subjectId: params.pcEntityId, knowerIds: [params.npcId] });
+  const connus = await listNpcKnowledge(supabase, { campaignId: params.campaignId, subjectId: params.pcEntityId, knowerIds: [params.toId] });
   if (connus.some((k) => k.facet === null && k.claim === claim)) return false;
   await insertNpcKnowledge(supabase, {
     campaignId: params.campaignId,
     subjectId: params.pcEntityId,
-    facts: [{ knowerId: params.npcId, facet: null, claim, isTrue: false, source: "rumour", toldById: null }],
+    facts: [{ knowerId: params.toId, facet: null, claim, isTrue: false, source: "rumour", toldById: params.fromId }],
     sourceEventId: params.sourceEventId,
   });
   return true;
-}
-
-/**
- * Pour la narration, dans la partie réservée au MJ (ADR 0117) : une ligne par
- * PNJ présent qui sait quelque chose du personnage. Une lecture par tour
- * narré ; vide pour qui n'est pas MJ (RLS).
- */
-export async function knowledgeSecrets(
-  supabase: TypedClient,
-  params: { campaignId: string; pcEntityId: string; pcName: string; npcs: readonly { id: string; name: string }[] }
-): Promise<{ name: string; text: string }[]> {
-  const faits = await listNpcKnowledge(supabase, { campaignId: params.campaignId, subjectId: params.pcEntityId, knowerIds: params.npcs.map((n) => n.id) });
-  const nomDe = (id: string) => params.npcs.find((n) => n.id === id)?.name ?? "quelqu'un";
-  return params.npcs.flatMap((npc) => {
-    const ligne = describeKnowledge(
-      faits.filter((f) => f.knowerId === npc.id),
-      nomDe
-    );
-    return ligne ? [{ name: npc.name, text: `ce qu'il ou elle sait de ${params.pcName} — ${ligne}` }] : [];
-  });
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { humeurDeLaVille, jugerSurnomPropose, laVilleDit, nettoyerSurnom } from "./rue";
+import { SURNOMS_FR } from "@/src/i18n/surnomsFr";
+import { DEED_KINDS } from "./natures";
+import { humeurDeLaVille, laVilleDit, surnomDeLaVille } from "./rue";
 import type { RumeurDuPorteur } from "./rumeur";
 
 const rumeur = (r: Partial<RumeurDuPorteur> = {}): RumeurDuPorteur => ({
@@ -39,24 +41,30 @@ describe("laVilleDit — V3.2-170", () => {
   });
 });
 
-describe("jugerSurnomPropose — V3.2-170 (règle 9)", () => {
-  it("un surnom justifié par un meurtre que toute la ville raconte : retenu, avec son haut fait", () => {
-    expect(jugerSurnomPropose({ title: "« le Boucher du Gué »", deedKind: "meurtre" }, [rumeur()], false)).toEqual({ ok: true, title: "le Boucher du Gué", deedId: "d1" });
+describe("surnomDeLaVille — V4-23", () => {
+  it("un meurtre que toute la ville raconte : un surnom de sa table, toujours le même", () => {
+    const s = surnomDeLaVille([rumeur()], 7, "ville")!;
+    expect(SURNOMS_FR.meurtre).toContain(s.title);
+    expect(s.deedId).toBe("d1");
+    expect(surnomDeLaVille([rumeur()], 7, "ville")).toEqual(s);
   });
 
-  it("un surnom sans haut fait connu qui le justifie est refusé", () => {
-    expect(jugerSurnomPropose({ title: "le Sauveur", deedKind: "sauvetage" }, [rumeur()], false)).toEqual({ ok: false, raison: "sans_haut_fait" });
-    expect(jugerSurnomPropose({ title: "l'Étranger", deedKind: "meurtre" }, [rumeur({ relieAuPersonnage: false }), rumeur({ deedId: "d2", deedKind: "sauvetage" })], false)).toEqual({ ok: false, raison: "sans_haut_fait" });
+  it("l'acte dont on parle le plus l'emporte", () => {
+    expect(surnomDeLaVille([rumeur({ portee: 0.5 }), rumeur({ deedId: "d2", deedKind: "sauvetage", portee: 0.9 })], 7, "ville")!.deedId).toBe("d2");
   });
 
-  it("une ville qui en parle trop peu, ou qui l'a déjà surnommé : refusé", () => {
-    expect(jugerSurnomPropose({ title: "le Boucher", deedKind: "meurtre" }, [rumeur({ portee: 0.15 })], false)).toEqual({ ok: false, raison: "renommee_trop_faible" });
-    expect(jugerSurnomPropose({ title: "le Boucher", deedKind: "meurtre" }, [rumeur()], true)).toEqual({ ok: false, raison: "deja" });
+  it("une ville qui en parle trop peu, ou d'une personne qu'elle ne relie pas au personnage : aucun", () => {
+    expect(surnomDeLaVille([rumeur({ portee: 0.15 })], 7, "ville")).toBeNull();
+    expect(surnomDeLaVille([rumeur({ relieAuPersonnage: false })], 7, "ville")).toBeNull();
   });
 
-  it("une forme fausse est refusée", () => {
-    expect(nettoyerSurnom("X")).toBeNull();
-    expect(nettoyerSurnom("le Boucher n°3")).toBeNull();
-    expect(nettoyerSurnom("  le   Boucher ")).toBe("le Boucher");
+  it("chaque nature a ses surnoms, courts et sans genre", () => {
+    for (const kind of DEED_KINDS) {
+      expect(SURNOMS_FR[kind].length).toBeGreaterThanOrEqual(3);
+      for (const s of SURNOMS_FR[kind]) {
+        expect(s.length).toBeLessThanOrEqual(60);
+        expect(s).not.toMatch(/^(?:le|la) /i);
+      }
+    }
   });
 });

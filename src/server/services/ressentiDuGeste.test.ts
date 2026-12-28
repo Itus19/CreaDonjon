@@ -54,9 +54,9 @@ beforeEach(() => {
 });
 
 describe("appliquerRessentis — V3.2-157", () => {
-  it("un geste vu écrit un souvenir lié au tour, d'origine ai, avec la cause pour résumé ; la proposition est consignée", async () => {
+  it("un geste vu écrit un souvenir lié au tour, d'origine player, avec la cause pour résumé ; la proposition est consignée", async () => {
     expect(await appliquerRessentis(supabase, { ...base, propositions: [geste] })).toEqual({ appliques: 1, refuses: 0 });
-    expect(souvenirs).toEqual([{ sourceEntityId: BRAM, targetEntityId: PJ, summary: "Tu lui as rendu sa bourse.", deltas: { trust_distrust: 8 }, occurredAtIngame: null, origin: "ai", sessionEventId: "tour-1" }]);
+    expect(souvenirs).toEqual([{ sourceEntityId: BRAM, targetEntityId: PJ, summary: "Tu lui as rendu sa bourse.", deltas: { trust_distrust: 8 }, occurredAtIngame: null, origin: "player", sessionEventId: "tour-1" }]);
     expect(propositions).toMatchObject([{ kind: "set_attitude", status: "applied", sessionEventId: "tour-1", targetEntityId: BRAM, payload: { avant: 0, apres: 8, signale: false } }]);
     expect(notes).toEqual([]);
   });

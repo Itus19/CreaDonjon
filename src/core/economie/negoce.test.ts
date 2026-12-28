@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Biome } from "../worldgen/biomes";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import { LOTS_FR } from "@/src/i18n/denreesFr";
+import { DENREES_ALTEREES } from "./denreesAlterees";
 import { DENREES_NOMMEES } from "./familles";
 import { commerceDuMonde } from "./prix";
 import {
@@ -40,7 +41,7 @@ const SEL = denreeEnGros("sel")!;
 describe("les denrées en gros", () => {
   it("ont des clés uniques, un nom français, un poids et une denrée nommée qui existe", () => {
     expect(new Set(DENREES_EN_GROS.map((d) => d.cle)).size).toBe(DENREES_EN_GROS.length);
-    expect(Object.keys(LOTS_FR).sort()).toEqual(DENREES_EN_GROS.map((d) => d.cle).sort());
+    expect(Object.keys(LOTS_FR).sort()).toEqual([...DENREES_EN_GROS, ...DENREES_ALTEREES].map((d) => d.cle).sort());
     for (const d of DENREES_EN_GROS) {
       expect(d.poidsLb).toBeGreaterThan(0);
       if (d.nommee) expect(DENREES_NOMMEES.find((n) => n.cle === d.nommee)?.famille).toBe(d.famille);

@@ -22,7 +22,10 @@ import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
 import { ecartsDesMoeurs, moresAuRang } from "../src/core/worldgen/history/sim/moeurs";
 import { presentDeLaSimulation } from "../src/core/worldgen/history/sim/resume";
 import { ecartDesRepartitions, repartitionMelee, repartitionsDeLaVille } from "../src/core/worldgen/traits";
+import { divergenceDesReponses, tracesDeLaVille } from "../src/core/worldgen/history/sim/reponses";
 import { phraseDesMoeurs } from "../src/core/worldgen/moeurs";
+import { origineDeLaTrace, TRACES } from "../src/core/worldgen/reponses";
+import { RUINES_DE_TERRE, type NatureDeRuine } from "../src/core/worldgen/milieu";
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
 
@@ -171,7 +174,7 @@ if (sim.state.moeurs) {
   }
 }
 
-// V4-32 (spec §15) — le physique des gens : ce que les lignées font à deux villes reliées, et à deux villes prises loin l'une de l'autre.
+// V4-32 (spec §30) — le physique des gens : ce que les lignées font à deux villes reliées, et à deux villes prises loin l'une de l'autre.
 const { ancestry } = presentDeLaSimulation(sim);
 if (ancestry) {
   const gens = new Map(
@@ -191,6 +194,24 @@ if (ancestry) {
   const reliees = moyenne(ids.flatMap((_, i) => sim.monde.voisins[i].map((j) => [i, j] as [number, number])));
   const loin = moyenne(ids.map((_, i) => [i, (i * 7 + 331) % ids.length]));
   console.log(`\nTraits physiques : écart ${reliees.toFixed(3)} entre villes reliées, ${loin.toFixed(3)} entre deux villes au hasard (0 : les mêmes gens, 1 : aucun trait commun) ; ${JSON.stringify(ancestry).length} octets dans le résumé.`);
+}
+
+// V4-36 (spec §15.6) — ce que les sociétés ont gardé de leurs crises.
+if (sim.state.terres) {
+  const parNature = new Map<string, number>();
+  for (const e of sim.journal) if (e.kind === "land_ruined") parNature.set(e.nature, (parNature.get(e.nature) ?? 0) + 1);
+  const natures = [...parNature].map(([n, k]) => `${RUINES_DE_TERRE[n as NatureDeRuine].etat.toLowerCase()} ${k}`).join(", ");
+  const aBout = sim.state.terres.cedee.filter((c, i) => c !== null && sim.state.sites[i].founded).length;
+  console.log(`\nTerres qui ont cédé : ${natures || "aucune"} ; ${aBout} villes à la terre à bout au présent ; famines nées surtout de la terre : ${sim.journal.filter((e) => e.kind === "famine" && e.cause?.kind === "terre").length}.`);
+}
+
+if (sim.state.reponses) {
+  const { parVille, entreCapitales } = divergenceDesReponses(sim);
+  console.log(`\nRéponses aux crises : ${sim.journal.filter((e) => e.kind === "response").length} ; ${parVille.toFixed(1)} traces par ville au présent ; deux capitales ne partagent pas ${Math.round(100 * entreCapitales)} % des leurs.`);
+  for (const s of sim.state.states.filter((x) => x.founded && x.mort === null)) {
+    const c = sim.monde.siteIds.indexOf(s.capitales.at(-1)?.[1] ?? s.capitalSiteId);
+    if (c >= 0) console.log(`  ${s.name.padEnd(24)} ${tracesDeLaVille(sim.state, c).map((x) => `${TRACES[x.key].nom} (${origineDeLaTrace(x)})`).join(" ; ") || "rien"}`);
+  }
 }
 
 // Les cibles de réglage (spec §12.8).

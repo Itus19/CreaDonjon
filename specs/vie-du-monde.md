@@ -117,7 +117,7 @@ Un archétype est une donnée, pas du code. Il porte une routine en créneaux :
 
 ### 4.2 Une liste de départ
 
-Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
+Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), revendeur (de drogues, V4-217), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
 
 ### 4.3 La psyché teinte la routine
 
@@ -220,7 +220,22 @@ Il passe par les règles (décision 12) : un vol à la tire oppose l'Escamotage 
 
 **Le rattrapage** se borne : au-delà d'un an d'absence, on tire par mois. On garde, pour chaque ville, la date de la dernière semaine tirée.
 
-**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance. C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance (§8.1). C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+
+### 8.1 Les nouvelles voyagent à la vitesse des routes (V4-46)
+
+Code : `src/core/worldgen/nouvelles.ts` (les règles), `src/server/services/nouvelles.ts` (le jeu).
+
+**Le délai.** Une journée pour partir, puis le temps d'un cheval au pas normal ou d'un voilier, par le réseau des voyages (ADR 0139, mêmes vitesses). L'hiver ralentit les routes (× 1,25), les sentiers (× 1,5) et la mer (× 2). Un tronçon qui touche une ville en épidémie prend deux fois plus de temps, une ville d'un État en guerre une fois et demie. Une ville que rien ne relie n'apprend rien. Hors d'une carte, le délai suit l'arbre des lieux, comme avant.
+
+- La scène garde les délais vers la ville où l'on est (`delaisDeNouvelles`), relus en changeant de ville et une fois par mois : aucun tour n'en paie la lecture.
+- La réputation du personnage suit les mêmes routes (`reputation.md` §3).
+
+**La déformation.** Plus une nouvelle vient de loin, plus elle risque d'arriver exagérée, minimisée, ou attribuée à la mauvaise ville (de 14 % à une étape à 60 % au plus). Une à trois semaines plus tard, une suivante la contredit.
+
+**Ce que l'on ignore ici.** La scène garde les douze dernières nouvelles que le personnage a vues ou entendues (`nouvellesSues`). Tant que la route n'a pas apporté l'une d'elles, le récit sait, parmi les secrets, que personne ici ne peut en parler.
+
+**L'annoncer.** Le personnage qui arrive avant la nouvelle peut la dire (« j'annonce que la fièvre court à Clairval »). Le moteur la reconnaît parmi ce qu'il sait vraiment ; il faut quelqu'un pour l'entendre. La ville la sait alors, les présents s'en souviennent, et le service rendu devient un haut fait : notable pour une alerte (épidémie, disette, émeute, réfugiés), mineur sinon. Quand la route l'apporte ensuite, elle confirme ce que le personnage avait dit. « Annuler ce tour » défait le tout.
 
 ## 9. Ce que voient le joueur et l'IA
 
@@ -415,6 +430,22 @@ Son aisance se lit de sa bourse et de son train de vie (V4-97). Les PNJ la jugen
 
 La condition d'une personne suit les découvertes (règles 5 et 6) : l'aisance se voit, la dette et la dépendance sont des secrets qu'on découvre (indices, V3.2-81, rumeurs, aveux). L'IA ne reçoit que ce que le personnage sait, plus la part réservée au MJ dans le cadre de l'ADR 0117.
 
+### 16.6 La dépendance, telle que codée (V4-218, 28 décembre 2026)
+
+Une seule règle pour le personnage et pour les PNJ : `src/core/rules/dependance.ts`, une famille de plus des afflictions (`dependance`), dans un effet qui dure. Aucune migration.
+
+**Les chiffres sont des données.** Le ruleset en porte deux sortes de fiches : `dependence` (une règle, bloc `dependence` : la table des degrés) et `substance-<clé>` (un objet, bloc `substance` : degré, DD propre, caractéristique du manque, effet dans le vocabulaire commun, poison du SRD, lot d'où tirer des doses ; son prix est dans `item_properties.cost`). Sans fiche, une substance ne se prend pas ; sans table, elle n'installe rien. La règle est **recopiée dans l'état** à chaque prise : le temps qui passe ne relit jamais le ruleset. Une fiche corrigée joue à la prise suivante.
+
+**La prise** (solo) : « je fume de l'opium », « je mâche la feuille de coca ». La dose sort du sac : une dose achetée, sinon une plante cueillie et reconnue qui se prend telle quelle, sinon un lot en gros qu'on entame (les autres doses restent). En combat, elle prend l'action. Une dose reprise renouvelle l'effet, elle ne s'y ajoute pas. À la table, le MJ fait prendre une dose depuis « Exposer à… », onglet « Substance ».
+
+**Tant que rien n'est installé**, les prises récentes dorment dans l'effet : la fiche de la personne qui joue ne les montre pas, elles s'oublient après la fenêtre. Ensuite la fiche dit « Dépendance : … » ou « En manque : … ».
+
+**Le manque** se joue à l'aube, dans le même passage que les poisons : un voyage ou une longue attente rejoue chaque aube. Son Épuisement **ne s'empile pas** d'une aube à l'autre et part avec la réussite, la prise, le soin ou la guérison. Un Repos long retire un niveau d'un manque moyen, aucun d'un manque sévère. Un jour de repos écrit par la personne (« je me soigne ») donne un test de Médecine : réussi, l'Avantage au prochain jet. Restauration partielle lancée en solo compte pour une réussite, Restauration suprême et Guérison guérissent (`remedesDesSorts.ts`, qui soigne aussi poisons et peur).
+
+**Un PNJ qui consomme** (V4-217) ne garde rien : `dependancePnj.ts` rejoue ses 120 derniers jours au moins avec ces mêmes fonctions et des dés tirés de sa graine et du jour. Le personnage voit des signes (sueur, tremblements, air absent), jamais la substance ni le mot (règle 5). Ce qu'il en tire (pression +25, vendre un secret pour une dose, garder une dose donnée) est à V4-221, avec les exceptions datées du §16.2.
+
+**Acheter une dose** : une fumerie, ou quelqu'un qui revend, propose l'opium et quatre autres drogues qui changent chaque semaine, au prix de leur fiche et au cours local des drogues (loi, taxe, marché noir). Les substances magiques ne s'y vendent pas.
+
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 
 Le tamis de l'histoire (V3.2-193) choisit ce qui entre dans la frise. Celui-ci choisit, parmi les faits simulés près du personnage, ceux qui viennent au-devant de lui. Il ne crée rien : c'est le « tri d'histoires » des simulations à la Dwarf Fortress. Ticket : V4-222.
@@ -461,4 +492,53 @@ Le personnage peut ignorer un fil (`docs/CAP.md`). Le fil continue sans lui, par
 
 ### 17.6 Ce qui se garde
 
-Seulement la mémoire courte du tamis : les vingt derniers fils montrés (identifiant, forme, jour), dans l'état de la scène. Les fils eux-mêmes se recalculent.
+La mémoire courte du tamis, les vingt derniers fils montrés (identifiant, forme, jour), et les faits que le dernier passage de la semaine a laissés (vingt-quatre au plus, vingt-huit jours au plus), dans l'état de la scène : les relire à chaque tour coûterait des chargements. Les fils eux-mêmes se recalculent.
+
+### 17.7 Ce que V4-222 a fixé (28 décembre 2026)
+
+- **La note** s'ajoute deux garde-fous : jamais deux jours de suite sous la même forme, quelle que soit la note ; deux points de moins par passage resté sans suite, qu'un fait nouveau efface.
+- **Le lien** vaut 1 pour une personne connue, une suite de ses actes ou une affaire dont il a accepté la quête ; 0,5 pour une ville déjà visitée.
+- **Les liens entre villes** : deux villes d'une même région sont à deux sauts dans l'arbre des lieux, ce qui compte pour un lien.
+- **Un secret n'a pas de phrase** : il n'arrive que par une demande d'aide, d'une personne présente qui ne se méfie pas du personnage. À la destinée anonyme, personne ne demande rien.
+- **Les nouvelles qui voyagent** (§8.1) attendent dans la même réserve : le personnage ne peut en porter une ailleurs qu'une fois qu'elle lui a été dite. Quand la correction arrive avant que la version déformée ait été dite, c'est la nouvelle juste qui la remplace.
+- **Le code** : `src/core/rules/tamisDuPresent.ts` (les poids : `POIDS_DU_TAMIS`), appelé par `src/server/services/quetesDuTour.ts`. Une couche nouvelle donne ses faits au format `FaitProche` dans `faireVivreLesIntrigues`.
+
+---
+
+## 18. La loi et le crime (Opus, 28 décembre, V4-47)
+
+### 18.1 La loi d'une ville
+
+Sept délits : meurtre, coups et blessures, vol, escroquerie, sacrilège, magie en pleine rue, évasion. Cinq peines, de la plus légère à la plus lourde : toléré, amende, geôle, bannissement, mort. La loi se calcule (`src/core/worldgen/loi.ts`), elle n'est jamais stockée.
+
+| Ce qui pèse | Effet |
+|---|---|
+| Les mœurs (V4-35) | L'autorité durcit presque tout ; la piété punit le sacrilège et craint la magie ; la nouveauté tolère la magie ; une ville belliqueuse passe sur une rixe ; l'entraide ne pardonne ni le vol ni l'escroquerie |
+| Les traces des crises (V4-36) | Un pouvoir sans partage durcit tout, une charte et un conseil adoucissent ; un tribunal de la foi vise le sacrilège et la magie |
+| L'emprise, à l'équilibre | Un peu plus de rigueur partout : les peines ne changent pas d'une semaine à l'autre |
+| Le régime du jour | Le zèle de la garde et sa corruption, qui bougent, eux, avec les événements |
+| La taille et l'accueil | Sous 400 habitants, pas de geôle : on chasse ; une ville fermée aux étrangers chasse aussi |
+| La graine de la ville | Un petit écart par délit : deux voisines n'ont pas tout à fait les mêmes usages |
+
+Aucune ville ne tolère un meurtre, ni ne laisse un vol ou une escroquerie impunis. Le rang protège : qui vit richement dans une ville corrompue, la noblesse dans une ville autoritaire (le train de vie du personnage, V4-97), personne là où il y a une charte ou un conseil ; jamais pour un meurtre.
+
+Sur Anteau, le vol vaut une amende dans deux villes sur cinq, la geôle ou le bannissement dans les autres ; le meurtre vaut la mort dans deux villes sur trois.
+
+### 18.2 En partie
+
+Un haut fait vu (V3.2-166) qui est un délit d'ici amène la garde, ou non : la chance suit le zèle, le nombre de témoins (quatre comptent) et la gravité. Le serveur lance le dé, le moteur décide (règle 8). Se défendre contre un agresseur n'est pas un délit.
+
+La garde se présente au tour où le combat est fini, dit ce qu'elle exige et attend. Le personnage répond en mots :
+
+| Réponse | Suite |
+|---|---|
+| Payer | L'amende quitte la bourse, l'affaire est close ; bourse trop maigre : le cachot |
+| Soudoyer | La moitié de l'amende, si la garde est corrompue ; sinon le cas s'aggrave d'un cran |
+| Se rendre | Le cachot pour une durée fixée, le bannissement, ou la cellule avant l'exécution |
+| Partir, refuser, fuir, attaquer | La ville le recherche ; un bannissement, lui, est obéi |
+
+Rien d'autre n'est tranché : parlementer se raconte, la garde attend. La captivité se raconte avec des jets ordinaires (décision de l'auteur, 28 novembre) ; le moteur ne garde que la fin de la peine. Une personne recherchée, ou bannie et restée ou revenue, peut être reconnue une fois par jour passé en ville. Les démêlés sont gardés par ville dans la scène (`justice`, facultatif) : « Annuler ce tour » les défait.
+
+### 18.3 Qui sait quoi
+
+Le récit reçoit la loi d'ici et l'affaire en cours dans la partie réservée au MJ. Le MJ lit les peines et la garde dans le bloc « Ville ». La personne qui joue ne voit, sur la page de la ville, que les lois apprises : en la demandant (« quelles sont les lois ici ? »), ou quand la garde l'applique. Chacune est une facette de la ville, `law:<délit>` (`entity_facet_discoveries`, sans migration) ; les peines sont calculées côté serveur, et seuls les délits appris partent vers l'écran (règle 5).

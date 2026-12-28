@@ -8,6 +8,7 @@ import {
   demandeVigilant,
   echangeVigilant,
   fenetreVigilantOuverte,
+  offreAMontrer,
   partenairesVigilant,
   phraseVigilant,
   sansVigilant,
@@ -77,7 +78,7 @@ export function vueVigilant(lignes: readonly CombatParticipantRow[], mien: strin
   const once = turnUsageOf(moi.turn_usage).once;
   const vue: VueVigilant = {};
   const vues = lignes.map(ligneVigilant);
-  if (once[CLE_OFFRE_VIGILANT]) {
+  if (once[CLE_OFFRE_VIGILANT] && offreAMontrer(vues, moi.id)) {
     const vers = lignes.find((l) => turnUsageOf(l.turn_usage).once[CLE_DEMANDE_VIGILANT] === moi.id);
     vue.offre = { ligneId: moi.id, monInitiative: moi.initiative, partenaires: partenairesVigilant(vues, moi.id).map((x) => {
         const e = lignes.find((l) => l.id === x.id)?.entity_id;

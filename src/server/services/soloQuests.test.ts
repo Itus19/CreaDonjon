@@ -80,7 +80,7 @@ vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEn
 vi.mock("@/src/server/services/npcSheet", () => ({ DEFAULT_NPC_WEALTH: "correcte" }));
 vi.mock("@/src/server/services/psyche", () => ({ getCurrentAttitude: async () => ({ axes: amitie === undefined ? {} : { friendship_hostility: amitie }, campaignId: "c" }) }));
 
-const { abandonnerQueteParLaPhrase, cocherEtapeDeQuete, constaterLesEchecs, ddPourNegocier, negocierRecompense, offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
+const { abandonnerQueteParLaPhrase, cocherDansLaQuete, constaterLesEchecs, ddPourNegocier, negocierRecompense, offrirQuete, repondreAOffreDeQuete, restaurerQuetes } = await import("./soloQuests");
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", sessionId: "s", sessionEventId: "narr", callerId: "u", playerEntityId: "pj" };
 const sceneAvec = (ids: string[]) => ({ locationId: "l", present: ids.map((entityId) => ({ entityId, zone: "near" })), sketches: [], room: null });
@@ -111,7 +111,7 @@ describe("offrirQuete", () => {
   });
 
   it("crée la page d'une quête inventée, sa proposition, la carte de l'offre et la découverte", async () => {
-    expect(await offrirQuete(supabase, { ...base, offre: { kind: "nouvelle", quete: nouvelle } })).toEqual({ ok: true, blockId: BLOC, title: "L'anneau perdu" });
+    expect(await offrirQuete(supabase, { ...base, offre: { kind: "nouvelle", quete: nouvelle } })).toEqual({ ok: true, blockId: BLOC, title: "L'anneau perdu", etapes: nouvelle.objectives.map((o) => o.text) });
     expect(ecritures[0]!.data).toMatchObject({ state: "not_started", giver: { kind: "entity", id: MIRA }, rewards: [{ grant: { kind: "xp", amount: 60 } }] });
     expect(propositions).toEqual([{ kind: "create_entity", targetEntityId: "quete-1" }]);
     expect(evenements[0]).toMatchObject({ quest_offer: { block_id: BLOC, entity_id: "quete-1", title: "L'anneau perdu", giver_name: "Mira", objectives: ["Retrouver l'anneau"], reward_text: "60 XP" } });
@@ -163,42 +163,35 @@ describe("restaurerQuetes", () => {
   });
 });
 
-describe("cocherEtapeDeQuete", () => {
+describe("cocherDansLaQuete", () => {
   const rapporter = {
     ...questData,
-    state: "in_progress",
-    objectives: [{ id: "o1", text: "Rapporter l'anneau à Mira", done: false, check: { kind: "have_item", name: "anneau" } }],
-    rewards: [{ id: "r1", text: "60 XP", grant: { kind: "xp", amount: 60 } }, { id: "r2", text: "10 po", grant: { kind: "coins", coin: "gp", amount: 10 } }],
+    __v: 1 as const,
+    state: "in_progress" as const,
+    giver: { kind: "entity" as const, id: MIRA },
+    objectives: [{ id: "o1", text: "Rapporter l'anneau à Mira", done: false }],
+    rewards: [{ id: "r1", text: "60 XP", grant: { kind: "xp" as const, amount: 60 } }, { id: "r2", text: "10 po", grant: { kind: "coins" as const, coin: "gp", amount: 10 } }],
   };
-  const cocher = () => cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+  const cocher = (data: Parameters<typeof cocherDansLaQuete>[1]["quete"]["data"], objectiveIds = ["o1"]) =>
+    cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data }, objectiveIds });
 
-  it("« rapporter l'anneau » ne se coche pas sans l'anneau dans le sac, et rien n'est écrit", async () => {
-    bloc = { ...bloc!, data: rapporter };
-    sac = { __v: 1, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [{ id: "a", qty: 1, label: "Corde" }] };
-    expect(await cocher()).toEqual({ ok: false, raison: "objet_absent" });
-    expect([ecritures, evenements, patchs, echanges]).toEqual([[], [], [], []]);
-  });
-
-  it("avec l'anneau, la quête réussit et la récompense est remise, relevée pour l'annulation", async () => {
-    bloc = { ...bloc!, data: rapporter };
-    sac = { __v: 1, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [{ id: "a", qty: 1, label: "Anneau de Mira" }] };
+  it("la dernière étape fait réussir la quête et remet la récompense, relevée avec le sac pour l'annulation", async () => {
+    sac = { __v: 1, items: [] };
     etats = { pj: { xp: 40, death_saves: { success: 0, fail: 0 } } };
-    expect(await cocher()).toEqual({ ok: true, fait: "La quête « L'anneau perdu » est réussie. Récompense : 60 XP, 10 po.", reussie: true });
+    expect(await cocher(rapporter)).toEqual({ ok: true, fait: "La quête « L'anneau perdu » est réussie. Récompense : 60 XP, 10 po.", reussie: true });
     expect(ecritures[0]!.data).toMatchObject({ state: "succeeded", objectives: [{ done: true }] });
-    expect(evenements[0]).toMatchObject({ quest_change: { from: "in_progress", to: "succeeded", objective_id: "o1" }, quest_before: { block_id: BLOC, data: rapporter } });
+    expect(evenements[0]).toMatchObject({ quest_change: { from: "in_progress", to: "succeeded", objective_ids: ["o1"] }, quest_before: { block_id: BLOC, data: rapporter }, others_inventory_before: [{ entity_id: "pj", inventory: sac }] });
     expect(patchs).toEqual([{ entityId: "pj", patch: { xp: 100 } }]);
     expect(echanges).toEqual([{ give: [], receive: [{ kind: "coins", coin: "gp", amount: 10 }] }]);
   });
 
   it("une quête déjà réussie ne se recoche pas : la récompense n'est remise qu'une fois", async () => {
-    bloc = { ...bloc!, data: { ...rapporter, state: "succeeded", objectives: [{ ...rapporter.objectives[0], done: true }] } };
-    expect(await cocher()).toEqual({ ok: false, raison: "pas_en_cours" });
+    expect(await cocher({ ...rapporter, state: "succeeded" })).toEqual({ ok: false, raison: "pas_en_cours" });
     expect([ecritures, patchs, echanges]).toEqual([[], [], []]);
   });
 
-  it("une étape sans vérification se coche sur la parole du récit, sans récompense avant la dernière", async () => {
-    bloc = { ...bloc!, data: { ...rapporter, objectives: [{ id: "o1", text: "Parler au forgeron", done: false }, { id: "o2", text: "Revenir", done: false }] } };
-    expect(await cocher()).toMatchObject({ ok: true, reussie: false });
+  it("pas de récompense avant la dernière étape", async () => {
+    expect(await cocher({ ...rapporter, objectives: [...rapporter.objectives, { id: "o2", text: "Revenir", done: false }] })).toEqual({ ok: true, fait: "Étape accomplie de la quête « L'anneau perdu » : Rapporter l'anneau à Mira.", reussie: false });
     expect(patchs).toEqual([]);
   });
 });
@@ -293,7 +286,7 @@ describe("V3.2-116 — la récompense se négocie", () => {
   it("sans accord, à la réussite, un donneur très reconnaissant fait un cadeau tiré du même budget", async () => {
     bloc = { ...bloc!, data: { ...questData, state: "in_progress", rewards: [] } };
     amitie = 50;
-    const r = await cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+    const r = await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: bloc!.data as never }, objectiveIds: ["o1"] });
     expect(r).toMatchObject({ ok: true, reussie: true });
     const recu = (echanges[0] as { receive: { kind: string; amount: number }[] }).receive[0]!;
     expect(recu.kind).toBe("coins");
@@ -303,7 +296,7 @@ describe("V3.2-116 — la récompense se négocie", () => {
 
   it("un donneur sans attitude marquée remercie seulement", async () => {
     bloc = { ...bloc!, data: { ...questData, state: "in_progress", rewards: [] } };
-    await cocherEtapeDeQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", blockId: BLOC, objectiveId: "o1" });
+    await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: bloc!.data as never }, objectiveIds: ["o1"] });
     expect(echanges).toEqual([]);
   });
 });

@@ -1,19 +1,29 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { appliquerLeMarche, commerceDuMonde, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
-import { facteurDeLaScene } from "@/src/core/economie/comptoir";
+import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { altereesALaCarte } from "@/src/core/economie/denreesAlterees";
+import { facteurDeLaScene, marcheOuvertA, politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
-import { prixMultiplie } from "@/src/core/rules/priceList";
+import { carteDuPays, paysDeLaSemaine, type CarteDuLieu, type PaysDeLaSemaine } from "@/src/core/nature/carteDuPays";
+import { contreeDuSite, type Contree } from "@/src/core/nature/reserve";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { GAME_SEED_NONE } from "@/src/core/worldgen/gameSeed";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { prixMultiplie, suitLePays } from "@/src/core/rules/priceList";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { natureDuPresent } from "@/src/core/worldgen/history/present";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
-import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
-import { faitDuPrixFr } from "@/src/i18n/denreesFr";
+import { faitDeLaReserveFr, faitDuPrixFr, portionAltereeFr } from "@/src/i18n/denreesFr";
 import { TRADE_LODGING_TERMS_FR } from "@/src/i18n/fr";
-import { getBlockById, getBlockVersionForWorld } from "@/src/server/repos/blocks";
+import { LEXIQUE_DU_PAYS_FR } from "@/src/i18n/platsDuPaysFr";
+import { getBlockById, getBlockVersionForWorld, listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { getLatestSceneForWorld } from "@/src/server/repos/sceneStates";
+import { getCalendar } from "@/src/server/services/worlds";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
 
@@ -63,7 +73,9 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
     ...(lu.data.history ? { history: lu.data.history } : {}),
     commerce: {
       ...commerce,
-      marche: (siteId) => {
+      marche: (siteId, politiques) => {
+        // V4-87 : ce que le MJ a réglé peut changer d'une lecture à l'autre, cela ne se garde pas.
+        if (politiques) return commerce.marche(siteId, politiques);
         if (!parVille.has(siteId)) parVille.set(siteId, commerce.marche(siteId));
         return parVille.get(siteId) ?? null;
       },
@@ -90,35 +102,93 @@ export async function marchesDe(supabase: TypedClient, worldId: string): Promise
   return calcul;
 }
 
+/** Le pays d'une carte sans ville sur la carte du monde : la ville décrite par sa page. */
+const contreeDeLaVille = (id: string, settlement: SettlementBlockData, graineDePartie: number): Contree => contreeDuSite({ id, settlement }, { graineDePartie });
+
+/** La ville que décrit la page la plus proche dans les lieux parents ; une lecture, pour un monde sans carte générée. */
+async function villeDesParents(supabase: TypedClient, chaine: readonly string[]): Promise<{ id: string; settlement: SettlementBlockData } | null> {
+  const blocs = await listBlocksByTypeForEntities(supabase, [...chaine], "settlement");
+  for (const id of chaine) {
+    const bloc = blocs.find((b) => b.entity_id === id);
+    const lu = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
+    if (lu?.success) return { id, settlement: lu.data };
+    if (lu) console.error("Bloc settlement illisible, la carte ne suit pas le pays", id, lu.error.issues.slice(0, 3));
+  }
+  return null;
+}
+
 /**
- * Les offres d'un lieu au prix de sa ville. `siteId` : la ville de la scène,
- * quand on la connaît déjà ; `locationId` : une page du wiki, dont on remonte
- * les lieux parents jusqu'à une ville de la carte (une lecture de plus). Un
- * lieu hors d'une ville de la carte garde les prix de base.
+ * La carte d'un lieu telle qu'on la trouve : ce que le pays et la semaine y
+ * changent (V4-80), puis le prix de sa ville (V4-85). Avec `scene`, le lieu,
+ * la ville et le jour viennent d'elle ; sans elle, c'est une page du wiki : on
+ * remonte ses lieux parents jusqu'à une ville (deux lectures de plus : les liens, et le bloc « Ville »
+ * qui porte les politiques posées par le MJ, V4-87) et le jour
+ * est celui de la partie la plus récente du monde, sinon l'aujourd'hui du
+ * calendrier. Un lieu sans ville connue garde sa carte et ses prix de base.
  */
 export async function carteAuMarche(
   supabase: TypedClient,
-  p: { worldId: string; offers: readonly PriceListOffer[] } & ({ siteId: string | null } | { locationId: string })
+  p: { worldId: string; locationId: string; carte: CarteDuLieu; scene?: SceneState; campaignId?: string | null }
 ): Promise<CarteAuMarche> {
-  const deBase = appliquerLeMarche(p.offers, null);
-  if (!p.offers.some((o) => familleDeLOffre(o) !== null)) return deBase;
-  if ("siteId" in p && !p.siteId) return deBase;
-  const marches = await marchesDe(supabase, p.worldId);
-  if (!marches) return deBase;
-  let siteId: string | undefined;
-  if ("siteId" in p) siteId = p.siteId ?? undefined;
-  else {
-    const chaine = placeChain(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
-    siteId = chaine.map((id) => marches.siteDeLaPage.get(id)).find((id) => id !== undefined);
+  const deBase: CarteAuMarche = { offers: [...p.carte.offers], ecarts: [] };
+  const suit = suitLePays(p.carte);
+  if (!suit && !p.carte.offers.some((o) => familleDeLOffre(o) !== null)) return deBase;
+
+  const vie = p.scene?.life && p.scene.life.locationId === p.locationId ? p.scene.life : null;
+  let siteId: string | undefined = p.scene ? (villeDeLaScene(p.scene) ?? undefined) : undefined;
+  let politiques = p.scene ? politiquesPoseesIci(p.scene) : undefined;
+  if (p.scene && !siteId && !(suit && vie) && !politiques) return deBase;
+  const marches = p.scene && !siteId ? null : await marchesDe(supabase, p.worldId);
+  let chaine: string[] = [];
+  let villeLue: ReturnType<typeof villeDesParents> | undefined;
+  if (!p.scene) {
+    chaine = placeChain(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
+    siteId = chaine.map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
+    politiques = (await laVilleDesParents())?.settlement.policies;
   }
-  return siteId ? appliquerLeMarche(p.offers, marches.commerce.marche(siteId)) : deBase;
+  // V4-87 : ce que le MJ a posé sur la page de la ville passe avant ce que son État a édicté.
+  const marche = siteId && marches ? marches.commerce.marche(siteId, politiques) : marcheSousPolitiquesSeules(politiques);
+  const pays = suit ? await lePays() : null;
+  if (!pays) return appliquerLeMarcheSeul();
+  const { offers, reserves, horsSaison } = carteDuPays({ carte: p.carte, lieu: p.locationId, pays, lexique: LEXIQUE_DU_PAYS_FR });
+  const { raretes, ...prix } = appliquerLeMarche(offers, marche, reserves);
+  // V4-103 : la denrée altérée du pays, servie à la portion.
+  const alterees = !p.carte.shop && siteId && marches ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => marches.commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
+  return { ...prix, offers: [...prix.offers, ...alterees], nature: { raretes, horsSaison } };
+
+  function laVilleDesParents() {
+    villeLue ??= villeDesParents(supabase, chaine);
+    return villeLue;
+  }
+
+  function appliquerLeMarcheSeul(): CarteAuMarche {
+    const { offers, ecarts } = appliquerLeMarche(p.carte.offers, marche);
+    return { offers, ecarts };
+  }
+
+  async function lePays(): Promise<PaysDeLaSemaine | null> {
+    const site = marches?.world.sites.find((s) => s.id === siteId);
+    const ville = site ? null : vie ? { id: vie.cityId ?? p.locationId, settlement: vie.settlement } : p.scene ? null : await laVilleDesParents();
+    if (!site && !ville) return null;
+    const [calendrier, graineDeLaPartie, partie] = await Promise.all([
+      getCalendar(supabase, p.worldId),
+      p.campaignId ? readGameSeed(supabase, p.campaignId) : Promise.resolve(GAME_SEED_NONE),
+      p.scene ? Promise.resolve(null) : getLatestSceneForWorld(supabase, p.worldId),
+    ]);
+    const scene = p.scene ?? partie?.scene;
+    const graine = partie ? parseTableSettings(partie.tableSettings).world_seed : graineDeLaPartie;
+    const contree = site ? contreeDuSite(site, { graineDePartie: graine, histoire: natureDuPresent(marches?.history, site.id) }) : contreeDeLaVille(ville!.id, ville!.settlement, graine);
+    return paysDeLaSemaine({ contree, jour: scene?.time.day ?? 1, calendrier, prelevements: scene?.prelevements ?? [] });
+  }
 }
 
-/** V4-86 : la carte du lieu de la scène, au prix de sa ville et du marchandage du jour. */
-export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string; offers: readonly PriceListOffer[]; scene: SceneState }): Promise<CarteAuMarche> {
-  const carte = await carteAuMarche(supabase, { worldId: p.worldId, offers: p.offers, siteId: villeDeLaScene(p.scene) });
+/** V4-86 : la carte du lieu de la scène, au prix de sa ville et du marchandage du jour. V4-80 : la nuit, un marché n'a plus d'étal. */
+export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string; campaignId: string | null; carte: CarteDuLieu; scene: SceneState }): Promise<CarteAuMarche> {
+  const carte = await carteAuMarche(supabase, { worldId: p.worldId, locationId: p.scene.locationId, campaignId: p.campaignId, carte: p.carte, scene: p.scene });
   const facteur = facteurDeLaScene(p.scene, "achat");
-  return facteur === 1 ? carte : { ...carte, offers: carte.offers.map((o) => ({ ...o, price: prixMultiplie(o.price, facteur) })) };
+  const ferme = p.carte.shop === "market" && !marcheOuvertA(p.scene.time.hour);
+  const offers = ferme ? carte.offers.filter((o) => !o.local) : carte.offers;
+  return { ...carte, offers: facteur === 1 ? offers : offers.map((o) => ({ ...o, price: prixMultiplie(o.price, facteur) })) };
 }
 
 /**
@@ -131,6 +201,8 @@ export function offresAuCatalogue(carte: CarteAuMarche | null): TradeOfferEntry[
   const ecarts = new Map(carte.ecarts.map((e) => [e.famille, e.raison]));
   return tradeOffersFromPriceList(carte.offers, TRADE_LODGING_TERMS_FR).map((entree, i) => {
     const famille = familleDeLOffre(carte.offers[i]);
+    const maigre = carte.nature?.raretes.get(carte.offers[i].id);
+    if (maigre) return { ...entree, raisonDuPrix: faitDeLaReserveFr(maigre) };
     const raison = famille ? ecarts.get(famille) : undefined;
     if (!famille || !raison || (raison === "abonde" && entree.priceCp < COIN_VALUE_CP.gp)) return entree;
     return { ...entree, raisonDuPrix: faitDuPrixFr(famille, raison) };

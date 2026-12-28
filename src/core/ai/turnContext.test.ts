@@ -1,7 +1,7 @@
 import { ROAD_INSTRUCTION } from "../voyage/recit";
 import { describe, expect, it } from "vitest";
 import { ORACLE_INSTRUCTION } from "../rules/oracle";
-import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, QUEST_STEP_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, WIKI_PASSAGES_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
+import { MONEY_INSTRUCTION, MONEY_INSTRUCTION_NO_PRICE_LIST, NPC_ROLE_INSTRUCTION, PLAN_INSTRUCTION, PC_CONCEALED_INSTRUCTION, PC_INTIMACY_INSTRUCTION, PLAYER_STATE_INSTRUCTION, QUEST_INSTRUCTION, SECRETS_INSTRUCTION, WEATHER_INSTRUCTION, WIKI_PASSAGES_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, buildTurnContext, npcLine, type TurnContextInput } from "./turnContext";
 
 function input(partial: Partial<TurnContextInput> = {}): TurnContextInput {
   return {
@@ -53,7 +53,7 @@ describe("buildTurnContext — ce qui est encadré, et ce qui ne l'est jamais", 
   it("une section vide n'apparait pas du tout — jamais une balise pour rien", () => {
     const out = buildTurnContext(input({ npcs: [], quests: [], hints: [] }));
     expect(out).not.toContain("pnjs-presents");
-    expect(out).not.toContain("quetes-en-cours");
+    expect(out).not.toContain('source="quetes-en-cours"');
     expect(out).not.toContain("indices-de-narration");
   });
 
@@ -360,22 +360,13 @@ describe("buildTurnContext — la date du monde (V3.2-59)", () => {
   });
 });
 
-describe("V3.2-94 — les quêtes à confier", () => {
-  it("encadre les quêtes du wiki qu'un présent peut confier, avec leur id, et donne la consigne des quêtes", () => {
-    const out = buildTurnContext(
-      input({
-        npcs: [{ id: "mira", name: "Mira", attitudeLabel: null, zone: "near" }],
-        offerableQuests: [{ id: "q1", title: "L'anneau perdu", giverName: "Mira", objectives: ["Retrouver l'anneau"] }],
-      })
-    );
-    expect(out).toContain('<donnee source="quetes-a-confier">');
-    expect(out).toContain("- L'anneau perdu (id: q1), confiée par Mira : Retrouver l'anneau");
+describe("V4-24 — les quêtes viennent du moteur", () => {
+  it("les étapes ouvertes d'une quête, sans repère à rendre, et la consigne de n'en inventer aucune", () => {
+    const out = buildTurnContext(input({ quests: [{ title: "L'anneau perdu", openObjectives: ["Retrouver l'anneau"] }] }));
+    expect(out).toContain("- L'anneau perdu : Retrouver l'anneau");
     expect(out).toContain(QUEST_INSTRUCTION);
-  });
-  it("sans présent, ni consigne ni quête à confier", () => {
-    const out = buildTurnContext(input({ npcs: [], offerableQuests: [] }));
-    expect(out).not.toContain("quetes-a-confier");
-    expect(out).not.toContain(QUEST_INSTRUCTION);
+    expect(out).not.toMatch(/\[E\d\]|quetes-a-confier/);
+    expect(QUEST_INSTRUCTION).not.toMatch(/new_quest|quest_offer|quest_step/);
   });
 });
 
@@ -413,29 +404,6 @@ describe("V3.2-101 — l'oracle tranche, le récit suit", () => {
   });
 });
 
-describe("V3.2-95 — les étapes des quêtes en cours, par leur repère", () => {
-  it("chaque étape ouverte porte son repère, et la consigne des étapes suit", () => {
-    const out = buildTurnContext(input({ quests: [{ title: "L'anneau perdu", openObjectives: ["Retrouver l'anneau"], steps: [{ token: "E1", text: "Retrouver l'anneau" }] }] }));
-    expect(out).toContain("- L'anneau perdu : [E1] Retrouver l'anneau");
-    expect(out).toContain(QUEST_STEP_INSTRUCTION);
-  });
-  it("sans repère, ni consigne", () => {
-    expect(buildTurnContext(input())).not.toContain(QUEST_STEP_INSTRUCTION);
-  });
-});
-
-describe("V3.2-38 — les absents de la ville", () => {
-  it("encadrés, avec leur repère et la consigne du témoignage", () => {
-    const out = buildTurnContext(input({ absents: [{ id: "notable:v:0", label: "noble, d'âge mûr" }] }));
-    expect(out).toContain("absents-de-la-ville");
-    expect(out).toContain("noble, d'âge mûr (id: notable:v:0)");
-    expect(out).toContain("remplis testimony");
-  });
-
-  it("rien sans absent", () => {
-    expect(buildTurnContext(input({}))).not.toContain("absents-de-la-ville");
-  });
-});
 
 describe("npcLine — V3.2-64", () => {
   it("ce que le personnage a déjà remarqué part comme fait établi", () => {

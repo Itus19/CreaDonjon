@@ -32,3 +32,16 @@ export function sousLaCrosse(weapon: WeaponData, cleDeLArme: string, crosse: { c
     ...(crosse.damageType ? { damageType: crosse.damageType } : {}),
   };
 }
+
+/**
+ * V4-195 — « des dégâts de force ou les dégâts normaux de l'arme, à votre convenance » : à chaque coup. Vrai si l'arme
+ * frappe sous le sort (un gourdin ou un bâton, le sort actif) : le coup peut alors être de force.
+ */
+export function frappeSousLaCrosse(cleDeLArme: string, crosse: { count: number; faces: number } | undefined): boolean {
+  return crosse !== undefined && ARMES_DE_LA_CROSSE.includes(cleDeLArme);
+}
+
+/** V4-195 — la phrase du solo choisit les dégâts de force (« en force », « dégâts de force »), pas « de toutes mes forces ». */
+export function choisitLaForce(phrase: string): boolean {
+  return /(d[ée]g[âa]ts?|coup|frappe)s? de force|en force\b|\bforce magique/i.test(phrase);
+}

@@ -2,7 +2,7 @@
 
 import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useMatchMedia } from "./useMatchMedia";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -27,9 +27,7 @@ import BandeauCombat from "./initiative/BandeauCombat";
 import FormulaireAjout from "./initiative/FormulaireAjout";
 import ListeCombats from "./initiative/ListeCombats";
 import { usePeintureDesObstacles } from "./combat/usePeintureDesObstacles";
-import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
 import { useSauvegardes } from "./SauvegardesProvider";
-import { demandesDuCombat } from "@/lib/ui/sauvegardes";
 import LigneParticipant from "./initiative/LigneParticipant";
 import { useProfilsLegendaires } from "./initiative/useProfilsLegendaires";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
@@ -38,28 +36,17 @@ import PlanAvecZones from "./combat/PlanAvecZones";
 import { aurasNommees } from "@/lib/ui/ecranBataille";
 import { turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn } from "@/src/core/rules/turnBudget";
-import OffreOpportunite from "./combat/OffreOpportunite";
-import OffreReaction from "./combat/OffreReaction";
-import VigilantMj, { aVigilant } from "./combat/VigilantMj";
-import { fenetreVigilantOuverte } from "@/src/core/rules/vigilant";
-import { reactionsDuCombat } from "@/lib/ui/offresReaction";
-import { offresDuCombat } from "@/lib/ui/offresOpportunite";
-import RappelPret from "./combat/RappelPret";
-import { pretsARappeler } from "@/lib/ui/pretsTable";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
 import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import FenetreDeDemande from "./combat/FenetreDeDemande";
-import FenetreDeChute from "./combat/FenetreDeChute";
-import { chuteALaTable } from "@/src/core/rules/enVol";
-import InitiativesAttendues from "./combat/InitiativesAttendues";
-import { cleDuRefus, demandesDuBandeau, idDOffre, idDePret, idDeReaction, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
+import ListeDeDemandes from "@/components/shared/demande/ListeDeDemandes";
+import { useDemandesDuMj } from "./demandes/useDemandesDuMj";
 import VoletDeLaSelection from "./combat/VoletDeLaSelection";
 import { useLargeurElement } from "./combat/useLargeurElement";
 import { deplacerJeton } from "@/lib/ui/planCombatApi";
 import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
-import { estUnTest } from "@/lib/ui/sauvegardes";
 
 /**
  * L'outil Initiative du MJ (V3.1-38, specs/outils-mj.md §5) : une ligne par
@@ -103,7 +90,6 @@ export default function InitiativeTracker({
 }) {
   const t = useTranslations("initiative");
   const tBataille = useTranslations("bataille");
-  const tFenetre = useTranslations("fenetreDemande");
   const { enAttente: enAttenteSauvegardes } = useSauvegardes();
   const [combat, setCombat] = useState<CombatRow | null>(initialCombat?.combat ?? null);
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
@@ -148,10 +134,6 @@ export default function InitiativeTracker({
   const [vitessesPj, setVitessesPj] = useState<Record<string, number>>({});
   /** V4-158 : compte les relectures du combat, signal du journal (aucun sondage de plus). */
   const [relectures, setRelectures] = useState(0);
-  /** V4-162 : la fenêtre « Répondre à sa place » (la demande au moment de l'ouverture), son refus « déjà répondu » éventuel, la réponse partie. */
-  /** V4-166 : les actions préparées écartées par « Pas encore » ce tour-ci (clé holder:actif:round) : le bandeau ne les repropose plus. */
-  const [pretsEcartes, setPretsEcartes] = useState<ReadonlySet<string>>(() => new Set());
-  const [fenetreDemande, setFenetreDemande] = useState<{ demande: DemandeDuBandeau; refus: string | null; termine: boolean } | null>(null);
   const ecranLarge = useMatchMedia(`(min-width: ${LARGEUR_GRAND_ECRAN_PX}px)`);
   const [largeurRacine, mesurerRacine] = useLargeurElement();
   const grandEcran = estGrandEcran(ecranLarge, largeurRacine);
@@ -177,87 +159,21 @@ export default function InitiativeTracker({
       .join(","),
   );
   const finProposee = enCours && tousAdversairesVaincus(participants) && !finRefusee;
-  /** V4-65 (esquisse A) : les attaques d'opportunité ouvertes ce tour, sous la ligne de qui peut frapper. */
-  const offres = combat ? offresDuCombat(participants, combat) : [];
-  /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), sous la ligne de qui peut réagir. */
-  const reactions = combat ? reactionsDuCombat(participants, combat) : [];
-  /** V4-191 : les lignes à qui Vigilant parle (offre ou demande reçue), tant que la fenêtre de l'échange est ouverte. */
-  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter(aVigilant) : [];
-  const vigilantUI = (p: CombatParticipantRow, nommer = false) =>
-    combat ? <VigilantMj key={`vigilant:${p.id}`} campaignId={campaignId} combatId={combat.id} ligne={p} lignes={participants} onFait={relireApresOffre} nommer={nommer} /> : null;
-  const relireApresOffre = () => {
-    if (!combat) return;
-    relire(combat.id).catch((e: unknown) => {
-      console.error("Relecture après une attaque d'opportunité en échec", e);
-      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
-    });
-  };
-  /** V4-182 (esquisse A) : qui tombe du ciel (en l'air et À terre ou neutralisé), d'après les lignes déjà lues. */
-  const chutes = combat?.status === "running"
-    ? participants.flatMap((p) => {
-        const c = chuteALaTable(Array.isArray(p.conditions) ? p.conditions.filter((x): x is string => typeof x === "string") : []);
-        return c ? [{ id: p.id, label: p.label, ...c }] : [];
-      })
-    : [];
-  /** V4-67 (esquisse A) : les actions préparées à rappeler, pendant le tour d'un ennemi de qui les tient. */
-  const prets = combat ? pretsARappeler(participants, combat) : [];
-  const clePret = (r: (typeof prets)[number]) => `${r.holderId}:${actif?.id ?? ""}:${combat?.round ?? 0}`;
-  const pretUI = (r: (typeof prets)[number], dansFenetre = false) =>
-    combat && actif ? (
-      <RappelPret
-        key={clePret(r)}
-        campaignId={campaignId}
-        combatId={combat.id}
-        holderId={r.holderId}
-        holder={r.holder}
-        cibleId={actif.id}
-        cible={actif.label}
-        declencheur={r.declencheur}
-        action={r.action}
-        onJoue={dansFenetre ? () => { setFenetreDemande((f) => (f ? { ...f, termine: true } : f)); relireApresOffre(); } : relireApresOffre}
-        onPasEncore={() => {
-          setPretsEcartes((e) => new Set(e).add(clePret(r)));
-          if (dansFenetre) setFenetreDemande(null);
-        }}
-      />
-    ) : null;
-  /** V4-162 : l'autre côté a répondu le premier : la fenêtre le dit, puis l'écran se relit (l'offre disparaît). */
-  const refuserLaFenetre = () => {
-    setFenetreDemande((f) => (f ? { ...f, refus: tFenetre(cleDuRefus("mj"), { nom: f.demande.qui }) } : f));
-    relireApresOffre();
-  };
-  const offreUI = (o: (typeof offres)[number], dansFenetre = false) =>
-    combat ? (
-      <OffreOpportunite
-        key={`${o.reactorId}:${o.moverId}`}
-        campaignId={campaignId}
-        combatId={combat.id}
-        reactorId={o.reactorId}
-        moverId={o.moverId}
-        attaquant={o.attaquant}
-        partant={o.partant}
-        vue="mj"
-        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
-        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
-      />
-    ) : null;
-
-  const reactionUI = (r: (typeof reactions)[number], dansFenetre = false) =>
-    combat ? (
-      <OffreReaction
-        key={`${r.reactorId}:${r.regle}:${r.sourceId}`}
-        campaignId={campaignId}
-        combatId={combat.id}
-        reactorId={r.reactorId}
-        sourceId={r.sourceId}
-        regle={r.regle}
-        reacteur={r.reacteur}
-        source={r.source}
-        vue="mj"
-        onRepondu={dansFenetre ? () => { setFenetreDemande(null); relireApresOffre(); } : relireApresOffre}
-        {...(dansFenetre ? { deDeLaTable: true, onDejaRepondu: refuserLaFenetre } : {})}
-      />
-    ) : null;
+  /** V4-203 : tout ce qui attend une réponse, en une liste et une fenêtre (offres, sauvegardes, chutes, actions prêtes…). */
+  const attentes = useDemandesDuMj({
+    campaignId,
+    combat,
+    participants,
+    enAttente: enAttenteSauvegardes,
+    noteInitiative: t("initiativeModifiee"),
+    relire: () => {
+      if (!combat) return;
+      relire(combat.id).catch((e: unknown) => {
+        console.error("Relecture après une réponse en échec", e);
+        setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+      });
+    },
+  });
 
   // ---- état local ----
 
@@ -617,7 +533,7 @@ export default function InitiativeTracker({
     return reponse.movement;
   }
 
-  /** V4-161 : « Terminé » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
+  /** V4-161 : « Valider » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
   async function enregistrerObstacles(obstacles: readonly Obstacle[]) {
     if (!combat) return;
     await api.ecrireObstaclesDuPlan(campaignId, combat.id, obstacles, t("plan.erreurObstacles"));
@@ -716,13 +632,6 @@ export default function InitiativeTracker({
     />
   );
 
-  const sauvegardesDuCombat = demandesDuCombat(enAttenteSauvegardes, combat.id);
-  const apresSauvegarde = () => {
-    relire(combat.id).catch((e: unknown) => {
-      console.error("Relecture après une sauvegarde en échec", e);
-      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
-    });
-  };
   const actionsBandeau = {
     onNom: (nom: string | null) => {
       void executer(async () => {
@@ -774,11 +683,6 @@ export default function InitiativeTracker({
 
   // ---- grand écran : l'écran de bataille (V4-158) ----
   if (grandEcran) {
-    const demandes = demandesDuBandeau({ participants, offres, reactions, sauvegardes: sauvegardesDuCombat, prets: prets.filter((r) => !pretsEcartes.has(clePret(r))), actif: actif?.label ?? null });
-    // V4-166 : pendant les jets d'initiative, les PJ attendus se saisissent dans « En attente ».
-    const initiativesAttendues = combat.status === "rolling" ? joueusesQuiManquent : [];
-    // V4-166 : l'échange d'initiative de Vigilant, listé dans « En attente », compte aussi dans sa pastille.
-    const nbReponses = offres.length + reactions.length + lignesVigilant.length + prets.length + sauvegardesDuCombat.length + initiativesAttendues.length;
     return (
       <div ref={mesurerRacine} className="flex flex-col gap-3">
         <EcranDeBataille
@@ -801,64 +705,10 @@ export default function InitiativeTracker({
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
           {...(barrePlan ? { barrePlan } : {})}
-          nombreEnAttente={nbReponses}
-          demandes={demandes}
-          onRepondre={(id) => {
-            const demande = demandes.find((d) => d.id === id);
-            if (demande) setFenetreDemande({ demande, refus: null, termine: false });
-          }}
-          enAttente={
-            <div className="flex flex-col gap-3">
-              {initiativesAttendues.length > 0 && (
-                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.initiatives")}>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.initiatives")}</h3>
-                  <InitiativesAttendues
-                    lignes={initiativesAttendues}
-                    occupe={occupe}
-                    onLancer={(id) => {
-                      const p = participants.find((x) => x.id === id);
-                      if (p) void relancer(p);
-                    }}
-                    onDe={(id, natural) =>
-                      void executer(async () => {
-                        await api.initiativeDuDeDeLaTable(campaignId, combat.id, id, natural, t("erreurGeste"));
-                        await relire(combat.id);
-                      })
-                    }
-                    onTotal={(id, total) => {
-                      const p = participants.find((x) => x.id === id);
-                      if (p) void modifier(p, { initiative: total }, t("initiativeModifiee"));
-                    }}
-                  />
-                </section>
-              )}
-              {offres.length + reactions.length + lignesVigilant.length > 0 && (
-                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.reactions")}>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.reactions")}</h3>
-                  {offres.map((o) => offreUI(o))}
-                  {reactions.map((x) => reactionUI(x))}
-                  {lignesVigilant.map((p) => vigilantUI(p, true))}
-                </section>
-              )}
-              {prets.length > 0 && (
-                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.prets")}>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.prets")}</h3>
-                  {prets.map((r) => pretUI(r))}
-                </section>
-              )}
-              {sauvegardesDuCombat.length > 0 && (
-                <section className="flex flex-col gap-1.5" aria-label={tBataille("attente.sauvegardes")}>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{tBataille("attente.sauvegardes")}</h3>
-                  <ListeSauvegardesMj
-                    campaignId={campaignId}
-                    demandes={sauvegardesDuCombat}
-                    nomDeLaCible={(d) => participants.find((x) => x.id === d.target_id)?.label ?? null}
-                    onRepondue={apresSauvegarde}
-                  />
-                </section>
-              )}
-            </div>
-          }
+          nombreEnAttente={attentes.demandes.length}
+          demandes={attentes.bandeau}
+          onRepondre={attentes.ouvrir}
+          enAttente={attentes.demandes.length > 0 ? <ListeDeDemandes demandes={attentes.demandes} onOuvrir={attentes.ouvrir} /> : null}
           volet={
             selection ? (
               <VoletDeLaSelection
@@ -888,47 +738,11 @@ export default function InitiativeTracker({
         {dialogues}
         {/* V4-166 : « + Créature » ouvre une fenêtre ; dans la colonne, le formulaire écrasait le plan. */}
         {ajoutOuvert && (
-          <FenetreDeDemande variante="modale" titre={tBataille("ajoutTitre")} refus={null} termine onPlusTard={() => setAjoutOuvert(false)}>
+          <FenetreDeDemande variante="modale" titre={tBataille("ajoutTitre")} termine onPlusTard={() => setAjoutOuvert(false)}>
             <FormulaireAjout pcOptions={pcOptions} monsters={monsters} occupe={occupe} onAjouter={ajouter} />
           </FenetreDeDemande>
         )}
-        {chutes.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chutes} onResolue={relireApresOffre} />}
-        {fenetreDemande && (() => {
-          const { demande, refus, termine } = fenetreDemande;
-          const offre = offres.find((o) => idDOffre(o) === demande.id);
-          const reaction = reactions.find((x) => idDeReaction(x) === demande.id);
-          const sauvegarde = sauvegardesDuCombat.find((d) => demande.id === `sav:${d.id}`);
-          const pret = prets.find((r) => idDePret(r) === demande.id);
-          // L'autre côté a répondu avant que la fenêtre ne s'ouvre ou pendant : la demande n'existe plus.
-          const disparue = !offre && !reaction && !sauvegarde && !pret && !termine;
-          return (
-            <FenetreDeDemande
-              variante="modale"
-              titre={tFenetre(demande.genre === "sauvegarde" ? (sauvegarde && estUnTest(sauvegarde) ? "titreTest" : "titreSauvegarde") : demande.genre === "pret" ? "titrePret" : "titreReaction", { nom: demande.qui })}
-              note={demande.genre === "pret" ? tFenetre("notePret") : tFenetre("note", { nom: demande.qui })}
-              refus={refus ?? (disparue ? tFenetre(cleDuRefus("mj"), { nom: demande.qui }) : null)}
-              termine={termine}
-              onPlusTard={() => setFenetreDemande(null)}
-            >
-              {offre && offreUI(offre, true)}
-              {reaction && reactionUI(reaction, true)}
-              {pret && pretUI(pret, true)}
-              {demande.genre === "sauvegarde" && (
-                <ListeSauvegardesMj
-                  campaignId={campaignId}
-                  demandes={sauvegarde ? [sauvegarde] : []}
-                  nomDeLaCible={() => demande.qui}
-                  deDeLaTable
-                  onDejaRepondue={refuserLaFenetre}
-                  onRepondue={() => {
-                    setFenetreDemande((f) => (f ? { ...f, termine: true } : f));
-                    apresSauvegarde();
-                  }}
-                />
-              )}
-            </FenetreDeDemande>
-          );
-        })()}
+        {attentes.fenetres}
       </div>
     );
   }
@@ -937,13 +751,14 @@ export default function InitiativeTracker({
     <div ref={mesurerRacine} className="@container flex flex-col gap-3">
       {bandeau(false)}
 
-      {/* V3.1-112 : les sauvegardes demandées dans ce combat (rien tant qu'il n'y en a pas). */}
-      <ListeSauvegardesMj
-        campaignId={campaignId}
-        demandes={sauvegardesDuCombat}
-        nomDeLaCible={(d) => participants.find((x) => x.id === d.target_id)?.label ?? null}
-        onRepondue={apresSauvegarde}
-      />
+      {/* V4-203 : ce qui attend une réponse, au même endroit que l'on regarde la liste ou le plan. */}
+      {attentes.demandes.length > 0 && (
+        <section aria-label={tBataille("attente.titre")} className="flex flex-col gap-2 rounded-[18px] border border-accent bg-panel p-3 backdrop-blur-[var(--blur)]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{tBataille("attente.titre")}</h2>
+          <ListeDeDemandes demandes={attentes.demandes} onOuvrir={attentes.ouvrir} />
+        </section>
+      )}
+      {attentes.fenetres}
 
       {messagesUI}
       {/* V4-174 : l'interrupteur « Montrer le plan » reste à portée sur petit écran. */}
@@ -968,9 +783,6 @@ export default function InitiativeTracker({
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
           <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable mj {...peindre} cleDuTour={`${combat.round}:${combat.turn_index}`} auras={aurasNommees(aurasDuPlan, participants)} />
-          {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
-          {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
-          {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map((r) => pretUI(r))}</div>}
         </section>
       )}
 
@@ -994,47 +806,42 @@ export default function InitiativeTracker({
                   </li>
                 );
               return (
-              <Fragment key={entree.cle}>
-                <LigneParticipant
-                  participant={p}
-                  worldSlug={worldSlug}
-                  campaignId={campaignId}
-                  combatId={combat.id}
-                  participants={participants}
-                  obstacles={peindre.obstacles}
-                  porteursDAura={porteursDAura}
-                  porteursDAuraContreLesEnnemis={porteursContreLesEnnemis}
-                  profilLegendaire={profilsLegendaires[p.id]}
-                  actif={entree.actif}
-                  ouvert={ouverts.has(p.id)}
-                  enCours={enCours}
-                  occupe={occupe}
-                  nomOrigine={nomOrigine(p, nomsParCle)}
-                  discretion={discretions[p.id]}
-                  onSeCacher={() => void cacher(p)}
-                  actionCommune={actionsCommunes[p.id]}
-                  onActionCommune={(action, allie) => void agir(p, action, allie)}
-                  etatsDisponibles={conditions}
-                  etatsASource={etatsASource}
-                  details={details[p.id]}
-                  onBasculer={() => basculer(p)}
-                  onModifier={(correctif, note) => modifier(p, correctif, note)}
-                  onRetirer={() => void retirer(p)}
-                  onRelancer={() => void relancer(p)}
-                  apresJet={() => {
-                    relire(combat.id).catch((e: unknown) => {
-                      console.error("Relecture après un jet en échec", e);
-                      setErreur(e instanceof Error ? e.message : t("erreurLecture"));
-                    });
-                  }}
-                  tourEnCours={`${combat.round}:${combat.turn_index}`}
-                  enRetrait={entree.enRetrait}
-                />
-                {offres.some((o) => o.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{offres.filter((o) => o.reactorId === p.id).map((o) => offreUI(o))}</li>}
-                {reactions.some((r) => r.reactorId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{reactions.filter((r) => r.reactorId === p.id).map((x) => reactionUI(x))}</li>}
-                {lignesVigilant.some((v) => v.id === p.id) && <li className="ml-3 flex flex-col gap-1.5">{vigilantUI(p)}</li>}
-                {prets.some((r) => r.holderId === p.id) && <li className="ml-3 flex flex-col gap-1.5">{prets.filter((r) => r.holderId === p.id).map((r) => pretUI(r))}</li>}
-              </Fragment>
+              <LigneParticipant
+                key={entree.cle}
+                participant={p}
+                worldSlug={worldSlug}
+                campaignId={campaignId}
+                combatId={combat.id}
+                participants={participants}
+                obstacles={peindre.obstacles}
+                porteursDAura={porteursDAura}
+                porteursDAuraContreLesEnnemis={porteursContreLesEnnemis}
+                profilLegendaire={profilsLegendaires[p.id]}
+                actif={entree.actif}
+                ouvert={ouverts.has(p.id)}
+                enCours={enCours}
+                occupe={occupe}
+                nomOrigine={nomOrigine(p, nomsParCle)}
+                discretion={discretions[p.id]}
+                onSeCacher={() => void cacher(p)}
+                actionCommune={actionsCommunes[p.id]}
+                onActionCommune={(action, allie) => void agir(p, action, allie)}
+                etatsDisponibles={conditions}
+                etatsASource={etatsASource}
+                details={details[p.id]}
+                onBasculer={() => basculer(p)}
+                onModifier={(correctif, note) => modifier(p, correctif, note)}
+                onRetirer={() => void retirer(p)}
+                onRelancer={() => void relancer(p)}
+                apresJet={() => {
+                  relire(combat.id).catch((e: unknown) => {
+                    console.error("Relecture après un jet en échec", e);
+                    setErreur(e instanceof Error ? e.message : t("erreurLecture"));
+                  });
+                }}
+                tourEnCours={`${combat.round}:${combat.turn_index}`}
+                enRetrait={entree.enRetrait}
+              />
               );
             })}
           </ul>

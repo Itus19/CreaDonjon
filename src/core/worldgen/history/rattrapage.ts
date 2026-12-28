@@ -3,13 +3,15 @@ import type { HistoryEvent } from "./simulate";
 import { mondeDeLaPartieDe } from "./absence";
 import { graineDeLAnnee, rngOf } from "./sim/couches";
 import { stepClimat } from "./sim/climat";
-import { catastrophesDeLaSaison, tiragesDeRegion } from "./sim/catastrophes";
+import { catastrophesDeLaSaison, porterUnFleau, tiragesDeRegion } from "./sim/catastrophes";
 import { recolteDeLaSaison, travailRecoltes } from "./sim/recoltes";
 import { natureAuRang, natureDeLaSaison } from "./sim/nature";
 import { vivreUneSaison } from "./sim/population";
+import { appliquerLesFaits, relierLesGreniers, type FaitQuiPese } from "./sim/faits";
 import { indexerMonde } from "./sim/monde";
+import { poserLesTerres } from "./sim/terres";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
-import { importanceOf, type SimEvent } from "./sim/journal";
+import { importanceOf, type Cause, type SimEvent } from "./sim/journal";
 
 /**
  * V3.2-201 (spec §8, §12.7, lignes directrices) — le rattrapage à la saison
@@ -58,6 +60,8 @@ export function rattraper(p: {
   /** La date d'arrivée : l'année du calendrier et la saison (0 : printemps, 3 : hiver). */
   jusqua: { annee: number; saison: number };
   graineDePartie: number;
+  /** V4-220 — les faits de la partie en attente : la ville vit les siens, les autres attendent le pas annuel. */
+  faits?: readonly FaitQuiPese[];
 }): { instantane: SimSnapshot; changements: ChangementsDuRattrapage; events: SimEvent[] } {
   const state = depuisInstantane(p.instantane);
   const n = state.sites.length;
@@ -76,8 +80,12 @@ export function rattraper(p: {
 
   const world = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const monde = indexerMonde(world);
+  poserLesTerres(state, monde);
   const events: SimEvent[] = [];
-  const emit = (event: HistoryEvent) => events.push({ ...event, importance: importanceOf(event) });
+  const emit = (event: HistoryEvent, cause?: Cause) => events.push({ ...event, importance: importanceOf(event), ...(cause?.kind === "personnage" || cause?.kind === "vie_du_monde" ? { cause } : {}) });
+
+  // V4-220 : ce que la partie a changé dans cette ville, avant de vivre ses saisons.
+  const effets = appliquerLesFaits(state, year, p.faits ?? [], monde, emit, i);
 
   // Le climat de l'année, tiré d'avance (§12.7) : le pas annuel le trouvera fait.
   stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
@@ -95,8 +103,16 @@ export function rattraper(p: {
     const avaitFaim = state.recoltes.famineDebut[i] !== null;
     const commence = recolteDeLaSaison(state, year, saison, i, graineRecoltes, monde, travail);
     if (saison === 2) famine = commence ? "commence" : avaitFaim && state.recoltes.famineDebut[i] !== null ? "dure" : null;
+    relierLesGreniers(state, effets.greniers, monde);
     natureDeLaSaison(state, monde, i, saison);
-    vivreUneSaison(state, year, i, monde, coups.morts);
+    let morts = coups.morts;
+    const porte = s === depuis ? effets.fleaux.get(i) : undefined;
+    if (porte && state.catastrophes.maladeJusqua[i] === null) {
+      const part = porterUnFleau(state, year, graineCatastrophes, i, porte);
+      morts = 1 - (1 - morts) * (1 - part);
+      fleaux.push({ annee: year, saison: SAISONS[saison]!, genre: "epidemic", part: Math.round(part * 1000) / 1000 });
+    }
+    vivreUneSaison(state, year, i, monde, morts);
   }
   r.faitJusqua[i] = cible;
 

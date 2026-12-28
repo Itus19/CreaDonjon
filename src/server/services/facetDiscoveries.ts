@@ -117,15 +117,17 @@ export interface NpcDisplayView {
  */
 export async function nameInventoryItems(
   supabase: TypedClient,
-  params: { world: { id: string; slug: string }; locale: Locale; items: readonly { id: string; qty: number; label?: string; ref?: BlockReference }[]; rulesetId?: string | null }
+  params: { world: { id: string; slug: string }; locale: Locale; items: readonly { id: string; qty: number; label?: string; ref?: BlockReference; artefact?: { name: string } }[]; rulesetId?: string | null }
 ): Promise<{ id: string; name: string; qty: number }[]> {
   const refs = params.items.flatMap((i) => (i.ref ? [i.ref] : []));
   const rulesetId = refs.length > 0 ? (params.rulesetId !== undefined ? params.rulesetId : await getWorldDefaultRulesetId(supabase, params.world.id)) : null;
   const chips = refs.length > 0 ? await resolveBlockReferences(supabase, params.world, rulesetId, params.locale, refs) : [];
   let chipIndex = 0;
   return params.items.map((i) => {
-    if (!i.ref) return { id: i.id, name: i.label ?? "objet", qty: i.qty };
+    if (!i.ref) return { id: i.id, name: i.artefact?.name ?? i.label ?? "objet", qty: i.qty };
     const chip = chips[chipIndex++];
+    // V4-51 : un artefact se dit par son nom, pas par l'objet qu'il est.
+    if (i.artefact) return { id: i.id, name: i.artefact.name, qty: i.qty };
     return { id: i.id, name: chip?.name ?? (i.ref.kind === "rule" ? i.ref.key : "objet"), qty: i.qty };
   });
 }

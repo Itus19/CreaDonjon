@@ -32,8 +32,8 @@ async function inscrire(
 }
 
 /**
- * Un présent annonce qu'il sera ailleurs (`schedule`, règle absolue 9) : le
- * moteur juge la personne, le lieu et le créneau (`validerRendezVous`), puis
+ * Un présent accepte un rendez-vous que le moteur a tiré de la phrase (V4-22) :
+ * le moteur juge la personne, le lieu et le créneau (`validerRendezVous`), puis
  * inscrit le rendez-vous ou consigne le refus dans `ai_proposals`
  * (`set_agenda`, `rejected`, avec la raison).
  *

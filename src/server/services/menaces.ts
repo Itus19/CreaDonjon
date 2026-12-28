@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { Database } from "@/src/types/database";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import type { Destiny, IntrigueDensity } from "@/src/core/intrigues/settings";
-import type { NouvelleDeLaVille } from "@/src/core/threats/contact";
-import { demandeurPresent, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche, rumeurDeLaMenace } from "@/src/core/threats/contact";
+import type { FaitProche } from "@/src/core/rules/tamisDuPresent";
+import { demandeDeLaMenace, demandeurPresent, faitDeLaMenace, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche } from "@/src/core/threats/contact";
 import { genresPossibles } from "@/src/core/threats/creatures";
 import { causesDeMenace, detruireLaSource, THREAT_KINDS, tuerSesCreatures, type EntreeDesMenaces, type InstantaneDesMenaces, type MenaceDuRattrapage, type ThreatEvent, type ThreatKind, type ThreatState, type ThreatStep } from "@/src/core/threats/threats";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -64,9 +64,10 @@ export const lireLesMenaces = async (supabase: TypedClient, worldId: string): Pr
 
 // ——— Le rattrapage ———
 
-/** Ce qu'on lit de la carte gardée : des noms et des liens, rien d'autre. */
+/** Ce qu'on lit de la carte gardée : sa graine, des noms et des liens, rien d'autre. */
 const zCarteDesMenaces = z.object({
   world: z.object({
+    seed: z.number().optional(),
     sites: z.array(z.object({ id: z.string(), name: z.string() })),
     links: z.array(z.object({ a: z.string(), b: z.string(), kind: z.string() })),
   }),
@@ -76,7 +77,7 @@ const zCarteDesMenaces = z.object({
 export function instantaneDesMenaces(carte: unknown, resume: HistorySummary | null, chronique: readonly { id: string }[]): InstantaneDesMenaces | null {
   const lue = zCarteDesMenaces.safeParse(carte);
   if (!lue.success) return null;
-  return { resume, sites: lue.data.world.sites, links: lue.data.world.links, chronique: chronique.map((e) => e.id) };
+  return { resume, sites: lue.data.world.sites, links: lue.data.world.links, chronique: chronique.map((e) => e.id), seed: lue.data.world.seed };
 }
 
 /** L'entrée des menaces dans le rattrapage d'une ville. Aucune lecture : tout est déjà lu. */
@@ -189,12 +190,18 @@ async function ecrireSaFin(supabase: TypedClient, p: { worldId: string; callerId
   await ecrireDansLaFrise(supabase, { worldId: p.worldId, callerId: p.callerId, title: `${nomDeLaMenace(p.state, p.cityName)} : ${fin}`, summary: `Sa source : ${p.state.source.name}.`, date: p.date, releve: p.releve });
 }
 
-/** Ce qu'on raconte en ville des menaces : ce qui s'est vu cette semaine ou la précédente, et la dernière aggravation de chacune. */
-export function nouvellesDesMenaces(changees: readonly MenaceDuRattrapage[], toWeek: number): NouvelleDeLaVille[] {
-  return changees.flatMap((m) => {
+/**
+ * Ce que les menaces de la ville donnent au tamis du présent (V4-222) : ce qui
+ * s'en est vu cette semaine ou la précédente, la dernière aggravation de
+ * chacune, et le proche d'une victime qui cherche de l'aide.
+ */
+export function faitsDesMenaces(changees: readonly MenaceDuRattrapage[], lues: readonly MenaceLue[], p: { villeId: string; jour: number; toWeek: number; destiny: Destiny }): FaitProche[] {
+  const nouvelles = changees.flatMap((m) => {
     const aggravation = [...m.events].reverse().find((e) => e.kind === "stage_started");
-    return m.events.filter((e) => e.week >= toWeek - 1 || e === aggravation).flatMap((e) => rumeurDeLaMenace(m.state, e) ?? []);
+    return m.events.filter((e) => e.week >= p.toWeek - 1 || e === aggravation).flatMap((e) => faitDeLaMenace(m.state, e, { villeId: p.villeId, jour: Math.min(p.jour, e.week * 7) }) ?? []);
   });
+  const enCours = [...lues.map((m, index) => changees.find((c) => c.index === index)?.state ?? m.state), ...changees.filter((c) => c.index === null).map((c) => c.state)];
+  return [...nouvelles, ...enCours.filter((s) => s.siteId === p.villeId).flatMap((s) => demandeDeLaMenace(s, p) ?? [])];
 }
 
 // ——— Un pas pendant un tour : la source détruite, les créatures tuées ———
@@ -275,15 +282,15 @@ export async function apresLeCombatDeLaMenace(
 
 type OffreDeMenace = { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string };
 
-async function offrirEtNoter(supabase: TypedClient, p: OffreDeMenace, m: MenaceLue, offre: Parameters<typeof offrirQuete>[1]["offre"]): Promise<string | null> {
-  const res = await offrirQuete(supabase, { ...p, offre });
+async function offrirEtNoter(supabase: TypedClient, p: OffreDeMenace, m: MenaceLue, offre: Parameters<typeof offrirQuete>[1]["offre"], nomDuDonneur?: string): Promise<{ title: string; etapes: string[] } | null> {
+  const res = await offrirQuete(supabase, { ...p, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}) });
   if (!res.ok) {
     console.warn(`Offre de quête de menace refusée par le moteur (${res.raison})`);
     return null;
   }
   const releve = releveDuTour(supabase, p);
   await ecrireLEtat(supabase, { callerId: p.callerId, block: m.block, state: { ...m.state, questBlockId: res.blockId }, releve });
-  return res.title;
+  return { title: res.title, etapes: res.etapes };
 }
 
 /** Les indices d'une menace que le personnage vient de découvrir ouvrent une offre de quête, comme ceux d'une intrigue. */
@@ -296,33 +303,45 @@ export async function ouvrirQuetesDeMenace(supabase: TypedClient, p: OffreDeMena
     const m = menaces.find((x) => x.state.seed === clue.seed && x.state.status === "active" && !x.state.questBlockId);
     if (!m || faites.has(clue.seed)) continue;
     const [city] = await listEntitiesByIds(supabase, [m.state.siteId]);
-    const title = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDUnIndice(clue.text, city?.name ?? "la ville") });
-    if (!title) continue;
+    const posee = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDUnIndice(clue.text, city?.name ?? "la ville", clue.seed) });
+    if (!posee) continue;
     faites.add(clue.seed);
-    out.push({ title });
+    out.push({ title: posee.title });
   }
   return out;
 }
 
+type OffreLue = { donneur: string | null; title: string; etapes: string[] };
+
 /**
- * Un proche de victime présent demande de l'aide, ou la prime de la ville où
- * l'on se trouve se lit sur une affiche : une offre par tour au plus.
+ * Un proche de victime présent demande de l'aide : une offre par tour au plus.
  *
  * Coût : rien quand personne ne demande ; sinon une lecture, puis l'offre.
  */
 export async function demanderDeLAideContreUneMenace(
   supabase: TypedClient,
-  p: OffreDeMenace & { destiny: Destiny; menaces: readonly ThreatState[]; presents: readonly { id: string; name: string }[]; cityId: string | null }
-): Promise<boolean> {
+  p: OffreDeMenace & { destiny: Destiny; menaces: readonly ThreatState[]; presents: readonly { id: string; name: string }[] }
+): Promise<OffreLue | null> {
   const demandeur = demandeurPresent(p.menaces, p.presents, p.destiny);
-  const prime = demandeur ? null : primeOfferte(p.menaces, p.cityId);
-  const seed = demandeur?.seed ?? prime?.seed;
-  if (seed === undefined) return false;
-  const m = (await lireLesMenaces(supabase, p.worldId)).find((x) => x.state.seed === seed);
-  if (!m || m.state.status !== "active" || m.state.questBlockId) return false;
-  if (demandeur) return (await offrirEtNoter(supabase, p, m, { kind: "nouvelle", quete: queteDUnProche(demandeur.npcId, demandeur.npcName) })) !== null;
+  const m = demandeur ? await menaceSansQuete(supabase, p.worldId, demandeur.seed) : null;
+  if (!demandeur || !m) return null;
+  const posee = await offrirEtNoter(supabase, p, m, { kind: "nouvelle", quete: queteDUnProche(demandeur.npcId, demandeur.npcName, demandeur.seed) }, demandeur.npcName);
+  return posee && { donneur: demandeur.npcName, ...posee };
+}
+
+/** V4-24 — La prime de la ville où l'on se trouve, lue sur une affiche. Même coût. */
+export async function lireLaPrime(supabase: TypedClient, p: OffreDeMenace & { menaces: readonly ThreatState[]; cityId: string | null }): Promise<OffreLue | null> {
+  const prime = primeOfferte(p.menaces, p.cityId);
+  const m = prime ? await menaceSansQuete(supabase, p.worldId, prime.seed) : null;
+  if (!prime || !m) return null;
   const [city] = await listEntitiesByIds(supabase, [m.state.siteId]);
-  return (await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDeLaPrime(city?.name ?? "la ville") })) !== null;
+  const posee = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDeLaPrime(city?.name ?? "la ville", prime.seed) });
+  return posee && { donneur: null, ...posee };
+}
+
+async function menaceSansQuete(supabase: TypedClient, worldId: string, seed: number): Promise<MenaceLue | null> {
+  const m = (await lireLesMenaces(supabase, worldId)).find((x) => x.state.seed === seed);
+  return m && m.state.status === "active" && !m.state.questBlockId ? m : null;
 }
 
 // ——— Les rencontres ———

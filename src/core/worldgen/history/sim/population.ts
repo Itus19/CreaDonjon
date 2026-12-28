@@ -8,6 +8,9 @@ import { migrer, type TravailMigrations } from "./migrations";
 import { fonderLignees, melangerLignees } from "./lignees";
 import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
+import { effetDe, heriterDesTraces } from "./reponses";
+import { plafondMarque, terreInterdite } from "./puissances";
+import { naissancesDeLaVille, partagerLesNaissances } from "./longevite";
 
 /**
  * V3.2-189 (specs/histoire-du-monde.md §5.4, lignes directrices du ticket) —
@@ -82,8 +85,10 @@ const LISSAGE = 0.2;
  * La part des gens du pays dans une colonie. Écart aux lignes directrices
  * (la colonie prenait les seules parts de sa mère) : une ville de la carte
  * fondée par une mère d'un autre peuple n'aurait plus trace du sien.
+ * V4-232 : un cinquième (un dixième laissait trois villes sur quatre à
+ * plusieurs peuples).
  */
-const PART_DU_PAYS = 0.1;
+const PART_DU_PAYS = 0.2;
 /**
  * V3.2-190 — le poids de l'ouverture au commerce dans le plafond : une ville
  * coupée de tous ses liens perd un quart de son plafond. Écart aux lignes
@@ -105,10 +110,10 @@ export function debutDeLaConvergence(
   return presentYear - Math.max(30, Math.ceil(0.15 * years));
 }
 
-/** Le temps qu'il faut au moins à une ville pour atteindre `population` âmes. */
-export function delaiDeCroissance(population: number): number {
+/** Le temps qu'il faut au moins à une ville pour atteindre `population` âmes ; `rythme` : celui des naissances de son peuple (V4-41). */
+export function delaiDeCroissance(population: number, rythme = 1): number {
   return population > COLONS
-    ? Math.log(population / COLONS) / CROISSANCE_MAX
+    ? Math.log(population / COLONS) / (CROISSANCE_MAX * rythme)
     : 0;
 }
 
@@ -127,7 +132,7 @@ export function plafondDe(capacite: number, recolteLissee: number): number {
 
 /** Le plafond de la ville `i` (V3.2-190 : l'ouverture au commerce, 1 sans l'économie, l'abaisse d'un quart au plus). */
 export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: number): number {
-  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i]));
+  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])) * plafondMarque(state, i);
 }
 
 /**
@@ -139,9 +144,11 @@ export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
 export function vivreUneSaison(state: WorldSimState, year: number, i: number, monde: MondeSim, morts: number): void {
   const p = state.population;
   const rec = state.recoltes;
-  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25);
+  const rythme = naissancesDeLaVille(state, monde, i);
+  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * rythme * effetDe(state, i, "croissance"));
+  partagerLesNaissances(state, monde, i, p.pop[i], pop, rythme);
   const debut = rec.famineDebut[i];
-  const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]), 0.25);
+  const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]) * effetDe(state, i, "faim"), 0.25);
   pop *= (1 - morts) * (1 - faim);
   if (faim > 0.0125 || morts > 0) p.dernierFleau[i] = faim >= morts ? "famine" : (state.fleaux[i][0]?.[1] ?? "catastrophe");
   p.pop[i] = pop;
@@ -188,7 +195,7 @@ export function planPopulation(
   const voulue = new Array<number>(n).fill(Infinity);
   for (let i = 0; i < n; i++)
     if (!monde.horsCarte[i])
-      voulue[i] = present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]));
+      voulue[i] = present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]));
   for (const war of world.anchors) {
     if (war.startYear < start) continue;
     for (const s of world.states) {
@@ -203,7 +210,7 @@ export function planPopulation(
     if (
       !monde.horsCarte[i] &&
       (voulue[i] < start ||
-        delaiDeCroissance(monde.popCarte[i]) > EXISTE_AU_DEPART * years)
+        delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]) > EXISTE_AU_DEPART * years)
     )
       graines[i] = 1;
 
@@ -274,7 +281,7 @@ export function planPopulation(
         monde.horsCarte[i] ||
         effective[i] <= voulue[i] ||
         voulue[i] >=
-          present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]))
+          present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]))
       )
         continue;
       graines[i] = 1;
@@ -328,6 +335,7 @@ export function planPopulation(
     parts,
     lignees: [...parts],
     fondeeEn,
+    refondee: new Array<boolean>(n).fill(false),
     ruinee: new Array<number | null>(n).fill(null),
     causeDeRuine: new Array<string | null>(n).fill(null),
     dernierFleau: new Array<string | null>(n).fill(null),
@@ -435,9 +443,11 @@ function fonder(
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
   }
   fonderLignees(p, monde, i, mere, PART_DU_PAYS);
+  heriterDesTraces(state, i, mere, year);
   const refondation = p.ruinee[i] !== null;
   p.pop[i] = colons;
   p.fondeeEn[i] = year;
+  if (p.refondee) p.refondee[i] = refondation;
   p.ruinee[i] = null;
   p.causeDeRuine[i] = null;
   p.recolteLissee[i] = 1;
@@ -450,7 +460,7 @@ function fonder(
     mere >= 0 && state.population.fondeeEn[mere] !== null
       ? [
           eventId(
-            "founding",
+            state.population.refondee?.[mere] ? "refounding" : "founding",
             state.population.fondeeEn[mere] ?? year,
             monde.siteIds[mere],
           ),
@@ -595,16 +605,19 @@ export function stepPopulation(
     // V3.2-201 : une ville rattrapée de `k` saisons ne vit que le reste de l'année (ses morts d'avant sont déjà ôtées).
     const faites = state.rattrapage ? saisonsFaites(state, i, year) : 0;
     const dt = faites === 0 ? 1 : (4 - faites) / 4;
+    // V4-41 : une espèce qui vit longtemps a peu d'enfants, et pèse moins vite dans une ville mêlée.
+    const rythme = naissancesDeLaVille(state, monde, i);
     let pop = croitre(
       avant,
       plafondDeLaVille(state, monde, i),
-      dt,
+      dt * rythme * effetDe(state, i, "croissance"),
     );
+    partagerLesNaissances(state, monde, i, avant, pop, rythme);
     const debutFamine = rec.famineDebut[i];
     const faimDeLAnnee =
       debutFamine === null
         ? 0
-        : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]);
+        : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]) * effetDe(state, i, "faim");
     const faim = faites === 0 ? faimDeLAnnee : 1 - Math.pow(1 - faimDeLAnnee, dt);
     const catastrophe = cat.mortsDeLAnnee[i];
     pop *= (1 - catastrophe) * (1 - faim);
@@ -665,7 +678,8 @@ export function stepPopulation(
       // V3.2-192 : dans la fenêtre de convergence, une ville de la carte désertée est refondée sans attendre.
       if (monde.horsCarte[i]) continue;
       const forcee = travail.refonder && year >= travail.convergence;
-      if (!forcee && year - ruinee < DELAI_DE_REFONDATION) continue;
+      // V4-42 : on ne rebâtit pas sur une terre maudite, tant que la marque est vive.
+      if (!forcee && (year - ruinee < DELAI_DE_REFONDATION || terreInterdite(state, i))) continue;
       mere = mereSousPression(state, monde, travail.proches, i);
       if (mere < 0 && forcee) {
         mere = voisinePlusProche(state, monde, i);

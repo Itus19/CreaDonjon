@@ -1,5 +1,8 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
+import { represaillesDesEffets } from "@/src/core/rules/represailles";
+import { ciblesQuiSeSouviennent } from "@/src/core/rules/spellCast";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
 import { chargeDuTexte, renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
 import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
@@ -26,7 +29,7 @@ import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
-import { npcAttackFromAction, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, npcAttackFromAction, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -40,21 +43,24 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
 import { chiffrerLeConvoque } from "@/src/server/services/convoqueALaTable";
+import { reservoirDesUsages } from "@/src/core/rules/reservoir";
+import { contreMarqueDeLEtiquette } from "@/src/core/rules/convocation";
 import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
-import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
+import { frappeSousLaCrosse, sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
-import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, MAIN_DU_MAGE, porteUneTrousseDEmpoisonneur, prochesDeLaMainDuMage, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
-import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, objetDeSortDe, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
+import { etatsDeLaLanceuseCeTour } from "@/src/server/services/etatsAuLancer";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -183,6 +189,9 @@ import { activationLimitAllows, daterPourLeTour, faitCeTour, spendTurnBudgetFor 
 
 /** V4-197 (Fureur bestiale) : la clé du tour du maître qui date la première touche de son compagnon sur sa proie marquée. */
 const CLE_FUREUR_MARQUEE = "fureur-marquee";
+import { jetsDArme, type SortDuJet } from "@/src/core/rules/optionsAuJet";
+import type { RollGesture, RollOptionRoll } from "@/src/core/schemas/rule-blocks/rollOptions";
+import type { JouerLesOptions, OptionCochee } from "@/src/server/services/optionsAuJet";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
@@ -222,7 +231,15 @@ async function loadActor(
     deathSaves: { ...state.death_saves },
     resources: { ...state.resources },
     budget: params.scene ? budgetOf(params.scene, params.entityId, params.budgetSpeed) : { action: 1, bonus: 1, reaction: 1, movement: params.budgetSpeed, free: 1 },
+    // V4-197 (Égide arcanique) : son réservoir, s'il en porte un (ses usages déjà lus).
+    ...withReservoir(state.resources),
   };
+}
+
+/** V4-197 (Égide arcanique) : le réservoir que portent ces usages, prêt à étaler dans un acteur. */
+function withReservoir(usages: Readonly<Record<string, number>>): { reservoir?: NonNullable<TurnActor["reservoir"]> } {
+  const r = reservoirDesUsages(usages);
+  return r ? { reservoir: r } : {};
 }
 
 /** Une phrase par changement — c'est ce que l'écran affiche et ce que la narration recevra. */
@@ -242,6 +259,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
     case "drop_to_zero":
       return change.text;
+    case "absorbed":
+      return `${change.label} de ${nameOf(change.who)} prend ${change.amount} dégâts à la place de ${nameOf(change.pour)}`;
     case "hint":
     case "ignored":
       return null;
@@ -412,7 +431,13 @@ export async function applyResolvedEffects(
       conditions: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
       resources: {},
       budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 },
-      ...(porteSesJets && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
+      ...(porteSesJets && p.entity_id
+        ? await (async () => {
+            const etat = await getEntityRuntimeState(supabase, p.entity_id!, params.campaignId);
+            // V4-197 (Égide arcanique) : un PJ porte son réservoir sur sa ligne (le même état de jeu, déjà lu).
+            return { deathSaves: { ...etat.death_saves }, ...(isPc ? withReservoir(etat.resources) : {}) };
+          })()
+        : {}),
       // V4-115 (F5) : une créature garde le type des dégâts subis jusqu'au début de son tour (Régénération du troll).
       ...(!isPc ? { memoireDesDegats: true } : {}),
     };
@@ -597,6 +622,27 @@ export async function applyResolvedEffects(
     persisted.push(names[who] ?? who);
   }
 
+  // V4-197 (Égide arcanique) : ce que les réservoirs ont pris, retiré de l'état de jeu de leur porteur.
+  for (const c of applied.changes) {
+    if (c.kind !== "absorbed") continue;
+    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    if (!entite) continue;
+    if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
+      nonSignables.push(`${names[c.who] ?? entite} : ${c.amount} points de ${c.label.toLowerCase()} pris, à décompter par le MJ.`);
+      continue;
+    }
+    const etat = await getEntityRuntimeState(supabase, entite, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: entite,
+      campaignId: params.campaignId,
+      patch: { resources: { ...etat.resources, [c.key]: Math.max(0, (etat.resources[c.key] ?? 0) - c.amount) } },
+      note: `${params.note} : ${c.label} −${c.amount}`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId),
+      actor: "system",
+      actorUserId: params.callerId,
+    });
+  }
+
   // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
   for (const c of applied.changes) {
     if (c.kind !== "drop_to_zero" || !c.depense) continue;
@@ -779,7 +825,7 @@ export async function applyResolvedEffects(
   );
   const concentrations =
     coupsSurPnj.length > 0
-      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
+      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined, campaignId: params.campaignId })
       : { mj: [], publiques: [] };
 
   // V4-168 : à la table (journal du MJ, ou geste signé d'une joueuse), un PJ concentré qui perd des PV reçoit sa
@@ -980,13 +1026,15 @@ export type TargetedRollErrorReason =
 
 /** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
 function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
-  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined && action.knockOut === undefined)) return action;
+  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined && action.knockOut === undefined && action.damageOptions === undefined)) return action;
   const reste = { ...action };
   delete reste.brutalEffects;
   // V4-189 : « Assommer » se choisit aux dégâts.
   delete reste.knockOut;
   // V4-172 : les techniques du moine se choisissent aussi aux dégâts.
   delete reste.monkTechniques;
+  // V4-211 : les options au jet proposées aux dégâts aussi.
+  delete reste.damageOptions;
   return reste;
 }
 
@@ -1303,7 +1351,7 @@ export async function resolveTargetedRoll(
      * chemin avec le jet déjà lancé, modifié par les réactions — aucun dé
      * n'est relancé, aucune fenêtre ne se rouvre.
      */
-    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string; /** V4-107 */ extras?: { damageType: string; total: number }[] } };
+    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string; /** V4-107 */ extras?: { damageType: string; total: number }[]; /** V4-197 (Égide projetée) */ prisPar?: { who: string; key: string } } };
     /** V3.1-196 (ADR 0098) : un sort lancé par l'effet gratuit d'une aptitude — passé par le service des activations seul, jamais par une route. */
     freeCast?: boolean;
     /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
@@ -1314,6 +1362,8 @@ export async function resolveTargetedRoll(
     activerArmeSacree?: ActiverArmeSacree;
     /** V4-172 : la frappe du moine et ses techniques (`moineALaTable`), fournies par la route et la reprise d'une fenêtre, pour la même raison. */
     moine?: MoineALaTable;
+    /** V4-211 (brique A14) : les options au jet cochées qui jouent une activation (`optionsAuJetALaTable`), fournies par la route pour la même raison. */
+    jouerLesOptions?: JouerLesOptions;
     /** V4-95 : le tir rejoué contre le porteur du Bouclier d'attraction des projectiles (la phrase qui le dit) ; jamais par une route. */
     tirAttire?: string;
   }
@@ -1460,6 +1510,19 @@ export async function resolveTargetedRoll(
   }
   const actorName = ctx?.entityName ?? actorParticipant?.label ?? "?";
   const actorTriggerKey = ctx ? ctx.entityId : null;
+  /** V4-211 (brique A14) : les options cochées à ce jet, vérifiées et jouées par la fiche ; un refus se dit, le jet part. */
+  const jouerLesOptions = async (fiche: CharacterActionContext, cochees: readonly OptionCochee[], rolls: readonly RollOptionRoll[], sort?: SortDuJet): Promise<void> => {
+    if (!params.jouerLesOptions) throw new Error("Options au jet demandées sans service pour les jouer.");
+    const a = input.action;
+    const gestesPris: RollGesture[] = a.kind === "weapon" ? [...(a.brutal ? (["brutal_strike"] as const) : []), ...(a.monkStrike === "flurry" ? (["flurry_of_blows"] as const) : []), ...(a.reckless ? (["reckless"] as const) : []), ...(a.sacred ? (["sacred_weapon"] as const) : [])] : [];
+    const r = await params.jouerLesOptions(fiche, { cochees, rolls, ...(sort ? { sort } : {}), gestesPris, cibleParticipantId: target.id });
+    for (const f of r.faits) fait(f);
+    annonces.push(...r.annonces);
+    if (!r.joue) return;
+    // La suite de CE jet (DD, critique, effets actifs) lit la fiche telle que l'activation vient de la laisser.
+    const relue = await resolveCharacterActionContext(supabase, fiche.entityId, params.campaignId, params.locale);
+    if (relue) Object.assign(fiche, relue);
+  };
   // V3.1-160 : ceux qui pourraient réagir — tous les PJ du combat chez le MJ ; chez une joueuse, ses seules fiches.
   let pool: ReactorPool | null = null;
   const reactorPool = async (): Promise<ReactorPool> => {
@@ -1954,6 +2017,8 @@ export async function resolveTargetedRoll(
       const caracDuCoupAuBut = action.trueStrike ? caracDuCoupAuButALaTable(ctx) : null;
       if (caracDuCoupAuBut && "refus" in caracDuCoupAuBut) return { ok: false, reason: caracDuCoupAuBut.refus };
       if (caracDuCoupAuBut) hintsBefore.push(`${actorName} lance Coup au but : son attaque se fonde sur sa caractéristique d'incantation.`);
+      // V4-211 (brique A14) : ce que ses règles proposent à ce jet, une fois le jet permis ; un bonus posé vaut déjà (la fiche est relue).
+      if (action.options?.length) await jouerLesOptions(ctx, action.options, jetsDArme("attack", action.itemId === "unarmed"));
       const rolled = await rollWeaponAttack(supabase, {
         ...(caracDuCoupAuBut ? { caracImposee: caracDuCoupAuBut.carac } : {}),
         entityId: ctx.entityId,
@@ -1993,13 +2058,17 @@ export async function resolveTargetedRoll(
       // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 (une lecture des effets de la ligne).
       const retour = actorParticipant ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, participantId: actorParticipant.id }) : 0;
       const parSesEffets = effetsDeLAttaquant && !effetsDeLAttaquant.vide ? effetsDeLAttaquant.attaque : null;
+      // V4-247 (Voile défensif) : les dés que le PJ visé retire de chaque attaque contre lui (ses effets, déjà lus).
+      const desDeLaCible = [...briquesCible, ...briquesDeZoneCible].flatMap((b) =>
+        b.rolls?.dice_against ? [{ count: b.rolls.dice_against.count, faces: b.rolls.dice_against.faces, label: "défense de la cible", source: "effect:defense", soustrait: true as const }] : [],
+      );
       attack = resolveAttackRoll(
         {
           abilityMod: retour,
           proficiencyBonus: monsterAction.attack_bonus,
           proficient: true,
           advantage: combineAdvantage(avantage, parSesEffets?.etat ?? "normal"),
-          ...(parSesEffets ? { bonus: parSesEffets.valeur, bonusDice: parSesEffets.des } : {}),
+          ...(parSesEffets || desDeLaCible.length > 0 ? { bonus: parSesEffets?.valeur ?? 0, bonusDice: [...(parSesEffets?.des ?? []), ...desDeLaCible] } : {}),
         },
         rngAttaque,
       );
@@ -2037,6 +2106,8 @@ export async function resolveTargetedRoll(
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
         // V4-197 (Maître télékinétique) : concentré sur un sort qui l'arme, l'attaque se paie par l'action Bonus, l'action épuisée.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackWhileConcentrating && !enPlus && !frappeDuMoine && (await concentreSurUnSortArme(supabase, ctx.sheet.bonusAttackWhileConcentrating, ctx.entityId, params.campaignId)) ? { pendantLaConcentration: true } : {}),
+        // V4-247 (Vif carquois) : une arme à distance, l'action épuisée, tire ses attaques par l'action Bonus.
+        ...(action.kind === "weapon" && ctx?.sheet.rangedBonusAttacks && !enPlus && !frappeDuMoine && armeDuJet?.properties.includes("ranged") ? { pendantLaConcentration: true, attaquesParBonus: ctx.sheet.rangedBonusAttacks } : {}),
         // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
         ...(action.kind === "weapon" && ctx?.sheet.agileStrikes && armeDuJet?.properties.includes(PROPRIETE_MAINS_NUES) && !frappeDuMoine ? { frappeAgile: true } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
@@ -2365,6 +2436,15 @@ export async function resolveTargetedRoll(
       shown.push(rolled.damage);
       extras = (rolled.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total }));
       for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
+      // V4-195 (Crosse des druides) : la force, choisie à ce coup, si l'arme frappe bien sous le sort.
+      if (action.shillelaghForce && !caracDuCoupAuBut) {
+        const objetDuCoup = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
+        const refDuCoup = objetDuCoup ? ((objetDuCoup as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
+        if (refDuCoup?.kind === "rule" && frappeSousLaCrosse(refDuCoup.key, ctx.sheet.armeDeSort)) {
+          damageType = "force";
+          fait("Crosse des druides : dégâts de force.");
+        } else fait("Crosse des druides : l'arme ne frappe pas sous le sort, les dégâts restent ceux de l'arme.");
+      }
       if (caracDuCoupAuBut) {
         // V4-195 (Coup au but) : radiants si la personne l'a pris ; et les dés radiants du niveau, doublés au critique.
         if (action.trueStrikeRadiant) damageType = "radiant";
@@ -2475,6 +2555,25 @@ export async function resolveTargetedRoll(
             extras.push({ damageType: "force", total: roll.total });
             fait(`${actorParticipant.label} frappe la proie marquée par ${c.maitre.label} : ${roll.total} dégâts de force en plus.`);
           }
+          // V4-197 (Asservissement) : la première touche de chaque tour de l'aberration asservie sur une créature sous le
+          // maléfice de son maître ajoute les dés du sort, psychiques ; daté sur la ligne du maître, une clé par tour joué.
+          const contre = contreMarqueDeLEtiquette(monster?.statBlock ?? null, actorParticipant.label);
+          const ligneDuMaitre = contre ? lignes.find((l) => l.id === actorParticipant.summoned_by) : undefined;
+          if (contre && ligneDuMaitre?.entity_id) {
+            const maitreDuSort = ligneDuMaitre.entity_id;
+            const porteurCible = porteurDeLaLigne(target, pcEntityIds);
+            const sousLeSort = effetsLus.some((e) => e.bearer === porteurCible && e.source === maitreDuSort && e.effectId.startsWith(contre.effectPrefix));
+            const cle = `asservissement:${turnStamp(combat.round, combat.turn_index)}`;
+            const acteur = { entityId: maitreDuSort };
+            if (sousLeSort && (await faitCeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur })) === false) {
+              await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur });
+              const roll = resolveDamageRoll({ formula: `${contre.count}d${contre.faces}`, critical: critique }, rngDegats);
+              await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+              shown.push(roll);
+              extras.push({ damageType: contre.damageType, total: roll.total });
+              fait(`${actorParticipant.label} frappe ${target.label}, sous le maléfice de ${ligneDuMaitre.label} : ${roll.total} dégâts en plus.`);
+            }
+          }
           // V4-197 (Charge de la bête des terres) : son dernier pas, en ligne droite d'au moins 6 m jusqu'à la cible, donne
           // les dés en plus (du même type) et renverse une cible assez petite.
           const charge = c ? chargeDuTexte(actionDeFiche(monsterAction).text) : null;
@@ -2556,9 +2655,14 @@ export async function resolveTargetedRoll(
                 // V4-197 (Omniprésence, esquisse A) : les autres créatures debout du combat, lues seulement si la fiche le permet.
                 ...(ctx.sheet.tripSecondTarget
                   ? {
-                      secondesCibles: (participantsSignes ?? (await listCombatParticipants(supabase, combat.id)))
-                        .filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && (l.hp_current ?? 1) > 0)
-                        .map((l) => ({ id: l.id, nom: l.label })),
+                      // « à 1,50 m ou moins de votre main du mage » : mesurées depuis la main posée du roublard.
+                      secondesCibles: await (async () => {
+                        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+                        const soi = lignes.find((l) => l.entity_id === ctx.entityId);
+                        const main = soi ? objetDeSortDe(lignes, soi.id, MAIN_DU_MAGE) : null;
+                        const candidates = lignes.filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
+                        return prochesDeLaMainDuMage(candidates, main).map((l) => ({ id: l.id, nom: l.label }));
+                      })(),
                     }
                   : {}),
               }),
@@ -2625,8 +2729,34 @@ export async function resolveTargetedRoll(
       return !("error" in arme) && !arme.weapon.isRanged;
     })() : false;
     if (action.kind === "weapon" && action.knockOut && !assommer) fait("Assommer : seulement d'un coup au corps à corps ; les dégâts s'appliquent normalement.");
+    const premierCoup = effects.length;
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
     degatsAPart(extras, critique);
+    // V4-247 (Armure d'Agathys) : le PJ touché au corps à corps par un monstre, tant qu'il a des PV temporaires, lui rend
+    // des dégâts. Coût (QUOTAS) : une lecture des effets du PJ, seulement pour ce coup-là (MJ qui lance pour un monstre).
+    const coupAuContactDeMonstre = action.kind === "monster_action" && monsterAction !== null && !estUnProjectile({ texte: `${monsterAction.name} ${monsterAction.description ?? ""}` }) && !/ranged attack|attaque à distance/i.test(monsterAction.description ?? "");
+    if (coupAuContactDeMonstre && !joueur && targetIsPc && target.entity_id && actorParticipant && (target.temp_hp ?? 0) > 0) {
+      const porteur = target.entity_id;
+      const lus = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [porteur], participantIds: [] })).flatMap((r) => {
+        const e = effectFromRow(r, porteur);
+        return e ? [e] : [];
+      });
+      for (const r of represaillesDesEffets(lus, target.temp_hp ?? 0)) {
+        effects.push({ action: "deal_damage", who: `participant:${actorParticipant.id}`, amount: r.amount, damage_type: r.type, critical: false });
+        fait(`${r.label} : ${actorParticipant.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
+    }
+    // V4-197 (Égide projetée) : le réservoir de celui qui a réagi prend ces dégâts (toutes leurs parts) à la place de la cible.
+    const prisPar = params.preset?.damage?.prisPar;
+    if (prisPar) {
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const ligneDuGardien = prisPar.who.startsWith("participant:") ? lignes.find((l) => `participant:${l.id}` === prisPar.who) : lignes.find((l) => l.entity_id === prisPar.who);
+      const gardien = ligneDuGardien ? `participant:${ligneDuGardien.id}` : null;
+      if (gardien) for (let i = premierCoup; i < effects.length; i++) {
+        const e = effects[i]!;
+        if (e.action === "deal_damage" && e.who === targetKey) effects[i] = { ...e, absorbed_by: { who: gardien, key: prisPar.key } };
+      }
+    }
     // V4-132 sur le modèle de V4-94 : une arme enduite qui blesse expose la cible au poison, et la dose part.
     if (action.kind === "weapon" && ctx && !params.preset?.damage) {
       const arme = armeDuPersonnage(ctx, action.itemId);
@@ -2708,6 +2838,8 @@ export async function resolveTargetedRoll(
         return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
       }
     }
+    // V4-211 (brique A14) : ce que ses règles proposent à ce sort, joué avant lui ; `castSpell` relit la fiche.
+    if (action.options?.length && !action.seekingReroll) await jouerLesOptions(ctx, action.options, [input.kind], { key: action.spellKey, level: action.slotLevel, school: mechanics?.school });
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
       // V4-159 : les dés de la formule principale saisis à la table.
@@ -2726,6 +2858,7 @@ export async function resolveTargetedRoll(
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
+      ...(action.convertTo ? { convertirEn: action.convertTo } : {}),
       // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
       lireLumiere: (fiche: CharacterActionContext) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     };
@@ -2735,7 +2868,8 @@ export async function resolveTargetedRoll(
     const issuesImposeesParLeLanceur = async (cibles: readonly CombatParticipantRow[]): Promise<Map<string, "fail" | "disadvantage">> => {
       const issues = new Map<string, "fail" | "disadvantage">();
       const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-      if (echecsImposes.length === 0 || cibles.length === 0) return issues;
+      // V4-197 (Embuscade magique) : même sans cible au lancer (une zone vide), ses états au lancer se gardent pour le tour.
+      if (echecsImposes.length === 0 || (cibles.length === 0 && !echecsImposes.some((r) => r.for_the_turn))) return issues;
       const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
       const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
       // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
@@ -2748,7 +2882,16 @@ export async function resolveTargetedRoll(
           });
       const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
       // V4-197 : Cachée compte comme Invisible ; lus avant que le sort ne fasse tomber l'Invisibilité (« pendant ce tour »).
-      const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key));
+      // V4-197 (Embuscade magique) : et ceux qu'elle portait en lançant ce sort plus tôt dans son tour.
+      const casterConditions = await etatsDeLaLanceuseCeTour(supabase, {
+        campaignId: params.campaignId,
+        entityId: ctx.entityId,
+        callerIsGm: !joueur,
+        regles: echecsImposes,
+        spellKey: action.spellKey,
+        casterConditions: etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key)),
+        tour: "table",
+      });
       // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
       const casterEffects = ctx.activeEffects.map((e) => e.effectId);
       const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: echecsImposes, ctx, lanceuse, cibles });
@@ -3053,6 +3196,21 @@ export async function resolveTargetedRoll(
         pendingSave = null;
         amount = reussite.damage;
       }
+      // V4-247 (Amis) : la cible qui porte encore le souvenir du sort, posé par ce personnage, réussit d'office.
+      // Coût (QUOTAS) : une lecture des effets de la cible, seulement pour un sort qui le demande.
+      const souvenu = mechanics.save.successIfBears;
+      if (pendingSave && souvenu) {
+        const siens = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: target.entity_id ? [target.entity_id] : [], participantIds: [target.id] })).flatMap((r) => {
+          const e = effectFromRow(r, target.id);
+          return e ? [{ bearer: target.id, effectId: e.effectId, source: e.source }] : [];
+        });
+        if (ciblesQuiSeSouviennent(siens, { effectId: souvenu, lanceur: ctx.entityId, cibles: [target.id] }).has(target.id)) {
+          effects.push(...effectsForSaveOutcome(pendingSave.effect, true, targetKey));
+          fait(`${actorName} lance ${spellName} sur ${target.label} : la cible se souvient du sort, sauvegarde réussie d'office.`);
+          amount = pendingSave.effect.on_success.damage;
+          pendingSave = null;
+        }
+      }
       if (pendingSave) {
         // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
         // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).
@@ -3118,6 +3276,8 @@ export async function resolveTargetedRoll(
             resolu: e,
             rng: rngAttaque,
             joueuse: joueur,
+            // V4-197 (Briseur de sorts) : rien ne finit, l'emplacement payé est gardé (un objet qui lance le sort n'en paie pas).
+            ...(cast.spellRecall?.gratuit || params.freeCast ? {} : emplacementGardePour(ctx, action.spellKey, objet ? 0 : action.slotLevel)),
           });
           for (const f of faits) fait(f);
         } else if (e.action === "reveal" && e.what !== "defenses") {
@@ -3403,6 +3563,11 @@ export async function resolveTargetedRoll(
       ? { signedWrites: { ownEntityIds: new Set(ctx ? [ctx.entityId] : []), ...(jetonDegats ? { nonce: jetonDegats.nonce } : {}) }, participants: participantsSignes }
       : {}),
   });
+
+  // V4-211 (brique A14) : les options cochées aux dégâts, une fois ceux-ci appliqués (un effet de plus sur la cible touchée).
+  if (ctx && action.kind === "weapon" && action.damageOptions?.length && input.kind === "damage" && !panVise) {
+    await jouerLesOptions(ctx, action.damageOptions, jetsDArme("damage", action.itemId === "unarmed"));
+  }
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {

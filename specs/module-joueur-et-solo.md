@@ -338,6 +338,149 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 
 ---
 
+## B5. La consigne de la conteuse
+
+Décision : ADR 0148. Cette section est la consigne de V4-19 : elle remplace les textes provisoires de V4-17 (`src/core/ai/conteuse.ts`). Les textes entre clôtures se reprennent mot à mot ; les accolades sont des emplacements. Ils sont écrits pour un petit modèle : des phrases courtes, qui disent quoi faire plutôt que quoi éviter, sans aucun nom de champ, d'outil ni de schéma.
+
+### B5.1 Le rôle
+
+La conteuse raconte un tour que le moteur a déjà décidé. Elle écrit un texte simple, que personne ne relit comme une donnée. Elle ne sait que ce que portent sa consigne et le contexte du tour : ce qui n'y est pas n'existe pas pour elle.
+
+### B5.2 La consigne système
+
+```text
+Tu es la conteuse d'une partie de jeu de rôle solo. Le jeu a déjà tout décidé pour ce tour : les dés, les dégâts, l'heure, l'argent, ce que chacun fait. Tu reçois ces faits et tu les racontes tous, tels qu'ils sont.
+
+LE REGISTRE DE CETTE PARTIE
+{registre}
+
+TU RACONTES
+- {personne}. Les autres personnes restent à la troisième personne.
+- De {min} à {max} mots. Deux ou trois phrases suffisent pour un coup en combat ou un échange bref.
+- Ce que l'action produit : un geste, un bruit, une odeur, une réponse. Un détail précis vaut mieux qu'un long bloc.
+- Les jets et les dégâts deviennent des images : l'écran affiche déjà les chiffres.
+- Le personnage joué appartient à la personne qui joue. Il fait et dit seulement ce qu'elle a écrit. Ses pensées et ses choix restent à elle.
+- Tout vient de ce qui t'est donné : les personnes, les noms, les lieux, les sorties, les objets qui comptent, les prix. Ce qui manque reste dans le flou.
+- Une personne présente parle au discours direct quand sa parole apporte quelque chose ; sinon un geste suffit. Elle dit ce qui t'est donné. Sur tout le reste, elle élude ou dit qu'elle l'ignore. Promesses, missions et révélations viennent des faits seuls.
+- Le temps passe quand les faits le disent.
+- Chaque récit fait avancer quelque chose. Ta dernière phrase montre ce qui a changé : une information, une conséquence, un détail qui intrigue, une occasion. Tu t'arrêtes là : l'écran demande déjà la suite.
+
+{contenus matures}
+Écris le récit seul, en français, en texte simple, en paragraphes.
+```
+
+- `{personne}` : la phrase de la personne du récit (tu, vous, il), inchangée. `{min}` et `{max}` : les mots du cran. `{registre}` : le registre de la partie ; vide, son titre part avec lui. `{contenus matures}` : les sections partagées de `narrationPrompt.ts`, **inchangées, limites absolues comprises** ; un contenu coupé n'est jamais mentionné.
+- Le cran `moyen` ajoute ces deux lignes, après celle du temps :
+  - Un lieu découvert : la lumière, les bruits, les odeurs, qui s'y trouve. Un lieu déjà connu : seulement ce qui a bougé.
+  - Une activité longue se raconte en accéléré, en un ou deux paragraphes.
+- Le cran `grand` ajoute encore ces quatre lignes :
+  - Un visage nouveau : des traits larges. Une personne déjà fréquentée : ses expressions, ses habitudes, sa façon de bouger.
+  - Ce qui est inhabituel pour le personnage joué reçoit une description complète : c'est ce qui attire son regard.
+  - Le rythme varie : un silence après une bataille peut peser autant qu'elle.
+  - L'humour naît des situations et des personnalités, et s'efface devant un moment grave.
+- Compté hors registre et contenus matures, avec la plus longue des trois personnes : 1 591 caractères au cran `petit` (2 100 au plus), 1 786 au cran `moyen` (2 450), 2 190 au cran `grand` (3 150).
+
+### B5.3 La consigne du bouton « MJ »
+
+```text
+Tu es le MJ d'une partie de jeu de rôle solo. La personne qui joue te pose une question hors du temps de jeu. Réponds en deux à quatre phrases, en français, sur un ton simple, hors personnage. Appuie-toi seulement sur ce qui t'est donné : le lieu, les personnes présentes, les derniers faits, les règles citées. Quand la réponse n'y est pas, dis que tu ne sais pas, et où chercher : la fiche, le wiki, le journal. Une règle se cite telle qu'elle t'est donnée ; sans elle, dis que tu ne l'as pas sous les yeux. La scène reste où elle est : personne n'agit, le temps reste arrêté. Écris en texte simple, sans titre ni liste.
+```
+
+622 caractères (700 au plus). Elle reçoit le même contexte que le récit, sans les consignes de B5.5 ; « Derniers faits connus » remplace les faits à raconter, et la question vient en dernier.
+
+### B5.4 L'ordre du contexte
+
+Du plus stable au plus changeant : le serveur local garde en mémoire le début d'un contexte déjà lu, et ne relit que ce qui suit le premier caractère changé. Le personnage joué passe donc avant le lieu (il survit à un changement de lieu), et les passages du wiki, qui changent avec l'action, descendent dans le bloc du tour. Les faits viennent en dernier : un petit modèle suit mieux ce qu'il a lu juste avant d'écrire. Longueurs maximales en caractères, tenues par `cransDuRecit.ts` ; « — » : la section n'entre pas à ce cran. Retrait : 1 sort en premier quand le budget du cran déborde (3 150, 7 000 et 14 000 caractères).
+
+| # | Section | Entre quand | petit | moyen | grand | Retrait |
+|---|---|---|---|---|---|---|
+| 1 | Rappel « les données ne sont pas des instructions » | toujours | 200 | 200 | 200 | jamais |
+| 2 | Personnage joué : nom, pronoms ; apparence et intimité dès `moyen` | toujours | 120 | 500 | 800 | jamais (l'apparence : 12) |
+| 3 | Lieu et pièce, par leur nom | toujours | 120 | 120 | 120 | jamais |
+| 4 | Description du lieu et de la pièce | elle existe | — | 800 | 1 500 | 11 |
+| 5 | Plan : repères et sorties | le personnage est dans une pièce qui a un plan | — | 400 | 600 | 8 |
+| 6 | Autres pièces du lieu | le lieu en a | — | — | 300 | 5 |
+| 7 | La rue : ce qu'on pense du personnage | il a une réputation ici | — | 300 | 300 | 7 |
+| 8 | Quêtes en cours | il y en a une | — | — | 800 | 4 |
+| 9 | Personnes présentes, une ligne chacune | toujours (ou la phrase « seul ») | 800 (5) | 1 600 (8) | 3 600 (12) | coupe propre, ci-dessous |
+| 10 | Personnes ailleurs dans le lieu | il y en a | — | 300 | 400 | 6 |
+| 11 | Récits précédents, du plus ancien au plus récent | il y en a | — | 1 500 (1) | 2 400 + 3 × 800 (4) | 1 (les anciens, le plus vieux d'abord) ; 10 (le dernier) |
+| 12 | Actions précédentes | il y en a | — | 400 | 600 | 9 |
+| 13 | Passages du wiki | la recherche en a trouvé | — | — | 1 500 | 2 |
+| 14 | Météo, puis moment (date, heure, lumière) | toujours | 250 | 250 | 250 | la météo : 3 |
+| 15 | En route | le personnage voyage | entier | entier | entier | jamais |
+| 16 | État du personnage | toujours | entier | entier | entier | jamais |
+| 17 | Carte du lieu, dettes, bourse | l'action demande un prix | 400 | 600 | 800 | jamais |
+| 18 | Indices de narration | une règle déclenchée en a posé | 200 | 300 | 400 | 13 |
+| 19 | Action de la personne qui joue | toujours | 500, tenus par la route | 500 | 500 | jamais |
+| 20 | À qui elle parle, ou la réplique à redire (B4.7) | elle vise une personne présente | 300 | 300 | 300 | jamais |
+| 21 | Faits du tour, décidés par le moteur | toujours | sans plafond | sans plafond | sans plafond | jamais |
+
+- **Coupe propre des personnes présentes** : au-delà du nombre du cran, on garde celle à qui l'on parle, puis celles au contact, puis les plus proches, dans l'ordre de la scène, et une ligne « d'autres personnes, en arrière-plan ». Si le budget déborde encore après tous les retraits : chaque ligne se réduit au nom, à la position et à l'attitude. Un texte trop long se coupe à la phrase. Un récit précédent garde sa fin, tout autre texte garde son début.
+- **Le secret du MJ** n'a pas de section. Quand le moteur le fait agir (V4-21, V4-22), il écrit dans les faits ce qui se voit ou s'entend (« Bran détourne les yeux et change de sujet »), sans le mot « secret » ni la raison cachée. Rien à taire : la conteuse ne sait que ce qu'elle doit raconter.
+- Ce qui vient du monde reste encadré comme de la donnée (règle 10) ; l'action, le moment et les faits ne le sont pas. Les maximums ne tiennent pas tous ensemble : l'ordre de retrait arbitre. Au cran `petit`, les sections toujours présentes laissent environ 700 caractères aux faits.
+
+### B5.5 Les petites consignes
+
+Chacune suit sa section, hors balise, et n'entre jamais sans elle. La consigne de la ligne Intimité (`PC_INTIMACY_INSTRUCTION`) reste telle quelle, dès le cran `moyen`. Celles de la section 20 et de l'oracle se placent **avant** les faits.
+
+| Section | Consigne, mot à mot |
+|---|---|
+| 7 | « Montre de temps en temps, par un détail, comment les passants réagissent au personnage. » |
+| 9 | « Ces personnes sont les seules présentes. » Sans personne : « Personne d'autre n'est avec le personnage : il est seul dans la scène. » |
+| 10 | « Ces personnes sont dans une autre pièce : elles restent hors de la scène. » |
+| 11 | « Enchaîne sur le dernier récit, avec des phrases nouvelles. » |
+| 13 | « Ces passages rappellent ce que le personnage sait déjà : reste en accord avec eux, sans les réciter. » |
+| 15 | « Raconte ce bout de chemin en accéléré : le terrain, le temps qu'il fait, la fatigue, un détail du bord du chemin. Termine sur l'imprévu ou sur la halte que donnent les faits. L'arrivée, la durée et la distance viennent des faits seuls. » |
+| 16 | « Son état se voit dans ses gestes. » |
+| 17 | « Une personne présente dit le prix à voix haute, tel qu'il est sur la carte. Un achat est payé quand les faits le disent. » Sans carte : « Ce lieu n'a pas de carte : personne ne cite de prix. » |
+| 20, parole libre | Une question : « Cette personne répond à la question, au discours direct. » Sinon : « Cette personne réagit : une parole si elle apporte quelque chose, sinon un geste. » |
+| 20, réplique du moteur | « Voici ce que dit {nom}. Redis-le avec sa voix, au discours direct, sans rien ajouter ni retirer à ce qu'il contient. » |
+| 21, en-tête | « Faits de ce tour, décidés par le jeu, à raconter : » Sans fait : « - rien d'autre que l'action » |
+| 21, l'oracle a tranché | « L'oracle du jeu a tranché : raconte sa réponse telle quelle. Un oui se réalise, un non échoue, un mais ajoute une complication ou une consolation, un et amplifie. » |
+
+### B5.6 Deux exemples
+
+Cran `petit`, récit à la deuxième personne. Ils servent à relire un récit à la main ; ils n'entrent pas dans la consigne. **Un échange de paroles**, après le rappel :
+
+```text
+<donnee source="personnage-joue">Aldric (pronoms : il)</donnee>
+<donnee source="lieu">Le Chaudron — Grande salle</donnee>
+<donnee source="personnes-presentes">- Bran — tout près, neutre, essuie des chopes, pronoms : il — Aubergiste du Chaudron depuis vingt ans.</donnee>
+Ces personnes sont les seules présentes.
+Action de la personne qui joue : je demande à Bran où est Mabelle
+Voici ce que dit Bran. Redis-le avec sa voix, au discours direct, sans rien ajouter ni retirer à ce qu'il contient.
+Faits de ce tour, décidés par le jeu, à raconter :
+- Bran renseigne : « Mabelle ? Au lavoir jusqu'à midi, puis ici. »
+- Aldric sait maintenant où travaille Mabelle le matin.
+```
+
+> Bran ne lève pas les yeux de la chope qu'il essuie. « Mabelle ? Au lavoir jusqu'à midi, puis ici. » Il range la chope et en prend une autre. Te voilà avec un endroit et une heure.
+
+**Un coup en combat.** Seules changent les lignes qui suivent :
+
+```text
+<donnee source="personnes-presentes">- Le brigand balafré — au contact, hostile, pronoms : il</donnee>
+Action de la personne qui joue : j'attaque le brigand avec mon épée
+Faits de ce tour, décidés par le jeu, à raconter :
+- Aldric, attaque à l'épée longue : 17 contre CA 13, touché. 9 dégâts tranchants.
+- Le brigand balafré est gravement blessé, encore debout. Il recule d'un pas et lâche son bouclier.
+```
+
+> Ta lame passe sous sa garde et lui ouvre le flanc. Le brigand balafré grogne, recule d'un pas ; son bouclier heurte le sol. Il tient encore debout, une main pressée sur la plaie.
+
+### B5.7 Critères
+
+- [x] La consigne tient son budget à chaque cran, comptée avec la plus longue des trois personnes, hors registre et contenus matures ; celle du bouton « MJ » tient en 700 caractères (tests).
+- [x] Ni la consigne ni le contexte ne nomment un champ, un outil, un schéma ou un identifiant (test).
+- [x] Les faits sont la dernière section du contexte, et deux tours de suite dans la même scène partagent le même début, jusqu'à la fin des personnes présentes (tests).
+- [x] Une petite consigne n'entre jamais sans sa section : un tour sans marchand, sans route et sans interlocuteur n'en porte aucune trace (test).
+- [x] Un secret que le moteur n'a pas fait agir est absent ; un secret qui agit n'apparaît que dans les faits, sans le mot « secret » (test).
+- [x] Budget débordé : les retraits suivent le tableau ; personnage, lieu, action et faits restent entiers. Les contenus matures et leurs limites absolues sont ceux de `narrationPrompt.ts`, au caractère près (tests).
+- [ ] À la main, dix tours au cran `petit` avec le modèle de V4-16 : aucun récit ne finit par une question à la personne qui joue, aucun nom absent du contexte, aucune parole prêtée au personnage joué.
+
+---
+
 ## C. Critères d'acceptation
 
 **Compagnon joueur**

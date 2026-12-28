@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
+import { ENTETES_AZGAAR } from "./lib/monde/azgaar";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
+  // V4-5 — l'app installée emporte son serveur sans `node_modules` complet :
+  // Next rassemble alors ce qu'il faut dans `.next/standalone`. Demandé
+  // seulement par `poste/scripts/construire.mjs` : le build de Vercel ne
+  // change pas.
+  output: process.env.CONSTRUIRE_LE_POSTE === "1" ? "standalone" : undefined,
   // AG-23 — le compilateur React mémoïse composants et valeurs à la
   // compilation : moins de rendus inutiles sans useMemo écrits à la main.
   // Accepté par l'auteur le 24 nov. (babel-plugin-react-compiler, MIT,
@@ -88,6 +94,10 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // V4-244 (ADR 0191) : le generateur de cartes d'Azgaar, seul dossier que
+      // l'app affiche dans un cadre, et isole. Apres la regle generale : pour
+      // une meme cle, la derniere regle l'emporte.
+      { source: "/azgaar/:file*", headers: ENTETES_AZGAAR },
       {
         source: "/backgrounds/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }],

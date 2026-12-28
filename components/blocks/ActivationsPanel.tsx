@@ -1,5 +1,7 @@
 "use client";
 
+import { reservoirDesUsages } from "@/src/core/rules/reservoir";
+import { PREFIXE_VALEUR } from "@/src/core/rules/valeursAuRepos";
 import { regagnerRessource } from "@/lib/ui/regainApi";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -32,6 +34,8 @@ import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
 import { RepartirLesPv } from "@/components/blocks/RepartirLesPv";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche } from "@/lib/ui/ficheDesApi";
+import { PAUME_VIBRATOIRE, RESSOURCE_CREDO } from "@/src/core/rules/moine";
+import RangeesPaumeVibratoire from "@/components/shell/initiative/RangeesPaumeVibratoire";
 import { PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
 import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
@@ -121,6 +125,7 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
     activationsVisibles(s.bloc, effets, s.cle).map((activation) => ({ sort: s, activation }))
   );
   const actionsBonus = props.actionsBonus ?? [];
+  const reservoir = reservoirDesUsages(props.utilises);
   // V4-137 : la carte « Arme de pacte » remplace la carte générique de l'activation `pact-weapon`.
   const aPacte = props.campaignId !== null && features.some((f) => f.key === PACTE_DE_LA_LAME);
 
@@ -137,6 +142,12 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
           {ressources.map((r) => (
             <LigneRessource key={r.key} ressource={r} {...props} />
           ))}
+          {/* V4-197 (Égide arcanique) : les points qui restent à sa garde magique (un état de jeu, vidé au Repos long). */}
+          {reservoir && (
+            <p className={`${CARTE} text-sm text-ink`} data-testid="reservoir">
+              {t("reservoir", { points: reservoir.restant })}
+            </p>
+          )}
         </section>
       )}
 
@@ -153,6 +164,11 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
             <CarteArmeDePacte entityId={props.entityId} campaignId={props.campaignId} armes={props.armesTenues ?? []} effets={effets} apres={props.apresActivation} busy={props.busy} />
           )}
           {aPageDesNoms && props.campaignId !== null && <CartePageDesNoms entityId={props.entityId} campaignId={props.campaignId} />}
+          {props.campaignId !== null && features.some((f) => f.key === PAUME_VIBRATOIRE) && (
+            <ul className="flex flex-col gap-1.5 empty:hidden">
+              <RangeesPaumeVibratoire entityId={props.entityId} campaignId={props.campaignId} enCours compte={String(props.utilises[RESSOURCE_CREDO] ?? 0)} apresJet={props.apresActivation} />
+            </ul>
+          )}
           {capacites.map(({ feature, bloc, activation }) => (
             <CarteCapacite key={`${feature.key}:${activation.id}`} {...props} ruleKey={feature.key} nomRegle={feature.label} bloc={bloc} activation={activation} />
           ))}
@@ -213,6 +229,10 @@ function LigneRessource({ ressource, ...p }: ActivationsPanelProps & { ressource
   return (
     <div className={`${CARTE} flex-row flex-wrap items-center gap-x-3`}>
       <span className="min-w-0 flex-1 text-sm text-ink">{localized(ressource.label, locale)}</span>
+      {/* V4-197 (Présage) : le dé noté au Repos long, tant qu'il n'est pas dépensé. */}
+      {ressource.rest_value && restants > 0 && (p.utilises[`${PREFIXE_VALEUR}${ressource.key}`] ?? 0) > 0 && (
+        <span className="mech text-sm text-accent">{t("deNote", { valeur: p.utilises[`${PREFIXE_VALEUR}${ressource.key}`] ?? 0 })}</span>
+      )}
       {max <= SEUIL_COMPTEUR && (
         <span className="flex gap-1" role="img" aria-label={t("pastilles", { restants, max })}>
           {Array.from({ length: max }, (_, i) => (
@@ -267,13 +287,15 @@ function CarteCapacite(
 
   // V3.1-166 : un sort se lance avec un emplacement (niveau de base ou plus) et, au choix, une option de lancement d'une aptitude.
   const niveauDeBase = activation.cost.slot?.level ?? 0;
-  const offerts = p.sort && p.emplacements ? emplacementsOfferts({ base: niveauDeBase, ...p.emplacements }) : [];
+  // V4-197 (Égide arcanique) : une aptitude qui dépense un emplacement au choix (`any_slot`) offre les mêmes pastilles.
+  const auChoix = !p.sort && activation.cost.any_slot ? activation.cost.any_slot.min_level : null;
+  const offerts = (p.sort || auChoix !== null) && p.emplacements ? emplacementsOfferts({ base: auChoix ?? niveauDeBase, ...p.emplacements }) : [];
   const options = p.sort ? optionsDeLancement(p.features, activation.cost.action, p.effets, p.ruleKey) : [];
   const [niveauChoisi, setNiveauChoisi] = useState<number | null>(null);
   const [optionChoisie, setOptionChoisie] = useState<string | null>(null);
   const niveauEffectif = offerts.some((o) => o.niveau === niveauChoisi) ? niveauChoisi : (offerts[0]?.niveau ?? null);
   const optionLancement = options.find((o) => `${o.ruleKey}:${o.optionId}` === optionChoisie);
-  const sansEmplacement = p.sort === true && niveauDeBase > 0 && niveauEffectif === null && !optionLancement?.remplaceEmplacement;
+  const sansEmplacement = (p.sort === true && niveauDeBase > 0 && niveauEffectif === null && !optionLancement?.remplaceEmplacement) || (auChoix !== null && niveauEffectif === null);
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur d'au moins 3 m porte plus loin ; le serveur refait le calcul.
   const porteeDeBase = activation.targets.range?.value;
   const porteeDeLaZone = porteeDeBase !== undefined && p.sort === true && niveauDeBase === 0 ? porteeDuSortMineur(porteeDeBase, p.nombres[PORTEE_SORT_MINEUR] ?? 0) : porteeDeBase;
@@ -387,6 +409,7 @@ function CarteCapacite(
           ...(armeEffective ? { objetDuSac: armeEffective } : {}),
           ...(renonceEffectif ? { renonce: renonceEffectif } : {}),
           ...(partageChoisi && ciblesVisees.length > 0 ? { partage: parts ? { parts } : {} } : {}),
+          ...(auChoix !== null && niveauEffectif !== null ? { emplacement: niveauEffectif } : {}),
           ...(p.sort
             ? {
                 spell: {
@@ -685,7 +708,7 @@ function CarteCapacite(
         </div>
       )}
 
-      {p.sort && !reaction && offerts.length > 0 && (
+      {(p.sort || auChoix !== null) && !reaction && offerts.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className={ETIQUETTE}>{t("emplacement")}</span>
           <div className="flex flex-wrap gap-1" role="group" aria-label={t("choixEmplacement", { nom: nomCapacite })}>
@@ -760,6 +783,8 @@ function CarteCapacite(
           lanceurId={zone.lanceurId}
           porteeM={teleportM}
           envoi={envoi}
+          erreur={erreur}
+          combatId={contexteCombat?.combatId ?? null}
           onValider={(destination) => void jouer([], undefined, destination)}
           onAnnuler={() => setZone(null)}
         />
@@ -771,9 +796,10 @@ function CarteCapacite(
           {...(zone.objetDOrigine ? { objetDOrigine: zone.objetDOrigine } : {})}
           spec={zoneActivation}
           portee={porteeDeLaZone}
-          estMj={estMj}
           choisir={estMj || zoneActivation.chosen === true}
           envoi={envoi}
+          erreur={erreur}
+          combatId={contexteCombat?.combatId ?? null}
           onValider={(area, retenues) => void jouer(retenues, area)}
           onAnnuler={() => setZone(null)}
         />

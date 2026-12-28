@@ -62,6 +62,11 @@ export const zEffectArea = z.object({
    * joueuse comme MJ. Absent : toute créature dans la zone est visée.
    */
   chosen: z.literal(true).optional(),
+  /**
+   * V4-197 (Foulée des fées) : « l'espace que vous venez de quitter » : avec `origin: "self"`, la zone part de la place
+   * de départ de la dernière téléportation de qui agit (`departDeTeleportation.ts`), pas de sa place actuelle.
+   */
+  from_departure: z.literal(true).optional(),
 });
 export type EffectArea = z.infer<typeof zEffectArea>;
 
@@ -92,6 +97,8 @@ export const zTargetFilter = z
     wounded: z.literal(true).optional(),
     /** V4-171 (Survivance) : « En péril », à la moitié de ses PV ou moins. */
     bloodied: z.literal(true).optional(),
+    /** V4-247 (Châtiment du ban) : la cible n'a pas plus de ces PV (lus sur son profil ; inconnus, elle est prise). */
+    hp_at_most: z.number().int().min(0).max(1000).optional(),
     has_head: z.literal(true).optional(),
     conditions: z.array(z.string().min(1)).min(1).optional(),
     /** V4-195 (Motif hypnotique, « si elle voit le motif ») : qui porte l'un de ces états n'est pas pris (`blinded`). */
@@ -108,6 +115,11 @@ export const zEffectTargets = z
     must_see: z.boolean().optional(),
     /** V4-195 (Souffle du dragon) : une créature (« vous touchez une créature consentante »), soi-même quand personne n'est visé, en combat aussi. */
     self_if_none: z.literal(true).optional(),
+    /**
+     * V4-197 (Bouffée de Sorcellerie sauvage : « une créature au hasard à 18 m ») : en combat, le moteur tire la cible
+     * parmi les créatures debout à portée, le lanceur compris (`cibleAuHasard`) ; celles que nomme la demande sont ignorées.
+     */
+    random: z.literal(true).optional(),
     /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
     area: zEffectArea.optional(),
     /**
@@ -234,8 +246,10 @@ export const zRollsBrick = z
       .optional(),
     critical_against: z.enum(["auto_on_contact", "never"]).optional(),
     saves: z.array(z.object({ abilities: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).min(1), outcome: z.enum(SAVE_OUTCOMES) })).optional(),
+    /** V4-247 (Voile défensif) : un dé que chaque attaque contre le porteur retire de son jet (« retire 1d4 »), lancé par le serveur. */
+    dice_against: z.object({ count: z.number().int().min(1).max(4), faces: z.number().int().min(2).max(12) }).strict().optional(),
   })
-  .refine((r) => (r.attacks_against?.length ?? 0) > 0 || r.critical_against !== undefined || (r.saves?.length ?? 0) > 0, { message: "Des jets subis sans aucun jet." });
+  .refine((r) => (r.attacks_against?.length ?? 0) > 0 || r.critical_against !== undefined || (r.saves?.length ?? 0) > 0 || r.dice_against !== undefined, { message: "Des jets subis sans aucun jet." });
 export type RollsBrick = z.infer<typeof zRollsBrick>;
 
 /**
@@ -280,6 +294,8 @@ export const zZoneHit = z
     when: z.array(z.enum(ZONE_MOMENTS)).min(1),
     save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
     damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
+    /** V4-247 (Tempête radieuse) : d'autres dégâts, d'un autre type, sous la même sauvegarde (moitié sur la même réussite). */
+    also_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
     conditions: z.array(z.string().min(1)).optional(),
     /** V4-195 (Tempête de neige) : raté (ou sans sauvegarde), la créature frappée perd sa Concentration. */
     breaks_concentration: z.boolean().optional(),
@@ -365,6 +381,11 @@ export const zZoneScene = z.object({
   obscured: z.enum(["light", "heavy"]).optional(),
   darkness: z.enum(["normal", "magical"]).optional(),
   difficult_terrain: z.boolean().optional(),
+  /**
+   * V4-195 (Esprits gardiens) : la Vitesse de qui est dedans est réduite de moitié. Chaque mètre y coûte deux, et
+   * cela s'ajoute au terrain difficile (un mètre de terrain difficile y coûte quatre), au contraire de deux terrains.
+   */
+  half_speed: z.boolean().optional(),
   silence: z.boolean().optional(),
   /**
    * V4-181 : la zone éclaire : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà,
@@ -505,6 +526,11 @@ export const zZoneBrick = z
      * `affects` ne vaut plus que si rien n'a été désigné.
      */
     spare_chosen: z.boolean().optional(),
+    /**
+     * V4-247 (Cordon de flèches) : la zone a ce nombre de tirs (figé à la pose : l'emplacement) ; chaque coup qui
+     * frappe en use un ; à zéro, plus aucun coup ne part.
+     */
+    ammo: zFormulaNode.optional(),
     /**
      * V4-149 (Nimbe sacré) : la zone est l'aura de son porteur. Elle s'éteint quand
      * il est Neutralisé, comme l'Aura de protection ; sans plan, une créature que le
@@ -739,6 +765,19 @@ export const zDurableEffect = z.object({
   ends_beyond_m: z.number().positive().max(1000).optional(),
   /** V4-197 (Rage du prédateur) : l'effet tombe quand l'effet de cet id, porté par le même porteur, prend fin (la Rage). */
   ends_with: z.string().min(1).max(60).optional(),
+  /**
+   * V4-247 (Couronne du dément) : l'effet tombe quand sa SOURCE ne porte plus aucun effet de cet id (la tenue du
+   * lanceur, renouvelée par son action Magie à chacun de ses tours).
+   */
+  ends_with_source: z.string().min(1).max(60).optional(),
+  /** V4-247 (Liane avide) : l'effet ne prend que sur une créature de cette taille au plus (lue sur sa fiche ; inconnue, il prend). */
+  bearer_max_size: z.enum(CREATURE_SIZES).optional(),
+  /**
+   * V4-247 (Liane avide : « une seule créature agrippée à la fois », plus une par niveau au-delà du 4e) : la source garde
+   * au plus ce nombre de porteurs de l'effet ; un de plus fait tomber le plus ancien. Lue avec les nombres de l'activation
+   * (les valeurs du jeton comprises).
+   */
+  per_source_max: zFormulaNode.optional(),
   /**
    * V4-195 (Crosse des druides) : l'effet se lie à l'arme que le porteur tient, parmi ces clés de règle (un gourdin, un
    * bâton de combat) ; sans l'une d'elles en main, le sort ne se lance pas. Il tombe quand elle quitte la main (V4-146).

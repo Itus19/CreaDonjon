@@ -116,6 +116,22 @@ export default function BlocEspece({ data, onChange, onErreurs }: PropsEditeurDe
         <input value={d.lifespan ?? ""} maxLength={200} onChange={(e) => maj(sans("lifespan", e.target.value || undefined))} className={`${champ} w-full`} />
       </label>
 
+      <label className="flex flex-col gap-1 text-xs text-ink-soft">
+        {t("ageAdulte")}
+        <input
+          type="number"
+          min={1}
+          max={5000}
+          value={d.adult_age ?? ""}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (e.target.value === "") maj(sans("adult_age", undefined));
+            else if (Number.isInteger(n) && n >= 1 && n <= 5000) maj({ ...d, adult_age: n });
+          }}
+          className={`${champ} w-28`}
+        />
+      </label>
+
       <div className="flex flex-col gap-2 border-t border-edge/60 pt-3">
         <span className="text-xs font-medium text-ink-soft">{t("traits")}</span>
         {d.traits.map((tr, i) => {

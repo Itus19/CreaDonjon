@@ -37,7 +37,7 @@ describe("les personnages du wiki parmi les absents", () => {
     const absents = absentsDeLaVille({ notables, pages, presents: new Set(), wiki, wikiDeLaVille: new Set(["ent-vesemir"]) });
     const publics = figuresPubliques(notables).map((n) => pages.get(n.id) ?? n.id);
     expect(absents.slice(0, 2).map((a) => a.id)).toEqual(publics);
-    expect(absents[2]).toEqual({ id: "ent-vesemir", notableId: null, label: "Vesemir" });
+    expect(absents[2]).toEqual({ id: "ent-vesemir", notableId: null, label: "Vesemir", deLaVille: true });
     expect(absents.findIndex((a) => a.id === "ent-loin")).toBeGreaterThan(absents.findIndex((a) => a.notableId === notables[2]!.id));
   });
 

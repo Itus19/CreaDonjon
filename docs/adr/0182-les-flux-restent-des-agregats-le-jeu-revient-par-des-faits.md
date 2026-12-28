@@ -41,3 +41,4 @@ L'auteur veut une simulation profonde, d'où l'histoire émerge (20 décembre 20
 - Les chiffres de jeu (dépendance, prix des drogues, peines) restent des données du ruleset personnel, validées par l'auteur (règle 8) ; le moteur n'en fixe aucun en dur.
 - Contenus durs : les faits existent dans la simulation ; le récit les montre selon les réglages de contenu de la partie, avec les bornes de V4-50.
 - Détail : `specs/histoire-du-monde.md` §13, `specs/economie-des-denrees.md` §3.3 et §6.2, `specs/vie-du-monde.md` §16 et §17.
+- Précision apportée par V4-220 (28 décembre 2026) : les faits en attente ne se retirent pas dans l'écriture de l'instantané. Chacun porte son année, et seul le pas de cette année l'applique ; la garantie « jamais deux fois » vient de l'année déjà vécue que garde l'instantané. Aucune migration.

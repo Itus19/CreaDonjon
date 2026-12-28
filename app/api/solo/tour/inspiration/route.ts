@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { playHeroicInspirationDecision } from "@/src/server/services/turnLoop";
+import { partieSansRecit } from "@/src/server/ai/resolveProvider";
+import { jouerLesSuitesDuJet } from "@/src/server/services/suitesDuJet";
 import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse } from "@/lib/solo/types";
 import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
@@ -46,11 +48,12 @@ export async function POST(request: NextRequest) {
   const world = await getWorldBySlug(supabase, parsed.data.worldSlug);
   if (!world) return NextResponse.json({ error: "Monde introuvable." }, { status: 404 });
 
+  const locale = (await getLocale()) as Locale;
   const outcome = await playHeroicInspirationDecision(supabase, {
     entityId: parsed.data.entityId,
     campaignId: parsed.data.campaignId,
     callerId: user.id,
-    locale: (await getLocale()) as Locale,
+    locale,
     relancer: parsed.data.relancer,
   });
   if ("error" in outcome) {
@@ -61,6 +64,14 @@ export async function POST(request: NextRequest) {
     const attente: FenetreReactionResponse = { fenetre: outcome.window };
     return NextResponse.json(attente, { status: 200 });
   }
-  const result: EncashedTurnOutcome = outcome;
+  // V4-242 : les suites du tour ; le journal les garde, le récit demandé ensuite les relit.
+  const result: EncashedTurnOutcome = await jouerLesSuitesDuJet(supabase, outcome, {
+    campaignId: parsed.data.campaignId,
+    world: { id: world.id, slug: world.slug },
+    locale,
+    callerId: user.id,
+    entityId: parsed.data.entityId,
+    sansRecit: await partieSansRecit(supabase, parsed.data.campaignId),
+  });
   return NextResponse.json(result, { status: 200 });
 }

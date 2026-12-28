@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { CalendarConfig } from "@/src/core/calendar/types";
 import { yearLength } from "@/src/core/calendar/sortKey";
 import { ageFromCharacter, lifeDatesFromCharacter } from "@/src/core/genealogy/lifeDates";
 import {
@@ -17,7 +18,11 @@ import {
 import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
+import { viesDesEspeces } from "./longevites";
 import { givenName } from "@/src/core/worldgen/history/lineages";
+import { languesDesEtats } from "@/src/core/worldgen/langue";
+import { viesDesEtats } from "@/src/core/worldgen/longevite";
+import { langueDuLieu } from "@/src/core/rules/sceneLife";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { addRelation } from "@/src/server/services/relations";
@@ -90,15 +95,20 @@ export async function laisserPasserLesAnnees(
   const dejaMorts = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.death_saves.fail === 3).map((e) => e.entity_id));
   // V4-110 : une personne pétrifiée ne vieillit pas (ni mort de l'âge, ni enfant pendant l'absence).
   const petrifies = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.conditions?.includes("petrified") === true).map((e) => e.entity_id));
+  // V4-41 : la longévité vient de la fiche de l'espèce, pas d'une table.
+  const cleDe = (id: string): string | null => {
+    const espece = (ficheDe.get(id)?.data as { species?: { kind?: string; key?: string } | null } | null | undefined)?.species;
+    return espece?.kind === "rule" ? (espece.key ?? null) : null;
+  };
+  const vies = await viesDesEspeces(supabase, p.worldId, candidats.flatMap((id) => cleDe(id) ?? []));
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
     .map((id) => {
       const data = ficheDe.get(id)?.data ?? null;
-      const espece = (data as { species?: { kind?: string; key?: string } | null } | null)?.species;
       // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
       const classes = (data as { classes?: unknown } | null)?.classes;
       const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
     });
 
   // 1. Les morts.
@@ -116,7 +126,7 @@ export async function laisserPasserLesAnnees(
   const couples = familles
     .filter((r) => (r.relation_type === "married_to" || r.relation_type === "partner_of") && vivants.has(r.source_entity_id) && vivants.has(r.target_entity_id))
     .map((r) => ({ a: vivants.get(r.source_entity_id)!, b: vivants.get(r.target_entity_id)! }));
-  const naissances = tirerLesNaissances({ couples, mois: p.mois, graine, depuisJour: p.scene.time.day, morts: new Map(morts.map((m) => [m.id, m.moisDeLaMort])), prenom: givenName });
+  const naissances = tirerLesNaissances({ couples, mois: p.mois, graine, depuisJour: p.scene.time.day, morts: new Map(morts.map((m) => [m.id, m.moisDeLaMort])), prenom: (rng) => givenName(rng, langueDuLieu(p.scene)) });
   const noms = new Map(gens.map((g) => [g.id, g.name]));
   let nes = 0;
   for (const n of naissances) {
@@ -126,7 +136,7 @@ export async function laisserPasserLesAnnees(
   }
 
   // 3. Le monde : règnes, guerres, villes.
-  const monde = await faireVivreLeMonde(supabase, { ...p, graine, anneeDuJour: aujourdhui?.year ?? null, anneeDuRetour: anneeDuJourDeJeu(p.scene.time.day + jours, calendrier), longueurAn: yearLength(calendrier) || 365, joursDAbsence: jours });
+  const monde = await faireVivreLeMonde(supabase, { ...p, graine, calendrier, anneeDuJour: aujourdhui?.year ?? null, anneeDuRetour: anneeDuJourDeJeu(p.scene.time.day + jours, calendrier), longueurAn: yearLength(calendrier) || 365, joursDAbsence: jours });
   const faits = faitsDeLAbsence({ mois: p.mois, successions: monde.successions, morts: morts.length, guerres: monde.guerres, conquetes: monde.conquetes, villes: monde.villes, naissances: nes });
   return sceneApresLAbsence(p.scene, { mois: p.mois, jours, faits });
 }
@@ -193,19 +203,21 @@ async function faireNaitre(
  */
 async function faireVivreLeMonde(
   supabase: TypedClient,
-  p: { worldId: string; userId: string; mois: number; graine: number; scene: SceneState; anneeDuJour: number | null; anneeDuRetour: number | null; longueurAn: number; joursDAbsence: number }
+  p: { campaignId: string; worldId: string; userId: string; mois: number; graine: number; scene: SceneState; calendrier: CalendarConfig; anneeDuJour: number | null; anneeDuRetour: number | null; longueurAn: number; joursDAbsence: number }
 ): Promise<AnneesDuMonde> {
   return faireVivreLesAnnees(supabase, {
+    campaignId: p.campaignId,
+    calendrier: p.calendrier,
     worldId: p.worldId,
     userId: p.userId,
     graine: p.graine,
     scene: p.scene,
     jusquA: p.anneeDuRetour ?? ((world) => world.presentYear + Math.floor((p.scene.time.day - 1 + p.joursDAbsence) / p.longueurAn)),
     sansEtatGarde: "regnes",
-    regnes: ({ entries, world }) => {
+    regnes: ({ entries, world, morts, trones }) => {
       const depuisAnnee = p.anneeDuJour ?? world.presentYear + Math.floor((p.scene.time.day - 1) / p.longueurAn);
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
-      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null) });
+      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world), morts, ...(trones ? { trones } : {}) });
       return { entrees: r.entrees, successions: r.successions };
     },
   });

@@ -7134,6 +7134,68 @@
       ]
     }
   },
+  "mage-hand": {
+    "_regle": "Main du mage (sort mineur, 1 minute) : action Magie, une main spectrale à 9 m ; elle est un objet de sort sur le plan (on ne la cible pas, elle n'a ni tour ni PV), posée à 9 m puis 9 m par tour, comptés au tour du lanceur (V4-197 : Omniprésence de l'Arnaqueur arcanique mesure sa seconde cible depuis elle). Ce qu'elle manipule reste au récit (effet décrit de spell-effects-2024.json).",
+    "activation": {
+      "activations": [
+        {
+          "id": "mage-hand",
+          "label": {
+            "fr": "Main du mage",
+            "en": "Mage Hand"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "mage-hand"
+            },
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "mage-hand",
+              "replaces": true,
+              "object_move": {
+                "placement_m": 9,
+                "per_turn_m": 9
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "mage-hand",
+          "label": {
+            "fr": "Main du mage",
+            "en": "Mage Hand"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Une main spectrale et flottante apparaît en un point que vous choisissez à portée. La main persiste pour toute la durée."
+        }
+      ]
+    }
+  },
   "spiritual-weapon": {
     "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7 ; l'arme est un objet de sort sur le plan : on ne la cible pas, elle n'a ni tour ni PV, la frappe se mesure depuis elle, pose à 18 m puis 6 m par tour, comptés au tour du lanceur).",
     "activation": {
@@ -8609,7 +8671,7 @@
               }
             ],
             "scene": {
-              "difficult_terrain": true
+              "half_speed": true
             },
             "spare_chosen": true
           }
@@ -8665,19 +8727,10 @@
               }
             ],
             "scene": {
-              "difficult_terrain": true
+              "half_speed": true
             },
             "spare_chosen": true
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone",
-          "missing": "La Vitesse réduite de moitié se compte comme un terrain difficile (chaque mètre en coûte deux), ce qui revient au même pour un pas tout entier dans la zone.",
-          "brick": "other"
         }
       ]
     }
@@ -17096,7 +17149,7 @@
     }
   },
   "pass-without-trace": {
-    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167).",
+    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167). V4-195 : « ne laisse aucune trace » : en solo, un PNJ qui piste le personnage portant le sort échoue sans dé (`sansTraces`).",
     "activation": {
       "activations": [
         {
@@ -17158,15 +17211,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ne laisse pas de traces",
-          "missing": "Ne laisser aucune trace se raconte : aucun pistage n'est encore joué par le moteur.",
-          "brick": "other"
         }
       ]
     }
@@ -17379,18 +17423,6 @@
         {
           "text": "Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre",
           "missing": "La lumière suit la créature qui tient l'objet ; un objet posé, ou recouvert, se joue à la main.",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "dissonant-whispers": {
-    "_regle": "V4-194 — Murmures dissonants : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous",
-          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, la Réaction de la cible qui rate est dépensée et sa fuite annoncée (sa Vitesse, loin du lanceur), que le MJ ou la personne qui la joue place sur le plan, comme tout déplacement forcé de la table (V4-195).",
           "brick": "other"
         }
       ]
@@ -18163,35 +18195,6 @@
       ]
     }
   },
-  "hideous-laughter": {
-    "_regle": "V4-194 — Fou rire : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS",
-          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et à la table, que les dégâts soient écrits par le MJ ou par une personne qui joue (voie signée, dé du serveur) (V4-195).",
-          "brick": "other"
-        },
-        {
-          "text": "ne peut se relever d’elle-même",
-          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, un monstre mené par le moteur ne se relève pas ; le MJ qui retire À terre à la main reste libre (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "calm-emotions": {
-    "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "celle-ci devient indifférente à leur égard",
-          "missing": "L'indifférence envers des créatures choisies se joue au récit (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "continual-flame": {
     "_regle": "V4-194 — Flamme éternelle : ce que la charge ne joue pas.",
     "coverage": {
@@ -18348,35 +18351,6 @@
       ]
     }
   },
-  "bestow-curse": {
-    "_regle": "V4-194 — Malédiction : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
-          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour aussi (variante « Action perdue ») : un échec interdit l'action jusqu'à la fin du tour, en solo comme à la table (V4-195).",
-          "brick": "other"
-        },
-        {
-          "text": "par un jet d’attaque ou un sort",
-          "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque, et en solo aux sorts à sauvegarde ou sans jet (cible par cible) ; à la table, ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "fear": {
-    "_regle": "V4-194 — Terreur : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Le JS refait à la fin d'un tour hors de vue du lanceur se joue en solo et à la table, selon la vue du moteur (lumière, sens, états, zones de vue) ; un mur d'un plan de table n'est pas lu, le MJ tranche (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "sleet-storm": {
     "_regle": "V4-194 — Tempête de neige (sort, niveau 3, concentration 1 minute) : un Cylindre de 6 m de rayon et 12 m de haut en un point à 45 m ; Visibilité nulle, Terrain difficile ; qui y entre pour la première fois d'un tour ou y commence son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108).",
     "activation": {
@@ -18471,18 +18445,6 @@
         {
           "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
           "missing": "La Concentration se perd sur un échec (solo et table) ; les flammes nues éteintes se jouent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "slow": {
-    "_regle": "V4-194 — Lenteur : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) les lance aussi : la réaction est perdue et le sort ne joue pas (V4-195).",
           "brick": "other"
         }
       ]
@@ -19323,18 +19285,6 @@
         {
           "text": "Vous touchez physiquement une créature consentante",
           "missing": "Le souffle se donne au lanceur ou à la créature touchée, qui l'exhale avec le DD du lanceur ; une créature menée par le moteur (compagnon, monstre) ne l'exhale pas d'elle-même, le MJ ou le récit la fait souffler (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "shillelagh": {
-    "_regle": "V4-195 — Crosse des druides : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)",
-          "missing": "Les dégâts de force se choisissent au lancement (variante « Dégâts de force »), pas à chaque coup ; la fin du sort quand l'arme quitte la main est jouée (V4-195).",
           "brick": "other"
         }
       ]

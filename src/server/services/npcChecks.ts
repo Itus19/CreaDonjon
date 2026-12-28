@@ -5,6 +5,9 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { sansTraces } from "@/src/core/rules/passageSansTrace";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { NPC_CHECK_ACTIONS, ddOppose, jetOppose, modificateurJetPnj, resoudreJetPnj, type NpcCheckAction } from "@/src/core/rules/npcRolls";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
 import { combinerTous, profilDEtats, sauvegardeSelonEtats, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
@@ -25,15 +28,15 @@ type TypedClient = SupabaseClient<Database>;
 export const NPC_CHECK_SOURCE = "npc_check";
 
 /**
- * V3.2-52 — La narration a proposé qu'un PNJ présent tente une action de la
- * liste fermée ; le moteur lance le dé (règle 8) avec la fiche allégée du PNJ
- * et le DD du palier, puis journalise l'issue. La narration suivante la
- * reçoit comme fait établi et la raconte sans la juger.
+ * V3.2-52, V4-21 — Un présent tente une action de la liste fermée, tirée par
+ * `presentsDuTour` ; le moteur lance le dé (règle 8) avec la fiche allégée du
+ * PNJ et le DD du palier, puis journalise l'issue. Le récit la reçoit comme
+ * fait établi et la raconte sans la juger.
  *
  * Le fait ne dit que l'action, le DD et le verdict : ni le dé ni le total,
  * qui trahiraient le modificateur de la fiche (règle 5, ADR 0118 §5).
  *
- * Coût (docs/QUOTAS.md) : seulement quand la narration propose un jet, deux
+ * Coût (docs/QUOTAS.md) : seulement quand un présent tente quelque chose, deux
  * lectures (la fiche, le nom) et un événement de journal.
  */
 export async function jouerJetDePnj(
@@ -45,10 +48,16 @@ export async function jouerJetDePnj(
     action: NpcCheckAction;
     tier: CheckTier;
     callerId: string;
+    /** V4-21 — son nom tel que le personnage le connaît ; absent, celui de sa page. */
+    npcName?: string;
+    /** V4-21 — ce qu'il tente, en clair (« soulever un fardeau trop lourd ») ; absent, le nom de l'action. */
+    tente?: string;
     /** V3.2-80 — le jet jauge le personnage joué (repérer, fouiller, jauger, soigner) : ce que le PNJ apprend reste secret. */
     onPc?: { campaignId: string; pcEntityId: string; pcName: string };
     /** V4-105 (suite) — la partie : les états du PNJ (son état de jeu) pèsent sur son jet. Absente : aucun état lu. */
     campaignId?: string;
+    /** V4-195 (Passage sans trace) : le personnage joué, que le PNJ piste peut-être. */
+    pcEntityId?: string;
   }
 ): Promise<string | null> {
   // La fiche est un secret de MJ : en solo, la personne qui joue est MJ de son monde.
@@ -65,6 +74,24 @@ export async function jouerJetDePnj(
 
   const jet = NPC_CHECK_ACTIONS[params.action];
   const dc = dcForTier(params.tier);
+  // V4-195 (Passage sans trace) : « ne laisse aucune trace » : pister le personnage qui porte le sort échoue, sans dé.
+  // Coût (QUOTAS) : une lecture des effets du personnage, seulement quand un PNJ piste.
+  if (params.action === "pister" && params.campaignId && params.pcEntityId) {
+    const rows = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pcEntityId], participantIds: [] });
+    const effets = rows.flatMap((r) => effectFromRow(r, params.pcEntityId!) ?? []);
+    if (sansTraces(effets)) {
+      const fait = `Issue décidée par le moteur : ${entites[0]?.name ?? "Le PNJ"} tente de pister, mais Passage sans trace ne laisse aucune trace à suivre — échec.`;
+      await insertSessionEvent(supabase, {
+        sessionId: params.sessionId,
+        seq: await nextEventSeq(supabase, params.sessionId),
+        kind: "rule_application",
+        actor: "system",
+        actorUserId: null,
+        payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [fait], hints_text: [], ignored_text: [] } as unknown as Json,
+      });
+      return fait;
+    }
+  }
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const soleil = jet.kind === "save" ? null : await soleilDuPnj(supabase, fiche, params.campaignId);
@@ -75,12 +102,12 @@ export async function jouerJetDePnj(
   const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0) + retour, dc, serverRng, selonEtats);
   // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
   const auSoleil = soleil && soleil.avantage === "disadvantage" ? ", en plein soleil, avec désavantage" : "";
-  const nom = entites[0]?.name ?? "Le PNJ";
+  const nom = params.npcName ?? entites[0]?.name ?? "Le PNJ";
   const skillSurPj = params.onPc ? PC_OBSERVATION_CHECKS[params.action] : undefined;
   // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui joue.
   const fait = params.onPc && skillSurPj
-    ? `Issue décidée par le moteur : ${nom} tente de ${jet.label} ${params.onPc.pcName}${auSoleil} ; ce qu'il ou elle en retient reste secret.`
-    : `Issue décidée par le moteur : ${nom} tente de ${jet.label} (DD ${dc}${auSoleil}) — ${issue.reussi ? "réussite" : "échec"}.`;
+    ? `Issue décidée par le moteur : ${nom} tente de ${jet.label.replace(" quelqu'un", "")} ${params.onPc.pcName}${auSoleil} ; ce qu'il ou elle en retient reste secret.`
+    : `Issue décidée par le moteur : ${nom} tente de ${params.tente ?? jet.label} (DD ${dc}${auSoleil}) — ${issue.reussi ? "réussite" : "échec"}.`;
 
   const event = await insertSessionEvent(supabase, {
     sessionId: params.sessionId,
