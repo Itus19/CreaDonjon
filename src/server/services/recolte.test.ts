@@ -36,7 +36,7 @@ vi.mock("@/src/server/services/sacEcriture", () => ({
 // V4-99 : la terre est sans magie, sauf pour les tests du pied altéré.
 const terre = vi.hoisted(() => ({ empreinte: { niveau: "none", teinte: null } as { niveau: string; teinte: string | null } }));
 const arcanes = { total: 1 };
-vi.mock("@/src/core/nature/empreinte", () => ({ empreinteMagique: () => terre.empreinte, faitsMagiques: () => [] }));
+vi.mock("@/src/core/nature/empreinte", () => ({ empreinteDuJour: () => terre.empreinte }));
 const poison = vi.fn(async (..._a: unknown[]) => ["Lia succombe à Poison (grande ciguë)."]);
 vi.mock("@/src/server/services/afflictions", () => ({ MOTEUR_DES_AFFLICTIONS: {} }));
 vi.mock("@/src/server/services/afflictionsEnBase", () => ({
