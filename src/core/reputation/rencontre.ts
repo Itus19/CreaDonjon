@@ -25,6 +25,7 @@ const BAVARDAGE: Record<string, number> = {
   garde: 1.2,
   marchand_etabli: 1.2,
   malfrat: 1.2,
+  revendeur: 1.4,
   joueur: 1.2,
   pretre: 1.1,
   voyageur: 1.1,

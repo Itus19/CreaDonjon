@@ -15,6 +15,9 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
+import { bonusDeConcentrationDesEffets } from "@/src/core/rules/concentration";
+import { effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { demandeDeConcentration } from "@/src/core/rules/saveRequest";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { applySignedEngineChange } from "@/src/server/services/engineSigning";
@@ -61,6 +64,8 @@ export async function jetsDeConcentrationDesPnj(
     callerId: string;
     /** L'appelant est un joueur (écriture signée) : il ne tranche pas pour un monstre. */
     joueur: boolean;
+    /** V4-247 : la campagne, pour lire les effets qui changent le jet (Perturbations synaptiques) ; absente, ils ne comptent pas. */
+    campaignId?: string;
   }
 ): Promise<{ mj: string[]; publiques: string[] }> {
   const vise = params.coups.flatMap((c) => {
@@ -80,6 +85,15 @@ export async function jetsDeConcentrationDesPnj(
     }
   }
 
+  // V4-247 : leurs effets qui durent (le dé retiré de Perturbations synaptiques, d'Imprécation) ; une lecture de plus, MJ seulement.
+  const effetsDe = new Map<string, { modifiers: ActiveDurableEffect["modifiers"] }[]>();
+  if (!params.joueur && params.campaignId) {
+    const lignes = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: entites, participantIds: vise.map((v) => v.p.id) }));
+    for (const v of vise) {
+      const siens = lignes.filter((r) => r.combat_participant_id === v.p.id || (v.p.entity_id !== null && r.entity_id === v.p.entity_id));
+      effetsDe.set(v.p.id, siens.flatMap((r) => { const e = effectFromRow(r, v.p.id); return e ? [e] : []; }));
+    }
+  }
   const mj: string[] = [];
   const publiques: string[] = [];
   const rompues = new Set<string>();
@@ -103,7 +117,8 @@ export async function jetsDeConcentrationDesPnj(
       publiques.push(phrase);
       continue;
     }
-    const jet = concentrationCheck({ damage: v.degats, mod: bonus("con") + malusDEpuisement(epuisementDesEtats(v.p.conditions as readonly unknown[] | null)), rollState: "normal" }, serverRng);
+    const parSesEffets = bonusDeConcentrationDesEffets(effetsDe.get(v.p.id) ?? [], serverRng);
+    const jet = concentrationCheck({ damage: v.degats, mod: bonus("con") + malusDEpuisement(epuisementDesEtats(v.p.conditions as readonly unknown[] | null)) + parSesEffets, rollState: "normal" }, serverRng);
     const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
     if (jet.kept) {
       mj.push(`${v.p.label} garde sa concentration sur ${v.label} (${lu}).`);

@@ -39,6 +39,11 @@ const zItemCommon = z.object({
    * Identification ou une gorgée (potion) le font connaître. Absent : connu (les objets d'avant ce ticket).
    */
   identified: z.boolean().optional(),
+  /**
+   * V4-51 : un artefact de l'histoire. Son nom et sa page du wiki suivent l'objet, identifié ou non ; `id` retrouve
+   * son origine dans le résumé du monde (`artefact:…`). La ligne ne dit rien de sa magie : `identified` s'en charge.
+   */
+  artefact: z.object({ id: z.string().min(1).max(240), name: z.string().min(1).max(300), page: z.string().min(1).max(64).optional() }).optional(),
   /** V4-95 : la malédiction de l'objet est connue de qui le porte (révélée par Identification ou par l'harmonisation). */
   curse_known: z.literal(true).optional(),
   /**
@@ -46,6 +51,8 @@ const zItemCommon = z.object({
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */
   conjured: z.literal("pact").optional(),
+  /** V4-247 (Chaudron bouillonnant de Tasha) : la règle qui l'a fait apparaître (`give_item`) ; relancée, elle reprend ce qui reste. */
+  conjured_by: z.string().min(1).max(80).optional(),
   /**
    * V4-197 (brique `bond_weapon`) : l'arme est liée à cette entité par une aptitude (un rituel). Un fait de jeu qui
    * suit l'arme d'un sac à l'autre : le Désarmement ne la fait pas lâcher, la convocation (`summon_bonded`) la rend en main.

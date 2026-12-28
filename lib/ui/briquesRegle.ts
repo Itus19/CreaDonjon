@@ -359,6 +359,7 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
   /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
   | { op: "force_hit" }
+  | { op: "force_miss" }
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet. */
   | { op: "impose_disadvantage" }
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage, un seul d20 compte. */
@@ -371,6 +372,9 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "weapon_attack"; siRate: boolean; auContact: boolean }
   /** V4-197 (Frappes élémentaires) : la somme du coup dans un autre type ; lue et réécrite telle quelle, pas encore proposée. */
   | { op: "convert_damage"; brute: Extract<RollOperation, { op: "convert_damage" }> }
+  /** V4-197 (Égide projetée) : un réservoir prend les dégâts ; lue et réécrite telle quelle, pas encore proposée. */
+  | { op: "reservoir_takes"; brute: Extract<RollOperation, { op: "reservoir_takes" }> }
+  | { op: "replace_natural"; brute: Extract<RollOperation, { op: "replace_natural" }> }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -689,6 +693,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "reroll_weapon_dice" },
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
+  { op: "force_miss" },
   { op: "impose_disadvantage" },
   { op: "straight" },
   { op: "grant_advantage" },
@@ -736,6 +741,7 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
     case "redirect":
     case "reroll_weapon_dice":
     case "force_hit":
+    case "force_miss":
     case "impose_disadvantage":
     case "straight":
     case "grant_advantage":
@@ -748,6 +754,10 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, siRate: false, auContact: false };
     case "convert_damage":
       return { ...base, op, brute: { op, damage_type: "fire" } };
+    case "reservoir_takes":
+      return { ...base, op, brute: { op, key: "garde" } };
+    case "replace_natural":
+      return { ...base, op, brute: { op, value: { op: "num", value: 20 } } };
   }
 }
 
@@ -1051,6 +1061,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "replace_mastery", botte: o.mastery };
     case "force_hit":
       return { ...base, op: "force_hit" };
+    case "force_miss":
+      return { ...base, op: "force_miss" };
     case "impose_disadvantage":
       return { ...base, op: "impose_disadvantage" };
     case "straight":
@@ -1063,6 +1075,10 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "weapon_attack", siRate: o.if_missed === true, auContact: o.reach === "melee" };
     case "convert_damage":
       return { ...base, op: "convert_damage", brute: o };
+    case "reservoir_takes":
+      return { ...base, op: "reservoir_takes", brute: o };
+    case "replace_natural":
+      return { ...base, op: "replace_natural", brute: o };
   }
 }
 
@@ -1163,6 +1179,9 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
       return { ...base, who: e.who, type: "transform", forme: e.form, mode: e.mode };
     case "summon":
       return { ...base, who: e.who, type: "summon", creature: e.creature, nombre: e.count ? formatFormulaNode(e.count) : "" };
+    // V4-197 : le réservoir ne se saisit pas encore à l'éditeur ; il reste tel quel.
+    case "fill_reservoir":
+      return { ...base, who: e.who, type: "opaque", effet: e };
     case "restore_resource":
       return { ...base, who: e.who, type: "restore_resource", cle: e.key, quantite: e.amount ? formatFormulaNode(e.amount) : "1", tout: e.all === true };
     case "apply_effect": {
@@ -1235,6 +1254,7 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
       };
     case "spend_resource":
     case "grant_inspiration":
+    case "give_item":
     case "reveal":
     // V4-112 (C17, C20) : relever un mort, mettre fin à un effet, conservés tels quels (V4-63).
     case "raise_dead":
@@ -1573,6 +1593,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "replace_mastery", mastery: o.botte };
     case "force_hit":
       return { op: "force_hit" };
+    case "force_miss":
+      return { op: "force_miss" };
     case "impose_disadvantage":
       return { op: "impose_disadvantage" };
     case "straight":
@@ -1583,6 +1605,10 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
     case "weapon_attack":
       return { op: "weapon_attack", against: "roller", ...(o.siRate ? { if_missed: true as const } : {}), ...(o.auContact ? { reach: "melee" as const } : {}) };
+    case "reservoir_takes":
+      return o.brute;
+    case "replace_natural":
+      return o.brute;
     case "convert_damage":
       return o.brute;
   }

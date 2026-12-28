@@ -493,14 +493,15 @@ export default function OutilDes({
           />
         ))}
         <div
-          className={`flex h-14 items-center justify-between gap-0.5 rounded-lg border border-edge bg-panel-raised px-1 ${verrouille ? "opacity-60" : ""}`}
+          className={`flex h-14 items-center justify-between rounded-lg border border-edge bg-panel-raised px-0.5 ${verrouille ? "opacity-60" : ""}`}
           role="group"
           aria-label={t("modificateur")}
         >
           <Pastille libelle={t("modificateurMoins")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, -1))}>
             ▼
           </Pastille>
-          <span className="min-w-0 truncate text-center font-mech text-sm font-semibold text-ink">{formaterModificateur(modificateur)}</span>
+          {/* V4-166 : un bonus à deux chiffres (+14) se lit en entier, jamais coupé en « +… ». */}
+          <span className={`shrink-0 text-center font-mech font-semibold text-ink ${Math.abs(modificateur) > 9 ? "text-xs" : "text-sm"}`}>{formaterModificateur(modificateur)}</span>
           <Pastille libelle={t("modificateurPlus")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, 1))}>
             ▲
           </Pastille>
@@ -773,11 +774,12 @@ export default function OutilDes({
       )}
 
       {/* V4-173 (esquisse 1A) : « Qui cherchez-vous ? », seulement pour Perception ou Survie pendant un combat. */}
+      {/* V4-195 (esquisse A) : la même rangée pour un test social, « Charmé par toi : <nom> ». */}
       {actif?.chercher && actif.chercher.cibles.length > 0 && (
-        <div role="group" aria-label={t("chercherTitre")} className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("chercherTitre")}</span>
+        <div role="group" aria-label={actif.chercher.titre ?? t("chercherTitre")} className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{actif.chercher.titre ?? t("chercherTitre")}</span>
           <div className="flex flex-wrap gap-1">
-            {[{ id: null, label: t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
+            {[{ id: null, label: actif.chercher.personne ?? t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
               const on = chercheeId === c.id;
               return (
                 <button

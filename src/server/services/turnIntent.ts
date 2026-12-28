@@ -88,7 +88,7 @@ import {
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
+import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
@@ -206,6 +206,7 @@ function itemRef(item: InventoryItem): BlockReference | null {
 
 /** Meme motif que `itemRef` — recopie plutot qu'importee (`characterActions.ts` ne l'exporte pas), meme profil que `itemRef`/`itemLabel` deja dupliques ailleurs (inventoryItem.ts, cote client). */
 function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
+  if (item.artefact) return item.artefact.name;
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
@@ -559,7 +560,7 @@ export async function buildIntentBarData(
     // À terre, la barre propose le jet contre la mort (`soloDowned.ts`).
     params.campaignId ? getEntityRuntimeState(supabase, params.entityId, params.campaignId) : Promise.resolve(null),
   ]);
-  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found ? chips[index].name : itemLabel(item)]));
+  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found && !item.artefact ? chips[index].name : itemLabel(item)]));
   const nameOf = (item: InventoryItem) => nameByItemId.get(item.id) ?? itemLabel(item);
 
   const actions: IntentAction[] = [];
@@ -569,11 +570,13 @@ export async function buildIntentBarData(
   }
   (ctx.formeSauvage ? [] : equippedWeapons).forEach((item) => {
     const name = nameByItemId.get(item.id) ?? "";
+    // V4-51 : « je frappe avec l'épée de Marn » ou « avec l'épée longue » : un artefact répond aux deux.
+    const puce = item.artefact ? chips[refItems.indexOf(item)] : undefined;
     actions.push({
       id: item.id,
       kind: "weapon_attack",
       label: name || "Arme",
-      terms: name ? [name] : [],
+      terms: name ? [name, ...(puce?.found ? [puce.name] : [])] : [],
     });
   });
   // Propriété Légère : avec deux armes Légères en main, l'attaque en plus (action Bonus) avec chacune.
@@ -1768,6 +1771,11 @@ export async function proposeIntentRequest(
     basis.what = `${basis.what}, ${influence.note}`;
     if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
   }
+  // V4-195 (Charmé) : la créature que le personnage a charmée lui accorde l'Avantage aux tests sociaux contre elle.
+  if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId) && target && (await charmeeParLePj(supabase, { campaignId: params.campaignId, pjEntityId: params.entityId, targetId: target.id }))) {
+    basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "advantage");
+    basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
+  }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
   const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
 
@@ -2755,4 +2763,17 @@ async function resoudreInitiative(
     actor: "system",
   });
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
+}
+
+/**
+ * V4-195 (Charmé) — la cible (présent `entity:` ou ligne `participant:`) porte-t-elle un charme du personnage ?
+ * Coût (QUOTAS) : une lecture des effets de la cible, seulement pour un test social qui la vise.
+ */
+async function charmeeParLePj(supabase: TypedClient, p: { campaignId: string; pjEntityId: string; targetId: string }): Promise<boolean> {
+  const entite = p.targetId.startsWith("entity:") ? p.targetId.slice("entity:".length) : null;
+  const ligne = p.targetId.startsWith("participant:") ? p.targetId.slice("participant:".length) : null;
+  if (!entite && !ligne) return false;
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: entite ? [entite] : [], participantIds: ligne ? [ligne] : [] });
+  const effets = rows.flatMap((r) => effectFromRow(r, entite ?? `participant:${ligne}`) ?? []);
+  return charmeeParLaSource(effets, p.pjEntityId);
 }
