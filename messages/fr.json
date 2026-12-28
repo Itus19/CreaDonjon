@@ -2151,6 +2151,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Terre marquée par la magie",
+        "signesDeMagie": "Des signes de magie",
+        "niveaux": {
+          "faint": "Empreinte faible",
+          "marked": "Empreinte nette",
+          "strong": "Empreinte forte"
+        },
+        "teintes": {
+          "fire": "feu",
+          "cold": "froid",
+          "storm": "orage",
+          "life": "vie",
+          "death": "mort",
+          "mind": "esprit",
+          "shadow": "ombre",
+          "light": "lumière"
+        },
+        "origines": {
+          "source": "une source naturelle",
+          "artefact": "un objet ancien",
+          "mage_war": "une guerre de mages",
+          "magic_disaster": "une catastrophe magique",
+          "power": "une puissance installée là",
+          "marked_place": "un lieu maudit ou sacré"
+        },
+        "empreinte": "{niveau}, teinte : {teinte}. Origine : {origine}.",
+        "empreinteVoisine": "{niveau}, teinte : {teinte}. Origine : {origine}, dans une contrée voisine.",
+        "appris": {
+          "sign": "vu sur place",
+          "arcana": "lu par un test d'Arcanes",
+          "told": "dit par {qui}"
+        }
+      },
       "vide": "Rien trouvé ici pour l'instant.",
       "plante": "Plante, {famille}",
       "bete": "Bête, {famille}",
@@ -2165,6 +2199,49 @@
       "derniereFois": "Dernière fois",
       "jour": "jour {jour}",
       "inconnu": "inconnu",
+      "planteInconnue": "plante inconnue",
+      "varianteAlteree": "Altérée par la magie",
+      "alteree": "altérée",
+      "etrange": "étrange",
+      "employer": "Employer",
+      "employerAide": "Prend une portion et en tire l'effet.",
+      "employerPhrase": "J'emploie la plante : {nom}.",
+      "etudierEtrangeAide": "Un test d'Arcanes par plante et par jour.",
+      "gouterEtrangeAide": "Y goûter dit ce que c'est, bon ou mauvais.",
+      "etudierEtrangePhrase": "J'étudie la plante étrange : {nom}.",
+      "gouterEtrangePhrase": "Je goûte la plante étrange : {nom}.",
+      "apprisLe": "Appris : {date}",
+      "alterations": {
+        "better_edible": "Une portion nourrit pour la journée entière.",
+        "better_medicinal": "Une portion tient lieu des matières d'un remède au matériel d'herboriste, qui donne deux doses.",
+        "better_toxic": "Avalée, un poison tenace. Une portion tient lieu des matières d'un poison, qui donne deux doses.",
+        "better_timber": "Plus dur et plus léger : une portion tient lieu des matières d'un ouvrage de bois.",
+        "better_fiber": "Plus solide : une portion tient lieu des matières d'un ouvrage de toile, de corde ou de cuir.",
+        "better_dye": "Une couleur qui ne passe jamais : une portion tient lieu des matières d'un ouvrage teint ou peint.",
+        "better_aromatic": "Un parfum qui tient des jours : une portion tient lieu des matières d'un parfum. Se vend très cher.",
+        "better_fodder": "Les bêtes en raffolent. Se vend très cher aux gens qui en élèvent.",
+        "spoiled": "Gâtée par la magie : elle empoisonne qui la mange.",
+        "moon_tear": "Mangée, soigne 2d4 + 2 points de vie. Une portion tient lieu des matières d'un remède, qui donne trois doses.",
+        "bloodleaf": "Posée sur les plaies, elle donne l'Avantage aux jets de sauvegarde contre la mort pendant 24 heures.",
+        "frostbloom": "Frottée sur la peau ou mangée, elle donne la Résistance au feu pendant une heure.",
+        "emberwort": "Portée ou mangée, elle donne la Résistance au froid pendant une heure.",
+        "nightlight": "Écrasée, elle éclaire faiblement à 3 mètres pendant huit heures, sans feu.",
+        "drowsehollow": "Un poison qui endort profondément qui la mange.",
+        "liars_herb": "Brûlée, sa fumée fait mal mentir : Avantage aux tests d'Intuition pendant une heure.",
+        "echo_root": "Serrée dans la main, elle vibre près de la magie : Avantage aux tests d'Arcanes pendant une heure.",
+        "hushleaf": "Glissée dans les bottes, elle étouffe les pas : Avantage aux tests de Discrétion pendant une heure.",
+        "breathweed": "Mâchée, elle permet de respirer sous l'eau pendant dix minutes.",
+        "iron_thorn": "Aussi dure que le métal : une portion tient lieu des matières d'une arme, de pointes ou d'aiguilles.",
+        "mother_vine": "Referme les plaies d'un coup, 4d4 + 4 points de vie, au prix d'un niveau d'Épuisement."
+      },
+      "sertASac": "Sert à : {usages}",
+      "frais": "se garde trois jours",
+      "gouter": "Goûter",
+      "gouterAide": "Une bouchée suffit à savoir ce que c'est, bon ou mauvais.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Étudier",
+      "etudierAide": "Un test de Nature par plante et par jour ; le matériel d'herboriste aide.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "petit gibier",
         "big_game": "gros gibier",
@@ -2185,7 +2262,8 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
-        "magic": "la magie"
+        "magic": "la magie",
+        "hide": "la vendre"
       },
       "saisons": {
         "spring": "printemps",
@@ -2206,6 +2284,30 @@
       "jour": "jour {jour}",
       "vu": "vu sur place",
       "entendu": "par ouï-dire"
+    },
+    "objetsRares": {
+      "aria": "Objets magiques du sac et personnes qui s'y connaissent",
+      "pastille": "Objets rares",
+      "sac": "Dans le sac",
+      "inconnue": "Valeur inconnue",
+      "introuvable": "Valeur inconnue : il faut l'avis de quelqu'un qui s'y connaît",
+      "inestimable": "Pièce unique, sans prix",
+      "vaut": "Vaut environ {prix}",
+      "estimer": "Estimer",
+      "estimerObjet": "Estimer la valeur : {objet}",
+      "vendre": "Vendre",
+      "vendreObjet": "Vendre {objet} pour {prix}",
+      "aVendre": "À vendre : {piece}",
+      "acheter": "Acheter",
+      "acheterPiece": "Acheter {piece} pour {prix}",
+      "commande": {
+        "attente": "Commande en cours : {piece}",
+        "prete": "Commande arrivée : {piece}",
+        "introuvable": "Commande sans résultat : {piece}"
+      },
+      "commander": "Commander une pièce",
+      "retourner": "Retourner chez {nom}",
+      "chercher": "Chercher quelqu'un qui s'y connaît"
     },
     "comptoir": {
       "aria": "Denrées en gros",
@@ -2235,13 +2337,6 @@
       "obeir": "Obéir"
     },
     "bandeauTour": {
-      "aria": "Ce qui reste de ton tour",
-      "titre": "Ton tour :",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
-      "bonus": "Action bonus",
-      "metres": "{metres, number} m",
-      "depensee": "dépensée",
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },

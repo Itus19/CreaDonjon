@@ -14,6 +14,7 @@ import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScen
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
+import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
 type TypedClient = SupabaseClient<Database>;
@@ -39,7 +40,8 @@ type TypedClient = SupabaseClient<Database>;
  *      hauts faits) ;
  *    - pièges (V4-96 : leur bloc, que seule cette chaîne écrit ; une fouille écrit les facettes de ce
  *      qu'elle remarque, cette chaîne celles d'un piège qui joue : jamais la même facette) ;
- *    - commerce (V4-86 : la scène pour un marchandage sans dé, et les blocs « Cours connus »).
+ *    - commerce (V4-86 : la scène pour un marchandage sans dé, et les blocs « Cours connus »), PUIS les
+ *      connaisseurs (V4-102 : la scène aussi, une page de PNJ à la rencontre).
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
@@ -69,6 +71,8 @@ export interface ParamsApresTour {
   negociationAutomatique: boolean;
   /** V4-86 : un marchandage que le pire jet réussissait (sans dé), ou déjà tenté ici aujourd'hui. */
   marchandage: "automatique" | "deja" | null;
+  /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
+  estimation?: EstimationSansDe | null;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
@@ -224,11 +228,20 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // V4-86 — le marchandage sans dé, les cours d'ici retenus devant un comptoir, les nouvelles de prix demandées.
   // Seule chaîne de cette phase à écrire la scène, et le bloc « Cours connus » n'est écrit que par elle.
   const chaineNegoce = async (): Promise<SortieChaine> => {
+    let sortie: SortieChaine = { facts: [], sceneARelire: false };
     try {
-      return await negoceApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text, detail: result.record.detail, marchandage: p.marchandage });
+      sortie = await negoceApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text, detail: result.record.detail, marchandage: p.marchandage });
     } catch (erreur) {
       console.error("Commerce du tour impossible à suivre", erreur);
-      return { facts: [], sceneARelire: false };
+    }
+    // À terre, le personnage ne cherche personne.
+    if (p.aTerre) return sortie;
+    try {
+      const rares = await connaisseursApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, estimation: p.estimation ?? null });
+      return { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
+    } catch (erreur) {
+      console.error("Marché des connaisseurs impossible à suivre", erreur);
+      return sortie;
     }
   };
 
