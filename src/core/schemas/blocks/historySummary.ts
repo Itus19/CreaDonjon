@@ -140,6 +140,19 @@ export const zHistoryPresent = z.object({
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
   /**
+   * V4-32 (specs/histoire-du-monde.md §30) — de quels peuples descendent les
+   * gens : la graine du monde, ses peuples (`[peuple, climat de son pays en °C
+   * ou null]`), et par ville ses lignées à plat (rang du peuple, pour cent,
+   * rang, pour cent…), dès 3 %. Absent d'un résumé écrit avant.
+   */
+  ancestry: z
+    .object({
+      seed: z.number().int().min(0).max(0xffffffff),
+      peoples: z.array(z.tuple([zId, z.number().int().min(-100).max(100).nullable()])).max(500),
+      towns: z.array(z.tuple([zId, z.array(z.number().int().min(0).max(500)).max(80)])).max(5_000),
+    })
+    .optional(),
+  /**
    * V4-36 (spec §15) — ce que les crises ont laissé à chaque ville, la trace la plus vive d'abord : `[rang de la trace, année, rang de la crise, 1 si
    * elle vient d'ailleurs]`. Une ville sans trace n'y est pas. Absent d'un résumé écrit avant ce ticket.
    */
