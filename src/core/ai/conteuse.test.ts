@@ -111,6 +111,20 @@ describe("contexteConteuse", () => {
     for (const cran of CRANS) for (const cache of ["SECRET-DU-MJ", "SIGNE-CACHE", "QUETE-A-CONFIER", "ABSENT"]) expect(contexteConteuse(tour(), cran)).not.toContain(cache);
   });
 
+  it("V4-81 : dehors, un, deux ou trois détails de nature selon le cran, encadrés, avec leur consigne ; sinon rien", () => {
+    const nature = ["Une plante que le personnage ne sait pas nommer : longues lanières brunes et lisses, accrochées aux rochers à marée basse.", "Des traces de lièvre en plusieurs endroits.", "Quelques traces de renard."];
+    CRANS.forEach((cran, i) => {
+      const [avec, sans] = [contexteConteuse(tour({ nature }), cran), contexteConteuse(tour(), cran)];
+      expect(nature.map((n) => avec.includes(n))).toEqual([true, i > 0, i > 1]);
+      expect(avec).toContain("Ne nomme aucune autre plante");
+      expect(avec.indexOf("<donnee")).toBeLessThan(avec.indexOf(nature[0]!));
+      expect(sans).not.toContain("nature-alentour");
+      expect(sans).not.toContain("Ne nomme aucune autre plante");
+      // Ce que ces lignes pèsent : moins d'un sixième du budget au petit cran.
+      expect(jetonsEstimes(avec) - jetonsEstimes(sans)).toBeLessThanOrEqual([150, 175, 190][i]!);
+    });
+  });
+
   it("les prix n'entrent que si on les demande", () => {
     expect(contexteConteuse(tour(), "grand")).not.toContain("Bière");
     expect(contexteConteuse(tour({ playerAction: "je demande le prix d'une bière" }), "petit")).toContain("Bière : 4 pc");

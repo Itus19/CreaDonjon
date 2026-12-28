@@ -944,7 +944,7 @@
         "deQui": "Rolled by",
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
-        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "damage_against_ally": "Damage against an ally or me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
+        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "damage_against_ally": "Damage against an ally or me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone", "other": "Another creature" },
         "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
@@ -974,6 +974,7 @@
           "force_hit": "The missed attack hits",
           "impose_disadvantage": "The roll has Disadvantage",
           "straight": "The roll has neither Advantage nor Disadvantage",
+          "grant_advantage": "The roll has Advantage",
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
           "convert_damage": "Change the hit's damage type"
@@ -2150,6 +2151,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Land marked by magic",
+        "signesDeMagie": "Signs of magic",
+        "niveaux": {
+          "faint": "Faint imprint",
+          "marked": "Clear imprint",
+          "strong": "Strong imprint"
+        },
+        "teintes": {
+          "fire": "fire",
+          "cold": "cold",
+          "storm": "storm",
+          "life": "life",
+          "death": "death",
+          "mind": "mind",
+          "shadow": "shadow",
+          "light": "light"
+        },
+        "origines": {
+          "source": "a natural source",
+          "artefact": "an ancient object",
+          "mage_war": "a war of mages",
+          "magic_disaster": "a magical disaster",
+          "power": "a power settled there",
+          "marked_place": "a cursed or sacred place"
+        },
+        "empreinte": "{niveau}, tint: {teinte}. Origin: {origine}.",
+        "empreinteVoisine": "{niveau}, tint: {teinte}. Origin: {origine}, in a neighbouring land.",
+        "appris": {
+          "sign": "seen on the spot",
+          "arcana": "read with an Arcana check",
+          "told": "told by {qui}"
+        }
+      },
       "vide": "Nothing found here yet.",
       "plante": "Plant, {famille}",
       "bete": "Beast, {famille}",
@@ -2164,6 +2199,87 @@
       "derniereFois": "Last time",
       "jour": "day {jour}",
       "inconnu": "unknown",
+      "planteInconnue": "unknown plant",
+      "varianteAlteree": "Altered by magic",
+      "alteree": "altered",
+      "etrange": "strange",
+      "employer": "Use",
+      "employerAide": "Takes one portion and draws its effect.",
+      "employerPhrase": "J'emploie la plante : {nom}.",
+      "etudierEtrangeAide": "One Arcana check per plant and per day.",
+      "gouterEtrangeAide": "A taste tells what it is, good or bad.",
+      "etudierEtrangePhrase": "J'étudie la plante étrange : {nom}.",
+      "gouterEtrangePhrase": "Je goûte la plante étrange : {nom}.",
+      "apprisLe": "Learned: {date}",
+      "ouvrir": "Open",
+      "ouvrirAide": "Open the lot into portions; once open, it no longer sells in bulk",
+      "ouvrirPhrase": "J'ouvre : {nom}",
+      "boire": "Drink",
+      "boirePhrase": "Je bois une coupe : {nom}",
+      "manger": "Eat",
+      "mangerPhrase": "Je mange une portion : {nom}",
+      "denrees": {
+        "better_edible": "One portion feeds you for the whole day.",
+        "moon_tear": "One portion heals 2d4 + 2 Hit Points.",
+        "bloodleaf": "One portion gives Advantage on Death Saving Throws for 24 hours.",
+        "frostbloom": "One portion gives Resistance to Fire damage for 1 hour.",
+        "emberwort": "One portion gives Resistance to Cold damage for 1 hour.",
+        "nightlight": "Whoever takes a portion sheds Dim Light within 3 metres for 8 hours.",
+        "liars_herb": "One portion gives Advantage on Insight checks for 1 hour.",
+        "echo_root": "One portion gives Advantage on Arcana checks for 1 hour.",
+        "hushleaf": "One portion gives Advantage on Stealth checks for 1 hour.",
+        "breathweed": "One portion lets you breathe underwater for 10 minutes.",
+        "mother_vine": "One portion heals 4d4 + 4 Hit Points, at the cost of one Exhaustion level.",
+        "better_medicinal": "The lot stands in for the materials of a remedy made with an Herbalism Kit, which yields two doses.",
+        "better_timber": "Harder and lighter: the lot stands in for the materials of a wooden work.",
+        "iron_thorn": "It never dulls: the lot stands in for the materials of a forged work.",
+        "better_fiber": "Stronger: the lot stands in for the materials of a cloth or leather work."
+      },
+      "alterations": {
+        "better_edible": "One portion feeds you for the whole day.",
+        "better_medicinal": "One portion stands in for the materials of a remedy made with a herbalism kit, which yields two doses.",
+        "better_toxic": "Swallowed, a stubborn poison. One portion stands in for the materials of a poison, which yields two doses.",
+        "better_timber": "Harder and lighter: one portion stands in for the materials of a wooden piece.",
+        "better_fiber": "Stronger: one portion stands in for the materials of a cloth, rope or leather piece.",
+        "better_dye": "A color that never fades: one portion stands in for the materials of a dyed or painted piece.",
+        "better_aromatic": "A scent that lasts for days: one portion stands in for the materials of a perfume. Sells for a high price.",
+        "better_fodder": "Animals love it. Sells for a high price to people who raise them.",
+        "spoiled": "Spoiled by magic: it poisons whoever eats it.",
+        "moon_tear": "Eaten, heals 2d4 + 2 hit points. One portion stands in for the materials of a remedy, which yields three doses.",
+        "bloodleaf": "Laid on wounds, it gives Advantage on death saving throws for 24 hours.",
+        "frostbloom": "Rubbed on the skin or eaten, it gives Resistance to fire for one hour.",
+        "emberwort": "Carried or eaten, it gives Resistance to cold for one hour.",
+        "nightlight": "Crushed, it sheds dim light within 3 meters for eight hours, without fire.",
+        "drowsehollow": "A poison that puts whoever eats it into a deep sleep.",
+        "liars_herb": "Burned, its smoke makes people lie badly: Advantage on Insight checks for one hour.",
+        "echo_root": "Held in the hand, it hums near magic: Advantage on Arcana checks for one hour.",
+        "hushleaf": "Slipped into boots, it muffles steps: Advantage on Stealth checks for one hour.",
+        "breathweed": "Chewed, it lets you breathe underwater for ten minutes.",
+        "iron_thorn": "As hard as metal: one portion stands in for the materials of a weapon, points or needles.",
+        "mother_vine": "Closes wounds at once, 4d4 + 4 hit points, at the cost of one Exhaustion level."
+      },
+      "os": {
+        "titre": "Bones of stone",
+        "terrePerdue": "A lost land",
+        "endroits": {
+          "cliff": "In a cliff, near {pays}.",
+          "quarry": "In an old quarry, near {pays}.",
+          "badlands": "In dry gullies, near {pays}.",
+          "riverbank": "On a bank the river eats away, near {pays}.",
+          "lost_land": "Out by {pays}."
+        },
+        "legende": "{qui} tells: {legende}.",
+        "compris": "Understood: the bones of a beast long gone from here ({bete})."
+      },
+      "restes": { "hide": "Remains of an altered beast (a hide); connoisseurs buy these", "bone": "Remains of an altered beast (a bone); connoisseurs buy these", "organ": "Remains of an altered beast (an organ); connoisseurs buy these", "fossil": "A bone of stone; connoisseurs buy these" },
+      "sertASac": "Good for: {usages}",
+      "frais": "keeps three days",
+      "gouter": "Taste",
+      "gouterAide": "One bite is enough to know what it is, good or bad.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Study",
+      "etudierAide": "One Nature check per plant per day; an herbalism kit helps.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "small game",
         "big_game": "big game",
@@ -2184,7 +2300,9 @@
         "aromatic": "scent",
         "dye": "dye",
         "fodder": "feed animals",
-        "magic": "magic"
+        "drug": "alter the mind",
+        "magic": "magic",
+        "hide": "selling"
       },
       "saisons": {
         "spring": "spring",
@@ -2205,6 +2323,30 @@
       "jour": "day {jour}",
       "vu": "seen on the spot",
       "entendu": "from hearsay"
+    },
+    "objetsRares": {
+      "aria": "Magic items in the bag and people who know their worth",
+      "pastille": "Rare items",
+      "sac": "In the bag",
+      "inconnue": "Value unknown",
+      "introuvable": "Value unknown: someone knowledgeable must appraise it",
+      "inestimable": "One of a kind, priceless",
+      "vaut": "Worth about {prix}",
+      "estimer": "Appraise",
+      "estimerObjet": "Appraise {objet}",
+      "vendre": "Sell",
+      "vendreObjet": "Sell {objet} for {prix}",
+      "aVendre": "For sale: {piece}",
+      "acheter": "Buy",
+      "acheterPiece": "Buy {piece} for {prix}",
+      "commande": {
+        "attente": "Being sought: {piece}",
+        "prete": "Order arrived: {piece}",
+        "introuvable": "Order not found: {piece}"
+      },
+      "commander": "Order an item",
+      "retourner": "Go back to {nom}",
+      "chercher": "Look for someone who knows"
     },
     "comptoir": {
       "aria": "Bulk goods",
@@ -2234,13 +2376,6 @@
       "obeir": "Obey"
     },
     "bandeauTour": {
-      "aria": "What is left of your turn",
-      "titre": "Your turn:",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attack} other {# attacks}}",
-      "bonus": "Bonus action",
-      "metres": "{metres, number} m",
-      "depensee": "spent",
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },
@@ -2397,6 +2532,7 @@
       },
       "titre": "Weather computed by the engine"
     },
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "garder": "Keep", "rien": "Nothing", "note": "The others wait for your choice. Writing another line keeps the first.", "echec": "The roll could not be kept."},
     "vigilant": {
       "titre": "Alert: swap your Initiative?",
       "echanger": "Swap",
@@ -3304,6 +3440,8 @@
     "metamagie": {"careful": "Careful Spell", "distant": "Distant Spell", "empowered": "Empowered Spell", "extended": "Extended Spell", "heightened": "Heightened Spell", "quickened": "Quickened Spell", "seeking": "Seeking Spell", "subtle": "Subtle Spell", "transmuted": "Transmuted Spell", "twinned": "Twinned Spell"},
     "metamagieCout": "{nom} · {n, plural, one {# pt} other {# pts}}",
     "metamagieTransmute": "Transmuted Spell → {type} · 1 pt",
+    "conversionDegats": { "psychic": "Psychic damage" },
+    "conversionDetail": "All the spell's damage becomes this type.",
     "metamagieDetail": {"careful": "this target automatically succeeds on its save and takes no damage", "distant": "range doubled (or 30 ft for a touch spell)", "empowered": "reroll damage dice below average, up to your Charisma modifier", "extended": "duration doubled", "heightened": "the target has disadvantage on its save", "quickened": "the spell only takes a Bonus Action", "subtle": "no verbal or somatic component", "transmuted": "changes the damage type", "twinned": "a second target: cast the spell again on it"},
     "relanceCiblee": "Reroll the attack · Seeking Spell · 1 pt",
     "typeDegats": {"acid": "acid", "cold": "cold", "fire": "fire", "lightning": "lightning", "poison": "poison", "thunder": "thunder"},
@@ -3561,6 +3699,8 @@
       "vide": "No zone, no aura, no condition right now.",
       "zone": "Zone",
       "aura": "Aura",
+      "lumiere": "Light",
+      "savoir": "Lore",
       "etat": "Condition",
       "auraPortee": "carried by this character",
       "auraPorteeRayon": "carried by this character · {rayon} radius",
@@ -3720,6 +3860,9 @@
     "rattraper": "{source} just dropped to 0 HP: catch them?",
     "rattraperMj": "{reacteur} can catch {source}, who dropped to 0 HP.",
     "rattraperDetail": "Your Reaction and one use of the resource: the creature gets back up with the rule's hit points.",
+    "venger": "{source} is about to make a death saving throw: raise them?",
+    "vengerMj": "{reacteur} can raise {source} before their death saving throw.",
+    "vengerDetail": "Once per Long Rest, no Reaction: the creature regains half its hit points and stands up; enemies within 9 m of it take radiant damage and are blinded until the end of the turn.",
     "soin": "Your effect ends: who regains {pv} hit points?",
     "soinMj": "{reacteur}'s effect ends: who regains {pv} hit points?",
     "soinDetail": "Without an answer before the end of the turn, the checked creature is healed.",
@@ -4098,6 +4241,7 @@
     "frappeSecondeCible": "Also near the mage hand:",
     "autreCible": "Also targets:",
     "allieOrdonne": "Ally who gets the order:",
+    "optionApres": "Then:",
     "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
@@ -4143,6 +4287,7 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "note": "Nothing applies before the choice. The same window is open for the GM and the player.", "garder": "Keep", "rien": "Nothing", "erreur": "The roll could not be kept.", "dejaGarde": "One of the two rolls is already kept."},
     "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
       "normes": "Norms",

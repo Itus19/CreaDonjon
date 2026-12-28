@@ -5,6 +5,7 @@ import { graineDeLAnnee, rngOf } from "./sim/couches";
 import { stepClimat } from "./sim/climat";
 import { catastrophesDeLaSaison, tiragesDeRegion } from "./sim/catastrophes";
 import { recolteDeLaSaison, travailRecoltes } from "./sim/recoltes";
+import { natureAuRang, natureDeLaSaison } from "./sim/nature";
 import { vivreUneSaison } from "./sim/population";
 import { indexerMonde } from "./sim/monde";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
@@ -19,7 +20,7 @@ import { importanceOf, type SimEvent } from "./sim/journal";
  *
  * Seules les couches locales passent : le climat de l'année (tiré d'avance,
  * le pas annuel le trouvera fait), les fléaux de la ville à leur saison, la
- * nourriture à l'automne et l'hiver, la vie de la ville (croître, mourir).
+ * nourriture à l'automne et l'hiver, le gibier du pays à l'automne, la vie de la ville (croître, mourir).
  * Les faits du monde (guerres, maîtres, règnes), les migrations, les séismes
  * et les éruptions restent au pas annuel : le rattrapage les lit, il ne les
  * décide pas. Il ne touche à aucune autre ville ; le pas annuel suivant ne
@@ -44,6 +45,8 @@ export interface ChangementsDuRattrapage {
   fleaux: Array<{ annee: number; saison: Saison; genre: string; part: number }>;
   /** La famine de l'automne : elle commence, elle dure, ou rien. */
   famine: "commence" | "dure" | null;
+  /** V4-79 — le gibier et les prédateurs du pays, en dixièmes (`null` : comme à l'ordinaire, ou rien de rattrapé). */
+  nature: [number, number] | null;
   /** La ville est malade au moment de l'arrivée. */
   malade: boolean;
 }
@@ -60,7 +63,7 @@ export function rattraper(p: {
   const n = state.sites.length;
   const i = state.sites.findIndex((s) => s.id === p.siteId);
   const year = state.year;
-  const rien = (pop: number): ChangementsDuRattrapage => ({ siteId: p.siteId, saisons: 0, populationAvant: pop, populationApres: pop, fleaux: [], famine: null, malade: i >= 0 && state.catastrophes.maladeJusqua[i] !== null });
+  const rien = (pop: number): ChangementsDuRattrapage => ({ siteId: p.siteId, saisons: 0, populationAvant: pop, populationApres: pop, fleaux: [], famine: null, nature: null, malade: i >= 0 && state.catastrophes.maladeJusqua[i] !== null });
   if (i < 0 || !state.sites[i]!.founded) return { instantane: p.instantane, changements: rien(0), events: [] };
 
   state.rattrapage ??= { faitJusqua: new Array<number>(n).fill(0), frappes: [] };
@@ -92,6 +95,7 @@ export function rattraper(p: {
     const avaitFaim = state.recoltes.famineDebut[i] !== null;
     const commence = recolteDeLaSaison(state, year, saison, i, graineRecoltes, monde, travail);
     if (saison === 2) famine = commence ? "commence" : avaitFaim && state.recoltes.famineDebut[i] !== null ? "dure" : null;
+    natureDeLaSaison(state, monde, i, saison);
     vivreUneSaison(state, year, i, monde, coups.morts);
   }
   r.faitJusqua[i] = cible;
@@ -105,6 +109,7 @@ export function rattraper(p: {
       populationApres: state.population.pop[i]!,
       fleaux,
       famine,
+      nature: state.nature ? natureAuRang(state.nature, i) : null,
       malade: state.catastrophes.maladeJusqua[i] !== null,
     },
     events,

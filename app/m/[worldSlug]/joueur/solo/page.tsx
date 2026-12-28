@@ -201,6 +201,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
         }
         fiche={
           <FicheJouableSolo
+            champDuTour
             worldSlug={worldSlug}
             entityId={entityId}
             campaignId={campaign.id}

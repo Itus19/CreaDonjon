@@ -32,6 +32,8 @@ import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
 import { RepartirLesPv } from "@/components/blocks/RepartirLesPv";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche } from "@/lib/ui/ficheDesApi";
+import { PAUME_VIBRATOIRE, RESSOURCE_CREDO } from "@/src/core/rules/moine";
+import RangeesPaumeVibratoire from "@/components/shell/initiative/RangeesPaumeVibratoire";
 import { PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
 import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
@@ -153,6 +155,11 @@ export default function ActivationsPanel(props: ActivationsPanelProps) {
             <CarteArmeDePacte entityId={props.entityId} campaignId={props.campaignId} armes={props.armesTenues ?? []} effets={effets} apres={props.apresActivation} busy={props.busy} />
           )}
           {aPageDesNoms && props.campaignId !== null && <CartePageDesNoms entityId={props.entityId} campaignId={props.campaignId} />}
+          {props.campaignId !== null && features.some((f) => f.key === PAUME_VIBRATOIRE) && (
+            <ul className="flex flex-col gap-1.5 empty:hidden">
+              <RangeesPaumeVibratoire entityId={props.entityId} campaignId={props.campaignId} enCours compte={String(props.utilises[RESSOURCE_CREDO] ?? 0)} apresJet={props.apresActivation} />
+            </ul>
+          )}
           {capacites.map(({ feature, bloc, activation }) => (
             <CarteCapacite key={`${feature.key}:${activation.id}`} {...props} ruleKey={feature.key} nomRegle={feature.label} bloc={bloc} activation={activation} />
           ))}

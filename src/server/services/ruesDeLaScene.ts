@@ -10,6 +10,7 @@ import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { discoverEntity, listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { grapheDesRues, minutesDeMarche } from "@/src/core/worldgen/ville/ruesDeVille";
+import { estCache } from "@/src/core/worldgen/lieuxDuVice";
 import { lireLaVille } from "@/src/server/services/villeConnue";
 
 type TypedClient = SupabaseClient<Database>;
@@ -104,7 +105,8 @@ export async function flanerDansLaScene(
   if (minutes > 0) next = advanceSceneTime(next, minutes);
 
   const connus = await listDiscoveredEntityIds(supabase, params.campaignId, params.userId);
-  const enseignes = enseignesRemarquees(pas.rue, ville.lieux, connus);
+  // V4-217 : un lieu que la loi interdit n'a pas d'enseigne.
+  const enseignes = enseignesRemarquees(pas.rue, ville.lieux.filter((l) => !estCache(ville.settlement, l.type)), connus);
   for (const entityId of enseignes) {
     await discoverEntity(supabase, { campaignId: params.campaignId, userId: params.userId, entityId, level: "mentioned" });
   }

@@ -1,6 +1,6 @@
 import * as Co from "./couches";
 import { ajouterEtat, type WorldSimState } from "./etat";
-import type { Cause } from "./journal";
+import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from "./politique";
@@ -138,13 +138,35 @@ function etatDeLaCarteANaitre(state: WorldSimState, villes: readonly number[], t
   return -1;
 }
 
-/** Les villes `villes` de l'État `de` forment un État : celui de la carte dont elles tiennent la capitale, sinon un nouveau. */
-function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+/** V4-231 — l'État `e` vacille : ce qui pèse le plus sur sa stabilité (`null` si rien ne pèse), et depuis quand il est au plus bas. */
+function instabiliteDe(state: WorldSimState, e: number, year: number): Extract<Cause, { kind: "instabilite" }> | null {
+  const facteur = state.states[e].causeStabilite;
+  const bas = state.politique.basDepuis[e];
+  return facteur === null ? null : { kind: "instabilite", facteur, depuis: bas > 0 ? year - bas + 1 : null, because: [] };
+}
+
+/** V4-231 — ce qui a pris sa capitale à l'État `e` : sa ruine, ou la naissance de l'État qui s'y est installé. */
+function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Cause {
+  const because: string[] = [];
+  if (c >= 0) {
+    const ruine = state.population.ruinee[c];
+    const maitre = state.states[state.politique.maitre[c]];
+    if (!state.sites[c].founded && ruine !== null) because.push(eventId("ruin", ruine, monde.siteIds[c]));
+    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c]) {
+      // Un État né avec sa ville (une colonie, le premier an) n'a pas d'entrée à lui : la fondation de sa capitale le dit.
+      because.push(state.population.fondeeEn[c] === maitre.naissance ? eventId("founding", maitre.naissance, monde.siteIds[c]) : eventId("state_birth", maitre.naissance, maitre.id));
+    }
+  }
+  return { kind: "capitale_perdue", because };
+}
+
+/** Les villes `villes` de l'État `de` forment un État (`cause` : au journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau. */
+function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
   const carte = etatDeLaCarteANaitre(state, villes, tp);
   let e: number;
   if (carte >= 0) {
     e = carte;
-    naitre(state, e, year, monde, tp, "secession", emit);
+    naitre(state, e, year, monde, tp, cause, emit);
   } else {
     let cap = villes[0];
     for (const i of villes) if (state.population.pop[i] > state.population.pop[cap]) cap = i;
@@ -155,7 +177,7 @@ function fonder(state: WorldSimState, villes: readonly number[], de: number, yea
       { id: `x-${year}-${id}`, name: nomDEtatDuPasse(t.noms[cap], state.population.pop[cap]), cultureId: k < monde.peupleIds.length ? monde.peupleIds[k] : null, capitalSiteId: id },
       year,
     );
-    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: state.states[de].id });
+    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: state.states[de].id }, cause);
   }
   for (const i of villes) changerDeMaitre(state, i, e, year, tp);
   const rel = state.politique.relation;
@@ -163,19 +185,20 @@ function fonder(state: WorldSimState, villes: readonly number[], de: number, yea
   rel[de][e] = RELATION_SECESSION;
 }
 
-/** L'État `e` s'effondre : ses groupes peuplés deviennent des États, le reste va au voisin du même peuple ou devient libre. */
-function effondrer(state: WorldSimState, e: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
+/** L'État `e` s'effondre (`cause` : au journal) : ses groupes peuplés deviennent des États, le reste va au voisin du même peuple ou devient libre. */
+function effondrer(state: WorldSimState, e: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
   const nb = groupes(state, e, monde, tp, tr, true);
   const pop = state.population.pop;
   const maitre = state.politique.maitre;
   const paquets: number[][] = [];
   for (let g = 0; g < nb; g++) paquets.push(tr.villes.slice(tr.debut[g], tr.debut[g + 1]));
   const restes: number[] = [];
+  const chute: Cause = { kind: "chute", because: [eventId("state_fall", year, state.states[e].id)] };
   for (const villes of paquets) {
     let total = 0;
     for (const i of villes) total += pop[i];
     // V3.2-192 : dans la fenêtre, seul un État de la carte peut naître d'un effondrement.
-    if (total > EFFONDREMENT_GROUPE && (year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0)) fonder(state, villes, e, year, monde, tp, t, emit);
+    if (total > EFFONDREMENT_GROUPE && (year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0)) fonder(state, villes, e, year, chute, monde, tp, t, emit);
     else restes.push(...villes);
   }
   // Le reste se donne au voisin le plus proche d'un même peuple (un lien vers une de ses villes), sinon devient libre.
@@ -195,7 +218,7 @@ function effondrer(state: WorldSimState, e: number, year: number, monde: MondeSi
     }
     changerDeMaitre(state, i, vers, year, tp);
   }
-  tomber(state, e, year, "effondrement", monde, tp, t, emit);
+  tomber(state, e, year, "effondrement", cause, monde, tp, t, emit);
 }
 
 /**
@@ -242,8 +265,19 @@ function soulevements(state: WorldSimState, year: number, graine: number, monde:
     const villes = tr.file.filter((i) => i !== tp.capitale[x] && changerDeMaitre(state, i, y, year, tp));
     if (villes.length === 0) continue;
     villes.sort((u, v) => u - v);
-    emit({ kind: "uprising", year, fromStateId: state.states[x].id, toStateId: state.states[y].id, siteIds: villes.map((i) => monde.siteIds[i]) });
+    emit({ kind: "uprising", year, fromStateId: state.states[x].id, toStateId: state.states[y].id, siteIds: villes.map((i) => monde.siteIds[i]) }, causeDuSoulevement(state, villes, x, y, year));
   }
+}
+
+/**
+ * V4-231 — pourquoi des villes de `x` rejoignent `y` : il les a perdues dans une
+ * guerre dont il garde rancune, sinon `x` vacille, sinon le plan du présent.
+ */
+function causeDuSoulevement(state: WorldSimState, villes: readonly number[], x: number, y: number, year: number): Cause {
+  const paix: string[] = [];
+  for (const r of state.guerres.rancunes[y]) if (r.contre === x && villes.includes(r.ville) && !paix.includes(r.source)) paix.push(r.source);
+  if (paix.length > 0) return { kind: "rancune", because: paix };
+  return instabiliteDe(state, x, year) ?? { kind: "limite", because: [] };
 }
 
 export function stepRevoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
@@ -271,13 +305,14 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       tirage(graine, 1_000_000 + e, 500) < ANNEXION_CHANCE
     ) {
       for (let i = 0; i < pol.maitre.length; i++) if (pol.maitre[i] === e && state.sites[i].founded) changerDeMaitre(state, i, s, year, tp);
-      tomber(state, e, year, "annexion", monde, tp, t, emit);
+      tomber(state, e, year, "annexion", { kind: "annexion", suzerainId: state.states[s].id, depuis: state.guerres.vassalDepuis[e], because: [] }, monde, tp, t, emit);
       continue;
     }
 
     // 1. L'effondrement (jamais pour un État de la carte).
     if (etat.passe && (pol.basDepuis[e] >= EFFONDREMENT_ANNEES || sansCapitale)) {
-      effondrer(state, e, year, monde, tp, t, tr, emit);
+      const cause = sansCapitale ? perteDeLaCapitale(state, c, monde) : (instabiliteDe(state, e, year) ?? { kind: "limite", because: [] });
+      effondrer(state, e, year, cause, monde, tp, t, tr, emit);
       continue;
     }
     if (sansCapitale) continue;
@@ -317,7 +352,9 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       // V3.2-192 : en phase stricte, une sécession n'est permise que si elle fait naître un État de la carte.
       if (year >= tp.stricte && etatDeLaCarteANaitre(state, tr.villes.slice(d, f), tp) < 0) continue;
       if (REVOLTE_FORCE * forceDe(total, 1, 1) > forceEtat) {
-        fonder(state, tr.villes.slice(d, f), e, year, monde, tp, t, emit);
+        // Rien ne pèse sur l'État : reste ce qui a poussé le groupe, sa distance ou son peuple.
+        const cause = instabiliteDe(state, e, year) ?? { kind: "instabilite", facteur: eloignement > autres / total ? "eloignement" : "peuples", depuis: null, because: [] };
+        fonder(state, tr.villes.slice(d, f), e, year, cause, monde, tp, t, emit);
       } else {
         etat.stabilite = Math.max(0, etat.stabilite - ECHEC_STABILITE);
         for (let q = d; q < f; q++) {
