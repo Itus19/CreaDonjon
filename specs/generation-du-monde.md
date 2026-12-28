@@ -116,7 +116,7 @@ Le format d'export change avec les versions d'Azgaar : l'import dit la version q
 
 Une version d'Azgaar antérieure à 1.100 est refusée. Les cartes de 1.164 se lisent aussi (V4-243) : bases de noms par identifiant, biens par climat de Köppen, distances en milles converties. Sur la carte *Anteau* : 681 villes, 9 États, 14 peuples, 779 liens et 7 guerres, lus et simulés sur 300 ans en moins d'une seconde (`npm run apercu:azgaar -- <fichier.json>`).
 
-**Sans fichier (V4-244, ADR 0191).** `genererLaCarte({ graine })` (`lib/monde/genererLaCarte.ts`) rend le même export depuis une copie du générateur servie par l'app, dans un cadre isolé et sans réseau. Après une montée de version : `npm run verifier:azgaar`.
+**Sans fichier (V4-244, ADR 0191).** `genererLaCarte({ graine })` (`lib/monde/genererLaCarte.ts`) rend le même export depuis une copie du générateur servie par l'app, dans un cadre isolé et sans réseau. Après une montée de version : `npm run verifier:azgaar`. À l'écran (V4-245), c'est « Un monde neuf » de la nouvelle partie : la carte suit la graine de la partie, n'est écrite qu'au lancement, et son aperçu ne montre que les terres.
 
 ### 8.1 Ce que contient un export réel
 
