@@ -10,6 +10,7 @@ import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
 import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
+import { zDependenceBlockData, zSubstanceBlockData } from "./substance";
 
 /**
  * Catalogue V1 des blocs de regles (specs/regles-blocs.md §5). Cinq blocs
@@ -68,6 +69,9 @@ export const BLOCK_TYPES = [
   "currency_system",
   // V4-56 : l'identité d'un don (catégorie, reprise).
   "feat",
+  // V4-218 : une dose et ce qu'elle fait ; la table des degrés de dépendance.
+  "substance",
+  "dependence",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -812,6 +816,8 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   coverage: zCoverageBlockData,
   currency_system: zCurrencySystemBlockData,
   feat: zFeatBlockData,
+  substance: zSubstanceBlockData,
+  dependence: zDependenceBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */

@@ -3,6 +3,7 @@ import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { feuDuPjSurLesToiles } from "@/src/server/services/toileEnFeu";
+import { estUnRemede, soignerParLeSort } from "@/src/server/services/remedesDesSorts";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -1690,6 +1691,16 @@ export async function castSoloSpell(
         const o = await activateFeature(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, ruleKey: option.ruleKey, activationId: option.activationId, variantId: null, targetParticipantIds: [], callerId: params.callerId, callerIsGm: true, locale: params.locale, skipBudget: true });
         if (o.ok) facts.push(`${option.label} : ${o.changes.join(" ")}`.trim());
       }
+    }
+  }
+  // V4-218 : un sort qui soigne agit aussi sur ce que les afflictions tiennent (sevrage, poison, peur).
+  if (params.campaignId && estUnRemede(spell.key)) {
+    const cible = !target || target.id === `entity:${ctx.entityId}` ? ctx.entityId : target.id;
+    try {
+      facts.push(...(await soignerParLeSort(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, cible, sort: spell.key })));
+    } catch (e) {
+      // Le sort est joué et payé ; l'affliction, elle, n'a pas bougé.
+      console.error("V4-218 : affliction non soignée par un sort", spell.key, e);
     }
   }
   // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.
