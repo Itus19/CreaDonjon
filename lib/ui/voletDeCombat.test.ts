@@ -4,6 +4,7 @@ import {
   correctionDepuisSaisie,
   valeurApresDelta,
   capsuleDuTour,
+  cleDeLaLigne,
   droitsDuVolet,
   fractionsAnneauPv,
   libelleMetres,
@@ -125,5 +126,16 @@ describe("corrections à la main (V4-160)", () => {
     expect(correctionDepuisSaisie("ac", "12,5")).toBeNull();
     expect(correctionDepuisSaisie("ac", "41")).toBeNull();
     expect(correctionDepuisSaisie("temp_hp", "-1")).toBeNull();
+  });
+});
+
+describe("cleDeLaLigne (V4-166)", () => {
+  const ligne = { pv: 12, pvTemporaires: 0, etats: ["prone", "poisoned"] };
+  it("ne bouge pas quand rien ne change, l'ordre des états compris", () => {
+    expect(cleDeLaLigne({ ...ligne, etats: ["poisoned", "prone"] })).toBe(cleDeLaLigne(ligne));
+  });
+  it("change avec les PV, les PV temporaires ou un état", () => {
+    const cles = [ligne, { ...ligne, pv: 11 }, { ...ligne, pvTemporaires: 5 }, { ...ligne, etats: ["prone"] }].map(cleDeLaLigne);
+    expect(new Set(cles).size).toBe(4);
   });
 });

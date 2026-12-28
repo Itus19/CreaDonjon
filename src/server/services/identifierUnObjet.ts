@@ -6,6 +6,7 @@ import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { SORT_D_IDENTIFICATION, estNonIdentifie, gesteDIdentificationDansLaPhrase, ligneNommeeDansLaPhrase, potionInconnueVue, ligneVueParLeJoueur, type MoyenDIdentifier } from "@/src/core/rules/identification";
 import { itemLabel, resolveCharacterActionContext, takeShortRest } from "@/src/server/services/characterActions";
 import { loadInventory, writeInventory, type LoadedInventory } from "@/src/server/services/sacEcriture";
+import { apprendreLaNature } from "@/src/server/services/artefactsJouables";
 import { jetsDuPorteur } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { identifierLaLigne, naturesDuSac, sacPourLeNavigateur, type IdentifierErreur } from "@/src/server/services/maledictionsEtIdentification";
@@ -29,6 +30,7 @@ async function identifierEtEcrire(
     if ("error" in ecrit) return { error: ecrit.error === "forbidden" ? "forbidden" : "conflict" };
     return { fait: r.fait, block: { id: ecrit.block.id, version: ecrit.block.version, data: r.data } };
   }
+  await apprendreLaNature(supabase, { worldId: p.worldId, userId: p.userId, item: r.item, ...(p.locale ? { locale: p.locale } : {}) });
   const relu = await loadInventory(supabase, p.entityId);
   if (!relu) return { error: "item_not_found" };
   if (!r.malediction) return { fait: r.fait, block: { id: relu.id, version: relu.version, data: relu.data } };

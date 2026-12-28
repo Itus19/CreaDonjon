@@ -15,6 +15,8 @@ export interface SuiteAutomatique {
   callerId: string;
   callerIsGm: boolean;
   locale: Locale;
+  /** V4-197 (Bouclier mental) : les nombres du jet que la suite lit (`roll.total`). */
+  nombresDuJet?: Record<string, number>;
 }
 
 type JoueurDeSuite = (supabase: TypedClient, s: SuiteAutomatique) => Promise<void>;

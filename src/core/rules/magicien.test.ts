@@ -11,6 +11,7 @@ import {
   surchargeDemandee,
   surchargePermise,
   emplacementDemande,
+  ressourcesDesLancersGratuits,
 } from "./magicien";
 import { checkMemorisation } from "./spellbook";
 import { resolveDamageRoll } from "./action";
@@ -149,5 +150,17 @@ describe("V4-110 — Maître des ombres : invisibilité gratuite dans la lumièr
     expect(lancerSansEmplacement({ ...base, lumiere: "dark" }).gratuit).toBe(true);
     expect(lancerSansEmplacement({ ...base, lumiere: "bright" }).gratuit).toBe(false);
     expect(lancerSansEmplacement(base).gratuit).toBe(true);
+  });
+});
+
+describe("V4-197 (Échappatoire brumeuse) — les usages gratuits comme ressources d'activation", () => {
+  it("un compteur par sort (ou par réserve partagée), à son nombre d'usages ; l'à-volonté n'en donne aucun", () => {
+    expect(
+      ressourcesDesLancersGratuits([
+        { key: "sort-de-saut", freeCast: { uses: 3, refresh: "long_rest" } },
+        { key: "sort-libre", freeCast: { uses: "at_will", refresh: "long_rest" } },
+        { key: "sans-gratuit" },
+      ]),
+    ).toEqual([{ key: "free-cast:sort-de-saut", max: 3 }]);
   });
 });

@@ -27,6 +27,7 @@ import {
   insertCombatParticipant,
   listCombatParticipants,
   listCombatsForCampaign,
+  listPlayerCombatViewRows,
   updateCombat,
   updateCombatParticipant,
   type CombatParticipantRow,
@@ -41,9 +42,9 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { rayonDeLAuraDuPaladin } from "@/src/core/rules/auras";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { putRuntimeState } from "@/src/server/repos/runtimeState";
-import { nextEventSeq, insertSessionEvent } from "@/src/server/repos/sessions";
+import { EvenementRefuse, nextEventSeq, insertSessionEvent } from "@/src/server/repos/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getCampaignById, getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { lireSelle, MARQUE_SELLE_SECOUEE, montureControlee, porteurDeLEsquive } from "@/src/core/rules/combatsParticuliers";
@@ -219,8 +220,9 @@ interface CombatEventPayload {
   combatId: string;
   target: "combat" | "participant";
   targetId: string;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
+  /** `null` : une phrase sans état à défaire (une lumière, un mur, le geste d'une joueuse sur une autre ligne). */
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
   note: string;
   is_undo?: boolean;
   undoes?: string;
@@ -267,14 +269,26 @@ export async function journalCombatEvent(
     ...(params.restoreTurnUsage ? { restore_turn_usage: true as const } : {}),
     ...(params.byHand ? { by_hand: true as const } : {}),
   };
-  await insertSessionEvent(supabase, {
-    sessionId: combat.session_id,
-    seq,
-    kind: "combat",
-    actor: params.actor ?? "gm",
-    actorUserId: params.actorUserId,
-    payload: payload as unknown as Json,
-  });
+  const ecrire = (p: CombatEventPayload) =>
+    insertSessionEvent(supabase, { sessionId: combat.session_id!, seq, kind: "combat", actor: params.actor ?? "gm", actorUserId: params.actorUserId, payload: p as unknown as Json });
+  try {
+    await ecrire(payload);
+  } catch (e) {
+    // V4-166 : le geste d'une joueuse touche parfois la ligne d'une autre créature (Aider, l'échange de Vigilant, monter
+    // en selle). Il est déjà écrit par le moteur, mais la base ne la laisse journaliser que sa propre ligne : la phrase
+    // y va, sans avant ni après (« ↶ Annuler » ne défait donc pas ce geste, le MJ le corrige à la main).
+    if (!(e instanceof EvenementRefuse) || params.target !== "participant") throw e;
+    const sienne = await saLigneAuCombat(supabase, combat, params.actorUserId);
+    if (!sienne || sienne === params.targetId) throw e;
+    await ecrire({ ...payload, targetId: sienne, before: null, after: null, restore_turn_usage: undefined });
+  }
+}
+
+/** La ligne du personnage que cette personne joue dans ce combat, ou `null`. */
+async function saLigneAuCombat(supabase: TypedClient, combat: CombatRow, userId: string): Promise<string | null> {
+  const entite = await getClaimedCharacterEntityId(supabase, { campaignId: combat.campaign_id, userId });
+  if (!entite) return null;
+  return (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.entity_id === entite)?.id ?? null;
 }
 
 export interface StartCombatMonsterInput {
@@ -1117,7 +1131,8 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
     .filter((e) => e.payload.combatId === combatId);
 
   const undoneIds = new Set(events.filter((e) => e.payload.undoes).map((e) => e.payload.undoes as string));
-  const undoable = events.filter((e) => !e.payload.is_undo && !undoneIds.has(e.id));
+  // V4-166 : une ligne sans état d'avant (une lumière, un mur, une phrase) ne se défait pas ; elle faisait échouer « ↶ Annuler ».
+  const undoable = events.filter((e) => !e.payload.is_undo && !undoneIds.has(e.id) && e.payload.before !== null);
   const last = undoable[undoable.length - 1];
   if (!last) return false;
 
@@ -1127,6 +1142,20 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
   } else {
     const before = last.payload.before as unknown as CombatParticipantRow;
     const beforeDeath = (last.payload.before as { death_saves?: { success: number; fail: number } }).death_saves;
+    // V4-166 : la fiche d'abord, la ligne ensuite ; l'écran relit la fiche quand la ligne change.
+    const participant = await getCombatParticipantById(supabase, last.payload.targetId);
+    if (participant?.source_kind === "entity" && participant.entity_id) {
+      const state = await getEntityRuntimeState(supabase, participant.entity_id, combat.campaign_id);
+      const next = mergeRuntimeState(state, {
+        hp: { current: before.hp_current ?? state.hp.current, temp: before.temp_hp ?? state.hp.temp },
+        conditions: (before.conditions as unknown as string[] | undefined) ?? state.conditions,
+        concentration: concentrationFromParticipant(before.concentration, state.concentration),
+        // V3.1-105 : un coup qui a changé les jets contre la mort les rend aussi.
+        ...(beforeDeath ? { death_saves: beforeDeath } : {}),
+      });
+      zRuntimeState.parse(next);
+      await putRuntimeState(supabase, { entityId: participant.entity_id, campaignId: combat.campaign_id, state: next as unknown as Json });
+    }
     await updateCombatParticipant(supabase, last.payload.targetId, {
       label: before.label,
       initiative: before.initiative,
@@ -1143,19 +1172,6 @@ export async function undoLastCombatAction(supabase: TypedClient, combatId: stri
       // V4-65 : une réaction rendue (attaque d'opportunité annulée).
       ...(last.payload.restore_turn_usage && before.turn_usage !== undefined ? { turnUsage: before.turn_usage } : {}),
     });
-    const participant = await getCombatParticipantById(supabase, last.payload.targetId);
-    if (participant?.source_kind === "entity" && participant.entity_id) {
-      const state = await getEntityRuntimeState(supabase, participant.entity_id, combat.campaign_id);
-      const next = mergeRuntimeState(state, {
-        hp: { current: before.hp_current ?? state.hp.current, temp: before.temp_hp ?? state.hp.temp },
-        conditions: (before.conditions as unknown as string[] | undefined) ?? state.conditions,
-        concentration: concentrationFromParticipant(before.concentration, state.concentration),
-        // V3.1-105 : un coup qui a changé les jets contre la mort les rend aussi.
-        ...(beforeDeath ? { death_saves: beforeDeath } : {}),
-      });
-      zRuntimeState.parse(next);
-      await putRuntimeState(supabase, { entityId: participant.entity_id, campaignId: combat.campaign_id, state: next as unknown as Json });
-    }
   }
 
   const seq = await nextEventSeq(supabase, combat.session_id);
