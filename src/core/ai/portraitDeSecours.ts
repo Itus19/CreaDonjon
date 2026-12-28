@@ -15,7 +15,7 @@ export function portraitDeSecours({ mots, worn, ressemblances = [] }: { mots: Tr
   const phrases = [
     ...(allure.length > 0 ? [majuscule(allure.join(", "))] : []),
     ...(visage.length > 0 ? [majuscule(visage.join(" ; "))] : []),
-    ...(mots.sign ? [`On remarque ${mots.sign}`] : []),
+    ...(mots.ancestry || mots.sign ? [`On remarque ${enListe([mots.ancestry, mots.sign].filter((m): m is string => Boolean(m)))}`] : []),
     ...(mots.bearing ? [`Une personne qui ${mots.bearing}`] : []),
     ...(ressemblances.length > 0 ? [`On lui reconnaît ${enListe(ressemblances)}`] : []),
     ...(worn.length > 0 ? [`À la vue de tous : ${enListe(worn)}`] : []),

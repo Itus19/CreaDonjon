@@ -78,6 +78,16 @@ export function PublicCharacterBlock({ data, ...refs }: { data: unknown } & Refs
           <Reference reference={c.species} refs={refs} />
         </Ligne>
       )}
+      {c.ancestries && c.ancestries.length > 0 && (
+        <Ligne libelle="Ascendance">
+          {c.ancestries.map((a, i) => (
+            <span key={i}>
+              {i > 0 && ", "}
+              <Reference reference={a} refs={refs} />
+            </span>
+          ))}
+        </Ligne>
+      )}
       {c.classes.length > 0 && (
         <Ligne libelle={c.classes.length > 1 ? "Classes" : "Classe"}>
           {c.classes.map((cl, i) => (

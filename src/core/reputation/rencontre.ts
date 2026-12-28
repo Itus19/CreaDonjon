@@ -35,6 +35,7 @@ const BAVARDAGE: Record<string, number> = {
   journalier: 0.9,
   pelerin: 0.9,
   saltimbanque: 1.4,
+  mercenaire: 1.2,
   refugie: 0.9,
   enfant: 0.8,
 };

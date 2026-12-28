@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { TRAITS_TRANSMIS, lireLesTraits } from "@/src/core/worldgen/traits";
+import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 
 /** V4-33 — La base est simulée : on vérifie d'où viennent les traits, et sur quelle page ils se posent. */
 
-type Bloc = { entity_id: string; block_type: string; display: { label: string }; data: unknown; visibility_level: string };
+type Bloc = { id?: string; version?: number; entity_id: string; block_type: string; display: { label: string }; data: unknown; visibility_level: string };
 let blocs: Bloc[] = [];
 let famille: [parent: string, enfant: string][] = [];
+const fiches: { id: string; data: { species: unknown; ancestries?: unknown } }[] = [];
 const crees: { entityId: string; data: InfoboxBlockData; visibilityLevel: string }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -22,6 +24,10 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id })) }));
 vi.mock("@/src/server/services/blocks", () => ({
+  updateBlockContent: async (_s: unknown, p: { id: string; data: { species: unknown } }) => {
+    fiches.push(p);
+    return { ok: true };
+  },
   createBlockWithData: async (_s: unknown, p: { entityId: string; data: InfoboxBlockData; visibilityLevel: string }) => {
     crees.push(p);
     return { ok: true };
@@ -46,6 +52,7 @@ beforeEach(() => {
   blocs = [];
   famille = [];
   crees.length = 0;
+  fiches.length = 0;
 });
 
 describe("poserLesTraitsDeFamille — V4-33", () => {
@@ -67,6 +74,46 @@ describe("poserLesTraitsDeFamille — V4-33", () => {
     await poser(["dite", "encadree", "decrite", "orpheline"]);
     expect(crees.map((c) => c.entityId)).toEqual(["dite"]);
     expect(yeuxDe("dite")).toBeUndefined();
+  });
+});
+
+describe("les enfants de deux espèces — V4-34", () => {
+  const fiche = (entity_id: string, species: string | null, plus: object = {}): Bloc => ({
+    id: `fiche-${entity_id}`,
+    version: 1,
+    entity_id,
+    block_type: "character",
+    display: { label: "Personnage" },
+    visibility_level: "public",
+    data: { ...(defaultBlockData("character") as object), species: species ? { kind: "rule", key: species } : null, ...plus },
+  });
+  const enfants = Array.from({ length: 40 }, (_, i) => `e${i}`);
+  const traitsDe = (id: string) => lireLesTraits(crees.find((c) => c.entityId === id)!.data.entries).traits;
+
+  it("une seule espèce de règles, celle d'un parent, et l'autre en ascendance sur la fiche", async () => {
+    famille = enfants.flatMap((e): [string, string][] => [["elfe", e], ["orque", e]]);
+    blocs = [fiche("elfe", "elven-lineage-drow"), fiche("orque", "orc"), ...enfants.map((e) => fiche(e, null))];
+    await poser(enfants);
+    expect(fiches).toHaveLength(40);
+    const cles = fiches.map(({ data }) => [data.species, ...(data.ancestries as unknown[])].map((r) => (r as { key: string }).key).join("+"));
+    expect(new Set(cles)).toEqual(new Set(["elven-lineage-drow+orc", "orc+elven-lineage-drow"]));
+    // Le physique mêle les deux : la marque est celle de l'espèce qui n'est pas la sienne pour les règles.
+    fiches.forEach(({ id }, i) => expect(traitsDe(id.replace("fiche-", "")).ancestry).toBe(cles[i]!.startsWith("orc") ? "elf" : "orc"));
+  });
+
+  it("l'espèce choisie par la personne qui joue reste, l'autre parent s'ajoute ; une ascendance déjà écrite n'est pas touchée", async () => {
+    famille = [["Une orque", "pj"], ["defunt", "pj"], ["Une orque", "faite"], ["defunt", "faite"]];
+    blocs = [fiche("defunt", "human"), fiche("pj", "human"), fiche("faite", "human", { ancestries: [] })];
+    await poser(["pj", "faite"]);
+    expect(fiches.map((f) => [f.id, f.data.species, f.data.ancestries])).toEqual([["fiche-pj", { kind: "rule", key: "human" }, [{ kind: "rule", key: "orc" }]]]);
+  });
+
+  it("deux parents de la même espèce : ni ascendance, ni marque", async () => {
+    famille = [["a", "enfant"], ["b", "enfant"]];
+    blocs = [fiche("a", "elven-lineage-drow"), fiche("b", "elven-lineage-high-elf"), fiche("enfant", null)];
+    await poser(["enfant"]);
+    expect(fiches[0]!.data.ancestries).toBeUndefined();
+    expect(traitsDe("enfant").ancestry).toBeUndefined();
   });
 });
 

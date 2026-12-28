@@ -63,7 +63,7 @@ async function portesEnVue(supabase: TypedClient, params: { world: { id: string;
  */
 export async function poserLesTraits(
   supabase: TypedClient,
-  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents">; callerId: string }
+  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "especes">; callerId: string }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const entity = await getEntityById(supabase, params.entityId);
   if (!entity) return { ok: false, reason: "not_found" };

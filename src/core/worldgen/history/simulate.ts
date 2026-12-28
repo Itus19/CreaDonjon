@@ -20,6 +20,7 @@ import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import type { GenreDeBande } from "../bandes";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
@@ -208,6 +209,24 @@ export type HistoryEvent =
   | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
   /** V4-215 — une foire née en `since` ne se tient plus. */
   | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number }
+  /**
+   * V4-216 — une bande ou une compagnie, écrite une fois, à sa fin, et datée de
+   * sa naissance ; `endYear` et `end` `null` : elle tient encore la route au
+   * présent. `size` : son plus grand effectif ; `linkedSiteIds` : les villes au
+   * bout des liens qu'elle tenait depuis `siteId` ; `stateId` : son maître alors.
+   */
+  | {
+      kind: "band";
+      year: number;
+      endYear: number | null;
+      bandId: string;
+      band: GenreDeBande;
+      siteId: string;
+      stateId: string | null;
+      linkedSiteIds: string[];
+      size: number;
+      end: "dispersee" | "detruite" | "seigneur" | "engagee" | "personnage" | null;
+    }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -331,11 +350,12 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   road_lost: 47,
   fair_founded: 48,
   fair_lost: 49,
-  servile_revolt: 50,
-  abolition: 51,
-  servitude_restored: 52,
-  institution_founded: 53,
-  institution_ended: 54,
+  band: 50,
+  servile_revolt: 51,
+  abolition: 52,
+  servitude_restored: 53,
+  institution_founded: 54,
+  institution_ended: 55,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

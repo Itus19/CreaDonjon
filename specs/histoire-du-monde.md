@@ -389,6 +389,8 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Les fins**, toutes écrites une fois, à la fin, avec leur cause (§12.2) : dispersée (effectif sous dix), détruite (répression, ou le personnage, §13.8), **devenue seigneur** (effectif de 150 ou plus, et une ville voisine de moins de 1 500 âmes, libre ou d'un État dont la stabilité est sous 0,3 : elle la prend, et fonde un État par la même porte qu'une sécession), engagée (une compagnie rejoint l'armée d'un État en guerre dont le trésor dépasse 1 ; sans contrat depuis trois ans, elle devient une bande de brigands, cause `licenciement`).
 - **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
 
+**Ce que V4-216 a fixé en codant.** Base de naissance 0,0018, conditions multipliées, jamais plus de 0,05 par région et par an. Répression : une chance sur cinq ; la bande battue perd la moitié de ses gens, son butin et son meilleur lien, et se disperse quand elle n'en a plus. Un lien n'a jamais deux bandes. Les pirates tiennent des liens de mer, les autres des liens de terre ; une compagnie sans contrat ne prend rien et ne pèse sur aucun lien. Un chef mène vingt-cinq ans au plus. La persécution attend V4-50.
+
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
 
 **Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
@@ -485,7 +487,7 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
 - **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
 - **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
-- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
+- **`bande_touchee`** s'applique depuis V4-216 (la route en tient compte dès la fin du combat). **Les captifs** sont dans la liste, sans effet avant V4-219.
 
 ### 13.9 Cibles de réglage et budget
 
@@ -1275,11 +1277,15 @@ Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne
 - **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
 - **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
 
-### 30.6 Hors champ
+### 30.6 De deux espèces (V4-34, 28 décembre)
 
-Ni sélection, ni mutation. Les enfants de deux espèces sont V4-34.
+Pas d'espèce intermédiaire : l'enfant a les règles d'un de ses parents, tiré à graine fixe, et l'espèce de l'autre comme ascendance (`character.ancestries`), sans effet de jeu. Son physique mêle les deux : chaque trait vient de l'un ou de l'autre, et l'autre espèce laisse une marque visible (oreilles, canines, amorces de cornes). Une population mêlée reste comptée par peuple. Code : `especes.ts`.
 
-### 30.7 Mesures et budget
+### 30.7 Hors champ
+
+Ni sélection, ni mutation.
+
+### 30.8 Mesures et budget
 
 Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
 

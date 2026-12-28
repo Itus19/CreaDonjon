@@ -217,6 +217,7 @@ import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePl
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
+import { apresLeCombatDeLaBande } from "@/src/server/services/bandes";
 import { apresLeCombatDeLaMenace } from "@/src/server/services/menaces";
 import { apresLeCombatDesBetes } from "@/src/server/services/traque";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
@@ -7758,6 +7759,16 @@ async function jouerTourDesPnjSansSelles(
     } catch (e) {
       // Le combat est déjà clos : la menace garde son étape.
       console.error("Combat contre une menace sans suite", e);
+    }
+  }
+  // V4-216 : ce que le combat a coûté à la bande de cette route.
+  if (fini && scene.bandeCroisee) {
+    try {
+      const morts = new Set(lignes.filter((l) => l.entity_id !== null && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
+      faits.push(...(await apresLeCombatDeLaBande(supabase, { campaignId: params.campaignId, callerId: params.callerId, scene, gagne, morts })));
+    } catch (e) {
+      // Le combat est déjà clos : la bande n'en saura rien.
+      console.error("Combat contre une bande sans suite", e);
     }
   }
   // V4-78 : les bêtes tuées pèsent sur la réserve de la contrée et laissent une carcasse à dépecer.

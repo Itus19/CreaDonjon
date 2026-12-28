@@ -2,6 +2,7 @@ import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
 import { societeDeLaVille } from "./societe";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
+import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
 import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
@@ -16,6 +17,8 @@ import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { passagesDe } from "./passages";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
+import { bandeAuPresent } from "./bandeAuPresent";
 import { GENRES_DE_PASSAGE } from "../../passages";
 import { tracesDeLaVille } from "./reponses";
 import { puissancesAuPresent } from "./puissances";
@@ -344,7 +347,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
@@ -383,4 +386,13 @@ function ceuxQuiViennent(world: AbstractWorld, monde: Simulation["monde"], state
     if (p.genre === "refugies") return p.liens.map((l) => [genre, l.vers, p.semaines, noms.get(p.ville) ?? null] as [number, string, number[] | null, string | null]);
     return [];
   }).filter(([, ville]) => surLaCarte.has(ville));
+}
+
+/** V4-216 — les bandes vivantes, pour les villes qui en parlent. */
+function bandesDuPresent(world: AbstractWorld, monde: Simulation["monde"], state: Simulation["state"]): NonNullable<NonNullable<HistorySummary["present"]>["bands"]> {
+  const langues = languesDuMonde(world);
+  return (state.bandes ?? []).map((b) => {
+    const vue = bandeAuPresent(world, monde, state, b, langues);
+    return [b.id, GENRES_DE_BANDE.indexOf(b.genre), CAUSES_DE_BANDE.indexOf(b.cause), vue.villeId, b.effectif, vue.chefs, b.liens.map((j, k) => [monde.siteIds[j], vue.vers[k]] as [string, string]), vue.ville];
+  });
 }

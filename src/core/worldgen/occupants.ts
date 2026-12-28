@@ -284,6 +284,8 @@ const AFFLUX: Partial<Record<GenreDePassage, AffluxDansUnLieu>> = {
   refugies: { lieux: new Set(["inn", "tavern", "temple", "market"]), plus: { bourg: 1, ville: 2, capitale: 2 }, facteurs: {}, ajoute: [{ key: "refugie", share: 3 }] },
 };
 
+const COMPAGNIE: Omit<AffluxDansUnLieu, "facteurs"> = { lieux: new Set(["inn", "tavern"]), plus: { bourg: 1, ville: 2, capitale: 2 }, ajoute: [{ key: "mercenaire", share: 4 }] };
+
 /** Les gens de passage du lieu, avec ce que les passages de la semaine y amènent. */
 function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType, week: number, annee: RepereDeLAnnee | undefined): { count: number; plus: number; pool: ArchetypePool } {
   const base = TEMPLATES[type].passing;
@@ -295,6 +297,11 @@ function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType
     if (!afflux?.lieux.has(type)) continue;
     plus += afflux.plus[settlement.zone];
     pool = [...pool.map((p) => ({ key: p.key, share: p.share * (afflux.facteurs[p.key] ?? 1) })), ...afflux.ajoute];
+  }
+  // V4-216 : une compagnie sans contrat attend là où l'on boit.
+  if (COMPAGNIE.lieux.has(type) && settlement.history_present?.bands?.some((b) => b.genre === "mercenaires")) {
+    plus += COMPAGNIE.plus[settlement.zone];
+    pool = [...pool, ...COMPAGNIE.ajoute];
   }
   return { count: base.count[settlement.zone] + plus, plus, pool };
 }

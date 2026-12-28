@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import { normalizeForMatching } from "../linker/normalize";
 import { infoboxValueText, type InfoboxBlockData, type InfoboxEntry } from "../schemas/blocks/infobox";
+import { especeDe, type EspecesDUnePersonne } from "./especes";
 import { deriveSeed } from "./seed";
 
 /**
@@ -13,7 +14,9 @@ import { deriveSeed } from "./seed";
  * descendent (V4-32, `history/sim/lignees.ts`). Un enfant dont les parents
  * sont connus tire d'abord dans leurs traits (V4-33).
  *
- * Les trois autres (coiffure, signe, allure) sont propres à la personne.
+ * Trois autres (coiffure, signe, allure) sont propres à la personne. Le
+ * dernier, l'ascendance, ne se voit que chez une personne de deux espèces
+ * (V4-34, `especes.ts`).
  *
  * Module PUR.
  */
@@ -43,6 +46,19 @@ export const VALEURS_DES_TRAITS = {
     copper_ring: "un anneau de cuivre à l'oreille",
   },
   bearing: { upright: "se tient très droit", stooped: "se tient un peu voûté", stiff: "marche avec raideur", lively: "ne tient pas en place", slow: "a le geste lent et sûr", wary: "surveille la pièce du coin de l'œil", heavy: "a le pas lourd", light: "se déplace sans bruit" },
+  /** V4-34 — la marque de l'autre espèce ; les clés sont celles d'`especes.ts`. */
+  ancestry: {
+    human: "des traits presque humains",
+    elf: "des oreilles un peu pointues",
+    dwarf: "une ossature épaisse, comme chez les nains",
+    halfling: "un visage rond de halfelin",
+    gnome: "de grands yeux de gnome",
+    goliath: "des marbrures claires sur la peau",
+    orc: "deux canines qui dépassent",
+    tiefling: "deux amorces de cornes",
+    aasimar: "un léger reflet de métal sur la peau",
+    dragonborn: "quelques écailles aux tempes",
+  },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type Trait = keyof typeof VALEURS_DES_TRAITS;
@@ -71,20 +87,7 @@ const COMMUNE: Repartition = {
   eyes: [36, 14, 14, 12, 10, 14, 0],
 };
 
-/** Ce qu'une espèce change à la répartition de son peuple. Repères de portrait, pas des règles : rien ici n'a d'effet en jeu. */
-const ESPECES: readonly { motif: RegExp; change: Partial<Repartition>; sansCheveux?: true }[] = [
-  { motif: /\b(elfes?|elf|drow|elfique)\b/, change: { stature: [4, 16, 40, 32, 8], build: [22, 44, 28, 4, 2, 0], eyes: [10, 6, 12, 14, 24, 22, 12] } },
-  { motif: /\b(nain|naine|nains|naines|dwarf)\b/, change: { stature: [100, 0, 0, 0, 0], build: [0, 4, 20, 36, 32, 8], hair_color: [22, 24, 18, 10, 26, 0, 0, 0] } },
-  { motif: /\b(halfelin\w*|halfling|gnomes?)\b/, change: { stature: [100, 0, 0, 0, 0], build: [8, 22, 40, 8, 0, 22] } },
-  { motif: /\bgoliaths?\b/, change: { stature: [0, 0, 0, 12, 88], build: [0, 6, 14, 40, 40, 0], skin: [10, 10, 10, 10, 10, 6, 44, 0, 0, 0] } },
-  { motif: /\b(orcs?|orques?|demi-orcs?)\b/, change: { stature: [0, 4, 26, 44, 26], build: [0, 8, 18, 38, 36, 0], skin: [0, 0, 0, 6, 8, 4, 40, 42, 0, 0] } },
-  { motif: /\b(tieffelin\w*|tiefelin\w*|tieflings?)\b/, change: { skin: [10, 12, 8, 10, 10, 6, 0, 0, 44, 0], eyes: [10, 26, 6, 10, 8, 8, 32] } },
-  { motif: /\baasimars?\b/, change: { eyes: [10, 4, 10, 18, 10, 22, 26] } },
-  { motif: /\b(drakeides?|sangdragon|dragonborn|kobolds?|hommes?-lezards?|tortues?|tortles?)\b/, change: { skin: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100], eyes: [16, 14, 0, 4, 14, 6, 46] }, sansCheveux: true },
-];
-
 const sansAccent = (texte: string): string => normalizeForMatching(texte);
-const especeDe = (texte: string) => ESPECES.find((e) => e.motif.test(sansAccent(texte)));
 
 /** Combien un peuple s'écarte du commun : un poids se multiplie ou se divise par quatre et demi, au plus. */
 const ECART = 1.5;
@@ -184,6 +187,7 @@ const DEJA_DIT: Record<Trait, RegExp> = {
   hair_style: /\b(cheveux|chevelure|chauve|crane|tresses?|tresse|tignasse|natte)\b/,
   eyes: /\b(yeux|regard|borgne|aveugle)\b/,
   sign: /\b(cicatrice|balafre|brulure|tatoua\w*|tatoue\w*|bosse|nez|rousseur|calleuses|encre|bagues|foulard)\b/,
+  ancestry: /\b(oreilles|cornes|canines|crocs|ecailles)\b/,
   bearing: /\b(boite|boiteu\w*|voutee?|demarche|raide)\b/,
 };
 
@@ -196,6 +200,8 @@ export interface PersonneATirer {
   peuples: readonly { repartition: Repartition; part: number }[];
   /** V4-33 — ce que ses parents connus lui transmettent (`traitsATransmettre`) ; un seul : l'autre compte comme la répartition du lieu. */
   parents?: readonly TraitsPhysiques[];
+  /** V4-34 — ses espèces connues, par leur clé de règles ; celle que son texte nomme l'emporte. */
+  especes?: EspecesDUnePersonne;
   /** Tire ce que la personne était avant que l'âge blanchisse ses cheveux : ce qu'elle a transmis. */
   avantLAge?: true;
 }
@@ -248,30 +254,43 @@ function tirer(rng: SeededRng, poids: readonly number[]): number {
 /**
  * Les traits d'une personne. Une graine par trait : taire l'un ne change pas
  * les autres. Le peuple se tire une fois, pour les cinq traits transmis.
+ *
+ * De deux espèces (V4-34), chaque trait se tire chez l'une ou chez l'autre, et
+ * celle qui n'est pas la sienne pour les règles laisse une marque visible.
  */
 export function tirerLesTraits(personne: PersonneATirer): TraitsPhysiques {
   const dit = sansAccent(personne.texte);
   const rng = (nom: string) => new SeededRng(deriveSeed(0, personne.id, "traits", nom));
-  const espece = especeDe(dit);
+  const nommee = especeDe(dit)?.cle ?? personne.especes?.species ?? null;
+  const ascendances = (personne.especes?.ancestries ?? []).filter((cle) => nommee !== null && (especeDe(cle)?.cle ?? cle) !== (especeDe(nommee)?.cle ?? nommee));
+  const especes = nommee === null ? [] : [nommee, ...ascendances].map((cle) => especeDe(cle));
+  const melee = especes.length > 1;
   const metier = METIERS.find((m) => m.motif.test(dit));
   const duPeuple = personne.peuples.length > 0 ? personne.peuples[tirer(rng("peuple"), personne.peuples.map((p) => p.part))]!.repartition : COMMUNE;
 
   const grandAge = !personne.avantLAge && GRAND_AGE.test(personne.texte);
   const estTransmis = (trait: Trait): trait is TraitTransmis => (TRAITS_TRANSMIS as readonly Trait[]).includes(trait);
-  const poidsDe = (trait: Trait): number[] => {
+  const poidsDe = (trait: Exclude<Trait, "ancestry">): number[] => {
     const valeurs = valeursDe(trait);
     if (trait === "sign" || trait === "bearing") return valeurs.map((v) => (metier?.[trait] === v ? 6 : 1));
     if (trait === "hair_style") return valeurs.map(() => 1);
     if (trait === "hair_color" && grandAge) return [...CHEVEUX_DE_L_AGE];
+    const espece = melee ? especes[rng(`espece-${trait}`).nextInt(especes.length)] : especes[0];
     const poids = espece?.change[trait] ?? duPeuple[trait];
     return trait === "build" && metier?.build ? poids.map((p, i) => p * metier.build![i]!) : poids;
   };
-  const tus = (trait: Trait) => DEJA_DIT[trait].test(dit) || (espece?.sansCheveux && (trait === "hair_color" || trait === "hair_style"));
-  const valeurDe = (t: Trait): string => {
+  const valeurDe = (t: Trait): string | null => {
+    if (t === "ancestry") {
+      const marques = ascendances.map((cle) => especeDe(cle)?.cle ?? cle).filter((cle) => cle in VALEURS_DES_TRAITS.ancestry);
+      return marques.length > 0 ? marques[rng(t).nextInt(marques.length)]! : null;
+    }
     const recu = personne.parents?.length && estTransmis(t) && !(t === "hair_color" && grandAge) ? herite(rng(`parents-${t}`), t, personne.parents) : null;
     return recu ?? valeursDe(t)[tirer(rng(t), poidsDe(t))]!;
   };
-  return Object.fromEntries(TRAITS.filter((t) => !tus(t)).map((t) => [t, valeurDe(t)])) as TraitsPhysiques;
+  // Une espèce sans cheveux n'en a pas ; un enfant de deux espèces en a, sauf s'il a tiré la peau à écailles.
+  const chauve = melee ? especes.some((e) => e?.sansCheveux) && valeurDe("skin") === "scaled" : especes[0]?.sansCheveux;
+  const tus = (trait: Trait) => DEJA_DIT[trait].test(dit) || (chauve && (trait === "hair_color" || trait === "hair_style"));
+  return Object.fromEntries(TRAITS.filter((t) => !tus(t)).flatMap((t) => { const v = valeurDe(t); return v === null ? [] : [[t, v]]; })) as TraitsPhysiques;
 }
 
 /** Les mots qui nomment une couleur, dans un texte sans accents ni majuscules. */
@@ -388,7 +407,7 @@ export function signeCache(id: string, texte: string): SigneCache | null {
 
 /** Le titre de l'encadré qui garde les traits sur la page. */
 export const TRAITS_LABEL = "Traits physiques";
-const LIGNES: Record<Trait, string> = { stature: "Stature", build: "Carrure", skin: "Teint", hair_color: "Cheveux", hair_style: "Coiffure", eyes: "Yeux", sign: "Signe particulier", bearing: "Allure" };
+const LIGNES: Record<Trait, string> = { stature: "Stature", build: "Carrure", skin: "Teint", hair_color: "Cheveux", hair_style: "Coiffure", eyes: "Yeux", sign: "Signe particulier", bearing: "Allure", ancestry: "Ascendance" };
 
 /** Les traits, en lignes d'encadré : des données que la page montre et que chacun peut corriger à la main. */
 export function encadreDesTraits(traits: TraitsPhysiques): InfoboxBlockData {
@@ -422,6 +441,6 @@ export function lireLesTraits(entries: readonly InfoboxEntry[]): TraitsLus {
 /** Les traits en quelques mots, pour le récit d'un tour : « taille moyenne, cheveux bruns, tressés serré, yeux gris… ». */
 export function traitsEnMots(mots: TraitsLus["mots"]): string | null {
   const cheveux = mots.hair_color ? `cheveux ${mots.hair_color}${mots.hair_style ? `, ${mots.hair_style}` : ""}` : mots.hair_style ? `cheveux ${mots.hair_style}` : undefined;
-  const liste = [mots.stature, mots.build, mots.skin, cheveux, mots.eyes && `yeux ${mots.eyes}`, mots.sign, mots.bearing].filter((m): m is string => Boolean(m));
+  const liste = [mots.stature, mots.build, mots.skin, cheveux, mots.eyes && `yeux ${mots.eyes}`, mots.ancestry, mots.sign, mots.bearing].filter((m): m is string => Boolean(m));
   return liste.length > 0 ? liste.join(", ") : null;
 }

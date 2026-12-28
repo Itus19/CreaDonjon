@@ -1,3 +1,4 @@
+import type { BandeDeVille } from "./bandes";
 import { describe, expect, it } from "vitest";
 import {
   REGIME_AGGREGATES,
@@ -164,5 +165,13 @@ describe("le régime et l'histoire (V4-220, §13.8)", () => {
   it("rien ne change quand le présent ne change pas", () => {
     expect(suivreLHistoire(neutre(), ville({ refugees: 600 }), ville({ refugees: 600 }))).toBeNull();
     expect(Object.values(ecartDHeritage(ville(null), ville(null))).every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe("V4-216 : une bande sur les routes de la ville", () => {
+  const present = (genre: BandeDeVille["genre"]) => ({ stability: null, famine: null, epidemic: null, refugees: 0, war: null, bands: [{ id: "b", genre, cause: "famine", effectif: 30, chefs: ["Aude"], ville: "Ostral", vers: ["Brume"] }] }) as unknown as NonNullable<Parameters<typeof heritageDeLHistoire>[0]>;
+  it("pèse sur le crime, sauf une compagnie qui attend un contrat", () => {
+    expect(heritageDeLHistoire(present("brigands"), 1_000).crime).toBe(8);
+    expect(heritageDeLHistoire(present("mercenaires"), 1_000).crime).toBe(0);
   });
 });

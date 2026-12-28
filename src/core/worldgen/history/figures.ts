@@ -3,6 +3,7 @@ import type { Langue } from "../langue";
 import { ageAdulte, facteurDeVie, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
 import { deriveSeed } from "../seed";
 import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
+import { graineDeBande, nomDuChef } from "./sim/chefs";
 import { idOf, type SimEvent } from "./sim/journal";
 import { ROLES_DU_RESUME, type ResumeFigure } from "../../schemas/blocks/historySummary";
 
@@ -74,6 +75,8 @@ export interface MondeDesFigures {
 export const EXODE_MENE = 5_000;
 /** Un fléau (épidémie, famine, séisme) a son héros dès cette importance. */
 export const FLEAU_HEROIQUE = 6;
+/** V4-216 — le chef d'une bande compte dès qu'elle a réuni tant de gens. */
+export const BANDE_NOTABLE = 100;
 /** Le tamis : au plus une figure pour tant d'entrées de frise. */
 export const ENTREES_PAR_FIGURE = 10;
 /** Le tamis : la part des places qu'un rôle peut prendre tant que d'autres rôles attendent. */
@@ -96,8 +99,9 @@ interface Candidat {
   perilleux: boolean;
   /** La maison qu'elle porte, si elle en a une. */
   house: { id: string; name: string } | null;
+  /** V4-216 — son nom, quand il se sait déjà ailleurs : le chef d'une bande que l'on croise sur la route. */
+  nom?: string;
 }
-
 
 /** Les figures d'un journal, déjà tamisées : au plus une pour `ENTREES_PAR_FIGURE` entrées. */
 export function figuresOf(journal: readonly SimEvent[], monde: MondeDesFigures, entrees = journal.length): Figure[] {
@@ -234,6 +238,21 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
         ajouter(event, { role: "guide", stateId: null, siteId: event.toSiteIds[0] ?? null, cultureId: cultureDeRegion(monde, event.regionId) ?? cultureDe(event.toSiteIds[0]), perilleux: false, house: null });
         break;
       }
+      case "band": {
+        // Une bande devenue seigneur a déjà sa figure : celle qui fonde l'État.
+        if (event.size < BANDE_NOTABLE || event.end === "seigneur") break;
+        const cultureId = cultureDe(event.siteId);
+        ajouter(event, {
+          role: "chef",
+          stateId: null,
+          siteId: event.siteId,
+          cultureId,
+          perilleux: event.end === "detruite" || event.end === "personnage",
+          house: null,
+          nom: nomDuChef(graineDeBande(monde.seed, event.year, event.bandId), 0, cultureId === null ? null : monde.langues?.get(cultureId)),
+        });
+        break;
+      }
       // V4-52 : un malheur, un exil ou une cour qui change : quelqu'un a prêché ; ailleurs, c'est le pouvoir ou la guerre qui a tranché.
       case "schism": {
         if (event.motive !== "crise" && event.motive !== "exode" && event.motive !== "moeurs") break;
@@ -286,8 +305,8 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
       house = { id: houseIdOf(name), name };
     }
     const surname = house?.name ?? prenomDu(rng, monde, c.cultureId);
-    let name = `${prenom} ${surname}`;
-    for (let n = 2; pris.has(name); n++) name = `${prenom} ${surname} ${n}`;
+    let name = c.nom ?? `${prenom} ${surname}`;
+    for (let n = 2; pris.has(name) && c.nom === undefined; n++) name = `${prenom} ${surname} ${n}`;
     pris.add(name);
     figures.push({
       id: `figure:${c.eventId}`,

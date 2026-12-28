@@ -458,6 +458,12 @@ export default function CharacterSheetHeader({
               filterFn={(entry) => (baseSpeciesKey ? entry.parentSpeciesKey === baseSpeciesKey : false)}
             />
           </label>
+          {(character.ancestries ?? []).length > 0 && (
+            <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
+              Ascendance
+              <span className="py-1 text-sm normal-case tracking-normal text-ink">{(character.ancestries ?? []).map((a) => buildChips.get(refIdentity(a))?.name ?? (a.kind === "rule" ? a.key : "?")).join(", ")}</span>
+            </div>
+          )}
           <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
             Historique
             <RuleSelect

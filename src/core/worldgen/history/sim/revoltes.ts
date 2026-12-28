@@ -82,7 +82,7 @@ export function travailRevoltes(monde: MondeSim): TravailRevoltes {
 }
 
 /** Le peuple premier d'une ville : la plus grosse part de sa population. */
-function peuplePremier(state: WorldSimState, i: number): number {
+export function peuplePremier(state: WorldSimState, i: number): number {
   const p = state.population;
   const K = p.nbParts;
   let best = 0;
@@ -146,6 +146,11 @@ function etatDeLaCarteANaitre(state: WorldSimState, villes: readonly number[], t
   return -1;
 }
 
+/** V3.2-192 : dans la fenêtre de convergence, seul un État de la carte peut encore naître. */
+export function peutFonder(state: WorldSimState, villes: readonly number[], year: number, tp: TravailPolitique): boolean {
+  return year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0;
+}
+
 /** V4-231 — l'État `e` vacille : ce qui pèse le plus sur sa stabilité (`null` si rien ne pèse), et depuis quand il est au plus bas. */
 function instabiliteDe(state: WorldSimState, e: number, year: number): Extract<Cause, { kind: "instabilite" }> | null {
   const facteur = state.states[e].causeStabilite;
@@ -170,7 +175,11 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
   return { kind: "capitale_perdue", because };
 }
 
-/** Les villes `villes` de l'État `de` forment un État (`cause` : au journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau ; rend son indice. */
+/**
+ * Les villes `villes` de l'État `de` (−1 : libres) forment un État (`cause` : au
+ * journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau.
+ * V4-216 : une bande qui prend une ville passe par ici. Rend son indice.
+ */
 export function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): number {
   const carte = etatDeLaCarteANaitre(state, villes, tp);
   let e: number;
@@ -187,9 +196,10 @@ export function fonder(state: WorldSimState, villes: readonly number[], de: numb
       { id: `x-${year}-${id}`, name: nomDEtatDuPasse(t.noms[cap], state.population.pop[cap]), cultureId: k < monde.peupleIds.length ? monde.peupleIds[k] : null, capitalSiteId: id },
       year,
     );
-    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: state.states[de].id }, cause);
+    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: de >= 0 ? state.states[de].id : null }, cause);
   }
   for (const i of villes) changerDeMaitre(state, i, e, year, tp);
+  if (de < 0) return e;
   const rel = state.politique.relation;
   rel[e][de] = RELATION_SECESSION;
   rel[de][e] = RELATION_SECESSION;
@@ -209,7 +219,7 @@ function effondrer(state: WorldSimState, e: number, year: number, cause: Cause, 
     let total = 0;
     for (const i of villes) total += pop[i];
     // V3.2-192 : dans la fenêtre, seul un État de la carte peut naître d'un effondrement.
-    if (total > EFFONDREMENT_GROUPE && (year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0)) fonder(state, villes, e, year, chute, monde, tp, t, emit);
+    if (total > EFFONDREMENT_GROUPE && peutFonder(state, villes, year, tp)) fonder(state, villes, e, year, chute, monde, tp, t, emit);
     else restes.push(...villes);
   }
   // Le reste se donne au voisin le plus proche d'un même peuple (un lien vers une de ses villes), sinon devient libre.
