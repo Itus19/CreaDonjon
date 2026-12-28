@@ -1,0 +1,23 @@
+[
+  {"key": "better_edible", "name": null, "tints": [], "sign": "plus lourde et plus charnue que ses voisines"},
+  {"key": "better_medicinal", "name": null, "tints": [], "sign": "un parfum si net qu'il dégage le nez à trois pas"},
+  {"key": "better_toxic", "name": null, "tints": [], "sign": "rien ne pousse autour d'elle, et aucun insecte ne s'y pose"},
+  {"key": "better_timber", "name": null, "tints": [], "sign": "un bois léger à soulever, qu'un ongle ne marque pas"},
+  {"key": "better_fiber", "name": null, "tints": [], "sign": "ses fibres coupent les doigts avant de céder"},
+  {"key": "better_dye", "name": null, "tints": [], "sign": "une couleur trop vive, qui reste sur la peau"},
+  {"key": "better_aromatic", "name": null, "tints": [], "sign": "un parfum qui tient encore le lendemain"},
+  {"key": "better_fodder", "name": null, "tints": [], "sign": "les bêtes la sentent de loin et tirent vers elle"},
+  {"key": "spoiled", "name": null, "tints": ["death", "shadow"], "sign": "des veines noires sous la peau, et une odeur aigre"},
+  {"key": "moon_tear", "name": "Larme-de-lune", "tints": ["light", "life"], "sign": "elle luit pâlement les nuits de pleine lune"},
+  {"key": "bloodleaf", "name": "Sangreline", "tints": ["life", "death"], "sign": "sa sève est rouge et coagule comme du sang"},
+  {"key": "frostbloom", "name": "Givrelle", "tints": ["cold"], "sign": "froide au toucher, même en plein soleil"},
+  {"key": "emberwort", "name": "Braisier", "tints": ["fire"], "sign": "tiède toute la nuit"},
+  {"key": "nightlight", "name": "Veilleuse", "tints": ["light"], "sign": "elle luit d'un vert doux dans le noir"},
+  {"key": "drowsehollow", "name": "Songe-creux", "tints": ["mind", "shadow"], "sign": "une odeur sucrée qui alourdit les paupières"},
+  {"key": "liars_herb", "name": "Herbe-aux-menteurs", "tints": ["mind"], "sign": "sa fumée fait tourner la tête"},
+  {"key": "echo_root", "name": "Racine-écho", "tints": ["storm"], "sign": "elle bourdonne dans la main quand l'orage approche"},
+  {"key": "hushleaf", "name": "Sourdine", "tints": ["shadow"], "sign": "autour d'elle, les bruits s'étouffent"},
+  {"key": "breathweed", "name": "Algue-souffle", "tints": ["storm", "life"], "sign": "elle pétille sous la dent"},
+  {"key": "iron_thorn", "name": "Épine-de-fer", "tints": ["fire", "cold"], "sign": "si dure qu'elle émousse une lame"},
+  {"key": "mother_vine", "name": "Liane-mère", "tints": ["life"], "sign": "une blessure faite à la plante se referme à vue d'œil"}
+]

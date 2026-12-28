@@ -1,23 +1,33 @@
 "use client";
 
 import { useState } from "react";
+import Checkbox from "@/components/shared/Checkbox";
 import EmptyState from "@/components/shell/EmptyState";
 import { BoutonPetit, ChampListe, ChampTexte } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
 import { LIBELLES_RUBRIQUES, corrigerOffre, idNouvelleOffre, libelleRichesse } from "@/lib/ui/carteTarifs";
 import { CURRENCY_LABELS_FR } from "@/src/i18n/fr";
 import { CURRENCY_ORDER } from "@/src/core/rules/currency";
+import { suitLePays } from "@/src/core/rules/priceList";
 import { PRICE_LIST_GROUPS, zPriceListBlockData, type PriceListBlockData, type PriceListGroup, type PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 
 const OPTIONS_RUBRIQUES = PRICE_LIST_GROUPS.map((g) => ({ value: g, label: LIBELLES_RUBRIQUES[g] }));
 const OPTIONS_PIECES = CURRENCY_ORDER.map((c) => ({ value: c, label: CURRENCY_LABELS_FR[c] ?? c }));
+
+/** Ce que la case change, dit pour cette carte. */
+function explication(data: PriceListBlockData, suit: boolean): string {
+  if (data.shop) return suit ? `Cet étal (${data.shop === "market" ? "marché" : "herboristerie"}) se remplit chaque semaine de ce que donne le pays. Ce que tu ajoutes ici s'y vend aussi.` : "L'étal ne vend que ce que tu ajoutes ici.";
+  return suit ? "Un plat hors saison laisse sa place à un plat du pays. Un prix réécrit à la main, une nuit ou un service ne bougent pas." : "La carte reste telle quelle, en toute saison.";
+}
 
 /**
  * V3.2-9 (ADR 0110) — le bloc « Carte et tarifs » d'un lieu. Vide, il propose
  * de tirer la carte : le serveur la tire avec la richesse du lieu et la rend
  * sans l'écrire ; elle entre ici comme une modification ordinaire, que
  * l'enregistrement habituel du bloc écrit. Pleine, chaque offre se corrige à
- * la main : le wiki l'emporte sur le tirage.
+ * la main : le wiki l'emporte sur le tirage. V4-80 : la case dit si la carte
+ * suit la saison et le pays ; un étal n'a rien à tirer, le moteur le remplit
+ * à la lecture, et on ne voit ici que ce qu'on y a mis soi-même.
  */
 export default function PriceListBlockEditor({ data, onChange, blockId }: { data: PriceListBlockData; onChange: (d: PriceListBlockData) => void; blockId: string }) {
   const [tirage, setTirage] = useState(false);
@@ -53,7 +63,7 @@ export default function PriceListBlockEditor({ data, onChange, blockId }: { data
     onChange({ ...data, offers: [...data.offers, { id: idNouvelleOffre(data.offers, rubrique), label: "Nouvelle offre", group: rubrique, price: { amount: 1, coin: "sp" } }] });
   }
 
-  if (data.offers.length === 0) {
+  if (data.offers.length === 0 && !data.shop) {
     return (
       <div className="flex flex-col gap-2">
         <EmptyState
@@ -79,8 +89,13 @@ export default function PriceListBlockEditor({ data, onChange, blockId }: { data
   }
 
   const richesse = libelleRichesse(data.wealth);
+  const suit = suitLePays(data);
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <Checkbox checked={suit} onChange={() => onChange({ ...data, follow_country: !suit })} label={<span className="text-sm text-ink">Suivre la saison et le pays</span>} />
+        <p className="text-xs text-ink-muted">{explication(data, suit)}</p>
+      </div>
       {richesse && <p className="text-xs text-ink-muted">Établissement {richesse.toLowerCase()}</p>}
       {data.offers.map((offre, i) => (
         <div key={offre.id} className="grid grid-cols-2 items-end gap-2 rounded-md border border-edge/60 p-2 @md:grid-cols-[1fr_9rem_5rem_5rem_auto]">

@@ -48,6 +48,12 @@ const zCheckTurn = z.object({
   check: z.object({ total: z.number(), dc: z.number().nullable(), verdict: z.enum(["success", "fail"]).nullable(), dc_detail: zDcDetail.optional() }),
 });
 
+/** V4-98 : le total du test de cette compétence que le tour a déjà lancé, ou `null`. */
+export function totalDuTest(detail: unknown, competence: string): number | null {
+  const lu = zCheckTurn.safeParse(detail);
+  return lu.success && lu.data.intent.kind === "skill_check" && lu.data.intent.action_id === competence ? lu.data.check.total : null;
+}
+
 const zSearchTurn = z.object({
   intent: z.object({
     kind: z.literal("skill_check"),

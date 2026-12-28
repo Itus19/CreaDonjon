@@ -404,6 +404,9 @@ export interface ValeursDuParchemin {
   caster_level?: number;
 }
 
+/** Ce que l'ouvrage fini donne : son lot, autant de fois qu'il a de doses (V4-99). */
+export const quantiteLivree = (plan: Pick<PlanDOuvrage, "quantite">, ouvrage: Pick<Ouvrage, "doses">): number => plan.quantite * (ouvrage.doses ?? 1);
+
 /**
  * L'objet fini entre dans le sac ; l'ouvrage en sort. Un objet magique bâti
  * sur une base du sac la transforme (une ligne de la pile s'en détache) ; une
@@ -429,9 +432,10 @@ export function livrerLOuvrage(p: { inventaire: InventoryBlockData; ouvrage: Ouv
     const scroll = Object.keys(valeurs).length > 0 ? { scroll: valeurs } : {};
     items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: 1, spell: { kind: "rule", key: ouvrage.spell }, ...scroll });
   } else {
+    const quantite = quantiteLivree(plan, ouvrage);
     const pile = items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === ouvrage.key && !i.magic && !i.spell && !i.crafted && i.identified !== false);
-    if (pile) items = items.map((i) => (i.id === pile.id ? { ...i, qty: i.qty + plan.quantite } : i));
-    else items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: plan.quantite });
+    if (pile) items = items.map((i) => (i.id === pile.id ? { ...i, qty: i.qty + quantite } : i));
+    else items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: quantite });
   }
   if (p.composanteId) items = items.flatMap((i) => (i.id !== p.composanteId ? [i] : i.qty > 1 ? [{ ...i, qty: i.qty - 1 }] : []));
   const fab = p.inventaire.crafting;

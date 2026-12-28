@@ -59,6 +59,10 @@ export type HistoryEvent =
   | { kind: "climate_era"; year: number; endYear: number | null; tone: "froid" | "doux" }
   /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le pire manque d'une de ses villes ; `endYear` `null` : elle dure encore. */
   | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number }
+  /** V4-79 — le gibier d'une région est décimé (faim, mauvaises années) ; `endYear` `null` : il l'est encore au présent. */
+  | { kind: "game_collapse"; year: number; endYear: number | null; regionId: string; siteIds: string[] }
+  /** V4-79 — un hiver des loups : gibier décimé et prédateurs encore nombreux ; ils viennent aux portes de `siteIds`. */
+  | { kind: "wolf_winter"; year: number; regionId: string; siteIds: string[] }
   /**
    * V3.2-188 — les catastrophes d'une année dans une région (crue, séisme,
    * sauterelles, tempête), ou d'une ville (incendie) ; `deathShare` : la pire
@@ -198,27 +202,29 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   locusts: 6,
   drought: 7,
   famine: 8,
-  epidemic: 9,
-  founding: 10,
-  refounding: 11,
-  exodus: 12,
-  ruin: 13,
-  war: 14,
-  town_taken: 15,
-  war_end: 16,
-  capital_moved: 17,
-  state_fall: 18,
-  state_birth: 19,
-  treaty: 20,
-  rallying: 21,
-  independence: 22,
-  uprising: 23,
-  economic_era: 24,
-  ruler_death: 25,
-  state_religion: 26,
-  schism: 27,
-  response: 28,
-  town_renamed: 29,
+  game_collapse: 9,
+  wolf_winter: 10,
+  epidemic: 11,
+  founding: 12,
+  refounding: 13,
+  exodus: 14,
+  ruin: 15,
+  war: 16,
+  town_taken: 17,
+  war_end: 18,
+  capital_moved: 19,
+  state_fall: 20,
+  state_birth: 21,
+  treaty: 22,
+  rallying: 23,
+  independence: 24,
+  uprising: 25,
+  economic_era: 26,
+  ruler_death: 27,
+  state_religion: 28,
+  schism: 29,
+  response: 30,
+  town_renamed: 31,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
