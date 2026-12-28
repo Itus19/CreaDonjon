@@ -2,6 +2,39 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+/**
+ * Ce qui n'a le droit d'etre importe que d'un seul endroit.
+ *
+ * Les trois premiers contournent TOUTE la RLS (CLAUDE.md, regle absolue 2) :
+ * trois trous confines, de portees differentes, jamais elargis l'un par
+ * l'autre. Le client de partage public (V1 D-01) ; le provisioning des comptes
+ * invites (V2-M4, docs/adr/0015-provisioning-comptes-invites.md) ; tout ce qui
+ * touche un mot de passe (V3.1-10, docs/adr/0031-comptes-tag-et-mots-de-passe-natifs.md §6).
+ * Electron ne sert qu'a la fenetre de l'app installee (specs/app-sur-le-poste.md §5).
+ */
+const CONFINES = {
+  service: { fichier: "src/server/services/publicShare.ts", quoi: "Le client service-role est confine" },
+  serviceAccountProvisioning: { fichier: "src/server/services/accountProvisioning.ts", quoi: "Le client service-role de provisioning est confine" },
+  serviceAccountAuth: { fichier: "src/server/services/accountAuth.ts", quoi: "Le client service-role de mots de passe est confine" },
+  electron: { fichier: "poste/src/electron/**", quoi: "Electron est confine" },
+};
+
+function importsInterdits({ sauf, noyau = false } = {}) {
+  const patterns = Object.entries(CONFINES)
+    .filter(([module]) => module !== sauf)
+    .map(([module, { fichier, quoi }]) => ({
+      group: module === "electron" ? ["electron"] : [`*/lib/supabase/${module}`, `@/lib/supabase/${module}`, `./${module}`, `../${module}`],
+      message: `${quoi} a ${fichier} (CLAUDE.md, regles absolues ; docs/ARCHITECTURE.md §4). Passe par ce que ce fichier exporte.`,
+    }));
+  if (noyau) {
+    patterns.push({
+      group: ["next", "next/*", "react", "react/*", "react-dom", "react-dom/*", "@supabase/*", "@supabase/**"],
+      message: "src/core est un noyau pur (regle absolue 19) : aucun import de framework ni de reseau.",
+    });
+  }
+  return ["error", { patterns }];
+}
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -14,6 +47,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Rapport genere par `npm run test:coverage`, jamais suivi par Git.
     "coverage/**",
+    // Copie d'un code tiers (V4-244), jamais retouchee a la main.
+    "public/azgaar/**",
     // Worktrees Git poses par les sessions d'agent (`.git/info/exclude` les
     // cache deja a Git, mais ESLint parcourt le disque, pas l'index) : ce
     // sont des COPIES du depot, avec leur propre `eslint.config.mjs`. Sans
@@ -23,108 +58,30 @@ const eslintConfig = defineConfig([
     // reconnait plus le fichier confine sous son prefixe de worktree, donc
     // echoue sur du code pourtant conforme.
     ".claude/worktrees/**",
+    // V4-5 : ce que la construction de l'installateur produit, jamais suivi par Git.
+    "poste/dist/**",
+    "poste/app-construite/**",
+    "poste/sortie/**",
   ]),
-  // src/core est un noyau pur (CLAUDE.md, regle absolue 19) : aucun import
-  // de framework ni de reseau. Verifie mecaniquement, pas seulement par
-  // convention.
+  // Les imports interdits. ESLint ne CUMULE PAS deux blocs qui reglent la meme
+  // regle pour un meme fichier : le dernier remplace les autres. Quatre blocs
+  // separes se sont ainsi annules en silence jusqu'au 27 decembre 2026 (V4-5) :
+  // seul le dernier protegeait encore. Chaque fichier recoit donc ici UNE
+  // liste complete, moins ce qui lui est confie. Verifie par
+  // `lib/importsInterdits.test.ts`.
+  {
+    files: ["**/*.{ts,tsx,mjs}"],
+    rules: { "no-restricted-imports": importsInterdits() },
+  },
+  ...Object.entries(CONFINES).map(([confie, { fichier }]) => ({
+    files: [fichier],
+    rules: { "no-restricted-imports": importsInterdits({ sauf: confie }) },
+  })),
+  // src/core est un noyau pur (CLAUDE.md, regle absolue 19) : aucun import de
+  // framework ni de reseau.
   {
     files: ["src/core/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["next", "next/*"],
-              message: "src/core est un noyau pur : aucun import de next.",
-            },
-            {
-              group: ["react", "react/*", "react-dom", "react-dom/*"],
-              message: "src/core est un noyau pur : aucun import de react.",
-            },
-            {
-              group: ["@supabase/*", "@supabase/**"],
-              message: "src/core est un noyau pur : aucun import de @supabase.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  // Le client service-role (lib/supabase/service.ts) contourne TOUTE la
-  // RLS : confine a src/server/services/publicShare.ts (CLAUDE.md, regle
-  // absolue 2). Verifie mecaniquement (V1 D-01), pas seulement par le
-  // commentaire en tete de service.ts.
-  {
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["src/server/services/publicShare.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["*/lib/supabase/service", "@/lib/supabase/service", "./service", "../service"],
-              message:
-                "Le client service-role est confine a src/server/services/publicShare.ts (CLAUDE.md, regle absolue 2). Passe par les fonctions exportees de ce fichier plutot que de construire ce client ici.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  // Deuxieme trou confine, meme discipline (docs/adr/0015-provisioning-comptes-invites.md) :
-  // creation de comptes invites (V2-M4), jamais reutilise le premier trou
-  // (portee differente : lecture de partage public seulement).
-  {
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["src/server/services/accountProvisioning.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "*/lib/supabase/serviceAccountProvisioning",
-                "@/lib/supabase/serviceAccountProvisioning",
-                "./serviceAccountProvisioning",
-                "../serviceAccountProvisioning",
-              ],
-              message:
-                "Le client service-role de provisioning est confine a src/server/services/accountProvisioning.ts (docs/adr/0015-provisioning-comptes-invites.md). Passe par les fonctions exportees de ce fichier plutot que de construire ce client ici.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  // Troisieme trou confine, meme discipline (docs/adr/0031-comptes-tag-et-mots-de-passe-natifs.md
-  // §6) : tout ce qui touche un mot de passe de compte (V3.1-10), jamais un
-  // elargissement des deux trous existants (portees differentes : lecture
-  // de partage public / provisionner un compte invite SANS mot de passe).
-  {
-    files: ["**/*.{ts,tsx}"],
-    ignores: ["src/server/services/accountAuth.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "*/lib/supabase/serviceAccountAuth",
-                "@/lib/supabase/serviceAccountAuth",
-                "./serviceAccountAuth",
-                "../serviceAccountAuth",
-              ],
-              message:
-                "Le client service-role de mots de passe est confine a src/server/services/accountAuth.ts (docs/adr/0031-comptes-tag-et-mots-de-passe-natifs.md). Passe par les fonctions exportees de ce fichier plutot que de construire ce client ici.",
-            },
-          ],
-        },
-      ],
-    },
+    rules: { "no-restricted-imports": importsInterdits({ noyau: true }) },
   },
   // V2.1-27 — PLANCHER DE 12 px SUR LES TAILLES DE TEXTE.
   //

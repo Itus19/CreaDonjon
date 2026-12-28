@@ -7,6 +7,7 @@ import {
   carresAttendus,
   carresDuJet,
   cheminAction,
+  charmePeutViser,
   cherchePeutViser,
   corpsAction,
   ddDepuisSaisie,
@@ -136,12 +137,18 @@ describe("actions de la fiche", () => {
     expect(cheminAction({ kind: "initiative", entityId: "e" })).toBe("initiative-check");
     expect(corpsAction({ kind: "save", entityId: "e", ability: "wis" })).toEqual({ ability: "wis" });
     expect(corpsAction({ kind: "skill", entityId: "e", skill: "stealth" })).toEqual({ skill: "stealth" });
+    // V4-195 : hors combat, l'entité charmée part déjà préfixée.
+    expect(corpsAction({ kind: "skill", entityId: "e", skill: "persuasion" }, "entity:abc")).toEqual({ skill: "persuasion", cible: "entity:abc" });
+    expect(corpsAction({ kind: "skill", entityId: "e", skill: "persuasion" }, "abc")).toEqual({ skill: "persuasion", cible: "participant:abc" });
     // V4-173 : la créature cherchée part sous la forme que la route lit ; « personne en particulier » n'envoie rien.
     expect(corpsAction({ kind: "skill", entityId: "e", skill: "perception" }, "abc")).toEqual({ skill: "perception", cible: "participant:abc" });
     expect(corpsAction({ kind: "skill", entityId: "e", skill: "perception" }, null)).toEqual({ skill: "perception" });
     expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "survival" })).toBe(true);
     expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "stealth" })).toBe(false);
     expect(cherchePeutViser({ kind: "save", entityId: "e", ability: "wis" })).toBe(false);
+    // V4-195 (esquisse A) : un test social peut viser une créature charmée.
+    expect(charmePeutViser({ kind: "skill", entityId: "e", skill: "persuasion" })).toBe(true);
+    expect(charmePeutViser({ kind: "skill", entityId: "e", skill: "perception" })).toBe(false);
     expect(corpsAction({ kind: "initiative", entityId: "e" })).toEqual({});
   });
 

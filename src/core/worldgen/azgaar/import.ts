@@ -1,3 +1,4 @@
+import { lieuDe, metiersDe, RESSOURCES, ressourcesDe, type Lieu, type Ressource } from "../milieu";
 import { z } from "zod";
 import { richesseDeLaTaille } from "../history/sim/economie";
 import { BIOMES } from "../biomes";
@@ -39,6 +40,9 @@ const zAzgaarCell = z.object({
   culture: z.number().int().min(0).optional(),
   /** V3.2-199 — la religion de la cellule. */
   religion: z.number().int().min(0).optional(),
+  /** V4-40 — le bien dont la cellule porte un gisement (0 : aucun), et ses voisines ; une autre forme se lit comme absente, la carte reste lisible. */
+  good: z.number().int().min(0).optional().catch(undefined),
+  c: z.array(z.number().int().min(0)).optional().catch(undefined),
   /** V4-243 — son climat de Köppen (« Cfb »), depuis Azgaar 1.164 : les biens s'y produisent par climat. */
   koppen: z.string().nullish(),
 });
@@ -88,12 +92,13 @@ const zAzgaarState = z.object({
   removed: z.boolean().optional(),
 });
 
-const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.union([z.number().int().min(0), z.string()]).nullish() });
+const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.union([z.number().int().min(0), z.string()]).nullish(), origins: z.array(z.number().int().nullable()).nullish() });
 
 /** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
-const zAzgaarGood = z.object({ name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional(), koppenOutput: z.record(z.string(), z.number().min(0)).optional() });
+const zAzgaarGood = z.object({ i: z.number().int().optional(), name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional(), koppenOutput: z.record(z.string(), z.number().min(0)).optional() });
 
 const zAzgaarNameBase = z.object({
+  name: z.string().optional().catch(undefined),
   /** Jusqu'à 1.163, un peuple nomme sa base par son rang ; depuis, par cet identifiant. */
   id: z.string().optional(),
   b: z.string().optional(),
@@ -269,6 +274,43 @@ export function biensParBiomeOf(map: AzgaarExport): AbstractWorld["goodsByBiome"
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** V4-40 — la ressource que révèle un gisement d'Azgaar (le bien de la cellule) ; les autres biens n'en sont pas. */
+const RESSOURCE_DU_GISEMENT: Readonly<Record<string, Ressource>> = {
+  Iron: "metal",
+  Copper: "metal",
+  Tin: "metal",
+  Coal: "metal",
+  Salt: "salt",
+  Wood: "timber",
+  Mahogany: "timber",
+  Stone: "stone",
+  Marble: "stone",
+  Silver: "precious",
+  Gold: "precious",
+  Gemstones: "precious",
+  Amber: "precious",
+  Pearls: "precious",
+};
+
+/**
+ * V4-40 — les ressources du lieu d'une ville : les gisements de la carte à
+ * deux cellules à la ronde, et un tirage à graine fixe pour les ressources
+ * dont la carte ne place aucun gisement. Le bois et la pierre se tirent
+ * toujours en plus : la carte n'en marque que les plus beaux gisements.
+ */
+function lecteurDeRessources(map: AzgaarExport, seed: number): (id: string, cell: number, lieu: Lieu) => Ressource[] {
+  const { cells, goods } = map.pack;
+  const parBien = new Map((goods ?? []).flatMap((g) => (g.i !== undefined && g.name !== undefined && RESSOURCE_DU_GISEMENT[g.name] ? [[g.i, RESSOURCE_DU_GISEMENT[g.name]] as const] : [])));
+  const de = (c: number): Ressource | undefined => parBien.get(cells[c]?.good ?? 0);
+  const placees = new Set(cells.flatMap((_, c) => de(c) ?? []));
+  const muettes = RESSOURCES.filter((r) => r === "timber" || r === "stone" || !placees.has(r));
+  return (id, cell, lieu) => {
+    const autour = new Set([cell, ...(cells[cell]?.c ?? [])]);
+    for (const c of [...autour]) for (const d of cells[c]?.c ?? []) autour.add(d);
+    return ressourcesDe(seed, id, lieu, [...autour].flatMap((c) => de(c) ?? []), muettes);
+  };
+}
+
 /** Les traits de la ville que donne Azgaar ; `undefined` si l'export n'en a aucun (ancienne version). */
 function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures | undefined {
   const flag = (v: number | undefined): boolean | undefined => (v === undefined ? undefined : v > 0);
@@ -367,9 +409,14 @@ function freeSitesOf(
   return out;
 }
 
+/** La base de noms d'un peuple : par son rang jusqu'à Azgaar 1.163, par son identifiant depuis (V4-243). */
+export function baseDeNoms(map: AzgaarExport, base: number | string | null | undefined): z.infer<typeof zAzgaarNameBase> | undefined {
+  return typeof base === "number" ? map.nameBases?.[base] : map.nameBases?.find((n) => n.id !== undefined && n.id === base);
+}
+
 function freeSiteName(map: AzgaarExport, culture: number | undefined, cellIndex: number, seed: number, used: ReadonlySet<string>, burgs: readonly z.infer<typeof zAzgaarBurg>[]): string {
   const base = map.pack.cultures.find((c) => c.i === culture)?.base;
-  const noms = typeof base === "number" ? map.nameBases?.[base] : map.nameBases?.find((n) => n.id !== undefined && n.id === base);
+  const noms = baseDeNoms(map, base);
   const names = (noms?.places?.names ?? (noms?.b ?? "").split(",")).map((n) => n.trim()).filter((n) => n.length > 1 && n.length <= 120);
   const pick = deriveSeed(seed, "free-site-name", cellIndex);
   for (let k = 0; k < names.length; k++) {
@@ -394,7 +441,11 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const seed = worldSeed(map.info.seed);
   const { pack, settings } = map;
 
-  const cultures = pack.cultures.filter((c) => c.i !== 0 && !c.removed).map((c) => ({ id: `c-${c.i}`, name: c.name }));
+  const cultures = pack.cultures.filter((c) => c.i !== 0 && !c.removed).map((c) => {
+    // V4-37 : le peuple dont il est issu, s'il est encore sur la carte (0 : les terres sauvages, personne).
+    const parent = c.origins?.find((o) => typeof o === "number" && o > 0 && o !== c.i && pack.cultures.some((q) => q.i === o && !q.removed));
+    return { id: `c-${c.i}`, name: c.name, ...(typeof parent === "number" ? { parentId: `c-${parent}` } : {}) };
+  });
   const cultureIds = new Set(cultures.map((c) => c.id));
   const cultureId = (i: number | undefined) => (i !== undefined && cultureIds.has(`c-${i}`) ? `c-${i}` : null);
 
@@ -419,6 +470,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const religionIds = new Set(religions.map((r) => r.id));
   const religionDe = (i: number | undefined) => (i !== undefined && religionIds.has(`r-${i}`) ? `r-${i}` : undefined);
   const productivite = productivitesOf(map, burgs.map((b) => pack.cells[b.cell]?.biome ?? -1));
+  const ressources = lecteurDeRessources(map, seed);
   const sites: WorldSite[] = burgs.map((b) => {
     const population = Math.round(b.population * settings.populationRate);
     const biome = BIOMES[pack.cells[b.cell]?.biome ?? -1] ?? "grassland";
@@ -426,6 +478,9 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     const climate = climateOf(map, b);
     const cell = pack.cells[b.cell];
     const regionId = cell?.province ? provinceIds.get(cell.province) : undefined;
+    // V4-40 : ce que donne la terre du lieu, et les métiers qui en vivent.
+    const lieu = lieuDe({ biome, climate, river: (cell?.r ?? 0) > 0, port: townFeatures?.port });
+    const resources = ressources(`b-${b.i}`, b.cell, lieu);
     return {
       id: `b-${b.i}`,
       name: b.name,
@@ -445,8 +500,9 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         biome,
         ...(townFeatures ? { townFeatures } : {}),
         ...(climate ? { climate } : {}),
+        resources,
         peoples: [],
-        trades: [],
+        trades: metiersDe(lieu, resources, population, townFeatures?.port === true),
       },
     };
   });
@@ -510,7 +566,8 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const freeSites = freeSitesOf(map, burgs, seed, cultureId, provinceIds).map((f) => {
     const cell = pack.cells[Number(f.id.slice(2))];
     const religionId = religionDe(cell?.religion);
-    return { ...f, ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}), ...(religionId ? { religionId } : {}) };
+    const lieu = lieuDe({ biome: f.biome, climate: f.climate, river: f.river });
+    return { ...f, resources: ressources(f.id, Number(f.id.slice(2)), lieu), ...(productivite && cell ? { productivity: productivite(cell.biome) } : {}), ...(religionId ? { religionId } : {}) };
   });
   const regionsUsed = new Set([...sites, ...freeSites].flatMap((s) => (s.regionId ? [s.regionId] : [])));
   const regions = provinces.filter((p) => regionsUsed.has(`p-${p.i}`)).map((p) => ({ id: `p-${p.i}`, name: p.name }));

@@ -70,6 +70,7 @@ Vérification obligatoire de V4-5 : chercher dans le paquet construit les préfi
 - **Les modules natifs** : `sharp` embarque des binaires par plateforme. La note de `next.config.ts` ne traite que Linux pour Vercel ; le paquet Windows doit contenir les siens. À tester en téléversant une image depuis le poste.
 - **Les réglages du poste** (fournisseur d'IA, dernière vérification de mise à jour) vivent dans le dossier de données de l'application de la personne, jamais dans le dossier d'installation.
 - **Un écran de démarrage** dit l'étape en cours ; une panne dit en une phrase ce qui manque (pas d'Internet, base injoignable, base plus ancienne que l'app, port indisponible).
+- **Construit par V4-5** (ADR 0188) : `poste/src/noyau` (pur, testé), `poste/src/electron` (le seul endroit qui importe Electron), `poste/scripts/construire.mjs`. Une page de l'app ouverte « dans un nouvel onglet » donne une fenêtre d'appoint, avec les mêmes gardes : la refuser aurait cassé des liens du jeu.
 - **Un journal** local, court, sans secret ni contenu de partie, pour diagnostiquer un démarrage raté.
 
 ## 6. Objectifs de performance
@@ -96,7 +97,7 @@ Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se m
 - Une version publiée est une étiquette `vX.Y.Z` posée sur `master` par l'auteur, ou à sa demande. Une fusion ordinaire ne publie rien.
 - Une action GitHub construit l'installateur sur une machine Windows et le dépose dans les « Releases » du dépôt (public). Elle n'utilise que le jeton fourni par GitHub.
 - Le poste compare sa version à la dernière publiée, propose, télécharge, vérifie l'intégrité, installe au redémarrage. Jamais de mise à jour forcée au milieu d'une partie.
-- **L'app et la base doivent s'entendre.** Le poste doit savoir si la base en ligne a reçu les migrations qu'il attend. La façon de le savoir n'existe pas encore : si elle demande une fonction ou une table, c'est un changement de schéma, donc arrêt et demande, avec le SQL complet.
+- **L'app et la base doivent s'entendre.** Le poste doit savoir si la base en ligne a reçu les migrations qu'il attend. V4-5 le lui apprend sans changer le schéma : il demande à la base ses dernières tables et colonnes, sans lire une ligne (`poste/src/noyau/temoins.ts`, ADR 0188).
 - L'exécutable n'est pas signé (un certificat est payant). La doc explique l'avertissement de Windows à l'installation.
 
 ## 8. Ordre, dépendances et consignes par ticket

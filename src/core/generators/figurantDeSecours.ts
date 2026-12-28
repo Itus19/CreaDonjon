@@ -1,4 +1,5 @@
 import { SeededRng } from "../dice/rng";
+import type { Langue } from "../worldgen/langue";
 import { givenName } from "../worldgen/history/lineages";
 
 /**
@@ -12,7 +13,7 @@ import { givenName } from "../worldgen/history/lineages";
  *
  * Ce module est ce secours : une fonction pure de la graine, tirée par le
  * serveur et journalisée. Le prénom reprend les fragments des lignées
- * (`givenName`, V3.2-146), le trait dit l'âge puis un détail visible d'une
+ * (`givenName`, V3.2-146) ou la langue de la ville (V4-37), le trait dit l'âge puis un détail visible d'une
  * liste fermée. Le générateur du monde, quand il a des tables, l'emporte
  * toujours : ceci ne sert que quand il ne peut rien rendre.
  */
@@ -53,9 +54,10 @@ export interface FigurantDeSecours {
   titre: string;
 }
 
-export function figurantDeSecours(seed: number): FigurantDeSecours {
+/** `langue` : celle de la ville où l'on est (V4-37), quand on la connaît. */
+export function figurantDeSecours(seed: number, langue?: Langue | null): FigurantDeSecours {
   const rng = new SeededRng(seed);
-  const name = givenName(rng);
+  const name = givenName(rng, langue);
   const age = AGES[rng.nextInt(AGES.length)]!;
   const detail = DETAILS_DE_SECOURS[rng.nextInt(DETAILS_DE_SECOURS.length)]!;
   return { name: name.charAt(0).toUpperCase() + name.slice(1), trait: `${age}, ${detail.trait}`, titre: detail.titre };
