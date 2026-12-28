@@ -1126,7 +1126,7 @@ export async function castSpell(
   // V4-120 : ce que l'exécuteur a résolu pour les cibles que l'appelant a passées (le solo).
   let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
-    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
+    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
     // V4-195 (Malédiction) : lancé à un emplacement assez haut, chaque effet de concentration du sort s'en passe.
     const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
     const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));

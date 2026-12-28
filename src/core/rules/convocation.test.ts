@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { actionsChiffrees, varianteDeLEtiquette } from "./convocation";
+import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, varianteDeLEtiquette } from "./convocation";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
 import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
@@ -284,6 +284,23 @@ describe("V4-121 : les variantes d'un profil de créature convoquée (brique com
   ];
   const refs = { ...lanceur, "slot.level": 4 };
 
+  it("V4-197 (Asservissement) : une variante peut donner des PV temporaires et un bonus contre une créature marquée par le maître", () => {
+    const asservi = zStatBlockBlockData.parse({
+      ...espritDExemple,
+      profile_formulas: {
+        ...espritDExemple.profile_formulas,
+        variants: [{ id: "air-lie", label: "Air, lié", temp_hp: f("{class.warlock.level} + {ability.cha}"), bonus_vs_marked: { effect_prefix: "fleau-", dice: { count: 1, faces: 6 }, damage_type: "psychic" } }],
+      },
+    });
+    const p = creatureProfile(asservi, { ...refs, "class.warlock.level": 14, "ability.cha": 5 }, "air-lie");
+    expect(p.temp_hp).toBe(19);
+    expect(p.bonus_vs_marked).toEqual({ effectPrefix: "fleau-", count: 1, faces: 6, damageType: "psychic" });
+    expect(creatureProfile(espritDExemple, refs, "air").temp_hp).toBeUndefined();
+    expect(creatureProfile(espritDExemple, refs, "air").bonus_vs_marked).toBeUndefined();
+    expect(contreMarqueDeLEtiquette(asservi, "Esprit (Air, lié)")).toEqual({ effectPrefix: "fleau-", count: 1, faces: 6, damageType: "psychic" });
+    expect(contreMarqueDeLEtiquette(espritDExemple, "Esprit (Air)")).toBeNull();
+  });
+
   it("la variante remplace la CA ou les PV de la formule, sinon la formule commune vaut", () => {
     expect(creatureProfile(espritDExemple, refs, "air")).toMatchObject({ armor_class: 14, hit_points: 30 });
     expect(creatureProfile(espritDExemple, refs, "terre")).toMatchObject({ armor_class: 16, hit_points: 40 });
@@ -326,6 +343,21 @@ describe("V4-121 : la variante d'une convocation lancée en solo, nommée dans l
   it("la variante nommée dans la phrase l'emporte ; sinon la première", () => {
     expect(convocationsDeLActivation(activations, {}, "je convoque un esprit de terre")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "terre", varianteParDefaut: false }]);
     expect(convocationsDeLActivation(activations, {}, "je lance le sort")).toEqual([{ creature: "esprit-exemple", count: 1, variant: "air", varianteParDefaut: true }]);
+  });
+
+  it("V4-197 (Asservissement) : la forme qui a le plus de mots dans la phrase l'emporte sur sa jumelle", () => {
+    const jumelles = [
+      {
+        effects: [],
+        variants: [
+          { id: "air", label: { fr: "Air" }, effects: [{ action: "summon", creature: "esprit-exemple", variant: "air" }] },
+          { id: "terre", label: { fr: "Terre" }, effects: [{ action: "summon", creature: "esprit-exemple", variant: "terre" }] },
+          { id: "terre-lie", label: { fr: "Terre, sans concentration" }, effects: [{ action: "summon", creature: "esprit-exemple", variant: "terre-lie" }] },
+        ],
+      },
+    ];
+    expect(convocationsDeLActivation(jumelles, {}, "un esprit de terre, sans concentration")[0]?.variant).toBe("terre-lie");
+    expect(convocationsDeLActivation(jumelles, {}, "un esprit de terre")[0]?.variant).toBe("terre");
   });
 });
 
@@ -439,5 +471,13 @@ describe("V4-197 — les actions d'une convocation chiffrées pour la table", ()
     expect(actionsChiffrees(actions, { ...stat, profile_formulas: undefined }, { spell_attack_bonus: 6 }, null)).toEqual(actions);
     expect(varianteDeLEtiquette(stat, "Bête des roches (tranchante)")).toBe("tranchante");
     expect(varianteDeLEtiquette(stat, "Bête des roches")).toBeNull();
+  });
+});
+
+describe("V4-197 (Convocation d'aberration) : l'aura de début de tour d'une forme convoquée", () => {
+  it("se lit dans le texte français de son trait, sinon rien", () => {
+    const aura = { name: "Aura des échos", text: "Au début de son tour, s'il n'est pas Neutralisé, chaque créature autre que le lanceur à 3 m de lui fait un JS de Constitution contre le DD des sorts du lanceur ou subit 1d8 dégâts de tonnerre." };
+    expect(auraDeDebutDeTour([{ name: "Autre", text: "Rien." }, aura])).toEqual({ nom: "Aura des échos", metres: 3, ability: "con", count: 1, faces: 8, type: "thunder" });
+    expect(auraDeDebutDeTour([{ name: "Autre", text: "Rien." }])).toBeNull();
   });
 });
