@@ -296,6 +296,8 @@ const BARBARE_AU_JET = {
    */
   trueStrike: z.boolean().optional(),
   trueStrikeRadiant: z.boolean().optional(),
+  /** V4-195 (Crosse des druides) : ce coup du gourdin ou du bâton sous le sort fait des dégâts de force (choisi à chaque coup). */
+  shillelaghForce: z.boolean().optional(),
   /** V4-197 (Rossée de racines) : la botte jouée en plus de celle de l'arme, à son tour (arme lourde ou polyvalente). */
   extraMastery: z.enum(["push", "topple"]).optional(),
 } as const;

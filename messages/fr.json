@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -674,6 +676,7 @@
         "tailles": "Tailles au choix",
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
+        "ageAdulte": "Âge adulte, en années",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -3429,6 +3432,8 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "crosseForce": "Dégâts de force",
+    "crosseForceDetail": "Crosse des druides : ce coup du gourdin ou du bâton fait des dégâts de force",
     "botteEnPlus": {
       "push": "Poussée en plus",
       "topple": "Renversement en plus"
@@ -4359,6 +4364,14 @@
       "peuples": "Peuples",
       "metiers": "Métiers",
       "moeurs": "Mœurs",
+      "traces": "Lois et coutumes",
+      "ressources": "Ressources",
+      "terre": "Terre",
+      "trone": "Trône",
+      "foi": "Foi",
+      "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
+      "peines": "Peines",
+      "violence": "Violence",
       "cle": "Nom",
       "poids": "Poids",
       "ajouterPeuple": "Ajouter un peuple",
@@ -5005,7 +5018,9 @@
         "town_taken": "Ville prise",
         "ruin": "Ville ruinée",
         "treaty": "Traité",
-        "climate": "Climat"
+        "climate": "Climat",
+        "society": "Loi, coutume, savoir",
+        "faith": "Religion"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -5395,6 +5410,7 @@
       "politique": "politique",
       "climat": "climat et récoltes",
       "fondations": "fondations et ruines",
+      "croyances": "croyances",
       "personnes": "personnes"
     },
     "titre": "Chronologie",
@@ -6048,6 +6064,49 @@
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
     },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "perimee": "La graine ou les réglages ont changé : génère la carte.",
+      "reglages": {
+        "titre": "Régler la carte",
+        "hasard": "Au hasard",
+        "etendue": {
+          "titre": "Étendue du monde",
+          "aide": "La largeur de la carte : environ 2 500, 7 500 ou 12 500 km. Plus elle est petite, plus les villes sont proches.",
+          "petite": "Petite",
+          "moyenne": "Moyenne",
+          "grande": "Grande"
+        },
+        "terres": {
+          "titre": "Forme des terres",
+          "aide": "Il reste toujours quelques îles autour.",
+          "continent": "Un continent",
+          "continents": "Plusieurs continents",
+          "archipel": "Un archipel",
+          "ile": "Une grande île"
+        },
+        "etats": {
+          "titre": "Nombre d'États",
+          "aide": "Environ 4, 12 ou 25, selon la place.",
+          "peu": "Peu d'États",
+          "moyen": "Une douzaine d'États",
+          "beaucoup": "Beaucoup d'États"
+        }
+      },
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
+    },
     "monde": {
       "titre": "Le monde",
       "nom": "Nom de la partie",
@@ -6073,7 +6132,16 @@
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
       "copier": "Copier",
-      "copie": "Copiée"
+      "copie": "Copiée",
+      "peuples": {
+        "titre": "Les peuples de la carte",
+        "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
+        "tirer": "Tirer au sort",
+        "tousHumains": "Tous humains",
+        "option": "{espece}, {ans} ans",
+        "choisir": "Espèce du peuple {peuple}",
+        "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"
+      }
     },
     "temps": {
       "titre": "Le temps",

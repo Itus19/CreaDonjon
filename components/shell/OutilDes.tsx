@@ -774,11 +774,12 @@ export default function OutilDes({
       )}
 
       {/* V4-173 (esquisse 1A) : « Qui cherchez-vous ? », seulement pour Perception ou Survie pendant un combat. */}
+      {/* V4-195 (esquisse A) : la même rangée pour un test social, « Charmé par toi : <nom> ». */}
       {actif?.chercher && actif.chercher.cibles.length > 0 && (
-        <div role="group" aria-label={t("chercherTitre")} className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("chercherTitre")}</span>
+        <div role="group" aria-label={actif.chercher.titre ?? t("chercherTitre")} className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{actif.chercher.titre ?? t("chercherTitre")}</span>
           <div className="flex flex-wrap gap-1">
-            {[{ id: null, label: t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
+            {[{ id: null, label: actif.chercher.personne ?? t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
               const on = chercheeId === c.id;
               return (
                 <button

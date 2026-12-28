@@ -1,4 +1,4 @@
-# ☐ V4-36 — Une crise a plusieurs réponses possibles, selon la société qui la traverse · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-36 — Une crise a plusieurs réponses possibles, selon la société qui la traverse · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,20 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Chaque genre de crise a au moins quatre réponses, toutes observées sur vingt graines (test).
-- [ ] Deux villes de mœurs opposées répondent différemment à la même crise, en moyenne (test).
-- [ ] Une trace acquise change l'issue d'une crise ultérieure (test).
-- [ ] Sur Anteau à 2 000 ans, l'aperçu montre des sociétés qui ont divergé par leurs réponses.
+- [x] Chaque genre de crise a au moins quatre réponses, toutes observées sur vingt graines (test).
+- [x] Deux villes de mœurs opposées répondent différemment à la même crise, en moyenne (test).
+- [x] Une trace acquise change l'issue d'une crise ultérieure (test).
+- [x] Sur Anteau à 2 000 ans, l'aperçu montre des sociétés qui ont divergé par leurs réponses.
 
 **Dépend de.** V4-35.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §15, écrite par Opus et non par Fable. L'auteur peut relire la table des réponses au §15.1 : ajouter ou régler une réponse ne touche que `src/core/worldgen/reponses.ts`.
+- **Le catalogue** : neuf crises, de cinq à neuf réponses chacune, trente-cinq traces possibles.
+- **La couche** `sim/reponses.ts` : choix pondéré par les mœurs, la richesse, la stabilité, les traces et le vécu ; traces qui s'usent, se ravivent, s'excluent et voyagent. Sans migration de base.
+- **Les effets** : épidémies, famines, sécheresses, catastrophes, naissances, richesse, migrations, guerres, sièges, révoltes, stabilité, mœurs.
+- **Dans le jeu** : frise, section « Histoire », bloc Ville (esquisse B, « Lois et coutumes »), usages réservés au MJ pour le récit, contenus durs soumis au réglage de la partie.
+- **Corrigé au passage** (V4-35) : la tutelle rapproche une ville des mœurs de la capitale du moment, et non plus de la première capitale de l'État.
+- **Critères** : tests dans `sim/reponses.test.ts` et `worldgen/reponses.test.ts` ; l'aperçu (`npm run apercu:histoire`) montre les traces de chaque capitale d'Anteau, différentes à 91 %.
+- **Temps** sur Anteau, 2 000 ans : de 1,85 s à 3,0 s (§15.6). Le budget était déjà dépassé avant : V4-233.
+- **Reste à d'autres tickets** : le retour d'une trace en institution (V4-39), les lois et le crime (V4-47), les réponses magiques (V4-42).
