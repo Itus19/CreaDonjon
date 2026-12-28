@@ -47,7 +47,7 @@ export function suiteApresSort(p: {
       const choisie = propositions[Number(c?.option ?? "0")] ?? proposition;
       const r = await activerRegle(
         p.entityId,
-        { campaignId, ruleKey: choisie.ruleKey, activationId: choisie.activationId, variantId: null, targetParticipantIds: ciblesDuServeur(choisie, c?.cible ?? parDefaut ?? undefined) },
+        { campaignId, ruleKey: choisie.ruleKey, activationId: choisie.activationId, variantId: null, targetParticipantIds: ciblesDuServeur(choisie, c?.cible ?? parDefaut ?? undefined), ...(p.sort.slotLevel > 0 ? { apresUnSort: { niveau: p.sort.slotLevel } } : {}) },
         p.textes.erreur
       );
       p.apres();

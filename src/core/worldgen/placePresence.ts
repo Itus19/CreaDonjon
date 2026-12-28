@@ -178,7 +178,7 @@ export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" |
   return `${who}, ${AGE_LABELS[o.ageBand]}`;
 }
 
-const SIGNES_DE_CONSOMMATION = ["le regard vitreux", "les mains qui tremblent", "une odeur douceâtre dans les vêtements", "les pupilles trop larges"] as const;
+const SIGNES_DE_CONSOMMATION = ["le regard vitreux", "le teint brouillé", "une odeur douceâtre dans les vêtements", "les pupilles trop larges"] as const;
 
 /** V4-217 — ce qu'on voit d'une personne calculée : son mode de vie, et le signe qu'elle porte si elle consomme une drogue. */
 export function occupantTrait(o: Pick<Occupant, "archetype" | "seed" | "consomme">): string {

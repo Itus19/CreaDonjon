@@ -456,6 +456,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss",
         bonusCaPj: roll.acBonus,
         ...(roll.kind === "damage" ? { degats: Math.max(0, roll.total) } : {}),
+        // V4-197 (Égide projetée) : la garde du personnage prend les dégâts de l'allié.
+        ...(roll.damage?.prisPar ? { prisPar: roll.damage.prisPar } : {}),
         // V4-153 : une sauvegarde du personnage (Contre-charme, Indomptable) rend aussi son issue.
         ...(roll.kind === "check" || roll.kind === "save" ? { reussi: outcomeOf(roll) === "success" } : {}),
       },
@@ -544,7 +546,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
             // V4-146 : les dégâts ajoutés dans leur type (Châtiment divin) s'appliquent à part, comme les extras du jet.
             const parts = partsDesDegats(roll);
             const extras = [...(resume.extras ?? []), ...parts.extras];
-            return { damage: { total: parts.base, ...(resume.damageType ? { type: resume.damageType } : {}), ...(extras.length > 0 ? { extras } : {}) } };
+            return { damage: { total: parts.base, ...(resume.damageType ? { type: resume.damageType } : {}), ...(extras.length > 0 ? { extras } : {}), ...(roll.damage?.prisPar ? { prisPar: roll.damage.prisPar } : {}) } };
           })()
         : {
             attack: {

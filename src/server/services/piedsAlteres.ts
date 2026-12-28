@@ -13,8 +13,6 @@ import { normaliser } from "@/src/core/nature/lexique";
 import { MATIERES_D_UNE_PORTION_CP, REGLES_DES_PLANTES, poisonDeLAlteration } from "@/src/core/nature/reglesDesPlantes";
 import { alterationCachee, connaitLesPlantes, estUnPiedDuSac, gesteSurUnePlante, lotAOuvrir, retirerDuSac, revelerLAlteration, type SacEtSecrets, type SecretsDuSac } from "@/src/core/nature/sac";
 import { connaitLaMagie } from "@/src/core/nature/terreMarquee";
-import { consequenceVide } from "@/src/core/rules/afflictions";
-import { runEffectList } from "@/src/core/rules/effectList";
 import { trouverParLeNom } from "@/src/core/rules/fabrication";
 import { ligneNommeeDansLaPhrase } from "@/src/core/rules/identification";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -22,11 +20,11 @@ import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/block
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
+import { jouerUneCharge } from "@/src/server/services/chargeAvalee";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { dateDuJour } from "@/src/server/services/comptoir";
 import { apprendreUneAlteration } from "@/src/server/services/pagesDeLaNature";
 import { changerLeSac, gensDIci, nouvelId, secretsDuSac, subirUnPoison, type QuiAgit } from "@/src/server/services/plantes";
-import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -86,26 +84,11 @@ async function faireEffet(supabase: TypedClient, p: Ici & { nom: string; pied: P
     console.error("Plante altérée sans porteur", p.entityId);
     return [];
   }
-  const joue = runEffectList({
-    effects: charge.effects, durableEffects: charge.durable_effects, actorId: pj.cle, targetIds: [pj.cle], ctx: { actors: { [pj.cle]: { conditions: [], features: [], numbers: {} } } },
-    originId: `plante-alteree:${p.pied.altered}`, currentTurn: null, round: null, rng: serverRng, locale: "fr",
-  });
-  if (!joue.ok) {
-    console.error("Règle d'une plante altérée refusée", p.pied.altered, joue.reason, joue.detail);
-    return [];
-  }
-  const faits: string[] = [];
-  const soins = joue.effects.filter((e) => e.action === "heal");
   const note = p.pied.label;
-  if (soins.length > 0) {
-    const fiche = await MOTEUR_DES_AFFLICTIONS.fiche(supabase, p.entityId, p.campaignId);
-    if (fiche) {
-      await MOTEUR_DES_AFFLICTIONS.appliquer(supabase, { campaignId: p.campaignId, callerId: p.userId, actor: { entityId: p.entityId, name: fiche.name, hpMax: fiche.hpMax, speed: fiche.speed }, scene: null, spend: null, effects: soins, note, fromEventId: null, combatId });
-      faits.push(`${note} soigne ${p.nom} de ${soins.reduce((s, e) => s + e.amount, 0)} points de vie.`);
-    }
-  }
-  const consequence = { ...consequenceVide(), poser: joue.applied.map((e) => ({ ...e, ruleKey: `plante-alteree:${p.pied.altered}` })), epuisement: regle.epuisement ? [{ porteur: pj.cle, niveaux: regle.epuisement }] : [] };
-  if (consequence.poser.length > 0) consequence.faits.push(`L'effet de ${note} commence pour ${p.nom}.`);
+  const joue = await jouerUneCharge(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId, porteur: pj, charge, cle: `plante-alteree:${p.pied.altered}`, note });
+  if (!joue) return [];
+  const { faits } = joue;
+  const consequence = { ...joue.consequence, epuisement: regle.epuisement ? [{ porteur: pj.cle, niveaux: regle.epuisement }] : [] };
   if (regle.epuisement) consequence.faits.push(`${p.nom} en sort à bout de forces : Épuisement +${regle.epuisement}.`);
   if (consequence.faits.length > 0) faits.push(...(await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId, porteurs: [pj], consequence, avant: [], note, moteur: MOTEUR_DES_AFFLICTIONS })));
   return faits;
