@@ -1,4 +1,5 @@
 import "server-only";
+import { nombresDesValeurs } from "@/src/core/rules/valeursAuRepos";
 import { jouerUneSuiteAutomatique } from "@/src/server/services/suitesAutomatiques";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
@@ -318,6 +319,9 @@ export async function gatherReactors(
         });
       }
     }
+    // V4-197 (Présage) : les dés notés au Repos long, lus par toutes ses réactions (et leurs conditions).
+    const notes = nombresDesValeurs(ctx.sheet.resources, state.resources);
+    if (Object.keys(notes).length > 0) for (const k of Object.keys(numbersByRule)) numbersByRule[k] = { ...numbersByRule[k], ...notes };
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
     // V4-197 : ses effets qui durent, avec leur source (Légende vivante : `requires bears_effect`), déjà lus ci-dessus.

@@ -145,3 +145,19 @@ export function deDeVieADepenser(restants: Readonly<Record<string, number>>): { 
   const plusGros = dispo.reduce((a, b) => (b.faces > a.faces ? b : a));
   return { cle: plusGros.cle, faces: plusGros.faces, restants: dispo.reduce((s, d) => s + d.n, 0) };
 }
+
+/**
+ * V4-247 (Vigueur arcanique) — les dés de vie qui restent après en avoir dépensé `n` (la clé `hit_die` d'un coût, son
+ * montant), les plus gros d'abord ; jamais sous zéro. Les formules lisent les faces du plus gros (`hit_die.faces`).
+ */
+export function desDeVieApresDepense(restants: Readonly<Record<string, number>>, n: number): Record<string, number> {
+  const out: Record<string, number> = { ...restants };
+  let reste = n;
+  for (const cle of Object.keys(out).sort((a, b) => Number(b.replace(/^d/, "")) - Number(a.replace(/^d/, "")))) {
+    if (reste <= 0) break;
+    const pris = Math.min(out[cle] ?? 0, reste);
+    out[cle] = (out[cle] ?? 0) - pris;
+    reste -= pris;
+  }
+  return out;
+}

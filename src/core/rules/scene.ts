@@ -1,3 +1,4 @@
+import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
 import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
 import { zIllusion, type Illusion } from "./illusion";
@@ -163,6 +164,8 @@ export const zConvoqueEnScene = z.object({
       z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
         z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+        /** V4-197 (Convocation de fée) : la Foulée féerique et son humeur. */
+        z.object({ kind: z.literal("foulee"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), portee: z.number().min(0).max(60), humeur: z.enum(HUMEURS_DE_FOULEE).nullable(), dc: z.number().int().nullable() }),
       ]),
     )
     .max(4)

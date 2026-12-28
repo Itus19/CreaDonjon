@@ -1,6 +1,7 @@
 "use client";
 
 import { reservoirDesUsages } from "@/src/core/rules/reservoir";
+import { PREFIXE_VALEUR } from "@/src/core/rules/valeursAuRepos";
 import { regagnerRessource } from "@/lib/ui/regainApi";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -228,6 +229,10 @@ function LigneRessource({ ressource, ...p }: ActivationsPanelProps & { ressource
   return (
     <div className={`${CARTE} flex-row flex-wrap items-center gap-x-3`}>
       <span className="min-w-0 flex-1 text-sm text-ink">{localized(ressource.label, locale)}</span>
+      {/* V4-197 (Présage) : le dé noté au Repos long, tant qu'il n'est pas dépensé. */}
+      {ressource.rest_value && restants > 0 && (p.utilises[`${PREFIXE_VALEUR}${ressource.key}`] ?? 0) > 0 && (
+        <span className="mech text-sm text-accent">{t("deNote", { valeur: p.utilises[`${PREFIXE_VALEUR}${ressource.key}`] ?? 0 })}</span>
+      )}
       {max <= SEUIL_COMPTEUR && (
         <span className="flex gap-1" role="img" aria-label={t("pastilles", { restants, max })}>
           {Array.from({ length: max }, (_, i) => (

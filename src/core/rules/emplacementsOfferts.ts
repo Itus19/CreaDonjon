@@ -41,3 +41,16 @@ export function niveauDEmplacementDansLaPhrase(texte: string): number | null {
   const m = /niveau\s+([1-9])\b/i.exec(texte) ?? /\b([1-9])\s*(?:er|re|e|ème|eme)\s+niveau\b/i.exec(texte);
   return m ? Number(m[1]) : null;
 }
+
+/**
+ * V4-197 (Divination experte) — la clé réservée `spell_slot.below:<plafond>` d'un effet `restore_resource` : rendre le
+ * plus haut emplacement dépensé d'un niveau inférieur à `sous` (l'emplacement du sort qui déclenche) et au plus
+ * `plafond`. `null` : la clé n'est pas celle-là, ou rien n'est à rendre.
+ */
+export function emplacementRenduSous(cle: string, sous: number | undefined, depenses: Readonly<Record<string, number>>): number | null {
+  const m = /^spell_slot\.below:([1-9])$/.exec(cle);
+  if (!m || sous === undefined) return null;
+  const plafond = Math.min(Number(m[1]), sous - 1);
+  for (let n = plafond; n >= 1; n--) if ((depenses[String(n)] ?? 0) > 0) return n;
+  return null;
+}
