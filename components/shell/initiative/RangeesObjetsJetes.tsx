@@ -6,9 +6,7 @@ import { activerRegle, enduireUneArme } from "@/lib/ui/activationApi";
 import type { ObjetJeteALaTable } from "@/lib/ui/objetsALaTable";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-
-const BOUTON = "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-ink";
-const PASTILLE = "rounded-full border px-2 py-0.5 text-xs transition-colors";
+import RangeeDAction, { PASTILLE_DE_CHOIX } from "./RangeeDAction";
 
 /**
  * V4-132 (ADR 0174), esquisse A choisie par l'auteur (14 décembre 2026) — dans le groupe « Objets », une
@@ -72,51 +70,40 @@ export default function RangeesObjetsJetes({
 
   return (
     <>
-      {objets.map((o) => (
-        <li key={o.inventoryId} className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className="truncate text-sm font-semibold text-ink">{nomDe(o)}</b>
-              <small className="truncate text-xs text-ink-muted">{[`×${o.qty}`, o.resume].filter(Boolean).join(" · ")}</small>
-            </span>
-            <button
-              type="button"
-              disabled={!contexte.enCours || busy}
-              title={contexte.enCours ? undefined : ti("jetsApresDebut")}
-              aria-expanded={o.geste !== "place" ? ouvert === o.inventoryId : undefined}
-              onClick={() => (o.geste !== "place" ? setOuvert(ouvert === o.inventoryId ? null : o.inventoryId) : void jouer(o, null))}
-              className={BOUTON}
-            >
-              {t(o.geste === "throw" ? "lancerObjet" : o.geste === "coat" ? "enduire" : "poser")} ▸
-            </button>
-          </div>
-          {ouvert === o.inventoryId && o.geste === "coat" && (
-            <div className="ml-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("quelleArme")}>
-              <span className="text-xs text-ink-muted">{armes.length > 0 ? t("quelleArme") : t("aucuneArmeAEnduire")}</span>
-              {armes.map((a) => (
-                <button key={a.itemId} type="button" disabled={busy} onClick={() => void jouer(o, null, a.itemId)} className={`${PASTILLE} border-edge text-ink hover:border-accent hover:text-accent`}>
-                  {a.nom}
-                </button>
-              ))}
-            </div>
-          )}
-          {ouvert === o.inventoryId && o.geste === "throw" && (
-            <div className="ml-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("surQui")}>
-              <span className="text-xs text-ink-muted">{t("surQui")}</span>
-              {cibles.map((c) => (
-                <button key={c.id} type="button" disabled={busy} onClick={() => void jouer(o, c.id)} className={`${PASTILLE} border-edge text-ink hover:border-accent hover:text-accent`}>
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {resultat?.id === o.inventoryId && (
-            <p role={resultat.erreur ? "alert" : "status"} className={`ml-3.5 text-xs ${resultat.erreur ? "text-danger" : "text-ink-muted"}`}>
-              {resultat.texte}
-            </p>
-          )}
-        </li>
-      ))}
+      {objets.map((o) => {
+        const choix = o.geste === "throw" ? cibles.map((c) => ({ id: c.id, nom: c.label })) : armes.map((a) => ({ id: a.itemId, nom: a.nom }));
+        const titre = o.geste === "throw" ? t("surQui") : armes.length > 0 ? t("quelleArme") : t("aucuneArmeAEnduire");
+        const aUnChoix = o.geste !== "place";
+        const verbe = t(o.geste === "throw" ? "lancerObjet" : o.geste === "coat" ? "enduire" : "poser");
+        return (
+          <RangeeDAction
+            key={o.inventoryId}
+            nom={nomDe(o)}
+            detail={[`×${o.qty}`, o.resume].filter(Boolean).join(" · ")}
+            boutons={[
+              {
+                libelle: aUnChoix ? <>{verbe} ▸</> : verbe,
+                onClick: () => (aUnChoix ? setOuvert(ouvert === o.inventoryId ? null : o.inventoryId) : void jouer(o, null)),
+                inactif: !contexte.enCours || busy,
+                raison: contexte.enCours ? undefined : ti("jetsApresDebut"),
+                ...(aUnChoix ? { deplie: ouvert === o.inventoryId } : {}),
+              },
+            ]}
+            titreDuChoix={titre}
+            resultat={resultat?.id === o.inventoryId ? { faits: [resultat.texte], erreur: resultat.erreur } : null}
+          >
+            {ouvert === o.inventoryId && aUnChoix && (
+              <div className="flex flex-wrap gap-1.5">
+                {choix.map((c) => (
+                  <button key={c.id} type="button" disabled={busy} onClick={() => void (o.geste === "throw" ? jouer(o, c.id) : jouer(o, null, c.id))} className={PASTILLE_DE_CHOIX}>
+                    {c.nom}
+                  </button>
+                ))}
+              </div>
+            )}
+          </RangeeDAction>
+        );
+      })}
     </>
   );
 }

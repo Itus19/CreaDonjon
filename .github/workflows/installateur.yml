@@ -1,0 +1,81 @@
+# V4-5, V4-6 — construire l'installateur sous Windows et l'essayer pour de vrai :
+# installer, ouvrir, arriver à l'écran de connexion, fermer, ne rien laisser,
+# se mettre à jour. Une étiquette `vX.Y.Z` posée sur master publie ensuite cet
+# installateur (docs/PUBLIER-UNE-VERSION.md).
+# Aucun secret : `poste/base-en-ligne.json` ne porte que des valeurs publiques,
+# et la publication n'emploie que le jeton que GitHub donne à cette action.
+name: Installateur
+
+on:
+  pull_request:
+    paths: ["poste/**", ".github/workflows/installateur.yml", "next.config.ts"]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installateur-${{ github.ref }}
+  # Une publication commencée va au bout.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: L'étiquette correspond à la version, et elle est sur master
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="v$(node -p "require('./poste/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then echo "::error::L'étiquette dit $GITHUB_REF_NAME, poste/package.json dit $version."; exit 1; fi
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || { echo "::error::Cette étiquette n'est pas sur master."; exit 1; }
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            poste/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: poste
+      - run: npm run construire
+        working-directory: poste
+      - run: npm run essayer
+        working-directory: poste
+      - run: npm run essayer:maj
+        working-directory: poste
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installateur
+          path: |
+            poste/sortie/*.exe
+            poste/sortie/*.exe.blockmap
+            poste/sortie/latest.yml
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publier:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installateur
+      - name: Déposer la version dans les « Releases »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # `gh` envoie les fichiers sur un brouillon, puis publie : un poste ne voit jamais une version à moitié déposée.
+        run: gh release create "$GITHUB_REF_NAME" *.exe *.exe.blockmap latest.yml --title "CreaDonjon ${GITHUB_REF_NAME#v}" --generate-notes

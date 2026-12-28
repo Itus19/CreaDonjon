@@ -6,6 +6,7 @@ import type { Ability } from "@/src/core/rules/sheet";
 import { formatFormulaNode } from "@/src/core/formula";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { ActivationBlockData, CoverageBlockData, DurableEffect, RuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import type { RollOptionsBlockData } from "@/src/core/schemas/rule-blocks/rollOptions";
 import { libelleFr } from "@/lib/ui/briquesRegle";
 import { usagesParNiveau } from "@/src/core/rules/usageTable";
 import ProgressionTable from "@/components/rules/layouts/ProgressionTable";
@@ -404,12 +405,31 @@ export function LectureEffetsDeSort({ data }: { data: EffectsBlockData }) {
   );
 }
 
-export const BLOCS_BRIQUES = ["resources", "activation", "coverage"] as const;
+/** V4-211 : ce que la règle propose de cocher au moment d'un jet. */
+function LectureOptionsAuJet({ data }: { data: RollOptionsBlockData }) {
+  const t = useTranslations("regles.editeur.optionsAuJet");
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {data.options.map((o) => (
+        <li key={o.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="font-medium text-ink">{libelleFr(o.label)}</span>
+          {o.rolls.map((r) => (
+            <Puce key={r}>{t(`jets.${r}`)}</Puce>
+          ))}
+          {o.detail && <span className="text-ink-soft">{libelleFr(o.detail)}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-/** V3.1-132 — le rendu des blocs `resources`, `activation` et `coverage` sur la fiche (planche « Fiche terminée »). */
+export const BLOCS_BRIQUES = ["resources", "activation", "roll_options", "coverage"] as const;
+
+/** V3.1-132 — le rendu des blocs `resources`, `activation`, `roll_options` (V4-211) et `coverage` sur la fiche (planche « Fiche terminée »). */
 export default function BriquesLecture({ blockType, data }: { blockType: (typeof BLOCS_BRIQUES)[number]; data: unknown }) {
   const t = useTranslations("regles.briques");
   if (blockType === "resources") return <LectureRessources data={data as RuleResourcesBlockData} t={t} />;
   if (blockType === "activation") return <LectureActivation data={data as ActivationBlockData} t={t} />;
+  if (blockType === "roll_options") return <LectureOptionsAuJet data={data as RollOptionsBlockData} />;
   return <LectureCouverture data={data as CoverageBlockData} t={t} />;
 }

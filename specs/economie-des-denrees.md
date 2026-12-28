@@ -113,6 +113,22 @@ Les deux dernières lignes ont été ajoutées le 21 décembre (décision de l'a
 - **Au présent** : la page d'un État liste ses politiques connues ; le moteur les applique aux prix et aux étals.
 - **Le marché noir** est un lieu ou une personne à trouver (réputation, Investigation, contacts), avec ses risques ; le détail dépend de la loi et du crime (V4-47).
 
+**Tel que c'est codé (V4-87, `src/core/economie/politiques.ts`).** Quand un État prend une politique et comment elle finit : `specs/histoire-du-monde.md` §28.
+
+| Politique | Prix d'achat | Étals | Ce qu'on tire d'une vente |
+|---|---|---|---|
+| Prix fixé | jamais au-dessus du prix des règles, même avec une mauvaise monnaie | en pénurie : rien en vente libre | le prix officiel |
+| Monopole, régie | × 1,5 | inchangés | comme sans monopole |
+| Taxe | × 1,3 | inchangés | un dixième de moins (l'octroi) |
+| Permis | × 1,2 | inchangés | comme sans permis |
+| Interdit | | rien, même ce que donne le pays | rien |
+| Réquisition | celui de la rareté | deux crans de moins | le prix d'ici |
+
+- **La porte d'une ville** dont l'État taxe une denrée coûte 2 pa, 5 avec des bêtes de charge, à l'arrivée par la route. Sans argent, on entre quand même. Il n'y a pas de barrière en pleine route : le péage se paie là.
+- **Le personnage l'apprend** au comptoir ou en demandant la loi : une facette `edict:<famille>` sur la ville. Sa page n'en dit que ce qu'il sait et qui est encore en vigueur. Le comptoir montre ce qui est réglé sur place.
+- **Le MJ a le dernier mot** : `policies` sur le bloc « Ville » remplace les édits de l'État dans cette ville, même quand la liste est vide. Il vaut aussi pour une ville hors de toute carte générée.
+- La liste ne connaît que les familles de denrées. Les commerces du vice (§6.2) y entrent avec V4-217.
+
 ### 6.1 Les objets magiques : un marché de connaisseurs
 
 Choix de l'auteur (9 décembre 2026) : les objets magiques ne suivent pas l'abondance d'une famille. Ils ont leur marché à part, **comme l'art**.

@@ -1,9 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { appliquerLeMarche, commerceDuMonde, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
 import { altereesALaCarte } from "@/src/core/economie/denreesAlterees";
-import { facteurDeLaScene, marcheOuvertA } from "@/src/core/economie/comptoir";
+import { facteurDeLaScene, marcheOuvertA, politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { carteDuPays, paysDeLaSemaine, type CarteDuLieu, type PaysDeLaSemaine } from "@/src/core/nature/carteDuPays";
 import { contreeDuSite, type Contree } from "@/src/core/nature/reserve";
@@ -73,7 +73,9 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
     ...(lu.data.history ? { history: lu.data.history } : {}),
     commerce: {
       ...commerce,
-      marche: (siteId) => {
+      marche: (siteId, politiques) => {
+        // V4-87 : ce que le MJ a réglé peut changer d'une lecture à l'autre, cela ne se garde pas.
+        if (politiques) return commerce.marche(siteId, politiques);
         if (!parVille.has(siteId)) parVille.set(siteId, commerce.marche(siteId));
         return parVille.get(siteId) ?? null;
       },
@@ -119,7 +121,8 @@ async function villeDesParents(supabase: TypedClient, chaine: readonly string[])
  * La carte d'un lieu telle qu'on la trouve : ce que le pays et la semaine y
  * changent (V4-80), puis le prix de sa ville (V4-85). Avec `scene`, le lieu,
  * la ville et le jour viennent d'elle ; sans elle, c'est une page du wiki : on
- * remonte ses lieux parents jusqu'à une ville (une lecture de plus) et le jour
+ * remonte ses lieux parents jusqu'à une ville (deux lectures de plus : les liens, et le bloc « Ville »
+ * qui porte les politiques posées par le MJ, V4-87) et le jour
  * est celui de la partie la plus récente du monde, sinon l'aujourd'hui du
  * calendrier. Un lieu sans ville connue garde sa carte et ses prix de base.
  */
@@ -133,14 +136,18 @@ export async function carteAuMarche(
 
   const vie = p.scene?.life && p.scene.life.locationId === p.locationId ? p.scene.life : null;
   let siteId: string | undefined = p.scene ? (villeDeLaScene(p.scene) ?? undefined) : undefined;
-  if (p.scene && !siteId && !(suit && vie)) return deBase;
+  let politiques = p.scene ? politiquesPoseesIci(p.scene) : undefined;
+  if (p.scene && !siteId && !(suit && vie) && !politiques) return deBase;
   const marches = p.scene && !siteId ? null : await marchesDe(supabase, p.worldId);
   let chaine: string[] = [];
+  let villeLue: ReturnType<typeof villeDesParents> | undefined;
   if (!p.scene) {
     chaine = placeChain(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
     siteId = chaine.map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
+    politiques = (await laVilleDesParents())?.settlement.policies;
   }
-  const marche = siteId && marches ? marches.commerce.marche(siteId) : null;
+  // V4-87 : ce que le MJ a posé sur la page de la ville passe avant ce que son État a édicté.
+  const marche = siteId && marches ? marches.commerce.marche(siteId, politiques) : marcheSousPolitiquesSeules(politiques);
   const pays = suit ? await lePays() : null;
   if (!pays) return appliquerLeMarcheSeul();
   const { offers, reserves, horsSaison } = carteDuPays({ carte: p.carte, lieu: p.locationId, pays, lexique: LEXIQUE_DU_PAYS_FR });
@@ -149,6 +156,11 @@ export async function carteAuMarche(
   const alterees = !p.carte.shop && siteId && marches ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => marches.commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
   return { ...prix, offers: [...prix.offers, ...alterees], nature: { raretes, horsSaison } };
 
+  function laVilleDesParents() {
+    villeLue ??= villeDesParents(supabase, chaine);
+    return villeLue;
+  }
+
   function appliquerLeMarcheSeul(): CarteAuMarche {
     const { offers, ecarts } = appliquerLeMarche(p.carte.offers, marche);
     return { offers, ecarts };
@@ -156,7 +168,7 @@ export async function carteAuMarche(
 
   async function lePays(): Promise<PaysDeLaSemaine | null> {
     const site = marches?.world.sites.find((s) => s.id === siteId);
-    const ville = site ? null : vie ? { id: vie.cityId ?? p.locationId, settlement: vie.settlement } : p.scene ? null : await villeDesParents(supabase, chaine);
+    const ville = site ? null : vie ? { id: vie.cityId ?? p.locationId, settlement: vie.settlement } : p.scene ? null : await laVilleDesParents();
     if (!site && !ville) return null;
     const [calendrier, graineDeLaPartie, partie] = await Promise.all([
       getCalendar(supabase, p.worldId),

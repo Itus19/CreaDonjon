@@ -14,8 +14,9 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudeEvents } from "@/src/server/repos/psyche";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { getSessionEventById, listRecentEventsByKinds } from "@/src/server/repos/sessions";
-import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
+import { ecrireHautsFaits, nombreDeTemoins } from "@/src/server/services/hautsFaits";
 import { aiderIntrigue } from "@/src/server/services/intrigues";
+import type { ActeVu } from "@/src/server/services/justice";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
 import { knownAsByTarget } from "@/src/server/services/turnContext";
@@ -44,6 +45,14 @@ export interface ParamsDesGestes {
   soins: readonly { who: string; from: number }[];
 }
 
+export interface GestesRetenus {
+  gestes: number;
+  /** V4-47 — les actes notables et leurs témoins, que la loi du lieu jugera. */
+  actes: ActeVu[];
+}
+
+const RIEN: GestesRetenus = { gestes: 0, actes: [] };
+
 /**
  * V4-23 (ADR 0148, point 8) — Ce que les gestes du personnage changent chez les
  * présents, décidé par le moteur avant le récit : le souvenir (« Ce qui a
@@ -58,15 +67,15 @@ export interface ParamsDesGestes {
  * les derniers tours seulement quand plusieurs personnes sont là ; puis les
  * écritures du souvenir et du haut fait.
  */
-export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes): Promise<number> {
+export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes): Promise<GestesRetenus> {
   const soinsDAutrui = p.soins.filter((s) => s.who !== p.pcEntityId);
-  if (!unGesteALire(p.phrase, soinsDAutrui.length)) return 0;
-  if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return 0;
+  if (!unGesteALire(p.phrase, soinsDAutrui.length)) return RIEN;
+  if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
 
   const { scene } = p;
   const ids = [...new Set(presentsIci(scene).map((x) => x.entityId))].filter((id) => id !== p.pcEntityId);
   const esquisses = esquissesIci(scene);
-  if (ids.length + esquisses.length === 0 && !unGesteALire(p.phrase, 0)) return 0;
+  if (ids.length + esquisses.length === 0 && !unGesteALire(p.phrase, 0)) return RIEN;
 
   const [entites, surnoms, etats, lignes] = await Promise.all([
     ids.length > 0 ? listEntitiesByIds(supabase, ids) : [],
@@ -112,7 +121,7 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
 
   const gestes: GesteDuTour[] = [];
   for (const g of gestesDuTour(situation)) if (!(g.uneFois && (await dejaFait(supabase, p, g)))) gestes.push(g);
-  if (gestes.length === 0) return 0;
+  if (gestes.length === 0) return RIEN;
 
   const eveilles = presents.filter((x) => x.eveille);
   await appliquerRessentis(supabase, {
@@ -125,24 +134,22 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
     propositions: gestes.flatMap((g) => g.ressentis),
     presentIds: eveilles.filter((x) => x.fiche).map((x) => x.id),
   });
-  await ecrireHautsFaits(
-    supabase,
-    {
-      worldId: p.worldId,
-      campaignId: p.campaignId,
-      sessionEventId: p.sessionEventId,
-      callerId: p.callerId,
-      pcEntityId: p.pcEntityId,
-      pcName: p.pcName,
-      placeId: scene.locationId,
-      hour: scene.time.day * 24 + scene.time.hour,
-      presentIds: eveilles.filter((x) => x.fiche).map((x) => x.id),
-      anonymousWitnesses: esquisses.length,
-    },
-    gestes.flatMap((g) => (g.hautFait ? [{ ...g.hautFait, victimeTemoin: true }] : []))
-  );
+  const ou = {
+    worldId: p.worldId,
+    campaignId: p.campaignId,
+    sessionEventId: p.sessionEventId,
+    callerId: p.callerId,
+    pcEntityId: p.pcEntityId,
+    pcName: p.pcName,
+    placeId: scene.locationId,
+    hour: scene.time.day * 24 + scene.time.hour,
+    presentIds: eveilles.filter((x) => x.fiche).map((x) => x.id),
+    anonymousWitnesses: esquisses.length,
+  };
+  const faits = gestes.flatMap((g) => (g.hautFait ? [{ ...g.hautFait, victimeTemoin: true }] : []));
+  await ecrireHautsFaits(supabase, ou, faits);
   await servirUneIntrigue(supabase, p, gestes);
-  return gestes.length;
+  return { gestes: gestes.length, actes: faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f) })) };
 }
 
 /**

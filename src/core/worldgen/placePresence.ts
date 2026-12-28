@@ -156,26 +156,30 @@ const TRADE_LABELS: Record<string, string> = {
   pit_fighter: "lutteur·euse",
 };
 
+/** V4-40 — qui travaille de ses mains fait un métier du lieu : on dit « mineur·euse » plutôt que « journalier·ère » dans une ville de mines. */
+const METIER_LIBRE: ReadonlySet<string> = new Set(["artisan", "journalier"]);
+
 const AGE_LABELS: Record<Occupant["ageBand"], string> = { young: "jeune", adult: "d'âge mûr", elder: "âgé·e" };
 
 /**
  * Un libellé sans nom (« aubergiste, d'âge mûr », « habitué·e, pilier de
  * bar, jeune ») : une personne calculée n'a pas de nom tant qu'on n'a pas
- * interagi avec elle (§3). Le nom viendra du générateur, jamais de l'IA.
+ * interagi avec elle (§3). V4-41 : `espece`, dite quand la carte en donne une à son peuple.
+ * Le nom viendra du générateur, jamais de l'IA.
  */
-export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">): string {
+export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">, espece?: string): string {
   const archetype = archetypeParCle(o.archetype)?.label.toLowerCase() ?? o.archetype;
   const who =
     o.role === "head" || o.role === "staff"
       ? (TRADE_LABELS[o.trade ?? ""] ?? archetype)
       : o.role === "regular"
-        ? `habitué·e, ${archetype}`
+        ? `habitué·e, ${(METIER_LIBRE.has(o.archetype) && o.trade) || archetype}`
         : o.role === "lodger"
           ? "client·e d'une chambre"
           : o.role === "passing"
             ? `de passage, ${archetype}`
             : "client·e de passage";
-  return `${who}, ${AGE_LABELS[o.ageBand]}`;
+  return `${who}, ${AGE_LABELS[o.ageBand]}${espece ? ` (${espece.toLowerCase()})` : ""}`;
 }
 
 const SIGNES_DE_CONSOMMATION = ["le regard vitreux", "le teint brouillé", "une odeur douceâtre dans les vêtements", "les pupilles trop larges"] as const;

@@ -68,7 +68,8 @@ import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schem
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
-import { eventPhrase, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
+import { apprendreLesNouvelles } from "@/src/core/worldgen/nouvelles";
+import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
@@ -424,7 +425,7 @@ export async function faireVivreLesIntrigues(
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
     if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template, releve });
   }
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, menaces: nouvellesDesMenaces(out.menaces, toWeek), locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, cityName: city.cityName, gameSeed, toWeek, scene: sceneDuTour, menaces: nouvellesDesMenaces(out.menaces, toWeek), locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -435,7 +436,7 @@ const SOURCES_DE_RUMEURS_MAX = 40;
 /**
  * V3.2-35 — Les nouvelles qui voyagent (`specs/vie-du-monde.md` §8) : les
  * événements de la semaine des autres villes, assez portés pour venir
- * jusqu'ici, arrivent comme rumeurs après un délai selon la distance. Elles
+ * jusqu'ici, arrivent comme rumeurs après leur délai de route (V4-46). Elles
  * entrent dans les nouvelles du lieu (faits établis du tour suivant), une
  * seule fois : `scene.rumourWeek` garde la dernière semaine passée au crible.
  *
@@ -445,7 +446,7 @@ const SOURCES_DE_RUMEURS_MAX = 40;
  */
 async function faireVoyagerLesNouvelles(
   supabase: TypedClient,
-  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[]; /** V4-240 : ce qui se raconte des menaces de la ville. */ menaces: NouvelleDeLaVille[] }
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; cityName: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[]; /** V4-240 : ce qui se raconte des menaces de la ville. */ menaces: NouvelleDeLaVille[] }
 ): Promise<SceneState> {
   const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
   const suite = fromWeek < p.toWeek ? { ...p.scene, rumourWeek: p.toWeek } : p.scene;
@@ -458,11 +459,16 @@ async function faireVoyagerLesNouvelles(
     .map((e) => ({ id: e.id, name: e.phrase.slice(0, 300), change: "event" as const, told: false }));
   const rumeurs = fromWeek < p.toWeek ? await rumeursVenuesDAilleurs(supabase, { ...p, fromWeek }) : [];
   const nouvelles = [...ici, ...rumeurs.filter((r) => !deja.has(r.id)).map((r) => ({ id: r.id, name: r.phrase.slice(0, 300), change: "event" as const, told: false }))];
-  if (nouvelles.length === 0) return suite;
-  return { ...suite, life: { ...life, news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
+  // V4-46 : ce que le personnage voit ici ou y entend, il peut le porter ailleurs avant la route.
+  const heure = suite.time.day * 24 + suite.time.hour;
+  const vues = p.locales.filter((e) => eventTypeOf(e.key)?.reach).map((e) => ({ id: e.id, key: e.key, cityId: p.cityId, ville: p.cityName, phrase: eventPhrase(e), heure: e.day * 24 + e.hour, dites: [] }));
+  const entendues = rumeurs.flatMap((r) => (r.key !== undefined && r.day !== undefined ? [{ id: r.id.replace(/^(rumeur|correction)-/, ""), key: r.key, cityId: r.cityId, ville: r.ville ?? "", phrase: eventTypeOf(r.key)?.phrase ?? r.phrase, heure: r.day * 24, dites: [] }] : []));
+  const sues = apprendreLesNouvelles(suite.nouvellesSues, [...entendues, ...vues].filter((n) => n.ville), heure);
+  if (nouvelles.length === 0 && sues.length === (suite.nouvellesSues?.length ?? 0)) return suite;
+  return { ...suite, ...(sues.length > 0 || suite.nouvellesSues ? { nouvellesSues: sues } : {}), life: { ...life, news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
 }
 
-async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number }) {
+async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState }) {
   const [villes, regimes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "settlement"), listBlocksOfTypeForWorld(supabase, p.worldId, "regime")]);
   const sources = villes
     .flatMap((b) => {
@@ -474,7 +480,8 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     })
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
-  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek });
+  const annoncees = new Set((p.scene.nouvellesSues ?? []).filter((n) => n.dites.includes(p.cityId)).map((n) => n.id));
+  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
 }
 
 /**
@@ -1918,7 +1925,7 @@ async function joueurDuRattrapage(
 ): Promise<JoueurDuRattrapage> {
   const base: JoueurDuRattrapage = { perceptionPassive: p.perceptionPassive, ...(p.revient ? { absentJusqua: p.toWeek - 1 } : {}) };
   if (!p.torts || p.torts.live.length === 0) return base;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges, delais: p.scene.delaisDeNouvelles });
   if (!reserve) return base;
   const rumeurs: RumeurDuTort[] = reserve.ville.map((r) => ({ deedId: r.deedId, deedKind: r.deedKind, victimId: reserve.victimes.get(r.deedId) ?? null, isTrue: r.isTrue, portee: r.portee, kind: r.kind }));
   const pistes = new Map<string, PisteDeRecherche>();

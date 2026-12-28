@@ -1,9 +1,14 @@
-import { NB_AXES, type Mores } from "../../moeurs";
+import { CLES_D_ECARTS, ECARTS } from "../../courants";
+import { MORES_AXES, NB_AXES as NOMBRE_D_AXES, type Mores, type MoresAxis } from "../../moeurs";
 import type { AbstractWorld } from "../../world";
 import { graineDeLAnnee, tirage } from "./couches";
 import type { WorldSimState } from "./etat";
+import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
+
+/** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
+const NB_AXES = NOMBRE_D_AXES;
 
 /**
  * V4-35 (spec §14) — la couche des mœurs. Par ville, une valeur de −1 à 1 sur
@@ -58,6 +63,8 @@ const RETOUR = 0.001;
 /** L'écart type d'un pas : le courant d'une région, et l'inflexion d'une ville (sur un axe tiré au sort). */
 const COURANT = 0.028;
 const INFLEXION = 0.09;
+/** V4-40 — ce que l'isolement complet ajoute à l'inflexion d'une ville. */
+const SEUL_AU_MONDE = 0.5;
 /** Une ville se rapproche de ses voisines de 0,6 % par an au plus près ; la même foi compte pour moitié en plus. */
 const CONTACT = 0.006;
 const MEME_FOI = 1.5;
@@ -71,6 +78,9 @@ const CRAINTE = -0.25;
 const FERMETURE = 0.005;
 const ARMEMENT = 0.003;
 const RAIDISSEMENT = 0.002;
+/** V4-52 — ce que les écarts du courant d'une ville poussent par an, à écart plein. */
+const PIETE_DU_COURANT = 0.0015;
+const PRECHE = CLES_D_ECARTS.map((k) => Object.entries(ECARTS[k].moeurs).map(([axe, force]) => [MORES_AXES.indexOf(axe as MoresAxis), force] as const));
 /** Une frontière en paix fait l'inverse, plus lentement : ce que la crainte a fermé et armé se défait. */
 const PAIX_AUX_FRONTIERES = 0.4;
 const [AXE_LIBERTE, AXE_OUVERTURE, AXE_FORCE] = [1, 2, 5];
@@ -241,7 +251,8 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
       for (let a = 0; a < A; a++) d[a] += pas * (v[j * A + a] - v[i * A + a]);
     }
 
-    const c = e >= 0 ? (t.indiceDe.get(state.states[e].capitalSiteId) ?? -1) : -1;
+    const siege = e >= 0 ? state.states[e] : undefined;
+    const c = siege ? (t.indiceDe.get(siege.capitales[siege.capitales.length - 1]?.[1] ?? siege.capitalSiteId) ?? -1) : -1;
     if (c >= 0 && c !== i && state.sites[c].founded) {
       const memoire = state.politique.maitres[i];
       const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;
@@ -252,12 +263,18 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     const climat = peur > 0 ? peur : -PAIX_AUX_FRONTIERES * paix;
     d[AXE_OUVERTURE] -= FERMETURE * climat;
     d[AXE_FORCE] += ARMEMENT * climat;
+    // V4-52 : ce que son courant prêche finit par se sentir.
+    if (foi >= 0) for (const x of r!.ecarts[foi]) for (const [a, force] of PRECHE[x]) d[a] += PIETE_DU_COURANT * force;
 
     const inflexion = Math.floor(tirage(graine, i, 0) * A);
+    // V4-40 : une vallée isolée s'écarte plus vite, moitié plus au bout du monde.
+    const inflexionIci = INFLEXION * (1 + SEUL_AU_MONDE * monde.isolement[i]) * bruit(i, 1);
+    // V4-41 : un peuple qui vit longtemps change moins vite.
+    const elan = oubliDeLaVille(state, monde, i);
     for (let a = 0; a < A; a++) {
       const k = i * A + a;
-      const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? INFLEXION * bruit(i, 1) : 0);
-      m.villes[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
+      const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? inflexionIci : 0);
+      m.villes[k] = borne(v[k] + elan * (h * (d[a] - RETOUR * v[k]) + hasard));
     }
   }
 }
