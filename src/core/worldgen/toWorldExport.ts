@@ -8,7 +8,9 @@ import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
+import { especesDeLaVille, memoireDeLaVille } from "./history/temoins";
 import { presentDe, presentPourLaVille } from "./history/present";
+import { especesDuMonde } from "./longevite";
 import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";
 import type { SettlementClimate } from "../weather/climate";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
@@ -70,7 +72,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     entityRef: siteRef(s.id),
     blockType: "settlement" as const,
     display: defaultBlockDisplay("settlement", "Ville"),
-    data: villeAuPresent(s, resume),
+    data: villeAuPresent(s, resume, world.cultures),
     displayOrder: 0,
     visibilityLevel: "gm" as const,
   }));
@@ -156,9 +158,16 @@ export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>
  * Posé sur la page seulement, pas dans le monde gardé, pour ne pas alourdir
  * le bloc `generated_world` de chaque ville de la carte.
  */
-export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined) {
+export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, cultures: AbstractWorld["cultures"] = []) {
   const present = presentDe(site.id, resume, site.regionId);
-  return { ...site.settlement, siteId: site.id, ...(present ? { history_present: presentPourLaVille(present) } : {}) };
+  return { ...site.settlement, siteId: site.id, ...(present && resume ? { history_present: { ...presentPourLaVille(present), ...souvenirsDeLaVille(site.id, present.peuples, resume, cultures) } } : {}) };
+}
+
+/** V4-41 — l'espèce des peuples de la ville, et ce que ses habitants les plus âgés ont vu. */
+function souvenirsDeLaVille(siteId: string, peuples: ReadonlyArray<readonly [string, number]>, resume: HistorySummary, cultures: AbstractWorld["cultures"]) {
+  const species = especesDeLaVille(peuples.map((p) => p[0]), especesDuMonde({ cultures }));
+  const memory = memoireDeLaVille(resume, siteId, species);
+  return { ...(species.length > 0 ? { species } : {}), ...(memory.length > 0 ? { memory } : {}) };
 }
 
 /**
@@ -181,11 +190,11 @@ export function climatApres(climat: SettlementClimate | undefined, resume: Histo
  * la population du monde à jour, le présent de l'histoire et son climat. Le
  * reste de la page (ce que le MJ y a écrit) ne bouge pas.
  */
-export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWorld["sites"][number], resume: HistorySummary | undefined): SettlementBlockData {
+export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, cultures: AbstractWorld["cultures"] = []): SettlementBlockData {
   const present = presentDe(site.id, resume, site.regionId);
   const suite: SettlementBlockData = { ...ville, population: site.settlement.population };
   delete suite.history_present;
-  if (present) suite.history_present = presentPourLaVille(present);
+  if (present && resume) suite.history_present = { ...presentPourLaVille(present), ...souvenirsDeLaVille(site.id, present.peuples, resume, cultures) };
   const climat = climatApres(ville.climate, resume, site.id, site.regionId);
   delete suite.climate;
   if (climat) suite.climate = climat;

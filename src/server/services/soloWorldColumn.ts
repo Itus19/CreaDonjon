@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
+import { seCocheALaMain } from "@/src/core/rules/soloQuests";
 import type { EntityTreeNode } from "@/src/core/entity-tree/build-tree";
 import { getEntityTree } from "@/src/server/services/entities";
 import { resolveEntityRefExcerpts } from "@/src/server/services/refPreview";
@@ -92,6 +93,6 @@ export async function buildQuestColumn(supabase: TypedClient, worldId: string, v
     title: q.label,
     giverName: q.data.giver?.kind === "entity" ? (giverNames.get(q.data.giver.id) ?? null) : null,
     rewardText: q.data.rewards.length > 0 ? q.data.rewards.map((r) => r.text).join(" · ") : null,
-    objectives: q.data.objectives.map((o) => ({ id: o.id, text: o.text, done: o.done })),
+    objectives: q.data.objectives.map((o) => ({ id: o.id, text: o.text, done: o.done, aLaMain: seCocheALaMain(o) })),
   }));
 }

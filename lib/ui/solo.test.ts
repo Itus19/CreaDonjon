@@ -103,7 +103,7 @@ const quete = (id: string, faits: boolean[]): QuestColumnEntry => ({
   title: `Quete ${id}`,
   giverName: null,
   rewardText: null,
-  objectives: faits.map((done, i) => ({ id: `${id}-${i}`, text: `Etape ${i}`, done })),
+  objectives: faits.map((done, i) => ({ id: `${id}-${i}`, text: `Etape ${i}`, done, aLaMain: !done })),
 });
 
 describe("quetes", () => {

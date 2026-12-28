@@ -138,6 +138,6 @@ describe("du résumé de l'histoire à la page de la ville", () => {
     const ligne = lignes.find((l) => l.text.startsWith("Une ville"));
     expect(ligne).toEqual({ year: resume.presentYear, text: "Une ville très méfiante envers les étrangers, très autoritaire et très belliqueuse, née d'une société très accueillante, très solidaire et très éprise de liberté." });
     const royaume = histoireDe({ kind: "etat", stateId: etat.id }, { ...resume, present }, [], MONDE_ESSAI);
-    expect(royaume.at(-1)?.text).toMatch(/^Sa capitale, .+, est très /);
+    expect(royaume.some((l) => /^Sa capitale, .+, est très /.test(l.text))).toBe(true);
   });
 });

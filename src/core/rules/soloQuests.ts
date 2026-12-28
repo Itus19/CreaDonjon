@@ -1,4 +1,4 @@
-import type { QuestBlockData, QuestGrant, QuestObjective, QuestReward } from "../schemas/blocks/quest";
+import type { QuestBlockData, QuestCheck, QuestGrant, QuestObjective, QuestReward } from "../schemas/blocks/quest";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
 import type { GameTime } from "./scene";
 import type { TradeReceiveLine } from "./trade";
@@ -7,12 +7,11 @@ import { XP_LEVEL_THRESHOLDS } from "./experience";
 import { undoneEventIds, type JournalEvent } from "./turnUndo";
 
 /**
- * V3.2-94 (ADR 0128) — Les quêtes du solo : proposées par la narration,
- * acceptées ou refusées par la personne qui joue. Fonctions pures : le
- * service (`src/server/services/soloQuests.ts`) lit et écrit, ce module
- * tranche. L'IA propose (un donneur présent, un titre, des étapes, un enjeu
- * dans une liste fermée) ; le moteur valide contre la scène et le wiki, et
- * chiffre la récompense (règle 8).
+ * V3.2-94 (ADR 0128), V4-24 (ADR 0148) — Les quêtes du solo : offertes par le
+ * moteur (`quetesDuTour.ts`), acceptées ou refusées par la personne qui joue.
+ * Fonctions pures : le service (`src/server/services/soloQuests.ts`) lit et
+ * écrit, ce module tranche. Une quête se valide contre la scène et le wiki, et
+ * le moteur chiffre sa récompense (règle 8). L'IA la raconte.
  *
  * Le journal porte deux formes, dans des événements `world_update` :
  * - `quest_offer` : la carte de l'offre dans le fil ;
@@ -24,10 +23,9 @@ export const QUEST_STAKES = ["modeste", "serieux", "grand"] as const;
 export type QuestStakes = (typeof QUEST_STAKES)[number];
 
 /**
- * V3.2-112 — Décision de l'auteur (29 novembre) : une quête inventée
- * librement par l'IA reste une petite course. Un enjeu « sérieux » ou
- * « grand » naît d'une intrigue du moteur (`questFromClue`), jamais d'une
- * invention du récit : l'enjeu proposé par l'IA est remplacé par celui-ci.
+ * V3.2-112 — Décision de l'auteur (29 novembre) : une quête libre reste une
+ * petite course. Un enjeu « sérieux » ou « grand » naît d'une intrigue ou d'une
+ * menace du moteur (`questFromClue`), jamais d'un tirage libre.
  */
 export const ENJEU_DUNE_QUETE_LIBRE: QuestStakes = "modeste";
 
@@ -37,14 +35,14 @@ const MAX_ETAPES = 5;
 export interface NouvelleQueteProposee {
   giverId: string;
   title: string;
-  /** V3.2-95 : `item`, l'objet que le personnage doit avoir pour que l'étape soit faite ; le moteur le vérifie. */
   objectives: EtapeProposee[];
   stakes: QuestStakes;
 }
 
 export interface EtapeProposee {
   text: string;
-  item?: string;
+  /** Ce que le moteur constate pour la cocher ; absent, elle se coche à la main. */
+  check?: QuestCheck;
 }
 
 export type RefusDeQuete = "donneur_absent" | "sans_titre" | "sans_etape" | "deja_connue" | "deja_commencee" | "deja_proposee";
@@ -52,11 +50,9 @@ export type RefusDeQuete = "donneur_absent" | "sans_titre" | "sans_etape" | "dej
 const cle = (texte: string) => normalizeForMatching(texte.trim()).replace(/\s+/g, " ");
 
 /**
- * Le moteur valide une quête inventée par la narration : son donneur est
- * présent dans la scène (l'enum de l'outil le borne déjà ; ceci est la
- * seconde barrière, contre une scène qui a bougé entre-temps), elle a un
- * titre et au moins une étape, et le wiki n'a pas déjà une quête de ce nom
- * (un modèle qui repropose la même à chaque tour en créerait dix).
+ * Le moteur valide une quête neuve : son donneur est présent dans la scène,
+ * elle a un titre et au moins une étape, et le wiki n'a pas déjà une quête de
+ * ce nom.
  */
 export function validerNouvelleQuete(
   p: NouvelleQueteProposee,
@@ -80,25 +76,25 @@ export function validerAnnonce(
   const title = p.title.trim();
   if (title === "") return { ok: false, raison: "sans_titre" };
   const objectives = p.objectives
-    .map((o) => ({ text: o.text.trim(), item: o.item?.trim() }))
+    .map((o) => ({ ...o, text: o.text.trim() }))
     .filter((o) => o.text !== "")
-    .map((o) => (o.item ? { text: o.text, item: o.item } : { text: o.text }))
     .slice(0, MAX_ETAPES);
   if (objectives.length === 0) return { ok: false, raison: "sans_etape" };
   if (ctx.titresConnus.some((t) => cle(t) === cle(title))) return { ok: false, raison: "deja_connue" };
   return { ok: true, title, objectives };
 }
 
-/** Une quête écrite dans le wiki se propose quand son donneur la confie : elle n'a pas commencé, et il est là. */
-export function validerOffreExistante(data: QuestBlockData, presentIds: readonly string[]): { ok: true } | { ok: false; raison: RefusDeQuete } {
+/** Une quête écrite dans le wiki se propose quand son donneur la confie : elle n'a pas commencé, et il est là. Sur un panneau (`affichee`), une annonce sans donneur se relit. */
+export function validerOffreExistante(data: QuestBlockData, presentIds: readonly string[], affichee = false): { ok: true } | { ok: false; raison: RefusDeQuete } {
   if (data.state !== "not_started") return { ok: false, raison: "deja_commencee" };
+  if (affichee && data.giver === null) return { ok: true };
   if (data.giver?.kind !== "entity" || !presentIds.includes(data.giver.id)) return { ok: false, raison: "donneur_absent" };
   return { ok: true };
 }
 
 /**
- * ADR 0128 — l'XP d'une quête inventée, chiffrée par le moteur selon l'enjeu
- * que l'IA a choisi dans la liste fermée et le niveau du personnage : une
+ * ADR 0128 — l'XP d'une quête neuve, chiffrée par le moteur selon son
+ * enjeu et le niveau du personnage : une
  * part du chemin vers le niveau suivant (un dixième, un quart, la moitié).
  * Toujours un peu d'XP, même pour une petite quête (choix de l'auteur, 28
  * novembre). La récompense matérielle, elle, ne se chiffre pas ici : elle se
@@ -118,7 +114,7 @@ export function recompensesSelonEnjeu(stakes: QuestStakes, niveau: number): Ques
   return [{ id: "recompense-xp", text: `${xp} XP`, grant: { kind: "xp", amount: xp } }];
 }
 
-/** Le bloc `quest` d'une quête inventée, prêt à écrire : pas commencée, ses étapes non cochées. */
+/** Le bloc `quest` d'une quête neuve, prêt à écrire : pas commencée, ses étapes non cochées. */
 export function construireQueteProposee(
   valide: { title: string; objectives: EtapeProposee[] },
   params: { giverId: string | null; rewards: QuestReward[]; newId: () => string }
@@ -127,7 +123,7 @@ export function construireQueteProposee(
     __v: 1,
     state: "not_started",
     giver: params.giverId ? { kind: "entity", id: params.giverId } : null,
-    objectives: valide.objectives.map((o) => ({ id: params.newId(), text: o.text, done: false, ...(o.item ? { check: { kind: "have_item" as const, name: o.item } } : {}) })),
+    objectives: valide.objectives.map((o) => ({ id: params.newId(), text: o.text, done: false, ...(o.check ? { check: o.check } : {}) })),
     rewards: params.rewards,
     prerequisites: [],
   };
@@ -208,6 +204,9 @@ export function etatDesOffres(events: readonly JournalEvent[]): Map<string, Etat
   return etats;
 }
 
+/** Toutes les offres vivantes de la séance, répondues ou non. */
+export const offresDeLaSeance = (events: readonly JournalEvent[]): OffreDuJournal[] => vivants(events).flatMap((e) => lireOffre(e) ?? []);
+
 /** Les offres encore sans réponse, la plus ancienne d'abord : ce à quoi « j'accepte » répond. */
 export function offresEnAttente(events: readonly JournalEvent[]): OffreDuJournal[] {
   const etats = etatDesOffres(events);
@@ -218,38 +217,88 @@ export function offresEnAttente(events: readonly JournalEvent[]): OffreDuJournal
 
 // ——— V3.2-95 : la quête avance avec l'histoire ———
 
-export type RefusDEtape = "deja_faite" | "objet_absent" | "pnj_vivant" | "lieu_pas_atteint";
-
-/** Ce que le moteur sait au moment de vérifier : le sac du personnage, les morts, le lieu où il est et ceux qui le contiennent. */
+/** Ce que le moteur sait au moment de vérifier : le sac, les morts, le lieu de la scène, et ce que ce tour a fait. */
 export interface ContexteDEtape {
   objets: readonly string[];
   morts: ReadonlySet<string>;
   lieux: readonly string[];
+  /** Les personnes à qui ce tour a parlé. */
+  parleA: ReadonlySet<string>;
+  /** Ce que ce tour a donné, et à qui. */
+  dons: readonly { objet: string; a: string }[];
+  /** Les graines des menaces dont la source est détruite. */
+  menacesDetruites: ReadonlySet<number>;
+  /** Les graines des intrigues déjouées, ou privées de qui les menait. */
+  intriguesDejouees: ReadonlySet<number>;
+}
+
+export const RIEN_A_CONSTATER: ContexteDEtape = { objets: [], morts: new Set(), lieux: [], parleA: new Set(), dons: [], menacesDetruites: new Set(), intriguesDejouees: new Set() };
+
+const nommeDans = (objet: string, voulu: string) => cle(objet).includes(cle(voulu));
+
+/** « Le rapporter à Mira » : l'avoir ne suffit pas, il faut le lui remettre. Vaut pour les quêtes écrites avant V4-24. */
+const REMETTRE = /^(?:(?:le|la|les|l'|lui|en)\s*)*(?:rapporter|ramener|remettre|rendre|livrer|donner|restituer)\b/;
+
+function estConstate(o: QuestObjective, c: QuestCheck, giverId: string | null, ctx: ContexteDEtape): boolean {
+  switch (c.kind) {
+    case "have_item":
+      if (giverId !== null && REMETTRE.test(cle(o.text).replace(/[’`]/g, "'"))) return ctx.dons.some((d) => d.a === giverId && nommeDans(d.objet, c.name));
+      return ctx.objets.some((o) => nommeDans(o, c.name));
+    case "npc_dead":
+      return ctx.morts.has(c.entity_id);
+    case "reach_location":
+      return ctx.lieux.includes(c.entity_id);
+    case "talked_to":
+      return ctx.parleA.has(c.entity_id);
+    case "item_given":
+      return ctx.dons.some((d) => d.a === c.entity_id && nommeDans(d.objet, c.name));
+    case "threat_destroyed":
+      return ctx.menacesDetruites.has(c.seed);
+    case "intrigue_foiled":
+      return ctx.intriguesDejouees.has(c.seed);
+  }
 }
 
 /**
- * Le récit dit une étape accomplie : le moteur vérifie ce qu'il peut (un objet
- * dans le sac, un PNJ mort, un lieu atteint) et refuse ce qui est faux. Une
- * étape sans vérification (convaincre, enquêter) se coche sur la parole du
- * récit : le moteur n'a rien à y opposer.
+ * V4-24 — Les étapes que les faits de ce tour cochent, jamais la parole du
+ * récit. Dans l'ordre de la quête, avec deux règles :
+ * - « revenir en parler à Mira » attend que ce que le moteur vérifie avant soit
+ *   fait : saluer Mira en partant ne rend pas compte ;
+ * - une fin emporte le chemin : l'objet remis a forcément été trouvé, et une
+ *   affaire finie n'a plus d'étapes ouvertes avant elle.
  */
-export function verifierEtape(etape: QuestObjective, ctx: ContexteDEtape): { ok: true } | { ok: false; raison: RefusDEtape } {
-  if (etape.done) return { ok: false, raison: "deja_faite" };
-  const c = etape.check;
-  if (!c) return { ok: true };
-  if (c.kind === "have_item") {
-    const voulu = cle(c.name);
-    return ctx.objets.some((o) => cle(o).includes(voulu)) ? { ok: true } : { ok: false, raison: "objet_absent" };
-  }
-  if (c.kind === "npc_dead") return ctx.morts.has(c.entity_id) ? { ok: true } : { ok: false, raison: "pnj_vivant" };
-  return ctx.lieux.includes(c.entity_id) ? { ok: true } : { ok: false, raison: "lieu_pas_atteint" };
+export function etapesConstatees(data: QuestBlockData, ctx: ContexteDEtape): string[] {
+  if (data.state !== "in_progress") return [];
+  const faites = new Set(data.objectives.filter((o) => o.done).map((o) => o.id));
+  const neuves = new Set<string>();
+  const cocher = (o: QuestObjective) => {
+    if (faites.has(o.id)) return;
+    faites.add(o.id);
+    neuves.add(o.id);
+  };
+  data.objectives.forEach((o, i) => {
+    const c = o.check;
+    if (o.done || !c || !estConstate(o, c, data.giver?.kind === "entity" ? data.giver.id : null, ctx)) return;
+    const avant = data.objectives.slice(0, i);
+    if (c.kind === "talked_to" && avant.some((x) => x.check && !faites.has(x.id))) return;
+    if (c.kind === "threat_destroyed" || c.kind === "intrigue_foiled") avant.forEach(cocher);
+    if (c.kind === "item_given") avant.filter((x) => x.check?.kind === "have_item" && nommeDans(x.check.name, c.name)).forEach(cocher);
+    cocher(o);
+  });
+  return data.objectives.filter((o) => neuves.has(o.id)).map((o) => o.id);
 }
 
-/** Coche une étape ; la dernière fait réussir la quête (`reussie` : la récompense est due, une seule fois, puisque seule une quête en cours se coche). */
-export function cocherEtape(data: QuestBlockData, objectiveId: string): { ok: true; data: QuestBlockData; reussie: boolean } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" } {
+/**
+ * Une étape que rien ne vérifie se coche à la main. L'intrigue aussi : on la
+ * déjoue de bien des façons que le moteur ne voit pas toutes.
+ */
+export const seCocheALaMain = (o: QuestObjective): boolean => !o.done && (o.check === undefined || o.check.kind === "intrigue_foiled");
+
+/** Coche des étapes ; la dernière fait réussir la quête (`reussie` : la récompense est due, une seule fois, puisque seule une quête en cours se coche). */
+export function cocherEtapes(data: QuestBlockData, objectiveIds: readonly string[]): { ok: true; data: QuestBlockData; reussie: boolean } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" } {
   if (data.state !== "in_progress") return { ok: false, raison: "pas_en_cours" };
-  if (!data.objectives.some((o) => o.id === objectiveId)) return { ok: false, raison: "etape_inconnue" };
-  const objectives = data.objectives.map((o) => (o.id === objectiveId ? { ...o, done: true } : o));
+  if (objectiveIds.length === 0 || !objectiveIds.every((id) => data.objectives.some((o) => o.id === id))) return { ok: false, raison: "etape_inconnue" };
+  const objectives = data.objectives.map((o) => (objectiveIds.includes(o.id) ? { ...o, done: true } : o));
   const reussie = objectives.every((o) => o.done);
   return { ok: true, data: { ...data, objectives, state: reussie ? "succeeded" : "in_progress" }, reussie };
 }

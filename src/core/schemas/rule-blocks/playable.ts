@@ -69,6 +69,11 @@ export const zRuleResource = z.object({
   last_charge: zLastCharge.optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */
   regain: zResourceRegain.optional(),
+  /**
+   * V4-197 (Présage) : à chaque Repos long, le serveur lance un dé de ces faces et le note (`valeur:<clé>` dans l'état
+   * de jeu) ; les formules le lisent (`resource.<clé>.value`). L'utilisation le dépense, le repos suivant en tire un autre.
+   */
+  rest_value: z.object({ faces: z.number().int().min(2).max(100) }).strict().optional(),
   /** V3.1-132 : le passage du texte de la règle dont vient la brique (surligné à côté de l'éditeur). */
   passage: zPassage.optional(),
 });
@@ -126,6 +131,8 @@ export const zCastOption = z.object({
   replaces_slot: z.literal(true).optional(),
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (la matérielle reste si elle a un coût ou est détruite). */
   no_components: z.literal(true).optional(),
+  /** V4-197 (Créatures fantasmagoriques) : la créature que le sort convoque n'a que la moitié de ses points de vie. */
+  summon_hp: z.literal("half").optional(),
 });
 export type CastOption = z.infer<typeof zCastOption>;
 
@@ -395,6 +402,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** `advantage` (V4-145, Contre-charme) : la relance a l'Avantage — deux d20, le meilleur gardé. */
   z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional(), advantage: z.literal(true).optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
+  /** V4-197 (Présage) : le d20 remplacé par un nombre lu (un dé noté au Repos long : `resource.<clé>.value`). */
+  z.object({ op: z.literal("replace_natural"), value: zFormulaNode }),
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet — un second d20, le plus bas gardé. */
   z.object({ op: z.literal("impose_disadvantage") }),
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
@@ -441,6 +450,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
   /** V4-133 (Faveur de prouesse martiale, Visée infaillible) : l'attaque ratée touche, sans devenir un critique. */
   z.object({ op: z.literal("force_hit") }),
+  /** V4-197 (Calque illusoire) : l'attaque qui touche rate (un critique aussi). */
+  z.object({ op: z.literal("force_miss") }),
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
   /**
@@ -467,6 +478,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   add_die: REACTION_ROLLS,
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
+  replace_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
   straight: ["attack", "save", "check", "d20"],
   grant_advantage: ["attack", "save", "check", "d20"],
@@ -480,6 +492,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   reroll_weapon_dice: ["damage"],
   replace_mastery: ["attack"],
   force_hit: ["attack"],
+  force_miss: ["attack"],
   reduce_damage: ["damage"],
   reservoir_takes: ["damage"],
   weapon_attack: ["attack"],
@@ -567,6 +580,11 @@ export const zActivation = z.object({
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
    */
   token_only: z.literal(true).optional(),
+  /**
+   * V4-247 (Chaudron bouillonnant de Tasha : « les potions non bues disparaissent si vous relancez le sort ») : jouée,
+   * l'activation reprend des sacs des personnages de la partie les objets que sa règle avait fait apparaître (`give_item`).
+   */
+  clears_conjured: z.literal(true).optional(),
   /**
    * V4-197 (Bastion de loi : « dépenser un ou plusieurs de ces dés ») : jouée par un jeton, elle en dépense tant d'usages
    * d'un coup, et n'est offerte que s'il en reste assez ; absent : un usage.

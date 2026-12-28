@@ -100,7 +100,9 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   if (debut < 0) return null;
   const tour = vivants.slice(debut);
   const premier = tour[0]!;
-  const autres = autresSacsAvant(tour);
+  const before = avantDe(premier);
+  // V4-24 : la récompense d'une quête relève le sac du personnage ; un échange du même tour l'a relevé avant, et c'est celui-là qui compte.
+  const autres = autresSacsAvant(tour).filter((a) => !(before && "inventory" in before && a.entity_id === before.entity_id));
   const quetes = relevesAvant(tour, "quest_before");
   const intrigues = relevesAvant(tour, "intrigue_before");
   const effets = effetsDIntrigue(tour);
@@ -109,7 +111,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
     startId: premier.id,
     startSeq: premier.seq,
     eventIds: tour.map((e) => e.id),
-    before: avantDe(premier),
+    before,
     ...(autres.length > 0 ? { othersInventoryBefore: autres } : {}),
     ...(quetes.length > 0 ? { questsBefore: quetes } : {}),
     ...(intrigues.length > 0 ? { intriguesBefore: intrigues } : {}),

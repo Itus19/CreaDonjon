@@ -63,6 +63,8 @@ export interface ParamsPresentsDuTour {
   sansRecit: boolean;
   /** V4-228 : ce tour parle à un présent d'un sujet reconnu ; la réponse remplace la parole tirée au sort. */
   echange?: EchangeDuTour;
+  /** V4-24 — quelqu'un vient de confier une tâche : c'est la parole de ce tour. */
+  seTaisent?: boolean;
 }
 
 /**
@@ -153,7 +155,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   // V4-22 : une parole au plus, choisie par le moteur ; ce qu'elle change est déjà écrit quand le récit la dit.
   const echange = p.echange ? await repondre(supabase, p, p.echange, apres, presents) : null;
   if (echange?.sceneARelire) sceneARelire = true;
-  const parole = p.echange ? echange : await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
+  const parole = p.echange ? echange : p.seTaisent ? null : await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
   if (parole) phrases.push(parole.texte);
   faits.push(...phrases);
 
@@ -304,6 +306,7 @@ async function jouerLaTentative(supabase: TypedClient, p: ParamsPresentsDuTour, 
       ...(tentative.tente ? { tente: tentative.tente } : {}),
       callerId: p.callerId,
       campaignId: p.campaignId,
+      pcEntityId: p.playerEntityId,
       ...(tentative.surLePersonnage ? { onPc: { campaignId: p.campaignId, pcEntityId: p.playerEntityId, pcName: "le personnage" } } : {}),
     });
   } catch (erreur) {

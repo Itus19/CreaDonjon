@@ -56,6 +56,7 @@ import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, modsDeLaFiche, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { armeDeLIncantation, choisitLeRadiant, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
+import { choisitLaForce, frappeSousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
@@ -89,7 +90,7 @@ import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
-import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
+import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
@@ -199,6 +200,14 @@ export interface ResolvedTurnRecord extends TurnRecord {
 function plancherDuTest(sheet: { planchersDuD20?: Readonly<Record<string, number>> }, ability: string): { d20_floor?: { value: number; label: string } } {
   const v = sheet.planchersDuD20?.[`check.${ability}`];
   return v ? { d20_floor: { value: v, label: "Plancher du d20" } } : {};
+}
+
+/** V4-195 (Crosse des druides) : un gourdin ou un bâton sous le sort, et la phrase demande la force (à chaque coup). */
+function frappeEnForce(ctx: CharacterActionContext, itemId: string, phrase: string): boolean {
+  if (!choisitLaForce(phrase)) return false;
+  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
+  const ref = item ? itemRef(item) : null;
+  return ref?.kind === "rule" && frappeSousLaCrosse(ref.key, ctx.sheet.armeDeSort);
 }
 
 function itemRef(item: InventoryItem): BlockReference | null {
@@ -1395,7 +1404,7 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : {}) } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : frappeEnForce(ctx, choice.actionId, params.text) ? { damage_type: "force" } : {}) } : null,
       weapon: attackRoll.weaponLabel,
       // V4-195 (Coup au but) : le sort lancé, pour le journal (le coût se lit au tour, comme un sort : l'action Magie).
       ...(sortDArme ? { spell: { key: sortDArme.key, label: sortDArme.label, cost: sortDArme.cost } } : {}),
@@ -1774,6 +1783,11 @@ export async function proposeIntentRequest(
   if (influence?.kind === "test") {
     basis.what = `${basis.what}, ${influence.note}`;
     if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
+  }
+  // V4-195 (Charmé) : la créature que le personnage a charmée lui accorde l'Avantage aux tests sociaux contre elle.
+  if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId) && target && (await charmeeParLePj(supabase, { campaignId: params.campaignId, pjEntityId: params.entityId, targetId: target.id }))) {
+    basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "advantage");
+    basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
   }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
   const ddInfluence = influence?.kind === "test" && (params.sujet || !(choice.kind === "skill_check" && choice.actionId === "deception")) ? influence.dd : null;
@@ -2763,4 +2777,17 @@ async function resoudreInitiative(
     actor: "system",
   });
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
+}
+
+/**
+ * V4-195 (Charmé) — la cible (présent `entity:` ou ligne `participant:`) porte-t-elle un charme du personnage ?
+ * Coût (QUOTAS) : une lecture des effets de la cible, seulement pour un test social qui la vise.
+ */
+async function charmeeParLePj(supabase: TypedClient, p: { campaignId: string; pjEntityId: string; targetId: string }): Promise<boolean> {
+  const entite = p.targetId.startsWith("entity:") ? p.targetId.slice("entity:".length) : null;
+  const ligne = p.targetId.startsWith("participant:") ? p.targetId.slice("participant:".length) : null;
+  if (!entite && !ligne) return false;
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: entite ? [entite] : [], participantIds: ligne ? [ligne] : [] });
+  const effets = rows.flatMap((r) => effectFromRow(r, entite ?? `participant:${ligne}`) ?? []);
+  return charmeeParLaSource(effets, p.pjEntityId);
 }

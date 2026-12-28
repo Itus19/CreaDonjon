@@ -50,3 +50,11 @@ Thumbs.db
 # meme prive — l'historique reste permanent. Fichiers d'import pour un ruleset
 # personal_reference, jamais commites.
 data/personnel/
+
+# l'app installee (V4-5) : tout se reconstruit par `npm run construire` dans poste/
+/poste/node_modules
+/poste/dist
+/poste/app-construite
+/poste/sortie
+/poste/sortie-suivante
+/poste/reglages-du-paquet.json

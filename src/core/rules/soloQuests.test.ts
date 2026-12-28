@@ -6,14 +6,16 @@ import {
   ENJEU_DUNE_QUETE_LIBRE,
   abandonnerQuete,
   bilanDesQuetes,
-  cocherEtape,
+  cocherEtapes,
   construireQueteProposee,
   echecDeLaQuete,
   objetsPresentsDansLeSac,
   queteVisee,
   remiseDesRecompenses,
   recompensesARemettre,
-  verifierEtape,
+  etapesConstatees,
+  RIEN_A_CONSTATER,
+  seCocheALaMain,
   etatDesOffres,
   offresEnAttente,
   recompensesSelonEnjeu,
@@ -35,11 +37,11 @@ const quete = (patch: Partial<QuestBlockData> = {}): QuestBlockData => ({
 });
 
 describe("validerNouvelleQuete", () => {
-  const proposition = { giverId: "mira", title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", item: " anneau " }], stakes: "modeste" as const };
+  const proposition = { giverId: "mira", title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: " Le rapporter à Mira ", check: { kind: "item_given" as const, name: "anneau", entity_id: "mira" } }], stakes: "modeste" as const };
 
   it("accepte une quête dont le donneur est présent", () => {
     const v = validerNouvelleQuete(proposition, { presentIds: ["mira", "grelin"], titresConnus: [] });
-    expect(v).toEqual({ ok: true, title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", item: "anneau" }] });
+    expect(v).toEqual({ ok: true, title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", check: { kind: "item_given", name: "anneau", entity_id: "mira" } }] });
   });
 
   it("refuse une quête dont le donneur n'est pas présent", () => {
@@ -97,7 +99,7 @@ describe("recompensesSelonEnjeu", () => {
 describe("construireQueteProposee", () => {
   it("pose une quête pas commencée, son donneur et ses étapes non cochées", () => {
     let n = 0;
-    const data = construireQueteProposee({ title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter", item: "anneau" }] }, { giverId: "mira", rewards: [], newId: () => `id-${++n}` });
+    const data = construireQueteProposee({ title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter", check: { kind: "have_item", name: "anneau" } }] }, { giverId: "mira", rewards: [], newId: () => `id-${++n}` });
     expect(data).toEqual({
       __v: 1,
       state: "not_started",
@@ -187,35 +189,65 @@ const enCours = (patch: Partial<QuestBlockData> = {}): QuestBlockData =>
     ...patch,
   });
 
-describe("verifierEtape", () => {
-  const ctx = { objets: ["Corde de chanvre"], morts: new Set<string>(), lieux: ["auberge", "village"] };
-  it("une étape « rapporter l'anneau » ne se coche pas sans l'anneau dans le sac", () => {
-    expect(verifierEtape(enCours().objectives[1]!, ctx)).toEqual({ ok: false, raison: "objet_absent" });
-    expect(verifierEtape(enCours().objectives[1]!, { ...ctx, objets: ["Anneau d'argent de Mira"] })).toEqual({ ok: true });
+describe("V4-24 — etapesConstatees : un fait du moteur coche, jamais la parole du récit", () => {
+  const etapes = (...objectives: QuestBlockData["objectives"]) => enCours({ objectives });
+  const etape = (id: string, check?: QuestBlockData["objectives"][number]["check"], text = id) => ({ id, text, done: false, ...(check ? { check } : {}) });
+  const donner = { ...RIEN_A_CONSTATER, dons: [{ objet: "« Anneau de Mira »", a: "mira" }] };
+
+  it("« rapporter l'objet » se coche quand l'objet est remis à la bonne personne, pas quand il est dans le sac", () => {
+    const q = etapes(etape("o1", { kind: "have_item", name: "anneau" }, "Retrouver l'anneau"), etape("o2", { kind: "item_given", name: "anneau", entity_id: "mira" }, "Rapporter l'anneau à Mira"));
+    expect(etapesConstatees(q, { ...RIEN_A_CONSTATER, objets: ["Anneau de Mira"] })).toEqual(["o1"]);
+    expect(etapesConstatees(q, { ...RIEN_A_CONSTATER, dons: [{ objet: "Anneau de Mira", a: "odon" }] })).toEqual([]);
+    // Trouvé et remis dans le même tour : l'étape d'avant suit.
+    expect(etapesConstatees(q, donner)).toEqual(["o1", "o2"]);
   });
-  it("un PNJ à abattre doit être mort ; un lieu doit être atteint (le lieu ou ce qui le contient)", () => {
-    expect(verifierEtape({ id: "x", text: "Tuer le loup", done: false, check: { kind: "npc_dead", entity_id: "loup" } }, ctx)).toEqual({ ok: false, raison: "pnj_vivant" });
-    expect(verifierEtape({ id: "x", text: "Tuer le loup", done: false, check: { kind: "npc_dead", entity_id: "loup" } }, { ...ctx, morts: new Set(["loup"]) })).toEqual({ ok: true });
-    expect(verifierEtape({ id: "x", text: "Aller au village", done: false, check: { kind: "reach_location", entity_id: "village" } }, ctx)).toEqual({ ok: true });
-    expect(verifierEtape({ id: "x", text: "Aller à la tour", done: false, check: { kind: "reach_location", entity_id: "tour" } }, ctx)).toEqual({ ok: false, raison: "lieu_pas_atteint" });
+  it("une quête d'avant V4-24 dit « le rapporter » avec un simple objet à avoir : il faut quand même le remettre", () => {
+    const q = etapes(etape("o1", { kind: "have_item", name: "anneau" }, "Le rapporter à Mira"));
+    expect(etapesConstatees(q, { ...RIEN_A_CONSTATER, objets: ["Anneau de Mira"] })).toEqual([]);
+    expect(etapesConstatees(q, donner)).toEqual(["o1"]);
   });
-  it("une étape sans vérification se coche sur la parole du récit ; une étape déjà faite, non", () => {
-    expect(verifierEtape(enCours().objectives[0]!, ctx)).toEqual({ ok: true });
-    expect(verifierEtape({ ...enCours().objectives[0]!, done: true }, ctx)).toEqual({ ok: false, raison: "deja_faite" });
+  it("un mort, un lieu atteint, une menace détruite, une intrigue déjouée", () => {
+    const q = etapes(etape("mort", { kind: "npc_dead", entity_id: "loup" }), etape("lieu", { kind: "reach_location", entity_id: "tour" }));
+    expect(etapesConstatees(q, { ...RIEN_A_CONSTATER, morts: new Set(["loup"]), lieux: ["auberge"] })).toEqual(["mort"]);
+    expect(etapesConstatees(q, { ...RIEN_A_CONSTATER, lieux: ["tour"] })).toEqual(["lieu"]);
+    // La fin emporte le chemin, même ce que rien ne vérifiait.
+    const menace = etapes(etape("trouver"), etape("detruire", { kind: "threat_destroyed", seed: 7 }), etape("raconter"));
+    expect(etapesConstatees(menace, { ...RIEN_A_CONSTATER, menacesDetruites: new Set([8]) })).toEqual([]);
+    expect(etapesConstatees(menace, { ...RIEN_A_CONSTATER, menacesDetruites: new Set([7]) })).toEqual(["trouver", "detruire"]);
+    expect(etapesConstatees(etapes(etape("a"), etape("b", { kind: "intrigue_foiled", seed: 7 })), { ...RIEN_A_CONSTATER, intriguesDejouees: new Set([7]) })).toEqual(["a", "b"]);
+  });
+  it("« revenir en parler » attend que le reste soit fait", () => {
+    const q = etapes(etape("aller", { kind: "reach_location", entity_id: "tour" }), etape("revenir", { kind: "talked_to", entity_id: "mira" }));
+    const parler = { ...RIEN_A_CONSTATER, parleA: new Set(["mira"]) };
+    expect(etapesConstatees(q, parler)).toEqual([]);
+    expect(etapesConstatees({ ...q, objectives: [{ ...q.objectives[0]!, done: true }, q.objectives[1]!] }, parler)).toEqual(["revenir"]);
+  });
+  it("rien pour une étape sans vérification, déjà faite, ou une quête pas en cours", () => {
+    expect(etapesConstatees(etapes(etape("convaincre")), donner)).toEqual([]);
+    const q = etapes(etape("o1", { kind: "item_given", name: "anneau", entity_id: "mira" }));
+    expect(etapesConstatees({ ...q, state: "not_started" }, donner)).toEqual([]);
+    expect(etapesConstatees({ ...q, objectives: [{ ...q.objectives[0]!, done: true }] }, donner)).toEqual([]);
+  });
+  it("se coche à la main ce que le moteur ne vérifie pas, ou pas entièrement", () => {
+    expect(seCocheALaMain(etape("convaincre"))).toBe(true);
+    expect(seCocheALaMain(etape("dejouer", { kind: "intrigue_foiled", seed: 1 }))).toBe(true);
+    expect(seCocheALaMain(etape("rapporter", { kind: "have_item", name: "anneau" }))).toBe(false);
+    expect(seCocheALaMain({ ...etape("convaincre"), done: true })).toBe(false);
   });
 });
 
-describe("cocherEtape", () => {
+describe("cocherEtapes", () => {
   it("coche l'étape ; la dernière fait réussir la quête", () => {
-    const une = cocherEtape(enCours(), "o1");
+    const une = cocherEtapes(enCours(), ["o1"]);
     expect(une).toEqual({ ok: true, data: { ...enCours(), objectives: [{ ...enCours().objectives[0]!, done: true }, enCours().objectives[1]!] }, reussie: false });
-    const deux = cocherEtape(une.ok ? une.data : enCours(), "o2");
+    const deux = cocherEtapes(une.ok ? une.data : enCours(), ["o2"]);
     expect(deux.ok && deux.data.state).toBe("succeeded");
-    expect(deux.ok && deux.reussie).toBe(true);
+    expect(cocherEtapes(enCours(), ["o1", "o2"])).toMatchObject({ ok: true, reussie: true });
   });
   it("rien sur une quête qui n'est pas en cours, ou une étape inconnue", () => {
-    expect(cocherEtape(enCours({ state: "succeeded" }), "o1")).toEqual({ ok: false, raison: "pas_en_cours" });
-    expect(cocherEtape(enCours(), "zz")).toEqual({ ok: false, raison: "etape_inconnue" });
+    expect(cocherEtapes(enCours({ state: "succeeded" }), ["o1"])).toEqual({ ok: false, raison: "pas_en_cours" });
+    expect(cocherEtapes(enCours(), ["zz"])).toEqual({ ok: false, raison: "etape_inconnue" });
+    expect(cocherEtapes(enCours(), [])).toEqual({ ok: false, raison: "etape_inconnue" });
   });
 });
 

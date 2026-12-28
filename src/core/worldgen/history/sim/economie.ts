@@ -4,6 +4,8 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
+import { commerceTenu } from "./puissances";
 
 /**
  * V3.2-190 (specs/histoire-du-monde.md §5.5, lignes directrices du ticket) —
@@ -206,7 +208,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
       // L'embargo (relation sous −0,5) attend les relations de V3.2-191.
-      const o = ouvertureDuLien(entre, ailleurs, abime, false);
+      // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
+      const o = ouvertureDuLien(entre, ailleurs, abime, false) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o);
     }
@@ -242,7 +245,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
       ouvert += t.ouvertureLien[d + v];
       possible += 1;
     }
-    t.revenus[i] = monde.productivite[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-40 : une terre usée rapporte moins.
+    t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }
@@ -264,7 +268,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * facteurDuVice(state, i);
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {

@@ -8,9 +8,7 @@ import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
-import CarteOpportunite from "@/components/solo/CarteOpportunite";
-import CarteReaction from "@/components/solo/CarteReaction";
-import CartePret from "@/components/solo/CartePret";
+import OffreDuFil from "@/components/solo/OffreDuFil";
 import { lierRecit, type FicheConnue } from "@/src/core/linker/recit";
 
 /**
@@ -515,11 +513,9 @@ export default function Fil({
             case "initiative_order":
               return <OrdreInitiativeRow key={filRowKey(item)} item={item} />;
             case "opportunity_offer":
-              return <CarteOpportunite key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "event_reaction_offer":
-              return <CarteReaction key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "ready_offer":
-              return <CartePret key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
+              return <OffreDuFil key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             // V4-166 : la note d'un combat ne vit que dans le journal de l'écran de bataille.
             case "combat_note":
             case "other":
