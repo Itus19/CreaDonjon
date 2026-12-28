@@ -5,17 +5,19 @@ import type { CalendarConfig } from "@/src/core/calendar/types";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/schemas/blocks/settlement";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
-import { entreesDesEvenements, fusionnerEntrees } from "@/src/core/worldgen/history/absence";
-import { avecLaNatureDe } from "@/src/core/worldgen/history/present";
+import { entreesDesEvenements, fusionnerEntrees, presentApres } from "@/src/core/worldgen/history/absence";
+import { avecLaNatureDe, presentDe, presentPourLaVille, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
 import { rattraper } from "@/src/core/worldgen/history/rattrapage";
 import { laVisite, phraseDuChangement, type VisiteDeVille } from "@/src/core/worldgen/history/visite";
 import { VISITES_GARDEES } from "@/src/core/worldgen/history/visiteDeVille";
-import { compresserInstantane, decompresserInstantane } from "@/src/core/worldgen/history/sim/instantane";
+import { compresserInstantane, decompresserInstantane, depuisInstantane } from "@/src/core/worldgen/history/sim/instantane";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { updateBlockContent } from "@/src/server/services/blocks";
+import { accorderLeRegime } from "@/src/server/services/mondeApresLePresent";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
 
@@ -40,6 +42,8 @@ type TypedClient = SupabaseClient<Database>;
  * depuis la dernière visite (une lecture du calendrier quand il n'est pas
  * fourni) ; sinon deux lectures (la fiche de la frise, ses blocs) et au plus
  * deux écritures (le monde généré, la frise), une fois par ville et par saison.
+ * V4-220 : une lecture et deux écritures de plus (la page de la ville, son
+ * régime) la saison où une famine ou une épidémie y commence ou y finit.
  */
 export async function rattraperLaVilleDeLaScene(
   supabase: TypedClient,
@@ -77,14 +81,19 @@ export async function rattraperLaVilleDeLaScene(
     return scene;
   }
   const graine = await readGameSeed(supabase, p.campaignId);
-  const r = rattraper({ instantane, world: g.world, siteId, jusqua: date, graineDePartie: graine });
+  const r = rattraper({ instantane, world: g.world, siteId, jusqua: date, graineDePartie: graine, faits: scene.faitsQuiPesent ?? [] });
 
   if (r.changements.saisons > 0) {
+    // V4-220 : une famine ou une épidémie qui commence ou finit pendant ces saisons change le présent de la ville, et de elle seule.
+    const etat = depuisInstantane(r.instantane);
+    const resume = g.history ? resumeApresLeRattrapage(g.history, siteId, presentApres(g.world, etat, r.events), etat.year) : null;
+    const base = resume ?? g.history;
+    const histoire = base ? avecLaNatureDe(base, siteId, r.changements.nature) : null;
     const ecrit = await updateBlockContent(supabase, {
       id: blocGenere.id,
       expectedVersion: blocGenere.version,
       display: blocGenere.display,
-      data: { ...g, ...(g.history ? { history: avecLaNatureDe(g.history, siteId, r.changements.nature) } : {}), simulation: await compresserInstantane(r.instantane) },
+      data: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) },
       visibilityLevel: blocGenere.visibility_level,
       visibilityScopeId: blocGenere.visibility_scope_id,
       changedBy: p.userId,
@@ -96,6 +105,8 @@ export async function rattraperLaVilleDeLaScene(
     }
     instantane = r.instantane;
     await ecrireLaFrise(supabase, { userId: p.userId, blocs, r, world: g.world, siteId, annee: instantane.etat.year });
+    const present = resume && histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
+    if (present) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: presentPourLaVille(present) });
   }
 
   const v = laVisite({ instantane, world: g.world, siteId, quand, avant, rattrapage: r.changements.saisons > 0 ? r.changements : null });
@@ -109,6 +120,20 @@ export async function rattraperLaVilleDeLaScene(
     .map((c, k) => ({ id: `histoire-${siteId}-${quand}-${k}`, name: phraseDuChangement(c, nom).slice(0, 300), change: "event" as const, told: false }))
     .filter((n) => !deja.has(n.id));
   return { ...scene, life: { ...scene.life, news: [...scene.life.news, ...nouvelles].slice(-NEWS_KEPT) } };
+}
+
+/** V4-220 — la page de la ville et son régime prennent son présent nouveau (une lecture, deux écritures au plus) ; la scène aussi, qui les a en mémoire. */
+async function accorderLaVille(supabase: TypedClient, p: { userId: string; cityId: string; scene: SceneState; present: SettlementHistoryPresent }): Promise<SceneState> {
+  const blocs = await listBlocksByTypesForEntities(supabase, [p.cityId], ["settlement", "regime"]);
+  const bloc = blocs.find((b) => b.block_type === "settlement");
+  const lu = zSettlementBlockData.safeParse(bloc?.data);
+  if (bloc && lu.success) {
+    const data = { ...lu.data, history_present: p.present };
+    const ecrit = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: p.userId });
+    if (ecrit.ok) await accorderLeRegime(supabase, { userId: p.userId, bloc: blocs.find((b) => b.block_type === "regime"), avant: lu.data, apres: data });
+    else console.error("Rattrapage de la ville : bloc Ville non écrit", p.cityId, ecrit.reason);
+  }
+  return p.scene.life ? { ...p.scene, life: { ...p.scene.life, settlement: { ...p.scene.life.settlement, history_present: p.present } } } : p.scene;
 }
 
 function sansRetour(scene: SceneState): SceneState {

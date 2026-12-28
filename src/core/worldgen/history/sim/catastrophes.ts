@@ -223,6 +223,15 @@ export function catastrophesDeLaSaison(
   return { morts: 1 - survivants, fleaux };
 }
 
+/** V4-220 — un fléau porté dans la ville que le rattrapage fait vivre : il naît là. Rend la part de la population qui meurt. */
+export function porterUnFleau(state: WorldSimState, year: number, graine: number, i: number, f: { virulence: number; fait: string }): number {
+  const k = state.catastrophes;
+  k.epidemies.push({ origine: i, debut: year, virulence: f.virulence, villes: [], malades: 0, morts: 0, cause: "personnage", fait: f.fait });
+  const morts = attraper(state, year, graine, i, k.epidemies.length - 1);
+  retenirFleau(state.fleaux[i], [year, "epidemic", morts]);
+  return morts;
+}
+
 /** Comme `infecter`, pour le rattrapage : rend la part qui meurt au lieu de l'ajouter aux morts de l'année. */
 function attraper(state: WorldSimState, year: number, graine: number, i: number, e: number): number {
   const k = state.catastrophes;
@@ -265,6 +274,8 @@ export interface TravailCatastrophes {
   parRegionMorts: Float64Array;
   /** Les États en guerre cette année. */
   enGuerre: Set<string>;
+  /** V4-220 — les fléaux que la partie a portés dans une ville (indice), pour l'année en cours. */
+  portes?: ReadonlyMap<number, { virulence: number; fait: string }>;
 }
 
 export function travailCatastrophes(monde: MondeSim): TravailCatastrophes {
@@ -318,7 +329,7 @@ function ecrireEpidemie(state: WorldSimState, monde: MondeSim, e: EpidemieSim, f
       siteCount: e.villes.length,
       deaths: Math.round(e.morts),
     },
-    { kind: e.cause, because: [] },
+    { kind: e.cause, because: e.fait === undefined ? [] : [e.fait] },
   );
 }
 
@@ -484,6 +495,13 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
     if (tirage(graine, i, RANG.naissance) >= EPIDEMIE_NAISSANCE * densite * (1 + famine) * (1 + guerre)) continue;
     const cause = famine > 0 ? "famine" : guerre > 0 ? "guerre" : "densite";
     k.epidemies.push({ origine: i, debut: year, virulence: VIRULENCE_MIN + VIRULENCE_ECART * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
+    infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
+  }
+
+  // V4-220 — les fléaux portés par le personnage : hors des tirages, dans une ville encore saine.
+  for (const [i, f] of travail.portes ?? []) {
+    if (!fondee[i] || k.maladeJusqua[i] !== null || (k.immuniseJusqua[i] ?? -Infinity) >= year) continue;
+    k.epidemies.push({ origine: i, debut: year, virulence: f.virulence, villes: [], malades: 0, morts: 0, cause: "personnage", fait: f.fait });
     infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
   }
 
