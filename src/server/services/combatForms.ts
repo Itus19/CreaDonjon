@@ -117,10 +117,13 @@ export async function playFormsAndSummons(
       if (params.callerIsGm) {
         await insertSummonedParticipant(supabase, { id, summoner: ligne, ruleKey: cle, label: nom, ac: ca, hpMax: pv, controlledBy: pilote, sourceRuleKey: params.ruleKey });
         if (pvGardes !== pv) await updateCombatParticipant(supabase, id, { hpCurrent: pvGardes });
+        // V4-197 (Asservissement) : les PV temporaires que la forme choisie donne à la convocation.
+        if (profil?.temp_hp) await updateCombatParticipant(supabase, id, { tempHp: profil.temp_hp });
         if (pose) await updateCombatParticipant(supabase, id, { turnUsage: pose as unknown as Json });
       } else {
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
         if (pvGardes !== pv && pvGardes !== null) signes.push({ kind: "participant", id, hp: pvGardes });
+        if (profil?.temp_hp) signes.push({ kind: "participant", id, temp_hp: profil.temp_hp });
         if (pose) signes.push({ kind: "turn_usage", id, turn_usage: pose });
       }
     }

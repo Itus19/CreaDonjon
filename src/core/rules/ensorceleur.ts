@@ -400,9 +400,13 @@ export const SUMMON_DRAGON = "summon-dragon";
 /** Sans Concentration, le sort dure 1 minute (10 rounds). */
 export const DUREE_SANS_CONCENTRATION = 10;
 
-/** Le Compagnon draconique permet-il ce lancer sans Concentration ? */
-export function sansConcentrationPermise(p: { spellKey: string; aptitudes: readonly string[] }): boolean {
-  return p.spellKey === SUMMON_DRAGON && p.aptitudes.includes(DRAGON_COMPANION);
+/**
+ * Le Compagnon draconique permet-il ce lancer sans Concentration ? V4-197 (Asservissement) : ou une aptitude de la fiche
+ * qui porte le modificateur `spell_no_concentration.<clé du sort>` (`modifiers` : ceux des aptitudes, s'ils sont lus).
+ */
+export function sansConcentrationPermise(p: { spellKey: string; aptitudes: readonly string[]; modifiers?: readonly { target: string; value?: unknown }[] }): boolean {
+  if (p.spellKey === SUMMON_DRAGON && p.aptitudes.includes(DRAGON_COMPANION)) return true;
+  return (p.modifiers ?? []).some((m) => m.target === `spell_no_concentration.${p.spellKey}` && m.value !== 0 && m.value !== false);
 }
 
 /** « sans concentration », « sans me concentrer » dans la phrase. */

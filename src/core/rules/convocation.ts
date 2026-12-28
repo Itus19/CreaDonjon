@@ -4,6 +4,7 @@ import type { Rng } from "@/src/core/dice/rng";
 import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
 import { zCreatureChoices, type CreatureChoices, type EffectNode } from "./triggers";
+import { varianteDansLaPhrase } from "./varianteDansLaPhrase";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -23,6 +24,10 @@ export interface CreatureProfile {
   save_dc: number | null;
   /** Le nombre d'attaques de la multiattaque, quand la fiche le fait suivre le niveau. */
   multiattack_count: number | null;
+  /** V4-197 (Asservissement) : les PV temporaires que la variante donne à la convocation. */
+  temp_hp?: number;
+  /** V4-197 (Asservissement) : les dégâts de plus, une fois par tour, contre une créature marquée par le maître. */
+  bonus_vs_marked?: { effectPrefix: string; count: number; faces: number; damageType: string };
 }
 
 /**
@@ -77,6 +82,14 @@ export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<
     attack_bonus: valeur(pf?.attack_bonus, refs) ?? null,
     save_dc: valeur(pf?.save_dc, refs) ?? null,
     multiattack_count: valeur(pf?.multiattack_count, refs) ?? null,
+    ...(() => {
+      const pvt = valeur(variante?.temp_hp, refs);
+      return pvt !== undefined && pvt !== null && pvt > 0 ? { temp_hp: pvt } : {};
+    })(),
+    ...(() => {
+      const b = variante?.bonus_vs_marked;
+      return b ? { bonus_vs_marked: { effectPrefix: b.effect_prefix, count: b.dice.count, faces: b.dice.faces, damageType: b.damage_type } } : {};
+    })(),
   };
 }
 
@@ -274,6 +287,7 @@ export function convocationsDeLActivation(
   activations: readonly { effects: readonly EffetLu[]; variants?: readonly { id: string; label: Readonly<Record<string, string>>; effects: readonly EffetLu[] }[] | null }[],
   refs: Readonly<Record<string, number>>,
   texte = "",
+  durables: readonly { id: string; label: { fr?: string; en?: string } }[] = [],
 ): { creature: string; count: number; variant?: string; varianteParDefaut?: boolean }[] {
   const premiere = activations[0];
   if (!premiere) return [];
@@ -287,7 +301,10 @@ export function convocationsDeLActivation(
   const variantes = premiere.variants ?? [];
   if (variantes.length === 0) return communes;
   const phrase = plat(texte);
-  const nommee = variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
+  // V4-197 (Asservissement) : la variante qui a le plus de mots dans la phrase (« slaad sans concentration » : la
+  // jumelle sans concentration, pas le slaad) ; sinon la première nommée en entier.
+  const parSesMots = varianteDansLaPhrase({ variants: variantes, durable_effects: durables }, texte);
+  const nommee = variantes.find((v) => v.id === parSesMots) ?? variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
   const choisie = nommee ?? variantes[0]!;
   return [...communes, ...lire(choisie.effects).map((c) => ({ ...c, varianteParDefaut: nommee === undefined }))];
 }
@@ -498,4 +515,42 @@ export function actionsChiffrees<T extends { name: string; description?: string;
 export function varianteDeLEtiquette(stat: StatBlockBlockData | null, label: string): string | null {
   const dans = plat(label);
   return stat?.profile_formulas?.variants?.find((v) => dans.includes(`(${plat(v.label)})`))?.id ?? null;
+}
+
+/**
+ * V4-197 (Asservissement, à la table) — les dés de plus de la variante d'une créature convoquée contre une créature
+ * marquée par son maître, lus de son étiquette (« Esprit (Slaad, asservi) ») ; `null` si sa variante n'en donne pas.
+ */
+export function contreMarqueDeLEtiquette(stat: StatBlockBlockData | null, label: string): { effectPrefix: string; count: number; faces: number; damageType: string } | null {
+  const id = varianteDeLEtiquette(stat, label);
+  const b = id ? stat?.profile_formulas?.variants?.find((v) => v.id === id)?.bonus_vs_marked : undefined;
+  return b ? { effectPrefix: b.effect_prefix, count: b.dice.count, faces: b.dice.faces, damageType: b.damage_type } : null;
+}
+
+/** V4-197 (Convocation d'aberration) — une aura qui frappe au début du tour de la créature convoquée. */
+export interface AuraDeDebutDeTour {
+  nom: string;
+  metres: number;
+  ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
+  count: number;
+  faces: number;
+  type: string;
+}
+
+const CARAC_FR: Readonly<Record<string, AuraDeDebutDeTour["ability"]>> = { force: "str", dexterite: "dex", constitution: "con", intelligence: "int", sagesse: "wis", charisme: "cha" };
+const TYPE_DE_DEGATS_FR: Readonly<Record<string, string>> = { psychiques: "psychic", necrotiques: "necrotic", radiants: "radiant", "de feu": "fire", "de froid": "cold", "de foudre": "lightning", "de tonnerre": "thunder", "d'acide": "acid", "de poison": "poison", "de force": "force" };
+
+/**
+ * L'Aura des murmures du flagelleur mental, lue dans le texte français de ses traits : « au début de son tour, […]
+ * chaque créature autre que le lanceur à 1,50 m de lui fait un JS de Sagesse contre le DD des sorts du lanceur ou subit
+ * 2d6 dégâts psychiques ». Le DD est celui du profil. `null` : aucun trait de cette forme.
+ */
+export function auraDeDebutDeTour(traits: readonly { name: string; text: string }[]): AuraDeDebutDeTour | null {
+  for (const t of traits) {
+    const x = t.text.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").toLowerCase();
+    const m = /au debut de son tour.*?chaque creature autre que (?:le lanceur|vous) a (\d+(?:,\d+)?) m.*?js de (force|dexterite|constitution|intelligence|sagesse|charisme).*?subit (\d+)d(\d+) degats (psychiques|necrotiques|radiants|de feu|de froid|de foudre|de tonnerre|d'acide|de poison|de force)/.exec(x);
+    if (!m) continue;
+    return { nom: t.name.trim(), metres: Number(m[1]!.replace(",", ".")), ability: CARAC_FR[m[2]!]!, count: Number(m[3]), faces: Number(m[4]), type: TYPE_DE_DEGATS_FR[m[5]!]! };
+  }
+  return null;
 }
