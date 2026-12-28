@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import OngletMalediction from "@/components/shell/afflictions/OngletMalediction";
+import SUBSTANCES from "@/data/nature/substances.json";
 import { AFFLICTIONS_SRD, CARACS, EFFETS_DE_PEUR_EN_PLUS, REMEDES, type Carac, type EffetDePeurEnPlus, type Remede } from "@/src/core/rules/afflictions";
 
 /**
@@ -12,9 +13,9 @@ import { AFFLICTIONS_SRD, CARACS, EFFETS_DE_PEUR_EN_PLUS, REMEDES, type Carac, t
  * à la route du MJ, qui lance les dés (règle 8). `cibles` : les clés des
  * porteurs (l'entité d'un PJ, `participant:<id>` sinon).
  */
-type Onglet = "poison" | "contagion" | "peur" | "stress" | "malediction" | "soigner";
+type Onglet = "poison" | "contagion" | "substance" | "peur" | "stress" | "malediction" | "soigner";
 // V4-95 (esquisse D) : l'onglet « Malédiction », juste avant « Soigner ».
-const ONGLETS: Onglet[] = ["poison", "contagion", "peur", "stress", "malediction", "soigner"];
+const ONGLETS: Onglet[] = ["poison", "contagion", "substance", "peur", "stress", "malediction", "soigner"];
 
 const champ = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink outline-none";
 const bouton = "rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50";
@@ -33,6 +34,7 @@ export default function ExposerAUneAffliction({ campaignId, cibles, onJoue }: { 
   const [partielle, setPartielle] = useState(false);
   const [contagion, setContagion] = useState(tables.contagions.exemples[0]!.cle);
   const [propagation, setPropagation] = useState(false);
+  const [substance, setSubstance] = useState(SUBSTANCES.find((s) => s.key === "opium")?.key ?? SUBSTANCES[0]!.key);
   const [ddPeur, setDdPeur] = useState(tables.peur.exemples[0]!.dd);
   const [source, setSource] = useState("");
   const [enPlus, setEnPlus] = useState<EffetDePeurEnPlus[]>([]);
@@ -74,6 +76,8 @@ export default function ExposerAUneAffliction({ campaignId, cibles, onJoue }: { 
       void jouer({ kind: "poison", cle: poison, ...(Number.isFinite(dd) ? { dd } : {}), ...(insu ? { aSonInsu: true } : {}), ...(partielle ? { dosePartielle: true } : {}) });
     } else if (onglet === "contagion") {
       void jouer({ kind: "contagion", cle: contagion, ...(insu ? { aSonInsu: true } : {}), ...(propagation ? { parPropagation: true } : {}) });
+    } else if (onglet === "substance") {
+      void jouer({ kind: "substance", cle: substance });
     } else if (onglet === "peur") {
       void jouer({ kind: "peur", dd: ddPeur, source: source.trim() || t("onglets.peur"), ...(enPlus.length > 0 ? { enPlus } : {}) });
     } else if (onglet === "stress") {
@@ -132,6 +136,19 @@ export default function ExposerAUneAffliction({ campaignId, cibles, onJoue }: { 
           {contagionChoisie?.exposition && <p className="text-xs text-ink-muted">{t("ddDeLaRegle", { dd: contagionChoisie.exposition.dd })}</p>}
           <Case checked={insu} onChange={setInsu} label={t("aSonInsu")} aide={t("aSonInsuAide")} />
           {contagionChoisie?.propagation && <Case checked={propagation} onChange={setPropagation} label={t("parPropagation")} />}
+        </div>
+      )}
+
+      {onglet === "substance" && (
+        <div className="flex flex-col gap-1.5">
+          <select className={champ} value={substance} onChange={(e) => setSubstance(e.target.value)} aria-label={t("substance")}>
+            {SUBSTANCES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-ink-muted">{t("substanceAide")}</p>
         </div>
       )}
 

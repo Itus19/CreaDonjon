@@ -39,6 +39,9 @@ export function describeChangeForPlayer(change: TurnChange, actorOf: (who: strin
     // V4-109 (A10) : rester à 1 PV se voit (le corps se relève), jamais les PV de l'adversaire.
     case "drop_to_zero":
       return change.text;
+    // V4-197 (Égide arcanique) : l'égide qui prend les coups se voit, pas ce qui lui reste.
+    case "absorbed":
+      return `${change.label} de ${actorOf(change.who).name} prend ${change.amount} dégâts à la place de ${actorOf(change.pour).name}.`;
     case "budget":
     case "resource":
     case "roll":
