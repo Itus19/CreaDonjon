@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { editsConnus, estUneFacetteDEdit, phraseDeLEdit } from "@/src/core/economie/politiques";
+import { politiquesDeLaVille, zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { DELITS, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -19,6 +20,8 @@ export interface LoisDeLaVille {
   lois: LoiConnue[];
   /** D'autres délits ont une peine que le personnage ignore. */
   resteAApprendre: boolean;
+  /** V4-87 : ce qu'il sait de ce que l'État règle du commerce. */
+  commerce: string[];
 }
 
 /**
@@ -33,7 +36,8 @@ export interface LoisDeLaVille {
 export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId: string; entityId: string; userId: string }): Promise<LoisDeLaVille | null> {
   const facettes = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [p.entityId], userId: p.userId })).get(p.entityId);
   const connus = loisConnues(facettes ?? []);
-  if (connus.length === 0) return null;
+  const unEdit = [...(facettes ?? [])].some(estUneFacetteDEdit);
+  if (connus.length === 0 && !unEdit) return null;
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entityId], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (!ville?.success) {
@@ -42,5 +46,8 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   }
   const { peines } = loiDeLaVille(ville.data);
   const lois = peinesGroupees(Object.fromEntries(connus.map((d) => [d, peines[d]]))).map(({ peine, delits }) => ({ peine: peineEnMots(peine), delits: delits.map(nomDuDelit) }));
-  return { lois, resteAApprendre: connus.length < DELITS.length };
+  const commerce = editsConnus(facettes ?? [], politiquesDeLaVille(ville.data)).map(phraseDeLEdit);
+  // L'édit appris a pu être levé depuis.
+  if (lois.length === 0 && commerce.length === 0) return null;
+  return { lois, commerce, resteAApprendre: connus.length < DELITS.length };
 }
