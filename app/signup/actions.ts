@@ -1,5 +1,6 @@
 "use server";
 
+import { origineDesEmails } from "@/lib/poste/mode";
 import { createClient } from "@/lib/supabase/server";
 import { signupSchema } from "@/lib/auth/schemas";
 
@@ -19,7 +20,7 @@ export async function signup(_prevState: ActionState, formData: FormData): Promi
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/auth/confirm?next=/`,
+      emailRedirectTo: `${origineDesEmails()}/auth/confirm?next=/`,
     },
   });
   if (error) {

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { zBlockReference } from "./reference";
+import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
+import { GENRES_DE_RESTES } from "../../nature/restes";
+import { RESERVE_FAMILIES } from "../../nature/familles";
 import { zFabrication } from "../../rules/fabricationOuvrage";
 
 const zItemCommon = z.object({
@@ -58,6 +61,18 @@ const zItemCommon = z.object({
    * cours de la ville où l'on est, chez un marchand. Absent : un objet ordinaire.
    */
   trade_good: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/).optional(),
+  /**
+   * V4-76 : une chose cueillie, pêchée ou prise au collet ; `qty` compte des portions. `species` (la clé du catalogue
+   * de la nature) et `edible` ne sont là que si le personnage la reconnaît : sinon le nom de la ligne n'est que ses
+   * signes, et la clé vit dans `inventory_item_secrets` (règle 5). V4-77 : `uses`, ce que le personnage sait en faire ;
+   * une plante prise pour son sosie porte le nom et la clé du sosie, la vraie est dans le même secret.
+   * V4-78 : `fresh_until`, le dernier jour de jeu où la viande ou le poisson se mange ; une peau a pour seul usage `hide`.
+   * V4-99 : `sign`, ce qu'un pied altéré par la magie a d'étrange, tant qu'on ne sait pas ce que c'est (sa propriété est
+   * dans `inventory_item_secrets`) ; `altered`, sa propriété une fois sue.
+   */
+  wild: z.object({ family: z.enum(RESERVE_FAMILIES), known: z.boolean(), species: z.string().min(1).max(80).optional(), edible: z.boolean().optional(), uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional(), fresh_until: z.number().int().nonnegative().optional(), sign: z.string().min(1).max(200).optional(), altered: z.enum(CLES_D_ALTERATION).optional() }).optional(),
+  /** V4-100 : ce qu'une bête altérée par la magie a laissé. Ni plante ni viande : rien ne s'en mange, et sa valeur se demande aux connaisseurs (V4-102). */
+  remains: z.object({ kind: z.enum(GENRES_DE_RESTES), species: z.string().min(1).max(80) }).optional(),
   /**
    * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.

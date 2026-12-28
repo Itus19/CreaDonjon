@@ -127,6 +127,8 @@ const zPendingRequestBase = z.object({
   influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
   /** V4-86 : ce jet est un marchandage ; sa marge fixe les prix du jour dans le lieu. */
   marchandage: z.literal(true).optional(),
+  /** V4-102 : ce jet cherche la valeur d'un objet du sac ; il n'aura pas d'autre essai. */
+  estimation: z.object({ objet: z.string().min(1).max(80) }).optional(),
 });
 
 /**

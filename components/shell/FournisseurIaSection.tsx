@@ -117,7 +117,7 @@ export default function FournisseurIaSection() {
 
       {!donnees.chiffrementDisponible && (
         <p role="alert" className="text-xs text-danger">
-          Le serveur n&apos;a pas de clé de chiffrement (AI_SECRETS_KEY) : une clé d&apos;API ne peut pas y être rangée en sécurité. Une adresse sans clé reste possible.
+          Le serveur n&apos;a pas de clé de chiffrement : une clé d&apos;API ne peut pas y être rangée en sécurité. Une adresse sans clé reste possible.
         </p>
       )}
       {erreur && (
@@ -143,7 +143,7 @@ export default function FournisseurIaSection() {
               <div className="min-w-0">
                 <p className="truncate text-sm text-ink">{f.label}</p>
                 <p className="truncate text-xs text-ink-muted">
-                  {f.models.length === 1 ? f.models[0] : `${f.models.length} modèles`} · {f.aUneCle ? "clé posée" : "sans clé"}
+                  {f.models.length === 1 ? f.models[0] : `${f.models.length} modèles`} · {f.aUneCle ? "clé posée" : f.cleAilleurs ? "clé à retaper sur cet ordinateur" : "sans clé"}
                 </p>
               </div>
               <button
@@ -267,7 +267,8 @@ function FormulaireFournisseur({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-ink-muted">Clé d&apos;API{dateCle ? `, posée depuis le ${dateCle}` : " (laisse vide pour un modèle local sans clé)"}</span>
+        <span className="text-xs text-ink-muted">Clé d&apos;API
+          {dateCle ? `, posée depuis le ${dateCle}` : fournisseur?.cleAilleurs ? " : posée sur le portail, à retaper pour cet ordinateur" : " (laisse vide pour un modèle local sans clé)"}</span>
         <input
           className={CHAMP}
           type="password"

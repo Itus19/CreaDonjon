@@ -7,6 +7,8 @@ import {
 import {
   DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
 } from "@/src/core/economie/negoce";
+import { estUnePeau, valeurDeLaPeau } from "@/src/core/nature/traque";
+import { denreeDeLaRecolte, valeurDUnPied, valeurDeLEspece } from "@/src/core/nature/usages";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { anneeDuJourDeJeu, sceneCalendarDate, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -77,7 +79,10 @@ export async function commerceDIci(
   const { scene } = p;
   const siteId = scene ? villeDeLaScene(scene) : null;
   const ouvert = scene !== null && comptoirOuvert(scene, p.archetypes);
+  // V4-77 : une plante, un poisson, un collet se vendent si l'on sait ce que c'est (une inconnue, non).
+  const cueilli = (item: InventoryItem) => (estUnePeau(item) && item.wild?.species ? { cp: valeurDeLaPeau(item.wild.species), famille: "cloth" as const } : item.wild?.known && item.wild.species ? { cp: item.wild.altered ? valeurDUnPied(item.wild.species, item.wild.family) : valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
   const prixDe = (item: InventoryItem): number | null => {
+    if (item.wild) return cueilli(item)?.cp ?? null;
     const cle = cleDeRegle(item);
     const cost = cle ? p.costByKey[cle] : null;
     const prix = cost ? itemCostPrice({ value: cost.quantity, unit: cost.unit }) : null;
@@ -96,7 +101,7 @@ export async function commerceDIci(
       terms: lot ? [name, ...termesDuLotFr(lot)] : name ? [name] : [],
       qty: item.qty,
       ...(lot ? { lot } : {}),
-      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot }, scene, commerce, siteId, ouvert }),
+      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(item.wild ? { famille: cueilli(item)?.famille } : {}) }, scene, commerce, siteId, ouvert }),
     };
   });
   if (!scene || !siteId || !ouvert || !marches || !commerce) return { offers: [], items, comptoir: null };
@@ -226,7 +231,8 @@ async function retenir(supabase: TypedClient, p: { entityId: string; userId: str
   return ecrit.ok;
 }
 
-const dateDuJour = (jour: number, calendrier: CalendarConfig): string | null => {
+/** Un jour de jeu dans le calendrier du monde ; `null` sans calendrier réglé. */
+export const dateDuJour = (jour: number, calendrier: CalendarConfig): string | null => {
   const date = sceneCalendarDate(jour, calendrier);
   return date ? formatGameDate(date, calendrier) : null;
 };

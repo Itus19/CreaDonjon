@@ -117,7 +117,7 @@ import { checkMemorisation, checkPreparation, hasSpellbook, MEMORIZE_REFRESH_KEY
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
-import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type ObjetMagiqueLu, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
+import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type FicheRare, type ObjetMagiqueLu, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -224,6 +224,8 @@ export interface CharacterActionContext {
   weaponByKey: Record<string, WeaponData | null>;
   /** V4-59 (ADR 0157) : ce que font les fiches magiques du sac (modificateurs, « lance un sort », harmonisation), par clé — lu avec l'équipement. */
   objetsMagiques: Record<string, ObjetMagiqueLu | null>;
+  /** V4-102 : ce qui fait l'estimation des objets magiques du sac, par clé ; reste au serveur (jamais envoyé avant d'être su). */
+  raresParCle?: Record<string, FicheRare>;
   /** Le nom français des objets de règle du sac, par clé (lu avec l'équipement) : les libellés de jet ne montrent jamais la clé SRD. */
   ruleNameByKey: Record<string, string>;
   /** V3.2-10 : le prix unitaire des objets de règle du sac, déjà lu avec l'équipement (aucune lecture de plus) — pour la revente. */
@@ -327,7 +329,7 @@ export async function resolveCharacterActionContext(
     .filter((r): r is { kind: "entity"; id: string } => r?.kind === "entity")
     .map((r) => r.id);
   // Le ruleset assemble et l'equipement ne dependent pas l'un de l'autre (V3.1-62, C3).
-  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey }, artefacts, ruleNames] = await Promise.all([
+  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey, rares }, artefacts, ruleNames] = await Promise.all([
     assembleResolvedRuleset(
       supabase,
       rulesetId,
@@ -510,6 +512,7 @@ export async function resolveCharacterActionContext(
     sheet,
     weaponByKey,
     objetsMagiques: magicByKey,
+    raresParCle: rares,
     ruleNameByKey,
     poidsParCle: weightByKey,
     contenances,

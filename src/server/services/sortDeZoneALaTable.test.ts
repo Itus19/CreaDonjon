@@ -12,7 +12,7 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
   return { definitionsDEtatsDeLaCampagne: lire, definitionsDEtatsDuRuleset: lire };
 });
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
+vi.mock("@/src/server/services/engineSigning", () => ({ cleDesJetons: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
 
 /** Les d20 des sauvegardes, dans l'ordre ; les dégâts du sort valent 28 pour tout le monde. */
 let naturels: number[] = [];

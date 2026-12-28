@@ -13,7 +13,8 @@ import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMai
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { secondeLameOuverteAuVolet } from "@/lib/ui/armesDAptitudeALaTable";
 import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
-import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
+import BandeauDeCombat, { CapsuleDesEtats } from "./BandeauDeCombat";
+import CapsuleDuTour from "@/components/shared/CapsuleDuTour";
 import SelecteurDAllure from "./SelecteurDAllure";
 import { cleDuTour } from "@/lib/ui/allureDuTour";
 import { changerDeHauteur } from "@/lib/ui/planCombatApi";

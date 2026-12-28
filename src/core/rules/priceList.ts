@@ -181,3 +181,8 @@ export function seedFromId(id: string): number {
   }
   return hash >>> 0;
 }
+
+/** V4-80 : la carte suit-elle la saison et le pays ? Oui pour une carte tirée ou un étal, sauf si l'auteur en a décidé autrement. Ici plutôt qu'avec le catalogue de la nature : l'éditeur du wiki la lit. */
+export function suitLePays(carte: Pick<PriceListBlockData, "seed" | "shop" | "follow_country">): boolean {
+  return carte.follow_country ?? (carte.shop !== undefined || carte.seed !== null);
+}

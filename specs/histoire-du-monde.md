@@ -59,9 +59,9 @@ Ce que le moteur fait évoluer, année après année (`src/core/worldgen/history
 | Objet | Ce qu'il porte |
 |---|---|
 | **Région** (une province d'Azgaar, sinon chaque ville seule) | température et précipitations moyennes, altitude, biome dominant ; anomalie climatique de l'année ; récolte de l'année (indice, 1 = normale) |
-| **Ville** (un `WorldSite`, plus les ruines et les villes disparues) | population, peuples présents (parts), réserves de nourriture, richesse, maître (État ou libre), fondée / ruinée (années), fleuve, côte, port, murailles |
+| **Ville** (un `WorldSite`, plus les ruines et les villes disparues) | population, peuples présents (parts), réserves de nourriture, richesse, maître (État ou libre), fondée / ruinée (années), fleuve, côte, port, murailles, mœurs (§14) |
 | **État** | capitale, villes, trésor, stabilité (0 à 1), armée, maison régnante (couche 2), relations avec chaque autre État (de −1, ennemi, à 1, allié), rancunes (villes perdues, défaites), naissance / mort |
-| **Peuple** (culture) | foyer d'origine, expansion, parts dans chaque ville |
+| **Peuple** (culture) | foyer d'origine, expansion, parts dans chaque ville, mœurs de départ (§14) |
 | **Fléau en cours** | épidémie, guerre, famine : où, depuis quand, quelle force |
 
 Tout tient en tableaux numériques : 700 villes × 2 000 ans, c'est 1,4 million de mises à jour, quelques centaines de millisecondes en TypeScript (§9).
@@ -94,7 +94,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 | Séisme | relief marqué ou volcan proche | morts, murailles abattues, richesse perdue |
 | Éruption | volcan de la carte | ville proche ruinée ou désertée ; hiver volcanique (§5.1) |
 | Incendie | grande ville, été sec | richesse perdue, rarement des morts |
-| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 40 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
+| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 25 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
 | Sauterelles, sécheresse | biomes chauds et secs | récolte détruite |
 | Tempête, raz-de-marée | ville côtière | morts, port endommagé |
 
@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions et les mœurs (§14), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -268,6 +268,7 @@ La **capacité** d'une ville de la carte est `1,15 × sa population de la carte`
 
 - Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
 - Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- *Fait (V4-231)* : les faits politiques aussi. Une sécession, un soulèvement ou un effondrement porte `instabilite` (le facteur le plus lourd, et depuis quand) ; une source qui s'écrit plus tard que son effet (une famine, une guerre s'écrivent à leur fin) est reliée après la simulation, par `relierLesCauses`.
 - On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
 - Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
 
@@ -289,7 +290,7 @@ Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`,
 
 ### 12.8 Les cibles de réglage
 
-Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+Les constantes se règlent au banc de cohérence, sur **dix graines d'Anteau** agrégées, jusqu'à tenir ces fourchettes. Le monde d'essai (cinq villes, deux États) ne juge plus que les règles strictes et la dernière ligne (V4-232). Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
 
 | Mesure | 300 ans | 2 000 ans |
 |---|---|---|
@@ -310,9 +311,13 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 *Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
 
+*Fait (V4-232)* : toutes les lignes à 2 000 ans tiennent. La colonne à 300 ans se lit au banc mais ne règle rien. Une guerre qui dure réserve l'année suivante dans la table des périodes : les couches qui passent avant celle des guerres (§12.5) la voient.
+
 ### 12.9 Le budget
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+
+V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
 
@@ -459,3 +464,71 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Abolitions, sur 2 000 ans | au moins une dans trois mondes sur quatre |
 
 Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms, les quatre ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
+
+## 14. Les mœurs (V4-35, 27 décembre)
+
+Chaque peuple et chaque ville ont des mœurs qui ont une histoire. Code : `sim/moeurs.ts` (la couche), `src/core/worldgen/moeurs.ts` (les mots, et ce que le jeu en fait).
+
+### 14.1 Les axes et l'unité
+
+Six axes : les quatre du ticket, et deux choisis par l'auteur le 27 décembre (entraide, force).
+
+| Axe | Vers −1 | Vers +1 | Pôle de conviction d'un PNJ |
+|---|---|---|---|
+| `novelty` | tradition | nouveauté | `tradition_progress` |
+| `freedom` | autorité | liberté | `order_freedom` |
+| `openness` | méfiance envers les étrangers | accueil | aucun (tempérament : curiosité) |
+| `piety` | peu de foi | piété | `sacred_profane`, inversé |
+| `mutual_aid` | chacun pour soi | entraide | `individual_collective` |
+| `warlike` | la paix | la force | `peace_force` |
+
+Dans la simulation, une valeur va de −1 à 1. Partout ailleurs (résumé, bloc Ville), elle est en dixièmes entiers, de −10 à 10. **Elle ne se montre jamais en nombre** : `phraseDesMoeurs` dit trois traits au plus, à partir de 0,25, et « très » à partir de 0,6. V4-49 ajoutera les axes de l'intime à la fin de la liste : l'ordre des axes est celui des données gardées, il ne change jamais.
+
+### 14.2 Au départ
+
+Chaque peuple tire chaque axe entre −0,8 et 0,8, à la graine de la couche, **sans lien avec son espèce ni son climat**. Une ville naît avec les mœurs de ses peuples, au prorata de leurs parts, à 0,15 près. La carte ne dit rien des mœurs : la convergence (§6) ne les touche pas. Un instantané écrit avant V4-35 reçoit ce tirage de départ au premier pas suivant.
+
+### 14.3 La dérive et la rencontre
+
+La couche passe tous les cinq ans, cinq années d'un coup.
+
+| Mouvement | Effet |
+|---|---|
+| courant de la région | un tirage par axe, commun à ses villes |
+| inflexion de la ville | un tirage sur un axe au hasard : c'est ce qui fait diverger une ville isolée |
+| retour à la mesure | 0,1 % par an vers 0 |
+| voisines reliées | jusqu'à 0,6 % par an vers elles, selon la distance, leur taille, l'ouverture du commerce et celle des gens ; moitié plus avec la même foi |
+| tutelle | 0,8 % par an vers la capitale de son maître |
+| migrants, colons, réfugiés | la ville devient la moyenne de ses habitants et des arrivants, au prorata |
+
+**La crainte raidit.** Face à une voisine d'un État brouillé (relation sous −0,25), ou pendant les trente ans qui suivent une conquête par un autre peuple, une ville ne se rapproche plus : elle se ferme, s'arme et accuse ses différences. Une frontière en paix fait l'inverse, plus lentement.
+
+### 14.4 Ce que les mœurs changent dans l'histoire
+
+- **Stabilité d'un État** : des villes aux mœurs loin de celles de la capitale la minent ; un peuple épris de liberté se tient un peu moins bien, un peuple d'autorité un peu mieux. C'est une cause nommée (`moeurs`).
+- **Révoltes** : ×0,5 à ×2, selon le goût de la liberté et l'écart avec la capitale.
+- **Migrations** : une ville fermée attire deux fois moins, une ville ouverte moitié plus.
+- **Guerres** : ×0,6 à ×1,4, selon le goût de la force de la capitale.
+
+Les réponses aux crises (V4-36) liront les mêmes valeurs.
+
+### 14.5 Ce que les mœurs changent dans le jeu
+
+- **Le résumé** garde les mœurs des villes qui vivent et celles dont chaque peuple est parti (`present.mores`, facultatif). Le bloc Ville reçoit les siennes (`history_present.mores`) et les montre en puces au MJ (esquisse B, choisie le 27 décembre). Un monde plus ancien n'a rien, et garde son comportement d'avant.
+- **La section « Histoire »** d'une page (§7.3) les dit à l'année du présent, avec celles du peuple d'origine quand elles diffèrent ; la page d'un État dit celles de sa capitale.
+- **Le régime** (`regime.ts`) : l'autorité renforce l'emprise (20 points au plus) et la légitimité (10) ; l'entraide et la piété, la cohésion (15 et 5) ; l'entraide fait reculer le crime (8).
+- **Les personnes calculées** (notables, proches, habitants) ont leurs convictions tirées autour des mœurs, avec un écart personnel plus grand que le poids de la ville : un conformiste vit dans une ville ouverte. Leur tirage d'origine ne change pas, il est seulement déplacé.
+- **L'accueil fait au personnage** (`amitieDansLaVille`) : tant qu'aucun vrai lien n'existe, l'axe amitié part de l'ouverture de la ville, à un écart personnel près. Il s'efface à mesure que le lien se fait, sans saut, et disparaît à 34 (attitude Amicale ou Hostile). Il compte pour l'action Influence et pour le mot d'attitude donné au récit. Il est calculé, jamais stocké. Une personne à gages ou un compagnon n'est pas concerné.
+- **Le récit** reçoit une phrase réservée au MJ (ADR 0117), avec la consigne de montrer ces mœurs par la conduite des gens.
+
+### 14.6 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 27 décembre. L'écart va de 0 (les mêmes mœurs) à 1 (opposées en tout) :
+
+| Villes | Écart moyen |
+|---|---|
+| reliées par une route | 0,05 |
+| d'un même État | 0,07 |
+| d'États différents | 0,14 à 0,16 |
+
+Le banc de cohérence vérifie que des villes reliées restent sous 70 % de l'écart entre États (`moeurs_des_villes_reliees` : 36 % sur Anteau). Budget de la couche : 150 ms ; mesure : 110 ms. L'histoire entière passe de 1,62 s à 1,81 s sur la même machine.

@@ -267,3 +267,20 @@ describe("ce que la partie garde", () => {
     expect(g.some((x) => x.contree === "neuve")).toBe(true);
   });
 });
+
+describe("V4-79 — ce que l'histoire a laissé", () => {
+  const lieu = site("bois", "taiga");
+  const avec = (gibier: number, predateurs: number) => contreeDuSite(lieu, { histoire: { gibier, predateurs } });
+
+  it("un gibier décimé par l'histoire vide les bois, le petit gibier moins que le gros ; les plantes n'en savent rien", () => {
+    const d = date(AUTOMNE);
+    const ordinaire = contreeDuSite(lieu);
+    expect(ordinaire.histoire).toBeUndefined();
+    const vide = avec(0.3, 0.4);
+    expect(rang(vide, d, "big_game")).toBeLessThan(rang(ordinaire, d, "big_game"));
+    expect(rang(vide, d, "predators")).toBeLessThan(rang(ordinaire, d, "predators"));
+    expect(rang(vide, d, "small_game")).toBeGreaterThanOrEqual(rang(vide, d, "big_game"));
+    for (const f of ["fruits", "herbs", "wood", "fish"] as const) expect(rang(vide, d, f)).toBe(rang(ordinaire, d, f));
+    expect(contreeDuSite(lieu, { histoire: null })).toEqual(ordinaire);
+  });
+});

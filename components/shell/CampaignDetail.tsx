@@ -1,5 +1,6 @@
 "use client";
 
+import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
 import Dropdown from "@/components/shared/Dropdown";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -174,11 +175,12 @@ export default function CampaignDetail({
     setError(null);
     const res = await fetch(`/api/campaigns/${campaignId}/members/${userId}/reset-password`, { method: "POST" });
     if (!res.ok) {
-      setError("Échec de la génération du lien.");
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(body?.error ?? "Échec de la génération du lien.");
       return;
     }
     const body = (await res.json()) as { url: string };
-    setResetLinkByUserId((prev) => ({ ...prev, [userId]: `${window.location.origin}${body.url}` }));
+    setResetLinkByUserId((prev) => ({ ...prev, [userId]: `${origineDesLiens()}${body.url}` }));
   }
 
   /**

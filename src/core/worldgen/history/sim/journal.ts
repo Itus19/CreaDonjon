@@ -14,6 +14,8 @@ export type Cause =
    * famine découle (`because`, leurs identifiants `eventId`).
    */
   | { kind: "secheresse" | "eruption" | "froid" | "pluies" | "sauterelles"; part: number; because: string[] }
+  /** V4-79 — un hiver des loups : les deux indices au pire de la région, et le gibier décimé qu'il suit. */
+  | { kind: "loups"; gibier: number; predateurs: number; because: string[] }
   /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
   | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] }
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
@@ -29,7 +31,29 @@ export type Cause =
    * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
    * l'oppression, le surpeuplement, une catastrophe, ou le déclin sans fléau.
    */
-  | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] };
+  | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] }
+  /**
+   * V4-231 — un État qui vacille (une sécession, un soulèvement, un
+   * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était
+   * au plus bas, depuis quelle année. `because` est relié après coup
+   * (`relierLesCauses`) : la défaite, la famine, la crise ou la conquête d'où
+   * vient ce facteur.
+   */
+  | { kind: "instabilite"; facteur: FacteurDInstabilite; depuis: number | null; because: string[] }
+  /** V4-231 — un vieux vassal absorbé par son suzerain ; `because` : la paix qui en a fait un vassal, reliée après coup. */
+  | { kind: "annexion"; suzerainId: string; depuis: number; because: string[] }
+  /**
+   * V4-231 — les autres faits politiques : la guerre perdue qui prend la
+   * dernière ville (`conquete` : la paix), la capitale prise ou désertée
+   * (`capitale_perdue` : la prise ou la ruine), la chute d'un État d'où naît un
+   * autre État ou un schisme (`chute`), la religion d'une nouvelle capitale
+   * (`cour_deplacee`), une foi venue des villes voisines et des arrivants
+   * (`conversion` ; `because` : le schisme dont elle est née).
+   */
+  | { kind: "conquete" | "capitale_perdue" | "chute" | "cour_deplacee" | "conversion"; because: string[] };
+
+/** V4-231 — les termes négatifs de la stabilité (`cibleDeStabilite`, spec §5.6). */
+export type FacteurDInstabilite = "pauvrete" | "famine" | "epidemie" | "defaite" | "dette" | "peuples" | "eloignement" | "usurpation" | "moeurs";
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -68,6 +92,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.volcanoId);
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
     case "flood":
     case "earthquake":
     case "locusts":
@@ -100,6 +126,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "climate_era":
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
       return "climat";
     case "eruption":
     case "flood":
@@ -194,6 +222,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "eruption":
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
     case "flood":
     case "earthquake":
     case "locusts":
@@ -229,6 +259,8 @@ function villesTouchees(event: HistoryEvent): number {
 /** La durée en années ; ce qui dure encore au présent compte jusqu'au présent. */
 function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
   if (event.kind === "war_end") return event.year - event.warYear;
+  // V4-79 : un pays sans gibier ne se remarque pas à sa durée, mais à l'hiver des loups qu'il amène.
+  if (event.kind === "game_collapse") return 0;
   if ("endYear" in event) return (event.endYear ?? presentYear ?? event.year) - event.year;
   return 0;
 }
@@ -273,7 +305,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   const rang = capitaleOuCarte ? 2 : ctx !== undefined && villes.some((id) => ctx.estCite(id)) ? 1 : 0;
   const duree = Math.min(2, dureeDe(event, ctx?.presentYear) / 5);
   const rupture = rompt(event) ? 2 : 0;
-  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture) * 100) / 100);
+  // V4-79 : on ne compte pas les morts d'un hiver des loups, mais un pays en garde la mémoire.
+  const memoire = event.kind === "wolf_winter" ? 2 : 0;
+  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture + memoire) * 100) / 100);
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */
@@ -373,6 +407,8 @@ export interface CartePourLesCauses {
   etatDe(siteId: string): string | null;
   /** Les villes d'une région. */
   villesDe(regionId: string): readonly string[];
+  /** V4-231 — l'État tenait-il cette ville cette année-là ? */
+  tenait(stateId: string, siteId: string, annee: number): boolean;
 }
 
 /** Les fléaux d'une ville que `reason` peut nommer, du genre du journal. */
@@ -386,6 +422,10 @@ const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "l
  * (`limite`), sans cause au-dessus. Le moteur ne change pas : seul le journal
  * gagne la cause qui lui manquait. Une seule passe, après la simulation, hors
  * du pas annuel ; les événements touchés sont remplacés dans le tableau.
+ *
+ * V4-231 — relie de même les faits politiques dont la cause est connue à
+ * l'écriture mais dont la source s'écrit plus tard (une famine, une guerre
+ * s'écrivent à leur fin) : `instabilite`, `annexion`, et la guerre d'un schisme.
  */
 export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses): void {
   const parVille = new Map<string, SimEvent[]>();
@@ -453,5 +493,79 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
     if (e.cause !== undefined) continue;
     if (e.kind === "ruin") journal[k] = { ...e, cause: causeDe(e.reason, e.year, e.siteId, carte.regionDe(e.siteId) ?? "") };
     else if (e.kind === "exodus") journal[k] = { ...e, cause: causeDe(e.reason, e.year, null, e.regionId) };
+  }
+  relierLaPolitique(journal, carte, (etat, annee) => dernier(parEtat.get(etat), annee, estGuerre));
+}
+
+/** Le perdant de cette paix est-il dans le camp de l'État ? */
+function aPerdu(e: SimEvent, etat: string): boolean {
+  return e.kind === "war_end" && e.winner !== null && (e.winner === "attackers" ? e.defenders : e.attackers).includes(etat);
+}
+
+/** V4-231 — les sources des causes politiques (voir `relierLesCauses`). */
+function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerreDe: (etat: string, annee: number) => string[]): void {
+  // Le dernier événement écrit avant le rang `k` : une chute ne s'explique jamais par la paix qu'elle entraîne la même année.
+  const avant = (k: number, voulu: (e: SimEvent) => boolean): string[] => {
+    for (let j = k - 1; j >= 0; j--) if (voulu(journal[j])) return [idOf(journal[j])];
+    return [];
+  };
+  // Le dernier fléau commencé au plus tard cette année dans une ville que l'État tenait (il s'écrit à sa fin, donc peut-être plus loin).
+  const fleau = (genre: "famine" | "epidemic", etat: string, annee: number): string[] => {
+    let pris: SimEvent | undefined;
+    for (const e of journal) {
+      if (e.kind !== genre || e.year > annee || (pris !== undefined && e.year < pris.year)) continue;
+      if (sujetsDe(e).villes.some((v) => carte.tenait(etat, v, e.year))) pris = e;
+    }
+    return pris === undefined ? [] : [idOf(pris)];
+  };
+  const premier = (...pistes: Array<() => string[]>): string[] => {
+    for (const piste of pistes) {
+      const ids = piste();
+      if (ids.length > 0) return ids;
+    }
+    return [];
+  };
+  const sourceDe = (facteur: FacteurDInstabilite, etat: string, annee: number, k: number): string[] => {
+    const defaite = () => avant(k, (e) => aPerdu(e, etat));
+    switch (facteur) {
+      case "famine":
+        return fleau("famine", etat, annee);
+      case "epidemie":
+        return fleau("epidemic", etat, annee);
+      case "defaite":
+        return defaite();
+      case "pauvrete":
+      case "dette":
+        // Une crise, sinon le tribut d'une guerre perdue, sinon une famine.
+        return premier(
+          () => avant(k, (e) => e.kind === "economic_era" && e.tone === "crise" && e.stateId === etat),
+          defaite,
+          () => fleau("famine", etat, annee),
+        );
+      case "peuples":
+      case "eloignement":
+      case "moeurs":
+        // Les villes lointaines ou d'un autre peuple viennent d'une conquête, sinon de la naissance de l'État.
+        return premier(
+          () => avant(k, (e) => e.kind === "town_taken" && e.toStateId === etat),
+          () => avant(k, (e) => e.kind === "state_birth" && e.stateId === etat),
+        );
+      case "usurpation":
+        return [];
+    }
+  };
+  for (let k = 0; k < journal.length; k++) {
+    const e = journal[k];
+    const cause = e.cause;
+    if (cause === undefined || !("because" in cause) || cause.because.length > 0) continue;
+    if (cause.kind === "instabilite") {
+      const etat = e.kind === "state_birth" || e.kind === "uprising" ? e.fromStateId : e.kind === "state_fall" ? e.stateId : null;
+      if (etat !== null) journal[k] = { ...e, cause: { ...cause, because: sourceDe(cause.facteur, etat, e.year, k) } };
+    } else if (cause.kind === "annexion" && e.kind === "state_fall") {
+      const paix = avant(k, (p) => p.kind === "war_end" && p.year === cause.depuis && p.vassal && (p.winner === "attackers" ? p.attackers : p.defenders)[0] === cause.suzerainId);
+      journal[k] = { ...e, cause: { ...cause, because: paix } };
+    } else if (cause.kind === "guerre" && e.kind === "schism") {
+      journal[k] = { ...e, cause: { ...cause, because: guerreDe(e.stateId, e.year) } };
+    }
   }
 }

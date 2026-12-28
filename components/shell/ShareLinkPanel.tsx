@@ -1,5 +1,6 @@
 "use client";
 
+import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useActionState, useEffect, useState } from "react";
 import { createShareLinkAction, revokeShareLinkAction, type CreateShareLinkState } from "@/app/m/[worldSlug]/shareActions";
 import type { ShareLinkSummary } from "@/src/server/services/shareLinks";
@@ -84,7 +85,7 @@ export default function ShareLinkPanel({
     // window n'existe pas au rendu serveur — lu une seule fois au montage,
     // identique au rendu serveur avant cet effet (pas de scintillement).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOrigin(window.location.origin);
+    setOrigin(origineDesLiens());
   }, []);
 
   useEffect(() => {

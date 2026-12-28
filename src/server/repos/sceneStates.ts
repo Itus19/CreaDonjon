@@ -36,6 +36,27 @@ export async function getSceneState(supabase: TypedClient, campaignId: string): 
   return parsed.data;
 }
 
+/**
+ * V4-80 — la scène jouée le plus récemment dans un monde (chaque partie solo a
+ * le sien) : la date du jour pour une page de lieu lue hors de la partie. Une
+ * ligne au plus, avec les réglages de la partie (sa graine). `null` sans partie, ou sans droit de la lire.
+ */
+export async function getLatestSceneForWorld(supabase: TypedClient, worldId: string): Promise<{ scene: SceneState; tableSettings: Json | null } | null> {
+  const { data, error } = await supabase
+    .from("scene_states")
+    .select("state, campaigns!inner(world_id, table_settings)")
+    .eq("campaigns.world_id", worldId)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const parsed = zSceneState.safeParse(data.state);
+  if (parsed.success) return { scene: parsed.data, tableSettings: data.campaigns.table_settings };
+  console.error("Scène illisible pour le monde", worldId, parsed.error.issues.slice(0, 3));
+  return null;
+}
+
 /** Remplace la scene courante. `updatedBy` trace QUI l'a fait avancer — jamais un modele (V3-A4). */
 export async function putSceneState(
   supabase: TypedClient,

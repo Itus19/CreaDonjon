@@ -9,6 +9,8 @@ export interface FournisseurIaVue {
   baseUrl: string;
   models: string[];
   aUneCle: boolean;
+  /** Sur l'app installée (V4-4) : une clé est posée sur le portail, mais pas sur cet ordinateur. Elle est à retaper. */
+  cleAilleurs?: boolean;
   posePar: string;
 }
 
