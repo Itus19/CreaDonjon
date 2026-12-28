@@ -1,8 +1,9 @@
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
+import { sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { reactionAvailable, turnStamp, EMPTY_TURN_USAGE } from "@/src/core/rules/rollWindow";
 import { monParticipant, modeCombat, type VueCombatJoueur } from "./combatJoueur";
-import type { LigneCompacte, LigneEffet } from "./ecranBataille";
+import { ligneDeZone, type LigneCompacte, type LigneEffet } from "./ecranBataille";
 import type { ZoneDurable } from "./planCombat";
 import { fractionsAnneauPv } from "./voletDeCombat";
 
@@ -80,17 +81,18 @@ export function lignesCompactesJoueuse(participants: readonly PlayerCombatPartic
  * les porte : la même liste que celle du MJ, d'après la vue filtrée (les états
  * d'un adversaire sont ceux que la vue rend déjà).
  */
-export function zonesEtEffetsJoueuse(p: { zones: readonly ZoneDurable[]; participants: readonly PlayerCombatParticipant[]; auras?: readonly { porteurId: string; rayonM: number }[] }): LigneEffet[] {
+export function zonesEtEffetsJoueuse(p: { zones: readonly ZoneDurable[]; participants: readonly PlayerCombatParticipant[]; auras?: readonly { porteurId: string; rayonM: number }[]; /** Le Savoir du chasseur, par ligne : sur téléphone, l'ordre du tour ne le montre pas. */ savoir?: Readonly<Record<string, string>> }): LigneEffet[] {
   const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
   const out: LigneEffet[] = [];
-  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: [] });
+  for (const z of p.zones) out.push(ligneDeZone(z, nom, []));
   // V4-166 : les porteurs posés (rayon lu par le serveur), puis ceux que le MJ a dits à la main, sans plan.
   const rayons = new Map((p.auras ?? []).map((a) => [a.porteurId, a.rayonM]));
   const porteurs = new Set([...rayons.keys(), ...p.participants.flatMap((x) => x.dansLAuraDe ?? [])]);
   for (const id of porteurs) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: rayons.has(id) ? `${rayons.get(id)} m` : "", duree: [] });
   for (const x of p.participants) {
-    for (const e of x.conditions) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
+    for (const e of sansMarquesDeLumiere(x.conditions)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }
+  for (const x of p.participants) if (p.savoir?.[x.id]) out.push({ id: `s:${x.id}`, genre: "savoir", titre: x.label, detail: p.savoir[x.id]!, duree: [] });
   return out;
 }
 

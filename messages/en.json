@@ -3694,6 +3694,8 @@
       "vide": "No zone, no aura, no condition right now.",
       "zone": "Zone",
       "aura": "Aura",
+      "lumiere": "Light",
+      "savoir": "Lore",
       "etat": "Condition",
       "auraPortee": "carried by this character",
       "auraPorteeRayon": "carried by this character · {rayon} radius",

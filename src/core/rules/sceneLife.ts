@@ -6,9 +6,8 @@ import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
 import type { SceneState } from "./scene";
 import { zSettlementBlockData, type SettlementBlockData, type SettlementHistoryPresent } from "../schemas/blocks/settlement";
-import { archetypeParCle } from "../worldgen/archetypes";
-import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
-import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
+import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
+import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
@@ -131,7 +130,7 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
     name: occupantLabel(o, especeDe(o, life.settlement.history_present?.species)?.name),
-    trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
+    trait: occupantTrait(o),
   }));
   // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
   const maintenant = enHeures(moment);
@@ -570,6 +569,15 @@ export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return [];
   return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
+}
+
+/** Les personnes calculées que le personnage a devant lui, clients d'un soir compris, avec leur identifiant dans la scène (V4-217). */
+export function gensDevantLui(scene: SceneState): PresentOccupant[] {
+  const life = scene.life;
+  if (!life || life.locationId !== scene.locationId) return [];
+  const vus = visibles(scene);
+  const moment = { day: scene.time.day, hour: scene.time.hour };
+  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []).filter((o) => vus.has(occupantId(o)));
 }
 
 /**

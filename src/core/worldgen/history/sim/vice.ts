@@ -53,11 +53,11 @@ const PERIODE = 5;
 const RYTHME = 1 - 0.9 ** PERIODE;
 /**
  * La cible des consommateurs. Le terme qui compte est le produit : la drogue
- * prend là où elle arrive **et** où la vie est dure (le cube : une gêne
+ * prend là où elle arrive **et** où la vie est dure (le carré : une gêne
  * ordinaire ne suffit pas). Une ville misérable où rien n'arrive, ou une ville
  * aisée au milieu des pavots, restent des villes ordinaires.
  */
-const CONSO = { base: 0.01, misere: 0.04, guerre: 0.02, prise: 0.5, interdit: 0.5, soin: 0.03 };
+const CONSO = { base: 0.01, misere: 0.04, guerre: 0.02, prise: 2, interdit: 0.5, soin: 0.03 };
 const GUERRE_RECENTE = 10;
 /** La cible du vice. */
 const VICE = { base: 0.03, misere: 0.05, trafic: 0.04, port: 0.03, interdit: 0.04 };
@@ -125,7 +125,7 @@ export function cranDuTrafic(trafic: number): number {
 
 /** Ce vers quoi va la part de consommateurs d'une ville (pur). */
 export function cibleDesConsommateurs(p: { misere: number; guerre: boolean; abondance: number; interdit: boolean; garde: number; soin: boolean }): number {
-  const c = CONSO.base + CONSO.misere * p.misere + (p.guerre ? CONSO.guerre : 0) + CONSO.prise * p.abondance * p.misere ** 3;
+  const c = CONSO.base + CONSO.misere * p.misere + (p.guerre ? CONSO.guerre : 0) + CONSO.prise * p.abondance * p.misere ** 2;
   return Math.min(PART_MAX, Math.max(0, c * (p.interdit ? 1 - CONSO.interdit * p.garde : 1) - (p.soin ? CONSO.soin : 0)));
 }
 
@@ -208,7 +208,7 @@ function decreter(state: WorldSimState, v: ViceSim, e: number, commerce: number,
 /** Ce qui pèse le plus sur la ville où la part est la plus haute. */
 function causeDeLaCrise(state: WorldSimState, i: number, guerre: boolean, abondance: number): CauseDeCrise {
   const m = misere(state, i);
-  if (guerre && CONSO.guerre >= CONSO.misere * m + CONSO.prise * abondance * m ** 3) return "guerre";
+  if (guerre && CONSO.guerre >= CONSO.misere * m + CONSO.prise * abondance * m ** 2) return "guerre";
   if (abondance > m) return "trafic";
   return state.recoltes.famineDebut[i] !== null ? "famine" : "misere";
 }

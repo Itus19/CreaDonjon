@@ -1,4 +1,4 @@
-# ☐ V4-217 — Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-217 — Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -41,10 +41,10 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés, report des substances dans le catalogue.
 
 **Critères d'acceptation**
-- [ ] Le pavot pousse dans ses biomes et se vend loin de là, plus cher (test sur un monde écrit à la main).
-- [ ] Sous un interdit, une substance ne s'achète qu'au marché noir (test, avec V4-88).
-- [ ] Un État peut encadrer ou tenir lui-même un commerce du vice ; sa recette entre au trésor et le marché noir de ce commerce y est plus faible (test).
-- [ ] Sur vingt graines, les villes où la part de consommateurs est la plus haute ont une cause lisible (misère, guerre, route de la drogue) (test).
+- [x] Le pavot pousse dans ses biomes et se vend loin de là, plus cher (test sur un monde écrit à la main).
+- [x] Sous un interdit, une substance ne s'achète qu'au marché noir (test, avec V4-88).
+- [x] Un État peut encadrer ou tenir lui-même un commerce du vice ; sa recette entre au trésor et le marché noir de ce commerce y est plus faible (test).
+- [x] Sur vingt graines, les villes où la part de consommateurs est la plus haute ont une cause lisible (misère, guerre, route de la drogue) (test).
 
 **Dépend de.** V4-74 (le catalogue de la nature), V4-84, V4-85, V4-87, V4-88. Avec V4-218 (ce que la drogue fait au corps).
 
@@ -55,4 +55,11 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Le catalogue : trente-huit substances (`data/nature/substances.json`), dix plantes et quatre bêtes de plus, la table des drogues par biome.
 - Le commerce : l'opium suit le pavot, la loi change le prix des drogues, et un interdit les retire de tout marché ouvert.
 
-*Reste, seconde partie* : les lieux du vice, les revendeurs et les consommateurs parmi les présents, la vente sous le manteau.
+*Seconde partie (28 décembre 2026)* : le présent.
+- Quatre types de lieu (fumerie, tripot, maison close, fosse de combat), tirés de la graine selon la part et la loi de la ville. « Je cherche un tripot » en apprend le chemin ; un lieu interdit ne s'indique que par quelqu'un du milieu (`src/core/worldgen/lieuxDuVice.ts`, `src/server/services/lieuxDuVice.ts`).
+- L'archétype « revendeur », et des consommateurs parmi les présents, à hauteur de la part de la ville, sans changer les autres tirages.
+- Le comptoir sous le manteau : une fumerie ou une personne qui revend achète et vend des drogues, au prix du marché noir sous un interdit.
+
+*Laissé à d'autres tickets* : ce que la drogue fait au corps (V4-218) ; les autres biens au marché noir, le risque, l'octroi et les peines (V4-88). Les politiques de V4-87 reprennent la liste `STATUTS_LEGAUX`. Les effets, les DD et les prix par dose sont à saisir dans le ruleset personnel.
+
+*Vérifié* : par des tests (noyau et service avec une base simulée) ; pas joué dans un navigateur.
