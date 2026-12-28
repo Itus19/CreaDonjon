@@ -6,8 +6,7 @@ import ChatUnreadProvider from "./useChatUnread";
 import SauvegardesProvider from "./SauvegardesProvider";
 import type { DemandeSauvegarde } from "@/lib/ui/sauvegardes";
 import type { FenetreReaction } from "@/lib/ui/reactions";
-import BandeauReaction from "./reaction/BandeauReaction";
-import BandeauSauvegarde from "./sauvegarde/BandeauSauvegarde";
+import DemandesDeLaPage from "./demandes/DemandesDeLaPage";
 import BarreTelephoneMj from "./BarreTelephoneMj";
 
 /** Une seule référence : le fournisseur repart de la liste quand elle change. */
@@ -95,11 +94,8 @@ export default function AppShell({
             et `/apercu`, dont la coquille joueur porte sa propre barre). */}
           <BarreTelephoneMj worldSlug={worldSlug} />
 
-          {/* V3.1-112 : le bandeau de la cible d'une sauvegarde demandée (hors section MJ). */}
-          <BandeauSauvegarde campaignId={campaignId} worldSlug={worldSlug} />
-
-          {/* V3.1-161 : le bandeau de réaction à un jet (partout, section MJ comprise : le MJ y continue). */}
-          <BandeauReaction campaignId={campaignId} userId={userId} isMj={isMj} />
+          {/* V4-203 : la fenêtre unique des demandes (sauvegardes, réactions, combat), partout ; elle se tait sans demande. */}
+          <DemandesDeLaPage campaignId={campaignId} worldSlug={worldSlug} userId={userId} isMj={isMj} />
 
           {overlay}
         </ChatUnreadProvider>

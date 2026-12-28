@@ -37,9 +37,8 @@ import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
-import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
-import FenetreDeChute from "./FenetreDeChute";
-import { chuteALaTable } from "@/src/core/rules/enVol";
+import GestesDeLaJoueuse from "./GestesDeLaJoueuse";
+import DemandesDuCombatJoueuse from "@/components/shell/demandes/DemandesDuCombatJoueuse";
 import PlanCombat from "./PlanCombat";
 import { aurasNommees } from "@/lib/ui/ecranBataille";
 import { usePlanReplie } from "@/components/shared/usePlanReplie";
@@ -285,17 +284,8 @@ export default function EcranDeCombatJoueuse({
       <span className="min-w-0 flex-1 truncate">{dernier.texte}</span>
     </button>
   ) : null;
-  // V4-182 (esquisse A) : son PJ tombe du ciel : la même fenêtre que chez le MJ (dés de l'app ou vrais dés).
-  const chuteDuPj = participants.flatMap((p) => {
-    const c = p.id === moiId ? chuteALaTable(p.conditions) : null;
-    return c ? [{ id: p.id, label: p.label, ...c }] : [];
-  });
-  const offres = (
-    <>
-      <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />
-      {combat.status === "running" && chuteDuPj.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chuteDuPj} onResolue={onRelire} vue="joueuse" />}
-    </>
-  );
+  // V4-203 : ce que le combat lui demande (opportunité, réaction, chute) part dans la fenêtre commune de la page.
+  const offres = <DemandesDuCombatJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} onRelire={onRelire} />;
 
   const poignee = (
     <PoigneeVerticale conteneur={centre} fraction={fraction} min={bornes.min} max={bornes.max} onChange={definirFraction} etiquette={tb("poignee")} />

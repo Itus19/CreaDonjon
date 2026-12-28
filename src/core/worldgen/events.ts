@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
+import { facteurDeViolence } from "./violenceEnVille";
 import type { RegimeAggregate, RegimeValues } from "./regime";
 import { deriveSeed } from "./seed";
 
@@ -86,7 +87,15 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "pot_de_vin", label: "Pot-de-vin", scale: "hour", place: "barracks", base: 0.15, sensitivity: { corruption: 2 }, hidden: 0.7, crime: 1, phrase: "Une bourse change de main entre un sergent et un inconnu." },
   { key: "marche_noir", label: "Marché noir", scale: "hour", place: "tavern", base: 0.15, sensitivity: { crime: 1, grip: 1 }, hours: [22, 4], hidden: 0.8, crime: 2, phrase: "Dans l'arrière-salle, on marchande des caisses sans marque." },
   { key: "reunion_secrete", label: "Réunion secrète", scale: "hour", place: "tavern", base: 0.1, sensitivity: { legitimacy: -1.5, grip: 1 }, hours: [22, 2], hidden: 0.9, phrase: "Quelques silhouettes encapuchonnées se retrouvent dans un coin sombre." },
+  // V4-50 : la violence ordinaire d'une ville ; son histoire en règle la fréquence (`facteurDeViolence`).
+  { key: "duel", label: "Duel", scale: "hour", place: "street", base: 0.04, sensitivity: { cohesion: -0.5, stability: -0.3 }, hours: [5, 8], crime: 2, incident: true, phrase: "Deux personnes se battent en duel à l'écart, devant leurs témoins." },
+  { key: "coups_dans_un_foyer", label: "Coups dans un foyer", scale: "hour", place: "street", base: 0.2, sensitivity: { prosperity: -0.8, cohesion: -0.8 }, hours: [19, 1], hidden: 0.7, crime: 1, incident: true, phrase: "Derrière une porte close, des coups et des cris étouffés ; les voisins baissent les yeux." },
+  { key: "chatiment_public", label: "Châtiment public", scale: "hour", place: "market", base: 0.04, sensitivity: { grip: 2.5 }, hours: [10, 16], repression: true, phrase: "On châtie quelqu'un au pilori devant une foule partagée." },
+  // N'arrive que là où la servitude est dans les usages.
+  { key: "travail_force", label: "Travail forcé", scale: "hour", place: "street", base: 0.4, sensitivity: { grip: 0.8 }, hours: [6, 19], repression: true, phrase: "Une file de gens au travail forcé passe sous l'œil d'un contremaître." },
   // — À la semaine —
+  { key: "vendetta", label: "Vendetta", scale: "week", place: "street", base: 0.01, sensitivity: { cohesion: -1.5, crime: 0.8 }, incident: true, phrase: "Deux familles se rendent coup pour coup ; il y a eu un mort de plus.", effects: { cohesion: -5, stability: -3 } },
+  { key: "enlevement", label: "Enlèvement", scale: "week", place: "street", base: 0.008, sensitivity: { crime: 1.5, grip: -0.5 }, incident: true, phrase: "Quelqu'un a disparu : on parle d'un enlèvement et d'une rançon.", effects: { crime: 3, stability: -3 } },
   { key: "emeute", label: "Émeute", scale: "week", place: "street", base: 0.01, sensitivity: { legitimacy: -2, prosperity: -1.5, stability: -1, grip: -0.5 }, incident: true, phrase: "Une émeute a éclaté : on parle de vitres brisées et de gardes débordés.", effects: { stability: -15, legitimacy: -8, grip: 5 }, reach: "loin" },
   { key: "incendie", label: "Incendie", scale: "week", place: "street", base: 0.03, sensitivity: { prosperity: -0.5 }, incident: true, phrase: "Un incendie a ravagé plusieurs maisons d'un quartier.", effects: { prosperity: -8, cohesion: 4 }, reach: "region" },
   { key: "epidemie", label: "Épidémie", scale: "week", place: "street", base: 0.005, sensitivity: { prosperity: -1 }, phrase: "Une fièvre court dans les quartiers pauvres ; les temples ne désemplissent pas.", effects: { prosperity: -10, stability: -6, cohesion: -4 }, reach: "loin" },
@@ -265,7 +274,7 @@ export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hou
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour) || (only && !only.has(type.key))) continue;
-    const perDay = type.base * thousands * regimeFactor(type, regime);
+    const perDay = type.base * thousands * regimeFactor(type, regime) * facteurDeViolence(type.key, city.present);
     out.push(...draw(city, regime, type, perDay / windowLength(type), day, hour, "h"));
   }
   return out;
@@ -279,7 +288,7 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
-    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present);
+    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present);
     out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
   }
   return out;
@@ -303,6 +312,28 @@ export function perceivedBy(event: CityEvent, here: { placeType: OccupantPlaceTy
 /** La fin de la peine d'une arrestation, en heures absolues ; `null` pour tout autre événement. */
 export function sentenceEnds(event: CityEvent): number | null {
   return event.sentenceHours === undefined ? null : event.day * 24 + event.hour + event.sentenceHours;
+}
+
+/**
+ * V4-50 — ce qu'un événement violent montre de plus quand la partie permet la
+ * violence crue ; clé : sa phrase ordinaire, celle que la scène garde.
+ */
+const PHRASES_CRUES: Readonly<Record<string, string>> = {
+  rixe: "Le sang coule sur le plancher, et l'un des deux ne se relève pas tout de suite.",
+  duel: "L'un tombe, l'acier dans le ventre, et met longtemps à se taire.",
+  coups_dans_un_foyer: "On entend le bruit mat des poings, puis plus rien.",
+  chatiment_public: "Le fouet ouvre le dos à chaque coup ; on compte à voix haute.",
+  mendiant_chasse: "Le bâton lui casse une dent ; il rampe pour ramasser son écuelle.",
+  travail_force: "Les fers ont mis les chevilles à vif, et qui ralentit reçoit la trique.",
+  execution_publique: "Le bourreau s'y est repris à deux fois, et la foule a crié.",
+  vendetta: "On a trouvé le corps devant la porte de sa famille, la gorge ouverte.",
+};
+const CRUES_PAR_PHRASE = new Map(EVENT_TYPES.flatMap((t) => (PHRASES_CRUES[t.key] ? [[t.phrase, PHRASES_CRUES[t.key]!] as const] : [])));
+
+/** Une nouvelle de la ville telle que la partie permet de la dire ; une affaire étouffée ne montre rien. */
+export function direLEvenement(phrase: string, violenceCrue: boolean): string {
+  const crue = violenceCrue ? CRUES_PAR_PHRASE.get(phrase) : undefined;
+  return crue === undefined ? phrase : `${phrase} ${crue}`;
 }
 
 /** La phrase de l'événement pour les faits établis ; un événement étouffé se dit à demi-mot. */

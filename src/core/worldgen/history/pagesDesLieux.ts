@@ -170,6 +170,20 @@ const GABARITS: Readonly<Record<GenreDeLieu, Gabarit>> = {
     occupants: ["brigands", "brigands", "personne", "monstres"],
     pieges: ["falling-net", "spiked-pit", "poisoned-darts"],
   },
+  antre: {
+    genre: "Antre d'une puissance",
+    vide: "Ce qui tenait le pays n'y est plus, ou ne bouge plus.",
+    vue: "Une entrée trop haute pour des gens, une pierre noircie ou polie par l'usage, et pas un oiseau.",
+    pieces: [
+      { name: "La grande salle", kind: "salle-ruinee", description: "Tout y est trop grand. Le sol porte des creux que rien d'humain n'a faits.", features: ["un creux dans le sol"] },
+      { name: "Le tas des offrandes", kind: "crypte", description: "Ce que le pays payait pour vivre : des coffres vides, des cloches fondues.", features: ["un coffre vide"] },
+      { name: "La galerie des os", kind: "galerie", description: "Des os rangés par taille, avec soin." },
+      { name: "Le seuil gravé", kind: "cour-ruinee", description: "Des suppliques gravées dans la pierre, dans plusieurs écritures.", features: ["les suppliques"] },
+    ],
+    restes: ["chain", "mirror", "reliquary", "clothes-fine", "bell", "orb", "longsword"],
+    occupants: ["monstres", "adeptes", "gardiens", "personne"],
+    pieges: ["collapsing-roof", "glyph-of-warding", "rolling-stone"],
+  },
 };
 
 const OCCUPANT_FR: Readonly<Record<Occupant, string>> = {
@@ -296,6 +310,7 @@ const GENRE_DIT: Readonly<Record<GenreDeLieu, string>> = {
   temple: "un temple dont on ne dit plus le dieu",
   village: "un village dont personne n'est revenu",
   camp: "un camp de révoltés",
+  antre: "ce qui régnait sur le pays y dormait",
 };
 
 export interface CeQuOnEnDit {

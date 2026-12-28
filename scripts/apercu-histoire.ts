@@ -20,7 +20,10 @@ import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { ecartDeLEtat, fenetreDeConvergence } from "../src/core/worldgen/history/sim/convergence";
 import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
 import { ecartsDesMoeurs, moresAuRang } from "../src/core/worldgen/history/sim/moeurs";
+import { divergenceDesReponses, tracesDeLaVille } from "../src/core/worldgen/history/sim/reponses";
 import { phraseDesMoeurs } from "../src/core/worldgen/moeurs";
+import { origineDeLaTrace, TRACES } from "../src/core/worldgen/reponses";
+import { RUINES_DE_TERRE, type NatureDeRuine } from "../src/core/worldgen/milieu";
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
 
@@ -166,6 +169,24 @@ if (sim.state.moeurs) {
     if (c < 0) continue;
     const peuple = sim.monde.peuple[c];
     console.log(`  ${s.name.padEnd(24)} ${ton(m.villes, c, "m")}${peuple < sim.monde.peupleIds.length ? ` (son peuple, au départ : ${ton(m.peuples, peuple, "m")})` : ""}`);
+  }
+}
+
+// V4-36 (spec §15.6) — ce que les sociétés ont gardé de leurs crises.
+if (sim.state.terres) {
+  const parNature = new Map<string, number>();
+  for (const e of sim.journal) if (e.kind === "land_ruined") parNature.set(e.nature, (parNature.get(e.nature) ?? 0) + 1);
+  const natures = [...parNature].map(([n, k]) => `${RUINES_DE_TERRE[n as NatureDeRuine].etat.toLowerCase()} ${k}`).join(", ");
+  const aBout = sim.state.terres.cedee.filter((c, i) => c !== null && sim.state.sites[i].founded).length;
+  console.log(`\nTerres qui ont cédé : ${natures || "aucune"} ; ${aBout} villes à la terre à bout au présent ; famines nées surtout de la terre : ${sim.journal.filter((e) => e.kind === "famine" && e.cause?.kind === "terre").length}.`);
+}
+
+if (sim.state.reponses) {
+  const { parVille, entreCapitales } = divergenceDesReponses(sim);
+  console.log(`\nRéponses aux crises : ${sim.journal.filter((e) => e.kind === "response").length} ; ${parVille.toFixed(1)} traces par ville au présent ; deux capitales ne partagent pas ${Math.round(100 * entreCapitales)} % des leurs.`);
+  for (const s of sim.state.states.filter((x) => x.founded && x.mort === null)) {
+    const c = sim.monde.siteIds.indexOf(s.capitales.at(-1)?.[1] ?? s.capitalSiteId);
+    if (c >= 0) console.log(`  ${s.name.padEnd(24)} ${tracesDeLaVille(sim.state, c).map((x) => `${TRACES[x.key].nom} (${origineDeLaTrace(x)})`).join(" ; ") || "rien"}`);
   }
 }
 

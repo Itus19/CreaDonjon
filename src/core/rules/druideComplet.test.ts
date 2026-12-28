@@ -193,7 +193,7 @@ describe("Les trois aptitudes partielles comblées (Compléter d'abord, 12 déce
 
   it("Archidruide : vingt ans d'absence ne vieillissent le corps que de deux ans", () => {
     // De 80 à 100 ans, le risque passe de 11 % à 40 % par an ; un corps qui ne prend que deux ans reste à 11 %.
-    const personnes = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, age: 80, espece: "human" }));
+    const personnes = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, age: 80, vie: 1 }));
     const morts = tirerLesMorts({ personnes, mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
     const mortsLentes = tirerLesMorts({ personnes: personnes.map((x) => ({ ...x, vieillitLentement: true })), mois: 240, graine: 7, depuisJour: 1, max: 100 }).length;
     expect(mortsLentes).toBeLessThan(morts);

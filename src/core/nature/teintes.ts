@@ -7,6 +7,6 @@ export const TEINTES = ["fire", "cold", "storm", "life", "death", "mind", "shado
 export type Teinte = (typeof TEINTES)[number];
 export type NiveauDEmpreinte = "none" | "faint" | "marked" | "strong";
 
-/** Ce qui marque une terre. Les quatre derniers genres attendent les faits de V4-42 ; les artefacts sont déjà dans l'histoire. */
+/** Ce qui marque une terre. Tout vient de l'histoire simulée, sauf les sources (V4-51, V4-42). */
 export const ORIGINES_D_EMPREINTE = ["source", "artefact", "mage_war", "magic_disaster", "power", "marked_place"] as const;
 export type OrigineDEmpreinte = (typeof ORIGINES_D_EMPREINTE)[number];
