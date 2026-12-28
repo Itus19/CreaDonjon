@@ -125,6 +125,27 @@ export function isCharmedBy(conditions: readonly string[], effects: readonly { p
  * lancer, avant que lancer le sort ne fasse tomber l'Invisibilité : c'est ce
  * qui tient l'Embuscade magique « pendant ce tour ».
  */
+/** V4-197 (Embuscade magique) : la clé « une fois » qui garde, pour le tour, l'état de la lanceuse au lancer de ce sort. */
+const cleDEtatAuLancer = (spellKey: string, etat: string) => `etat-au-lancer:${spellKey}:${etat}`;
+const gardeePourLeTour = (r: ForcedSaveFailuresBlockData["failures"][number], spellKey: string): r is typeof r & { caster_condition: string } =>
+  r.for_the_turn === true && r.caster_condition !== undefined && !r.channel_divinity && (!r.spells || r.spells.includes(spellKey));
+
+/**
+ * V4-197 (Embuscade magique) — « désavantagée contre ce sort pendant ce tour » : au lancer, les états de la lanceuse
+ * qu'une règle `for_the_turn` demande, en clés à dater du tour (le sort fait ensuite tomber l'Invisibilité, la
+ * sauvegarde suivante du même tour les relit par `etatsTenusDuLancer`).
+ */
+export function clesDesEtatsAuLancer(rules: ForcedSaveFailuresBlockData["failures"], spellKey: string, casterConditions: readonly string[]): string[] {
+  const etats = new Set(rules.filter((r) => gardeePourLeTour(r, spellKey)).map((r) => r.caster_condition!));
+  return [...etats].filter((e) => casterConditions.includes(e)).map((e) => cleDEtatAuLancer(spellKey, e));
+}
+
+/** V4-197 (Embuscade magique) — les états gardés au lancer de ce sort, s'ils datent de ce tour (`stamp`, celui de la lanceuse). */
+export function etatsTenusDuLancer(rules: ForcedSaveFailuresBlockData["failures"], spellKey: string, once: Readonly<Record<string, string>>, stamp: string): string[] {
+  const etats = new Set(rules.filter((r) => gardeePourLeTour(r, spellKey)).map((r) => r.caster_condition!));
+  return [...etats].filter((e) => once[cleDEtatAuLancer(spellKey, e)] === stamp);
+}
+
 export function etatsDeLaLanceuse(conditions: readonly string[]): string[] {
   return [...new Set(perceptionConditions(conditions).map((c) => (c === "hidden" ? "invisible" : c)))];
 }

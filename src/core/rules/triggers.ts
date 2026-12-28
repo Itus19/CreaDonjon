@@ -214,6 +214,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-195 (Discours captivant) : la cible que le lanceur ou ses compagnons combattent réussit d'office (lu par l'appelant, issue `success`). */
       success_if_fighting?: true;
+      /**
+       * V4-247 (Amis) : la cible qui porte déjà cet effet (son `id`), posé par le même lanceur, réussit d'office
+       * (« si le sort l'a visée dans les dernières 24 heures ») ; lu par l'appelant, qui connaît ses effets.
+       */
+      success_if_bears?: string;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
       /**
@@ -221,6 +226,8 @@ export type EffectNode =
        * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
        */
       splash_m?: number;
+      /** V4-247 (Flèche de foudre) : l'explosion vise les voisines seules ; la cible n'en fait pas la sauvegarde. */
+      splash_skips_target?: true;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -253,6 +260,11 @@ export type EffectNode =
       max_per_target?: FormulaNode;
       /** V4-197 : qui agit regagne autant de PV que ces dégâts. */
       drain?: true;
+      /**
+       * V4-247 (Glas) : le montant sur une cible blessée (PV sous le maximum), à la place de `amount` ; PV inconnus :
+       * `amount`. Lu avec le profil de la cible (`sansDegatsEpargnes`), qui le retire de l'effet.
+       */
+      amount_if_wounded?: FormulaNode;
     }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
@@ -322,6 +334,8 @@ export type EffectNode =
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   /**
    * ADR 0060 §3 — pose un effet qui DURE, décrit par son identifiant dans le
    * bloc `activation` de la même fiche (`durable_effects`). L'évaluateur ne
@@ -555,6 +569,8 @@ export type ResolvedEffect =
   | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number; to_lighting?: ("bright" | "dim" | "dark")[] }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   | { action: "apply_effect"; who: string; effect: string }
   | { action: "cast_spell"; who: string; spell: string; free: boolean; no_concentration?: true; max_rounds?: number }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
@@ -677,8 +693,10 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       success_if_fighting: z.literal(true).optional(),
+      success_if_bears: z.string().min(1).max(60).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
       splash_m: z.number().positive().max(30).optional(),
+      splash_skips_target: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -706,6 +724,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         max_per_target: zFormulaNode.optional(),
         /** V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que ces dégâts (le jet, avant les défenses de la cible). */
         drain: z.literal(true).optional(),
+        amount_if_wounded: zFormulaNode.optional(),
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
@@ -757,6 +776,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       not_magic: z.boolean().optional(),
     }),
     z.object({ action: z.literal("grant_inspiration"), who: z.string().min(1) }),
+    z.object({ action: z.literal("give_item"), who: z.string().min(1), item: z.string().min(1).max(80) }),
     z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1), unwilling_save: z.object({ ability: z.string().min(1), dc: zFormulaNode }).optional() }),
     z.object({
       action: z.literal("cast_spell"),
@@ -1295,6 +1315,8 @@ function resolveEffect(
       };
     case "grant_inspiration":
       return { resolved: { action: "grant_inspiration", who: effect.who }, branch: [] };
+    case "give_item":
+      return { resolved: { action: "give_item", who: effect.who, item: effect.item }, branch: [] };
     case "summon":
       return {
         resolved: {

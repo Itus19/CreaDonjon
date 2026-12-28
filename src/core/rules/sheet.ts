@@ -273,6 +273,8 @@ export interface SheetResource {
   recharge_amount?: RuleResource["recharge_amount"];
   /** V4-111 (brique A5) : le jet de la dernière charge (l'objet détruit ou devenu ordinaire). */
   last_charge?: RuleResource["last_charge"];
+  /** V4-197 (Présage) : le dé tiré et noté à chaque Repos long. */
+  rest_value?: RuleResource["rest_value"];
   /** Clé de la fiche (ou de l'objet) qui la déclare. */
   source: string;
 }
@@ -522,6 +524,11 @@ export interface DerivedSheet {
   damageDefenses: DamageDefenses;
   /** V4-195 : les dégâts réduits d'un dé (Résistance), par type. */
   damageReduction: ReductionDeDegats[];
+  /**
+   * V4-247 (Armure d'Agathys ; cible `retaliation.melee.<type>`) : les dégâts que subit qui le touche d'une attaque au
+   * corps à corps, tant qu'il lui reste des PV temporaires ; montant figé à la pose (l'emplacement).
+   */
+  retaliation: { type: string; amount: number; label: string }[];
   /** V3.1-180 (ADR 0078) : la lumière que le personnage émet (`light.bright`, `light.dim`, en mètres) ; `null` s'il n'en émet pas. */
   light: { bright: number; dim: number } | null;
   /** V3.1-180 (M15) : les étiquettes qui ne peuvent pas le viser (`untargetable.divination`). */
@@ -651,6 +658,11 @@ export interface DerivedSheet {
    * chaque tour, tant que le personnage se concentre sur l'un de ces sorts (ceux qu'accorde l'aptitude qui porte la cible).
    */
   bonusAttackWhileConcentrating?: string[];
+  /**
+   * V4-247 (Vif carquois, cible `bonus_attack.ranged`) : l'action Bonus paie ce nombre d'attaques d'une arme à
+   * distance, l'action épuisée, tant que l'effet dure (il tient par la Concentration du sort).
+   */
+  rangedBonusAttacks?: number;
 }
 
 export interface DamageDefenses {
@@ -1405,6 +1417,9 @@ export function characterSheet(
   const damageReduction: ReductionDeDegats[] = allModifiers
     .filter((m) => m.target.startsWith("damage_reduction.") && m.op === "add" && m.dice)
     .flatMap((m) => m.dice!.filter((d) => !d.soustrait).map((d) => ({ type: m.target.slice("damage_reduction.".length), count: d.count, faces: d.faces, label: m.label })));
+  const retaliation = allModifiers
+    .filter((m) => m.target.startsWith("retaliation.melee.") && m.op === "add" && (m.value ?? 0) > 0)
+    .map((m) => ({ type: m.target.slice("retaliation.melee.".length), amount: m.value!, label: m.label }));
   // V3.1-180 (ADR 0078) : la lumière émise ; les cibles et sorts qui ne peuvent pas le viser.
   const rayon = (cible: string) => (allModifiers.some((m) => m.target === cible) ? resolveTargetStack(cible, allModifiers, 0, null).value : 0);
   const light = rayon("light.bright") > 0 || rayon("light.dim") > 0 ? { bright: rayon("light.bright"), dim: rayon("light.dim") } : null;
@@ -1497,6 +1512,7 @@ export function characterSheet(
     ...new Set(features.filter((f) => f.modifiers.some((m) => m.target === "bonus_attack.while_concentrating" && (m.value ?? 0) > 0)).flatMap((f) => (f.spells ?? []).map((sp) => sp.key))),
   ];
   const agileStrikes = drapeau("unarmed_strike.after_bardic_inspiration");
+  const rangedBonusAttacks = Math.max(0, ...allModifiers.filter((m) => m.target === "bonus_attack.ranged" && m.op === "add").map((m) => m.value ?? 0));
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
   const armeDeSort = facesDeSort.length > 0
@@ -1600,7 +1616,7 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
@@ -1613,6 +1629,7 @@ export function characterSheet(
     ...(frDeForme.length > 0 ? { wildShapeCrMax: Math.max(...frDeForme) } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
     ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),
+    ...(rangedBonusAttacks > 0 ? { rangedBonusAttacks } : {}),
     ...(agileStrikes ? { agileStrikes: true as const } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
@@ -1730,6 +1747,7 @@ function computeResources(p: {
           ...(r.regain ? { regain: r.regain } : {}),
           ...(r.recharge_amount ? { recharge_amount: r.recharge_amount } : {}),
           ...(r.last_charge ? { last_charge: r.last_charge } : {}),
+          ...(r.rest_value ? { rest_value: r.rest_value } : {}),
           source: src.key,
         });
       else if (max === existing.max) {
