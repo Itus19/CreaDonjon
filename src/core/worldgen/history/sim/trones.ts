@@ -1,7 +1,7 @@
 import type { WorldSimState } from "./etat";
 
 /**
- * V4-44 (spec §22) — l'état des trônes dans la simulation, et ce que leur
+ * V4-44 (spec §23) — l'état des trônes dans la simulation, et ce que leur
  * trouble pèse sur la stabilité. À part de `successions.ts`, qui fait vivre
  * les règnes à partir de la politique et des guerres, pour que la politique
  * puisse le lire sans dépendre des successions.

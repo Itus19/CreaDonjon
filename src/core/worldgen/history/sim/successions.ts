@@ -13,7 +13,7 @@ import { fonder } from "./revoltes";
 import type { TroneSim } from "./trones";
 
 /**
- * V4-44 (spec §22) — à chaque fin de règne, la loi du royaume dit qui
+ * V4-44 (spec §23) — à chaque fin de règne, la loi du royaume dit qui
  * hérite : une régence quand c'est un enfant, une crise quand la règle ne
  * tranche pas, un partage quand les héritiers se divisent les villes, une
  * union quand le trône est vide et qu'un mariage donne un droit au voisin.

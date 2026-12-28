@@ -10,7 +10,7 @@ import { deriveSeed } from "./seed";
 import type { FormeDeMarque, MarqueDeViolence } from "./violence";
 
 /**
- * V4-50 (specs/histoire-du-monde.md §23) — la violence d'une ville au présent :
+ * V4-50 (specs/histoire-du-monde.md §24) — la violence d'une ville au présent :
  * combien il y en a de chaque forme, d'où elle vient, si on l'admet, si on la
  * punit ou si on la tait ; ce que ses gens en portent ; et comment le moteur
  * le dit, sobrement ou sans détour, selon les réglages de la partie.

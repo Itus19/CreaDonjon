@@ -18,7 +18,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 
 **Dépend de.** V4-35.
 
-**Ce qui a été fait** (27 décembre 2026, spec `specs/histoire-du-monde.md` §22).
+**Ce qui a été fait** (27 décembre 2026, spec `specs/histoire-du-monde.md` §23).
 - Quatre lois de succession et trois façons de dire qui peut régner, tirées d'après les mœurs de la capitale ; régences, crises, partages, unions et mariages, chacun avec sa cause au journal.
 - Les maisons suivent la loi : élues ou désignées sans usurpation, renversées plus souvent après une crise ; les règnes d'après le présent finissent aux dates jouées.
 - Le trône au présent : une ligne du bloc « Ville », la section « Histoire » de l'État, le récit et les rumeurs.

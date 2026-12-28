@@ -78,6 +78,8 @@ export interface SortFiche {
   listes?: readonly string[];
   /** V4-197 (Magie envoûtante) : le sort se lance par l'action (son temps d'incantation) ; absent : inconnu. */
   parAction?: boolean;
+  /** V4-197 (Âme radiante) : les types des dégâts du sort (`radiant`) ; absents : aucun connu. */
+  typesDegats?: readonly string[];
   /** V4-144 : la zone du sort (`spell_casting.area`) ; présente, le lancer ciblé coche plusieurs créatures. */
   zone?: ZoneDeSort | null;
   /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */

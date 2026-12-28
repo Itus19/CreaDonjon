@@ -1610,17 +1610,26 @@ export async function castSoloSpell(
       }
     }
   }
-  // V4-197 (Bouffée de Sorcellerie sauvage, Marée du chaos) : après un sort par un emplacement, ce qui suit tout sort
-  // d'office (`automatic`) se joue, sur le personnage ; l'activation tranche le reste (une fois par tour, la ressource).
-  if (params.campaignId && slotLevel > 0) {
-    for (const suite of proposalsAfterSpell(ctx.sheet.features, { school: spell.school ?? null, slotLevel, heals: spell.genre === "heal", classLists: spell.listes ?? [] }).filter((x) => x.dOffice)) {
+  // V4-197 (Âme radiante) : les créatures que le sort a blessées, et les types de ces dégâts, lus dans ses effets.
+  const blessees = effects.flatMap((e) => (e.action === "deal_damage" && e.who !== ctx.entityId && e.amount > 0 && e.damage_type ? [{ who: e.who, type: e.damage_type.toLowerCase() }] : []));
+  const typesInfliges = [...new Set(blessees.map((b) => b.type))];
+  // V4-197 (Bouffée de Sorcellerie sauvage, Marée du chaos, Âme radiante) : ce qui suit tout sort d'office (`automatic`)
+  // se joue (la Bouffée ne suit qu'un sort par un emplacement : `with_slot`) ; sur le personnage, ou, pour une suite qui
+  // vise une créature, sur la première que le sort a blessée d'un type que la suite attend. L'activation tranche le reste.
+  if (params.campaignId) {
+    for (const suite of proposalsAfterSpell(ctx.sheet.features, { school: spell.school ?? null, slotLevel, heals: spell.genre === "heal", classLists: spell.listes ?? [], damageTypes: typesInfliges }).filter((x) => x.dOffice)) {
+      const declencheur = ctx.sheet.features.find((f) => f.key === suite.ruleKey)?.activation?.activations.find((a) => a.id === suite.activationId)?.trigger;
+      const attendus = declencheur?.on === "spell_cast" ? declencheur.damage_types : undefined;
+      const visee = suite.cible ? blessees.find((b) => attendus === undefined || attendus.includes(b.type)) : undefined;
+      // Hors combat, une créature n'est pas une ligne : la suite ne se joue pas (elle viserait le personnage).
+      if (suite.cible && !visee?.who.startsWith("participant:")) continue;
       const r = await activateFeature(supabase, {
         entityId: ctx.entityId,
         campaignId: params.campaignId,
         ruleKey: suite.ruleKey,
         activationId: suite.activationId,
         variantId: null,
-        targetParticipantIds: [],
+        targetParticipantIds: visee?.who.startsWith("participant:") ? [visee.who.slice("participant:".length)] : [],
         callerId: params.callerId,
         callerIsGm: true,
         locale: params.locale,
@@ -1632,7 +1641,7 @@ export async function castSoloSpell(
   // V4-197 (Foulée des fées, Magie envoûtante) : une suite que la phrase nomme (« foulée brumeuse, provocatrice »), parmi
   // celles que ce sort propose (hors celles jouées d'office) ; sa cible, la créature nommée, sinon le personnage.
   if (params.campaignId) {
-    const infoDuSort = { school: spell.school ?? null, slotLevel, heals: spell.genre === "heal", classLists: spell.listes ?? [], spellKey: spell.key, castByAction: (spell.castingTime?.unit ?? "action") === "action" };
+    const infoDuSort = { school: spell.school ?? null, slotLevel, heals: spell.genre === "heal", classLists: spell.listes ?? [], spellKey: spell.key, castByAction: (spell.castingTime?.unit ?? "action") === "action", damageTypes: typesInfliges };
     const nommee = suiteNommeeDansLaPhrase(params.text ?? "", proposalsAfterSpell(ctx.sheet.features, infoDuSort).filter((x) => !x.dOffice && !x.apresUnSoin));
     if (nommee) {
       const lignes = nommee.cible && running ? await listCombatParticipants(supabase, running.id) : [];

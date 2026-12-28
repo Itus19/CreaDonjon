@@ -51,6 +51,8 @@ export interface Contree {
   perteDeLAnnee: number;
   /** V4-79 : ce que l'histoire du monde a laissé de gibier et de prédateurs ; absent, comme à l'ordinaire. */
   histoire?: NatureDuPresent;
+  /** V4-101 : une terre perdue, où vivent encore les dinosaures ; absent ailleurs. */
+  perdue?: true;
 }
 
 export interface DateDeNature {

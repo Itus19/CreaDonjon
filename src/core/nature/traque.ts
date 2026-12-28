@@ -210,7 +210,7 @@ export function ajouterUnePeau(inv: InventoryBlockData, a: Animal, id: string): 
 
 /** Ce qu'une bête altérée laisse, au sac : un objet à part, que les connaisseurs achètent. */
 export function ajouterDesRestes(inv: InventoryBlockData, r: Restes, id: string): InventoryBlockData {
-  const k = inv.items.findIndex((i) => i.remains?.species === r.key);
+  const k = inv.items.findIndex((i) => i.remains?.kind === r.kind && i.remains.species === r.key);
   if (k >= 0) return { ...inv, items: inv.items.map((i, j) => (j === k ? { ...i, qty: i.qty + 1 } : i)) };
   const item = { id, label: r.name, qty: 1, weight: { value: r.lb, unit: "lb" as const }, remains: { kind: r.kind, species: r.key } } as InventoryItem;
   return { ...inv, items: [...inv.items, item] };

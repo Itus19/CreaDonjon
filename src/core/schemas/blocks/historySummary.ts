@@ -124,7 +124,7 @@ export const zHistoryPresent = z.object({
   /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
   land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
   /**
-   * V4-44 (spec §22) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
+   * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
    */
   thrones: z
@@ -139,7 +139,7 @@ export const zHistoryPresent = z.object({
     .max(2_000)
     .optional(),
   /**
-   * V4-50 (spec §23) — les violences dont une ville porte la marque, la plus vive d'abord : `[année, rang de la forme, force de 1 à 10, État qui l'a
+   * V4-50 (spec §24) — les violences dont une ville porte la marque, la plus vive d'abord : `[année, rang de la forme, force de 1 à 10, État qui l'a
    * faite, peuple visé]`. Une ville sans marque n'y est pas.
    */
   scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
@@ -197,11 +197,13 @@ export const zResumeLegende = z.tuple([
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
 
 /**
- * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne), nom,
- * dernier lieu connu (une ville ou une ruine), année du fait, figure, État.
+ * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne ; V4-51 :
+ * 3 bâton, 4 armure, 5 livre, 6 instrument, 7 sceau), nom, dernier lieu connu
+ * (une ville ou une ruine), année du fait, figure, État. Sa puissance et sa
+ * renommée ne se gardent pas : elles se redéduisent (`natureDesArtefacts.ts`).
  */
 export const zResumeArtefact = z.tuple([
-  z.number().int().min(0).max(2),
+  z.number().int().min(0).max(7),
   z.string().min(1).max(300),
   zId,
   zAnnee,

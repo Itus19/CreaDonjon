@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§23), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -794,25 +794,71 @@ Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou 
 3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
 4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.
 
-## 21. La longévité des espèces (V4-41, 27 décembre)
+---
+
+## 21. Les artefacts jouables (V4-51, 28 décembre)
+
+Un artefact de l'histoire s'équipe et sert. Deux valeurs le décrivent, et l'une ne dit rien de l'autre : **ce qu'il est** (sa puissance) et **ce qu'on en dit** (sa renommée). Tout est dans `history/artefacts.ts` et `history/natureDesArtefacts.ts` ; rien n'est stocké, tout se redéduit du résumé à graine fixe.
+
+### 21.1 Combien, et de quels faits
+
+Le nombre suit la durée et la taille de l'histoire (`nombreDArtefacts`), 126 au plus et moins de 16 ko dans le résumé. Les genres prennent chacun leur tour, pour qu'aucun ne chasse les autres.
+
+| Genre | Né de |
+|---|---|
+| Épée | Une victoire |
+| Armure | La défaite qui a coûté sa capitale à un État |
+| Relique, livre | Une figure d'un fléau ; un livre si elle pratiquait la magie |
+| Couronne | Un royaume tombé |
+| Instrument, bâton | Une figure de révolte ; un bâton si elle pratiquait la magie |
+| Sceau | Une fondation |
+| Bâton | Une figure qui a mené un exode |
+
+### 21.2 Ce qu'il est, ce qu'on en dit
+
+- **La puissance** va de rien à légendaire. Une figure qui pratiquait la magie laisse presque toujours un objet magique, et plus fort ; un fait majeur et mille ans d'âge aident un peu. **Beaucoup n'ont aucune magie.** Qui pratiquait la magie se tire d'après le rôle (`pratiquaitLaMagie`) : V4-42 remplacera ce seul endroit.
+- **Le but** (vaincre, protéger, régner, guérir, sceller) vient du genre, avec une part de hasard. Il oriente le choix de la fiche.
+- **La renommée** va d'oublié à connu de tous : les légendes (§5.8), les récits gardés (§20.1), l'importance de la figure. Une maison effacée emporte ses objets dans l'oubli.
+
+Seul un artefact qui porte une vraie magie marque la terre (V4-99) ou maudit un lieu (V4-240).
+
+### 21.3 De l'origine aux propriétés
+
+La table `PROPRIETES` donne, par genre, des **clés de fiches** d'objets magiques du SRD et les buts qu'elles servent ; aucun chiffre. La rareté se lit sur la fiche **du ruleset de la partie**. Le moteur prend une fiche de la rareté voulue, qui sert le but si possible ; à défaut une plus modeste, jamais une plus forte ; sans aucune, l'objet est ordinaire.
+
+### 21.4 En jeu
+
+1. **On le trouve** dans un lieu d'aventure (§19) et on le prend. Il entre dans le sac sous son nom, avec l'apparence d'un objet ordinaire (« Épée de Marn (Épée longue) »), marqué non identifié, **qu'il soit magique ou non**. Son identité est rangée à part (V4-95).
+2. **Sa page** naît, avec « Ce qu'on en dit », vrai ou faux. Ce qu'il est, sa renommée et qui le veut sont dans l'infobox réservée au MJ.
+3. **Sa nature se découvre** comme pour tout objet : une heure d'étude, le sort Identification, ou en s'en servant. La page l'écrit alors, à la suite de la rumeur.
+
+### 21.5 Qui le veut
+
+`pretendantsDe`, d'après la renommée et jamais la puissance : personne pour un objet oublié, trois au plus. Dans l'ordre : la maison de la figure (pour une couronne, celle d'une figure du royaume tombé), le clergé pour ce qui guérit ou scelle, l'État, une personne qui collectionne dans une grande ville.
+
+### 21.6 La convoitise
+
+Le personnage qui porte **au vu de tous** un artefact connu de tout un pays, dans une ville où un prétendant a des gens, y laisse un tort (`intrigues/convoitise.ts`) : une dépossession, dont il est l'auteur, une fois par objet et par prétendant dans chaque ville. Les suites ordinaires (`intrigues.md` §13) font le reste : on se plaint, on demande réparation, on fait chanter, on se venge, et les attitudes suivent. Un objet caché ne se remarque pas.
+
+## 22. La longévité des espèces (V4-41, 27 décembre)
 
 Tous les peuples ne vivent pas le même temps, et cela change leurs naissances, leur mémoire et leurs règnes. Code : `src/core/worldgen/longevite.ts` (les rythmes), `history/sim/longevite.ts` (la simulation), `history/memoire.ts` (les témoins).
 
-### 21.1 D'où viennent les âges
+### 22.1 D'où viennent les âges
 
 - La longévité se lit sur la **fiche de l'espèce** (bloc `species_traits`, `lifespan`), jamais dans une table du code : `services/longevites.ts`. Pour « jusqu'à » ou un intervalle, on garde le plus grand âge dit.
 - L'âge adulte est `adult_age` si la fiche le donne, sinon un cinquième de la vie (18 ans pour 90).
 - Un lignage prend l'âge de son espèce ; une fiche muette, celui de la fiche officielle de même clé.
 - La vie de référence est de 90 ans. **Un peuple sans espèce, ou d'une espèce de 90 ans, vit exactement comme avant ce ticket.**
 
-### 21.2 L'espèce d'un peuple
+### 22.2 L'espèce d'un peuple
 
 - Une carte d'Azgaar ne dit pas l'espèce de ses peuples. L'écran « Nouvelle partie » la propose d'après leur langue (« Elven », « Dwarven »…), sinon Humain ; on la change peuple par peuple, on la tire au sort, ou on remet tout le monde humain.
 - Au tirage, un peu plus d'un tiers des peuples restent humains, et un peuple issu d'un autre garde son espèce.
 - L'import depuis l'accueil n'applique que ce que dit la langue.
 - L'espèce est copiée dans le monde à sa création (`cultures[].species`) : l'histoire ne change pas si la fiche change ensuite.
 
-### 21.3 Ce que cela change dans l'histoire
+### 22.3 Ce que cela change dans l'histoire
 
 Soit *f* la longévité divisée par 90.
 
@@ -826,22 +872,22 @@ Soit *f* la longévité divisée par 90.
 
 Le présent de la carte reste tenu (§6), même pour un peuple qui a peu d'enfants. Après le présent, les successions suivent la même mesure (`apres.ts`), et les PNJ du wiki vieillissent selon la fiche de leur espèce (`annees.ts`).
 
-### 21.4 Les témoins
+### 22.4 Les témoins
 
 - La page d'une ville garde au plus douze faits de son histoire (maîtres, fléaux, refondation, ancien nom), aussi loin que vit l'espèce la plus âgée de ses habitants (`history_present.memory`, avec `species`).
 - En partie, le moteur compare chaque fait à l'âge des présents **qui vivent ici** : le personnel et les habitués calculés, et les PNJ du wiki qui y travaillent. Une personne se souvient de ce qu'elle a vu à partir de 8 ans. Qui est de passage n'est témoin de rien.
 - Le récit reçoit au plus deux témoins et trois faits chacun, parmi les secrets du lieu, avec la consigne d'en parler comme d'un souvenir.
 - Une personne calculée a un âge fixe, tiré dans sa tranche à la mesure de son espèce, et son espèce se lit sur son étiquette : « aubergiste, âgé·e (elfe) ».
 
-### 21.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
+### 22.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
 
 Le temps de calcul ne bouge pas. 50 villes sur 74 ont une mémoire (34 sans espèces), avec 2,8 faits en moyenne au lieu de 0,6.
 
-## 22. Les règles de succession (V4-44, 27 décembre)
+## 23. Les règles de succession (V4-44, 27 décembre)
 
 Chaque royaume a sa façon de choisir qui règne, et c'est elle qui fabrique les crises. Code : `src/core/worldgen/succession.ts` (les lois et leurs phrases), `history/sim/successions.ts` (la simulation), `history/sim/trones.ts` (l'état des trônes), `history/lineages.ts` (les maisons).
 
-### 22.1 Les lois
+### 23.1 Les lois
 
 Tirées une fois, à graine fixe, d'après les mœurs de la capitale (§14). Aucune société n'est condamnée à une seule loi.
 
@@ -854,7 +900,7 @@ Tirées une fois, à graine fixe, d'après les mœurs de la capitale (§14). Auc
 
 Qui peut régner : tout le monde, les hommes seuls ou les femmes seules (à égalité). Une société fermée réserve plus souvent le trône, et reste alors plus souvent sans héritier.
 
-### 22.2 Ce qui arrive à la fin d'un règne
+### 23.2 Ce qui arrive à la fin d'un règne
 
 | Fait | Quand | Effet |
 |---|---|---|
@@ -866,28 +912,28 @@ Qui peut régner : tout le monde, les hommes seuls ou les femmes seules (à éga
 
 Chaque fait est au journal (`succession:<année>:<État>:<issue>`) avec la fin de règne qui l'a causé ; une crise dit aussi sa raison. Dans la fenêtre de convergence (§6), ni partage ni union : la carte reprend la main.
 
-### 22.3 Les maisons
+### 23.3 Les maisons
 
 - Une usurpation arrive une fois sur trois juste après une crise.
 - Une élection porte une autre maison une fois sur deux, une désignation une fois sur cinq : une maison qui a déjà régné, ou une maison neuve. Personne n'est renversé, donc aucune rancune n'en naît.
 - Après le présent, les règnes finissent aux dates que la simulation a jouées et suivent la même loi (`apres.ts`). Un monde sans simulation gardée tire ses règnes comme avant.
 
-### 22.4 Ce que le jeu en montre
+### 23.4 Ce que le jeu en montre
 
 - Le résumé garde les trônes du présent (`present.thrones`), et la page d'une ville celui dont elle dépend (`history_present.throne`) : une ligne « Trône » dans le bloc « Ville ».
 - La section « Histoire » d'un État dit sa loi et le trouble en cours.
 - Le récit le reçoit parmi les secrets du lieu ; une régence ou une crise voisine arrive en rumeur, avec sa source.
 - Les traits des enfants (qui ressemble à qui) attendent les traits hérités de V4-33.
 
-### 22.5 Mesures (Anteau, 2 000 ans)
+### 23.5 Mesures (Anteau, 2 000 ans)
 
 855 règnes, 99 crises, 54 régences, 86 mariages, 17 partages et 7 unions ; l'histoire complète prend 3 à 3,5 s. Le banc de cohérence (§12.8) passe de 21 à 19 écarts : les villes changent maintenant de maître assez souvent.
 
-## 23. La violence des sociétés (V4-50, 28 décembre)
+## 24. La violence des sociétés (V4-50, 28 décembre)
 
 La violence d'une société a des formes, des causes et des suites. Le moteur en fait des faits ; ce que le récit en montre dépend des réglages de la partie. Code : `src/core/worldgen/violence.ts` (les marques), `violenceEnVille.ts` (le présent d'une ville), `history/sim/violences.ts` (la couche).
 
-### 23.1 Cinq formes
+### 24.1 Cinq formes
 
 | Forme | Ce qu'elle recouvre | Ce qui la fait monter | Ce qui la fait baisser |
 |---|---|---|---|
@@ -899,7 +945,7 @@ La violence d'une société a des formes, des causes et des suites. Le moteur en
 
 `violenceDeLaVille` rend pour chaque forme un niveau (0 à 1, jamais montré), ses deux causes les plus lourdes en mots, et ce que la ville en fait : on l'**admet**, la loi la **punit** (V4-47), ou tout le monde sait et se **tait**. Rien n'est stocké (règle 16). Le commerce d'êtres humains et ses routes attendent V4-219 : ici, seule compte la place de la servitude dans une ville.
 
-### 23.2 Dans la simulation : trois drames, toujours avec leur cause
+### 24.2 Dans la simulation : trois drames, toujours avec leur cause
 
 La couche `violences` passe après les réponses aux crises. Chacun de ses faits (`violence:<année>:<ville>:<forme>`) cite un événement d'une autre couche.
 
@@ -911,25 +957,25 @@ La couche `violences` passe après les réponses aux crises. Chacun de ses faits
 
 Un sac s'écrit l'année du siège. L'identifiant de sa guerre ne se fixe qu'à la paix : `relierLesCauses` corrige le lien si un allié est tombé entre-temps. Même une rancune tenace ne rouvre pas une guerre l'année où l'on signe la paix.
 
-### 23.3 Des marques qui durent
+### 24.3 Des marques qui durent
 
-Chaque drame laisse une marque sur la ville : année, forme, force, qui l'a fait, le peuple visé. Elle perd 4 millièmes de force par an, moins vite chez un peuple qui vit longtemps (§21), et s'oublie sous 0,2 : un sac se lit encore un siècle plus tard. Quatre marques au plus. Une ville marquée se ferme un peu aux étrangers.
+Chaque drame laisse une marque sur la ville : année, forme, force, qui l'a fait, le peuple visé. Elle perd 4 millièmes de force par an, moins vite chez un peuple qui vit longtemps (§22), et s'oublie sous 0,2 : un sac se lit encore un siècle plus tard. Quatre marques au plus. Une ville marquée se ferme un peu aux étrangers.
 
-Le résumé garde les marques (`present.scars`), la page d'une ville aussi (`history_present.scars`). La frise les écrit au genre « traumatisme », toujours sobrement ; elles entrent dans la section « Histoire », dans ce que les témoins ont vu (§21.4) et dans les légendes. Les gens en fuite comptent parmi les réfugiés de la ville qui les reçoit.
+Le résumé garde les marques (`present.scars`), la page d'une ville aussi (`history_present.scars`). La frise les écrit au genre « traumatisme », toujours sobrement ; elles entrent dans la section « Histoire », dans ce que les témoins ont vu (§22.4) et dans les légendes. Les gens en fuite comptent parmi les réfugiés de la ville qui les reçoit.
 
-### 23.4 En partie
+### 24.4 En partie
 
 - **La ville** : le récit reçoit, réservé au MJ, les formes marquées, leurs causes et ce que la ville en fait. Le bloc « Ville » les dit au MJ sur une ligne « Violence ».
 - **Les gens** : une personne calculée peut porter sa part (`passeViolent`) : orpheline, veuve, estropiée, captive revenue, témoin, soldat, bourreau, dénonciatrice… Ce passé vient d'une marque de la ville qu'elle a l'âge d'avoir vécue, ou des formes où la ville baigne ; il est le même à chaque visite, et se donne au récit comme un secret, deux personnes par tour au plus. Une fiche écrite à la main n'en reçoit jamais : le wiki l'emporte.
 - **Les événements** : six types de plus au catalogue de la vie en ville (duel, coups dans un foyer, châtiment public, travail forcé, vendetta, enlèvement), et une fréquence des événements violents réglée par l'histoire de la ville (`facteurDeViolence`), en plus de son régime.
 - **Les suites** : ce que le personnage commet suit la loi du lieu et sa réputation (`specs/vie-du-monde.md` §18).
 
-### 23.5 Sobre ou montré
+### 24.5 Sobre ou montré
 
 Chaque fait existe en trois couches : la phrase sobre, toujours dite ; ce que montre la « violence crue » ; ce que nomment les « thèmes durs ». Réglages coupés, le moteur a les mêmes faits et n'en donne que la première.
 
 Les violences sexuelles n'existent que dans la troisième couche : un fait du passé, dit en un mot, avec la consigne de ne jamais le mettre en scène, quel que soit le ton. Aucune ne vise un enfant : qui était enfant au moment d'un drame y a perdu les siens, l'a vu ou a fui, rien d'autre.
 
-### 23.6 Mesures (Anteau, 2 000 ans)
+### 24.6 Mesures (Anteau, 2 000 ans)
 
 968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).

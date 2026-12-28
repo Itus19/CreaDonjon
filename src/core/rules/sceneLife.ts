@@ -330,7 +330,7 @@ const PASSES_DITS = 2;
 const MARQUES_DITES = 2;
 
 /**
- * V4-50 (specs/histoire-du-monde.md §23) — la violence du lieu, réservée au
+ * V4-50 (specs/histoire-du-monde.md §24) — la violence du lieu, réservée au
  * MJ : combien il y en a et d'où elle vient, ce qui a marqué la ville, et ce
  * que deux présents en portent. Le moteur a décidé des faits ; les réglages de
  * la partie disent seulement jusqu'où on les montre.

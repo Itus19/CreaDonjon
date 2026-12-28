@@ -128,6 +128,13 @@ describe("V4-197 (Foulée des fées, Magie envoûtante) — un sort nommé, un s
     expect(spellCastMatches(trigger, { school: "Illusion", slotLevel: 1, castByAction: false })).toBe(false);
     expect(spellCastMatches(trigger, { school: "Illusion", slotLevel: 1 })).toBe(false);
   });
+
+  it("`damage_types` : seulement un sort qui inflige l'un de ces types, sort mineur compris", () => {
+    const trigger = { on: "spell_cast" as const, damage_types: ["radiant"] };
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 0, damageTypes: ["Radiant"] })).toBe(true);
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 3, damageTypes: ["fire"] })).toBe(false);
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 3 })).toBe(false);
+  });
 });
 
 describe("V4-197 (Foulée des fées) — la suite que la phrase choisit, en solo", () => {

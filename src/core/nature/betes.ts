@@ -14,15 +14,15 @@ import { NIVEAUX_DE_RESERVE, niveauxDeLaContree, pressionDeLaContree, type Contr
  * les tirages sont à graine fixe.
  */
 
-export type PaysDesBetes = Pick<Contree, "biome" | "relief" | "climat">;
+export type PaysDesBetes = Pick<Contree, "biome" | "relief" | "climat" | "perdue">;
 
 /** Celles qui ne quittent pas l'eau : ni route, ni traque. */
 const DANS_L_EAU: ReadonlySet<string> = new Set(["archelon", "giant-octopus", "giant-shark", "hunter-shark", "killer-whale", "plesiosaurus", "reef-shark", "swarm-of-piranhas"]);
 
 /** Le gros gibier qui charge au lieu de fuir : dangereux sur la route, et au bout d'une piste. */
-const QUI_CHARGENT: ReadonlySet<string> = new Set(["boar", "giant-boar", "warthog", "giant-goat", "hippopotamus", "rhinoceros", "buffalo", "aurochs", "musk_ox", "elephant", "mammoth", "walrus"]);
+const QUI_CHARGENT: ReadonlySet<string> = new Set(["boar", "giant-boar", "warthog", "giant-goat", "hippopotamus", "rhinoceros", "buffalo", "aurochs", "musk_ox", "elephant", "mammoth", "walrus", "triceratops", "ankylosaurus"]);
 /** … dont celui qui s'en prend à des voyageurs sans qu'on le cherche. */
-const QUI_CHARGENT_SUR_LA_ROUTE: ReadonlySet<string> = new Set(["boar", "giant-boar", "warthog", "giant-goat", "hippopotamus", "rhinoceros"]);
+const QUI_CHARGENT_SUR_LA_ROUTE: ReadonlySet<string> = new Set(["boar", "giant-boar", "warthog", "giant-goat", "hippopotamus", "rhinoceros", "triceratops", "ankylosaurus"]);
 
 export const especeDeBete = (key: string): Animal | null => ANIMALS.find((a) => a.key === key) ?? null;
 /** Fait-elle face quand elle voit venir quelqu'un ? Un prédateur ou un gibier qui charge, oui ; les autres détalent. */
@@ -39,8 +39,11 @@ export function familleDeLEspece(a: Pick<Animal, "key" | "role">): ReserveFamily
   return familleDeLaBete(a.role) ?? (ordinaire ? familleDeLaBete(ordinaire.role) : null);
 }
 
-/** Vit-elle ici ? Le biome, le relief et le climat ; jamais une bête des terres perdues ni du fond de l'eau. */
+const estPerdue = (a: Pick<Animal, "habitats">): boolean => a.habitats?.includes("lost_lands") === true;
+
+/** Vit-elle ici ? Le biome, le relief et le climat ; jamais une bête du fond de l'eau. V4-101 : celles des terres perdues ne vivent que là. */
 export function vitIci(a: Animal, c: PaysDesBetes): boolean {
+  if (estPerdue(a)) return c.perdue === true && !DANS_L_EAU.has(a.key);
   if (DANS_L_EAU.has(a.key) || !a.biomes.includes(c.biome)) return false;
   const climat = climatDeNature(c.climat);
   const convient = (x: Pick<Animal, "climates" | "relief">) => (!x.climates || x.climates.includes(climat)) && (!x.relief || x.relief.some((r) => c.relief.includes(r)));
@@ -50,7 +53,7 @@ export function vitIci(a: Animal, c: PaysDesBetes): boolean {
 
 const creature = (a: Animal): Creature[] => {
   const cle = a.srd ?? a.modelSrd;
-  return cle && a.xp !== undefined ? [{ key: cle, xp: a.xp, nom: a.name, espece: a.key }] : [];
+  return cle && a.xp !== undefined ? [{ key: cle, xp: a.xp, nom: a.name, espece: a.key, ...(estPerdue(a) ? { perdue: true as const } : {}) }] : [];
 };
 
 /**

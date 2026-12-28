@@ -6,7 +6,7 @@ import type { Occupant } from "../occupants";
 import { marquesDuResume } from "./present";
 
 /**
- * V4-41 (spec §21.4) — ce que l'on peut avoir vu de ses yeux. La page d'une
+ * V4-41 (spec §22.4) — ce que l'on peut avoir vu de ses yeux. La page d'une
  * ville garde les derniers faits de son histoire qu'une personne en vie peut
  * avoir connus ; en partie, le moteur sait qui, parmi les présents, est assez
  * âgé et d'ici pour en être témoin. Le récit reçoit la liste, il n'en déduit

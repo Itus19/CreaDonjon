@@ -28,6 +28,11 @@ export const zPiedPris = z.object({ contree: z.string().min(1).max(80), jour: z.
 export type PiedPris = z.infer<typeof zPiedPris>;
 export const PIEDS_SUIVIS_MAX = 60;
 
+/** V4-101 — un pays dont le personnage sait que des os de pierre y affleurent, et combien il en a sorti. Ni l'espèce ni ce qui reste n'y sont. */
+export const zFossilesConnus = z.object({ contree: z.string().min(1).max(80), pris: z.number().int().min(0).max(20) });
+export type FossilesConnus = z.infer<typeof zFossilesConnus>;
+export const FOSSILES_SUIVIS_MAX = 40;
+
 /** V4-78 — qui, dans la scène, est une bête de la contrée : son espèce du catalogue, et où sa mort se comptera. */
 export const zBetesDeLaScene = z.object({
   contree: z.string().min(1).max(200),

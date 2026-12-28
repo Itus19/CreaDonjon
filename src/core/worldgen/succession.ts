@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Mores } from "./moeurs";
 
 /**
- * V4-44 (specs/histoire-du-monde.md §22) — qui monte sur le trône, et ce qui
+ * V4-44 (specs/histoire-du-monde.md §23) — qui monte sur le trône, et ce qui
  * arrive quand la règle ne suffit plus. Quatre lois de succession, liées aux
  * mœurs de la capitale ; trois façons de dire qui peut régner. Module PUR.
  */

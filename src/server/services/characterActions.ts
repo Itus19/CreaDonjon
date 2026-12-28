@@ -1,5 +1,5 @@
 import "server-only";
-import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
+import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
@@ -84,7 +84,7 @@ import { getEntityById } from "@/src/server/repos/entities";
 import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
-import { getCampaignById } from "@/src/server/repos/campaigns";
+import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
@@ -152,6 +152,8 @@ function itemRef(item: InventoryItem): BlockReference | null {
   return (item as { ref?: BlockReference }).ref ?? null;
 }
 export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
+  // V4-51 : un artefact porte son nom, puis ce qu'on y voit : « Épée de Marn (Épée longue) » ; inconnu, sa magie n'est pas dans la ligne.
+  if (item.artefact) return nomDArtefact(item.artefact.name, "ref" in item ? itemLabel({ ...item, artefact: undefined, identified: item.magic ? item.identified : undefined }, ruleNameByKey) : null);
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
@@ -1499,7 +1501,8 @@ async function restTriggersPatch(
   supabase: TypedClient,
   ctx: CharacterActionContext,
   rested: RuntimeState,
-  event: "short_rest" | "long_rest"
+  event: "short_rest" | "long_rest",
+  actorUserId: string
 ): Promise<{ patch: RuntimeStatePatch; notes: string[] }> {
   try {
     // Un repos n'a qu'un acteur : le personnage, sous le nom `self` qu'emploient
@@ -1511,8 +1514,12 @@ async function restTriggersPatch(
       runtime: rested,
       event: { event, subject: "self" },
     });
-    const result = applyRestEffects(rested, out.effects, { hpMax: ctx.sheet.hitPoints.max, inspirationMax: 1 });
+    // V4-197 (Résilience céleste) : des PV temporaires « aux alliés » vont aux autres personnages de la partie, cinq au plus.
+    const auxAllies = out.effects.filter((e) => e.action === "temp_hp" && e.who === ALLIES_AU_REPOS);
+    const partage = auxAllies.length > 0 ? await partagerAuRepos(supabase, { ctx, actorUserId, montant: Math.max(...auxAllies.map((e) => (e.action === "temp_hp" ? e.amount : 0))) }) : [];
+    const result = applyRestEffects(rested, out.effects.filter((e) => !auxAllies.includes(e)), { hpMax: ctx.sheet.hitPoints.max, inspirationMax: 1 });
     const notes = [
+      ...partage,
       ...result.applied,
       ...result.ignored.map((i) => `Effet ignoré (${i.action}) : ${i.reason}`),
       ...out.failures.map((f) => `Déclencheur en échec : ${f.reason}`),
@@ -1520,12 +1527,36 @@ async function restTriggersPatch(
       ...(out.error ? [`Déclencheurs interrompus : ${out.error.message}`] : []),
     ];
     return {
-      patch: { hp: { current: result.state.hp.current }, conditions: result.state.conditions, inspiration: result.state.inspiration },
+      // V4-197 (Résilience céleste) : les PV temporaires d'un déclencheur de repos.
+      patch: { hp: { current: result.state.hp.current, temp: result.state.hp.temp }, conditions: result.state.conditions, inspiration: result.state.inspiration },
       notes,
     };
   } catch (err) {
     return { patch: {}, notes: [`Déclencheurs du repos en échec : ${err instanceof Error ? err.message : String(err)}`] };
   }
+}
+
+/** V4-197 (Résilience céleste) : le `who` d'un déclencheur de repos qui donne aux autres personnages de la partie. */
+export const ALLIES_AU_REPOS = "allies";
+
+/**
+ * V4-197 (Résilience céleste) — des PV temporaires aux autres personnages de la partie (« jusqu'à cinq créatures que vous
+ * voyez » : au repos, le groupe), jamais cumulés. Une fiche que l'appelant ne peut pas écrire (une joueuse, la fiche d'une
+ * autre) est dite dans la note : le MJ les donne à la main. Coût : les personnages de la partie, l'état de jeu de chacun.
+ */
+async function partagerAuRepos(supabase: TypedClient, p: { ctx: CharacterActionContext; actorUserId: string; montant: number }): Promise<string[]> {
+  if (!p.ctx.campaignId || p.montant <= 0) return [];
+  const autres = (await listCampaignCharacters(supabase, p.ctx.campaignId)).filter((c) => c.is_pc && c.entity_id !== p.ctx.entityId).slice(0, 5);
+  const notes: string[] = [];
+  for (const c of autres) {
+    try {
+      await changeTempHp(supabase, { entityId: c.entity_id, campaignId: p.ctx.campaignId, amount: p.montant, actorUserId: p.actorUserId });
+      notes.push(`PV temporaires partagés : ${p.montant} à un allié.`);
+    } catch (err) {
+      notes.push(`PV temporaires à partager (${p.montant}) : la fiche d'un allié ne s'écrit pas d'ici, le MJ les donne (${err instanceof Error ? err.message : String(err)}).`);
+    }
+  }
+  return notes;
 }
 
 /** V3.1-119 : la ligne du journal qui annonce les choix rouverts (« Choisir à nouveau : Terrain »). */
@@ -1652,7 +1683,7 @@ export async function takeShortRest(
       basePatch.resources = { ...basePatch.resources, [SORCERY_POINTS]: depenses - pointsRestaures, [RESTORATION_RESOURCE]: (basePatch.resources?.[RESTORATION_RESOURCE] ?? 0) + 1 };
     }
   }
-  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest");
+  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest", params.actorUserId);
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,
@@ -1745,7 +1776,7 @@ export async function takeLongRest(
     // V4-197 (Belluaire) : le Repos long rend aussi au compagnon primitif tous ses PV.
     ...(state.companion_hp != null ? { companion_hp: null } : {}),
   };
-  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
+  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest", params.actorUserId);
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,

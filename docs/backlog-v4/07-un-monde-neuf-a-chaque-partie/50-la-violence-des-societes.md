@@ -23,7 +23,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 
 **Dépend de.** V4-35 ; se lie à V4-36, V4-45 et V4-47.
 
-**Ce qui a été fait** (28 décembre 2026, spec `specs/histoire-du-monde.md` §23).
+**Ce qui a été fait** (28 décembre 2026, spec `specs/histoire-du-monde.md` §24).
 - Une couche de plus dans l'histoire : le sac d'une ville prise, le massacre d'une minorité déjà désignée, la purge d'un pouvoir qui a tremblé. Chacun cite sa cause, fait des morts et des gens en fuite, et laisse une marque qui se lit un siècle plus tard.
 - Au présent, chaque ville a son niveau de violence, par forme, avec ses causes et ce qu'elle en fait (admis, puni ou tu). Six événements de plus dans la vie des villes.
 - Des gens croisés portent leur part de ce passé, en secret du MJ.
