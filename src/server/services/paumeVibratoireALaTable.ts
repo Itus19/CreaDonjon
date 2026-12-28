@@ -2,12 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { EFFET_VIBRATIONS, PAUME_VIBRATOIRE } from "@/src/core/rules/moine";
+import { ACTIVATION_ACHEVER, EFFET_VIBRATIONS, PAUME_VIBRATOIRE } from "@/src/core/rules/moine";
 import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
-import { effetsDuCombat } from "@/src/server/services/marquesEtTransferts";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -41,10 +41,10 @@ export async function lireVibrations(supabase: TypedClient, p: { ctx: CharacterA
   const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
   const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: p.callerIsGm });
   return effets.flatMap((e) => {
-    if (e.effectId !== EFFET_VIBRATIONS || e.source !== p.ctx.entityId || !e.bearer.startsWith("participant:")) return [];
-    const id = e.bearer.slice("participant:".length);
-    const ligne = lignes.find((l) => l.id === id);
-    return ligne ? [{ participantId: id, label: ligne.label, effectInstanceId: e.instanceId }] : [];
+    if (e.effectId !== EFFET_VIBRATIONS || e.source !== p.ctx.entityId) return [];
+    // V4-166 : un personnage porte l'effet sous son entité, une créature sous sa ligne.
+    const ligne = lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === e.bearer);
+    return ligne ? [{ participantId: ligne.id, label: ligne.label, effectInstanceId: e.instanceId }] : [];
   });
 }
 
@@ -65,7 +65,7 @@ export async function finirLesVibrationsALaTable(
       entityId: p.ctx.entityId,
       campaignId: p.campaignId,
       ruleKey: PAUME_VIBRATOIRE,
-      activationId: "quivering-palm-end",
+      activationId: ACTIVATION_ACHEVER,
       variantId: null,
       targetParticipantIds: [vibre.participantId],
       callerId: p.callerId,

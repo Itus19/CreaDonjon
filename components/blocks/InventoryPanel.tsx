@@ -30,6 +30,7 @@ import { dieSidesFromFormula } from "@/src/core/dice/dieSides";
 import DieIcon from "@/components/shared/DieIcon";
 import Dropdown from "@/components/shared/Dropdown";
 import InfoTags, { type InfoTagItem } from "@/components/shared/InfoTags";
+import { PROPRIETE_ARTS_MARTIAUX } from "@/src/core/rules/moine";
 import { useRuleEntryBlocks } from "./useRuleEntryBlocks";
 
 /**
@@ -261,7 +262,7 @@ export function ItemCard({
     return `weapon-property-${property}`;
   }
   const propertyRefs = weapon
-    ? weapon.properties.filter((p) => p !== "monk" || isMonk).map((p) => ({ key: p, label: WEAPON_PROPERTY_LABELS_FR[p] ?? p }))
+    ? weapon.properties.filter((p) => p !== PROPRIETE_ARTS_MARTIAUX && (p !== "monk" || isMonk)).map((p) => ({ key: p, label: WEAPON_PROPERTY_LABELS_FR[p] ?? p }))
     : [];
   const armorLabel = armor ? (ARMOR_CATEGORY_LABELS_FR[armor.category] ?? armor.category) : null;
   // Tableau recree a chaque rendu, sans useMemo : `useReferenceChips` deduplique

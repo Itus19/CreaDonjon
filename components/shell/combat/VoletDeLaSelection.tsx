@@ -12,6 +12,7 @@ import ActionsParticipant, { type DetailsParticipant } from "@/components/shell/
 import VoletDeCombat, { type CibleDuVolet, type TourDuVolet } from "./VoletDeCombat";
 import { selleDuVolet } from "@/lib/ui/selleDuVolet";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { cleDeLaLigne } from "@/lib/ui/voletDeCombat";
 import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 import SeLibererDeZone from "./SeLibererDeZone";
 
@@ -102,14 +103,14 @@ export default function VoletDeLaSelection({
 
   const cible: CibleDuVolet =
     estPj && p.entity_id
-      ? { kind: "pj", entityId: p.entity_id, entityName: p.label }
+      ? { kind: "pj", entityId: p.entity_id, entityName: p.label, ligne: cleDeLaLigne({ pv: p.hp_current, pvTemporaires: p.temp_hp, etats: etatsDe(p) }) }
       : {
           kind: "monstre",
           combatId: combat.id,
           ligne: { id: p.id, label: p.label, identite: nomOrigine ?? "", ca: p.ac ?? 0, hpCurrent: p.hp_current ?? 0, hpMax: p.hp_max ?? 0, tempHp: p.temp_hp, conditions: etatsDe(p), concentration: concentrationDe(p), ordreDesEffets: preferenceDeLaLigne(turnUsageOf(p.turn_usage).once), ...(vitessesDuMonstre ? { vitesses: vitessesDuMonstre } : {}) },
         };
 
-  const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally).map((x) => ({ id: x.id, label: x.label }));
+  const allies = participants.filter((x) => x.id !== p.id && x.is_ally === p.is_ally && !estObjetDeSort(x)).map((x) => ({ id: x.id, label: x.label }));
 
   return (
     <div className="flex min-h-full flex-col gap-2">

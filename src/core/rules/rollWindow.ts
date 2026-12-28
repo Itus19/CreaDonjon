@@ -60,6 +60,8 @@ export interface PendingRoll {
     ajouts?: { damageType: string; amount: number }[];
     /** V4-197 (Frappes élémentaires) : la somme convertie dans ce type (`convert_damage`) ; les dégâts sans type ajoutés ensuite y vont. */
     converti?: string;
+    /** V4-197 (Égide projetée) : le réservoir d'un acteur qui prend ces dégâts à la place de la cible (`reservoir_takes`). */
+    prisPar?: { who: string; key: string };
   } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
@@ -579,6 +581,15 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: op.value, dice: [] });
           break;
         }
+        case "replace_natural": {
+          // V4-197 (Présage) : le d20 remplacé par le dé noté (entre 1 et 20) ; un dé absent (0) ne change rien.
+          if (roll.natural === null) break;
+          const value = Math.trunc(evaluate(op.value, a.numbers, rng, "roll").value);
+          if (value < 1 || value > 20) break;
+          roll = { ...roll, total: roll.total - roll.natural + value, natural: value };
+          steps.push({ actorId: a.actorId, op: op.op, value, dice: [] });
+          break;
+        }
         case "floor_natural": {
           // Jamais plus bas : appliqué à un dé déjà relancé plus haut (Chance), il le laisse tel quel.
           if (roll.natural === null || roll.natural >= op.value) break;
@@ -661,6 +672,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           if (!roll.damage) break;
           const ajouts = ajouterAuType(roll.damage.ajouts ?? [], op.damage_type, roll.damage.base);
           roll = withDamageTotal({ ...roll, damageType: op.damage_type, damage: { ...roll.damage, base: 0, ajouts, converti: op.damage_type } });
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "reservoir_takes": {
+          // V4-197 (Égide projetée) : rien ne change au jet ; l'application des dégâts lit le réservoir, après les défenses.
+          if (!roll.damage) break;
+          roll = { ...roll, damage: { ...roll.damage, prisPar: { who: a.actorId, key: `reservoir:${op.key}` } } };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }

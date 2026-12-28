@@ -41,7 +41,7 @@ export default function RangeeDAction({
   children?: ReactNode;
   resultat?: { faits: string[]; erreur: boolean } | null;
 }) {
-  const titre = <b className="truncate text-sm font-semibold text-ink">{nom}</b>;
+  const titre = <b className="line-clamp-2 text-sm font-semibold text-ink">{nom}</b>;
   return (
     <li data-rangee-d-action className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
@@ -54,7 +54,7 @@ export default function RangeeDAction({
           ) : (
             titre
           )}
-          {detail && <small className={`truncate text-xs ${detailEnErreur ? "text-danger" : "text-ink-muted"}`}>{detail}</small>}
+          {detail && <small className={`line-clamp-2 text-xs ${detailEnErreur ? "text-danger" : "text-ink-muted"}`}>{detail}</small>}
         </span>
         {boutons.map((b, i) => (
           <button key={i} type="button" disabled={b.inactif} title={b.raison} onClick={b.onClick} className={BOUTON_DE_RANGEE} aria-expanded={b.deplie}>

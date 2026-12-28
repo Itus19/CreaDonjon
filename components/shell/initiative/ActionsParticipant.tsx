@@ -543,7 +543,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
             </Rangee>
           );
         })}
-      {moine.vibratoire && entityId && <RangeesPaumeVibratoire entityId={entityId} contexte={contexte} />}
+      {moine.vibratoire && entityId && <RangeesPaumeVibratoire entityId={entityId} campaignId={contexte.campaignId} enCours={contexte.enCours} compte={JSON.stringify(contexte.acteur.turn_usage ?? null)} apresJet={contexte.apresJet} />}
       {armes.map((o) => {
         const nom = nomDe(o.ref);
         const action = { kind: "weapon" as const, itemId: o.itemId };

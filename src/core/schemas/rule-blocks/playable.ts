@@ -69,6 +69,11 @@ export const zRuleResource = z.object({
   last_charge: zLastCharge.optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */
   regain: zResourceRegain.optional(),
+  /**
+   * V4-197 (Présage) : à chaque Repos long, le serveur lance un dé de ces faces et le note (`valeur:<clé>` dans l'état
+   * de jeu) ; les formules le lisent (`resource.<clé>.value`). L'utilisation le dépense, le repos suivant en tire un autre.
+   */
+  rest_value: z.object({ faces: z.number().int().min(2).max(100) }).strict().optional(),
   /** V3.1-132 : le passage du texte de la règle dont vient la brique (surligné à côté de l'éditeur). */
   passage: zPassage.optional(),
 });
@@ -102,6 +107,11 @@ const zActivationCost = z.object({
       pact: z.literal(true).optional(),
     })
     .optional(),
+  /**
+   * V4-197 (Égide arcanique) : une aptitude qui dépense un emplacement au choix, d'au moins `min_level` (ordinaire, ou
+   * de pacte à son niveau) ; les formules lisent son niveau (`slot.level`). Sans choix, le plus bas qui reste.
+   */
+  any_slot: z.object({ min_level: z.number().int().min(1).max(9) }).strict().optional(),
   /** V3.1-182 (ADR 0078) : un objet de l'inventaire consommé (fiole, munition), par sa clé de règle. */
   consume_item: z.object({ key: z.string().min(1), count: z.number().int().min(1).max(100) }).optional(),
 });
@@ -390,6 +400,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** `advantage` (V4-145, Contre-charme) : la relance a l'Avantage — deux d20, le meilleur gardé. */
   z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional(), advantage: z.literal(true).optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
+  /** V4-197 (Présage) : le d20 remplacé par un nombre lu (un dé noté au Repos long : `resource.<clé>.value`). */
+  z.object({ op: z.literal("replace_natural"), value: zFormulaNode }),
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet — un second d20, le plus bas gardé. */
   z.object({ op: z.literal("impose_disadvantage") }),
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
@@ -439,6 +451,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
   /**
+   * V4-197 (Égide projetée) : le réservoir de celui qui réagit (`reservoir.ts`, la clé de sa règle) prend ces dégâts à la
+   * place de la cible, après les défenses de la cible ; le reste passe.
+   */
+  z.object({ op: z.literal("reservoir_takes"), key: z.string().regex(/^[a-z0-9-]{1,60}$/) }),
+  /**
    * V4-197 (Défense glorieuse, Esprit de la vengeance) : dans la même réaction, une attaque avec l'arme en main de
    * celui qui réagit contre l'auteur du jet (`against: "roller"`), jouée après le jet ; `if_missed` : seulement si
    * l'attaque visée rate finalement ; `reach: "melee"` : une arme de corps à corps.
@@ -457,6 +474,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   add_die: REACTION_ROLLS,
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
+  replace_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
   straight: ["attack", "save", "check", "d20"],
   grant_advantage: ["attack", "save", "check", "d20"],
@@ -471,6 +489,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   replace_mastery: ["attack"],
   force_hit: ["attack"],
   reduce_damage: ["damage"],
+  reservoir_takes: ["damage"],
   weapon_attack: ["attack"],
   convert_damage: ["damage"],
 };
