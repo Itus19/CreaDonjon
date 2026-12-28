@@ -159,6 +159,7 @@ import { gesteDePlanteSolo, testDeNature } from "@/src/server/services/plantes";
 import { depecageEcrit, depecer, type Depecage } from "@/src/core/nature/traque";
 import { approcherLaBete, jeterLesViandes, rangerLaCarcasse, tenterUneTraque, type TraqueDuTour } from "@/src/server/services/traque";
 import { SURVIE_POUR_LE_SIGNE } from "@/src/core/nature/terreMarquee";
+import { gesteSurLesOsSolo, signeDesOs, type TourDesOs } from "@/src/server/services/fossiles";
 import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terreMarquee";
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
@@ -404,6 +405,8 @@ export async function playTurn(
     choice: IntentChoice;
     /** V4-114 (esquisse solo A) : l'ordre que suit le personnage ce tour (`conduiteDuTourDuPj`, lu par la route). */
     sousConduite?: NonNullable<Awaited<ReturnType<typeof conduiteDuTourDuPj>>>;
+    /** V4-197 (Vengeance aveuglante) : ce qui a joué avant le tour (le personnage relevé), en tête de ses changements. */
+    faitsAvant?: readonly string[];
   }
 ): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
   // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
@@ -412,7 +415,7 @@ export async function playTurn(
   // ici, puis passée à la résolution et à l'application du tour.
   // V4-191 : une question de Vigilant laissée sans réponse (embuscade) vaut « Garder » ; les plus rapides jouent d'abord.
   // V4-197 (Chaos maîtrisé) : un double tirage laissé sans réponse garde le premier dé ; les PNJ qui l'attendaient jouent.
-  const avantVigilant = [...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
+  const avantVigilant = [...(params.faitsAvant ?? []), ...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   marque("contexte du personnage");
   if (!ctx) return { error: "not_found" };
@@ -1192,6 +1195,8 @@ async function applyResolvedTurn(
   const faitsDeLaTraque: string[] = [];
   // V4-98 : un signe de magie vu dans le pays ce tour.
   let signeDeMagie: string | null = null;
+  // V4-101 : les os de pierre, fouillés, racontés ou étudiés.
+  let os: TourDesOs | null = null;
   let faitsDuRacket: string[] = [];
   let confrontationEnAttente = false;
   const faitsDesIntrigues: string[] = [];
@@ -1315,8 +1320,24 @@ async function applyResolvedTurn(
           console.error("Traque non jouée", e);
         }
       }
+      // V4-101 — « je cherche des fossiles » : deux heures de fouille ; en demander les légendes ou étudier un os ne prend pas de temps à part.
+      if (!route && !sommeil && !pause && !traque && !depecage && !scene.activeCombatId && dangersDuTour?.contexte) {
+        try {
+          const charge = chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []);
+          const { skills } = ctx.sheet;
+          os = await gesteSurLesOsSolo(supabase, {
+            scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, nom: ctx.entityName, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
+            inventaire: ctx.inventoryData, jetDeFouille: () => jetDeCompetenceDuServeur(skills)(skills.nature.mod > skills.investigation.mod ? "nature" : "investigation", "normal"), jetDeNature: () => jetDeCompetenceDuServeur(skills)("nature", "normal"),
+            modNature: skills.nature.mod, placeLb: charge ? Math.max(0, charge.capaciteLb - charge.porteeLb) : null,
+          });
+          if (os) scene = os.scene;
+        } catch (e) {
+          // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
+          console.error("Os de pierre non joués", e);
+        }
+      }
       // V4-76 (V3.2-233) — cueillir, poser des collets, pêcher, chercher de quoi manger : une heure, Survie, dés du serveur.
-      if (!route && !sommeil && !pause && !traque && !depecage && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
+      if (!route && !sommeil && !pause && !traque && !depecage && !os && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
         try {
           recolte = await tenterUneRecolte(supabase, {
             scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
@@ -1337,10 +1358,19 @@ async function applyResolvedTurn(
         } catch (e) {
           console.error("Signe d'une terre marquée non lu", e);
         }
+        try {
+          const signe = await signeDesOs(supabase, { scene, worldId: ctx.worldId, userId: params.callerId, calendrier: dangersDuTour.contexte.calendar, contree: contreeBattue, survie: recolte?.heure?.total ?? SURVIE_POUR_LE_SIGNE });
+          if (signe) {
+            scene = { ...scene, fossiles: signe.fossiles };
+            signeDeMagie = [signeDeMagie, signe.fait].filter(Boolean).join(" ");
+          }
+        } catch (e) {
+          console.error("Signe d'un fossile non lu", e);
+        }
       }
       // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
-      if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !scene.activeCombatId) {
+      if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !os && !scene.activeCombatId) {
         if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
           faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
         } else {
@@ -1357,7 +1387,7 @@ async function applyResolvedTurn(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && minutesEcrites === null) {
+      if (!enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
         } catch (e) {
@@ -1368,7 +1398,7 @@ async function applyResolvedTurn(
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
       const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
+      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -2165,7 +2195,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, ...(os?.faits ?? []), signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

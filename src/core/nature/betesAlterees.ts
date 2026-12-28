@@ -1,8 +1,9 @@
 import { z } from "zod";
 import donnee from "@/data/nature/betes-alterees.json";
 import type { SeededRng } from "../dice/rng";
+import type { InventoryItem } from "../schemas/blocks/inventory";
 import { ANIMALS, type Animal } from "./catalogue";
-import { GENRES_DE_RESTES, type GenreDeRestes } from "./restes";
+import { GENRES_DE_RESTES, type GenreDeRestes, type TailleDeFossile } from "./restes";
 import { TEINTES, type NiveauDEmpreinte, type Teinte } from "./teintes";
 
 /**
@@ -72,8 +73,12 @@ export function choisirLeGroupe<T>(ordinaires: readonly T[], alterees: readonly 
 const CP_PAR_PX = 5;
 /** Savoir ce que ça vaut demande d'avoir vu passer de telles pièces. */
 const DD_DES_RESTES = 13;
+type Restes = NonNullable<InventoryItem["remains"]>;
+/** V4-101 — choix maison : 25, 75 ou 200 po selon la taille ; la bête n'y change rien, donc le prix ne la trahit pas. */
+const VALEUR_DU_FOSSILE_CP: Record<TailleDeFossile, number> = { small: 2_500, large: 7_500, giant: 20_000 };
 /** Ce que valent les restes d'une bête, et le DD pour le savoir ; `null` hors du catalogue. */
-export function valeurDesRestes(r: { species: string }): { valeurCp: number; dd: number } | null {
+export function valeurDesRestes(r: Restes): { valeurCp: number; dd: number } | null {
+  if (r.kind === "fossil") return { valeurCp: VALEUR_DU_FOSSILE_CP[r.size], dd: DD_DES_RESTES };
   const xp = ANIMALS.find((a) => a.key === r.species)?.xp;
   return xp ? { valeurCp: xp * CP_PAR_PX, dd: DD_DES_RESTES } : null;
 }
@@ -85,7 +90,8 @@ const OUTILS_DES_RESTES: Record<GenreDeRestes, readonly string[]> = {
   organ: ["alchemists-supplies", "herbalism-kit", "poisoners-kit"],
 };
 /** Le reste que la phrase nomme tient lieu de matières, à hauteur de sa valeur ; `null` : l'ouvrage n'en veut pas. */
-export function matiereDesRestes(r: { kind: GenreDeRestes; species: string }, p: { outils: readonly string[]; magique: boolean; coutCp: number }): number | null {
+export function matiereDesRestes(r: Restes, p: { outils: readonly string[]; magique: boolean; coutCp: number }): number | null {
+  if (r.kind === "fossil") return null;
   const valeur = valeurDesRestes(r)?.valeurCp ?? 0;
   return valeur > 0 && p.coutCp > 0 && (p.magique || p.outils.some((o) => OUTILS_DES_RESTES[r.kind].includes(o))) ? Math.min(p.coutCp, valeur) : null;
 }

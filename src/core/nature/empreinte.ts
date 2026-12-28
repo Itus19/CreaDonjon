@@ -105,7 +105,7 @@ function candidate(site: WorldSite, volcanique: boolean): Candidate {
 }
 
 /** Les contrées à portée par la terre, avec ce qu'elles partagent de leurs marques. */
-function voisinesDe(links: MondeMarque["links"], siteId: string): string[] {
+export function voisinesDe(links: MondeMarque["links"], siteId: string): string[] {
   return [...new Set(links.flatMap((l) => (l.kind === "sea" || l.distanceKm > VOISINE_KM_MAX ? [] : l.a === siteId ? [l.b] : l.b === siteId ? [l.a] : [])))];
 }
 

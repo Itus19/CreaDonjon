@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { zBlockReference } from "./reference";
 import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
-import { GENRES_DE_RESTES } from "../../nature/restes";
+import { GENRES_DE_RESTES, TAILLES_DE_FOSSILE } from "../../nature/restes";
 import { RESERVE_FAMILIES } from "../../nature/familles";
 import { zFabrication } from "../../rules/fabricationOuvrage";
 
@@ -77,7 +77,13 @@ const zItemCommon = z.object({
    */
   wild: z.object({ family: z.enum(RESERVE_FAMILIES), known: z.boolean(), species: z.string().min(1).max(80).optional(), edible: z.boolean().optional(), uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional(), fresh_until: z.number().int().nonnegative().optional(), sign: z.string().min(1).max(200).optional(), altered: z.enum(CLES_D_ALTERATION).optional() }).optional(),
   /** V4-100 : ce qu'une bête altérée par la magie a laissé. Ni plante ni viande : rien ne s'en mange, et sa valeur se demande aux connaisseurs (V4-102). */
-  remains: z.object({ kind: z.enum(GENRES_DE_RESTES), species: z.string().min(1).max(80) }).optional(),
+  remains: z
+    .union([
+      z.object({ kind: z.enum(GENRES_DE_RESTES), species: z.string().min(1).max(80) }),
+      // V4-101 : un os de pierre, venu de la contrée `from` ; `species` n'y est qu'une fois la bête comprise (règle 5).
+      z.object({ kind: z.literal("fossil"), from: z.string().min(1).max(80), size: z.enum(TAILLES_DE_FOSSILE), species: z.string().min(1).max(80).optional() }),
+    ])
+    .optional(),
   /**
    * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.

@@ -76,6 +76,10 @@ export interface SortFiche {
   ecole: string | null;
   /** V4-197 : les listes de classes du sort (`spell_casting.classes`), pour ce qui ne suit qu'un sort d'une liste (la Bouffée de magie sauvage). */
   listes?: readonly string[];
+  /** V4-197 (Magie envoûtante) : le sort se lance par l'action (son temps d'incantation) ; absent : inconnu. */
+  parAction?: boolean;
+  /** V4-197 (Âme radiante) : les types des dégâts du sort (`radiant`) ; absents : aucun connu. */
+  typesDegats?: readonly string[];
   /** V4-144 : la zone du sort (`spell_casting.area`) ; présente, le lancer ciblé coche plusieurs créatures. */
   zone?: ZoneDeSort | null;
   /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */
