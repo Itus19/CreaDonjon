@@ -57,7 +57,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
 | [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
-| [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
+| [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☑ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
 | [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |

@@ -62,6 +62,7 @@ const eslintConfig = defineConfig([
     "poste/dist/**",
     "poste/app-construite/**",
     "poste/sortie/**",
+    "poste/sortie-suivante/**",
   ]),
   // Les imports interdits. ESLint ne CUMULE PAS deux blocs qui reglent la meme
   // regle pour un meme fichier : le dernier remplace les autres. Quatre blocs

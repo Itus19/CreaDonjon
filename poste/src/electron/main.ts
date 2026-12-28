@@ -7,6 +7,7 @@ import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine } from "./cleMachine";
 import { brancher, creerFenetre, montrerDemarrage, montrerLApp, preparerSession, type Geste } from "./fenetre";
 import { noter, noterErreur, ouvrirJournal } from "./journal";
+import { chercherUneMiseAJour } from "./miseAJour";
 import { choisirPort, demarrerServeur, type Serveur } from "./serveur";
 
 /**
@@ -28,6 +29,7 @@ let serveur: Serveur | null = null;
 let fenetre: BrowserWindow | null = null;
 let enDemarrage = false;
 let onFerme = false;
+let miseAJourCherchee = false;
 
 const fichierPort = () => join(dossier, "port");
 
@@ -96,6 +98,13 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     await montrerLApp(fenetre, serveur!.origine);
     noter(`fenêtre ouverte en ${Date.now() - debut} ms`);
     setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
+    if (!miseAJourCherchee) {
+      miseAJourCherchee = true;
+      void chercherUneMiseAJour(fenetre, () => {
+        onFerme = true;
+        return arreterServeur();
+      }).catch((erreur: unknown) => noterErreur("mise à jour", erreur));
+    }
   } catch (erreur) {
     if (onFerme) return;
     noterErreur("démarrage", erreur);

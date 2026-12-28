@@ -134,6 +134,8 @@ Le registre complet, une ligne par faille trouvée depuis septembre avec sa date
 
 **Le paquet de l'installateur** (V4-5) est public : `poste/scripts/construire.mjs` le construit sans l'environnement de la machine, efface tout `.env`, puis cherche un secret dans chaque fichier livré (`chercherSecrets.mjs` : valeurs, formes de clés, jeton autre que la clé publique). Un constat fait échouer la construction. Un secret trouvé dans un paquet déjà publié est un incident : on change la clé.
 
+**Les mises à jour du poste** (V4-6, ADR 0189) viennent des « Releases » du dépôt, vérifiées par leur somme SHA-512. Le programme n'est pas signé : qui prend la main sur le dépôt GitHub publie sur tous les postes. Le compte GitHub garde donc la double authentification.
+
 **Une barrière d'import se teste.** ESLint ne cumule pas deux blocs qui règlent la même règle pour un même fichier : le dernier remplace les autres. Les confinements des règles absolues 2 et 19 s'étaient ainsi annulés, sauf un, sans que le lint le dise (trouvé par V4-5 ; aucun fichier n'en avait profité). `lib/importsInterdits.test.ts` soumet désormais chaque import interdit et exige le refus.
 
 ## 5. Les en-têtes HTTP
@@ -161,7 +163,7 @@ Chaque paquet installé est du code d'un tiers qui tourne avec nos droits.
 
 **Paquets qui montent ensemble.** Les extensions Tiptap exigent toutes exactement la même version que `@tiptap/core` : on les monte d'un bloc (même plage dans `package.json`), sinon npm refuse avec `ERESOLVE`.
 
-**Les outils de l'installateur** (V4-5) ont leur propre verrou, `poste/package-lock.json` : Electron (MIT, ≈ 230 Mo une fois installé, livré) et electron-builder (MIT, ≈ 110 Mo avec ses 280 dépendances, jamais livré). `npm audit` y signale des failles de `tar`, `minimatch` et `semver`, tirées par electron-builder : elles ne touchent que la machine qui construit, sur nos propres fichiers. Electron se met à jour avec chaque version publiée : c'est le navigateur du poste.
+**Les outils de l'installateur** (V4-5) ont leur propre verrou, `poste/package-lock.json` : Electron (MIT, ≈ 230 Mo une fois installé, livré) electron-updater (MIT, 0,6 Mo, livré : les mises à jour, V4-6) et electron-builder (MIT, ≈ 110 Mo avec ses 280 dépendances, jamais livré). `npm audit` y signale des failles de `tar`, `minimatch` et `semver`, tirées par electron-builder : elles ne touchent que la machine qui construit, sur nos propres fichiers. Electron se met à jour avec chaque version publiée : c'est le navigateur du poste.
 
 **Quand npm plante.** npm 10.9 (celui du système) s'arrête parfois sur `Cannot read properties of null (reading 'edgesOut')` en suivant les dépendances facultatives d'un paquet. npm 11 n'a pas ce défaut : `npx -y npm@11 install …` ou `npx -y npm@11 update …`. Ensuite, toujours vérifier que `npm ci` (npm 10, celui de Vercel) installe le fichier de verrouillage depuis zéro.
 

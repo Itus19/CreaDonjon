@@ -4,7 +4,7 @@ productName: CreaDonjon
 directories:
   output: sortie
   buildResources: build
-# Le code de la fenêtre, et rien d'autre : ni dépendance, ni source.
+# Le code de la fenêtre et sa seule dépendance (electron-updater, ajoutée d'office) ; ni source, ni test.
 files:
   - dist/**/*.js
   - pages/**/*
@@ -51,4 +51,8 @@ nsis:
   language: "1036"
   artifactName: CreaDonjon-Installation-${version}.${ext}
   differentialPackage: true
-publish: null
+# D'où l'app installée tire ses mises à jour : les versions publiées sur GitHub (V4-6).
+publish:
+  provider: github
+  owner: Itus19
+  repo: CreaDonjon
