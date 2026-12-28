@@ -765,6 +765,14 @@ export const zDurableEffect = z.object({
    * lanceur, renouvelée par son action Magie à chacun de ses tours).
    */
   ends_with_source: z.string().min(1).max(60).optional(),
+  /** V4-247 (Liane avide) : l'effet ne prend que sur une créature de cette taille au plus (lue sur sa fiche ; inconnue, il prend). */
+  bearer_max_size: z.enum(CREATURE_SIZES).optional(),
+  /**
+   * V4-247 (Liane avide : « une seule créature agrippée à la fois », plus une par niveau au-delà du 4e) : la source garde
+   * au plus ce nombre de porteurs de l'effet ; un de plus fait tomber le plus ancien. Lue avec les nombres de l'activation
+   * (les valeurs du jeton comprises).
+   */
+  per_source_max: zFormulaNode.optional(),
   /**
    * V4-195 (Crosse des druides) : l'effet se lie à l'arme que le porteur tient, parmi ces clés de règle (un gourdin, un
    * bâton de combat) ; sans l'une d'elles en main, le sort ne se lance pas. Il tombe quand elle quitte la main (V4-146).
