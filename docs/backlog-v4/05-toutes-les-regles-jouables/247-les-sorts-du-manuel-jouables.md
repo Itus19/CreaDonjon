@@ -85,3 +85,8 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - Une sauvegarde porte `success_if_bears` : la cible qui porte encore cet effet, posé par le même lanceur, réussit d'office (`ciblesQuiSeSouviennent`, `spellCast.ts`). Lu en solo (`soloSpells`) et à la table (`targetedRoll`), une lecture des effets des cibles seulement pour un sort qui le demande.
 - Amis pose, réussi ou raté, un effet « le souvenir du sort » de 24 heures sur sa cible ; relancé sur elle dans ce délai, il échoue d'office.
+
+### Lot 7 — Vif carquois (28 décembre)
+
+- Le modificateur `bonus_attack.ranged` (sur l'effet qui dure du sort, qui tient par la Concentration) donne `rangedBonusAttacks` sur la fiche : l'action épuisée, une attaque d'arme à distance se paie par l'action Bonus, qui en ouvre ce nombre (`attaquesOuvertesParLeBonus`, `turnBudget.ts`), comme le Maître télékinétique pour une seule. En solo (`turnLoop`, `turnBudgetWrite`) et à la table (`targetedRoll`).
+- Le tour du lancement, l'action Bonus part dans le sort : ses deux tirs se paient par l'action Attaque si elle reste.

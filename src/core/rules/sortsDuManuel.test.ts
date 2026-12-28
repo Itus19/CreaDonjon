@@ -8,6 +8,7 @@ import { repousseeParLaZone, resoudreCoup } from "./zones";
 import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
+import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -146,5 +147,13 @@ describe("V4-247 — la cible qui se souvient du sort réussit d'office (Amis)",
       { bearer: "pnj-3", effectId: "autre-effet", source: "pj" },
     ];
     expect([...ciblesQuiSeSouviennent(effets, { effectId: "souvenir", lanceur: "pj", cibles: ["pnj-1", "pnj-2", "pnj-3", "pnj-4"] })]).toEqual(["pnj-1"]);
+  });
+});
+
+describe("V4-247 — l'action Bonus qui ouvre deux attaques (Vif carquois)", () => {
+  it("laisse une attaque à faire après celle qui vient d'être payée", () => {
+    const b = { ...budgetForTurn(undefined, "1:0"), action: 0, bonus: 0, attacks: 0 };
+    expect(attaquesOuvertesParLeBonus(b, 2).attacks).toBe(1);
+    expect(attaquesOuvertesParLeBonus(b, 1).attacks).toBe(0);
   });
 });

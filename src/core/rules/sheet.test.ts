@@ -358,6 +358,10 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     const armure: ActiveEffect = { key: "armure-inventee", label: "Armure inventée", modifiers: [{ target: "retaliation.melee.cold", op: "add", formula: parseFormula("2 * 5"), layer: 7, source: "effect:armure", label: "Armure inventée" }] };
     expect(characterSheet(build, ruleset, [], [armure]).retaliation).toEqual([{ type: "cold", amount: 10, label: "Armure inventée" }]);
     expect(characterSheet(build, ruleset, [], []).retaliation).toEqual([]);
+    // V4-247 (Vif carquois) : l'action Bonus paie deux attaques d'une arme à distance tant que l'effet dure.
+    const carquois: ActiveEffect = { key: "carquois-invente", label: "Carquois inventé", modifiers: [{ target: "bonus_attack.ranged", op: "add", value: 2, layer: 7, source: "effect:carquois", label: "Carquois inventé" }] };
+    expect(characterSheet(build, ruleset, [], [carquois]).rangedBonusAttacks).toBe(2);
+    expect(characterSheet(build, ruleset, [], []).rangedBonusAttacks).toBeUndefined();
     // Crosse des druides : le dé lu sur la fiche, selon le niveau (ici 1 : 1d8).
     const crosse: ActiveEffect = { key: "shillelagh", label: "Crosse des druides", modifiers: [
       { target: "spell_weapon.die", op: "set", formula: parseFormula("8 + 2 * min(2, floor(({level} + 1) / 6)) - 6 * floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },

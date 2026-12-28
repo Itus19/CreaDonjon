@@ -658,6 +658,11 @@ export interface DerivedSheet {
    * chaque tour, tant que le personnage se concentre sur l'un de ces sorts (ceux qu'accorde l'aptitude qui porte la cible).
    */
   bonusAttackWhileConcentrating?: string[];
+  /**
+   * V4-247 (Vif carquois, cible `bonus_attack.ranged`) : l'action Bonus paie ce nombre d'attaques d'une arme à
+   * distance, l'action épuisée, tant que l'effet dure (il tient par la Concentration du sort).
+   */
+  rangedBonusAttacks?: number;
 }
 
 export interface DamageDefenses {
@@ -1507,6 +1512,7 @@ export function characterSheet(
     ...new Set(features.filter((f) => f.modifiers.some((m) => m.target === "bonus_attack.while_concentrating" && (m.value ?? 0) > 0)).flatMap((f) => (f.spells ?? []).map((sp) => sp.key))),
   ];
   const agileStrikes = drapeau("unarmed_strike.after_bardic_inspiration");
+  const rangedBonusAttacks = Math.max(0, ...allModifiers.filter((m) => m.target === "bonus_attack.ranged" && m.op === "add").map((m) => m.value ?? 0));
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
   const armeDeSort = facesDeSort.length > 0
@@ -1623,6 +1629,7 @@ export function characterSheet(
     ...(frDeForme.length > 0 ? { wildShapeCrMax: Math.max(...frDeForme) } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
     ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),
+    ...(rangedBonusAttacks > 0 ? { rangedBonusAttacks } : {}),
     ...(agileStrikes ? { agileStrikes: true as const } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
