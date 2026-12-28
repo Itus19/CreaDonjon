@@ -1964,8 +1964,9 @@ async function applyResolvedTurn(
     // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
     // V3.2-234 — des brigands : leur cruauté et leur détermination, tirées à graine fixe, décident entre attaque et racket.
     if (route?.rencontre) {
+      const bande = route.rencontre.bande;
       try {
-        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
+        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(bande?.graine ?? route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
         const surgie = await surgirSurLaRoute({
           worldId: ctx.worldId,
           campaignId: params.campaignId,
@@ -1983,7 +1984,7 @@ async function applyResolvedTurn(
           const lue = await getSceneState(supabase, params.campaignId);
           if (lue?.voyage) {
             await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
-            route = { ...route, faits: [...route.faits, `Le chef de la bande exige ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+            route = { ...route, faits: [...route.faits, `${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
           }
         }
       } catch (e) {

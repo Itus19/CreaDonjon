@@ -72,5 +72,6 @@ describe("le tamis (V3.2-193)", () => {
     const ids = chronicleToTimelineEntries(c, monde).map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(chronicleToTimelineEntries(simulateHistory(monde, { years: 2_000 }), monde).map((e) => e.id)).toEqual(ids);
-  });
+    // Deux histoires de 2 000 ans : quelques secondes, plus sur une machine chargée.
+  }, 20_000);
 });

@@ -210,6 +210,7 @@ export const PALIER_DE_L_ARCHETYPE: Readonly<Record<string, PalierDeVie>> = {
   revendeur: "modeste",
   enfant: "pauvre",
   saltimbanque: "pauvre",
+  mercenaire: "modeste",
   refugie: "pauvre",
 };
 

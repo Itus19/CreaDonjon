@@ -210,7 +210,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-212](backlog-v4/05-toutes-les-regles-jouables/212-l-ecran-de-l-atelier.md) | ☑ | Sonnet | sans | L'écran de l'atelier : ce qu'on peut fabriquer, l'ouvrage en cours, les raisons d'un refus, les corrections du MJ (après esquisses) | V4-89 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☑ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☑ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
-| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
+| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☑ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
 | [V4-35](backlog-v4/07-un-monde-neuf-a-chaque-partie/35-les-moeurs-des-peuples.md) | ☑ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent | — |
 | [V4-36](backlog-v4/07-un-monde-neuf-a-chaque-partie/36-plusieurs-reponses-a-une-crise.md) | ☑ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse | — |
 | [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☑ | Opus | sans | Une langue de nommage par peuple | — |
@@ -272,7 +272,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |
 | [V4-214](backlog-v4/11-les-flux-et-les-ombres/214-le-trafic-des-routes-dure-au-present.md) | ☑ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route (lignes directrices : Fable) | — |
 | [V4-215](backlog-v4/11-les-flux-et-les-ombres/215-les-gens-qui-passent.md) | ☑ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes (lignes directrices : Fable) | — |
-| [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |
+| [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☑ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |
 | [V4-217](backlog-v4/11-les-flux-et-les-ombres/217-les-drogues-et-leur-commerce.md) | ☑ | Opus | sans | Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société (lignes directrices : Fable) | — |
 | [V4-218](backlog-v4/11-les-flux-et-les-ombres/218-la-dependance.md) | ☑ | Opus | sans | La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ (lignes directrices : Fable) | — |
 | [V4-219](backlog-v4/11-les-flux-et-les-ombres/219-la-servitude-et-la-traite.md) | ☐ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend (lignes directrices : Fable) | — |

@@ -41,7 +41,7 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 | [V4-213](213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices |
 | [V4-214](214-le-trafic-des-routes-dure-au-present.md) | ☑ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route |
 | [V4-215](215-les-gens-qui-passent.md) | ☑ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes |
-| [V4-216](216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route |
+| [V4-216](216-les-bandes-et-les-compagnies.md) | ☑ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route |
 | [V4-217](217-les-drogues-et-leur-commerce.md) | ☐ | Opus | sans | Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société |
 | [V4-218](218-la-dependance.md) | ☐ | Opus | sans | La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ |
 | [V4-219](219-la-servitude-et-la-traite.md) | ☐ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend |

@@ -144,6 +144,11 @@ export const GESTES_PROPRES: Readonly<Record<string, readonly Geste[]>> = {
     { texte: "assouplit ses poignets et ses épaules" },
     { texte: "mesure du regard la place qu'il faudrait pour un tour" },
   ],
+  mercenaire: [
+    { texte: "passe une pierre à aiguiser le long de sa lame", porte: "longsword" },
+    { texte: "jauge les gens à la bourse qu'ils portent" },
+    { texte: "refait les comptes d'une solde qui n'est jamais venue" },
+  ],
   refugie: [
     { texte: "garde son baluchon contre soi", porte: "Baluchon noué" },
     { texte: "relève la tête à chaque porte qui s'ouvre" },
@@ -263,6 +268,7 @@ export const PARLERS_PAR_ARCHETYPE: Readonly<Record<string, readonly FaconDeParl
   messager: [{ register: "essoufflé, en allant droit au fait", tics: [] }],
   pelerin: [{ register: "humble et chantant", tics: ["si le chemin le veut"] }],
   saltimbanque: [{ register: "sonore et imagé, en prenant la salle à témoin", tics: ["approchez !"] }],
+  mercenaire: [{ register: "franc et marchandeur, comme on discute un prix", tics: ["ça a un prix"] }],
   refugie: [{ register: "las, à phrases courtes", tics: ["chez nous"] }],
   malfrat: [{ register: "à voix basse, du bout des lèvres", tics: ["on se comprend"] }],
   noble: [{ register: "recherché et distant, sans une hésitation", tics: ["naturellement"] }],
@@ -310,6 +316,7 @@ export const TENTATIVES_PAR_ARCHETYPE: Readonly<Record<string, readonly Tentativ
   messager: [{ action: "se_souvenir", tier: "facile", tente: "retrouver le nom de son destinataire" }],
   pelerin: [{ action: "se_souvenir", tier: "facile", tente: "retrouver les mots d'une vieille prière" }],
   saltimbanque: [{ action: "garder_equilibre", tier: "moyen", tente: "réussir une figure devant tout le monde" }],
+  mercenaire: [JAUGER],
   refugie: [{ action: "se_souvenir", tier: "facile", tente: "se rappeler ce qui est resté là-bas" }],
   malfrat: [JAUGER, REPERER],
   noble: [{ action: "intimider", tier: "facile", tente: "imposer le silence d'un regard" }],

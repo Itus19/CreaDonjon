@@ -1,4 +1,4 @@
-# ☐ V4-216 — Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-216 — Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -36,10 +36,26 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Sur vingt graines, la fin d'une guerre fait naître des bandes dans les régions des vaincus plus souvent qu'ailleurs (test).
-- [ ] Deux rencontres de brigands sur le territoire d'une bande sont la même bande (test).
-- [ ] Une bande dont le personnage a tué le chef et la moitié des membres est plus faible, ou dispersée, à l'année suivante (test, avec V4-220).
+- [x] Sur vingt graines, la fin d'une guerre fait naître des bandes dans les régions des vaincus plus souvent qu'ailleurs (test).
+- [x] Deux rencontres de brigands sur le territoire d'une bande sont la même bande (test).
+- [x] Une bande dont le personnage a tué le chef et la moitié des membres est plus faible, ou dispersée, à l'année suivante (test, avec V4-220).
 
 **Dépend de.** V4-214, V4-220. Avec V4-47 (la loi), V4-43 (les lieux d'aventure).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, Opus). Aucune migration.
+
+- **Dans l'histoire.** `sim/bandes.ts` (couche `bandes`, après `routes`) : naissance par région, prise, croissance, répression, fins. `sim/territoires.ts` : la pression sur l'ouverture des liens, relue de l'état par l'économie, sept dixièmes au moins. Une bande devient seigneur par `fonder` (`sim/revoltes.ts`), la même porte qu'une sécession. Un événement `band` par bande, avec sa cause ; il entre à la frise. Le chef d'une bande qui a compté cent personnes devient une figure.
+- **Au présent.** `sim/bandeAuPresent.ts` : `bandeDuLien` rend le même chef, ses deux successeurs, le même repaire (une ruine de la région, sinon une cache près de la ville d'origine). Le tronçon du voyage la garde. Une embuscade sur ce tronçon est cette bande : la phrase nomme son chef, l'humeur et la rançon viennent de sa graine, et le chef de bande du tirage est ce chef, avec sa page, la même si on le recroise.
+- **Les pertes comptent.** Fin du combat (`services/bandes.ts`) : les morts et le chef tombé s'écrivent en `bande_touchee`. La route en tient compte aussitôt, l'histoire au pas annuel suivant (`sim/faits.ts`) : sous dix, la bande finit, cause `personnage`. Un combat gagné apprend où est son repaire.
+- **Les mercenaires.** Une compagnie sans contrat se croise sur ses routes et dans les auberges et tavernes de sa région : archétype `mercenaire`, qui se loue pour monter la garde (V4-97).
+- **En ville.** `history_present.bands` : une bande des environs entre chaque semaine dans les faits que le tamis du présent peut montrer (V4-222), et pèse sur le crime de la ville (+8, §13.8).
+
+**Écarts avec les lignes directrices**, réglés sur Anteau.
+- Naissance `0,0018 × conditions` au lieu de 0,004, et 5 % par région et par an au plus : les conditions se cumulent après une guerre, et le monde comptait neuf bandes pour cent villes.
+- Répression : une chance sur cinq au lieu d'une sur quatre. La bande battue perd aussi son butin et son meilleur lien ; sans lien, elle se disperse.
+- Un camp vaincu donne surtout des déserteurs (une compagnie une fois sur dix), les autres des compagnies (une fois sur trois).
+- Un personnage de bas niveau ne croise pas le chef lui-même (sa fiche dépasse le budget de la rencontre), seulement ses gens.
+
+**Mesures** (Anteau, 681 villes, 2 000 ans). 6,5 bandes vivantes pour cent villes ; dix ans de vie médiane ; 52 % dispersées, 30 % détruites, 1,5 % devenues seigneurs, 17 % engagées ; 2,4 fois plus de naissances chez les vaincus ; aucune famine née d'une bande seule. Le petit monde d'essai du banc (cinq villes) est trop petit pour deux de ces lignes. La couche prend 110 à 140 ms, pour 30 visés : à reprendre en V4-233.
+
+**Ce qui attend d'autres tickets** : la persécution comme cause (V4-50), la contrebande au marché noir (V4-88), le repaire comme lieu que l'on visite (V4-43), les raids qui font des captifs (V4-219).

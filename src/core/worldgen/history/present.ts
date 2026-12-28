@@ -8,6 +8,7 @@ import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE, type BandeDeVille } from "../bandes";
 import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
@@ -43,6 +44,8 @@ export interface PresentDeVille {
   moeurs: Mores | null;
   /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
   passages: PassageDeVille[] | null;
+  /** V4-216 — les bandes qui tiennent une de ses routes ; `null` pour une histoire plus ancienne. */
+  bandes: BandeDeVille[] | null;
   /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
   lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
@@ -162,6 +165,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
     passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
+    bandes: present.bands ? bandesDeLaVille(siteId, present.bands) : null,
     lignees: ligneesDe(siteId, present.ancestry),
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
@@ -243,6 +247,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
     ...(present.passages ? { passages: present.passages } : {}),
+    ...(present.bandes ? { bands: present.bandes } : {}),
     ...(present.lignees ? { ancestry: present.lignees } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
@@ -257,6 +262,15 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }
+
+/** V4-216 — les bandes dont cette ville entend parler : la sienne, et celles qui tiennent une route jusqu'à elle. */
+function bandesDeLaVille(siteId: string, bandes: NonNullable<PresentDuResume["bands"]>): BandeDeVille[] {
+  return bandes
+    .filter(([, , , origine, , , vers]) => origine === siteId || vers.some(([id]) => id === siteId))
+    .slice(0, BANDES_PAR_VILLE)
+    .map(([id, genre, cause, , effectif, chefs, vers, ville]) => ({ id, genre: GENRES_DE_BANDE[genre], cause: CAUSES_DE_BANDE[cause], effectif, chefs, ville, vers: vers.map(([, nom]) => nom) }));
+}
+const BANDES_PAR_VILLE = 16;
 
 type PresentDuResume = NonNullable<HistorySummary["present"]>;
 type VilleAuPresent = PresentDuResume["towns"][number];

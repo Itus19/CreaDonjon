@@ -1,4 +1,5 @@
 import "server-only";
+import { rumeurDeLaSemaine } from "@/src/core/voyage/bandes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { convoitiseDuPersonnage } from "@/src/server/services/artefactsJouables";
@@ -431,7 +432,10 @@ export async function faireVivreLesIntrigues(
   // V4-222 : ce que la semaine a produit attend dans la scène ; le tamis du présent choisira ce qui vient au personnage.
   const ici = { villeId: city.cityId, jour: scene.time.day, destiny: settings.solo_destiny };
   const enCours = [...stored.map((x, index) => resolved.changed.find((c) => c.index === index)?.state ?? x.state), ...resolved.changed.filter((c) => c.index === null).map((c) => c.state)];
+  // V4-216 : la bande dont on parle cette semaine, si l'histoire en connaît une par ici.
+  const bande = rumeurDeLaSemaine(settlement.history_present?.bands ?? [], { villeId: city.cityId, semaine: toWeek, faits: scene.faitsQuiPesent ?? [] });
   const locaux: FaitProche[] = [
+    ...(bande ? [bande] : []),
     ...semaines.events.filter((e) => e.day >= (toWeek - 1) * 7).flatMap((e) => {
       const fait = faitVuIci(e, city.cityId);
       const nouvelle = nouvelleDIci(e, city);

@@ -2,6 +2,7 @@ import { z } from "zod";
 // Les genres de `WORLD_LINK_KINDS` (worldgen/world.ts), recopiés pour ne pas tirer le monde dans la scène.
 const WORLD_LINK_KINDS = ["road", "trail", "sea"] as const;
 import { CRANS_DU_TRAFIC } from "../worldgen/history/sim/crans";
+import { GENRES_DE_BANDE } from "../worldgen/bandes";
 import { GENRES_DE_PASSAGE } from "../worldgen/passages";
 import { PACES, TRAVEL_TERRAINS } from "./terrain";
 
@@ -30,6 +31,18 @@ export const zPassageDuTroncon = z.object({
   origines: z.array(z.object({ nom: z.string().min(1).max(120), foi: z.string().min(1).max(160).nullable(), peuples: z.array(z.object({ nom: z.string().min(1).max(160), part: z.number().positive() })).max(3) })).max(3),
 });
 export type PassageDuTroncon = z.infer<typeof zPassageDuTroncon>;
+
+/** V4-216 — la bande qui tient ce tronçon, relue de l'histoire au départ : son chef et ses successeurs, son repaire, sa graine. */
+export const zBandeDuTroncon = z.object({
+  id: z.string().min(1).max(200),
+  genre: z.enum(GENRES_DE_BANDE),
+  graine: z.number().int(),
+  effectif: z.number().int().min(0),
+  chefs: z.array(z.string().min(1).max(120)).min(1).max(3),
+  repaire: z.string().min(1).max(300),
+  ville: z.string().min(1).max(200),
+});
+export type BandeDuTroncon = z.infer<typeof zBandeDuTroncon>;
 
 export const zTronconDeVoyage = z.object({
   from: z.string().min(1).max(64),
@@ -61,6 +74,8 @@ export const zTronconDeVoyage = z.object({
   trafic: z.object({ cran: z.enum(CRANS_DU_TRAFIC), garde: z.number().min(0).max(1) }).optional(),
   /** V4-215 — les gens qui passent là dans l'année, relus de l'histoire avec le trafic. */
   passages: z.array(zPassageDuTroncon).max(12).optional(),
+  /** V4-216 — `null` : aucune bande ne tient cette route ; absent : l'histoire n'en sait rien. */
+  bande: zBandeDuTroncon.nullable().optional(),
 });
 export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
 

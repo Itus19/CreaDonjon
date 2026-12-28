@@ -5,9 +5,12 @@ import { APPEARANCE_LABEL, blockLabel } from "@/src/core/ai/npcPortrait";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import type { SceneState } from "@/src/core/rules/scene";
+import { zCharacterBlockData, type CharacterBlockData } from "@/src/core/schemas/blocks/character";
+import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { infoboxValueText, zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
+import { especeDe, especesDeLEnfant, type EspecesDUnePersonne } from "@/src/core/worldgen/especes";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import {
   TRAITS_LABEL,
@@ -25,25 +28,28 @@ import {
 import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listFamilyRelationsForWorld, listPartOfRelationsForWorld, listRelationsOfTypesFromSources, type FamilyRelationRow } from "@/src/server/repos/relations";
-import { createBlockWithData } from "@/src/server/services/blocks";
+import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 
 type TypedClient = SupabaseClient<Database>;
-type Heritage = Pick<PersonneATirer, "peuples" | "parents">;
+type Heritage = Pick<PersonneATirer, "peuples" | "parents" | "especes">;
 
 /**
  * V4-33 — D'où une personne tient ses traits : les gens de sa ville (V4-32)
  * et ses parents connus du wiki (lien `parent_of`). Le moteur tire, le wiki
  * l'emporte ; ni le paragraphe « Apparence » écrit par l'IA, ni aucun autre
  * récit ne revient ici comme une donnée (ADR 0148).
+ *
+ * V4-34 — et de quelles espèces : celle de sa fiche ou que sa page nomme, sinon
+ * celle d'un de ses parents ; l'autre reste une ascendance, sans effet de règle.
  */
 
 export const estLEncadre = (b: BlockRow) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL;
 
-/** Tout ce que la page dit d'une personne, réservé au MJ compris : le tirage s'en sert pour TAIRE un trait déjà dit, jamais pour le recopier. */
+/** Tout ce que la page dit d'une personne, réservé au MJ compris : le tirage s'en sert pour TAIRE un trait déjà dit, jamais pour le recopier. Sans l'encadré des traits, qui se lit à part. */
 export function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): string {
   const textes = blocks.flatMap((b) => {
     if (b.block_type === "text") return zTextBlockData.safeParse(b.data).data?.segments.map(segmentPlainText) ?? [];
-    if (b.block_type === "infobox") return zInfoboxBlockData.safeParse(b.data).data?.entries.map((e) => infoboxValueText(e.value)) ?? [];
+    if (b.block_type === "infobox" && !estLEncadre(b)) return zInfoboxBlockData.safeParse(b.data).data?.entries.map((e) => infoboxValueText(e.value)) ?? [];
     return [];
   });
   return [name, ...textes].join("\n");
@@ -51,6 +57,13 @@ export function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): st
 
 const lirePage = (blocks: readonly BlockRow[]): TraitsPhysiques => lireLesTraits(zInfoboxBlockData.safeParse(blocks.find(estLEncadre)?.data).data?.entries ?? []).traits;
 const sansLIa = (blocks: readonly BlockRow[]) => blocks.filter((b) => !(b.block_type === "text" && blockLabel(b) === APPEARANCE_LABEL));
+
+/** Les espèces qu'une page dit : celles de sa fiche, par leur clé de règles ; à défaut celle que son nom ou ses textes nomment. */
+function especesDeLaPage(nom: string, blocks: readonly BlockRow[]): EspecesDUnePersonne {
+  const fiche = zCharacterBlockData.safeParse(blocks.find((b) => b.block_type === "character")?.data).data;
+  const cles = (refs: readonly (BlockReference | null)[]) => refs.flatMap((r) => (r?.kind === "rule" ? [r.key] : []));
+  return { species: cles([fiche?.species ?? null])[0] ?? especeDe(toutCeQuiEstEcrit(nom, sansLIa(blocks)))?.cle ?? null, ancestries: cles(fiche?.ancestries ?? []) };
+}
 
 /** Les liens vers les parents de chaque personne, deux au plus, toujours dans le même ordre. */
 function parentsParEnfant(liens: readonly FamilyRelationRow[]): Map<string, FamilyRelationRow[]> {
@@ -80,7 +93,7 @@ export async function heritagesDesGens(supabase: TypedClient, params: { worldId:
   const ancetres = [...new Set([...lignee].flatMap((id) => (parentsDe.get(id) ?? []).map((l) => l.source_entity_id)))];
 
   const { chezEux, ici } = await peuplesDesGens(supabase, { worldId: params.worldId, scene: params.scene, ids: [...lignee] });
-  const [blocks, pages] = ancetres.length > 0 ? await Promise.all([listBlocksByTypesForEntities(supabase, ancetres, ["text", "infobox"]), listEntitiesByIds(supabase, ancetres)]) : [[], []];
+  const [blocks, pages] = ancetres.length > 0 ? await Promise.all([listBlocksByTypesForEntities(supabase, [...lignee], ["text", "infobox", "character"]), listEntitiesByIds(supabase, [...lignee])]) : [[], []];
   const noms = new Map(pages.map((p) => [p.id, p.name]));
 
   const connus = new Map<string, Heritage>();
@@ -91,7 +104,9 @@ export async function heritagesDesGens(supabase: TypedClient, params: { worldId:
     // La base refuse un cycle de `parent_of` ; on s'en garde quand même, une boucle ici figerait le tour.
     const parents = (parentsDe.get(id) ?? []).map((l) => l.source_entity_id).filter((p) => !chemin.has(p));
     const leurs = parents.map((p) => ({ id: p, heritage: heritageDe(p, chemin), blocks: sansLIa(blocks.filter((b) => b.entity_id === p)) }));
+    const especes = especesDeLEnfant(id, especesDeLaPage(noms.get(id) ?? "", blocks.filter((b) => b.entity_id === id)), leurs.map((p) => p.heritage.especes?.species ?? null));
     const heritage: Heritage = {
+      ...(especes.species ? { especes } : {}),
       peuples: chezEux.get(id) ?? parents.map((p) => chezEux.get(p)).find((p) => p !== undefined) ?? ici,
       ...(leurs.length > 0
         ? { parents: leurs.map((p) => traitsATransmettre({ id: p.id, texte: toutCeQuiEstEcrit(noms.get(p.id) ?? "", p.blocks), ...p.heritage }, lirePage(p.blocks))) }
@@ -153,13 +168,15 @@ async function peuplesDesGens(
 
 /**
  * V4-33 — Donne à ces personnes, si un parent est connu, les traits qu'elles
- * tiennent de leur famille (`traits`), dans l'encadré « Traits physiques » :
+ * tiennent de leur famille (`traits`, et la marque d'une autre espèce), dans l'encadré « Traits physiques » :
  * l'enfant né pendant une absence, l'héritier ou l'héritière qui entre en jeu.
+ * Sa fiche reçoit son espèce de règles si elle n'en a pas, et son ascendance
+ * s'il y en a une autre dans sa famille (V4-34).
  * Ce que leur page dit déjà n'est ni redit ni contredit ; une page qui a déjà
  * son encadré ou son « Apparence » n'est pas touchée.
  *
  * Coût : une lecture des blocs, celles de `heritagesDesGens`, une écriture par
- * personne.
+ * personne, deux si son espèce s'écrit aussi.
  */
 export async function poserLesTraitsDeFamille(
   supabase: TypedClient,
@@ -167,20 +184,38 @@ export async function poserLesTraitsDeFamille(
 ): Promise<void> {
   if (params.ids.length === 0) return;
   const [blocks, pages, heritages] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [...params.ids], ["text", "infobox"]),
+    listBlocksByTypesForEntities(supabase, [...params.ids], ["text", "infobox", "character"]),
     listEntitiesByIds(supabase, [...params.ids]),
     heritagesDesGens(supabase, params),
   ]);
   for (const { id, name } of pages) {
     const siens = blocks.filter((b) => b.entity_id === id);
     const heritage = heritages.get(id);
-    if (!heritage?.parents || siens.some(estLEncadre) || sansLIa(siens).length < siens.length) continue;
+    if (!heritage?.parents) continue;
+    if (heritage.especes) await ecrireLesEspeces(supabase, { fiche: siens.find((b) => b.block_type === "character"), especes: heritage.especes, callerId: params.callerId });
+    if ( siens.some(estLEncadre) || sansLIa(siens).length < siens.length) continue;
     const tires = tirerLesTraits({ id, texte: toutCeQuiEstEcrit(name, siens), ...heritage });
-    const encadre = encadreDesTraits(Object.fromEntries(params.traits.filter((t) => tires[t]).map((t) => [t, tires[t]])) as TraitsPhysiques);
+    const encadre = encadreDesTraits(Object.fromEntries([...params.traits, "ancestry" as const].filter((t) => tires[t]).map((t) => [t, tires[t]])) as TraitsPhysiques);
     if (encadre.entries.length === 0) continue;
     const pose = await createBlockWithData(supabase, { entityId: id, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", visibilityScopeId: null, createdBy: params.callerId, data: encadre });
     if (!pose.ok) console.error("Traits de famille non écrits", id);
   }
+}
+
+/** V4-34 — L'espèce et l'ascendance sur la fiche : seulement ce qui manque, jamais à la place de ce qui y est écrit. */
+async function ecrireLesEspeces(supabase: TypedClient, params: { fiche: BlockRow | undefined; especes: EspecesDUnePersonne; callerId: string }): Promise<void> {
+  const lue = zCharacterBlockData.safeParse(params.fiche?.data);
+  if (!params.fiche || !lue.success) return;
+  const regle = (key: string): BlockReference => ({ kind: "rule", key });
+  const data: CharacterBlockData = {
+    ...lue.data,
+    species: lue.data.species ?? (params.especes.species ? regle(params.especes.species) : null),
+    ...(lue.data.ancestries === undefined && params.especes.ancestries.length > 0 ? { ancestries: params.especes.ancestries.map(regle) } : {}),
+  };
+  if (data.species === lue.data.species && data.ancestries === lue.data.ancestries) return;
+  const { fiche } = params;
+  const ecrit = await updateBlockContent(supabase, { id: fiche.id, expectedVersion: fiche.version, display: fiche.display, data, visibilityLevel: fiche.visibility_level, visibilityScopeId: fiche.visibility_scope_id, changedBy: params.callerId });
+  if (!ecrit.ok) console.error("Espèce de l'enfant non écrite", fiche.entity_id, ecrit.reason);
 }
 
 /** Ce qu'une page montre à qui la lit : l'encadré, et les couleurs que ses paragraphes publics nomment. Jamais ce que seul le MJ sait. */
