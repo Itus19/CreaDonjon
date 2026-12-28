@@ -825,3 +825,15 @@ describe("V4-197 — Présage : un dé noté remplace le d20 (`replace_natural`)
     expect(applyRollOperations(attaque(), [presage(0)], des()).roll).toEqual(attaque());
   });
 });
+
+describe("V4-197 — Calque illusoire : l'attaque qui touche rate (`force_miss`)", () => {
+  const calque = { actorId: "illusionniste", operations: [{ op: "force_miss" as const }], numbers: {} };
+  it("une touche devient un raté", () => {
+    const touche = attaque({ natural: 15, total: 25, ac: 14 });
+    expect(outcomeOf(touche)).toBe("hit");
+    expect(outcomeOf(applyRollOperations(touche, [calque], des()).roll)).toBe("miss");
+  });
+  it("un coup critique aussi", () => {
+    expect(outcomeOf(applyRollOperations(attaque({ natural: 20, total: 30, ac: 14 }), [calque], des()).roll)).toBe("miss");
+  });
+});

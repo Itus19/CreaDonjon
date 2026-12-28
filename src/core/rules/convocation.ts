@@ -93,6 +93,25 @@ export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<
   };
 }
 
+const nomPlat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/**
+ * V4-197 (Repli aérien ; « Flyby » du SRD) — une créature qui vole et porte ce trait (celui de sa forme, pour une
+ * convocation) ne provoque pas d'attaque d'opportunité en quittant une allonge. Sur un plan qui ne dit pas le mode du
+ * pas, une créature qui a une vitesse de vol est tenue pour voler. Pur.
+ */
+export function volSansOpportunite(stat: StatBlockBlockData, traits: readonly { name: string }[], libelle: string): boolean {
+  const variante = varianteDuProfil(stat, varianteDeLEtiquette(stat, libelle));
+  const vole = (variante?.speed?.fly ?? stat.speed.fly) !== undefined;
+  if (!vole) return false;
+  return entreesDeLaVariante(traits, stat, variante?.id).some((t) => ["flyby", "repli aerien"].includes(nomPlat(t.name)));
+}
+
+/** V4-197 (Créatures fantasmagoriques) : la moitié des points de vie, arrondie à l'inférieur, jamais sous 1. */
+export function moitieDesPv(pv: number): number {
+  return Math.max(1, Math.floor(pv / 2));
+}
+
 /** Les niveaux d'emplacement du sélecteur de la carte : du niveau de base au 9 ; aucun sans profil en formules. */
 export function slotLevelsOfProfile(stat: StatBlockBlockData): number[] {
   const base = stat.profile_formulas?.base_level;

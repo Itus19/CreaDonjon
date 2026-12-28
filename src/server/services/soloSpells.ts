@@ -22,8 +22,8 @@ import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { issueSiCombattue } from "@/src/core/rules/spellCast";
-import { conversionDansLaPhrase, sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
-import { DUREE_SANS_CONCENTRATION, METAMAGIC, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { conversionDansLaPhrase, sansComposanteVerbale, sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
+import { DUREE_SANS_CONCENTRATION, METAMAGIC, illusionAuLieuDEmplacement, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { proposalsAfterSpell, suiteNommeeDansLaPhrase } from "@/src/core/rules/afterSpell";
 import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
@@ -92,6 +92,7 @@ import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { varianteDansLaPhrase } from "@/src/core/rules/varianteDansLaPhrase";
 import { desSurLaCibleDuSort } from "@/src/core/rules/sheet";
@@ -573,10 +574,16 @@ export async function castSoloSpell(
   const rituel = mode.ritual;
   // V4-197 (Sorcellerie psionique) : « par la sorcellerie » — un sort que l'option permet, payé par autant de points que
   // son niveau, à son niveau, sans emplacement ; faute de points, l'emplacement comme d'habitude (le fait le dit).
-  const offrePsi = spell.level > 0 && !rituel && !intervention && objet === null && params.campaignId && sorcellerieAuLieuDEmplacement(params.text ?? "") ? optionQuiRemplaceLEmplacement(ctx.sheet.features, spell.key) : null;
+  // V4-197 (Créatures fantasmagoriques) : « en illusion », la version Illusion sans emplacement (une fois par Repos long).
+  const offrePsi =
+    spell.level > 0 && !rituel && !intervention && objet === null && params.campaignId && (sorcellerieAuLieuDEmplacement(params.text ?? "") || illusionAuLieuDEmplacement(params.text ?? ""))
+      ? optionQuiRemplaceLEmplacement(ctx.sheet.features, spell.key)
+      : null;
+  // Le prix de l'option, en formule (« slot.level » : le niveau du sort) ; sans formule, autant que le niveau.
+  const prixPsi = offrePsi?.montant ? Math.max(0, Math.floor(evaluate(offrePsi.montant, { "slot.level": spell.level }, serverRng, "roll").value)) : spell.level;
   const utilisesPsi = offrePsi && params.campaignId ? (zRuntimeState.safeParse((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state).data?.resources[offrePsi.ressource] ?? 0) : 0;
   const maxPsi = offrePsi ? (ctx.sheet.resources.find((r) => r.key === offrePsi.ressource)?.max ?? 0) : 0;
-  const psionique = offrePsi && maxPsi - utilisesPsi >= spell.level ? offrePsi : null;
+  const psionique = offrePsi && maxPsi - utilisesPsi >= prixPsi ? offrePsi : null;
   const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention || psionique ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
@@ -613,7 +620,9 @@ export async function castSoloSpell(
   // V4-171 : l'Intervention divine se passe de composante matérielle.
   // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste, sans composante verbale ni somatique.
   const sansVS = (psionique?.sansComposantes ?? false) || sansComposantesVS(ctx.sheet.features, { classLists: spell.listes ?? [], school: spell.school ?? null });
-  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(sansVS && (c === "V" || c === "S")));
+  // V4-197 (Illusions améliorées) : la seule composante verbale peut tomber aussi.
+  const sansV = sansVS || sansComposanteVerbale(ctx.sheet.features, { classLists: spell.listes ?? [], school: spell.school ?? null, cle: spell.key });
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(sansVS && c === "S") && !(sansV && c === "V"));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
@@ -806,10 +815,13 @@ export async function castSoloSpell(
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
-  if (offrePsi && !psionique) facts.push(`${who} n'a plus assez de points de sorcellerie pour ${spell.label} : il faut un emplacement.`);
-  if (psionique && params.campaignId) {
-    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + spell.level } }, note: `Sorcellerie psionique : ${spell.label} (${spell.level} point${spell.level > 1 ? "s" : ""} de sorcellerie)`, actor: "player", actorUserId: params.callerId });
-    facts.push(`${who} lance ${spell.label} par ${spell.level} point${spell.level > 1 ? "s" : ""} de sorcellerie, sans emplacement${psionique.sansComposantes ? " ni composante verbale ou somatique" : ""}.`);
+  if (offrePsi && !psionique) facts.push(offrePsi.moitieDesPv ? `${who} a déjà lancé ${spell.label} en version Illusion depuis son dernier Repos long : il faut un emplacement.` : `${who} n'a plus assez de points de sorcellerie pour ${spell.label} : il faut un emplacement.`);
+  if (psionique && params.campaignId && psionique.moitieDesPv) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + prixPsi } }, note: `Version Illusion : ${spell.label}, sans emplacement`, actor: "player", actorUserId: params.callerId });
+    facts.push(`${who} lance ${spell.label} en version Illusion, sans emplacement : la créature, spectrale, n'a que la moitié de ses points de vie.`);
+  } else if (psionique && params.campaignId) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + prixPsi } }, note: `Sorcellerie psionique : ${spell.label} (${prixPsi} point${prixPsi > 1 ? "s" : ""} de sorcellerie)`, actor: "player", actorUserId: params.callerId });
+    facts.push(`${who} lance ${spell.label} par ${prixPsi} point${prixPsi > 1 ? "s" : ""} de sorcellerie, sans emplacement${psionique.sansComposantes ? " ni composante verbale ou somatique" : ""}.`);
   }
   const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, spell.level);
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
@@ -1492,7 +1504,7 @@ export async function castSoloSpell(
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
     // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
     // V4-195 : sauf Animation des morts, dont les morts-vivants ont leur page et suivent le personnage 24 heures (soloMortsAnimes).
-    const convocation = spell.key === APPEL_DE_FAMILIER || spell.key === ANIMATION_DES_MORTS || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    const convocation = spell.key === APPEL_DE_FAMILIER || spell.key === ANIMATION_DES_MORTS || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "", ...(psionique?.moitieDesPv ? { moitieDesPv: true } : {}) });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };

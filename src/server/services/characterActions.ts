@@ -136,7 +136,7 @@ import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spell
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
-import { sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
+import { sansComposanteVerbale, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { niveauDeMontee } from "@/src/core/rules/scaling";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
@@ -1097,8 +1097,8 @@ export async function castSpell(
   if (metamagie && "error" in metamagie) return metamagie;
   // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
   // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante verbale ni somatique.
-  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null };
-  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposantesVS(ctx.sheet.features, sortVu) : false;
+  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null, cle: params.spellKey };
+  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposanteVerbale(ctx.sheet.features, sortVu) : false;
   if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
     return { error: "mouth_not_free" };
   }
