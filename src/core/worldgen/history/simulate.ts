@@ -11,11 +11,12 @@ import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
-import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
+import { artefactEnResume, artefactsOf, magesDeLHistoire, type Artefact } from "./artefacts";
 import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
+import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
@@ -23,6 +24,7 @@ import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
 import type { FormeDeMarque } from "../violence";
+import type { Conduite, FinDePuissance, GenreDePuissance } from "../puissances";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
@@ -153,6 +155,12 @@ export type HistoryEvent =
    * les morts, les gens partis (personnes) et la ville où ils vont.
    */
   | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null }
+  /** V4-42 — une puissance s'installe près d'une ville et tient sa région (`siteIds`, les vingt premières villes). */
+  | { kind: "power_rise"; year: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; siteIds: string[] }
+  /** V4-42 — elle finit : tuée (par l'État `stateId` s'il y en a un), endormie ou partie. */
+  | { kind: "power_end"; year: number; sinceYear: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; how: FinDePuissance; stateId: string | null }
+  /** V4-42 — un sortilège tenté contre une crise tourne mal : les morts, et la terre maudite. */
+  | { kind: "magic_disaster"; year: number; siteId: string; deaths: number }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -176,6 +184,19 @@ export type HistoryEvent =
       reason: RaisonDeCrise | null;
       siteIds: string[];
     }
+  /**
+   * V4-220 (spec §13.8) — un fait de la partie que l'histoire a pris en compte
+   * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
+   */
+  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null }
+  /** V4-214 — un chemin gagne un genre entre deux villes : un sentier devient une route (`road`), ou un chemin effacé se retrace (`trail`). `stateIds` : les maîtres de ses bouts. */
+  | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
+  /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
+  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" }
+  /** V4-215 — une ville marchande prend sa foire annuelle ; `stateId` : son maître. */
+  | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
+  /** V4-215 — une foire née en `since` ne se tient plus. */
+  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -290,7 +311,15 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   violence: 38,
   drug_crisis: 39,
   vice_policy: 40,
-  edict: 41,
+  magic_disaster: 41,
+  power_rise: 42,
+  power_end: 43,
+  edict: 44,
+  played_fact: 45,
+  road_built: 46,
+  road_lost: 47,
+  fair_founded: 48,
+  fair_lost: 49,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -356,7 +385,10 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakYear: s.etendueMaxAnnee,
       peakSiteIds: [...s.etendueMaxVilles],
     }));
-  const artefacts = artefactsOf(figures, pastStates, { seed: world.seed, annees: presentYear - sim.startYear, villes: world.sites.length });
+  // V4-42 — qui pratiquait la magie, d'après la place qu'elle tient là où chaque vie s'est jouée.
+  const rangDe = new Map(sim.monde.siteIds.map((id, i) => [id, i]));
+  const mages = magesDeLHistoire(world.seed, figures, pastStates, (id) => sim.state.puissances?.magie[rangDe.get(id) ?? -1]);
+  const artefacts = artefactsOf(figures, pastStates, { annees: presentYear - sim.startYear, villes: world.sites.length }, new Set(mages));
   const resume = resumeDeLHistoire(sim, world, climate);
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
   const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
@@ -374,7 +406,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

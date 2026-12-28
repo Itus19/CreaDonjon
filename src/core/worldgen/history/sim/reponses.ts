@@ -93,29 +93,36 @@ const INTIME = CLES_DE_TRACES.map((k) => TRACES[k].intime === true);
 const EXCLUES = CLES_DE_TRACES.map((k) => CLES_DE_TRACES.map((l) => (TRACES[k].chasse?.includes(l) || TRACES[l].chasse?.includes(k) ? 1 : 0)));
 
 const NF = FACTEURS.length;
+/** V4-233 — par ville, les facteurs puis ce que ses traces ajoutent à la stabilité : relu avec eux, au lieu d'être additionné chaque année. */
+const PAR_VILLE = NF + 1;
+/** Les seuls facteurs que chaque trace change : son rang, et l'écart à 1. */
+const CHANGES = CLES_DE_TRACES.map((_, t) => FACTEURS.flatMap((f, q) => (ECART[f][t] === 0 ? [] : [[q, ECART[f][t]] as const])));
 const RANG_DU_FACTEUR = Object.fromEntries(FACTEURS.map((f, q) => [f, q])) as Record<Facteur, number>;
 
 /** Ce que les traces de la ville `i` font à un facteur : 1 quand rien ne le change (ou sans la couche). */
 export function effetDe(state: WorldSimState, i: number, facteur: Facteur): number {
   const r = state.reponses;
-  return r === undefined || i < 0 ? 1 : r.facteurs[i * NF + RANG_DU_FACTEUR[facteur]];
+  return r === undefined || i < 0 ? 1 : r.facteurs[i * PAR_VILLE + RANG_DU_FACTEUR[facteur]];
 }
 
 /** Relit les facteurs de la ville `i` d'après ses traces : à chaque fois que sa liste ou ses forces changent. */
 function relireFacteurs(r: ReponsesSim, i: number): void {
   const liste = r.traces[i];
-  for (let q = 0; q < NF; q++) {
-    const ecart = ECART[FACTEURS[q]];
-    let f = 1;
-    for (let x = 0; x < liste.length; x++) f *= 1 + ecart[liste[x][0]] * liste[x][1];
-    r.facteurs[i * NF + q] = f;
+  const { facteurs } = r;
+  const base = i * PAR_VILLE;
+  for (let q = 0; q < NF; q++) facteurs[base + q] = 1;
+  let stabilite = 0;
+  for (const [trace, force] of liste) {
+    for (const [q, ecart] of CHANGES[trace]) facteurs[base + q] *= 1 + ecart * force;
+    stabilite += STABILITE[trace] * force;
   }
+  facteurs[base + NF] = stabilite;
 }
 
 /** Les facteurs de toutes les villes : au départ, et pour un instantané relu, qui ne les garde pas. */
 export function facteursDesTraces(r: Omit<ReponsesSim, "facteurs">): ReponsesSim {
-  const complet: ReponsesSim = { ...r, facteurs: new Array<number>(r.traces.length * NF).fill(1) };
-  for (let i = 0; i < r.traces.length; i++) if (r.traces[i].length > 0) relireFacteurs(complet, i);
+  const complet: ReponsesSim = { ...r, facteurs: new Array<number>(r.traces.length * PAR_VILLE).fill(1) };
+  for (let i = 0; i < r.traces.length; i++) relireFacteurs(complet, i);
   return complet;
 }
 
@@ -133,10 +140,7 @@ export function alignerLesReponses(r: Omit<ReponsesSim, "facteurs">): ReponsesSi
 
 /** Ce que les traces de la ville `i` ajoutent à la stabilité de son État. */
 export function stabiliteDesTraces(state: WorldSimState, i: number): number {
-  const liste = state.reponses?.traces[i];
-  let s = 0;
-  if (liste !== undefined) for (let q = 0; q < liste.length; q++) s += STABILITE[liste[q][0]] * liste[q][1];
-  return s;
+  return state.reponses?.facteurs[i * PAR_VILLE + NF] ?? 0;
 }
 
 export function reponsesInitiales(monde: MondeSim): ReponsesSim {
@@ -153,6 +157,8 @@ export interface Societe {
   vecu: number;
   /** V4-40 — sa terre, de −1 (ingrate) à 1 (grasse) ; 0 sans la connaître. */
   terre?: number;
+  /** V4-42 — la place de la magie dans la ville, de 0 à 1 ; 0 sans la connaître. */
+  magie?: number;
 }
 
 const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -162,6 +168,8 @@ export function poidsDe(r: ReponsePossible, s: Societe): number {
   let f = 1;
   if (r.moeurs) for (let a = 0; a < NB_AXES; a++) f *= borner(1 + (r.moeurs[MORES_AXES[a]] ?? 0) * (s.moeurs[a] ?? 0), 0.1, 3);
   f *= borner(1 + (r.richesse ?? 0) * s.richesse, 0.1, 3) * borner(1 + (r.stabilite ?? 0) * s.stabilite, 0.1, 3) * borner(1 + (r.terre ?? 0) * (s.terre ?? 0), 0.1, 3);
+  // V4-42 : sans mages, personne ne guérit ni ne nourrit par la magie.
+  if (r.magie !== undefined) f *= Math.min(3, r.magie * (s.magie ?? 0) ** 2);
   if (r.apres?.some((k) => s.traces.includes(RANG_DE[k]))) f *= 2;
   const famille = TRACES[r.trace].famille;
   // Ce qu'on a déjà vécu instruit : on s'organise et on invente davantage à la deuxième, à la troisième fois.
@@ -243,6 +251,7 @@ function societeDe(state: WorldSimState, monde: MondeSim, i: number, crise: numb
     traces: state.reponses!.traces[i].map((x) => x[0]),
     vecu: state.reponses!.vecu[i * NC + crise],
     terre: borner(2 * (monde.fertilite[i] - 0.7), -1, 1),
+    magie: state.puissances?.magie[i] ?? 0,
   };
 }
 
@@ -267,6 +276,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
       return { crise: "disaster", villes: e.siteIds };
     case "land_ruined":
       return { crise: "land_ruin", villes: [e.siteId] };
+    case "magic_disaster":
+      return { crise: "magic_disaster", villes: [e.siteId] };
     case "fire":
       return e.wealthLoss >= INCENDIE_MARQUANT ? { crise: "disaster", villes: [e.siteId] } : null;
     case "town_taken":

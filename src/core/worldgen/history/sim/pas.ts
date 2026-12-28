@@ -5,6 +5,7 @@ import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from 
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
 import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
 import type { HistoryEvent } from "../simulate";
+import { appliquerLesFaits, relierLesGreniers, sansEffet, type EffetsDesFaits, type FaitQuiPese } from "./faits";
 import { importanceOf, relierLesCauses, type Cause, type CartePourLesCauses, type ContexteImportance, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
@@ -19,9 +20,13 @@ import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
+import { foiresInitiales } from "./foires";
+import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
+import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
 import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
@@ -88,6 +93,7 @@ interface Context {
   travailReponses: TravailReponses;
   travailTerres: TravailTerres;
   travailViolences: TravailViolences;
+  travailPuissances: TravailPuissances;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -95,12 +101,15 @@ interface Context {
   travailNature: TravailNature;
   avecEconomie: boolean;
   avecRecoltes: boolean;
+  /** V4-220 — les faits de la partie en attente ; vide pour une histoire d'avant le présent. */
+  faits: readonly FaitQuiPese[];
+  effets: EffetsDesFaits;
   emit: (event: HistoryEvent, cause?: Cause) => void;
 }
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
-const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit }) => {
+const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit, effets }) => {
   const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}) };
   if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
   const rng = rngOf(world.seed, "regnes", year);
@@ -108,8 +117,10 @@ const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuer
   for (let e = 0; e < state.states.length; e++) {
     const s = state.states[e];
     if (!s.founded) continue;
-    if (s.reignEnd === year) {
-      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal });
+    // V4-220 : un souverain mort en jeu finit son règne ici, par la même porte qu'une mort de l'histoire.
+    const tue = effets.souverains.get(e);
+    if (s.reignEnd === year || tue) {
+      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue);
       s.reignOrdinal += 1;
       s.reignEnd = null;
       // V4-44 : la loi du royaume dit qui hérite, et ce que cela coûte.
@@ -136,14 +147,18 @@ const guerres: Step = (state, year, { world, monde, travailPolitique, travailGue
 
 const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
 
-const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit }) => {
+const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit, effets }) => {
   // V3.2-190 : avec l'économie, la nourriture ne voyage que par les liens ouverts, au prorata de leur volume.
   if (avecEconomie) calculerCommerce(state, year, monde, travailEconomie);
   stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit, avecEconomie ? travailEconomie : undefined);
+  relierLesGreniers(state, effets.greniers, monde);
 };
 
 const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
 
+// V4-214 : ce que le trafic de l'année laisse sur les chemins ; après l'économie (le volume) et la population (les passages).
+const routes: Step = (state, year, { world, monde, travailEconomie, travailPopulation: t, emit }) =>
+  stepRoutes(state, year, graineDeLAnnee(world.seed, "routes", state.startYear), monde, travailEconomie, t.migrations, emit);
 // V4-48 : la monnaie et la dette, sur le trésor et le commerce de l'année ; sans l'économie, il n'y a rien à compter.
 const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
   if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
@@ -186,6 +201,9 @@ const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMo
 // V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
 const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
 
+// V4-42 : les puissances et la magie, avant les réponses : on répond la même année à un sortilège qui a mal tourné.
+const puissances: Step = (state, year, { world, monde, travailPuissances: t, journal, emit }) => stepPuissances(state, year, graineDeLAnnee(world.seed, "puissances", year), monde, t, journal, emit);
+
 // V4-50 : les violences, après les réponses : elles lisent les guerres et les malheurs de l'année, et les traces qui désignent des coupables.
 const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
   stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
@@ -193,7 +211,7 @@ const violences: Step = (state, year, { world, monde, travailViolences: t, trava
 // V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
 const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, reponses, violences, courants, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, courants, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -248,6 +266,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("routes")) state.routes = routesInitiales(state, monde);
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
   if (actives.has("terres")) state.terres = terresInitiales(monde);
   if (actives.has("violences")) state.violences = violencesInitiales(monde);
@@ -259,6 +278,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
   ctx.travailTerres.plan = planTerres;
+  if (actives.has("puissances")) state.puissances = puissancesInitiales(state, monde, ctx.travailPuissances);
   ctx.loiDeSuccession = options.loiDeSuccession;
 
   // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
@@ -270,6 +290,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
     ctx.travailPopulation.reglement = tc.reglement;
     ctx.travailPopulation.refonder = true;
     ctx.travailReligions.convergence = tc.debut;
+    ctx.travailPuissances.convergence = tc.debut;
   }
 
   const startYear = state.startYear;
@@ -333,6 +354,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailReponses: travailReponses(monde),
     travailTerres: { plan: null },
     travailViolences: travailViolences(monde),
+    travailPuissances: travailPuissances(world, monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -342,6 +364,8 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailConvergence: travailConvergence(world, state),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
+    faits: [],
+    effets: sansEffet(),
     emit: (event, cause) => {
       const importance = importanceOf(event, contexteImportance);
       journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
@@ -377,14 +401,19 @@ function sansConvergence(ctx: Context): void {
   ctx.travailPopulation.reglement = Infinity;
   ctx.travailPopulation.refonder = false;
   ctx.travailReligions.convergence = Infinity;
+  ctx.travailPuissances.convergence = Infinity;
 }
 
 /** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
 function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
   ctx.travailReponses.debutDuJournal = ctx.journal.length;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
+  ctx.travailPuissances.debutDuJournal = ctx.journal.length;
   ctx.travailReligions.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
+  // V4-220 (spec §13.8) — les faits de la partie d'abord : toutes les couches de l'année réagissent à l'état déjà changé.
+  ctx.effets = appliquerLesFaits(state, year, ctx.faits, ctx.monde, ctx.emit);
+  ctx.travailCatastrophes.portes = ctx.effets.fleaux;
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
     if (chrono === undefined) {
@@ -408,17 +437,18 @@ const COUCHES_APRES: ReadonlySet<Couche> = new Set(COUCHES.filter((c) => c !== "
  * rendu avec les événements de l'année. Une absence de dix ans l'appelle dix
  * fois. Les tableaux de travail des couches se recalculent depuis l'état.
  */
-export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number): { state: WorldSimState; events: SimEvent[] } {
+export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number, faits: readonly FaitQuiPese[] = []): { state: WorldSimState; events: SimEvent[] } {
   if (year !== instantane.year) throw new RangeError(`L'instantané attend l'année ${instantane.year}, pas ${year}`);
-  return avancerDesAnnees(instantane, world, 1);
+  return avancerDesAnnees(instantane, world, 1, faits);
 }
 
 /**
  * Plusieurs années d'affilée (une absence) : le même pas, un contexte
  * construit une seule fois. La mise en route (copie de l'état, index du
- * monde, tableaux de travail) coûte bien plus qu'une année.
+ * monde, tableaux de travail) coûte bien plus qu'une année. V4-220 : `faits`, ce qui
+ * s'est passé en jeu ; chaque fait passe au pas de son année.
  */
-export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number): { state: WorldSimState; events: SimEvent[] } {
+export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number, faits: readonly FaitQuiPese[] = []): { state: WorldSimState; events: SimEvent[] } {
   if (!Number.isInteger(nombre) || nombre < 0) throw new RangeError("Le nombre d'années doit être un entier positif");
   const state = structuredClone(instantane);
   const events: SimEvent[] = [];
@@ -426,6 +456,12 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-32 : et des lignées, celles de ses peuples du jour.
+  state.population.lignees ??= ligneesInitiales(state.population);
+  // V4-214 : de même pour les chemins, qui repartent alors de la carte.
+  if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
+  // V4-215 : et pour les foires.
+  if (state.routes.foireDepuis?.length !== monde.siteIds.length) Object.assign(state.routes, foiresInitiales(state));
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.
@@ -445,6 +481,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
+  ctx.faits = faits;
+  // V4-42 : et la magie y a la place que ses mœurs lui donnent, sans puissance encore.
+  state.puissances ??= puissancesInitiales(state, monde, ctx.travailPuissances);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);
   return { state, events };
 }

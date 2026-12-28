@@ -34,6 +34,8 @@ export interface CompletionRequest {
    * ne sait pas l'éteindre l'ignore.
    */
   disableThinking?: boolean;
+  /** V4-26 — tombe quand cet appel doit céder sa place au récit ; un fournisseur qui ne sait pas s'arrêter l'ignore. */
+  signal?: AbortSignal;
 }
 
 export interface AiToolCall {
@@ -47,7 +49,12 @@ export interface CompletionResult {
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  /** V4-18 — la réponse diffusée s'est arrêtée avant la fin : `text` est ce qui était arrivé. */
+  coupe?: RaisonDeCoupure;
 }
+
+/** V4-18 — pourquoi une réponse diffusée s'est arrêtée en route : le modèle s'est tu, ou la liaison est tombée. */
+export type RaisonDeCoupure = Extract<RaisonSansNarration, "delai" | "echec">;
 
 export interface AiCapabilities {
   toolCalls: boolean;
@@ -67,7 +74,16 @@ export interface AiCapabilities {
  */
 export interface AiProvider {
   readonly model: string;
+  /** V4-26 — le serveur local qui ne sert qu'une demande à la fois (`fileLocale.ts`) ; absent pour un fournisseur distant. Le récit et l'embedding d'un même serveur partagent leur file. */
+  readonly file?: string;
   complete(request: CompletionRequest): Promise<CompletionResult>;
+  /**
+   * V4-18 (ADR 0148, point 7) — la même complétion, en texte simple, rendue au
+   * fil de l'eau : `surMorceau` reçoit chaque bout de texte dès qu'il arrive.
+   * Une coupure APRÈS le premier mot rend ce qui est arrivé, avec `coupe` ;
+   * avant, elle jette comme `complete`.
+   */
+  completeEnFlux(request: CompletionRequest, surMorceau: (texte: string) => void): Promise<CompletionResult>;
   embed(texts: string[]): Promise<number[][]>;
   capabilities(): AiCapabilities;
 }

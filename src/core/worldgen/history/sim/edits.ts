@@ -11,7 +11,7 @@ import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 
 /**
- * V4-87 (specs/histoire-du-monde.md §26) — Les édits : un État répond à une
+ * V4-87 (specs/histoire-du-monde.md §28) — Les édits : un État répond à une
  * famine, à une dette ou à une guerre en réglant le commerce d'une famille de
  * denrées. **Aucun dé ne décide d'un édit** : la crise l'ouvre, la poigne de
  * l'État (les mœurs de sa capitale, sa stabilité) choisit la politique, et sa

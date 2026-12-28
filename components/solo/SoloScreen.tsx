@@ -20,6 +20,8 @@ import PastilleJet from "@/components/solo/PastilleJet";
 import QuestionTirage from "@/components/solo/QuestionTirage";
 import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
+import RecitEnCours from "@/components/solo/RecitEnCours";
+import { effacerRecitFini } from "@/lib/solo/recitEnCours";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
@@ -134,6 +136,7 @@ export default function SoloScreen({
   candidates,
   montrerIssue: montrerIssueInitial,
   sansRecit: sansRecitInitial = false,
+  iaClasse: iaClasseInitial = true,
   fichesConnues,
 }: {
   worldSlug: string;
@@ -147,6 +150,8 @@ export default function SoloScreen({
   montrerIssue: boolean;
   /** V4-225 : le cran « sans récit » de la partie, lu avec la page. Après un tour, c'est la réponse du serveur qui le dit. */
   sansRecit?: boolean;
+  /** V4-25 : l'IA classe encore les phrases ambiguës (rôle complet) ; sinon la barre pose la question du test. */
+  iaClasse?: boolean;
   /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
   fichesConnues?: FicheConnue[];
 }) {
@@ -154,7 +159,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene, iaClasse: iaClasseEnJeu } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -225,6 +230,8 @@ export default function SoloScreen({
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
     setFilItems(items);
+    // V4-18 : le fil porte maintenant le récit qui s'écrivait ; un récit encore en route reste affiché.
+    effacerRecitFini();
     definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
     definirRepereFil(items.at(-1)?.seq ?? null);
     return items;
@@ -316,8 +323,8 @@ export default function SoloScreen({
     void apresGeste();
   }
 
-  /** V3.2-213 : l'ouverture que l'IA n'a pas racontée au départ, redemandée depuis le fil. */
-  async function raconterOuverture(eventId: string) {
+  /** V3.2-213, V4-18 : un récit manqué (l'ouverture) ou coupé (un tour), redemandé depuis le fil. */
+  async function redemanderRecit(eventId: string) {
     setTourEnCours(true);
     const recit = await raconterTour(eventId, { entityId, campaignId, worldSlug });
     setTourEnCours(false);
@@ -461,9 +468,10 @@ export default function SoloScreen({
   // Défile jusqu'en bas à chaque nouveau contenu, SAUF si le joueur a
   // remonté lire quelque chose plus haut — cas classique et
   // systématiquement raté (critère explicite du ticket).
-  useEffect(() => {
+  const suivreLeBas = useCallback(() => {
     if (autoScrollRef.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [filItems, sceneView]);
+  }, []);
+  useEffect(suivreLeBas, [filItems, sceneView, suivreLeBas]);
 
   function onScroll() {
     const el = scrollRef.current;
@@ -519,7 +527,8 @@ export default function SoloScreen({
               void apresGeste(true);
               if (scene) apresChangementDeScene(scene);
             }}
-            raconterOuverture={raconterOuverture}
+            redemanderRecit={redemanderRecit}
+            tourMuet={!tourEnCours && narrationEtat !== "inconnu" && narrationEtat !== "repond" && narrationEtat !== "sans_recit" && narrationEtat !== "aucun_fournisseur"}
             sansRecit={sansRecit}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
@@ -560,6 +569,7 @@ export default function SoloScreen({
               />
             </div>
           )}
+          <RecitEnCours onAvance={suivreLeBas} />
           {/* V3.2-3 : pendant que le modèle écrit (10 à 20 s en local), le fil montre qu'il
               se passe quelque chose, au lieu de rester figé. `prefers-reduced-motion` est
               déjà traité dans tokens.css : rien à réimplémenter ici (docs/CHARTE-UI.md §4). */}
@@ -636,6 +646,7 @@ export default function SoloScreen({
           }}
           suivreEnvoi={suivreEnvoi}
           montrerIssue={montrerIssue}
+          moteurDemande={campaignId !== null && !(iaClasseEnJeu ?? iaClasseInitial)}
           etatIa={
             /* V3.2-3 : l'état du fournisseur, lu du dernier tour joué, avec sa raison (V3.1-223) :
                vert s'il a raconté, orange si le quota ou la limite est atteint, rouge pour un

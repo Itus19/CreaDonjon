@@ -5,9 +5,11 @@ import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
+import { fonderLignees, melangerLignees } from "./lignees";
 import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 import { effetDe, heriterDesTraces } from "./reponses";
+import { plafondMarque, terreInterdite } from "./puissances";
 import { naissancesDeLaVille, partagerLesNaissances } from "./longevite";
 
 /**
@@ -130,7 +132,7 @@ export function plafondDe(capacite: number, recolteLissee: number): number {
 
 /** Le plafond de la ville `i` (V3.2-190 : l'ouverture au commerce, 1 sans l'économie, l'abaisse d'un quart au plus). */
 export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: number): number {
-  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i]));
+  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])) * plafondMarque(state, i);
 }
 
 /**
@@ -331,6 +333,7 @@ export function planPopulation(
     pop,
     nbParts,
     parts,
+    lignees: [...parts],
     fondeeEn,
     refondee: new Array<boolean>(n).fill(false),
     ruinee: new Array<number | null>(n).fill(null),
@@ -439,6 +442,7 @@ function fonder(
     for (let k = 0; k < K; k++)
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
   }
+  fonderLignees(p, monde, i, mere, PART_DU_PAYS);
   heriterDesTraces(state, i, mere, year);
   const refondation = p.ruinee[i] !== null;
   p.pop[i] = colons;
@@ -654,6 +658,7 @@ export function stepPopulation(
       const total = p.pop[vers] + partis;
       melangerReligions(state, vers, i, p.pop[vers], partis);
       melangerMoeurs(state, vers, i, p.pop[vers], partis);
+      melangerLignees(p, vers, i, p.pop[vers], partis);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] + p.parts[i * K + k] * partis) /
@@ -673,7 +678,8 @@ export function stepPopulation(
       // V3.2-192 : dans la fenêtre de convergence, une ville de la carte désertée est refondée sans attendre.
       if (monde.horsCarte[i]) continue;
       const forcee = travail.refonder && year >= travail.convergence;
-      if (!forcee && year - ruinee < DELAI_DE_REFONDATION) continue;
+      // V4-42 : on ne rebâtit pas sur une terre maudite, tant que la marque est vive.
+      if (!forcee && (year - ruinee < DELAI_DE_REFONDATION || terreInterdite(state, i))) continue;
       mere = mereSousPression(state, monde, travail.proches, i);
       if (mere < 0 && forcee) {
         mere = voisinePlusProche(state, monde, i);
@@ -711,6 +717,7 @@ export function stepPopulation(
       const total = p.pop[vers] + p.pop[i];
       melangerReligions(state, vers, i, p.pop[vers], p.pop[i]);
       melangerMoeurs(state, vers, i, p.pop[vers], p.pop[i]);
+      melangerLignees(p, vers, i, p.pop[vers], p.pop[i]);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] +

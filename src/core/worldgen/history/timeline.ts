@@ -8,6 +8,7 @@ import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
 import { direLesEcarts, type MotifDeCourant } from "../courants";
 import type { RoleDeFigure } from "./figures";
+import { hostile, NOM_DE_LA_FIN, PHRASE_DE_LA_CONDUITE, PUISSANCES } from "../puissances";
 import { APRES_LA_CRISE, TRACES } from "../reponses";
 
 /**
@@ -491,6 +492,47 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    // V4-220 — un fait de la partie que l'histoire a retenu.
+    if (event.kind === "played_fact") {
+      const ville = event.siteId === null ? null : (siteName.get(event.siteId) ?? event.siteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
+        summary: event.title !== null && ville ? `À ${ville}.` : "",
+        visibility,
+        scope: event.fact === "haut_fait" ? "notable" : "detail",
+      };
+    }
+    // V4-214 — un chemin se fait ou se perd.
+    if (event.kind === "road_built" || event.kind === "road_lost") {
+      const [a, b] = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const route = event.kind === "road_built" ? event.to === "road" : event.to === "trail";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "road_built" ? `${route ? "Une route" : "Un sentier"} entre ${a} et ${b}` : route ? `La route entre ${a} et ${b} se perd` : `Le chemin entre ${a} et ${b} s'efface`,
+        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-215 — une foire naît ou se tait.
+    if (event.kind === "fair_founded" || event.kind === "fair_lost") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const nait = event.kind === "fair_founded";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: nait ? `La première foire ${de(ville)}` : `La foire ${de(ville)} ne se tient plus`,
+        summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
+        visibility,
+        scope: "detail",
+      };
+    }
     if (event.kind === "faith") {
       return {
         id: `history:${idOf(event)}`,
@@ -565,6 +607,33 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "trauma",
         title: { sack: `Sac de ${ville}`, massacre: `Massacre à ${ville}`, purge: `Purge à ${ville}` }[event.form],
         summary: `${texte}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
+        visibility,
+        scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    // V4-42 — une puissance vient, ou finit ; un sortilège tourne mal.
+    if (event.kind === "power_rise" || event.kind === "power_end") {
+      const pres = siteName.get(event.siteId) ?? event.siteId;
+      const { nom } = PUISSANCES[event.power];
+      const fin = event.kind === "power_end" ? { slain: event.stateId === null ? "On en vient à bout." : `${capitalize(nameOf(event.stateId))} en vient à bout.`, asleep: "Nul ne sait pour combien de temps.", gone: "Personne ne sait pour où." }[event.how] : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: hostile(event.conduct) ? "trauma" : "society",
+        title: event.kind === "power_rise" ? `${event.name}, ${nom}, s'installe près ${de(pres)}` : `${NOM_DE_LA_FIN[event.how]} ${de(event.name)}, ${nom}, près ${de(pres)}`,
+        summary: event.kind === "power_rise" ? `Cette puissance ${PHRASE_DE_LA_CONDUITE[event.conduct]}.` : `${fin} Sa présence aura duré ${event.year - event.sinceYear} ans.`,
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "magic_disaster") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "trauma",
+        title: `Un sortilège tourne mal à ${ville}`,
+        summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };

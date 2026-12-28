@@ -96,7 +96,7 @@ const LOTS_D_UN_TRAFIC = 5;
 async function laisserUneTrace(supabase: TypedClient, p: { ou: ScenaDuHautFait; cityId: string; lots: number; phrase: string; poursuivi: boolean }): Promise<void> {
   const gravity: DeedGravity = p.lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur";
   // Une seule nature en base pour la fraude et la contrebande : la phrase dit laquelle.
-  await ecrireHautsFaits(supabase, { ...p.ou, anonymousWitnesses: p.ou.anonymousWitnesses + 1 }, [{ kind: "escroquerie", gravity, victimId: null, victimeTemoin: false, origin: "engine", proposalId: null, phrase: p.phrase }]);
+  await ecrireHautsFaits(supabase, { ...p.ou, anonymousWitnesses: p.ou.anonymousWitnesses + 1 }, [{ kind: "escroquerie", gravity, victimId: null, victimeTemoin: false, phrase: p.phrase }]);
   if (p.poursuivi) await apprendre(supabase, { campaignId: p.ou.campaignId, pcEntityId: p.ou.pcEntityId, sessionEventId: p.ou.sessionEventId }, p.cityId, ["smuggling"]);
 }
 

@@ -319,6 +319,8 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
 
+Le budget se mesure sur le code compilé : `npm run apercu:budget -- anteau.json 1 2000 1` (sous `tsx`, le banc se ralentit lui-même de plus de moitié).
+
 V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
@@ -354,10 +356,10 @@ L'histoire ne connaît ni le crime ni l'emprise d'une ville (ce sont des agréga
 ### 13.2 Le trafic d'un lien, et ce qu'il laisse (V4-214)
 
 - **Le trafic** : `trafic = V + passages`. `V` est le volume de commerce de `volumeDuLien` (V3.2-190), dans son unité (des personnes, à peu près). Les passages sont les gens que l'année fait passer par le lien : les départs de `migrer` qui l'empruntent, et les passages saisonniers du §13.3. Recalculé, jamais gardé.
-- **Cinq crans**, par seuils fixes sur le trafic (et non par rapport à une moyenne recalculée, qui rendrait toute route « ordinaire ») : désert sous 50, peu fréquenté sous 300, ordinaire sous 1 500, fréquenté sous 6 000, grand axe au-delà. Repères : deux hameaux de 200 et 300 âmes à 30 km donnent 180 ; un bourg de 3 000 et un village de 500 à 40 km, 820 ; deux capitales de 20 000 et 15 000 à 120 km, 6 900.
-- **Ce que le trafic laisse** : chaque lien de terre garde `usage`, la moyenne lente de son trafic (`usage ← usage + (trafic − usage) / 50`), et son `genre` simulé : sentier ou route, ou effacé. Un sentier devient une route quand son usage passe 1 500 ; une route redevient un sentier quand il tombe sous 150 ; un sentier s'efface quand il tombe sous 20 et qu'un de ses bouts est une ruine. L'écart entre les seuils évite qu'un lien change de genre tous les dix ans. Chaque changement est un événement (`road_built`, `road_lost`), avec sa cause : la paix, la ville qui grandit, la foire ; la guerre longue, la ruine, la bande qui tient le passage.
+- **Cinq crans**, par seuils fixes sur le trafic (et non par rapport à une moyenne recalculée, qui rendrait toute route « ordinaire ») : désert sous 50, peu fréquenté sous 800, ordinaire sous 2 200, fréquenté sous 4 500, grand axe au-delà (réglés sur Anteau par V4-214 ; les seuils de départ étaient 300, 1 500 et 6 000). Repères : deux hameaux de 200 et 300 âmes à 30 km donnent 180 ; un bourg de 3 000 et un village de 500 à 40 km, 820 ; deux capitales de 20 000 et 15 000 à 120 km, 6 900.
+- **Ce que le trafic laisse** : chaque lien de terre garde `usage`, la moyenne lente de son trafic (`usage ← usage + (trafic − usage) / 50`), et son `genre` simulé : sentier ou route, ou effacé. Un sentier devient une route quand son usage passe 1 500 ; une route redevient un sentier quand il tombe sous 150 ; un sentier s'efface quand il tombe sous 20 et qu'un de ses bouts est une ruine. Un sentier effacé se retrace au-dessus de 50. Jamais deux changements en vingt ans (l'année du dernier est gardée). Chaque changement est un événement (`road_built`, `road_lost`), avec sa cause : la paix, la ville qui grandit, la foire ; la guerre longue, la ruine, la bande qui tient le passage.
 - **Une route porte mieux** : sur une route, `V` est multiplié par 1,15. C'est la seule boucle de cette couche ; elle ne s'allume qu'une fois le banc de cohérence en place, et les cibles du §12.8 doivent encore tenir.
-- **Tenir le présent** (§6) : la carte dit quels liens sont des routes au présent. Un lien que la carte donne pour une route a son seuil divisé par deux ; s'il n'est toujours qu'un sentier cinquante ans avant le présent, il devient une route à une année tirée dans ces cinquante ans, cause `reglement`. Un lien que la carte donne pour un sentier ne devient jamais une route avant le présent. Après le présent, tout est libre. Les liens de mer n'ont pas de genre.
+- **Tenir le présent** (§6) : la carte dit quels liens sont des routes au présent. Un lien que la carte donne pour une route a son seuil divisé par deux ; s'il n'est toujours qu'un sentier cinquante ans avant le présent, il devient une route à une année tirée dans ces cinquante ans, cause `reglement`. Un lien que la carte donne pour un sentier ne devient jamais une route avant le présent. Après le présent, un sentier de la carte ne devient une route qu'au-dessus de 4 500 : elle l'a voulu sentier avec le passage qu'il avait déjà ; tout le reste est libre, et la carte du monde suit. Les liens de mer n'ont pas de genre.
 - **Au présent** : `traficDuLien(instantané, lien, date)` refait le calcul de l'année en cours, plus les passages de la semaine (§13.3). Le cran multiplie les taux des imprévus de la route (`voyage/imprevus.ts`), à la place du facteur fixe « route ou sentier » pour les rencontres : marchands, pèlerins et patrouilles ×0,2, ×0,6, ×1, ×1,6, ×2,4 du désert au grand axe ; bêtes et égarement à l'inverse (×1,6, ×1,3, ×1, ×0,6, ×0,3). Les brigands suivent `cran × (1 − garde du lien)` : nombreux sur une route riche et mal gardée, rares sur une route pauvre ou bien gardée. Le réglage « Paisible / Périlleux » multiplie toujours le tout.
 - **Les relais** : sur un lien fréquenté ou grand axe, un relais par journée de marche (30 km) ; sur un lien ordinaire, un sur deux ; aucun en dessous. Un poste de péage là où l'État taxe la route (V4-87). Ils se matérialisent à la découverte, graine du lien et rang du relais.
 
@@ -370,12 +372,12 @@ Un **calendrier des passages**, recalculé par `passagesDe(monde, instantané, a
 | Foire | La ville a une foire (voir plus bas) | Une semaine fixe, tirée une fois par la graine de la ville, au printemps ou à l'automne | Tous ses liens ouverts | ×2 |
 | Pèlerinage | La ville est le centre d'une religion vivante, ou un lieu marqué (V4-42) | Deux semaines fixes, graine de la religion | Les liens des chemins les plus courts depuis les villes de cette foi, à trois liens au plus | ×1,5 |
 | Transhumance | Région d'élevage (prairie, savane, montagne) | Une semaine au printemps, une à l'automne | Les liens entre plaine et hauteur de la région | ×1,3 |
-| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
+| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3, ou richesse sous 0,7 fois la moyenne) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
 | Réfugiés | Une famine, une guerre ou une épidémie en cours dans la ville | Tant que le fléau dure | Vers les voisines les plus attirantes (`attraitDe`) | ×1,5 |
 
 Un passage ne fait monter un lien que d'un cran au plus. Les présents de la ville changent pendant le passage (marchands étrangers, pèlerins, saltimbanques, tire-laine) ; un groupe croisé se matérialise à graine fixe, avec le peuple et la religion de sa ville d'origine.
 
-**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199).
+**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2 fois la moyenne des villes vivantes ; un seuil fixe en donnait à quatre villes sur dix, réglé sur Anteau par V4-215) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Chaque ville est regardée tous les cinq ans, chacune son année. Une ville au front (occupée, ou un lien fermé) garde sa foire mais ne la tient pas tant que dure la guerre. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199), compté tous les vingt-cinq ans.
 
 ### 13.4 Les bandes et les compagnies (V4-216)
 
@@ -456,6 +458,14 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Le passage** : au début du pas annuel, avant le climat, une étape `faits` applique les faits en attente, triés par identifiant, puis les retire dans la même écriture que l'instantané. Toutes les couches de l'année réagissent donc à l'état déjà changé. Le rattrapage d'une ville n'applique que ses faits locaux (réserves, richesse, captifs, fléau). Chaque fait appliqué entre au journal avec la cause `personnage` (ou `vie_du_monde` pour un choc de régime venu d'un événement de la ville), et `because` vers ce qu'il déclenche.
 - **Deux garanties**, chacune avec son test : sans fait en attente, le pas est le même qu'avant, au chiffre près ; les mêmes faits sur le même instantané donnent le même monde.
 
+**Ce que V4-220 a fixé en codant.**
+
+- **Une fois, par l'année.** Un fait porte son année et seul le pas de cette année l'applique : l'instantané connaît sa dernière année simulée, donc rien ne repasse, même quand la liste s'écrit ailleurs. Le rattrapage note la part déjà comptée (`rattrapage.faits`), le pas annuel ne fait que le reste.
+- **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
+- **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
+- **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
+- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
+
 ### 13.9 Cibles de réglage et budget
 
 Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de cohérence (V4-223) :
@@ -463,7 +473,7 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Mesure | Fourchette |
 |---|---|
 | Liens de terre par cran, au présent | désert 10 à 25 %, peu fréquenté 25 à 40 %, ordinaire 25 à 40 %, fréquenté 8 à 20 %, grand axe 2 à 8 % |
-| Liens qui changent de genre, par siècle | 2 à 8 % |
+| Changements de genre par siècle, pour cent routes de la carte | 2 à 8 |
 | Villes à foire, au présent | 3 à 10 % |
 | Bandes vivantes, à tout moment | une pour 15 à 40 villes |
 | Durée de vie médiane d'une bande | 5 à 25 ans |
@@ -1051,11 +1061,89 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 
 À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
 
-## 26. Les États règlent le commerce (V4-87, 28 décembre)
+## 26. Les puissances et la magie (V4-42, 28 décembre)
+
+Un dragon, un archimage, une terre hantée ne sont ni un État ni un peuple, et pèsent sur les deux. Code : `src/core/worldgen/puissances.ts` (les données et les phrases), `history/sim/puissances.ts` (la couche).
+
+### 26.1 Cinq genres, quatre conduites
+
+Une **puissance** est une créature ou une personne hors du commun qui s'installe près d'une ville et tient sa région. La liste est fermée ; elle ne s'allonge que par la fin.
+
+| Genre | Ce qui l'attire | Conduites possibles | Ce qu'elle laisse |
+|---|---|---|---|
+| Dragon (`dragon`) | un âge d'or (la ville la plus riche du royaume), une ville morte, un sac | rançonne, dépeuple, protège | un antre |
+| Archimage (`archmage`) | un âge d'or ou une paix, dans une ville où la magie est connue | règne, protège, rançonne | une tour |
+| Seigneur des morts (`undead_lord`) | une ville morte, un sac, un massacre, une grande épidémie | dépeuple, règne | une terre maudite |
+| Fiélon (`fiend`) | un sortilège qui a mal tourné, un massacre | dépeuple, rançonne, règne | une terre maudite |
+| Gardien (`guardian`) | une catastrophe, une terre à bout | protège | une terre sacrée |
+
+| Conduite | Ce que vit la région, chaque année |
+|---|---|
+| Dépeuple | 1,4 % des gens meurent ou s'en vont ; les routes ne portent plus que la moitié de leur commerce |
+| Rançonne | 0,5 % des gens ; le commerce tombe à 60 %, la richesse s'use de 2 % |
+| Règne | rien ne se perd, mais le commerce tombe à 85 % : c'est elle qu'on paie |
+| Protège | les morts d'une catastrophe et d'un sac sont de moitié |
+
+La ville du siège prend l'effet entier, le reste de la région 70 %. Aucun chiffre de règle ici (règle 8) : une puissance ne se rencontre en jeu que par la menace qu'elle envoie (§26.6), dont les créatures viennent du ruleset de la partie.
+
+### 26.2 Une vie : une cause, une durée, une fin
+
+La couche `puissances` passe après les mœurs et avant les réponses : ce qu'elle écrit peut appeler une réponse la même année.
+
+- **Elle s'installe** (`power_rise`) quand un fait du journal l'attire ; ce fait est sa cause. Une région n'en a qu'une à la fois, et souffle un siècle après son départ. Le monde en porte au plus une pour soixante villes : plus il y en a, moins il en vient.
+- **Elle dure** dix ans au moins, puis chaque année peut être la dernière : une cinquantaine d'années en moyenne pour une puissance hostile, un bon siècle pour les autres.
+- **Elle finit** (`power_end`) tuée, endormie ou partie. On tue d'autant mieux une puissance hostile que le royaume a le goût des armes et que la magie y est connue. Une région sans plus personne la fait partir.
+
+### 26.3 La magie dans la société
+
+Chaque ville a sa **magie**, de 0 à 1 : la place qu'elle y tient, d'où l'on tire la part des gens qui la pratiquent (deux pour cent au plus). Elle se relit tous les dix ans et tend lentement vers ce que la ville est : ses mœurs (le goût du nouveau et l'ouverture la font monter, la piété la freine), une source naturelle sur place (`sourcesMagiques.ts`), une école de magie ou un interdit (§15), une foi première qui tient la magie pour un don ou pour une faute (§25), un archimage qui règne. V4-39 y ajoutera les institutions ; d'ici là, l'école et l'interdit en tiennent lieu.
+
+Elle ouvre des réponses à une crise, d'autant plus probables que la ville est magique, jamais sans magie :
+
+| Trace | Après | Effet |
+|---|---|---|
+| Cercle de guérison | une épidémie | la moitié des malades survit de plus |
+| Pain de magie | une famine | la moitié des morts de faim en moins |
+| Pluies appelées | une sécheresse | une année sèche coûte moitié moins |
+| École de magie | une catastrophe, une défaite, un sortilège qui a mal tourné | la magie monte, la richesse aussi |
+| Interdit de la magie | un sortilège qui a mal tourné | la magie tombe |
+
+Et elle en cause une : dans une ville magique qu'une crise vient de frapper, quelqu'un peut tenter trop grand. Le **sortilège qui tourne mal** (`magic_disaster`) tue 3 à 12 % des gens et maudit la terre. C'est une crise à part entière (§15).
+
+### 26.4 Les terres marquées
+
+Une ville, vivante ou morte, peut porter une marque, une seule : **maudite** (le départ d'un seigneur des morts ou d'un fiélon, un sortilège qui a mal tourné, parfois un massacre) ou **sacrée** (le départ d'un gardien, le lieu où est né un courant).
+
+- Une terre maudite nourrit jusqu'à 45 % de gens en moins et se vide un peu chaque année ; morte, personne ne la refonde tant que la marque est vive. Elle s'oublie en trois siècles au plus.
+- Une terre sacrée attire : jusqu'à 12 % de gens en plus. Elle s'oublie en quatre à cinq siècles.
+
+**La carte l'emporte.** Dans la fenêtre de convergence (§12.5), puissances et terres marquées cessent de peser sur le nombre de gens : la population de la carte les compte déjà. Celles nées après le présent pèsent de nouveau.
+
+### 26.5 L'empreinte magique
+
+La couche garde les faits que lit `faitsMagiques` (V4-98) : une guerre entre deux cours où la magie est connue marque la ville où elle s'est jouée (`mage_war`) ; un sortilège qui a mal tourné (`magic_disaster`), une puissance (`power`) et une terre marquée (`marked_place`) marquent la leur. Leurs forces, leur montée et leur effacement restent dans `empreinte.ts`.
+
+### 26.6 En jeu
+
+- **La page d'une ville** dit la puissance qui la tient (son nom, ce qu'elle est, ce qu'elle fait, depuis quand, et si son repaire est là), la place de la magie en une phrase, et la marque de la terre. Rien à dire, aucune ligne. Le régime de la ville (§ `regime.ts`) en tient compte : une puissance hostile lui ôte de la prospérité et de la stabilité, une puissance qui règne raffermit la poigne.
+- **Le récit** reçoit les trois comme un secret du MJ (`secretDesPuissances`) : les gestes et les silences, jamais la leçon.
+- **Les menaces** (`threats.ts`) : une puissance hostile de la région et une terre maudite sont des causes, et choisissent le genre de menace. Une puissance qui protège n'en est jamais une.
+- **Les lieux d'aventure** (§19) : la fin d'une puissance laisse un **antre** à son nom ; un sortilège qui a mal tourné vide un village.
+- **Les artefacts** (§21) : qui pratiquait la magie se tire désormais d'après la magie du lieu où cette vie s'est jouée. La liste est gardée dans le résumé (`mages`), pour que la nature d'un artefact ne change pas quand les années passent.
+
+Une histoire simulée avant ce ticket n'a rien de tout cela : aucune ligne, aucun effet ; si l'on y joue des années de plus, la magie s'y pose à la première.
+
+### 26.7 Mesures
+
+Anteau (681 villes), 2 000 ans, dix graines au banc de cohérence : toutes les fourchettes du §12.8 tiennent. Sur deux graines suivies de près : 36 et 47 puissances venues, 32 et 43 finies, 4 en place au présent ; 8 et 23 sortilèges qui ont mal tourné ; 18 et 32 terres marquées. La couche coûte environ 160 ms dans le conteneur, code compilé, pour un budget de 150 (V4-233 mesure sur le poste de l'auteur) ; le temps de toute l'histoire n'a pas bougé.
+
+Le banc a montré au passage un défaut plus ancien : quand deux États étaient liés par deux guerres nées la même année, la paix de l'une refermait la période de l'autre, et une ville pouvait s'enrichir pendant que sa guerre durait encore. Corrigé dans `guerres.ts` (`faireLaPaix`).
+
+## 28. Les États règlent le commerce (V4-87, 28 décembre)
 
 La couche `edits` (`sim/edits.ts`) passe après la monnaie, dont elle lit la dette, et avant la politique. **Aucun dé ne décide d'un édit** : une crise l'ouvre, la poigne de l'État choisit la politique, sa terre la denrée. La graine ne départage que des denrées équivalentes.
 
-### 26.1 Quand et quoi
+### 28.1 Quand et quoi
 
 La **poigne** (0 à 1) vient du goût de l'autorité dans les mœurs de la capitale et, pour un quart, de la stabilité : ferme dès 0,58, lâche sous 0,42.
 
@@ -1067,7 +1155,7 @@ La **poigne** (0 à 1) vient du goût de l'autorité dans les mœurs de la capit
 
 Un monopole ou une régie porte d'abord sur ce que donne la terre (sel, métal, métaux précieux). Trois édits au plus par État, un par famille de denrées, dix ans entre deux.
 
-### 26.2 Ce que fait un édit, et comment il finit
+### 28.2 Ce que fait un édit, et comment il finit
 
 Chaque année, il rapporte au trésor (de 0,02 à 0,06 année de recette), pèse sur la stabilité et un peu sur la richesse des villes (`EFFETS_DANS_L_HISTOIRE`). Chaque taxe compte pour un dixième de plus dans les prix qui font éclater la révolte de l'impôt (§18.1).
 
@@ -1075,12 +1163,74 @@ Il est levé après quelques années sans sa crise : une pour une réquisition, 
 
 Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guerre ou sa dette ; la levée cite l'édit. L'identifiant de la famine est connu dès l'édit, celui de la guerre se fixe à la paix (`relierLesCauses`).
 
-### 26.3 Au présent
+### 28.3 Au présent
 
 `present.edicts` garde les édits en vigueur (État, politique, famille, année), `presentDe` les rend par ville, la section « Histoire » de l'État les liste. Leurs effets sur les prix sont dans `specs/economie-des-denrees.md` §6. Un monde plus ancien commence sans édit et en prend à ses prochaines années simulées. Aucune migration.
 
-### 26.4 Mesures (Anteau, 2 000 ans)
+### 28.4 Mesures (Anteau, 2 000 ans)
 
 Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
 
 Le banc de cohérence (cinq graines d'Anteau) garde toutes ses fourchettes du §12.8, avec et sans les édits. Les couches qui dépassaient déjà leur temps dans le conteneur le dépassent encore, au même niveau (4,8 s pour toute l'histoire, dans les deux cas) : V4-233 attend la mesure sur le portable.
+
+## 30. Le physique des peuples (V4-32, 28 décembre)
+
+Une ville née d'une migration ressemble à ceux qui l'ont peuplée. Code : `sim/lignees.ts` (ce qui voyage), `src/core/worldgen/traits.ts` (les répartitions et le tirage, V4-31).
+
+### 30.1 Les traits retenus
+
+Les cinq qui se transmettent : stature, carrure, teint, couleur des cheveux, couleur des yeux. La coiffure, le signe particulier et l'allure sont propres à chaque personne. Aucun trait n'a d'effet en jeu.
+
+### 30.2 La répartition de départ d'un peuple
+
+Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répartition commune, que quatre choses déplacent :
+
+- **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
+- **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
+- **son espèce**, quand son nom la dit ;
+- **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
+
+### 30.3 Ce qui voyage : les lignées
+
+La simulation ne suit pas les traits, mais **de quels peuples descendent les gens** de chaque ville : une part par peuple, somme 1. Ces lignées suivent les mêmes voyages que les parts de peuples (§5.4) : colons, échanges, exodes, villes désertées, 10 % de gens du pays dans une colonie.
+
+**Une lignée ne s'assimile pas.** C'est la seule différence avec les parts de peuples. Une ville peut ne plus se dire que d'un peuple et garder le visage des autres. La carte ne dit rien des lignées : la convergence (§6) n'y touche pas.
+
+La répartition d'une ville est la somme de celles de ses lignées, au prorata. Une personne tire d'abord sa lignée, puis ses cinq traits dans celle-là : on naît d'un peuple, pas d'une moyenne.
+
+### 30.4 Ce que le jeu en garde
+
+- **Le résumé** (`present.ancestry`, facultatif) : la graine, le climat du pays de chaque peuple, et par ville ses lignées en pour cent, dès 3 %. Le bloc Ville reçoit les siennes (`history_present.ancestry`), avec la graine : la copie d'un monde garde les mêmes visages.
+- **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
+- **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
+
+### 30.5 L'air de famille (V4-33, 28 décembre)
+
+Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec les mêmes poids pour tous :
+
+| Part | D'où vient le trait |
+|---|---|
+| 80 % | d'un des deux parents, tiré à pile ou face |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé) |
+| 8 % | de la répartition du lieu : un aïeul qui ressort |
+
+Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.
+
+- **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
+- **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+
+### 30.6 Hors champ
+
+Ni sélection, ni mutation. Les enfants de deux espèces sont V4-34.
+
+### 30.7 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
+
+| Villes | Écart moyen |
+|---|---|
+| reliées par une route | 0,013 |
+| deux villes au hasard | 0,22 (0,41 pour une paire sur dix) |
+
+La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'histoire entière passe de 1,95 s à 1,99 s sur la même machine ; ses événements ne changent pas, un par un. Le résumé gagne 18 Ko, l'instantané compressé 11 Ko (de 96 à 107). `npm run apercu:histoire` affiche ces écarts.

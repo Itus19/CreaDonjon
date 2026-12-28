@@ -57,7 +57,7 @@ export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
 export interface SpellSummary {
   genre: SpellGenre;
   /** `advantageIfFighting` (V4-180) : la cible a l'Avantage si le camp du lanceur la combat (Domination). */
-  save: { ability: string; half: boolean; advantageIfFighting?: true; /** V4-195 (Discours captivant) : réussie d'office si on la combat. */ successIfFighting?: true } | null;
+  save: { ability: string; half: boolean; advantageIfFighting?: true; /** V4-195 (Discours captivant) : réussie d'office si on la combat. */ successIfFighting?: true; /** V4-247 (Amis) : réussie d'office si la cible porte cet effet du même lanceur. */ successIfBears?: string } | null;
   formula: FormulaNode | null;
   damageType: string | undefined;
   conditions: string[];
@@ -173,7 +173,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "world", world: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
-      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage"), ...(first.advantage_if_fighting ? { advantageIfFighting: true as const } : {}), ...(first.success_if_fighting ? { successIfFighting: true as const } : {}) }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
+      return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage"), ...(first.advantage_if_fighting ? { advantageIfFighting: true as const } : {}), ...(first.success_if_fighting ? { successIfFighting: true as const } : {}), ...(first.success_if_bears ? { successIfBears: first.success_if_bears } : {}) }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
     }
     case "temp_hp":
       return { ...empty, ...common, genre: "temp_hp", formula: first.amount };
@@ -190,7 +190,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return def ? { ...empty, ...common, genre: "buff", buff: def } : { ...empty, ...common };
     }
     case "teleport":
-      return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to ?? "seen", companions: first.companions ?? 0 } };
+      return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to === "linked_object" ? "described" : (first.to ?? "seen"), companions: first.companions ?? 0 } };
     default:
       return { ...empty, ...common };
   }
@@ -339,4 +339,15 @@ export function spellDurationRounds(duration: SpellDuration): number | null {
     default:
       return null;
   }
+}
+
+/**
+ * V4-247 (Amis) — les cibles qui réussissent d'office parce qu'elles portent déjà l'effet `effectId` posé par ce
+ * lanceur (le souvenir du sort, qui dure 24 heures). Fonction pure : l'appelant a lu leurs effets.
+ */
+export function ciblesQuiSeSouviennent(
+  effets: readonly { bearer: string; effectId: string; source: string }[],
+  p: { effectId: string; lanceur: string; cibles: readonly string[] },
+): Set<string> {
+  return new Set(p.cibles.filter((c) => effets.some((e) => e.bearer === c && e.effectId === p.effectId && e.source === p.lanceur)));
 }

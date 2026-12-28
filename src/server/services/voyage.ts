@@ -8,9 +8,13 @@ import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repris
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoce";
-import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
+import { phraseDeChangement, phraseDepart, phraseDuRelais, phraseDuTrafic, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type GroupeCroise } from "@/src/core/voyage/passages";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import { getCalendar } from "@/src/server/services/worlds";
+import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
@@ -30,6 +34,7 @@ import { createImportedEntities } from "@/src/server/services/entities";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { menacesSurLesRoutes } from "@/src/server/services/menaces";
+import { decrireLaRoute, pageDuRelais, traficDesTroncons } from "@/src/server/services/traficDuVoyage";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
@@ -61,7 +66,10 @@ type TypedClient = SupabaseClient<Database>;
  * traversée d'un lien crée sa page et met la carte à jour (deux écritures) ;
  * une arrivée dans une ville sans page la fait naître ; un départ par la mer
  * lit la bourse et le système de monnaie, puis écrit l'inventaire. V4-240 :
- * une lecture des menaces du monde à chaque tour où la route avance.
+ * une lecture des menaces du monde à chaque tour où la route avance. V4-214 :
+ * le trafic des routes se relit de la carte déjà lue ; une page de route naît
+ * avec un bloc de plus, et la première halte à un relais coûte sa page, une
+ * relecture et une mise à jour de la carte.
  */
 export interface TourDeRoute {
   /** Minutes passées en route ; `null` : le tour n'avance pas la route (un refus dit pourquoi). */
@@ -79,6 +87,8 @@ export interface TourDeRoute {
   rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
   /** V4-88 — la garde de la ville d'arrivée (`lieu`) a trouvé de la contrebande : sa loi, et combien de lots. */
   contrebande?: { loi: LoiDeLaVille; lots: number };
+  /** V4-215 — les gens croisés (marchands de la foire, pèlerins, réfugiés…), à faire entrer dans la scène de la route. */
+  groupe?: GroupeCroise;
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -216,7 +226,21 @@ export async function preparerLaRoute(
   // V4-240 : les menaces qui rôdent sur ces routes (une lecture) ; le campement de la nuit les relira du voyage.
   const menaces = await menacesSurLesRoutes(supabase, { worldId: p.worldId, places: carte.map.places });
   voyage = { ...voyage, menaces: menaces.length > 0 ? menaces : undefined };
+  // V4-214 : le passage et la garde des routes, relus de l'histoire et figés pour le trajet.
+  voyage = { ...voyage, relais: undefined, troncons: await traficDesTroncons(carte.map, voyage.troncons) };
+  // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu une fois, au départ, si quelqu'un passe à date fixe.
+  if (!voyage.annee && voyage.troncons.some((t) => t.passages?.some((x) => x.semaines !== null))) {
+    voyage = { ...voyage, annee: repereDeLaVille(await getCalendar(supabase, p.worldId), sites.find((s) => s.id === voyage.originSiteId)?.settlement) };
+  }
+  const { annee } = voyage;
+  /** Ce que la route montre à qui s'y engage ce jour-là. */
+  const surLaRoute = (t: TronconDeVoyage, jour: number) => [phraseDuTrafic({ ...t, trafic: traficDuJour(t, jour, annee) }) ?? [], phrasesDesPassages(t, jour, annee)].flat();
+  if (!enCours || voyage.index !== enCours.index || voyage.troncons.length !== enCours.troncons.length) faits.push(...surLaRoute(voyage.troncons[voyage.index], scene.time.day));
+  const admin = await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
+  // Les relais ne servent d'étape que si leur page peut naître.
+  const relaisDe = (t: TronconDeVoyage) => (admin ? relaisDuTroncon(carte.map, graine, t) : []);
   let arrete: ImprevuTire | null = null;
+  let groupe: GroupeCroise | null = null;
   // V4-78 : les bêtes suivent la contrée du tronçon et sa réserve ; un calcul par bout de tronçon, sans lecture.
   const parBout = new Map<string, { contree: Contree; betes: BetesDuPays } | null>();
   const terreDe = (contree: Contree) => empreinteDuJour(carte.map, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS);
@@ -235,7 +259,7 @@ export async function preparerLaRoute(
     if (!terrain) return null;
     const menace = t.kind === "sea" ? null : menaceDuTroncon(menaces, t);
     const pays = betesIci(t, kmFaits);
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(pays ? { betes: pays.betes.facteur } : {}) } });
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(t.trafic ? { trafic: traficDuJour(t, fin.day, annee) } : {}), passages: passagesDuTroncon(t, fin.day, annee).map((x) => x.genre), ...(pays ? { betes: pays.betes.facteur } : {}) } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
@@ -245,7 +269,9 @@ export async function preparerLaRoute(
     }
     if (arreteLaRoute(tire.genre)) {
       arrete = tire;
-      faitsImprevus.push(type.phrase);
+      // V4-215 : quand un passage l'explique, on sait qui l'on croise, d'où et pourquoi.
+      groupe = groupeCroise({ graine, imprevu: tire.key, seed: tire.seed, troncon: t, jour: fin.day, ...(annee ? { annee } : {}) });
+      faitsImprevus.push(groupe?.phrase ?? type.phrase);
       return { arret: true };
     }
     if (tire.genre === "egarement" && tire.jet) {
@@ -269,8 +295,9 @@ export async function preparerLaRoute(
   };
   // V4-88 — « en cachant le sel » se dit au départ ou en chemin ; la route s'en souvient jusqu'à la porte.
   if (passeEnDouce(text)) voyage = { ...voyage, enDouce: true };
-  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche });
+  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche, etape: (t, de, a, minutesCeJour) => relaisDEtape(relaisDe(t), t, de, a, minutesCeJour)?.km ?? null });
   faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
+  if (pas.traversees.length > 0 && pas.arret !== "arrivee") faits.push(...surLaRoute(pas.voyage.troncons[pas.voyage.index], pas.voyage.derniereMarche?.day ?? scene.time.day));
   const tireArret = arrete as ImprevuTire | null;
   if (pas.arret === "imprevu" && tireArret) {
     const jet = tireArret.jet ? ` Pour en savoir plus, le moteur demandera ${tireArret.jet.competence} DD ${tireArret.jet.dd}.` : "";
@@ -278,9 +305,14 @@ export async function preparerLaRoute(
     pas.voyage = { ...pas.voyage, imprevu: { key: tireArret.key, genre: tireArret.genre, seed: tireArret.seed } };
   }
   // V3.2-228 — le soir ou la nuit : une ville à moins d'une heure se rejoint en forçant la marche ; sinon, on campe.
-  const halte = pas.arret === "soir" || pas.arret === "nuit";
+  // V4-214 — un relais au bord du chemin vaut mieux qu'un campement : on y fait étape.
+  const auSoir = pas.arret === "soir" || pas.arret === "nuit";
+  const ici = pas.voyage.troncons[pas.voyage.index];
+  const proche = auSoir ? villeAPortee(pas.voyage) : null;
+  const etape = pas.arret === "relais" || (auSoir && !proche && !forcer) ? relaisDuSoir(relaisDe(ici), ici, pas.voyage.kmFaits) : null;
+  const halte = auSoir && !etape;
+  if (etape) faits.push(phraseDuRelais(etape.relais.nom));
   if (halte) {
-    const proche = villeAPortee(pas.voyage);
     faits.push(proche ? `${proche.name} est à ${proche.km} km : une heure de marche forcée pour y dormir à l'abri, ou un campement au bord du chemin.` : "Le personnage établit un campement au bord du chemin.");
   }
   const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
@@ -296,6 +328,7 @@ export async function preparerLaRoute(
               : { genre: "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, pays: betesIci(tronconDeLArret, pas.voyage.kmFaits)?.betes.rencontre }
           : undefined
       : undefined;
+  const croises = pas.arret === "imprevu" ? (groupe as GroupeCroise | null) : null;
   let epuisement = 0;
   for (const { heure, dd } of pas.heuresProlongees) {
     const total = p.jetDeConstitution();
@@ -304,7 +337,7 @@ export async function preparerLaRoute(
     faits.push(phraseProlongee(heure, dd, total, reussi));
   }
 
-  if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) {
+  if (!admin) {
     // Sans droit d'écrire le monde, aucune page ne naît : le voyage avance, la scène reste où elle est.
     return { minutes: pas.minutes, voyage: pas.arret === "arrivee" ? undefined : pas.voyage, faits, lieu: null, epuisement };
   }
@@ -323,8 +356,12 @@ export async function preparerLaRoute(
   }
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
+  if (etape) {
+    const lieu = await lieuDuRelais(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, troncon: ici, relais: etape.relais });
+    if (lieu) return { minutes: pas.minutes, voyage: { ...pas.voyage, kmFaits: etape.km, relais: { entityId: lieu, nom: etape.relais.nom, km: etape.km }, troncons: pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t)) }, faits, lieu, epuisement };
+  }
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
-  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte ? { halte: true as const } : {}) };
+  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(croises ? { groupe: croises } : {}), ...(halte || etape ? { halte: true as const } : {}) };
 }
 
 /**
@@ -409,6 +446,9 @@ async function pageDeLaRoute(
   const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name, aliases: [] }], freshWorld: false });
   if (!cree) return null;
 
+  // V4-214 — la page dit la route telle qu'elle est ce jour-là ; elle ne se corrige pas toute seule.
+  await decrireLaRoute(supabase, { entityId: cree.id, userId: p.userId, troncon: p.troncon });
+
   let current = p.block;
   for (let attempt = 0; attempt < 3; attempt++) {
     const base = attempt === 0 ? p.map : zGeneratedWorldBlockData.parse(current.data);
@@ -462,4 +502,47 @@ export function jetDeCompetenceDuServeur(skills: Record<Skill, { mod: number }>)
     const de = avantage === "advantage" ? Math.max(a, b) : avantage === "disadvantage" ? Math.min(a, b) : a;
     return de + (skills[competence]?.mod ?? 0);
   };
+}
+
+/** V4-214 — les relais d'un tronçon : ceux que le trafic y fait vivre, et ceux où le personnage est déjà passé. */
+function relaisDuTroncon(map: GeneratedWorldBlockData, graine: number, t: TronconDeVoyage): Relais[] {
+  if (t.kind === "sea" || !t.trafic) return [];
+  const connus = map.roads?.find((r) => r.key === cleDeRoute(t))?.relais ?? [];
+  const vivants = relaisDuLien({ graine, from: t.from, to: t.to, km: t.km, cran: t.trafic.cran });
+  return [...vivants.filter((v) => !connus.some((c) => c.rang === v.rang)), ...connus.map((c) => ({ rang: c.rang, km: c.rang * KM_ENTRE_RELAIS, nom: c.nom }))];
+}
+
+/**
+ * V4-214 — la page du relais où l'on s'arrête : celle qui existe, sinon elle
+ * naît, et la carte retient qu'elle existe. La carte est relue : la page de la
+ * route a pu y être inscrite à l'instant.
+ */
+async function lieuDuRelais(supabase: TypedClient, p: { worldId: string; userId: string; timelineId: string; troncon: TronconDeVoyage; relais: Relais }): Promise<string | null> {
+  const key = cleDeRoute(p.troncon);
+  let ne: string | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.timelineId], "generated_world");
+    const map = bloc ? zGeneratedWorldBlockData.safeParse(bloc.data) : null;
+    if (!bloc || !map?.success) return ne;
+    const route = map.data.roads?.find((r) => r.key === key);
+    const connu = route?.relais?.find((r) => r.rang === p.relais.rang);
+    if (connu) return connu.entity.id;
+    const noms = new Map(map.data.world.sites.map((s) => [s.id, s.name]));
+    ne ??= await pageDuRelais(supabase, { worldId: p.worldId, userId: p.userId, relais: p.relais, route: `${noms.get(p.troncon.from) ?? p.troncon.from} – ${p.troncon.toName}` });
+    if (!ne || !route) return ne;
+    const inscrit = { rang: p.relais.rang, nom: p.relais.nom, entity: { kind: "entity" as const, id: ne } };
+    const saved = await updateBlockContent(supabase, {
+      id: bloc.id,
+      expectedVersion: bloc.version,
+      display: bloc.display,
+      data: { ...map.data, roads: map.data.roads?.map((r) => (r.key === key ? { ...r, relais: [...(r.relais ?? []), inscrit] } : r)) },
+      visibilityLevel: bloc.visibility_level,
+      visibilityScopeId: bloc.visibility_scope_id,
+      changedBy: p.userId,
+    });
+    if (saved.ok) return ne;
+    if (saved.reason !== "conflict") break;
+  }
+  console.error("Voyage : la carte n'a pas retenu la page du relais", p.worldId, key, p.relais.rang);
+  return ne;
 }

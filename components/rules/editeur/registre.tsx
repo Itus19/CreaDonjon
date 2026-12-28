@@ -10,6 +10,7 @@ import BlocDescription from "@/components/rules/editeur/BlocDescription";
 import BlocDon from "@/components/rules/editeur/BlocDon";
 import BlocPrerequis from "@/components/rules/editeur/BlocPrerequis";
 import BlocJouable from "@/components/rules/editeur/BlocJouable";
+import BlocOptionsAuJet from "@/components/rules/editeur/BlocOptionsAuJet";
 import BlocModificateurs from "@/components/rules/editeur/BlocModificateurs";
 import BlocDeclencheurs from "@/components/rules/editeur/BlocDeclencheurs";
 import BlocEtat from "@/components/rules/editeur/BlocEtat";
@@ -46,6 +47,7 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   prerequisites: BlocPrerequis,
   // « Ce que la règle fait » : tient aussi ressources, lacunes et échecs forcés (BLOCS_DU_GROUPE_JOUABLE).
   activation: BlocJouable,
+  roll_options: BlocOptionsAuJet,
   modifiers: BlocModificateurs,
   triggers: BlocDeclencheurs,
   condition_effects: BlocEtat,

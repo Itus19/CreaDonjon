@@ -11,20 +11,29 @@ import type { AiProvider } from "@/src/server/ai/provider";
 
 type Bloc = { id: string; entity_id: string; block_type: string; display: { label: string }; data: unknown; display_order: number; version: number };
 let blocs: Bloc[] = [];
-let brouillon: { ok: true; portrait: { apparence: string; cache?: string } } | { ok: false; reason: string };
+let brouillon: { apparence: string | null; errors: string[] } | Error;
 const entreesIa: unknown[] = [];
 const crees: { entityId: string; label: string; visibilityLevel: string; data: unknown }[] = [];
+const montres: string[] = [];
 const deplaces: { id: string; displayOrder: number }[] = [];
 const propositions: { kind: string; status: string; payload: unknown }[] = [];
 let admin = true;
 let presents: { entityId: string; room?: string | null }[] = [];
+let peuples: { key: string; share: number }[] = [];
+let famille: { source_entity_id: string; target_entity_id: string; relation_type: string; visibility_level: string }[] = [];
+let decouvertes = new Map<string, string>();
+let attaches: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
 
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksForEntity: async (_s: unknown, entityId: string) => blocs.filter((b) => b.entity_id === entityId),
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)),
 }));
-vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async (_s: unknown, id: string) => ({ id, name: "Aubergiste, d'âge mûr" }) }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents }) }));
+vi.mock("@/src/server/repos/entities", () => ({
+  getEntityById: async (_s: unknown, id: string) => ({ id, name: "Aubergiste, d'âge mûr" }),
+  listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "mere" ? "Anselma" : id })),
+}));
+vi.mock("@/src/server/repos/entityDiscoveries", () => ({ listDiscoveriesForUser: async () => decouvertes }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents, life: { cityId: "ville", settlement: { peoples: peuples } } }) }));
 vi.mock("@/src/core/rules/scenePresence", () => ({ presentsIci: (scene: { present: unknown[] }) => scene.present }));
 vi.mock("@/src/server/repos/aiProposals", () => ({
   insertAiProposal: async (_s: unknown, p: { kind: string; status: string; payload: unknown }) => {
@@ -35,13 +44,18 @@ vi.mock("@/src/server/repos/aiProposals", () => ({
 vi.mock("@/src/server/ai/npcPortrait", () => ({
   draftNpcPortrait: async (_s: unknown, _p: unknown, params: { input: unknown }) => {
     entreesIa.push(params.input);
+    if (brouillon instanceof Error) throw brouillon;
     return brouillon;
   },
 }));
 vi.mock("@/src/server/services/blocks", () => ({
-  createBlockWithData: async (_s: unknown, p: { entityId: string; label: string; visibilityLevel: string; data: unknown }) => {
+  createBlockWithData: async (_s: unknown, p: { entityId: string; blockType: string; label: string; visibilityLevel: string; data: unknown }) => {
     crees.push({ entityId: p.entityId, label: p.label, visibilityLevel: p.visibilityLevel, data: p.data });
-    blocs = [...blocs, { id: `cree-${crees.length}`, entity_id: p.entityId, block_type: "text", display: { label: p.label }, data: p.data, display_order: 99000, version: 1 }];
+    blocs = [...blocs, { id: `cree-${crees.length}`, entity_id: p.entityId, block_type: p.blockType, display: { label: p.label }, data: p.data, display_order: 99000, version: 1 }];
+    return { ok: true };
+  },
+  updateBlockContent: async (_s: unknown, p: { id: string; visibilityLevel: string }) => {
+    montres.push(`${p.id}:${p.visibilityLevel}`);
     return { ok: true };
   },
   reorderBlock: async (_s: unknown, p: { id: string; displayOrder: number }) => {
@@ -52,13 +66,19 @@ vi.mock("@/src/server/services/blocks", () => ({
 vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
+vi.mock("@/src/server/repos/relations", () => ({
+  listFamilyRelationsForWorld: async () => famille,
+  listRelationsOfTypesFromSources: async () => attaches,
+  listPartOfRelationsForWorld: async () => [{ source_entity_id: "auberge", target_entity_id: "autre-ville" }],
+}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 
-const { ensureNpcAppearance, ensureNpcAppearancesForPresents } = await import("./npcAppearance");
+const { ensureNpcAppearance, poserLesTraits, preparerLesPresents } = await import("./npcAppearance");
+const { ModeleOccupeError } = await import("@/src/server/ai/fileLocale");
 const supabase = {} as SupabaseClient<Database>;
 const provider = {} as AiProvider;
 const PORTRAIT = "Une femme d'une cinquantaine d'années, petite et large d'épaules. ".repeat(4);
-const base = { world: { id: "w", slug: "monde" }, campaignId: "c", sessionEventId: "ev", entityId: "pnj", callerId: "u", locale: "fr" as const };
+const base = { world: { id: "w", slug: "monde" }, campaignId: "c", sessionEventId: "ev", entityId: "pnj", actorEntityId: "pj", callerId: "u", locale: "fr" as const };
 
 const texte = (id: string, entity: string, label: string, ordre: number, paragraphes: { level: string; v: string }[]): Bloc => ({
   id,
@@ -70,15 +90,22 @@ const texte = (id: string, entity: string, label: string, ordre: number, paragra
   version: 1,
 });
 
+const encadre = (entity: string, entries: { label: string; value: string }[]): Bloc => ({ id: `traits-${entity}`, entity_id: entity, block_type: "infobox", display: { label: "Traits physiques" }, data: { __v: 1, entries }, display_order: 5000, version: 1 });
+
 beforeEach(() => {
   blocs = [];
-  brouillon = { ok: true, portrait: { apparence: PORTRAIT } };
+  brouillon = { apparence: PORTRAIT, errors: [] };
   entreesIa.length = 0;
   crees.length = 0;
   deplaces.length = 0;
+  montres.length = 0;
   propositions.length = 0;
   admin = true;
   presents = [];
+  peuples = [];
+  attaches = [];
+  famille = [];
+  decouvertes = new Map();
 });
 
 describe("ensureNpcAppearance — V3.2-54", () => {
@@ -90,16 +117,6 @@ describe("ensureNpcAppearance — V3.2-54", () => {
     expect(crees[0]).toMatchObject({ label: "Apparence", visibilityLevel: "public" });
     expect(deplaces).toEqual([{ id: "cree-1", displayOrder: 0 }]);
     expect(propositions).toEqual([{ kind: "create_block", status: "applied", payload: { label: "Apparence", apparence: PORTRAIT } }]);
-  });
-
-  it("un détail caché part dans un bloc réservé au MJ, jamais dans l'Apparence", async () => {
-    brouillon = { ok: true, portrait: { apparence: PORTRAIT, cache: "Un serpent tatoué sous la manche." } };
-    await ensureNpcAppearance(supabase, provider, base);
-    expect(crees.map((c) => [c.label, c.visibilityLevel])).toEqual([
-      ["Apparence", "public"],
-      ["Ce qui ne se voit pas", "gm"],
-    ]);
-    expect(JSON.stringify(crees[0]!.data)).not.toContain("serpent");
   });
 
   it("l'IA reçoit les objets portés visibles, jamais un objet caché ni un paragraphe du MJ", async () => {
@@ -126,8 +143,9 @@ describe("ensureNpcAppearance — V3.2-54", () => {
         version: 1,
       },
     ];
-    await ensureNpcAppearance(supabase, provider, { ...base, narration: "Elle essuie une chope." });
-    expect(entreesIa[0]).toEqual({ label: "Aubergiste, d'âge mûr", worn: ["Tablier"], description: "Aubergiste", narration: "Elle essuie une chope." });
+    blocs.push(encadre("pnj", [{ label: "Yeux", value: "verts" }]), texte("cache", "pnj", "Ce qui ne se voit pas", 3000, [{ level: "gm", v: "Un serpent tatoué." }]));
+    await ensureNpcAppearance(supabase, provider, base);
+    expect(entreesIa[0]).toEqual({ label: "Aubergiste, d'âge mûr", mots: { eyes: "verts" }, worn: ["Tablier"], description: "Aubergiste" });
   });
 
   it("ne refait jamais un portrait déjà là", async () => {
@@ -136,25 +154,135 @@ describe("ensureNpcAppearance — V3.2-54", () => {
     expect(entreesIa).toHaveLength(0);
   });
 
-  it("une sortie d'IA invalide n'écrit rien", async () => {
-    brouillon = { ok: false, reason: "apparence : trop court" };
-    expect(await ensureNpcAppearance(supabase, provider, base)).toEqual({ ok: false, reason: "apparence : trop court" });
+  it("un portrait refusé deux fois laisse la place au gabarit, et sa trace dit pourquoi", async () => {
+    blocs = [encadre("pnj", [{ label: "Yeux", value: "verts" }])];
+    brouillon = { apparence: null, errors: ["les yeux sont verts, pas bleus"] };
+    expect(await ensureNpcAppearance(supabase, provider, base)).toEqual({ ok: true, created: true });
+    expect(JSON.stringify(crees[0]!.data)).toContain("Yeux verts.");
+    expect(propositions).toEqual([{ kind: "create_block", status: "rejected", payload: { label: "Apparence" } }]);
+  });
+
+  it("une panne du modèle aussi ; un modèle local occupé remet à plus tard", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    brouillon = new Error("connexion refusée");
+    expect(await ensureNpcAppearance(supabase, provider, base)).toEqual({ ok: true, created: true });
+    crees.length = 0;
+    blocs = [];
+    brouillon = new ModeleOccupeError("occupé");
+    expect(await ensureNpcAppearance(supabase, provider, base)).toEqual({ ok: false, reason: "modele_occupe" });
     expect(crees).toHaveLength(0);
+  });
+
+  it("sans fournisseur, un paragraphe bâti sur les traits, sans appel ni proposition d'IA", async () => {
+    blocs = [encadre("pnj", [{ label: "Cheveux", value: "roux" }, { label: "Yeux", value: "verts" }])];
+    expect(await ensureNpcAppearance(supabase, null, base)).toEqual({ ok: true, created: true });
+    expect(crees.map((c) => [c.label, c.visibilityLevel])).toEqual([["Apparence", "public"]]);
+    expect(JSON.stringify(crees[0]!.data)).toContain("Cheveux roux ; yeux verts.");
+    expect(entreesIa).toHaveLength(0);
     expect(propositions).toHaveLength(0);
   });
 });
 
-describe("ensureNpcAppearancesForPresents — V3.2-54", () => {
-  it("un seul portrait par tour, jamais pour le personnage joué ni une fiche de personnage", async () => {
-    presents = [{ entityId: "pj" }, { entityId: "fiche-main" }, { entityId: "a" }, { entityId: "b" }];
+describe("l'air de famille — V4-33", () => {
+  const lien = (parent: string, visibility_level = "public") => ({ source_entity_id: parent, target_entity_id: "pnj", relation_type: "parent_of", visibility_level });
+  const ressemblances = async () => {
+    entreesIa.length = 0;
+    blocs = [encadre("pnj", [{ label: "Yeux", value: "verts" }]), encadre("mere", [{ label: "Yeux", value: "verts" }]), texte("pj-d", "pj", "Description", 0, [{ level: "public", v: "Des yeux verts, un manteau noir." }])];
+    await ensureNpcAppearance(supabase, provider, base);
+    return (entreesIa[0] as { ressemblances?: string[] }).ressemblances;
+  };
+
+  it("se dit d'un parent déjà rencontré, ou du personnage joué d'après sa description", async () => {
+    famille = [lien("mere")];
+    decouvertes = new Map([["mere", "known"]]);
+    expect(await ressemblances()).toEqual(["les yeux d'Anselma"]);
+    famille = [lien("pj")];
+    expect(await ressemblances()).toEqual(["les yeux de pj"]);
+  });
+
+  it("se tait pour un parent inconnu ou dont on a seulement entendu parler, et pour une filiation secrète", async () => {
+    famille = [lien("mere")];
+    expect(await ressemblances()).toBeUndefined();
+    decouvertes = new Map([["mere", "mentioned"]]);
+    expect(await ressemblances()).toBeUndefined();
+    decouvertes = new Map([["mere", "known"]]);
+    famille = [lien("mere", "gm")];
+    expect(await ressemblances()).toBeUndefined();
+  });
+});
+
+describe("poserLesTraits — V4-31", () => {
+  const poser = (entityId: string, blocks: Bloc[] = []) => poserLesTraits(supabase, { entityId, blocks: blocks as never, heritage: { peuples: [] }, callerId: "u" });
+
+  it("range les traits dans un encadré public, sans trace d'IA", async () => {
+    expect(await poser("pnj")).toEqual({ ok: true });
+    expect(crees[0]).toMatchObject({ label: "Traits physiques", visibilityLevel: "public" });
+    expect(propositions).toHaveLength(0);
+  });
+
+  it("tait un trait que la page dit déjà, même réservé au MJ, sans le recopier", async () => {
+    await poser("pnj", [texte("desc", "pnj", "Description", 1000, [{ level: "gm", v: "Ses yeux verts trahissent la lignée." }])]);
+    expect(JSON.stringify(crees[0]!.data)).not.toMatch(/Yeux|lignée/);
+  });
+
+  it("un signe caché va dans un bloc réservé au MJ, dissimulé avec sa difficulté", async () => {
+    for (let i = 0; i < 12; i++) await poser(`pnj-${i}`);
+    const caches = crees.filter((c) => c.label === "Ce qui ne se voit pas");
+    expect(caches.length).toBeGreaterThan(0);
+    for (const c of caches) {
+      expect(c.visibilityLevel).toBe("gm");
+      expect((c.data as { segments: { concealed?: { dc: number } }[] }).segments[0]!.concealed!.dc).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe("preparerLesPresents — V4-31", () => {
+  const preparer = () => preparerLesPresents(supabase, { worldId: "w", campaignId: "c", actorEntityId: "pj", callerId: "u" });
+  const traces = () => crees.filter((c) => c.label === "Traits physiques").map((c) => c.entityId);
+
+  it("trois personnes par tour, jamais le personnage joué ni une fiche de personnage ; un portrait à écrire", async () => {
+    presents = ["pj", "fiche-main", "a", "b", "c", "d"].map((entityId) => ({ entityId }));
     blocs = [{ id: "car", entity_id: "fiche-main", block_type: "character", display: { label: "Personnage" }, data: {}, display_order: 0, version: 1 }];
-    const { given } = await ensureNpcAppearancesForPresents(supabase, provider, { ...base, actorEntityId: "pj" });
-    expect(given).toEqual(["a"]);
+    expect(await preparer()).toEqual({ portraitAFaire: "a" });
+    expect(traces()).toEqual(["a", "b", "c"]);
+  });
+
+  it("rien à refaire : ni pour des traits rangés, ni pour une page qui a déjà son Apparence", async () => {
+    presents = [{ entityId: "a" }, { entityId: "b" }];
+    blocs = [texte("app", "a", "Apparence", 0, [{ level: "public", v: PORTRAIT }]), encadre("b", [{ label: "Yeux", value: "verts" }])];
+    expect(await preparer()).toEqual({ portraitAFaire: "b" });
+    expect(crees).toHaveLength(0);
+  });
+
+  it("une personne venue d'ailleurs a le physique de chez elle, pas du lieu où on la rencontre (V4-32)", async () => {
+    // Le peuple « Orcs » n'a que des teints d'orc : on lit d'où vient la personne sur sa peau.
+    const ville: Bloc = { id: "v", entity_id: "autre-ville", block_type: "settlement", display: { label: "Ville" }, data: { __v: 1, seed: 1, population: 900, zone: "bourg", wealth: "modeste", biome: "grassland", peoples: [{ key: "orcs", share: 1 }], trades: [] }, display_order: 0, version: 1 };
+    const teint = () => JSON.stringify(crees.find((c) => c.label === "Traits physiques")!.data).match(/"Teint","value":"([^"]+)"/)![1];
+    presents = [{ entityId: "voyageuse" }];
+    peuples = [{ key: "drakeides", share: 1 }];
+    blocs = [ville];
+    await preparer();
+    expect(teint()).toBe("écailles");
+    crees.length = 0;
+    blocs = [ville];
+    attaches = [{ source_entity_id: "voyageuse", target_entity_id: "auberge", relation_type: "works_at" }];
+    await preparer();
+    expect(teint()).not.toBe("écailles");
+  });
+
+  it("les traits d'une figure de l'histoire, au MJ, se montrent quand on la rencontre ; pas un encadré retouché (V4-33)", async () => {
+    presents = [{ entityId: "figure" }, { entityId: "retouchee" }];
+    const auMj = (id: string, version: number) => ({ ...encadre(id, [{ label: "Yeux", value: "verts" }]), visibility_level: "gm", version });
+    blocs = [auMj("figure", 1), auMj("retouchee", 2)];
+    await preparer();
+    expect(montres).toEqual(["traits-figure:public"]);
+    expect(crees).toHaveLength(0);
   });
 
   it("réservé au MJ du monde", async () => {
     admin = false;
     presents = [{ entityId: "a" }];
-    expect((await ensureNpcAppearancesForPresents(supabase, provider, { ...base, actorEntityId: "pj" })).given).toEqual([]);
+    expect(await preparer()).toEqual({ portraitAFaire: null });
+    expect(crees).toHaveLength(0);
   });
 });

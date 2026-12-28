@@ -47,12 +47,3 @@ export function rumourClaim(text: string): string | null {
   const net = text.replace(/\s+/g, " ").trim();
   return net.length >= 1 && net.length <= 300 ? net : null;
 }
-
-/** La ligne que reçoit la narration, dans la partie réservée au MJ (ADR 0117). */
-export function describeKnowledge(facts: readonly KnowledgeFact[], nameOf: (entityId: string) => string): string | null {
-  const dit = (f: KnowledgeFact) => `${f.claim ?? f.facet ?? ""}${f.toldById ? ` (tenu de ${nameOf(f.toldById)})` : ""}`;
-  const vrais = facts.filter((f) => f.isTrue).map(dit);
-  const faux = facts.filter((f) => !f.isTrue).map((f) => `« ${f.claim ?? f.facet ?? ""} »${f.toldById ? ` (tenu de ${nameOf(f.toldById)})` : ""}`);
-  const parts = [...(vrais.length > 0 ? [`sait : ${vrais.join(" ; ")}`] : []), ...(faux.length > 0 ? [`croit à tort : ${faux.join(" ; ")}`] : [])];
-  return parts.length > 0 ? `${parts.join(". ")}.` : null;
-}

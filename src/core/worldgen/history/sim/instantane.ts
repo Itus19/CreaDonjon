@@ -48,12 +48,16 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
+      /** V4-214 — absentes d'un instantané écrit avant : les chemins repartent de la carte. */
+      routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()), foireDepuis: z.array(z.number().int().nullable()).optional(), foireSerie: z.array(z.number().int()).optional() }).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
       terres: z.record(z.string(), z.unknown()).optional(),
       /** V4-44 — absentes d'un instantané écrit avant : chaque trône tire alors sa loi. */
       successions: z.record(z.string(), z.unknown()).optional(),
+      /** V4-42 — absentes d'un instantané écrit avant : aucune puissance n'y est encore venue. */
+      puissances: z.record(z.string(), z.unknown()).optional(),
       /** V4-50 — absentes d'un instantané écrit avant : aucune ville n'est alors marquée. */
       violences: z.record(z.string(), z.unknown()).optional(),
       /** V4-48 — absente d'un instantané écrit avant : chaque État repart d'une bonne monnaie. */
@@ -64,7 +68,7 @@ export const zSimSnapshot = z.object({
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
       nature: z.record(z.string(), z.unknown()).optional(),
-      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
+      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),
 });

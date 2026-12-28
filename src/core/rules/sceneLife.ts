@@ -1,4 +1,5 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
@@ -9,8 +10,9 @@ import { zSettlementBlockData, type SettlementBlockData, type SettlementHistoryP
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
-import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
+import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
+import type { RepereDeLAnnee } from "../worldgen/passages";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
@@ -78,6 +80,8 @@ export interface SceneLife {
   regime: RegimeValues | null;
   /** V3.2-38 : la page de la ville dont vient `settlement` (ses notables en dépendent) ; absente pour une ville lue dans l'infobox seule. */
   cityId?: string;
+  /** V4-215 : où tombe l'année au lieu, lu une fois du calendrier, quand la ville a ses passages (foire, pèlerinage). */
+  annee?: RepereDeLAnnee;
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -94,6 +98,7 @@ export const zSceneLife = z.object({
     .nullable()
     .default(null),
   cityId: z.string().min(1).optional(),
+  annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
@@ -125,7 +130,7 @@ interface Calcule {
 function calculer(scene: SceneState, life: SceneLife): Calcule[] {
   const moment = { day: scene.time.day, hour: scene.time.hour };
   const agenda = life.agenda ?? [];
-  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda).map((o) => ({
+  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda, life.annee).map((o) => ({
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
@@ -175,7 +180,7 @@ export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneS
  */
 export function poserLaVie(
   scene: SceneState,
-  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null } | null
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null; annee?: RepereDeLAnnee } | null
 ): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
@@ -202,7 +207,7 @@ const HEURES_VUES_MAX = 2;
 
 /** La ville du lieu, pour les événements. */
 export function villeDe(life: SceneLife): EventCity {
-  return { seed: life.settlement.seed, population: life.settlement.population, zone: life.settlement.zone };
+  return villeDEvenements(life.settlement, life.annee);
 }
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
@@ -382,6 +387,21 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
 }
 
+/**
+ * V4-42 (specs/histoire-du-monde.md §26) — la puissance qui tient le pays, la
+ * place de la magie et la terre marquée, réservées au MJ : le récit les fait
+ * sentir, il ne les récite pas. Une magie ordinaire ne se dit pas.
+ */
+export function secretDesPuissances(scene: SceneState | null): { name: string; text: string }[] {
+  const present = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
+  if (!present) return [];
+  const out: { name: string; text: string }[] = [];
+  if (present.power) out.push({ name: "Ce qui tient le pays", text: `${direLaPuissance(present.power)}. ${present.power.seat ? "Son repaire est tout près" : "Son repaire est ailleurs dans la région"} ; les gens baissent la voix pour en parler, et chacun vit selon ses règles.` });
+  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.` });
+  if (present.hallow) out.push({ name: "Une terre marquée", text: `${direLaTerreMarquee(present.hallow)}. ${present.hallow.sacred ? "On y vient de loin, et l'on y parle bas." : "Les bêtes y sont nerveuses, et peu de gens y restent la nuit par choix."}` });
+  return out;
+}
+
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */
 export function secretDeLaTerre(scene: SceneState | null): { name: string; text: string }[] {
   const terre = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.land : undefined;
@@ -556,7 +576,7 @@ export function graineCalculee(id: string): number | null {
 export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] | null {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.role ?? null;
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((o) => o.seed === seed)?.role ?? null;
 }
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
@@ -568,7 +588,7 @@ export function archetypeCalcule(scene: SceneState, seed: number): string | null
 export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return [];
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee);
 }
 
 /** Les personnes calculées que le personnage a devant lui, clients d'un soir compris, avec leur identifiant dans la scène (V4-217). */
@@ -577,7 +597,7 @@ export function gensDevantLui(scene: SceneState): PresentOccupant[] {
   if (!life || life.locationId !== scene.locationId) return [];
   const vus = visibles(scene);
   const moment = { day: scene.time.day, hour: scene.time.hour };
-  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []).filter((o) => vus.has(occupantId(o)));
+  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? [], life.annee).filter((o) => vus.has(occupantId(o)));
 }
 
 /**

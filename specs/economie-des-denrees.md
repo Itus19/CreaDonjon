@@ -113,7 +113,7 @@ Les deux dernières lignes ont été ajoutées le 21 décembre (décision de l'a
 - **Au présent** : la page d'un État liste ses politiques connues ; le moteur les applique aux prix et aux étals.
 - **Le marché noir** est un lieu ou une personne à trouver (réputation, Investigation, contacts), avec ses risques : §6.3.
 
-**Tel que c'est codé (V4-87, `src/core/economie/politiques.ts`).** Quand un État prend une politique et comment elle finit : `specs/histoire-du-monde.md` §26.
+**Tel que c'est codé (V4-87, `src/core/economie/politiques.ts`).** Quand un État prend une politique et comment elle finit : `specs/histoire-du-monde.md` §28.
 
 | Politique | Prix d'achat | Étals | Ce qu'on tire d'une vente |
 |---|---|---|---|

@@ -312,6 +312,7 @@ const LANDMARKS_BY_ARCHETYPE: Record<string, readonly string[]> = {
   marchand_ambulant: ["un étal", "une charrette"],
   pretre: ["l'autel"],
   pelerin: ["l'autel", "un banc"],
+  refugie: ["un banc", "l'âtre"],
   pilier_de_bar: ["le comptoir", "une table"],
   joueur: ["une table"],
   voyageur: ["une table", "un banc"],

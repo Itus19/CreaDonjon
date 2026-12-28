@@ -234,6 +234,14 @@ describe("V3.2-94 — la carte d'une offre de quête", () => {
     expect(apres.find((i) => i.kind === "quest_offer")).toMatchObject({ etat: "acceptee" });
     expect(apres.at(-1)).toMatchObject({ kind: "turn_summary", changes: ["Quête acceptée : L'anneau perdu"] });
   });
+  it("V4-24 : posée avant le récit, elle se lit après lui ; sans récit, à la fin de son tour", () => {
+    const tour = [row({ id: "a", seq: 1, payload: { intent: { text: "je parle à Mira" } } }), row({ id: "o", seq: 2, kind: "world_update", actor: "system", payload: offre })];
+    const recit = row({ id: "n", seq: 3, kind: "narration", actor: "ai", payload: { from_event: "a", text: "Mira se penche." } });
+    const suivant = row({ id: "b", seq: 4, payload: { intent: { text: "je sors" } } });
+    expect(withTurnSummaries([...tour, recit, suivant], null).map((i) => i.kind)).toEqual(["player_action", "narration", "quest_offer", "turn_summary", "player_action", "turn_summary"]);
+    expect(withTurnSummaries([...tour, suivant], null).map((i) => i.kind)).toEqual(["player_action", "quest_offer", "turn_summary", "player_action", "turn_summary"]);
+    expect(withTurnSummaries([...tour, recit], null, false).map((i) => i.kind)).toEqual(["player_action", "narration", "quest_offer"]);
+  });
 });
 
 describe("V3.2-68 — la carte « Ordre d'initiative »", () => {
@@ -343,5 +351,26 @@ describe("V4-67 — la carte de l'action prête (esquisse B)", () => {
   });
   it("rien sans offre", () => {
     expect(mapPret(base, { source: "npc_turns" }, [])).toBeNull();
+  });
+});
+
+describe("V4-18 — un récit coupé, un tour muet", () => {
+  const geste = row({ id: "a", seq: 1, payload: { intent: { text: "je pousse la porte" } } });
+  const coupe = row({ id: "n1", seq: 2, kind: "narration", actor: "ai", payload: { from_event: "a", text: "La porte cède.", coupe: "delai" } });
+  const recits = (evts: SessionEventRow[]) => withTurnSummaries(evts, null).filter((i) => i.kind === "narration");
+  const aRaconter = (evts: SessionEventRow[]) => withTurnSummaries(evts, null).flatMap((i) => (i.kind === "turn_summary" ? [i.aRaconter ?? null] : []));
+
+  it("le récit coupé le dit et garde de quoi redemander son tour ; redemandé, le nouveau prend sa place", () => {
+    expect(recits([geste, coupe])).toMatchObject([{ id: "n1", coupe: { raison: "delai", tourId: "a" } }]);
+    const redit = recits([geste, coupe, row({ id: "n2", seq: 3, kind: "narration", actor: "ai", payload: { from_event: "a", text: "La porte cède enfin." } })]);
+    expect(redit.map((i) => i.id)).toEqual(["n2"]);
+    expect(redit[0]).not.toHaveProperty("coupe");
+  });
+
+  it("un tour sans récit donne son dernier geste à redemander, jamais un jet de PNJ ; un tour raconté, rien", () => {
+    const jetPnj = row({ id: "p", seq: 3, kind: "roll", actor: "system" });
+    expect(aRaconter([geste, row({ id: "d", seq: 2, kind: "roll", payload: { suite_du_tour: true } }), jetPnj])).toEqual(["d"]);
+    expect(aRaconter([geste, coupe])).toEqual([null]);
+    expect(aRaconter([geste, row({ id: "b", seq: 4 })])).toEqual([null, "b"]);
   });
 });

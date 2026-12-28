@@ -25,7 +25,7 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Ce qui a été fait** (28 décembre 2026)
 - **Sept politiques** dans le noyau : prix fixé, monopole, taxe, interdit, réquisition, permis, régie.
-- **Dans l'histoire** : un État répond à une famine, une guerre ou une dette selon sa poigne et son trésor. Chaque édit cite sa crise, rapporte ou coûte chaque année, puis finit ([spec, §26](../../../specs/histoire-du-monde.md)).
+- **Dans l'histoire** : un État répond à une famine, une guerre ou une dette selon sa poigne et son trésor. Chaque édit cite sa crise, rapporte ou coûte chaque année, puis finit ([spec, §28](../../../specs/histoire-du-monde.md)).
 - **Au comptoir et sur la carte d'un lieu** : le prix officiel, les étals vides, l'interdit, la surcote et l'octroi ([spec, §6](../../../specs/economie-des-denrees.md)).
 - **À la porte d'une ville** qui taxe : un péage de 2 pa, 5 avec des bêtes.
 - **Ce que le personnage en sait** s'apprend au comptoir ou en demandant la loi, et se lit sur la page de la ville.

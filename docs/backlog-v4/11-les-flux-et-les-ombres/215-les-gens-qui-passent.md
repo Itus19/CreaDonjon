@@ -1,4 +1,4 @@
-# ☐ V4-215 — Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-215 — Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -37,10 +37,24 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Une ville marchande a sa foire à la même date chaque année, et sa route est plus fréquentée cette semaine-là (test).
-- [ ] Les pèlerins d'une religion vont vers son centre, pas au hasard (test).
-- [ ] Les réfugiés d'une famine en cours viennent de la ville touchée (test).
+- [x] Une ville marchande a sa foire à la même date chaque année, et sa route est plus fréquentée cette semaine-là (test).
+- [x] Les pèlerins d'une religion vont vers son centre, pas au hasard (test).
+- [x] Les réfugiés d'une famine en cours viennent de la ville touchée (test).
 
 **Dépend de.** V4-214.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, Opus). Aucune migration.
+
+- **Dans l'histoire.** `sim/foires.ts` : une ville riche et bien reliée depuis vingt ans prend sa foire, et la perd après vingt ans sans ; `fair_founded` et `fair_lost` au journal et à la frise, avec leur cause. `sim/pelerinages.ts` : le centre de chaque religion et les chemins qui y mènent (trois liens au plus) ; le pèlerinage répand la foi dans les villes de son chemin.
+- **Le calendrier.** `sim/passages.ts` : `passagesDe`, `passagesDeLaSemaine`, `passagesDuLien`, `traficAvecPassages`. Rien n'est gardé, sauf les foires. `worldgen/passages.ts` dit quel jour de jeu tombe une semaine de l'année, avec le calendrier du monde et la latitude du lieu : une foire a lieu une fois par an, quelle que soit la longueur de l'année.
+- **En ville.** `history_present.passages` dit qui vient dans la ville. Pendant la foire, le pèlerinage ou un afflux de réfugiés : plus de monde à l'auberge, à la taverne, au marché ou au temple, avec deux archétypes nouveaux (saltimbanque, réfugié·e) ; la foire et les réfugiés ne sont plus tirés au hasard ; plus de vols à la tire, de chanteurs ou d'offrandes ; ce qui est rare devient plus facile à trouver, et la nourriture monte de 10 % quand des réfugiés arrivent (`economie/passages.ts`).
+- **Sur la route.** `voyage/passages.ts` : le trafic monte d'un cran au plus la semaine du passage, on croise plus souvent ceux qui passent, et deux rencontres n'existent qu'à leur saison (le troupeau, les saisonniers). Le groupe croisé dit d'où il vient et pourquoi ; deux ou trois de ses membres entrent dans la scène, avec le peuple et la foi de leur ville. Recroisé la même année, c'est le même groupe. Si l'un d'eux s'ancre, sa fiche suit son métier.
+
+**Écarts avec les lignes directrices**, tous réglés sur Anteau.
+- « Riche » se mesure par rapport au monde : 1,2 fois la richesse moyenne des villes vivantes. Le seuil fixe de 1,2 donnait une foire à 39 % des villes ; on en a 6,9 %.
+- Les foires se regardent tous les cinq ans, une ville sur cinq chaque année, et les pèlerins tous les vingt-cinq ans : le même résultat pour moins de temps.
+- Une ville au front (occupée, ou un lien fermé) n'a pas de foire, et ce sont ses réfugiés que l'on croise.
+- « Pauvre », pour les saisonniers : misère au-dessus de 0,3, ou richesse sous 0,7 fois la moyenne.
+- Les lieux marqués (V4-42) n'ont pas encore de pèlerins : ce ticket n'est pas codé. Il ajoutera ses centres à ceux de `centresDesReligions`.
+
+**Mesures** (Anteau, 959 liens, 2 000 ans). 43 villes à foire ; au présent 41 foires, 20 pèlerinages, 65 départs de réfugiés, 28 de saisonniers, 6 transhumances ; les autres cibles du §12.8 ne bougent pas. La couche des routes prend environ 63 ms contre 44 avant, pour 40 visés : à reprendre en V4-233. Le calendrier du présent, 5 ms.

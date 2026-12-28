@@ -10,6 +10,7 @@ import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
 import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
+import { zRollOptionsBlockData } from "./rollOptions";
 import { zDependenceBlockData, zSubstanceBlockData } from "./substance";
 
 /**
@@ -64,6 +65,8 @@ export const BLOCK_TYPES = [
   // V3.1-129 (ADR 0060) : la fondation des règles jouables.
   "resources",
   "activation",
+  // V4-211 (ADR 0190) : les options au jet.
+  "roll_options",
   "coverage",
   // V3.1-217 (ADR 0102) : le système monétaire, sur la fiche « Pièces de monnaie ».
   "currency_system",
@@ -661,6 +664,11 @@ export const zForcedSaveFailuresBlockData = z.object({
          * `spells` nomme alors les activations de Conduit divin visées (Radiance de l'aube).
          */
         spell_damage_types: z.array(z.string().min(1)).min(1).max(13).optional(),
+        /**
+         * V4-197 (Embuscade magique, « pendant ce tour ») : l'état de la lanceuse (`caster_condition`) se lit au lancer et
+         * tient pour les sauvegardes suivantes contre ce sort pendant ce tour, même si le sort l'a fait tomber.
+         */
+        for_the_turn: z.literal(true).optional(),
       })
       .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined || r.caster_effect !== undefined || r.within_own_aura !== undefined || r.target_effect !== undefined, {
         message: "Une condition est requise : un état ou un effet de la cible, un état ou un effet de la lanceuse, ou son aura.",
@@ -813,6 +821,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   choices: zChoicesBlockData,
   resources: zRuleResourcesBlockData,
   activation: zActivationBlockData,
+  roll_options: zRollOptionsBlockData,
   coverage: zCoverageBlockData,
   currency_system: zCurrencySystemBlockData,
   feat: zFeatBlockData,

@@ -1,3 +1,4 @@
+import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
 import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
 import { zIllusion, type Illusion } from "./illusion";
@@ -14,6 +15,8 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { NOUVELLES_SUES_MAX, zDelaisDeNouvelles, zNouvelleSue, type DelaisDeNouvelles, type NouvelleSue } from "../worldgen/nouvelles";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
+import { zFaitsQuiPesent, type FaitQuiPese } from "../worldgen/history/sim/faits";
+import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
@@ -102,6 +105,8 @@ export interface SceneSketch {
    * `name` porte alors le titre vu. Jamais envoyé à l'écran (règle 5).
    */
   trueName?: string;
+  /** V4-215 — ce qu'elle fait dans la vie, quand le moteur le sait (les gens croisés sur la route) : sa fiche en part si elle s'ancre. */
+  archetype?: string;
 }
 
 /** V3.2-11 — une ligne de l'ardoise (`tab.ts`) : ce qui est dû, où, et à qui. */
@@ -123,6 +128,8 @@ const zAttaqueDeConvoque = z.object({
   damage: z.array(z.object({ count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), type: z.string().max(40) })).max(6),
   /** V4-184 : la touche baisse le maximum de PV (Drain de vie du spectre levé par une âme-en-peine). */
   drain: z.object({ type: z.string().max(40).nullable(), soigneLaSource: z.boolean() }).optional(),
+  /** V4-247 (Griffes du slaad) : la touche empêche la cible de regagner des PV jusqu'au début du prochain tour de la créature. */
+  soinsBloques: z.literal(true).optional(),
 });
 export const zConvoqueEnScene = z.object({
   combatId: z.string().min(1),
@@ -165,6 +172,8 @@ export const zConvoqueEnScene = z.object({
       z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
         z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+        /** V4-197 (Convocation de fée) : la Foulée féerique et son humeur. */
+        z.object({ kind: z.literal("foulee"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), portee: z.number().min(0).max(60), humeur: z.enum(HUMEURS_DE_FOULEE).nullable(), dc: z.number().int().nullable() }),
       ]),
     )
     .max(4)
@@ -492,6 +501,20 @@ export interface SceneState {
   intrigueWeeks?: Record<string, number>;
   /** V3.2-35 — la dernière semaine dont les rumeurs des autres villes ont été passées au crible (`cityWeeks.ts`). */
   rumourWeek?: number;
+  /**
+   * V4-222 — le tamis du présent (`tamisDuPresent.ts`) : les faits simulés qui
+   * attendent d'arriver au personnage, et les vingt derniers fils montrés. Les
+   * affaires secrètes y sont : jamais envoyé au client. Facultative et sans
+   * changer `__v`.
+   */
+  fils?: FilsDeLaScene;
+  /**
+   * V4-220 — ce qui s'est passé en jeu et que l'histoire du monde n'a pas
+   * encore vécu (greniers brûlés, argent déplacé, fléau porté). Le pas annuel
+   * et le rattrapage de la ville les lisent ; chacun sait par son année ce qui
+   * est déjà compté. Secret du MJ, jamais envoyé au client.
+   */
+  faitsQuiPesent?: FaitQuiPese[];
   /** V4-46 — le temps que les nouvelles mettent entre la ville où l'on est et les autres, par les routes de la carte (`nouvelles.ts`). Secret du MJ. */
   delaisDeNouvelles?: DelaisDeNouvelles;
   /** V4-46 — les nouvelles que le personnage a vues ou entendues, et celles qu'il a annoncées. */
@@ -675,6 +698,7 @@ const zSceneSketch = z.object({
   locationId: z.string().min(1),
   room: z.string().min(1).max(80).nullable().optional(),
   trueName: z.string().min(1).max(160).optional(),
+  archetype: z.string().min(1).max(40).optional(),
 });
 
 /**
@@ -904,6 +928,8 @@ export const zSceneState = z.object({
   vigilant: z.object({ combatId: z.string().min(1) }).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
+  fils: zFilsDeLaScene.optional(),
+  faitsQuiPesent: zFaitsQuiPesent.optional(),
   delaisDeNouvelles: zDelaisDeNouvelles.optional(),
   nouvellesSues: z.array(zNouvelleSue).max(NOUVELLES_SUES_MAX).optional(),
   justice: zJustice.optional(),

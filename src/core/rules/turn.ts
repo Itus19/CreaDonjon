@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { soinsBloques } from "./soinsBloques";
 import { ASSOMMER, MARQUE_ASSOMME, reveilDeLAssomme } from "./armesEtArmures";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
@@ -332,6 +333,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           missing(effect, effect.who);
           break;
         }
+        // V4-247 (Griffes du slaad) : une marque de soins bloqués, et le soin ne prend pas.
+        if (effect.action === "heal" && soinsBloques(actor.conditions)) {
+          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Ne peut pas regagner de points de vie pour l'instant (soins bloqués)." });
+          break;
+        }
         const from = actor.hp;
         // V3.1-168 : les défenses de la cible, d'office, sur un dégât typé.
         const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance, effect.from_spell === true) : { amount: effect.amount, reason: null };
@@ -582,6 +588,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           const [ea, eb] = effect.choice.entries;
           changes.push({ kind: "roll", label: `${effect.label} (d${effect.die}, deux tirages)`, value: a, note: `${a} : ${ea ?? "rien"} ou ${b} : ${eb ?? "rien"}, à garder` });
         } else changes.push({ kind: "roll", label: `${effect.label} (d${effect.die})`, value: effect.roll, ...(effect.entry ? { note: effect.entry } : {}) });
+        break;
+
+      case "give_item":
+        // V4-247 : le sac s'écrit par le service de l'activation (`featureActivation`), pas par l'état du tour.
+        changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Objet donné : le sac s'écrit par l'activation, pas par le tour." });
         break;
 
       case "grant_inspiration":

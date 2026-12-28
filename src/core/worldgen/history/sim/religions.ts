@@ -7,6 +7,7 @@ import { tirage } from "./couches";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import type { MondeSim } from "./monde";
 import { guerresDUneAnnee, type StateSim, type WorldSimState } from "./etat";
+import { centresDesReligions, cheminsVers } from "./pelerinages";
 
 /**
  * V3.2-199 (spec §5.8), V4-52 (spec §25) — la couche des religions : par
@@ -39,6 +40,12 @@ export const GLISSEMENT_INSTABLE = 0.03;
 export const STABILITE_REPRESSIVE = 0.3;
 /** Une religion organisée gagne tant par an dans les villes reliées où elle est minoritaire. */
 export const PROSELYTISME = 0.005;
+/** V4-215 — un pèlerinage fait gagner tant par an à sa religion, dans les villes de son chemin. */
+export const PELERINAGE = 0.001;
+/** Compté tous les tant d'ans, d'autant d'années d'un coup : suivre chaque chemin coûte, et rien ne presse. */
+const PAS_DES_PELERINS = 25;
+/** Une ville presque toute acquise ne gagne plus rien des pèlerins. */
+const PRESQUE_TOUTE = 0.999;
 /** La guerre qui peut diviser une religion dure depuis au moins tant d'années. */
 export const GUERRE_DU_SCHISME = 5;
 /** Le glissement et le prosélytisme se font tous les tant d'ans, d'autant d'années d'un coup. */
@@ -122,12 +129,18 @@ export interface TravailReligions {
   indiceDe: Map<string, number>;
   /** La religion de la carte de chaque ville (indice), −1 : aucune ou hors carte. */
   carte: Int32Array;
+  /** V4-215 — le centre de chaque religion d'après la carte (indice de ville), −1 : inconnu. */
+  centres: Int32Array;
   /** Le début de la fenêtre de convergence (`Infinity` après le présent). */
   convergence: number;
   /** Le nom de chaque ville, pour nommer un courant (« Rite de … »). */
   nomDe: Map<string, string>;
   /** Le début de l'année dans le journal, comme pour les réponses. */
   debutDuJournal: number;
+  /** V4-233 — les courants de la ville d'où l'on part (`partirReligion`). */
+  partis: Int32Array;
+  partsDesPartis: Float64Array;
+  nbPartis: number;
   /** Les chances de naître (les constantes ; un test peut les forcer). */
   chances: Record<MotifDeCourant, number>;
 }
@@ -180,12 +193,16 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
   const religionDe = new Map(world.sites.map((s) => [s.id, s.religionId]));
   return {
     arrivees: new Float64Array(r ? monde.siteIds.length * C : 0),
+    partis: new Int32Array(C),
+    partsDesPartis: new Float64Array(C),
+    nbPartis: 0,
     indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])),
     carte: Int32Array.from(monde.siteIds, (id, i) => {
       if (monde.horsCarte[i]) return -1;
       const rid = religionDe.get(id);
       return rid === undefined ? -1 : (indice.get(rid) ?? -1);
     }),
+    centres: Int32Array.from(world.religions ?? [], (rel) => (rel.centerSiteId === null ? -1 : monde.siteIds.indexOf(rel.centerSiteId))),
     convergence: Infinity,
     debutDuJournal: 0,
     chances: { ...CHANCES },
@@ -194,29 +211,45 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
 }
 
 const sommes = new Float64Array(1_000);
+const touchees = new Int32Array(1_000);
 
 /** La famille première d'une ville (l'indice de sa religion mère), −1 si elle n'a aucune foi connue. */
 export function famillePremiere(r: ReligionsSim, i: number): number {
+  const { parts, racine } = r;
   const base = i * r.capacite;
   const L = r.ids.length;
-  sommes.fill(0, 0, L);
-  let best = -1;
+  // Une ville ne suit que quelques courants : on ne remet à zéro et on ne compare que leurs familles (V4-233).
+  let nb = 0;
   for (let k = 0; k < L; k++) {
-    const v = r.parts[base + k];
-    if (v > 0) sommes[r.racine[k]] += v;
+    const v = parts[base + k];
+    if (v <= 0) continue;
+    const f = racine[k];
+    if (sommes[f] === 0) touchees[nb++] = f;
+    sommes[f] += v;
   }
-  for (let k = 0; k < L; k++) if (sommes[k] > (best < 0 ? 0 : sommes[best])) best = k;
-  return best >= 0 && sommes[best] > r.parts[base + r.capacite - 1] ? best : -1;
+  let best = -1;
+  let max = 0;
+  for (let q = 0; q < nb; q++) {
+    const f = touchees[q];
+    if (sommes[f] > max || (sommes[f] === max && f < best)) {
+      best = f;
+      max = sommes[f];
+    }
+    sommes[f] = 0;
+  }
+  return best >= 0 && max > parts[base + r.capacite - 1] ? best : -1;
 }
 
 /** Le courant premier d'une ville : le plus suivi de sa famille première (indice), −1 si elle n'en a aucun de connu. */
 export function religionPremiere(r: ReligionsSim, i: number): number {
   const famille = famillePremiere(r, i);
   if (famille < 0) return -1;
+  const { parts, racine } = r;
   const base = i * r.capacite;
+  const L = r.ids.length;
   let best = famille;
   // Seules les religions nées comptent : les cases des courants à venir sont vides.
-  for (let k = 0; k < r.ids.length; k++) if (r.racine[k] === famille && r.parts[base + k] > r.parts[base + best]) best = k;
+  for (let k = 0; k < L; k++) if (parts[base + k] > parts[base + best] && racine[k] === famille) best = k;
   return best;
 }
 
@@ -259,6 +292,14 @@ export function rapportDesFois(state: WorldSimState, cap: number, e: number, k: 
 }
 
 /**
+ * V4-233 — la case après `k` : les religions nées, puis la case « aucune ».
+ * Les cases des courants à venir restent à zéro, inutile de les mêler.
+ */
+function suivante(r: ReligionsSim, k: number): number {
+  return k + 1 === r.ids.length ? r.capacite - 1 : k + 1;
+}
+
+/**
  * Les migrants emportent leur religion, comme leurs peuples : les parts de
  * `vers` deviennent la moyenne de `vers` (poids `poidsVers`) et de `depuis`
  * (poids `poidsDepuis`). Sans religions, rien.
@@ -269,7 +310,7 @@ export function melangerReligions(state: WorldSimState, vers: number, depuis: nu
   const C = r.capacite;
   const total = poidsVers + poidsDepuis;
   if (total <= 0) return;
-  for (let k = 0; k < C; k++) r.parts[vers * C + k] = (r.parts[vers * C + k] * poidsVers + r.parts[depuis * C + k] * poidsDepuis) / total;
+  for (let k = 0; k < C; k = suivante(r, k)) r.parts[vers * C + k] = (r.parts[vers * C + k] * poidsVers + r.parts[depuis * C + k] * poidsDepuis) / total;
 }
 
 /** Une colonie : les colons portent la religion de leur mère, mêlés aux gens du pays (ce que la case de la ville garde : la religion de sa cellule, ou celle de ses derniers habitants). */
@@ -277,27 +318,53 @@ export function coloniserReligion(state: WorldSimState, i: number, mere: number,
   const r = state.religions;
   if (r === undefined || mere < 0) return;
   const C = r.capacite;
-  for (let k = 0; k < C; k++) r.parts[i * C + k] = (1 - partDuPays) * r.parts[mere * C + k] + partDuPays * r.parts[i * C + k];
+  for (let k = 0; k < C; k = suivante(r, k)) r.parts[i * C + k] = (1 - partDuPays) * r.parts[mere * C + k] + partDuPays * r.parts[i * C + k];
 }
 
-/** Les migrants de l'année, partis de `i` vers `j` (`venus` personnes) : leurs parts s'ajoutent aux arrivées de `j`. */
-export function accueillirReligion(state: WorldSimState, t: TravailReligions | undefined, j: number, i: number, venus: number): void {
+/** V4-233 — des migrants partent de la ville `i` : on relève une fois les courants qu'on y suit, quelques-uns sur des dizaines. */
+export function partirReligion(state: WorldSimState, t: TravailReligions | undefined, i: number): void {
   const r = state.religions;
   if (r === undefined || t === undefined) return;
-  const C = r.capacite;
-  for (let k = 0; k < C; k++) t.arrivees[j * C + k] += r.parts[i * C + k] * venus;
+  const { parts, capacite } = r;
+  const { partis, partsDesPartis } = t;
+  const L = r.ids.length;
+  const base = i * capacite;
+  let nb = 0;
+  for (let k = 0; k <= L; k++) {
+    // Après les religions nées, la case « aucune ».
+    const c = k < L ? k : capacite - 1;
+    const part = parts[base + c];
+    if (part === 0) continue;
+    partis[nb] = c;
+    partsDesPartis[nb++] = part;
+  }
+  t.nbPartis = nb;
+}
+
+/** Les migrants de l'année, partis de la ville relevée par `partirReligion` vers `j` (`venus` personnes) : leurs parts s'ajoutent aux arrivées de `j`. */
+export function accueillirReligion(state: WorldSimState, t: TravailReligions | undefined, j: number, venus: number): void {
+  const r = state.religions;
+  if (r === undefined || t === undefined) return;
+  const { arrivees, partis, partsDesPartis, nbPartis } = t;
+  const vers = j * r.capacite;
+  for (let q = 0; q < nbPartis; q++) arrivees[vers + partis[q]] += partsDesPartis[q] * venus;
 }
 
 /** Les arrivées de l'année dans `j` (avant : `popAvant` âmes ; `venus` arrivées) se mêlent à sa religion. */
 export function appliquerArriveesReligion(state: WorldSimState, t: TravailReligions | undefined, j: number, popAvant: number, venus: number): void {
   const r = state.religions;
   if (r === undefined || t === undefined) return;
-  const C = r.capacite;
+  const { capacite: C, parts } = r;
+  const { arrivees } = t;
+  const L = r.ids.length;
+  const base = j * C;
   const total = popAvant + venus;
-  for (let k = 0; k < C; k++) {
-    r.parts[j * C + k] = (r.parts[j * C + k] * popAvant + t.arrivees[j * C + k]) / total;
-    t.arrivees[j * C + k] = 0;
+  for (let k = 0; k < L; k++) {
+    parts[base + k] = (parts[base + k] * popAvant + arrivees[base + k]) / total;
+    arrivees[base + k] = 0;
   }
+  parts[base + C - 1] = (parts[base + C - 1] * popAvant + arrivees[base + C - 1]) / total;
+  arrivees[base + C - 1] = 0;
 }
 
 /** Fait glisser la part `quantite` de toutes les autres religions de la ville `i` vers `k`, au prorata. */
@@ -367,6 +434,8 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     }
   }
 
+  if ((year - state.startYear) % PAS_DES_PELERINS === 0) repandreParLesPelerins(state, r, monde, t);
+
   // 3. Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions.
   if (year < t.convergence) return;
   const derniere = state.presentYear - year <= 1;
@@ -423,6 +492,18 @@ function glisserLaFamille(r: ReligionsSim, i: number, famille: number, avant: nu
   for (let k = 0; k < r.ids.length; k++) r.parts[base + k] *= r.racine[k] === famille ? (avant > 0 ? apres / avant : 0) : autres;
   if (avant <= 0) r.parts[base + famille] = apres;
   r.parts[base + r.capacite - 1] *= autres;
+}
+
+/** V4-215 — les pèlerins parlent en chemin : leur religion gagne un peu dans les villes qu'ils traversent. */
+function repandreParLesPelerins(state: WorldSimState, r: ReligionsSim, monde: MondeSim, t: TravailReligions): void {
+  const premieres = Int32Array.from(monde.siteIds, (_, i) => (state.sites[i].founded ? religionPremiere(r, i) : -1));
+  const vivantes = (i: number, j: number) => state.sites[i].founded && state.sites[j].founded;
+  centresDesReligions(state, premieres, t.centres).forEach((centre, k) => {
+    if (centre < 0) return;
+    for (const { de } of cheminsVers(monde, centre, (i) => premieres[i] === k, vivantes)) {
+      if (r.parts[de * r.capacite + k] < PRESQUE_TOUTE) glisser(r, de, k, PAS_DES_PELERINS * PELERINAGE);
+    }
+  });
 }
 
 /** V4-231 — pourquoi la religion d'un État change : sa cour a changé de ville, le présent de la carte revient, ou une foi venue d'ailleurs. */

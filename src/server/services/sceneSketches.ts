@@ -54,12 +54,13 @@ export type DrawSketchOutcome =
  */
 export async function drawSketchForScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; sessionId: string; callerId: string }
+  params: { campaignId: string; worldId: string; sessionId: string; callerId: string; /** V4-21 — qui la phrase appelle (« garde ») : la première chose que son trait dit. */ role?: string }
 ): Promise<DrawSketchOutcome> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
 
-  const { name, trait, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const { name, trait: traitTire, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const trait = params.role ? `${params.role}, ${traitTire}` : traitTire;
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {
@@ -180,7 +181,7 @@ export async function promoteSketch(
   // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,
   // mêlé à la graine du monde de la partie (V3.2-90), lue seulement dans ce cas.
   const ownSeed = seed ?? deriveSeed(await readGameSeed(supabase, params.campaignId), sketch.id);
-  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : undefined;
+  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : sketch.archetype;
   const sheet = await giveNpcSheet(supabase, {
     worldId: params.worldId,
     entityId: promoted.entity.id,

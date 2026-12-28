@@ -1,4 +1,4 @@
-# ☐ V4-220 — Ce qui se passe en jeu revient dans la simulation du monde · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-220 — Ce qui se passe en jeu revient dans la simulation du monde · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -39,11 +39,24 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Le personnage tue le souverain d'un État : au pas annuel suivant, une succession a lieu, avec sa cause au journal (test).
-- [ ] Une ville dont le personnage a brûlé les greniers a une disette l'hiver suivant si la récolte est faible (test).
-- [ ] Rejouer le même pas avec les mêmes faits donne le même monde (test).
-- [ ] Une partie sans fait qui pèse donne le même monde qu'avant ce ticket (test).
+- [x] Le personnage tue le souverain d'un État : au pas annuel suivant, une succession a lieu, avec sa cause au journal (test).
+- [x] Une ville dont le personnage a brûlé les greniers a une disette l'hiver suivant si la récolte est faible (test).
+- [x] Rejouer le même pas avec les mêmes faits donne le même monde (test).
+- [x] Une partie sans fait qui pèse donne le même monde qu'avant ce ticket (test).
 
 **Dépend de.** V3.2-196 et V3.2-201 (faits). Avec V4-44, V4-216, V4-219.
 
 **Ce qui a été fait** (à remplir à la clôture).
+
+**Ce qui a été fait** (28 décembre 2026).
+
+- **Le noyau** : `src/core/worldgen/history/sim/faits.ts` (la liste fermée, `cumuler`, `appliquerLesFaits`), appelé au début du pas annuel et du rattrapage d'une ville. Un fait appliqué entre au journal (`played_fact`) avec la cause `personnage` ou `vie_du_monde` ; la succession, l'épidémie et la famine qui en découlent y renvoient, donc `chaineDesCauses` remonte jusqu'au geste.
+- **Une fois et une seule, par l'année.** Chaque fait porte son année ; le pas de cette année-là l'applique, aucun autre. L'instantané connaît sa dernière année simulée : la liste n'a pas besoin de se vider dans la même écriture. Le rattrapage note dans l'instantané la part déjà comptée (`rattrapage.faits`) et le pas annuel ne fait que le reste.
+- **Où attendent les faits.** Trois endroits qui existaient, sans migration : `scene.faitsQuiPesent` (l'argent, les greniers, le fléau porté), les chocs datés du bloc `regime` (`shocks`), et `pc_deeds` avec la date de mort des fiches pour les morts et les hauts faits, lus au pas annuel. « Annuler ce tour » les défait donc comme le reste. Une écriture de plus au tour : aucune, la scène s'écrivait déjà.
+- **Ce qui écrit un fait** (`src/core/rules/faitsDuTour.ts`, `src/server/services/faitsQuiPesent.ts`) : une vente ou un achat réglé, un sort payé ; « je mets le feu au grenier », quand le jet n'a pas échoué, avec une phrase pour le récit ; une nuit en ville avec une contagion qui se propage (Fièvre rieuse, Pourriture oculaire) ; quelqu'un tombé sous les coups du personnage et pas épargné, s'il mène ou sert un État, est l'enfant de qui le mène, porte le nom d'un souverain de la frise ou tient un poste de notable ; la mort datée d'une personne qui mène ou sert un État ; trois hauts faits par an au plus, marquants devant cinq témoins ou légendaires.
+- **Un grenier** nourrit 1 500 personnes : un bourg n'en a qu'un, une capitale en perd une petite part. « Tous les greniers » : la moitié au plus en un tour.
+- **La frise** : les greniers brûlés, la mort d'un notable et les hauts faits y entrent. La mort d'un souverain s'y lit par l'avènement qui suit. L'argent et les chocs restent au journal.
+- **L'héritage vivant** : `suivreLHistoire` ajoute à l'équilibre d'une ville l'écart entre son ancien et son nouveau présent, au pas annuel et au rattrapage. Le rattrapage met maintenant à jour la famine et l'épidémie de la ville dans le résumé et sur sa page : avant, les prix ne les voyaient qu'à l'année suivante.
+- **Un choix** : une victime est tenue pour morte si elle est tombée à 0 PV sous les coups du personnage et qu'aucun geste de clémence ne la concerne ensuite.
+- **Ce qui attend d'autres tickets** : `bande_touchee` (V4-216) et `captifs_liberes` (V4-219) sont dans la liste, mais l'histoire n'a pas encore d'état pour eux ; le fait se jette.
+- **Mesure** : sur le grand monde d'essai (681 villes), l'étape prend 0,47 ms avec deux cents faits, le plein de la liste ; la mesure a été prise pendant que d'autres tests tournaient. L'année entière y prend 27 ms sans fait et 35 ms avec ce plein, au-dessus des 5 ms visés : l'année était déjà à ce niveau avant ce ticket, et V4-233 porte ce budget. Aucune migration.

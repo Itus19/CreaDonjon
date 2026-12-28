@@ -3,7 +3,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { hasEventFromEvent } from "@/src/server/repos/sessions";
+import { listRecitsDuTour } from "@/src/server/repos/sessions";
+import { reponseDuRecit } from "@/lib/solo/tourEnDeuxTemps";
 import { narrerTourSoloSansFaillir, reconstructTurnForNarration } from "@/src/server/ai/soloNarration";
 import type { NarrationTourResponse } from "@/lib/solo/types";
 
@@ -34,7 +35,8 @@ const bodySchema = z.object({
  *
  * Une seule fois par jet : si une narration porte déjà ce `from_event`
  * (double clic, onglet rechargé), la route refuse (409) au lieu d'en écrire
- * une seconde. « Raconter autrement » reste le chemin pour une autre version.
+ * une seconde. V4-18 : sauf si ce récit a été coupé en route (« Raconter ce
+ * tour »). « Raconter autrement » reste le chemin pour une autre version.
  *
  * V3.2-213 : sert aussi à l'ouverture de la partie, quand l'IA ne l'a pas
  * racontée au départ (« Raconter l'ouverture », dans le fil).
@@ -72,7 +74,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // La RLS de `session_events` borne déjà ces lectures aux membres du monde.
   const sessionId = await getOrOpenSessionForCampaign(supabase, parsed.data.campaignId);
-  if (await hasEventFromEvent(supabase, sessionId, "narration", eventId)) {
+  // V4-18 : un récit coupé en route se redemande ; un récit entier, non.
+  const recits = await listRecitsDuTour(supabase, sessionId, eventId);
+  if (recits.some((r) => !r.coupe)) {
     return NextResponse.json({ error: "Ce tour est déjà raconté." }, { status: 409 });
   }
   const tour = await reconstructTurnForNarration(supabase, sessionId, eventId);
@@ -81,22 +85,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: tour.reason }, { status: 404 });
   }
 
-  const narre = await narrerTourSoloSansFaillir(supabase, {
-    worldId: world.id,
-    campaignId: parsed.data.campaignId,
-    playerEntityId: parsed.data.entityId,
-    userId: user.id,
-    fromEventId: eventId,
-    playerAction: tour.playerAction,
-    facts: tour.facts,
-    changes: tour.changes,
-    hints: tour.hints,
-    // V3.2-213 : l'ouverture, redemandée, reste sans jet de PNJ.
-    ...(tour.npcCheckAllowed === false ? { npcCheckAllowed: false } : {}),
-  });
+  // V4-18 (ADR 0148, point 7) : le récit part au fil de l'eau ; les refus, plus haut, restent du JSON avec leur statut.
+  return reponseDuRecit(async (emettre): Promise<NarrationTourResponse> => {
+    const narre = await narrerTourSoloSansFaillir(supabase, {
+      worldId: world.id,
+      campaignId: parsed.data.campaignId,
+      playerEntityId: parsed.data.entityId,
+      userId: user.id,
+      fromEventId: eventId,
+      playerAction: tour.playerAction,
+      facts: tour.facts,
+      changes: tour.changes,
+      hints: tour.hints,
+      surRecit: emettre,
+    });
 
-  const reponse: NarrationTourResponse = narre.ok
-    ? { narration: { text: narre.text, npcReaction: narre.npcReaction }, time: narre.time, ...(narre.scene ? { scene: narre.scene } : {}) }
-    : { narration: null, time: null, sansNarration: narre.raison, sansNarrationDetail: narre.detail };
-  return NextResponse.json(reponse, { status: 200 });
+    return narre.ok
+      ? { narration: { text: narre.text, npcReaction: narre.npcReaction }, time: narre.time, ...(narre.scene ? { scene: narre.scene } : {}) }
+      : { narration: null, time: null, sansNarration: narre.raison, sansNarrationDetail: narre.detail };
+  });
 }

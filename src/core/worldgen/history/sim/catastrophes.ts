@@ -6,6 +6,7 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { effetDe } from "./reponses";
+import { mortsSousGarde } from "./puissances";
 
 /**
  * V3.2-188 (specs/histoire-du-monde.md §5.3, lignes directrices du ticket) —
@@ -162,7 +163,7 @@ export function catastrophesDeLaSaison(
   };
 
   if (saison === SAISON_INDICE[SAISON.flood] && conditions.crue(monde.riviere[i] === 1, precipitationOf(c, r)) && tirage(graine, i, RANG.crue) < chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) {
-    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     state.recoltes.stock[i] *= CRUE_RESERVES;
     frapperIci("flood", morts);
     frappes.push(["flood", i, morts]);
@@ -185,7 +186,7 @@ export function catastrophesDeLaSaison(
     frappes.push(["locusts", i, 0]);
   }
   if (saison === SAISON_INDICE[SAISON.storm] && conditions.tempete(monde.cotiere[i] === 1) && tirage(graine, i, RANG.tempete) < chanceSur(TEMPETE_CHANCE, 1)) {
-    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     frapperIci("storm", morts);
     frappes.push(["storm", i, morts]);
@@ -220,6 +221,15 @@ export function catastrophesDeLaSaison(
     }
   }
   return { morts: 1 - survivants, fleaux };
+}
+
+/** V4-220 — un fléau porté dans la ville que le rattrapage fait vivre : il naît là. Rend la part de la population qui meurt. */
+export function porterUnFleau(state: WorldSimState, year: number, graine: number, i: number, f: { virulence: number; fait: string }): number {
+  const k = state.catastrophes;
+  k.epidemies.push({ origine: i, debut: year, virulence: f.virulence, villes: [], malades: 0, morts: 0, cause: "personnage", fait: f.fait });
+  const morts = attraper(state, year, graine, i, k.epidemies.length - 1);
+  retenirFleau(state.fleaux[i], [year, "epidemic", morts]);
+  return morts;
 }
 
 /** Comme `infecter`, pour le rattrapage : rend la part qui meurt au lieu de l'ajouter aux morts de l'année. */
@@ -264,6 +274,8 @@ export interface TravailCatastrophes {
   parRegionMorts: Float64Array;
   /** Les États en guerre cette année. */
   enGuerre: Set<string>;
+  /** V4-220 — les fléaux que la partie a portés dans une ville (indice), pour l'année en cours. */
+  portes?: ReadonlyMap<number, { virulence: number; fait: string }>;
 }
 
 export function travailCatastrophes(monde: MondeSim): TravailCatastrophes {
@@ -317,7 +329,7 @@ function ecrireEpidemie(state: WorldSimState, monde: MondeSim, e: EpidemieSim, f
       siteCount: e.villes.length,
       deaths: Math.round(e.morts),
     },
-    { kind: e.cause, because: [] },
+    { kind: e.cause, because: e.fait === undefined ? [] : [e.fait] },
   );
 }
 
@@ -351,7 +363,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     if (!fondee[i] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i])) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood]) continue;
     // V4-40 : sans bois en amont, la crue vient plus souvent (jusqu'à deux fois).
     if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) continue;
-    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     tuer(state, i, morts);
     rec.stock[i] *= CRUE_RESERVES;
     retenirFleau(state.fleaux[i], [year, "flood", morts]);
@@ -365,7 +377,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     if (!regions.seismes[r]) continue;
     for (const i of monde.regionVilles[r]) {
       if (!fondee[i] || !conditions.seisme(monde.altitude[i], monde.menaceVolcan[i] === 1)) continue;
-      const morts = (0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts)) * effetDe(state, i, "catastrophe");
+      const morts = (0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
       tuer(state, i, morts);
       perdreRichesse(state, i, SEISME_RICHESSE);
       k.muraillesAbattuesJusqua[i] = year + SEISME_MURAILLES - 1;
@@ -410,7 +422,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || !conditions.tempete(monde.cotiere[i] === 1) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm]) continue;
     if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
-    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     tuer(state, i, morts);
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     retenirFleau(state.fleaux[i], [year, "storm", morts]);
@@ -483,6 +495,13 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
     if (tirage(graine, i, RANG.naissance) >= EPIDEMIE_NAISSANCE * densite * (1 + famine) * (1 + guerre)) continue;
     const cause = famine > 0 ? "famine" : guerre > 0 ? "guerre" : "densite";
     k.epidemies.push({ origine: i, debut: year, virulence: VIRULENCE_MIN + VIRULENCE_ECART * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
+    infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
+  }
+
+  // V4-220 — les fléaux portés par le personnage : hors des tirages, dans une ville encore saine.
+  for (const [i, f] of travail.portes ?? []) {
+    if (!fondee[i] || k.maladeJusqua[i] !== null || (k.immuniseJusqua[i] ?? -Infinity) >= year) continue;
+    k.epidemies.push({ origine: i, debut: year, virulence: f.virulence, villes: [], malades: 0, morts: 0, cause: "personnage", fait: f.fait });
     infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
   }
 

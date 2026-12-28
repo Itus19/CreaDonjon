@@ -28,3 +28,5 @@ L'auteur veut une réputation dans l'esprit de *Fable* : les actes du personnage
 - Une migration en V3.2-166 (`pc_deeds`, et `set_deed` dans `ai_proposals.kind`), une petite en V3.2-170 (`pc_titles`).
 - Coût : une lecture des hauts faits de la partie par arrivée ou rencontre, une écriture par haut fait. Aucun sondage.
 - Un PNJ croisé avant qu'une rumeur arrive ne la découvrira qu'en la recevant d'un autre (`npc_share`) : la rencontre ne se rejoue pas. Limite acceptée ; un second tirage à chaque nouvelle journée passée ensemble pourra s'ajouter si le jeu le demande.
+
+*Note du 27 décembre 2026 (V4-23, ADR 0148) : le récit ne propose plus ni haut fait ni surnom. Le moteur lit le geste sur la phrase et le résultat du tour (`src/core/psyche/gestesDuTour.ts`), et le surnom vient d'une table (`src/i18n/surnomsFr.ts`). `set_deed` et `set_title` restent dans `ai_proposals.kind` pour les anciennes lignes.*

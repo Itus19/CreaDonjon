@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { AiProvider, CompletionRequest, CompletionResult } from "./provider";
+import { aSonTour, rangDuMotif, type RangDAppel } from "./fileLocale";
 import { checkAiRateLimit } from "./rateLimit";
 import { mesurer } from "@/lib/mesure/chrono";
 import { PURPOSES_HORS_LIMITE, insertAiUsageLog, type AiUsagePurpose } from "@/src/server/repos/aiUsage";
@@ -19,6 +20,18 @@ export interface AiCallContext {
   userId: string;
   campaignId: string | null;
   purpose: AiUsagePurpose;
+  /** V4-26 — la place dans la file d'un modèle local, quand le motif ne suffit pas à la dire (`rangDuMotif`). */
+  rang?: RangDAppel;
+}
+
+/**
+ * V4-26 — Vers un modèle local, l'appel attend son tour ; vers un modèle
+ * distant, il part. L'attente est DANS l'appel journalisé (un abandon laisse
+ * sa ligne, règle 13), mais hors de sa durée mesurée.
+ */
+function jouer<T>(provider: AiProvider, context: AiCallContext, appel: (ceder?: AbortSignal) => Promise<T>): Promise<T> {
+  const mesure = (ceder?: AbortSignal) => mesurer("ia", context.purpose, () => appel(ceder));
+  return provider.file === undefined ? mesure() : aSonTour(provider.file, context.rang ?? rangDuMotif(context.purpose), mesure);
 }
 
 /**
@@ -67,7 +80,9 @@ export async function runAiCompletion(
   provider: AiProvider,
   context: AiCallContext,
   request: CompletionRequest,
-  limit?: number
+  limit?: number,
+  /** V4-18 — reçoit le texte au fil de l'eau ; un flux coupé est journalisé comme les autres appels (règle 13). */
+  surMorceau?: (texte: string) => void
 ): Promise<CompletionResult> {
   const decision = await checkAiRateLimit(supabase, context.userId, limit);
   if (!decision.allowed) throw new AiRateLimitError(decision.retryAfterMs ?? 0);
@@ -82,7 +97,11 @@ export async function runAiCompletion(
       cachedTokens: result?.cachedTokens ?? 0,
     }),
     // V3.2-246 : la durée de l'appel seul, sous CREADONJON_MESURE=1 (la ligne ne porte que le motif de l'appel).
-    () => mesurer("ia", context.purpose, () => provider.complete(request))
+    () =>
+      jouer(provider, context, (signal) => {
+        const demande = signal ? { ...request, signal } : request;
+        return surMorceau ? provider.completeEnFlux(demande, surMorceau) : provider.complete(demande);
+      })
   );
 }
 
@@ -105,6 +124,6 @@ export async function runAiEmbedding(
     provider,
     context,
     () => ({ inputTokens: 0, outputTokens: 0, cachedTokens: 0 }),
-    () => mesurer("ia", context.purpose, () => provider.embed(texts))
+    () => jouer(provider, context, () => provider.embed(texts))
   );
 }

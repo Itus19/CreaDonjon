@@ -177,3 +177,11 @@ export function interagirAvecUnObjet(budget: TurnBudget, p: { gratuitesParTour: 
   const r = payAction(budget);
   return { ...r, payee: "action" };
 }
+
+/**
+ * V4-247 (Vif carquois) — l'action Bonus qui vient de payer une attaque en ouvre `n` en tout : la première est celle
+ * qui vient d'être payée, les autres restent à faire (`attacks`), sans rien payer de plus.
+ */
+export function attaquesOuvertesParLeBonus(budget: TurnBudget, n: number): TurnBudget {
+  return n > 1 ? { ...budget, attacks: Math.max(budget.attacks, n - 1) } : budget;
+}

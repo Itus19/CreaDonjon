@@ -15,15 +15,16 @@ import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intri
 import { aDonnerUnePage, avecLesMoeurs, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, habitantsDeLaRancune, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
 import { personStatesOf } from "@/src/core/intrigues/catchUp";
-import { ajouterAuBloc, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesCrimesDeLaVille, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
+import { ajouterAuBloc, chaineDesTorts, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesCrimesDeLaVille, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
 import { figureDuResume, zHistorySummary, type HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { threadForDressing, type IntrigueDressing } from "@/src/core/intrigues/dressing";
+import { habillageDeSecours } from "@/src/core/intrigues/dressingDeSecours";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
-import { resolveProviderForCampaign } from "@/src/server/ai/resolveProvider";
+import { resolveProviderAnnexe } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { infoboxValueText, zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
@@ -34,7 +35,7 @@ import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
 import { enterScene, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { hastenIntrigue, startIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
-import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
+import { faitDeLIntrigue, helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
 import { castChapter, chapterStakes, drawRedThread, hasChaptersLeft, RED_THREAD_CHAPTER_LEVELS, nextChapter, prophecyFacts, redThreadSourcesFromTimeline, redThreadStatus, toStoredRedThread, PROPHECY_FACET, type StoredRedThread } from "@/src/core/intrigues/redThread";
 import { insertNpcKnowledge, listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
@@ -56,8 +57,8 @@ import { formatCpFr } from "@/src/i18n/fr";
 import { lireLaReserveDeRumeurs } from "@/src/server/services/reputation";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
-import { detruireMenaceDeQuete, ecrireLesMenaces, entreeDesMenaces, genresDuRuleset, instantaneDesMenaces, menacesDesBlocs, nouvellesDesMenaces, ouvrirQuetesDeMenace, type MenaceLue } from "@/src/server/services/menaces";
-import { indicesALArrivee, indicesOuverts, type NouvelleDeLaVille } from "@/src/core/threats/contact";
+import { detruireMenaceDeQuete, ecrireLesMenaces, entreeDesMenaces, genresDuRuleset, instantaneDesMenaces, menacesDesBlocs, faitsDesMenaces, ouvrirQuetesDeMenace, type MenaceLue } from "@/src/server/services/menaces";
+import { indicesALArrivee, indicesOuverts } from "@/src/core/threats/contact";
 import type { InstantaneDesMenaces } from "@/src/core/threats/threats";
 import { ecrireDansLaFrise, ecrireRegime, releveDuTour, releverIntrigue, weekOfDay, type Releve } from "@/src/server/services/effetsDIntrigue";
 import { getSessionEventById } from "@/src/server/repos/sessions";
@@ -65,12 +66,14 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
-import { apprendreLesNouvelles } from "@/src/core/worldgen/nouvelles";
 import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
-import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
+import { ajouterLesFaits, faitVuIci, graviteDe, retirerLeFait, type FaitProche } from "@/src/core/rules/tamisDuPresent";
+import { phraseDeLaNouvelle, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByIds, softDeleteEntity } from "@/src/server/repos/entities";
@@ -251,7 +254,7 @@ export async function faireVivreLesIntrigues(
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
   // V3.2-35 — d'abord les événements de la semaine passés loin du personnage (ou la semaine qui vient de passer) : leurs effets sur le régime pèsent sur ce qui suit.
   const semaines = rattraperLaVille({
-    city: villeDEvenements(settlement),
+    city: villeDEvenements(settlement, repereDeLaVille(calendar, settlement)),
     settlement,
     regime: regimeParsed?.success ? regimeParsed.data : null,
     lastWeek,
@@ -292,7 +295,7 @@ export async function faireVivreLesIntrigues(
   // V4-238 : les crimes des semaines rattrapées laissent leurs torts (victime et auteur : des habitants tirés à graine fixe).
   const semainesRattrapees = semainesDuRattrapage(lastWeek, toWeek);
   const regimeDeBase = regime ?? initialRegime(settlement);
-  const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
+  const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement, repereDeLaVille(calendar, settlement)), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
   // V4-238 : la famille de chacun, calculée, jamais stockée ; ses proches n'ont de page qu'en entrant en jeu.
   const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
   let famille = familleDeLaVille(entreeFamille);
@@ -425,7 +428,19 @@ export async function faireVivreLesIntrigues(
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
     if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template, releve });
   }
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, cityName: city.cityName, gameSeed, toWeek, scene: sceneDuTour, menaces: nouvellesDesMenaces(out.menaces, toWeek), locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
+  // V4-222 : ce que la semaine a produit attend dans la scène ; le tamis du présent choisira ce qui vient au personnage.
+  const ici = { villeId: city.cityId, jour: scene.time.day, destiny: settings.solo_destiny };
+  const enCours = [...stored.map((x, index) => resolved.changed.find((c) => c.index === index)?.state ?? x.state), ...resolved.changed.filter((c) => c.index === null).map((c) => c.state)];
+  const locaux: FaitProche[] = [
+    ...semaines.events.filter((e) => e.day >= (toWeek - 1) * 7).flatMap((e) => {
+      const fait = faitVuIci(e, city.cityId);
+      const nouvelle = nouvelleDIci(e, city);
+      return fait ? [{ ...fait, ...(nouvelle ? { nouvelle } : {}) }] : [];
+    }),
+    ...faitsDesMenaces(out.menaces, menacesLues, { ...ici, toWeek }),
+    ...enCours.filter((i) => i.siteId === city.cityId).flatMap((i) => faitDeLIntrigue(i, i.wrongId ? chaineDesTorts(out.wrongs, i.wrongId) : [], { ...ici, playerId: player }) ?? []),
+  ];
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux, annee: repereDeLaVille(calendar, settlement) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -433,42 +448,63 @@ export async function faireVivreLesIntrigues(
 /** Les villes dont les nouvelles peuvent voyager : les plus peuplées, quarante au plus (le tirage de chacune est pur et rapide). */
 const SOURCES_DE_RUMEURS_MAX = 40;
 
+/** L'événement (`ev-…`) dont parle une rumeur ou sa correction. */
+const evenementDeLaRumeur = (id: string): string => id.replace(/^(rumeur|correction)-/, "");
+
+/** V4-46 — ce que le personnage verra ici et pourra porter ailleurs avant la route ; `null` si cela ne sort pas de la ville. */
+function nouvelleDIci(e: CityEvent, city: { cityId: string; cityName: string }): NouvelleQuIlPorterait | null {
+  if (!eventTypeOf(e.key)?.reach || !city.cityName) return null;
+  return { id: e.id, key: e.key, cityId: city.cityId, ville: city.cityName.slice(0, 120), phrase: eventPhrase(e).slice(0, 300), heure: e.day * 24 + e.hour };
+}
+
 /**
  * V3.2-35 — Les nouvelles qui voyagent (`specs/vie-du-monde.md` §8) : les
  * événements de la semaine des autres villes, assez portés pour venir
- * jusqu'ici, arrivent comme rumeurs après leur délai de route (V4-46). Elles
- * entrent dans les nouvelles du lieu (faits établis du tour suivant), une
+ * jusqu'ici, arrivent comme rumeurs après leur délai de route (V4-46), une
  * seule fois : `scene.rumourWeek` garde la dernière semaine passée au crible.
  *
+ * V4-222 — elles rejoignent les faits de la ville dans la réserve de la scène
+ * (`scene.fils`), où le tamis du présent choisit ce qui se présente, au lieu
+ * d'arriver toutes au même tour.
+ *
  * Coût (docs/QUOTAS.md) : deux lectures (les blocs `settlement` et `regime`
- * du monde), une fois par semaine de jeu, seulement quand la scène a une vie
- * de lieu où les dire.
+ * du monde), une fois par semaine de jeu.
  */
 async function faireVoyagerLesNouvelles(
   supabase: TypedClient,
-  p: { worldId: string; edges: PartOfEdge[]; cityId: string; cityName: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[]; /** V4-240 : ce qui se raconte des menaces de la ville. */ menaces: NouvelleDeLaVille[] }
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locaux: FaitProche[]; annee: RepereDeLAnnee }
 ): Promise<SceneState> {
+  const jour = p.scene.time.day;
   const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
-  const suite = fromWeek < p.toWeek ? { ...p.scene, rumourWeek: p.toWeek } : p.scene;
-  const life = suite.life;
-  if (!life || life.locationId !== suite.locationId) return suite;
-  const deja = new Set(life.news.map((n) => n.id));
-  // Les grands événements de la ville même, la semaine passée ou celle-ci : on en parle partout en arrivant.
-  const ici = [...p.locales.map((e) => ({ id: e.id, phrase: eventPhrase(e) })), ...p.menaces]
-    .filter((e) => !deja.has(e.id))
-    .map((e) => ({ id: e.id, name: e.phrase.slice(0, 300), change: "event" as const, told: false }));
   const rumeurs = fromWeek < p.toWeek ? await rumeursVenuesDAilleurs(supabase, { ...p, fromWeek }) : [];
-  const nouvelles = [...ici, ...rumeurs.filter((r) => !deja.has(r.id)).map((r) => ({ id: r.id, name: r.phrase.slice(0, 300), change: "event" as const, told: false }))];
-  // V4-46 : ce que le personnage voit ici ou y entend, il peut le porter ailleurs avant la route.
-  const heure = suite.time.day * 24 + suite.time.hour;
-  const vues = p.locales.filter((e) => eventTypeOf(e.key)?.reach).map((e) => ({ id: e.id, key: e.key, cityId: p.cityId, ville: p.cityName, phrase: eventPhrase(e), heure: e.day * 24 + e.hour, dites: [] }));
-  const entendues = rumeurs.flatMap((r) => (r.key !== undefined && r.day !== undefined ? [{ id: r.id.replace(/^(rumeur|correction)-/, ""), key: r.key, cityId: r.cityId, ville: r.ville ?? "", phrase: eventTypeOf(r.key)?.phrase ?? r.phrase, heure: r.day * 24, dites: [] }] : []));
-  const sues = apprendreLesNouvelles(suite.nouvellesSues, [...entendues, ...vues].filter((n) => n.ville), heure);
-  if (nouvelles.length === 0 && sues.length === (suite.nouvellesSues?.length ?? 0)) return suite;
-  return { ...suite, ...(sues.length > 0 || suite.nouvellesSues ? { nouvellesSues: sues } : {}), life: { ...life, news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
+  // Une correction dont la première version attend encore d'être dite n'a plus rien à corriger : la nouvelle juste prend sa place.
+  const attend = (id: string) => (p.scene.fils?.faits.some((f) => f.id === id) ?? false) && !(p.scene.fils?.montres.some((m) => m.id === id) ?? false);
+  let fils = p.scene.fils;
+  const venues = rumeurs.map((r): FaitProche => {
+    const premiere = r.id.startsWith("correction-") ? `rumeur-${evenementDeLaRumeur(r.id)}` : null;
+    const jamaisDite = premiere !== null && attend(premiere);
+    if (jamaisDite && fils) fils = retirerLeFait(fils, premiere);
+    const type = r.key === undefined ? undefined : eventTypeOf(r.key);
+    const phrase = jamaisDite && type && r.ville ? phraseDeLaNouvelle({ ville: r.ville, phrase: type.phrase, version: "fidele", autreVille: null }) : r.phrase;
+    return {
+      id: r.id.slice(0, 160),
+      villeId: p.cityId,
+      jour: Math.min(jour, r.week * 7),
+      genre: r.genre,
+      gravite: graviteDe(r.genre),
+      sauts: r.sauts,
+      ailleurs: true,
+      origine: r.cityId,
+      phrase: phrase.slice(0, 300),
+      ...(r.source ? { causes: [r.source.slice(0, 160)] } : {}),
+      // V4-46 : une fois dite, il pourra la porter ailleurs. Une version déformée n'a ni sorte ni ville : elle ne se porte pas.
+      ...(type && r.day !== undefined && r.ville ? { nouvelle: { id: evenementDeLaRumeur(r.id), key: r.key!, cityId: r.cityId, ville: r.ville, phrase: type.phrase, heure: r.day * 24 } } : {}),
+    };
+  });
+  return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues] }) };
 }
 
-async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState }) {
+async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState; annee: RepereDeLAnnee }) {
   const [villes, regimes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "settlement"), listBlocksOfTypeForWorld(supabase, p.worldId, "regime")]);
   const sources = villes
     .flatMap((b) => {
@@ -481,7 +517,7 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
   const annoncees = new Set((p.scene.nouvellesSues ?? []).filter((n) => n.dites.includes(p.cityId)).map((n) => n.id));
-  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
+  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, annee: p.annee, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
 }
 
 /**
@@ -1417,8 +1453,13 @@ async function poserLesIndicesALArrivee(
  * d'un appel (deux au plus, avec la nouvelle tentative).
  *
  * La sortie est consignée dans `ai_proposals` (règle 9) : appliquée si elle
- * passe la validation, refusée sinon, avec les raisons. Sans fournisseur,
- * rien ne change.
+ * passe la validation, refusée sinon, avec les raisons.
+ *
+ * V4-26 — Sans fournisseur, ou quand l'IA ne fait que conter
+ * (`resolveProviderAnnexe`), le moteur l'habille lui-même
+ * (`habillageDeSecours`), et toutes celles qui viennent de naître : rien à
+ * attendre, donc rien à étaler. Ce n'est pas une proposition d'IA : aucune
+ * ligne dans `ai_proposals`.
  */
 async function habillerUneIntrigue(
   supabase: TypedClient,
@@ -1441,8 +1482,14 @@ async function habillerUneIntrigue(
   if (!candidate) return p.changes;
   const template = templateByKey(candidate.state.templateKey);
   if (!template) return p.changes;
-  const provider = await resolveProviderForCampaign(supabase, { userId: p.callerId, campaignId: p.campaignId });
-  if (!provider) return p.changes;
+  const provider = await resolveProviderAnnexe(supabase, { userId: p.callerId, campaignId: p.campaignId });
+  if (!provider) {
+    const habiller = (c: typeof candidate): typeof candidate => {
+      const gabarit = undressed(c.state) ? templateByKey(c.state.templateKey) : undefined;
+      return gabarit ? { ...c, state: { ...c.state, dressing: habillageDeSecours(gabarit, c.state.seed) } } : c;
+    };
+    return (p.changes.includes(candidate) ? p.changes : [...p.changes, candidate]).map(habiller);
+  }
 
   const holders = [...new Set(Object.values(candidate.state.roles).filter((id): id is string => id !== null))];
   const [entities, trueNames] = await Promise.all([listEntitiesByIds(supabase, holders), listTrueNamesForEntities(supabase, holders)]);
@@ -1594,7 +1641,7 @@ export async function ouvrirQuetesDIntrigue(
       sessionEventId: p.sessionEventId,
       callerId: p.callerId,
       playerEntityId: p.playerEntityId,
-      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville", enjeuDe(parsed.data)) },
+      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville", clue.seed, enjeuDe(parsed.data)) },
     });
     if (!offre.ok) {
       console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
@@ -1619,14 +1666,20 @@ export async function ouvrirQuetesDIntrigue(
   return facts;
 }
 
+/** L'offre qu'une demande d'aide ou une prime vient de poser ; sans donneur, elle se lit sur une affiche. */
+export interface OffreDAide {
+  donneur: string | null;
+  title: string;
+  etapes: string[];
+}
+
 /**
  * V3.2-112 — Un PNJ du casting présent (la cible, la victime, un allié) vient
  * demander de l'aide au personnage, quand la destinée le permet
  * (`helpSeeker`). Le moteur ouvre l'offre par le chemin de V3.2-94, confiée
  * par ce PNJ, et la note sur le bloc de l'intrigue (`questBlockId`) : une
- * intrigue ne demande qu'une fois. La carte de l'offre se pose comme celle
- * d'une quête proposée par le récit ; au tour suivant, la narration sait
- * l'intrigue touchée (`intrigueSecrets`). Rend vrai si l'offre est posée.
+ * intrigue ne demande qu'une fois. La narration du tour sait alors l'intrigue
+ * touchée (`intrigueSecrets`). Rend l'offre posée, ou `null`.
  *
  * Coût : aucune lecture quand personne ne demande (les intrigues viennent du
  * contexte du tour) ; sinon le bloc de l'intrigue, l'offre et l'écriture du bloc.
@@ -1644,16 +1697,16 @@ export async function demanderDeLAide(
     intrigues: readonly IntrigueState[];
     presents: readonly { id: string; name: string }[];
   }
-): Promise<boolean> {
+): Promise<OffreDAide | null> {
   const seeker = helpSeeker(p.intrigues, p.presents, p.destiny, p.playerEntityId);
-  if (!seeker) return false;
+  if (!seeker) return null;
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
   const row = blocks.find((b) => {
     const parsed = zIntrigueBlockData.safeParse(b.data);
     return parsed.success && parsed.data.seed === seeker.seed;
   });
   const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
-  if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) return false;
+  if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) return null;
   const offre = await offrirQuete(supabase, {
     worldId: p.worldId,
     campaignId: p.campaignId,
@@ -1661,11 +1714,12 @@ export async function demanderDeLAide(
     sessionEventId: p.sessionEventId,
     callerId: p.callerId,
     playerEntityId: p.playerEntityId,
-    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName, enjeuDe(parsed.data)) },
+    nomDuDonneur: seeker.npcName,
+    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName, seeker.seed, enjeuDe(parsed.data)) },
   });
   if (!offre.ok) {
     console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
-    return false;
+    return null;
   }
   await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
   const saved = await updateBlockContent(supabase, {
@@ -1678,17 +1732,16 @@ export async function demanderDeLAide(
     changedBy: p.callerId,
   });
   if (!saved.ok) console.error("Demande d'aide non notée sur le bloc de l'intrigue", row.id, saved.reason);
-  return true;
+  return { donneur: seeker.npcName, title: offre.title, etapes: offre.etapes };
 }
 
 /**
- * V3.2-112 — Le récit a montré le personnage servir une intrigue qu'il a
- * touchée (`intrigue_help`, borné à trois repères) : l'étape en cours se
- * termine cette semaine (`hastenIntrigue`), et le moteur la fait avancer au
- * prochain passage. Rend vrai si le bloc a changé.
+ * V3.2-112, V4-24 — Le personnage a servi une intrigue qu'il a touchée
+ * (`intrigueServie`, lu sur son geste et sa cible) : l'étape en cours se termine
+ * cette semaine (`hastenIntrigue`), et le moteur la fait avancer au prochain
+ * passage. Rend vrai si le bloc a changé.
  *
- * Coût : seulement quand le récit le dit. Les intrigues du monde, la scène,
- * l'écriture du bloc.
+ * Coût : les intrigues du monde, la scène, l'écriture du bloc.
  */
 export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; seed: number; sessionId: string }): Promise<boolean> {
   const [blocks, scene] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"), getSceneState(supabase, p.campaignId)]);

@@ -1,23 +1,12 @@
 /**
- * V3.2-64 — Ce que l'IA observe d'un PNJ pendant un tour (façon de parler,
- * émotion visible ; l'objet vu passe par `jugerObjetVu`), et ce que le moteur
- * en retient pour les tours suivants.
- *
- * Le wiki l'emporte : une façon de parler que le wiki connaît déjà est
- * découverte telle que le wiki la dit, l'observation n'y change rien ; celle
- * qu'il n'a pas devient une note du monde (`ai_proposals`). Une émotion
- * visible devient l'humeur du présent dans la scène.
+ * V3.2-64, V4-21 — Ce que le personnage a déjà remarqué d'un PNJ (façon de
+ * parler, humeur visible, objets en vue), tel que le récit le reçoit aux tours
+ * suivants. C'est le moteur qui l'a tiré (`presentsDuTour.ts`).
  *
  * Module PUR.
  */
 
 import type { SceneState } from "./scene";
-
-export const OBSERVATION_KINDS = ["speech", "emotion"] as const;
-export type ObservationKind = (typeof OBSERVATION_KINDS)[number];
-
-/** Une humeur tient en quelques mots, comme celles des esquisses. */
-export const HUMEUR_MAX = 40;
 
 type Parole = { register: string; tics: readonly string[] } | null | undefined;
 
@@ -31,13 +20,6 @@ export function texteDeParole(parole: Parole): string | null {
   const registre = parole!.register.trim();
   const tics = parole!.tics.length > 0 ? `tics : ${parole!.tics.map((t) => `« ${t} »`).join(", ")}` : "";
   return [registre, tics].filter((t) => t !== "").join(" ; ");
-}
-
-/** L'émotion vue, réduite à l'humeur de la scène ; `null` si vide ou trop longue. */
-export function humeurObservee(texte: string): string | null {
-  const nette = texte.trim().replace(/[.!…]+$/u, "").trim();
-  if (nette === "" || nette.length > HUMEUR_MAX) return null;
-  return nette.charAt(0).toLocaleLowerCase("fr") + nette.slice(1);
 }
 
 /** Ce que le personnage a déjà remarqué d'un PNJ, dit au modèle comme fait établi ; `null` s'il n'a rien remarqué. */

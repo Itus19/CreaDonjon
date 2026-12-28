@@ -1,7 +1,7 @@
 import "server-only";
 import { classerReponseFournisseur, extraireMessageFournisseur } from "@/src/core/ai/providerError";
 import { estAdresseLocale } from "@/src/core/ai/providerUrl";
-import { AiProviderError, type AiCapabilities, type AiProvider, type AiToolCall, type AiToolDefinition, type CompletionRequest, type CompletionResult } from "../provider";
+import { AiProviderError, type RaisonDeCoupure, type AiCapabilities, type AiProvider, type AiToolCall, type AiToolDefinition, type CompletionRequest, type CompletionResult } from "../provider";
 
 /**
  * Délai d'un appel (ADR 0103 : « délai court »). Assez pour un gros modèle
@@ -9,6 +9,19 @@ import { AiProviderError, type AiCapabilities, type AiProvider, type AiToolCall,
  * retienne pas la requête jusqu'à ce que l'hébergeur la coupe.
  */
 const DELAI_PAR_DEFAUT_MS = 45_000;
+
+/**
+ * V4-18 (ADR 0148, point 7) — en local, une réponse diffusée n'a pas de délai
+ * total : un modèle lent mais qui écrit n'est pas en panne. Ce qui l'arrête,
+ * c'est le silence. À caler d'après la mesure sur le poste (V4-16).
+ */
+const SILENCE_LOCAL_MS = 30_000;
+/**
+ * Avant le premier mot, un modèle local lit tout le contexte sans rien rendre :
+ * 1 500 jetons à 20 par seconde font déjà 75 s. Le silence ne se compte donc
+ * qu'une fois l'écriture commencée ; d'ici là, cette attente plus longue.
+ */
+const PREMIER_MOT_LOCAL_MS = 180_000;
 
 /** Taille maximale d'une réponse lue (ADR 0103 : « taille de réponse bornée »). Une narration pèse quelques kilo-octets. */
 const TAILLE_MAX_REPONSE = 4 * 1024 * 1024;
@@ -22,6 +35,17 @@ export interface OpenAiCompatibleConfig {
   apiKey?: string;
   /** Délai maximal d'un appel, en millisecondes. */
   timeoutMs?: number;
+  /** V4-18 — en local, réponse diffusée : silence toléré une fois l'écriture commencée. */
+  silenceMs?: number;
+  /** V4-18 — en local, réponse diffusée : attente du premier mot. */
+  premierMotMs?: number;
+}
+
+/** Un morceau d'une réponse diffusée (`stream: true`, événements `data:`). */
+interface OpenAiChatChunk {
+  choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+  error?: unknown;
 }
 
 interface OpenAiToolCall {
@@ -72,6 +96,24 @@ export function parseStructuredContent(contenu: string): Record<string, unknown>
   }
 }
 
+/** Le contenu de chaque ligne `data:` d'un flux d'événements, quel que soit le découpage du réseau. */
+async function* lignesDeDonnees(corps: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const lecteur = corps.getReader();
+  const decodeur = new TextDecoder();
+  let tampon = "";
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    tampon += value ? decodeur.decode(value, { stream: true }) : "";
+    const lignes = tampon.split("\n");
+    // La dernière ligne n'est peut-être pas finie ; au bout du flux, elle l'est.
+    tampon = done ? "" : lignes.pop()!;
+    for (const ligne of lignes) {
+      if (ligne.startsWith("data:")) yield ligne.slice(5).trim();
+    }
+    if (done) return;
+  }
+}
+
 /**
  * Adaptateur partage pour Ollama et LM Studio, et pour tout fournisseur
  * distant compatible OpenAI (OpenAI, OpenRouter, Venice — ADR 0103) : tous
@@ -85,14 +127,20 @@ export function parseStructuredContent(contenu: string): Record<string, unknown>
  */
 export class OpenAiCompatibleProvider implements AiProvider {
   readonly model: string;
+  /** V4-26 — l'hôte et le port du serveur local : un seul modèle à la fois y répond. */
+  readonly file?: string;
   private readonly baseUrl: string;
   private readonly contextWindow: number;
   private readonly embedDim: number;
   private readonly apiKey: string | undefined;
   private readonly timeoutMs: number;
+  private readonly silenceMs: number;
+  private readonly premierMotMs: number;
   private readonly isLocal: boolean;
   /** V3.2-272 : ce serveur a refusé les champs qui éteignent la réflexion (400, 422) ; on ne les renvoie plus. */
   private refuseSansReflexion = false;
+  /** V4-18 : ce serveur a refusé `stream_options` ; le compte des jetons se fait alors à la main. */
+  private refuseCompteDuFlux = false;
 
   constructor(config: OpenAiCompatibleConfig) {
     this.model = config.model;
@@ -104,7 +152,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
     this.embedDim = config.embedDim ?? 1024;
     this.apiKey = config.apiKey?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? DELAI_PAR_DEFAUT_MS;
+    this.silenceMs = config.silenceMs ?? SILENCE_LOCAL_MS;
+    this.premierMotMs = config.premierMotMs ?? PREMIER_MOT_LOCAL_MS;
     this.isLocal = estAdresseLocale(this.baseUrl);
+    if (this.isLocal) this.file = new URL(this.baseUrl).host;
   }
 
   private headers(): Record<string, string> {
@@ -118,10 +169,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
   /**
    * Le seul endroit qui appelle le fournisseur. Les gardes de l'ADR 0103 :
    * aucune redirection suivie (une adresse publique pourrait renvoyer vers une
-   * adresse privée), un délai, une réponse bornée. Toute défaillance devient
-   * une `AiProviderError` qui dit pourquoi.
+   * adresse privée), un délai (`signal`), une réponse bornée (à la lecture).
+   * Toute défaillance devient une `AiProviderError` qui dit pourquoi.
    */
-  private async post(chemin: string, body: unknown): Promise<unknown> {
+  private async ouvrir(chemin: string, body: unknown, signal: AbortSignal): Promise<Response> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}${chemin}`, {
@@ -129,7 +180,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         headers: this.headers(),
         body: JSON.stringify(body),
         redirect: "manual",
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal,
       });
     } catch (erreur) {
       const delai = erreur instanceof Error && (erreur.name === "TimeoutError" || erreur.name === "AbortError");
@@ -144,6 +195,15 @@ export class OpenAiCompatibleProvider implements AiProvider {
         res.status,
       );
     }
+    return res;
+  }
+
+  private async post(chemin: string, body: unknown, ceder?: AbortSignal): Promise<unknown> {
+    const delai = AbortSignal.timeout(this.timeoutMs);
+    return this.lireJson(await this.ouvrir(chemin, body, ceder ? AbortSignal.any([delai, ceder]) : delai));
+  }
+
+  private async lireJson(res: Response): Promise<unknown> {
     const longueur = Number(res.headers.get("content-length") ?? "0");
     if (longueur > TAILLE_MAX_REPONSE) throw new AiProviderError("echec", `Fournisseur IA (${this.model}) : réponse trop lourde`);
     const text = await res.text();
@@ -197,9 +257,9 @@ export class OpenAiCompatibleProvider implements AiProvider {
    * est rappelé une fois sans eux, et ne les reçoit plus ensuite : le jeu ne
    * perd jamais un tour pour ça.
    */
-  private async chat(body: Record<string, unknown>): Promise<OpenAiChatCompletionResponse> {
+  private async chat(body: Record<string, unknown>, ceder?: AbortSignal): Promise<OpenAiChatCompletionResponse> {
     try {
-      return (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+      return (await this.post("/chat/completions", body, ceder)) as OpenAiChatCompletionResponse;
     } catch (erreur) {
       const refus = erreur instanceof AiProviderError && (erreur.status === 400 || erreur.status === 422);
       if (!refus || !("chat_template_kwargs" in body)) throw erreur;
@@ -208,7 +268,118 @@ export class OpenAiCompatibleProvider implements AiProvider {
       const sansEux = { ...body };
       delete sansEux.chat_template_kwargs;
       delete sansEux.reasoning_effort;
-      return (await this.post("/chat/completions", sansEux)) as OpenAiChatCompletionResponse;
+      return (await this.post("/chat/completions", sansEux, ceder)) as OpenAiChatCompletionResponse;
+    }
+  }
+
+  /**
+   * V4-18 (ADR 0148, point 7) — le texte au fil de l'eau (`stream: true`).
+   *
+   * Le délai dépend de l'adresse : en local, l'attente du premier mot puis le
+   * silence ; à distance, le délai total de toujours. Une coupure après le
+   * premier mot garde ce qui est arrivé (`coupe`) ; avant, elle jette.
+   */
+  async completeEnFlux(request: CompletionRequest, surMorceau: (texte: string) => void): Promise<CompletionResult> {
+    const garde = new AbortController();
+    let minuterie: ReturnType<typeof setTimeout> | undefined;
+    const armer = (ms: number) => {
+      clearTimeout(minuterie);
+      minuterie = setTimeout(() => garde.abort(new DOMException("délai dépassé", "TimeoutError")), ms);
+    };
+    armer(this.isLocal ? this.premierMotMs : this.timeoutMs);
+
+    let text = "";
+    let morceaux = 0;
+    let usage: OpenAiChatChunk["usage"] = null;
+    const rendre = (coupe?: RaisonDeCoupure): CompletionResult => ({
+      text,
+      toolCalls: [],
+      inputTokens: usage?.prompt_tokens ?? 0,
+      // Sans compte du serveur (flux coupé, champ refusé) : un morceau vaut à peu près un jeton.
+      outputTokens: usage?.completion_tokens ?? morceaux,
+      cachedTokens: 0,
+      ...(coupe ? { coupe } : {}),
+    });
+
+    try {
+      const res = await this.ouvrirFlux(request, garde.signal);
+      // Un serveur qui ignore `stream` répond d'un bloc : son texte arrive en un seul morceau.
+      if (!res.body || (res.headers.get("content-type") ?? "").includes("application/json")) {
+        const data = (await this.lireJson(res)) as OpenAiChatCompletionResponse;
+        text = data.choices?.[0]?.message?.content ?? "";
+        usage = data.usage ?? null;
+        if (text !== "") surMorceau(text);
+        return rendre();
+      }
+
+      let fini = false;
+      let recu = 0;
+      for await (const brut of lignesDeDonnees(res.body)) {
+        recu += brut.length;
+        if (recu > TAILLE_MAX_REPONSE) throw new AiProviderError("echec", `Fournisseur IA (${this.model}) : réponse trop lourde`);
+        if (brut === "[DONE]") {
+          fini = true;
+          break;
+        }
+        let morceau: OpenAiChatChunk;
+        try {
+          morceau = JSON.parse(brut) as OpenAiChatChunk;
+        } catch {
+          // catch-attendu : un événement qui n'est pas du JSON est une réponse invalide du fournisseur, dite comme telle.
+          throw new AiProviderError("echec", `Fournisseur IA (${this.model}) : flux illisible`);
+        }
+        if (morceau.error !== undefined) {
+          const corps = JSON.stringify(morceau);
+          throw new AiProviderError("echec", `Fournisseur IA (${this.model}) : ${corps.slice(0, 300)}`, extraireMessageFournisseur(500, corps));
+        }
+        if (morceau.usage) usage = morceau.usage;
+        const choix = morceau.choices?.[0];
+        if (choix?.finish_reason) fini = true;
+        // Une réflexion (`reasoning_content`) n'est pas du récit, mais c'est un signe de vie : elle relance le silence.
+        if (this.isLocal && choix) armer(this.silenceMs);
+        const bout = choix?.delta?.content;
+        if (typeof bout === "string" && bout !== "") {
+          text += bout;
+          morceaux += 1;
+          surMorceau(bout);
+        }
+      }
+      if (!fini) throw new AiProviderError("echec", `Fournisseur IA (${this.model}) : flux interrompu`);
+      return rendre();
+    } catch (erreur) {
+      const raison: RaisonDeCoupure = garde.signal.aborted ? "delai" : "echec";
+      if (text !== "") {
+        console.error(`Fournisseur IA (${this.model}) : récit coupé (${raison})`, erreur);
+        return rendre(raison);
+      }
+      if (erreur instanceof AiProviderError) throw erreur;
+      throw new AiProviderError(raison, `Fournisseur IA (${this.model}) : ${raison === "delai" ? "délai dépassé" : "flux interrompu"}`);
+    } finally {
+      clearTimeout(minuterie);
+      // Libère la liaison si on s'arrête avant la fin (sans effet sur un flux déjà lu).
+      garde.abort();
+    }
+  }
+
+  /**
+   * L'ouverture du flux. Un serveur qui refuse un champ facultatif (400, 422)
+   * est rappelé sans lui, comme dans `chat` : d'abord le compte des jetons,
+   * puis les champs sans réflexion.
+   */
+  private async ouvrirFlux(request: CompletionRequest, signal: AbortSignal): Promise<Response> {
+    for (;;) {
+      const body = this.baseBody(request);
+      body.stream = true;
+      if (!this.refuseCompteDuFlux) body.stream_options = { include_usage: true };
+      try {
+        return await this.ouvrir("/chat/completions", body, signal);
+      } catch (erreur) {
+        if (!(erreur instanceof AiProviderError) || (erreur.status !== 400 && erreur.status !== 422)) throw erreur;
+        if (!this.refuseCompteDuFlux) this.refuseCompteDuFlux = true;
+        else if ("chat_template_kwargs" in body) this.refuseSansReflexion = true;
+        else throw erreur;
+        console.error(`Fournisseur IA (${this.model}) : champ facultatif du flux refusé, appel repris sans lui`, erreur.message);
+      }
     }
   }
 
@@ -216,7 +387,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   private async completeStructured(request: CompletionRequest, outil: AiToolDefinition): Promise<CompletionResult> {
     const body = this.baseBody(request);
     body.response_format = { type: "json_schema", json_schema: { name: outil.name, strict: true, schema: outil.inputSchema } };
-    const data = await this.chat(body);
+    const data = await this.chat(body, request.signal);
     const contenu = data.choices?.[0]?.message?.content ?? "";
     const input = parseStructuredContent(contenu);
     return {
@@ -245,7 +416,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       body.tool_choice = "auto";
     }
 
-    const data = await this.chat(body);
+    const data = await this.chat(body, request.signal);
     const message = data.choices?.[0]?.message;
     const toolCalls: AiToolCall[] = (message?.tool_calls ?? []).map((tc) => ({
       name: tc.function.name,

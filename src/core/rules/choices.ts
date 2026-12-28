@@ -61,6 +61,8 @@ export interface FeatChoiceData {
   /** V4-133 : ce que le don joue (bloc `activation`) et ses ressources (bloc `resources`) : Faveur du destin, Chance. */
   activation?: ResolvedFeature["activation"];
   resources?: ResolvedFeature["resources"];
+  /** V4-211 : ce qu'il propose de cocher à un jet (bloc `roll_options`). */
+  rollOptions?: ResolvedFeature["rollOptions"];
   /** V4-136 : les sorts qu'il accorde (bloc `granted_spells`) : Armure d'ombres, Pacte de la chaîne. */
   spells?: readonly { key: string; at_level?: number; always_prepared?: boolean; free_cast?: FreeCast }[];
 }
@@ -416,7 +418,7 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
           // V4-133 : un don qui joue quelque chose (réactions, ressources : Faveur du destin, Chance) figure aussi
           // sous sa propre clé, une seule fois : l'activation se résout par la clé de la règle. Ses modificateurs
           // restent sur l'entrée du choix, pour ne pas compter deux fois.
-          const joue = feat.activation !== undefined || (feat.resources !== undefined && feat.resources.length > 0);
+          const joue = feat.activation !== undefined || (feat.resources !== undefined && feat.resources.length > 0) || (feat.rollOptions !== undefined && feat.rollOptions.length > 0);
           if (joue && !result.features.some((f) => f.key === feat.key)) {
             result.features.push({
               key: feat.key,
@@ -425,6 +427,7 @@ export function resolveChoices(input: ResolveChoicesInput): ResolvedChoices {
               modifiers: [],
               ...(feat.activation ? { activation: feat.activation } : {}),
               ...(feat.resources && feat.resources.length > 0 ? { resources: feat.resources } : {}),
+              ...(feat.rollOptions && feat.rollOptions.length > 0 ? { rollOptions: feat.rollOptions } : {}),
             });
           }
           walk(feat.grants, featScope);
