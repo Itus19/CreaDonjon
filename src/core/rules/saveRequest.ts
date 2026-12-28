@@ -143,10 +143,15 @@ export function effectsForSaveOutcome(
   passed: boolean,
   who: string,
   /** V4-125 : Esquive totale de la cible (V4-118 : `true` ou ses caractéristiques), la caractéristique demandée et ses états ; absent : rien. */
-  derobade?: { ability: string; evasion: Esquive; conditions: readonly string[] },
+  derobade?: { ability: string; evasion: Esquive; conditions: readonly string[]; /** V4-247 (Cercle de pouvoir) */ reussiteSansDegats?: boolean },
 ): ResolvedEffect[] {
   const outcome = passed ? effect.on_success : effect.on_fail;
   const effects: ResolvedEffect[] = [];
+  // V4-247 (Cercle de pouvoir) : réussie contre la magie, la sauvegarde pour moitié n'inflige rien.
+  if (passed && derobade?.reussiteSansDegats && effect.on_success.damage > 0) {
+    for (const key of outcome.conditions) effects.push({ action: "apply_condition", who, key });
+    return effects;
+  }
   // V4-125 : Esquive totale joue sur une sauvegarde de Dextérité pour moitié ; sinon le montant figé que la table a vu.
   const derobe = derobade !== undefined && caracteristiquesDEsquive(derobade.evasion).includes(derobade.ability) && effect.on_success.damage > 0 && !estNeutralise(derobade.conditions);
   const montant = derobe ? (passed ? 0 : Math.floor(effect.on_fail.damage / 2)) : outcome.damage;
