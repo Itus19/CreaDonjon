@@ -13,11 +13,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: (...a: unknown[]) => lireReglages(...a) }));
 vi.mock("@/src/server/repos/aiProviders", () => ({ listAiProvidersWithChoice: (...a: unknown[]) => lireFournisseurs(...a) }));
 
-<<<<<<< HEAD
-import { partieSansRecit, resolveProviderAnnexe, resolveProviderForCampaign } from "./resolveProvider";
-=======
-import { partieSansRecit, resolveProviderForCampaign, roleDeLIa } from "./resolveProvider";
->>>>>>> origin/master
+import { partieSansRecit, resolveProviderAnnexe, resolveProviderForCampaign, roleDeLIa } from "./resolveProvider";
 
 const supabase = {} as never;
 const fournisseurDuCompte = { providers: [{ id: "p1", base_url: "http://localhost:1234/v1", models: ["m"], secret: null, updated_at: "2026-12-01T00:00:00Z" }], choice: null };
@@ -51,7 +47,6 @@ describe("le cran « sans récit » coupe tout appel d'IA", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("V4-26 — le modèle ne sert qu'à raconter dès que l'IA conte", () => {
   it.each([
     ["petit", {}, false],
@@ -71,7 +66,9 @@ describe("V4-26 — le modèle ne sert qu'à raconter dès que l'IA conte", () =
     expect((await resolveProviderForCampaign(supabase, { userId: "u1", campaignId: "c1" }))?.file).toBe("localhost:1234");
     lireFournisseurs.mockResolvedValue({ ...fournisseurDuCompte, providers: [{ ...fournisseurDuCompte.providers[0]!, base_url: "https://ia.exemple.com/v1" }] });
     expect((await resolveProviderForCampaign(supabase, { userId: "u1", campaignId: "c1" }))?.file).toBeUndefined();
-=======
+  });
+});
+
 describe("V4-25 — en rôle conteuse, aucun appel de classement", () => {
   it.each([
     [{ cran: "aucun" }, false],
@@ -82,7 +79,7 @@ describe("V4-25 — en rôle conteuse, aucun appel de classement", () => {
   ])("%o : l'IA classe et propose ? %s", async (recit, propose) => {
     lireReglages.mockReset();
     lireReglages.mockResolvedValue({ recit });
-    expect((await roleDeLIa(supabase, "c1")).propose).toBe(propose);
+    expect((await roleDeLIa(supabase, "c1")) === "complet").toBe(propose);
     expect(lireReglages).toHaveBeenCalledTimes(1);
   });
 
@@ -94,7 +91,6 @@ describe("V4-25 — en rôle conteuse, aucun appel de classement", () => {
     const branche = route.lastIndexOf('decision.kind === "modele"', appel);
     expect(branche).toBeGreaterThan(-1);
     expect(route.slice(branche, appel)).not.toContain("} else if");
->>>>>>> origin/master
   });
 });
 

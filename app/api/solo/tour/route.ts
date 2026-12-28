@@ -27,11 +27,7 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-<<<<<<< HEAD
 import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
-=======
-import { roleDeLIa, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
->>>>>>> origin/master
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
@@ -293,13 +289,10 @@ export async function POST(request: NextRequest) {
   // Le fournisseur du compte, résolu une seule fois pour le classement et la narration.
   // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
   const campaignId = parsed.data.campaignId;
-<<<<<<< HEAD
   const roleIa = campaignId ? await roleDeLIa(supabase, campaignId) : "complet";
   const sansRecit = roleIa === "aucun";
-=======
   // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
-  const { sansRecit, propose } = campaignId ? await roleDeLIa(supabase, campaignId) : { sansRecit: false, propose: false };
->>>>>>> origin/master
+  const propose = campaignId !== undefined && roleIa === "complet";
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
     if (sansRecit) return null;
