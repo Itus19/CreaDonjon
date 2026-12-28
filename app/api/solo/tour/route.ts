@@ -515,7 +515,7 @@ export async function POST(request: NextRequest) {
     after(async () => {
       try {
         const { portraitAFaire } = await presentsPrets();
-        if (portraitAFaire) await ensureNpcAppearance(supabase, provider, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, entityId: portraitAFaire, callerId: user.id, locale });
+        if (portraitAFaire) await ensureNpcAppearance(supabase, provider, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, entityId: portraitAFaire, actorEntityId: parsed.data.entityId, callerId: user.id, locale });
       } catch (erreur) {
         // Ignoré volontairement : le tour est joué ; retenté au suivant.
         console.error("Portrait d'un PNJ impossible", erreur);

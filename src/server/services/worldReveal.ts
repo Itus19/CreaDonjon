@@ -9,8 +9,9 @@ import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetH
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { artefactsANaitre, histoireDArtefact, infoboxDArtefact } from "@/src/core/worldgen/history/artefacts";
-import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
+import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure, traitsDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { TRAITS_LABEL, repartitionsDeLaVille } from "@/src/core/worldgen/traits";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
@@ -106,6 +107,7 @@ export async function creerLesPagesDesVilles(
   const timeline = { id: params.timelineId };
   const resume = map.history;
 
+  const graineDesTraits = deriveSeed(0, params.worldId);
   const siteById = new Map(map.world.sites.map((s) => [s.id, s]));
   const sites = params.siteIds.map((id) => siteById.get(id)).filter((s) => s !== undefined);
   // Les ruines et les royaumes qu'elles nomment, sans ceux qui ont déjà leur page.
@@ -204,6 +206,22 @@ export async function creerLesPagesDesVilles(
           visibilityLevel: "gm",
           createdBy: params.userId,
         }))
+      : []),
+    // V4-33 — ses traits physiques, réservés au MJ comme le reste ; en solo, ils se montrent le jour où on la rencontre (`preparerLesPresents`).
+    ...(resume
+      ? figures.map((f, k) => {
+          const site = siteById.get(f.siteId ?? "");
+          const peuples = site ? repartitionsDeLaVille(villeAuPresent(site, resume), { graine: graineDesTraits, cle: site.id }) : [];
+          return {
+            entityId: pageDeFigure(k).id,
+            blockType: "infobox",
+            display: defaultBlockDisplay("infobox", TRAITS_LABEL) as unknown as Json,
+            data: traitsDeFigure(f, resume, { graine: graineDesTraits, peuples }) as unknown as Json,
+            displayOrder: 1,
+            visibilityLevel: "gm",
+            createdBy: params.userId,
+          };
+        })
       : []),
     // V3.2-199 — l'infobox de chaque artefact, réservée au MJ ; aucun chiffre de jeu (ceux d'un objet viennent des règles).
     ...artefacts.map((a, k) => ({

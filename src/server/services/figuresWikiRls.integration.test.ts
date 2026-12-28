@@ -77,7 +77,7 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
     expect(possede?.map((r) => r.relation_type)).toEqual(["owns"]);
 
     const mj = await listVisibleBlocks(client, world.id, page!.id, gm.id);
-    expect(mj.map((b) => b.blockType).sort()).toEqual(["infobox", "inventory", "statblock", "text"]);
+    expect(mj.map((b) => b.blockType).sort()).toEqual(["infobox", "infobox", "inventory", "statblock", "text"]);
     const joueur = await listVisibleBlocks(player.client as SupabaseClient<Database>, world.id, page!.id, player.id);
     expect(joueur).toEqual([]);
     // Ses liens (vers son État, sa ville) restent au MJ, et la page n'est pas publique : absente de la vue publique.
