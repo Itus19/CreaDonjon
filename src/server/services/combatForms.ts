@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { creatureProfile, varianteDuProfil } from "@/src/core/rules/convocation";
+import { creatureProfile, varianteDuProfil, moitieDesPv } from "@/src/core/rules/convocation";
 import { deleteCombatParticipant, insertSummonedParticipant, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { pvGardesDuCompagnon } from "@/src/core/rules/compagnonPrimitif";
@@ -47,6 +47,8 @@ export async function playFormsAndSummons(
     locale: Locale;
     /** V4-197 (Belluaire) : les bêtes du compagnon primitif du lanceur, et les PV qu'il leur a gardés du combat d'avant. */
     compagnon?: { creatures: readonly string[]; pvGardes: number | null };
+    /** V4-197 (Créatures fantasmagoriques) : lancé sans emplacement, la créature n'a que la moitié de ses points de vie. */
+    moitieDesPv?: boolean;
   },
 ): Promise<string[]> {
   const jouees = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "transform" | "summon" }> => e.action === "transform" || e.action === "summon");
@@ -86,7 +88,7 @@ export async function playFormsAndSummons(
     const variante = stat.success ? varianteDuProfil(stat.data, e.variant) : null;
     const nomDeBase = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : fiche.name;
     const ca = profil ? profil.armor_class : null;
-    const pv = profil ? profil.hit_points : null;
+    const pv = profil ? (params.moitieDesPv ? moitieDesPv(profil.hit_points) : profil.hit_points) : null;
     // V4-197 : la bête du Belluaire revient avec les blessures du combat d'avant (son maximum, lui, est recalculé).
     const pvGardes = params.compagnon?.creatures.includes(cle) ? pvGardesDuCompagnon(params.compagnon.pvGardes, pv) : pv;
     const pilote = pjs.find((c) => c.entity_id === ligne.entity_id && c.is_pc)?.user_id ?? null;

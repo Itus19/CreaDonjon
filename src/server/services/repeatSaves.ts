@@ -1,4 +1,5 @@
 import "server-only";
+import { zObstacles, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { aggraverLEffet, apresLeJetRepete, retenueDuJetRate, effectFromRow, effectToRow, effectsDueForRepeatSave, rollRepeatSave, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
@@ -150,6 +151,7 @@ async function sansLesSourcesEnVue(
   const [{ getCombatById }, { attackSightFor }] = await Promise.all([import("@/src/server/repos/combats"), import("@/src/server/services/combatPerception")]);
   const [combat, lignes] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId)]);
   const garde: ActiveDurableEffect[] = [];
+  let obstacles: Obstacle[] | undefined;
   for (const e of dus) {
     if (!e.repeatSave?.siLaSourceNeSeVoitPas) {
       garde.push(e);
@@ -161,7 +163,22 @@ async function sansLesSourcesEnVue(
       continue;
     }
     const vue = await attackSightFor(supabase, { combat, rows: lignes, attacker: p.porteur, target: source, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", pcEntityIds: p.pcIds });
-    if (vue.attackerSees === "unseen") garde.push(e);
+    if (vue.attackerSees === "unseen") {
+      garde.push(e);
+      continue;
+    }
+    // V4-195 (Terreur, à la table) : un mur peint sur le plan (abri total) entre elle et la source la cache aussi.
+    const porteurPose = lignes.find((l) => l.id === p.porteur.id) ?? p.porteur;
+    if (porteurPose.pos_x !== null && source.pos_x !== null) {
+      // Les cases peintes viennent du combat déjà lu : aucune lecture de plus.
+      const { abriDuPlan } = await import("@/src/server/services/obstaclesDuCombat");
+      if (obstacles === undefined) {
+        const lu = zObstacles.safeParse(combat.obstacles ?? []);
+        if (!lu.success) console.error("Obstacles du combat illisibles : la Terreur se lit sans mur", p.combatId, lu.error.issues[0]?.message);
+        obstacles = lu.success ? lu.data : [];
+      }
+      if (abriDuPlan(obstacles, lignes, porteurPose, source)?.bonus === null) garde.push(e);
+    }
   }
   return garde;
 }

@@ -130,12 +130,13 @@ import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffect
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { sansLesReservoirs } from "@/src/core/rules/reservoir";
+import { valeursAuRepos } from "@/src/core/rules/valeursAuRepos";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
-import { sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
+import { sansComposanteVerbale, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { niveauDeMontee } from "@/src/core/rules/scaling";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
@@ -1096,8 +1097,8 @@ export async function castSpell(
   if (metamagie && "error" in metamagie) return metamagie;
   // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
   // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante verbale ni somatique.
-  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null };
-  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposantesVS(ctx.sheet.features, sortVu) : false;
+  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null, cle: params.spellKey };
+  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposanteVerbale(ctx.sheet.features, sortVu) : false;
   if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
     return { error: "mouth_not_free" };
   }
@@ -1423,14 +1424,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true; successIfBears?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}) } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}), ...(summary.save.successIfBears ? { successIfBears: summary.save.successIfBears } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
@@ -1773,7 +1774,8 @@ export async function takeLongRest(
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
     // V4-197 (Égide arcanique) : un réservoir tombe au repos long ; son porteur devra le recréer.
-    resources: sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)),
+    // V4-197 (Présage) : puis les dés notés au repos, tirés à neuf.
+    resources: valeursAuRepos(ctx.sheet.resources, sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)), serverRng),
     pact_slots_used: 0,
     // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
     ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),

@@ -1,3 +1,4 @@
+import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { CombatDetail, ParticipantCharacteristics } from "@/src/server/services/combats";
@@ -217,7 +218,7 @@ export function lancerJetCibleJoueur(campaignId: string, combatId: string, corps
   return post<ReponseJetCible>(`${base(campaignId)}/${combatId}/player-targeted-roll`, corps, parDefaut);
 }
 
-/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Terminé ») : une requête, pas une par case. */
+/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Valider ») : une requête, pas une par case. */
 export function ecrireObstaclesDuPlan(campaignId: string, combatId: string, obstacles: readonly Obstacle[], parDefaut: string): Promise<{ count: number }> {
   return appeler<{ count: number }>(`${base(campaignId)}/${combatId}/obstacles`, { method: "PUT", headers: ENTETES_JSON, body: JSON.stringify({ obstacles }) }, parDefaut);
 }
@@ -265,6 +266,21 @@ export interface ReponseActionCommune {
 /** Une action commune : le MJ pour tous, une joueuse pour son PJ. Aider nomme l'allié. */
 export function jouerActionCommune(campaignId: string, combatId: string, corps: { participantId: string; action: ActionCommune; allyParticipantId?: string }, parDefaut: string): Promise<ReponseActionCommune> {
   return post<ReponseActionCommune>(`${base(campaignId)}/${combatId}/common-action`, corps, parDefaut);
+}
+
+// ---- V4-197 : la Foulée féerique de l'esprit (Convocation de fée) ------------------------
+
+export interface ReponseFouleeFeerique {
+  ok: true;
+  fait: string;
+  humeur: "furibonde" | "rieuse" | "espiegle" | null;
+  annonce: AnnonceDeDeplacement | null;
+  maitreEntityId: string | null;
+}
+
+/** `foulee` : l'action Bonus et la pose de téléportation ; `humeur` : après elle, rieuse sur `cibleId`, ou espiègle. */
+export function jouerFouleeFeerique(campaignId: string, combatId: string, corps: { participantId: string; etape: "foulee" | "humeur"; cibleId?: string }, parDefaut: string): Promise<ReponseFouleeFeerique> {
+  return post<ReponseFouleeFeerique>(`${base(campaignId)}/${combatId}/fey-step`, corps, parDefaut);
 }
 
 // ---- V4-188 : le combat monté (esquisse 1A) ---------------------------------------------

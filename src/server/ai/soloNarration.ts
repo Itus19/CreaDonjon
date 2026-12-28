@@ -22,8 +22,9 @@ import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
 import { proposerSurnom, raconterSaReputation } from "@/src/server/services/reputation";
 import type { DeedKind } from "@/src/core/reputation/natures";
-import { proposerHautFait } from "@/src/server/services/hautsFaits";
-import { getSceneState } from "@/src/server/repos/sceneStates";
+import { nombreDeTemoins, proposerHautFait } from "@/src/server/services/hautsFaits";
+import { jugerLesActes } from "@/src/server/services/justice";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
 import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
@@ -57,6 +58,7 @@ import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { aiderIntrigue, contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
 import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresRecit";
+import type { MorceauDeRecit } from "@/src/core/ai/conteuse";
 import { iaPropose } from "@/src/core/campaigns/recit";
 import { conterLeTour, mesureDuRecit } from "./soloConteuse";
 
@@ -111,6 +113,8 @@ export interface SoloNarrationParams {
   npcCheckAllowed?: boolean;
   /** V3.2-100 — les PV max du personnage quand le tour vient de les calculer ; sans eux, le contexte dit les PV seuls. */
   playerHpMax?: number | null;
+  /** V4-18 — reçoit le récit en texte simple à mesure qu'il s'écrit. L'ancien récit structuré, validé d'un bloc, ne l'appelle jamais. */
+  surRecit?: (morceau: MorceauDeRecit) => void;
 }
 
 export interface SoloNarrationOutcome {
@@ -358,7 +362,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   let chosenSteps = firstContext.questSteps;
   // V3.2-112 : la table repère → intrigue vue par l'essai retenu.
   let chosenIntrigues = firstContext.intrigueTokens;
-  if (first.newCharacterRequest) {
+  // V4-18 (ADR 0148, point 7) : en local, un seul essai ; un second doublerait une attente déjà longue.
+  if (provider.capabilities().isLocal) {
+    if (first.newCharacterRequest) console.warn(`Figurant demandé (« ${first.newCharacterRequest.role} ») non tiré : un seul essai en local`);
+  } else if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
     // raconte avec l'identite reellement tiree. Sans outil MJ dans ce monde,
@@ -565,6 +572,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         tier: chosen.npcCheck.tier,
         callerId: params.userId,
         campaignId: params.campaignId,
+        pcEntityId: params.playerEntityId,
         ...(chosen.npcCheck.onPc ? { onPc: { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: firstContext.playerName ?? "le personnage" } } : {}),
       });
     } catch (erreur) {
@@ -630,22 +638,24 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     try {
       const scene = await getSceneState(supabase, params.campaignId);
       if (scene) {
-        await proposerHautFait(
-          supabase,
-          {
-            worldId: params.worldId,
-            campaignId: params.campaignId,
-            sessionEventId: event.id,
-            callerId: params.userId,
-            pcEntityId: params.playerEntityId,
-            pcName: firstContext.playerName ?? "Le personnage",
-            placeId: scene.locationId,
-            hour: scene.time.day * 24 + scene.time.hour,
-            presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-            anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
-          },
-          chosen.pcDeed
-        );
+        const ou = {
+          worldId: params.worldId,
+          campaignId: params.campaignId,
+          sessionEventId: event.id,
+          callerId: params.userId,
+          pcEntityId: params.playerEntityId,
+          pcName: firstContext.playerName ?? "Le personnage",
+          placeId: scene.locationId,
+          hour: scene.time.day * 24 + scene.time.hour,
+          presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+          anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
+        };
+        const retenu = await proposerHautFait(supabase, ou, chosen.pcDeed);
+        // V4-47 — la loi du lieu répond à cet acte : la garde se présentera au tour suivant.
+        if (retenu.ok) {
+          const jugee = await jugerLesActes(supabase, { scene, actes: [{ kind: retenu.fait.kind, gravity: retenu.fait.gravity, temoins: nombreDeTemoins(ou, retenu.fait) }], campaignId: params.campaignId, pcEntityId: params.playerEntityId, sessionEventId: event.id });
+          if (jugee !== scene) await putSceneState(supabase, { campaignId: params.campaignId, state: jugee, updatedBy: params.userId });
+        }
       }
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.

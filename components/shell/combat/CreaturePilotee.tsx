@@ -10,6 +10,7 @@ import { actionsDeMonstre, type ActionAffichee } from "@/lib/ui/initiative";
 import { jouerActionCommune, lireMaCreature } from "@/lib/ui/initiativeApi";
 import type { ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { demanderFinDeTour } from "@/lib/ui/finDeTourApi";
+import FouleeDeLEsprit from "./FouleeDeLEsprit";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import { actionDeMonstre, CHOIX_FAMILIER_PAR_DEFAUT, choixValide, familierPeutAttaquer, paiementsProposes, typesProposes, type ChoixFamilier, type FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
@@ -130,6 +131,8 @@ export default function CreaturePilotee({
   const finDemandee = finDeTour !== undefined && (finDeTour.demandee || finEnvoyee === `${finDeTour.round}:${finDeTour.turnIndex}`);
 
   const attaques = Array.isArray(actions) ? actions.filter((a) => a.touche !== null) : [];
+  // V4-197 (Convocation de fée) : l'esprit féerique a sa Foulée, une action Bonus à chaque tour.
+  const foulee = Array.isArray(actions) ? actions.find((a) => /^(?:foulée féerique|fey step)\b/i.test(a.nom)) : undefined;
   const peutAttaquer = familierPeutAttaquer(familier);
   const maitre = familier?.maitre ?? "";
   const courant = familier?.pacte ? choixValide(familier, choix) : CHOIX_FAMILIER_PAR_DEFAUT;
@@ -204,6 +207,7 @@ export default function CreaturePilotee({
             ))}
           </ul>
         ))}
+      {foulee && <FouleeDeLEsprit campaignId={campaignId} combatId={combatId} creature={creature} participants={participants} nom={foulee.nom.replace(/\s*\(.*$/, "")} />}
       {Array.isArray(actions) && familier?.compagnon?.commune && (
         <div className="flex flex-col gap-1" data-testid="compagnon-action-commune">
           <div className="flex flex-wrap gap-1" role="group" aria-label={t("compagnonActionCommune")}>

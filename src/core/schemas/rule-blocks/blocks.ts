@@ -664,6 +664,11 @@ export const zForcedSaveFailuresBlockData = z.object({
          * `spells` nomme alors les activations de Conduit divin visées (Radiance de l'aube).
          */
         spell_damage_types: z.array(z.string().min(1)).min(1).max(13).optional(),
+        /**
+         * V4-197 (Embuscade magique, « pendant ce tour ») : l'état de la lanceuse (`caster_condition`) se lit au lancer et
+         * tient pour les sauvegardes suivantes contre ce sort pendant ce tour, même si le sort l'a fait tomber.
+         */
+        for_the_turn: z.literal(true).optional(),
       })
       .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined || r.caster_effect !== undefined || r.within_own_aura !== undefined || r.target_effect !== undefined, {
         message: "Une condition est requise : un état ou un effet de la cible, un état ou un effet de la lanceuse, ou son aura.",
@@ -715,6 +720,8 @@ export const zSpeciesTraitsBlockData = z.object({
   sizes: z.array(zSpeciesSizeOption).optional(),
   speed: zQuantity.optional(),
   lifespan: z.string().optional(),
+  /** V4-41 : l'âge adulte, en années ; absent, un cinquième de la vie. */
+  adult_age: z.number().int().min(1).max(5_000).optional(),
   traits: z.array(zReference),
 });
 export type SpeciesTraitsBlockData = z.infer<typeof zSpeciesTraitsBlockData>;

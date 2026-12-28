@@ -1,25 +1,52 @@
+import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
 import { useTranslations } from "next-intl";
+import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
+import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE } from "@/src/core/worldgen/puissances";
+import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
+import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
+import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 /**
  * G-3 — le bloc « Ville » en lecture : des paires clé/valeur, sans la graine
  * (un détail de tirage, pas une information du lieu). V4-35 (esquisse B) :
  * les mœurs en puces, trois au plus, en doré quand un trait est très marqué ;
- * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35.
+ * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35. V4-36 : ce
+ * que ses crises lui ont laissé, une ligne par trace, avec son origine. V4-40 :
+ * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
+ * V4-50 : la violence de la ville en un mot, ses formes marquées et leur cause, puis ce qui l'a marquée.
+ * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
+ * V4-42 : la puissance qui tient le pays, la place de la magie et la terre marquée, sur trois lignes ordinaires.
+ * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
   const t = useTranslations("fiche.ville");
   const liste = (parts: readonly SettlementShare[]) => (parts.length === 0 ? t("aucun") : parts.map((p) => t("poidsEntre", { cle: p.key, poids: p.share })).join(", "));
+  const terre = data.history_present?.land;
+  const trone = data.history_present?.throne;
+  const { power: puissance, magic: magie, hallow: marqueDeLaTerre } = data.history_present ?? {};
   const lignes: { libelle: string; valeur: string }[] = [
     { libelle: t("population"), valeur: data.population.toLocaleString("fr-FR") },
     { libelle: t("rang"), valeur: t(`zones.${data.zone}`) },
     { libelle: t("richesse"), valeur: t(`richesses.${data.wealth}`) },
     { libelle: t("biome"), valeur: t(`biomes.${data.biome}`) },
     { libelle: t("peuples"), valeur: liste(data.peoples) },
+    ...(data.resources && data.resources.length > 0 ? [{ libelle: t("ressources"), valeur: data.resources.map((r) => NOM_DE_RESSOURCE[r]).join(", ") }] : []),
+    ...(terre ? [{ libelle: t("terre"), valeur: `${RUINES_DE_TERRE[terre.nature].etat}, depuis l'an ${terre.since}` }] : []),
+    ...(trone ? [{ libelle: t("trone"), valeur: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter(Boolean).join(" ") }] : []),
+    ...(puissance ? [{ libelle: t("puissance"), valeur: `${direLaPuissance(puissance)}${puissance.seat ? ` (${t("puissanceIci")})` : ""}` }] : []),
+    ...(magie ? [{ libelle: t("magie"), valeur: PHRASE_DE_LA_MAGIE[magie] }] : []),
+    ...(marqueDeLaTerre ? [{ libelle: t("marqueDeLaTerre"), valeur: direLaTerreMarquee(marqueDeLaTerre) }] : []),
     { libelle: t("metiers"), valeur: liste(data.trades) },
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
+  const traces = data.history_present?.traces ?? [];
+  const loi = loiDeLaVille(data);
+  const violence = violenceDeLaVille(data, null, loi);
+  const fois = data.history_present?.faiths ?? [];
+  const marques = data.history_present?.scars ?? [];
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -38,6 +65,72 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
                 {m.mot}
               </span>
             ))}
+          </dd>
+        </div>
+      )}
+      <div className="contents">
+        <dt className={libelle}>{t("peines")}</dt>
+        <dd>
+          <ul className="space-y-0.5">
+            {peinesGroupees(loi.peines).map(({ peine, delits }) => (
+              <li key={peine} className="text-ink">
+                {delits.map((d) => nomDuDelit(d)).join(", ")} <span className="text-ink-muted">· {peineEnMots(peine)}</span>
+              </li>
+            ))}
+            <li className="text-ink-soft">{phraseDeLaGarde(loi)}</li>
+          </ul>
+        </dd>
+      </div>
+      <div className="contents">
+        <dt className={libelle}>{t("violence")}</dt>
+        <dd>
+          <ul className="space-y-0.5">
+            <li className="text-ink">
+              {motDeLaViolence(violence)}
+              {formesMarquees(violence).map((f) => (
+                <span key={f} className="text-ink-muted">
+                  {" "}
+                  · {[nomCourtDeLaForme(f), ...violence.formes[f].causes.slice(0, 1)].join(" : ")}
+                </span>
+              ))}
+            </li>
+            {marques.map((m) => (
+              <li key={`${m.form}-${m.year}`} className="text-ink">
+                {marqueEnMots(m)}
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </div>
+      {fois.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("foi")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {fois.map((f) => (
+                <li key={f.id} className="text-ink">
+                  {direLaFoi(f)}{" "}
+                  <span className="text-ink-muted">
+                    · {t(`foiStatuts.${f.status}`)}
+                    {f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
+      {traces.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("traces")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {traces.map((x) => (
+                <li key={x.key} className="text-ink">
+                  {TRACES[x.key].nom} <span className="text-ink-muted">· {origineDeLaTrace(x)}</span>
+                </li>
+              ))}
+            </ul>
           </dd>
         </div>
       )}

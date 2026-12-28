@@ -71,6 +71,15 @@ describe("les lieux d'aventure (V4-43)", () => {
     expect(lieuxDAventureOf(petit, { events: [froid], ruins: [], pastStates: [] })[0]).toMatchObject({ genre: "village", year: 700 });
   });
 
+  it("V4-42 : la fin d'une puissance laisse un antre à son nom ; un sortilège qui a mal tourné vide un village", () => {
+    const fin = { kind: "power_end" as const, year: 800, sinceYear: 740, siteId: "b-3", power: "dragon" as const, name: "Vorath", conduct: "ransoms" as const, how: "slain" as const, stateId: null };
+    const [antre] = lieuxDAventureOf(monde, { events: [fin], ruins: [], pastStates: [] });
+    expect(antre).toMatchObject({ genre: "antre", anchorSiteId: "b-3", year: 800, factId: "power_end:800:b-3:dragon" });
+    expect(antre!.name).toContain("Vorath");
+    expect(contenuDuLieu(antre!, monde, resume)).toEqual(contenuDuLieu(antre!, monde, resume));
+    expect(lieuxDAventureOf(monde, { events: [{ kind: "magic_disaster", year: 810, siteId: "b-3", deaths: 40 }], ruins: [], pastStates: [] })[0]).toMatchObject({ genre: "village", year: 810 });
+  });
+
   it("le tombeau d'un royaume disparu garde sa couronne ; une ville morte garde son nom et son emplacement", () => {
     const [tombeau] = lieuxDAventureOf(monde, { events: [{ kind: "state_fall", year: 640, stateId: "x-1", reason: "conquete" }], ruins: [], pastStates: [{ id: "x-1", name: "Royaume de Sarn", endYear: 640, capitals: [{ siteId: "b-7" }] }] });
     expect(tombeau).toMatchObject({ genre: "tombeau", anchorSiteId: "b-7", factId: "state_fall:640:x-1", stateId: "x-1" });

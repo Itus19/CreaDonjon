@@ -43,7 +43,7 @@ export interface NatureDArtefact {
 }
 
 /** Ce que la nature d'un artefact lit du résumé ; un résumé ancien n'a pas tout. */
-export type HistoireDesArtefacts = Pick<HistorySummary, "artefacts" | "figures" | "legends" | "accounts" | "erased"> & { presentYear?: number };
+export type HistoireDesArtefacts = Pick<HistorySummary, "artefacts" | "figures" | "legends" | "accounts" | "erased" | "present" | "mages"> & { presentYear?: number };
 
 /** À quoi sert un objet de ce genre : le premier but, sept fois sur dix. */
 const BUTS_DU_GENRE: Readonly<Record<GenreDArtefact, readonly [But, But]>> = {
@@ -94,7 +94,9 @@ export function natureDe(a: Artefact, seed: number, h: HistoireDesArtefacts): Na
   const rng = new SeededRng(deriveSeed(seed, "history:artefact", a.id));
   const [dBut, dMagie, dRang, dRenom] = [rng.nextInt(10), rng.nextInt(100), rng.nextInt(100), rng.nextInt(4)];
   const figure = a.figureId ? c.figures.get(a.figureId) : undefined;
-  const mage = figure ? pratiquaitLaMagie(seed, figure.id, figure.role) : a.genre === "couronne" && a.stateId !== null && pratiquaitLaMagie(seed, a.stateId, "royaume");
+  // V4-42 : l'histoire dit qui était mage ; un résumé plus ancien le tire encore.
+  const estMage = (id: string, role: Parameters<typeof pratiquaitLaMagie>[2]) => (h.mages ? h.mages.includes(id) : pratiquaitLaMagie(seed, id, role));
+  const mage = figure ? estMage(figure.id, figure.role) : a.genre === "couronne" && a.stateId !== null && estMage(a.stateId, "royaume");
   const majeur = (figure?.importance ?? 0) >= FAIT_MAJEUR;
   const age = (h.presentYear ?? a.year) - a.year;
 

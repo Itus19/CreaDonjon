@@ -144,6 +144,10 @@ describe("un sort connu, une règle maison, un don", () => {
     expect(ids(perso("wizard", 1, null, undefined, ["true-strike"]).arme().pastilles)).toEqual(["true-strike", "true-strike:radiant"]);
     expect(ids(perso("wizard", 1, null, undefined, ["fire-bolt"]).arme().pastilles)).toEqual([]);
   });
+  it("Crosse des druides connue : les dégâts de force à l'attaque d'arme, jamais à mains nues (V4-195)", () => {
+    expect(ids(perso("druid", 1, null, undefined, ["shillelagh"]).arme().pastilles)).toEqual(["shillelagh:force"]);
+    expect(ids(perso("druid", 1, null, undefined, ["shillelagh"]).arme({ mainsNues: true }).pastilles)).toEqual([]);
+  });
   it("une règle maison : son activation se coche, et part sous sa fiche", () => {
     const rollOptions = optionsDuBloc({ options: [{ id: "rage-froide", label: { fr: "Rage froide" }, rolls: ["weapon_attack"], asks: { kind: "activation", activation: "rage" } }] });
     const p = optionsDuPersonnage({ options: optionsAuJet([{ key: "maison:rage", rollOptions }]), bottesEnPlus: ["push"], textes });
