@@ -918,6 +918,11 @@ export default function IntentBar({
         <span aria-hidden="true" className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-ink-soft" />
         <span className="min-w-0 truncate">Le récit s&apos;écrit…</span>
       </span>
+    ) : pending?.influence?.replique ? (
+      // V4-229 : la personne hésite ; ce qu'elle en dit se lit avec la demande de jet.
+      <span className="min-w-0 truncate text-ink-soft" title={pending.influence.replique}>
+        {pending.influence.replique}
+      </span>
     ) : (
       etatIa
     );

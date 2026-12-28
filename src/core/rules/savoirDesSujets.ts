@@ -267,8 +267,8 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
       return [
         // Une esquisse n'a que son allure pour nom : elle ne se nomme pas.
         { rang: 0, couche: "ouverte", sorte: "se_presenter", dit: [present.aUneFiche || qui.vraiNom ? `Je m'appelle ${qui.vraiNom ?? present.name}.` : null, metier ?? "Je fais ce qu'il y a à faire."].filter((x) => x !== null).join(" "), nomme: [] },
-        ...(aveu ? [{ rang: 1, couche: "reservee" as const, sorte: "se_confier" as const, dit: enBref(aveu.texte), nomme: [], effet: { genre: "aveu" as const, repere: aveu.repere } }] : []),
-        ...(secret ? [{ rang: 2, couche: "gardee" as const, sorte: "se_confier" as const, dit: secret, nomme: [], ...(affaire?.meneurs.has(present.id) ? { aProteger: true as const } : {}) }] : []),
+        ...(aveu ? [{ rang: 1, couche: "reservee" as const, sorte: "se_confier" as const, dit: enBref(aveu.texte), brut: true as const, nomme: [], effet: { genre: "aveu" as const, repere: aveu.repere } }] : []),
+        ...(secret ? [{ rang: 2, couche: "gardee" as const, sorte: "se_confier" as const, dit: secret, brut: true as const, nomme: [], ...(affaire?.meneurs.has(present.id) ? { aProteger: true as const } : {}) }] : []),
       ];
     }
     case "job": {
@@ -295,7 +295,7 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
       const gens = m.liens.filter((l) => l.type === "works_at" && l.to === m.lieuId && !l.secret && l.from !== present.id && nomDe(l.from)).slice(0, 3);
       const nom = nomDe(m.lieuId);
       return [
-        { rang: 0, couche: "ouverte", sorte: "renseigner", dit: [nom ? `Tu es ici : ${nom}.` : null, f.lieu.description ? enBref(f.lieu.description) : null].filter((x) => x !== null).join(" ") || "C'est un endroit comme un autre.", nomme: [m.lieuId] },
+        { rang: 0, couche: "ouverte", sorte: "renseigner", dit: [nom ? `Cet endroit ? ${nom}.` : null, f.lieu.description ? enBref(f.lieu.description) : null].filter((x) => x !== null).join(" ") || "C'est un endroit comme un autre.", nomme: [m.lieuId] },
         ...(gens.length > 0 ? [{ rang: 1, couche: "ouverte" as const, sorte: "renseigner" as const, dit: `Ici travaillent aussi : ${gens.map((l) => nomDe(l.from)).join(", ")}.`, nomme: gens.map((l) => l.from) }] : []),
         ...(f.lieu.secret && travail?.to === m.lieuId ? [{ rang: 2, couche: "gardee" as const, sorte: "se_confier" as const, dit: enBref(f.lieu.secret), nomme: [] }] : []),
       ];
@@ -308,7 +308,7 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
     case "trade":
       return f.offres.length === 0 ? [] : [{ rang: 0, couche: "ouverte", sorte: "montrer_carte", dit: `On trouve ici : ${f.offres.slice(0, OFFRES_DITES).join(", ")}${f.offres.length > OFFRES_DITES ? ", et le reste est à la carte" : ""}.`, nomme: [] }];
     case "me":
-      return rumeursConnues(present, new Set()).map((r): Etape => ({ rang: rangDe(r.deedId), couche: "ouverte", sorte: "oui_dire", dit: `${majuscule(r.claim)}.`, nomme: [], effet: { genre: "reputation", deedId: r.deedId } }));
+      return rumeursConnues(present, new Set()).map((r): Etape => ({ rang: rangDe(r.deedId), couche: "ouverte", sorte: "oui_dire", dit: `Voici le bruit qui court : ${r.claim}.`, nomme: [], effet: { genre: "reputation", deedId: r.deedId } }));
     case "family":
       return f.proches.map((k, i): Etape => ({ rang: rangDe(k.id), couche: i === 0 ? "ouverte" : "reservee", sorte: i === 0 ? "renseigner" : "se_confier", dit: `J'ai ma famille ici : ${k.label}.`, nomme: [], proche: k }));
     case "quest":

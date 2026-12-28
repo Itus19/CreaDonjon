@@ -88,7 +88,10 @@ export type SorteDeReplique =
   | "ignorer"
   | "renvoyer"
   | "rien_de_plus"
-  | "prendre_conge";
+  | "deja_dit"
+  | "prendre_conge"
+  | "saluer"
+  | "hesiter";
 
 export type IssueDeConversation = "dit" | "refuse" | "ment" | "ignore" | "hesite";
 
@@ -99,6 +102,8 @@ export interface Etape {
   couche: Couche;
   sorte: Extract<SorteDeReplique, "se_presenter" | "renseigner" | "nouvelle" | "oui_dire" | "se_confier" | "offrir_travail" | "montrer_carte">;
   dit: string;
+  /** Écrit sur sa fiche à la troisième personne : le fait le rapporte, sans le lui mettre en bouche. */
+  brut?: true;
   /** Les entités que la réponse nomme : le personnage les connaît désormais de nom. */
   nomme: readonly string[];
   /** Elle expose quelqu'un à qui la personne est liée : jamais dite (ADR 0173, « trahir »). */
@@ -167,7 +172,12 @@ export interface Decision {
   sorte: SorteDeReplique;
   /** L'étape demandée ; `null` : il n'y a rien (de plus) à savoir d'elle. */
   etape: Etape | null;
+  /** Elle se répète : ce qu'elle a déjà dit, vrai ou faux. */
+  rappel?: string;
 }
+
+/** Au-delà, elle ne se répète pas en entier. */
+const RAPPEL_MAX = 160;
 
 const TABLE: Readonly<Record<Couche, Readonly<Record<Disposition, "dit" | "refuse" | "hesite">>>> = {
   ouverte: { fermee: "refuse", reservee: "dit", neutre: "dit", ouverte: "dit", acquise: "dit" },
@@ -205,8 +215,20 @@ export function decider(c: ContexteDeLaDecision): Decision {
     return { issue: "ignore", sorte: c.savoir.renvoi ? "renvoyer" : "ignorer", etape: null };
   }
   const etape = etapeDemandee(c);
-  if (etape === null) return { issue: "ignore", sorte: "rien_de_plus", etape: null };
+  const redit = (rappel: string | undefined) => (rappel !== undefined && rappel.length <= RAPPEL_MAX && c.disposition !== "fermee" ? { sorte: "deja_dit" as const, rappel } : null);
+  if (etape === null) {
+    const derniere = c.dites.filter((d) => d.cle === c.cle).at(-1);
+    // Une ignorance feinte se tient jusqu'au bout : « rien de plus » avouerait qu'il y avait quelque chose.
+    if (derniere?.menti && c.savoir.versionFausse === null) return { issue: "ignore", sorte: c.savoir.renvoi ? "renvoyer" : "ignorer", etape: null };
+    const dit = derniere?.menti ? c.savoir.versionFausse! : c.savoir.etapes.find((e) => e.rang === derniere?.etape && !e.brut)?.dit;
+    return { issue: "ignore", etape: null, ...(redit(dit) ?? { sorte: "rien_de_plus" as const }) };
+  }
   const issue = issueDeLEtape(etape, c);
+  // Le même mensonge ne se donne pas deux fois comme une nouvelle.
+  if (issue === "ment" && c.savoir.versionFausse !== null && c.dites.some((d) => d.cle === c.cle && d.menti)) {
+    const encore = redit(c.savoir.versionFausse);
+    if (encore) return { issue, etape, ...encore };
+  }
   switch (issue) {
     case "dit":
       return { issue, sorte: etape.sorte, etape };
@@ -233,6 +255,8 @@ export interface ConversationEnCours {
   dites: EtapeDite[];
   /** Les sujets abordés avec une personne sans fiche, que `npc_knowledge` ne peut pas retenir. */
   abordes?: string[];
+  /** La tournure de sa dernière réplique, qui ne revient pas aussitôt (V4-229). */
+  tournure?: string;
 }
 
 export const CONVERSATIONS_GARDEES = 12;
@@ -263,10 +287,11 @@ export function echangesFaits(c: ConversationEnCours | undefined, maintenant: Ga
  */
 export function conversationSuivante(
   avant: ConversationEnCours | undefined,
-  p: { avec: string; maintenant: GameTime; cle: CleDeSujet; conge: boolean; dite: { etape: number; menti: boolean } | null; sansFiche: boolean }
+  p: { avec: string; maintenant: GameTime; cle: CleDeSujet; conge: boolean; dite: { etape: number; menti: boolean } | null; sansFiche: boolean; tournure?: string }
 ): ConversationEnCours {
   const base = avant ?? { avec: p.avec, echanges: 0, derniere: p.maintenant, dites: [] };
-  if (p.conge) return base;
+  const tournure = p.tournure ? { tournure: p.tournure } : {};
+  if (p.conge) return { ...base, ...tournure };
   const { dite } = p;
   const dites = dite
     ? [...base.dites.filter((d) => !(d.cle === p.cle && d.etape === dite.etape)), { cle: p.cle, etape: dite.etape, ...(dite.menti ? { menti: true as const } : {}) }].slice(-ETAPES_GARDEES)
@@ -276,6 +301,7 @@ export function conversationSuivante(
     echanges: echangesFaits(avant, p.maintenant) + 1,
     derniere: p.maintenant,
     dites,
+    ...tournure,
     ...(p.sansFiche ? { abordes: [...new Set([...(base.abordes ?? []), p.cle])].slice(-ETAPES_GARDEES) } : {}),
   };
 }
@@ -285,7 +311,7 @@ export function rangerLaConversation(toutes: readonly ConversationEnCours[] | un
   return [...(toutes ?? []).filter((x) => x.avec !== c.avec), c].slice(-CONVERSATIONS_GARDEES);
 }
 
-// ---- Le fait, en attendant les répliques de V4-229 --------------------------------------
+// ---- Les mots du sujet --------------------------------------------------------------------
 
 /** « au sujet de Mabelle », « au sujet du Chaudron », « au sujet d'Odon ». */
 export function auSujetDe(cle: CleDeSujet, nom: string): string {
@@ -303,30 +329,11 @@ export function deLe(nom: string): string {
   return /^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(nom) ? `d'${nom}` : `de ${nom}`;
 }
 
-/**
- * Le fait donné au fil et au récit. Une vérité et un mensonge ont la même
- * forme, comme une ignorance vraie et une ignorance feinte : rien ne les
- * distingue (§B4.10).
- */
-export function direLaReponse(p: { nom: string; cle: CleDeSujet; sujet: string; decision: Decision; savoir: SavoirDuSujet }): string {
-  const propos = auSujetDe(p.cle, p.sujet);
-  const cite = (dit: string) => `${p.nom} répond au personnage ${propos} : « ${dit} »`;
-  switch (p.decision.sorte) {
-    case "refuser":
-      return `${p.nom} refuse de parler ${propos}.`;
-    case "eluder":
-      return `${p.nom} n'en dira pas plus ${propos}.`;
-    case "ignorer":
-      return `${p.nom} ne sait rien ${propos}.`;
-    case "renvoyer":
-      return `${p.nom} ne sait rien ${propos}, et renvoie le personnage vers ${p.savoir.renvoi!.vers}.`;
-    case "rien_de_plus":
-      return `${p.nom} n'a rien de plus à dire ${propos}.`;
-    case "prendre_conge":
-      return `${p.nom} prend congé : cette conversation a assez duré.`;
-    default:
-      return cite(p.decision.issue === "ment" ? p.savoir.versionFausse! : p.decision.etape!.dit);
-  }
+/** Ce que la réplique porte : la réponse, vraie ou fausse, ou ce qu'elle a déjà dit. */
+export function contenuDeLaReponse(decision: Decision, savoir: SavoirDuSujet): string | null {
+  if (decision.rappel !== undefined) return decision.rappel;
+  if (decision.issue === "ment") return savoir.versionFausse;
+  return decision.issue === "dit" ? (decision.etape?.dit ?? null) : null;
 }
 
 /** Ce que la personne retient de la question, en fait qu'elle peut répéter (« le personnage … »). */

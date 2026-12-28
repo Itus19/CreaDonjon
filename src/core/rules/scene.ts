@@ -712,6 +712,7 @@ export const zSceneState = z.object({
         derniere: zGameTime,
         dites: z.array(z.object({ cle: z.string().min(1).max(60), etape: z.number().int().min(0), menti: z.literal(true).optional() })).max(ETAPES_GARDEES),
         abordes: z.array(z.string().min(1).max(60)).max(ETAPES_GARDEES).optional(),
+        tournure: z.string().max(60).optional(),
       })
     )
     .max(CONVERSATIONS_GARDEES)

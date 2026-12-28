@@ -327,10 +327,14 @@ export async function POST(request: NextRequest) {
   // V4-228 (ADR 0183) : parler à un présent d'un sujet, choisi dans la liste ou tapé ; le moteur a décidé de la réponse avant tout récit.
   // Aucune lecture pour une phrase qui ne parle à personne. Un sujet non reconnu ne coûte pas de tour : la phrase reste au champ.
   let sujet: CleDeSujet | undefined;
+  let hesitation: string | undefined;
   if (campaignId && !aTerre && received.kind === "skill_check" && parsed.data.corrected && POUR_FAIRE_PARLER.has(received.actionId)) {
     // La personne change de compétence sur la pastille (Intimidation plutôt que Persuasion) : le sujet reste le même.
     const attente = (await getEntityRuntimeState(supabase, parsed.data.entityId, campaignId)).pending_request;
-    if (attente?.influence?.sujet && attente.player_action_text === parsed.data.text) sujet = attente.influence.sujet as CleDeSujet;
+    if (attente?.influence?.sujet && attente.player_action_text === parsed.data.text) {
+      sujet = attente.influence.sujet as CleDeSujet;
+      hesitation = attente.influence.replique;
+    }
   }
   if (campaignId && !aTerre && received.kind === "free" && received.sansJet) {
     // Renoncer à insister : la demande tombe, et aucun tour n'est joué (§B4.4).
@@ -360,6 +364,7 @@ export async function POST(request: NextRequest) {
   if (conversation) {
     if (conversation.hesite) {
       sujet = conversation.echange.cle;
+      hesitation = conversation.hesite;
       choice = { kind: "skill_check", actionId: "persuasion", targetId: `entity:${conversation.echange.npcId}`, advantage: "normal", dc: null };
     } else choice = { kind: "free", echange: conversation.echange };
   } else if (aTerre) {
@@ -464,7 +469,7 @@ export async function POST(request: NextRequest) {
   // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
   if (common.choice.kind !== "free" && common.choice.kind !== "trade" && common.choice.kind !== "cast_spell" && campaignId) {
     const demande = common.choice;
-    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice: demande, ...(sujet ? { sujet } : {}) });
+    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice: demande, ...(sujet ? { sujet, ...(hesitation ? { hesitation } : {}) } : {}) });
     marque("pose de la demande");
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });

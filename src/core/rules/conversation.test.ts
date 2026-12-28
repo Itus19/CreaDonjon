@@ -4,7 +4,7 @@ import {
   conversationSuivante,
   decider,
   deLe,
-  direLaReponse,
+  contenuDeLaReponse,
   dresserLesSujets,
   echangesFaits,
   issueDeLEtape,
@@ -63,9 +63,9 @@ describe("la table des issues (§B4.4)", () => {
 
 describe("insister", () => {
   const s = savoir(etape(0), etape(1), etape(2));
-  it("demande l'étape suivante, puis il n'y a rien de plus", () => {
+  it("demande l'étape suivante, puis elle se répète", () => {
     expect(juger(s, "acquise", { dites: [{ cle: "ent-m", etape: 0 }] }).etape!.rang).toBe(1);
-    expect(juger(s, "acquise", { dites: [0, 1, 2].map((etape) => ({ cle: "ent-m", etape })) })).toEqual({ issue: "ignore", sorte: "rien_de_plus", etape: null });
+    expect(juger(s, "acquise", { dites: [0, 1, 2].map((etape) => ({ cle: "ent-m", etape })) })).toEqual({ issue: "ignore", sorte: "deja_dit", rappel: "dit 2", etape: null });
     expect(juger(s, "acquise", { dites: [{ cle: "ent-x", etape: 0 }] }).etape!.rang).toBe(0);
   });
 
@@ -124,14 +124,30 @@ describe("la patience (§B4.5)", () => {
 });
 
 describe("dire la réponse", () => {
-  it("une vérité et un mensonge ont la même forme ; une ignorance feinte aussi", () => {
+  it("ce qui se dit : la vérité ou la version fausse ; ni un refus ni une ignorance ne portent rien", () => {
     const s = savoir(etape(0, { aProteger: true }));
-    const texte = (d: ReturnType<typeof decider>, savoirDe = s) => direLaReponse({ nom: "Bran", cle: "ent-m", sujet: "Mabelle", decision: d, savoir: savoirDe });
-    expect(texte(juger(s, "acquise"))).toBe("Bran répond au personnage au sujet de Mabelle : « dit 0 »");
-    expect(texte(juger(s, "neutre", { dissimule: true }))).toBe("Bran répond au personnage au sujet de Mabelle : « Un mensonge. »");
-    const feint = { ...s, versionFausse: null };
-    const ignore: SavoirDuSujet = { connait: false, etapes: [], renvoi: null, versionFausse: null };
-    expect(texte(juger(feint, "neutre", { dissimule: true }), feint)).toBe(texte(juger(ignore, "neutre"), ignore));
+    const dit = (d: ReturnType<typeof decider>, de = s) => contenuDeLaReponse(d, de);
+    expect(dit(juger(s, "acquise"))).toBe("dit 0");
+    expect(dit(juger(s, "neutre", { dissimule: true }))).toBe("Un mensonge.");
+    expect(dit(juger(s, "neutre"))).toBeNull();
+  });
+
+  it("elle se répète, vrai ou faux, sous la même sorte ; pas une note écrite sur sa fiche, ni quand elle en veut au personnage", () => {
+    const s = savoir(etape(0));
+    const dite = [{ cle: "ent-m", etape: 0 }];
+    expect(juger(s, "neutre", { dites: dite })).toEqual({ issue: "ignore", sorte: "deja_dit", etape: null, rappel: "dit 0" });
+    expect(juger(savoir(etape(0, { brut: true })), "neutre", { dites: dite }).sorte).toBe("rien_de_plus");
+    expect(juger(s, "fermee", { dites: dite }).sorte).toBe("rien_de_plus");
+    const protege = savoir(etape(0, { aProteger: true }), etape(1, { aProteger: true }));
+    const encore = juger(protege, "neutre", { dissimule: true, dites: [{ ...dite[0]!, menti: true }] });
+    expect(encore).toMatchObject({ issue: "ment", sorte: "deja_dit", rappel: "Un mensonge." });
+  });
+
+  it("une ignorance feinte se tient jusqu'au bout", () => {
+    const s = { ...savoir(etape(0, { aProteger: true })), versionFausse: null };
+    const premiere = juger(s, "neutre", { dissimule: true });
+    const seconde = juger(s, "neutre", { dissimule: true, dites: [{ cle: "ent-m", etape: 0, menti: true }] });
+    expect([premiere.sorte, seconde.sorte]).toEqual(["ignorer", "ignorer"]);
   });
 
   it("de, du, d'", () => {

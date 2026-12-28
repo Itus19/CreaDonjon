@@ -147,7 +147,7 @@ describe("l'exemple de la spécification (§B4.9)", () => {
 
       // 3. Insister : il hésite ; l'Influence réussie le fait parler, et nomme Corvin.
       const insister = await echangeDe("Mabelle", { npcId: BRAN, cle: `ent-${MABELLE}` });
-      expect(insister.hesite).toBe(true);
+      expect(insister.hesite).toMatch(/^Bran hésite : « .+ »$/);
       expect(connus.has(CORVIN)).toBe(false);
       dit.push((await jouer({ ...insister.echange, influence: "reussie" })).texte);
       expect(connus.has(CORVIN)).toBe(true);
@@ -171,9 +171,9 @@ describe("l'exemple de la spécification (§B4.9)", () => {
 
     const premiere = await partie();
     expect(premiere.slice(0, 3)).toEqual([
-      "L'aubergiste répond au personnage au sujet de sa personne : « Je m'appelle Bran. Aubergiste. »",
-      expect.stringMatching(/^Bran répond au personnage au sujet de Mabelle : « Mabelle \? Lavandière\. Cette personne travaille à cet endroit : Le Lavoir\./),
-      "Bran répond au personnage au sujet de Mabelle : « Mabelle déteste Corvin. »",
+      expect.stringMatching(/^L'aubergiste se présente : « .*Je m'appelle Bran\. Aubergiste\..* »$/),
+      expect.stringMatching(/^Bran répond : « .*Mabelle \? Lavandière\. Cette personne travaille à cet endroit : Le Lavoir\..* »$/),
+      expect.stringMatching(/^Bran répond : « .*Mabelle déteste Corvin\..* »$/),
     ]);
 
     ({ scene, presents, connus, vraisNoms } = depart);
@@ -246,6 +246,15 @@ describe("la phrase tapée", () => {
     expect(await preparer("Je demande du travail à Bran")).toBeNull();
   });
 
+  it("aborder quelqu'un sans rien demander : la personne salue, à sa façon, et la liste suit", async () => {
+    presents = [personne(BRAN, "Bran", { parle: { register: "familier", tics: [] } })];
+    const r = await preparer("Je parle à Bran");
+    expect(r).toMatchObject({ kind: "sujets", message: expect.stringMatching(/^Bran salue : « .+ » De quoi parler avec Bran/) });
+    await dire("Je demande à Bran où est Mabelle");
+    // La conversation est ouverte : on ne se salue plus.
+    expect(await preparer("Je parle à Bran")).toMatchObject({ message: expect.stringMatching(/^De quoi parler/) });
+  });
+
   it("deux noms : le moteur demande lequel", async () => {
     presents = [personne(BRAN, "Bran")];
     connus.add(LAVOIR);
@@ -266,10 +275,10 @@ describe("ce que l'échange change", () => {
     for (const cle of ["self", "job", "place"] as const) await dire("…", { npcId: BRAN, cle });
     attitudes = [];
     const fin = await dire("…", { npcId: BRAN, cle: "news" });
-    expect(fin.texte).toBe("Bran prend congé : cette conversation a assez duré.");
+    expect(fin.texte).toMatch(/^Bran prend congé : « .+ »$/);
     expect(attitudes).toEqual([{ de: BRAN, deltas: { friendship_hostility: -2 } }]);
     scene = { ...scene, time: { ...scene.time, hour: 12 } };
-    expect((await dire("…", { npcId: BRAN, cle: "news" })).texte).not.toContain("congé");
+    expect((await dire("…", { npcId: BRAN, cle: "news" })).texte).not.toContain("prend congé");
   });
 
   it("une étape gardée refusée coûte de la confiance ; rien ne se note ni ne se découvre", async () => {
@@ -278,9 +287,9 @@ describe("ce que l'échange change", () => {
     temoignages = [];
     attitudes = [];
     const e = await echangeDe("…", { npcId: BRAN, cle: "place" });
-    expect(e.hesite).toBe(true);
+    expect(e.hesite).toContain("Bran hésite");
     const r = await jouer({ ...e.echange, influence: "ratee" });
-    expect(r.texte).toBe("Bran n'en dira pas plus au sujet de ce lieu.");
+    expect(r.texte).toMatch(/^Bran élude : « .+ »$/);
     expect(r.texte).not.toContain("trappe");
     expect([temoignages, attitudes]).toEqual([[], [{ de: BRAN, deltas: { trust_distrust: -2 } }]]);
   });
@@ -295,6 +304,24 @@ describe("ce que l'échange change", () => {
     expect(r.texte).not.toContain("sonne faux");
     expect(connus.has(LAVOIR)).toBe(false);
     expect(temoignages.every((t) => !t.claim.includes("Lavoir"))).toBe(true);
+  });
+
+  it("ce qui s'écrit à la troisième personne sur sa fiche se rapporte, hors de sa bouche", async () => {
+    presents = [personne(BRAN, "Bran", { ressenti: { friendship_hostility: 90, trust_distrust: 90 }, confidences: [{ repere: "limit:0", texte: "Ne supporte pas le mensonge" }] })];
+    await dire("…", { npcId: BRAN, cle: "self" });
+    const r = await dire("…", { npcId: BRAN, cle: "self" });
+    expect(r.texte).toMatch(/^Bran se confie : « [^»]+ » Ce que le personnage en retient : Ne supporte pas le mensonge/);
+    expect(r.texte.split("»")[0]).not.toContain("mensonge");
+  });
+
+  it("demander encore ce qu'on sait déjà : la personne se répète, sans rien noter de neuf", async () => {
+    presents = [personne(BRAN, "Bran")];
+    await dire("…", { npcId: BRAN, cle: "job" });
+    temoignages = [];
+    const r = await dire("…", { npcId: BRAN, cle: "job" });
+    expect(r.auJournal.sorte).toBe("deja_dit");
+    expect(r.texte).toMatch(/^Bran se répète : « .*Aubergiste\./);
+    expect(temoignages).toEqual([]);
   });
 
   it("sa famille : un proche calculé est nommé, et reçoit sa page par le témoignage (V4-238)", async () => {

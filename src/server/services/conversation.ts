@@ -10,7 +10,7 @@ import type { RelationshipAxisKey } from "@/src/core/psyche/keys";
 import {
   conversationSuivante,
   decider,
-  direLaReponse,
+  contenuDeLaReponse,
   dresserLesSujets,
   echangesFaits,
   entiteDuSujet,
@@ -27,8 +27,10 @@ import {
   type Etape,
   type ResultatInfluence,
   type SavoirDuSujet,
+  type SorteDeReplique,
   type Sujet,
 } from "@/src/core/rules/conversation";
+import { composerLaReplique, faitDeLaReplique, maniereDe, tonDe, type Replique } from "@/src/core/rules/repliques";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
@@ -93,7 +95,7 @@ type TypedClient = SupabaseClient<Database>;
 
 export type ConversationPreparee =
   | { kind: "sujets"; message: string; npc: { id: string; nom: string }; sujets: Sujet[] }
-  | { kind: "echange"; echange: EchangeDuTour; hesite: boolean };
+  | { kind: "echange"; echange: EchangeDuTour; /** Ce qu'elle dit en hésitant ; `null` : elle a déjà décidé. */ hesite: string | null };
 
 interface QuiParle {
   worldId: string;
@@ -245,7 +247,7 @@ function juger(t: { scene: SceneState; present: PresentQuiParle; cle: CleDeSujet
 
 const LISTE = new Intl.ListFormat("fr", { type: "disjunction" });
 
-function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; seulement?: readonly CleDeSujet[] }): ConversationPreparee {
+function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; salut: string | null; seulement?: readonly CleDeSujet[] }): ConversationPreparee {
   const { present, pret } = t;
   const cercle = cerclesDe(present, pret.monde);
   const connues: EntiteConnue[] = t.connues
@@ -256,7 +258,7 @@ function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: Savo
   // Deux noms possibles : eux seuls, même si la personne n'en sait rien (elle le dira).
   const vises = t.seulement ?? [];
   const sujets = vises.length > 0 ? vises.map((cle): Sujet => tous.find((s) => s.cle === cle) ?? { cle, libelle: connues.find((e) => `ent-${e.id}` === cle)?.name ?? cle, etat: abordes.has(cle) ? "aborde" : "neuf" }) : tous;
-  return { kind: "sujets", message: `De quoi parler avec ${t.nom} : ${LISTE.format(sujets.map((s) => s.libelle))} ? Aucun tour n'est passé.`, npc: { id: present.id, nom: t.nom }, sujets };
+  return { kind: "sujets", message: `${t.salut ? `${t.salut} ` : ""}De quoi parler avec ${t.nom} : ${LISTE.format(sujets.map((s) => s.libelle))} ? Aucun tour n'est passé.`, npc: { id: present.id, nom: t.nom }, sujets };
 }
 
 /**
@@ -290,7 +292,10 @@ export async function preparerLaConversation(
       if (demandeOu(p.text) && absentNomme(p.text, await absentsDontParler(supabase, { ...p, scene, presentIds: presents.map((x) => x.id) }), presents)) return null;
     }
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
-    return montrerLesSujets({ present, nom: present.name, pret, connues, scene, ...(cles.length > 1 ? { seulement: cles } : {}) });
+    // Aborder quelqu'un sans rien demander : la personne salue, et attend.
+    const salue = !p.sujet && cles.length === 0 && conversationOuverte(scene) !== present.id;
+    const salut = salue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", replique: repliqueDe({ graine: pret.monde.graine, present, scene, cle: null, sorte: "saluer" }).texte }) : null;
+    return montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut, ...(cles.length > 1 ? { seulement: cles } : {}) });
   }
 
   const cle = cles[0]!;
@@ -298,7 +303,26 @@ export async function preparerLaConversation(
   // Rien à la carte, aucun travail à offrir : la phrase garde le chemin qu'elle avait.
   if ((cle === "trade" || cle === "quest") && savoir.etapes.length === 0) return null;
   const { decision } = juger({ scene, present, cle, savoir });
-  return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" };
+  return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" ? faitDeLaReplique({ nom: present.name, sorte: "hesiter", replique: repliqueDe({ graine: await readGameSeed(supabase, p.campaignId), present, scene, cle, sorte: "hesiter" }).texte }) : null };
+}
+
+/** La réplique d'une personne, avec sa façon de parler et l'attitude qu'elle montre (V4-229). */
+function repliqueDe(p: { graine: number; present: PresentQuiParle; scene: SceneState; cle: CleDeSujet | null; sorte: SorteDeReplique; dit?: string | null; vers?: string | null }): Replique {
+  const { present } = p;
+  const conv = p.scene.conversations?.find((c) => c.avec === present.id);
+  return composerLaReplique({
+    graine: p.graine,
+    pnj: present.id,
+    cle: p.cle,
+    echange: echangesFaits(conv, p.scene.time),
+    sorte: p.sorte,
+    maniere: maniereDe({ graine: p.graine, pnj: present.id, register: present.parle?.register ?? null }),
+    ton: tonDe(present),
+    tics: present.parle?.tics ?? [],
+    dit: p.dit ?? null,
+    vers: p.vers ?? null,
+    derniere: conv?.tournure ?? null,
+  });
 }
 
 /** La dernière personne à qui l'on a parlé, tant que la conversation dure. */
@@ -352,10 +376,14 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
 
   const entite = entiteDuSujet(cle);
   const sujet = entite ? (entites.get(entite)?.name ?? "") : "";
-  const texte = direLaReponse({ nom: present.name, cle, sujet, decision, savoir });
-  const dites = decision.issue === "dit" || (decision.issue === "ment" && savoir.versionFausse !== null);
-  const parole = decision.issue === "ment" ? savoir.versionFausse : etape?.dit;
-  if (dites && etape && parole) await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId });
+  // Ce qui s'écrit à la troisième personne sur sa fiche se rapporte, et ne se met pas dans sa bouche.
+  const contenu = contenuDeLaReponse(decision, savoir);
+  const rapporte = decision.issue === "dit" && etape?.brut ? contenu : null;
+  const replique = repliqueDe({ graine: await readGameSeed(supabase, p.campaignId), present, scene, cle, sorte: decision.sorte, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null });
+  const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, replique: replique.texte, rapporte });
+  const parole = decision.rappel === undefined ? contenu : null;
+  const dites = parole !== null;
+  if (etape && parole) await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId });
   if (!dites && decision.sorte === "renvoyer" && savoir.renvoi?.id) await decouvrir(supabase, p, [savoir.renvoi.id]);
 
   const aSaPage = entites.has(present.id);
@@ -376,7 +404,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   const fraiche = await getSceneState(supabase, p.campaignId);
   if (fraiche) {
     const avant = fraiche.conversations?.find((c) => c.avec === present.id);
-    const suite = conversationSuivante(avant, { avec: present.id, maintenant: fraiche.time, cle, conge, dite: (decision.issue === "dit" || decision.issue === "ment") && etape ? { etape: etape.rang, menti: decision.issue === "ment" } : null, sansFiche: !aSaPage });
+    const suite = conversationSuivante(avant, { avec: present.id, maintenant: fraiche.time, cle, conge, dite: (decision.issue === "dit" || decision.issue === "ment") && etape ? { etape: etape.rang, menti: decision.issue === "ment" } : null, sansFiche: !aSaPage, tournure: replique.tournure });
     await putSceneState(supabase, { campaignId: p.campaignId, state: { ...fraiche, conversations: rangerLaConversation(fraiche.conversations, suite) }, updatedBy: p.callerId });
   }
 

@@ -1697,6 +1697,8 @@ export async function proposeIntentRequest(
     choice: RollChoice;
     /** V4-228 : le sujet sur lequel la cible hésite ; le test est alors l'action Influence, quoi que dise la phrase. */
     sujet?: CleDeSujet;
+    /** V4-229 : ce qu'elle dit en hésitant, montré avec la demande. */
+    hesitation?: string;
   }
 ): Promise<ProposeIntentOutcome> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
@@ -1938,7 +1940,7 @@ export async function proposeIntentRequest(
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     ...(moine ? moine.pending : {}),
-    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande, ...(params.sujet ? { sujet: params.sujet } : {}) } } : {}),
+    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande, ...(params.sujet ? { sujet: params.sujet, ...(params.hesitation ? { replique: params.hesitation } : {}) } : {}) } } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
