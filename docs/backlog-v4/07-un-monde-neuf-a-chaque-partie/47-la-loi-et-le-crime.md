@@ -1,4 +1,4 @@
-# ☐ V4-47 — La loi et le crime · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-47 — La loi et le crime · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,9 +13,14 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Le même vol n'a pas la même suite dans deux villes de mœurs opposées (test).
-- [ ] La page d'une ville dit ses lois connues du personnage, en mots.
+- [x] Le même vol n'a pas la même suite dans deux villes de mœurs opposées (test).
+- [x] La page d'une ville dit ses lois connues du personnage, en mots.
 
 **Dépend de.** V4-35.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, spec `specs/vie-du-monde.md` §18).
+- Chaque ville a sa loi, calculée : sept délits, cinq peines, le zèle de la garde, sa corruption et qui lui échappe. Elle suit les mœurs, le régime et les traces des crises.
+- En partie, un délit vu peut amener la garde. Elle exige, attend, et chaque réponse (payer, soudoyer, se rendre, partir, refuser) a une suite décidée par le moteur ; la captivité reste racontée.
+- La page d'une ville dit les lois que le personnage connaît (esquisse A), apprises en les demandant ou en les heurtant ; le bloc « Ville » les dit toutes au MJ.
+- V4-39 n'est pas codé : le rang se lit pour l'instant sur le train de vie (V4-97).
+- Aucune migration.

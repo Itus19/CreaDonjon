@@ -477,3 +477,43 @@ Le personnage peut ignorer un fil (`docs/CAP.md`). Le fil continue sans lui, par
 ### 17.6 Ce qui se garde
 
 Seulement la mémoire courte du tamis : les vingt derniers fils montrés (identifiant, forme, jour), dans l'état de la scène. Les fils eux-mêmes se recalculent.
+
+---
+
+## 18. La loi et le crime (Opus, 28 décembre, V4-47)
+
+### 18.1 La loi d'une ville
+
+Sept délits : meurtre, coups et blessures, vol, escroquerie, sacrilège, magie en pleine rue, évasion. Cinq peines, de la plus légère à la plus lourde : toléré, amende, geôle, bannissement, mort. La loi se calcule (`src/core/worldgen/loi.ts`), elle n'est jamais stockée.
+
+| Ce qui pèse | Effet |
+|---|---|
+| Les mœurs (V4-35) | L'autorité durcit presque tout ; la piété punit le sacrilège et craint la magie ; la nouveauté tolère la magie ; une ville belliqueuse passe sur une rixe ; l'entraide ne pardonne ni le vol ni l'escroquerie |
+| Les traces des crises (V4-36) | Un pouvoir sans partage durcit tout, une charte et un conseil adoucissent ; un tribunal de la foi vise le sacrilège et la magie |
+| L'emprise, à l'équilibre | Un peu plus de rigueur partout : les peines ne changent pas d'une semaine à l'autre |
+| Le régime du jour | Le zèle de la garde et sa corruption, qui bougent, eux, avec les événements |
+| La taille et l'accueil | Sous 400 habitants, pas de geôle : on chasse ; une ville fermée aux étrangers chasse aussi |
+| La graine de la ville | Un petit écart par délit : deux voisines n'ont pas tout à fait les mêmes usages |
+
+Aucune ville ne tolère un meurtre, ni ne laisse un vol ou une escroquerie impunis. Le rang protège : qui vit richement dans une ville corrompue, la noblesse dans une ville autoritaire (le train de vie du personnage, V4-97), personne là où il y a une charte ou un conseil ; jamais pour un meurtre.
+
+Sur Anteau, le vol vaut une amende dans deux villes sur cinq, la geôle ou le bannissement dans les autres ; le meurtre vaut la mort dans deux villes sur trois.
+
+### 18.2 En partie
+
+Un haut fait vu (V3.2-166) qui est un délit d'ici amène la garde, ou non : la chance suit le zèle, le nombre de témoins (quatre comptent) et la gravité. Le serveur lance le dé, le moteur décide (règle 8). Se défendre contre un agresseur n'est pas un délit.
+
+La garde se présente au tour où le combat est fini, dit ce qu'elle exige et attend. Le personnage répond en mots :
+
+| Réponse | Suite |
+|---|---|
+| Payer | L'amende quitte la bourse, l'affaire est close ; bourse trop maigre : le cachot |
+| Soudoyer | La moitié de l'amende, si la garde est corrompue ; sinon le cas s'aggrave d'un cran |
+| Se rendre | Le cachot pour une durée fixée, le bannissement, ou la cellule avant l'exécution |
+| Partir, refuser, fuir, attaquer | La ville le recherche ; un bannissement, lui, est obéi |
+
+Rien d'autre n'est tranché : parlementer se raconte, la garde attend. La captivité se raconte avec des jets ordinaires (décision de l'auteur, 28 novembre) ; le moteur ne garde que la fin de la peine. Une personne recherchée, ou bannie et restée ou revenue, peut être reconnue une fois par jour passé en ville. Les démêlés sont gardés par ville dans la scène (`justice`, facultatif) : « Annuler ce tour » les défait.
+
+### 18.3 Qui sait quoi
+
+Le récit reçoit la loi d'ici et l'affaire en cours dans la partie réservée au MJ. Le MJ lit les peines et la garde dans le bloc « Ville ». La personne qui joue ne voit, sur la page de la ville, que les lois apprises : en la demandant (« quelles sont les lois ici ? »), ou quand la garde l'applique. Chacune est une facette de la ville, `law:<délit>` (`entity_facet_discoveries`, sans migration) ; les peines sont calculées côté serveur, et seuls les délits appris partent vers l'écran (règle 5).
