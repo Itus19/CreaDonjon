@@ -1,3 +1,5 @@
+import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
+import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import "server-only";
 import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
@@ -363,6 +365,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-197 (Maléfice occulte) : un sort (ou une règle hors de la fiche) se joue avec les retouches que les aptitudes déclarent vers lui.
+  if (!possede) block = retoucherHorsDeLaFiche(ctx.sheet.features, params.ruleKey, block);
   // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
   if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
@@ -472,8 +476,11 @@ export async function activateFeature(
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
   // Un sort de réaction joué par sa fenêtre (`skipBudget`) le lance aussi : la réaction, déjà comptée par la fenêtre, est perdue.
   const echecGestuel = params.spell && !params.enchainee && !sansComposantes ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
-  const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
-  if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
+  const lanceDuSort = echecGestuel > 0 ? zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data : undefined;
+  const composantesDuSort = lanceDuSort?.components ?? [];
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante somatique.
+  const sansGeste = lanceDuSort !== undefined && sansComposantesVS(ctx.sheet.features, { classLists: lanceDuSort.classes ?? [], school: lanceDuSort.school ?? null });
+  if (echecGestuel > 0 && !sansGeste && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
     const perdu = params.skipBudget ? null : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
     return {
       ok: true,

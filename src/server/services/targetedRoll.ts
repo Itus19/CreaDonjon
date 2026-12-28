@@ -2726,6 +2726,7 @@ export async function resolveTargetedRoll(
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
+      ...(action.convertTo ? { convertirEn: action.convertTo } : {}),
       // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
       lireLumiere: (fiche: CharacterActionContext) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     };

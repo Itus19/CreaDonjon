@@ -55,6 +55,8 @@ import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { activeEffectsForSheet } from "@/src/core/rules/durableEffects";
 import { bonusAvecDes, complementDes, titreAvecDes } from "@/lib/ui/valeursCalculees";
+import type { SortFiche } from "@/lib/ui/ficheDes";
+import { typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 
 
 
@@ -322,6 +324,12 @@ export default function PlayableCharacterSheet({
         apres: reloadRemote,
       }),
   });
+  /** V4-197 (Sorts psychiques) : les types que les dégâts du sort peuvent prendre par une aptitude (une pastille chacun). */
+  const avecConversions = (sort: SortFiche): SortFiche => {
+    if (!sheet) return sort;
+    const conversions = typesDeConversion(sheet.features, { classLists: sort.listes ?? [], inflige: sort.formuleDegats !== null || (sort.typesDegats?.length ?? 0) > 0 });
+    return conversions.length > 0 ? { ...sort, conversions } : sort;
+  };
 
 
   async function postAction<T>(path: string, body: unknown): Promise<T | null> {
@@ -856,8 +864,8 @@ export default function PlayableCharacterSheet({
                 spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
                 spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
                 spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
-                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}
-                onCastAttack={(_spellKey, sort) => jets.attaquerSort(sort, advantage)}
+                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...avecConversions(sort), ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}
+                onCastAttack={(_spellKey, sort) => jets.attaquerSort(avecConversions(sort), advantage)}
                 resources={resources}
                 resourcesUsed={runtimeState?.resources ?? {}}
                 onChangeResource={changeResource}
