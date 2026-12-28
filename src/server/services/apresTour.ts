@@ -19,6 +19,7 @@ import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
+import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
@@ -50,9 +51,11 @@ type TypedClient = SupabaseClient<Database>;
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
- * 4. Phase 3, seule (V4-21) : ce que les présents font et montrent, et le nouveau venu qu'on appelle. Elle
+ * 4. Phase 2 bis, seule (V4-24) : les étapes que ce tour coche et la quête qu'on offre. Elle écrit les blocs de
+ *    quête et d'intrigue comme les phases d'avant, et ancre parfois une esquisse : la scène doit être au repos.
+ * 5. Phase 3, seule (V4-21) : ce que les présents font et montrent, et le nouveau venu qu'on appelle. Elle
  *    écrit la scène comme le commerce, et lit ce que les phases d'avant viennent de découvrir.
- * 5. Une seule relecture de la scène, à la fin, si quelque chose l'exige.
+ * 6. Une seule relecture de la scène, à la fin, si quelque chose l'exige.
  *
  * Les faits s'ajoutent au tour dans l'ordre d'avant, quel que soit l'ordre d'arrivée des étapes : la
  * narration les lit dans cet ordre. Chaque étape garde son `try/catch` : un échec n'en retire aucune autre.
@@ -308,8 +311,18 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   ]);
   marque("quêtes d'intrigue et découverte des présents (ensemble)");
 
-  // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
-  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises];
+  // ── Phase 2 bis ─────────────────────────────────────────────────────────────
+  // V4-24 — une étape se coche sur un fait de ce tour ; on n'offre rien à qui vient de répondre à une offre.
+  let quetesFaites = { faits: [] as string[], sceneARelire: false, offre: false };
+  try {
+    quetesFaites = await quetesDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, detail: result.record.detail, entre: aBouge, offrir: !p.aTerre && !p.reponseQuete && !p.negociation && pistesOuvertes.length === 0 });
+  } catch (erreur) {
+    console.error("Quêtes du tour impossibles à jouer", erreur);
+  }
+  marque("étapes et offres de quête");
+
+  // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation, puis les étapes et l'offre.
+  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises, ...quetesFaites.faits];
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {
@@ -323,7 +336,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   let gensARelire = false;
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, seTaisent: quetesFaites.offre });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
     } catch (erreur) {
@@ -333,7 +346,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   marque("gestes des présents");
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || negoce.sceneARelire || lieux.sceneARelire || prises.length > 0 || pistesOuvertes.length > 0 || decouverts > 0 || gensARelire || p.sceneARelire) {
+  if (quetes.sceneARelire || quetesFaites.sceneARelire || negoce.sceneARelire || lieux.sceneARelire || prises.length > 0 || pistesOuvertes.length > 0 || decouverts > 0 || gensARelire || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;

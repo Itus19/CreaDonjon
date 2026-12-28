@@ -314,7 +314,7 @@ describe("les torts, l'aide et ce qui se voit", () => {
       expect(indices[2]!.label).toContain("Vieille-Tour");
       expect(indices.every((c) => /^[a-z0-9_]+$/.test(c.key))).toBe(true);
     }
-    expect(JSON.stringify([queteDUnProche("fils", "Garin"), queteDUnIndice("Une carcasse au rabais.", "Ostral")])).not.toContain("Vieille-Tour");
+    expect(JSON.stringify([queteDUnProche("fils", "Garin", 7), queteDUnIndice("Une carcasse au rabais.", "Ostral", 7)])).not.toContain("Vieille-Tour");
     expect(secretsDesMenaces([m], [], VILLE.cityId)[0]!.text).toContain("Vieille-Tour");
     expect(secretsDesMenaces([m], [], "ailleurs")).toEqual([]);
     expect(indicesOuverts(detruireLaSource(m, 9).state)).toEqual([]);

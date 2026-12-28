@@ -29,8 +29,7 @@ function tour(partial: Partial<TurnContextInput> = {}): TurnContextInput {
     time: { day: 3, hour: 22, minute: 15 },
     lighting: "dim",
     npcs: [bram, { id: "esquisse-1", name: "L'elfe taciturne", attitudeLabel: null, zone: "far", note: "essuie des chopes" }],
-    quests: [{ title: "Le collier des Ventdescartes", openObjectives: ["Entrer dans l'entrepôt"], steps: [{ token: "E1", text: "Entrer dans l'entrepôt" }] }],
-    offerableQuests: [{ id: "q-1", title: "QUETE-A-CONFIER", giverName: "Bram", objectives: [] }],
+    quests: [{ title: "Le collier des Ventdescartes", openObjectives: ["Entrer dans l'entrepôt"] }],
     facts: ["Perrin — Persuasion : 14 contre DD 12 — réussite"],
     changes: ["Il est 22h20."],
     hints: ["Une ouverture."],
@@ -98,8 +97,8 @@ describe("contexteConteuse", () => {
   });
 
   it("aucun champ de l'ancien récit, aucun identifiant, aucun repère", () => {
-    const champs = Object.keys((soloNarrationToolSchema(["a"], ["b"], {}) as { properties: Record<string, unknown> }).properties).filter((c) => c !== "narration");
-    expect(champs.length).toBeGreaterThan(2);
+    const champs = Object.keys((soloNarrationToolSchema(["a"], ["b"]) as { properties: Record<string, unknown> }).properties).filter((c) => c !== "narration");
+    expect(champs.length).toBeGreaterThan(0);
     for (const cran of CRANS) {
       const tout = `${consigneConteuse({ ...DEFAULT_RECIT, scenes_intimes: true, violence_crue: true, themes_durs: true }, cran)}\n${contexteConteuse(tour({ road: "vers le port" }), cran)}`;
       for (const champ of [...champs, "world_note", bram.id, "esquisse-1", "lieu-2", "[E1]", "secrets-du-mj"]) expect(tout).not.toMatch(new RegExp(`(?<![\\w-])${champ.replace(/[[\]]/g, "\\$&")}(?![\\w-])`));

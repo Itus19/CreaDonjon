@@ -1,0 +1,390 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { contientParole } from "@/src/core/ai/npcAddressed";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { estDejouee, meneursDe } from "@/src/core/intrigues/contact";
+import type { IntrigueState } from "@/src/core/intrigues/progress";
+import type { Destiny } from "@/src/core/intrigues/settings";
+import { axesDepuisJson } from "@/src/core/psyche/perception";
+import { dispositionEnvers, type Disposition } from "@/src/core/psyche/disposition";
+import { aQuiParle, aUnPanneau, confierait, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, type MondeDeLaQuete } from "@/src/core/rules/quetesDuTour";
+import type { SceneState } from "@/src/core/rules/scene";
+import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
+import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { etapesConstatees, objetsPresentsDansLeSac, offresDeLaSeance, offresEnAttente, seCocheALaMain, type ContexteDEtape } from "@/src/core/rules/soloQuests";
+import type { QuestBlockData, QuestCheck } from "@/src/core/schemas/blocks/quest";
+import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { zRuntimeState } from "@/src/core/schemas/runtimeState";
+import type { ThreatState } from "@/src/core/threats/threats";
+import { FAITS_DE_QUETE_FR } from "@/src/i18n/quetesFr";
+import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
+import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { listSessionEvents } from "@/src/server/repos/sessions";
+import { absentsDontParler } from "@/src/server/services/absents";
+import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
+import { contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
+import { demanderDeLAideContreUneMenace, lireLaPrime, menacesDesBlocs } from "@/src/server/services/menaces";
+import { personnageDuJoueur } from "@/src/server/services/soloFin";
+import { cocherDansLaQuete, estLeMjDeLaPartie, journal, lireLesQuetes, offrirQuete, type BlocDeQuete, type OffreDeQuete } from "@/src/server/services/soloQuests";
+import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { readGameSeed } from "@/src/server/services/tableSettings";
+import { knownAsByTarget, resolveMoveTargets } from "@/src/server/services/turnContext";
+import { buildViewerForWorld } from "@/src/server/services/visibility";
+
+type TypedClient = SupabaseClient<Database>;
+
+export interface ParamsQuetesDuTour {
+  worldId: string;
+  campaignId: string;
+  sessionId: string;
+  /** Le tour joué. */
+  eventId: string;
+  playerEntityId: string;
+  callerId: string;
+  /** La phrase de la personne qui joue. */
+  text: string;
+  /** Le détail journalisé du tour : l'échange, la cible du jet. */
+  detail: Record<string, unknown>;
+  /** Le personnage vient d'entrer dans cette pièce ou ce lieu. */
+  entre: boolean;
+  /** Une offre peut se poser : ni à terre, ni pendant la réponse à une autre. */
+  offrir: boolean;
+}
+
+export interface QuetesDuTour {
+  faits: string[];
+  /** Une étape est cochée : la colonne Quêtes se relit. */
+  sceneARelire: boolean;
+  /** Quelqu'un vient de confier une tâche : c'est ce qu'on dit ce tour, rien d'autre. */
+  offre: boolean;
+}
+
+interface Personne {
+  id: string;
+  name: string;
+}
+type Quete = { bloc: BlocDeQuete; data: QuestBlockData; titre: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * V4-24 (ADR 0148, points 1 et 8) — Les quêtes du tour, décidées avant le récit :
+ * les étapes que les faits de ce tour cochent, puis ce qu'on offre au personnage
+ * (`src/core/rules/quetesDuTour.ts`). Tout est écrit pendant le tour : « Annuler
+ * ce tour » le défait. Un échec d'une moitié n'ôte rien à l'autre.
+ *
+ * Coût (docs/QUOTAS.md), à chaque tour : la campagne, la scène, les quêtes du
+ * monde. Avec une étape à vérifier : une lecture par sorte de fait (le sac, les
+ * morts, les affaires de la ville). Quand le personnage parle à quelqu'un :
+ * les noms, les attitudes, les réglages et les affaires de la ville ; le journal
+ * seulement si cette personne porte une quête ou qu'on demande du travail. Une
+ * quête à tirer lit les gens et les lieux autour. Remplace les écritures que le
+ * récit structuré provoquait après coup.
+ */
+export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour): Promise<QuetesDuTour> {
+  const out: QuetesDuTour = { faits: [], sceneARelire: false, offre: false };
+  if (!(await estLeMjDeLaPartie(supabase, p.campaignId, p.callerId))) return out;
+  const [scene, quetes] = await Promise.all([getSceneState(supabase, p.campaignId), lireLesQuetes(supabase, p.worldId)]);
+  if (!scene) return out;
+  const gens = uneFois(() => lireLesGens(supabase, p, scene));
+  const affaires = uneFois(() => lireLesAffaires(supabase, p.worldId));
+
+  for (const quete of quetes.filter((q) => q.data.state === "in_progress")) {
+    try {
+      const ids = etapesConstatees(quete.data, await faitsDuTour(supabase, p, { scene, quete, gens, affaires }));
+      if (ids.length === 0) continue;
+      const cochee = await cocher(supabase, { ...p, actor: "system", quete, ids });
+      if (!cochee.ok) {
+        console.warn(`Étape de quête non cochée (${cochee.raison})`);
+        continue;
+      }
+      out.faits.push(cochee.fait);
+      out.sceneARelire = true;
+    } catch (erreur) {
+      console.error("Étapes de quête impossibles à constater", quete.bloc.id, erreur);
+    }
+  }
+
+  if (p.offrir && !scene.activeCombatId) {
+    try {
+      const offre = await offrirCeTour(supabase, p, { scene, quetes, gens, affaires });
+      if (offre) {
+        out.faits.push(offre.fait);
+        out.offre = offre.posee;
+      }
+    } catch (erreur) {
+      console.error("Offre de quête du tour impossible", erreur);
+    }
+  }
+  return out;
+}
+
+/** Une lecture faite au plus une fois, et seulement si quelqu'un la demande. */
+function uneFois<T>(lire: () => Promise<T>): () => Promise<T> {
+  let promesse: Promise<T> | null = null;
+  return () => (promesse ??= lire());
+}
+
+/** Coche, remet la récompense ; et la quête née d'une intrigue ou d'une menace, réussie, la déjoue (V3.2-112). */
+async function cocher(supabase: TypedClient, p: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; actor: "system" | "player"; quete: Quete; ids: readonly string[] }) {
+  const cochee = await cocherDansLaQuete(supabase, { ...p, objectiveIds: p.ids });
+  if (cochee.ok && cochee.reussie) {
+    try {
+      await contrecarrerIntrigueDeQuete(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, questBlockId: p.quete.bloc.id, sessionId: p.sessionId });
+    } catch (erreur) {
+      console.error("Affaire liée à la quête impossible à déjouer", erreur);
+    }
+  }
+  return cochee;
+}
+
+// ——— Ce que le tour a fait ———
+
+/** Les gens de la pièce, sous le nom que le personnage leur connaît. */
+async function lireLesGens(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState): Promise<Personne[]> {
+  const ids = presentsIci(scene).flatMap((x) => (x.entityId === p.playerEntityId ? [] : [x.entityId]));
+  const [fiches, surnoms] = ids.length === 0 ? [[], new Map<string, string>()] : await Promise.all([listEntitiesByIds(supabase, ids), knownAsByTarget(supabase, p.playerEntityId)]);
+  return [...fiches.map((e) => ({ id: e.id, name: surnoms.get(e.id) ?? e.name })), ...esquissesIci(scene).map((s) => ({ id: s.id, name: s.name }))];
+}
+
+async function lireLesAffaires(supabase: TypedClient, worldId: string): Promise<{ intrigues: IntrigueState[]; menaces: ThreatState[] }> {
+  const blocs = await listBlocksOfTypeForWorld(supabase, worldId, ["intrigue", "threat"]);
+  return { intrigues: blocs.flatMap((b) => (b.block_type === "intrigue" ? (zIntrigueBlockData.safeParse(b.data).data ?? []) : [])), menaces: menacesDesBlocs(blocs).map((m) => m.state) };
+}
+
+/** La cible que porte le journal du tour (« entity:<id> », « sketch:<id> » ou l'id seul). */
+function cibleDuTour(detail: Record<string, unknown>): string | null {
+  const id = (detail.intent as { target_id?: unknown } | undefined)?.target_id;
+  return typeof id === "string" ? id.replace(/^(?:entity|sketch):/, "") : null;
+}
+
+async function morts(supabase: TypedClient, campaignId: string, ids: readonly string[]): Promise<Set<string>> {
+  const reels = [...new Set(ids)].filter((id) => UUID.test(id));
+  if (reels.length === 0) return new Set();
+  const etats = await listRuntimeStatesForCampaign(supabase, { campaignId, entityIds: reels });
+  return new Set(etats.flatMap((e) => ((zRuntimeState.safeParse(e.state).data?.death_saves.fail ?? 0) >= 3 ? [e.entity_id] : [])));
+}
+
+/** Seulement ce que les étapes ouvertes de cette quête demandent de savoir. */
+async function faitsDuTour(
+  supabase: TypedClient,
+  p: ParamsQuetesDuTour,
+  t: { scene: SceneState; quete: Quete; gens: () => Promise<Personne[]>; affaires: () => ReturnType<typeof lireLesAffaires> }
+): Promise<ContexteDEtape> {
+  const checks = t.quete.data.objectives.flatMap((o) => (o.done || !o.check ? [] : [o.check]));
+  const de = <K extends QuestCheck["kind"]>(kind: K) => checks.filter((c): c is Extract<QuestCheck, { kind: K }> => c.kind === kind);
+  const echange = p.detail.trade as { direction?: unknown; status?: unknown; label?: unknown } | undefined;
+  const donne = echange?.direction === "give" && echange.status === "settled" && typeof echange.label === "string" ? echange.label : null;
+  const parle = de("talked_to").length > 0;
+  const donQuiCompte = donne !== null && (de("item_given").length > 0 || de("have_item").length > 0);
+  const presents = parle || donQuiCompte ? await t.gens() : [];
+  const cible = cibleDuTour(p.detail);
+  // Un don vise la personne nommée, sinon la seule présente.
+  const aQui = donQuiCompte ? (presents.find((x) => x.id === cible)?.id ?? aQuiParle(p.text, presents) ?? (presents.length === 1 ? presents[0]!.id : null)) : null;
+  const interlocuteur = parle ? aQuiParle(p.text, presents, cible) : null;
+
+  const [affaires, objets] = await Promise.all([
+    de("intrigue_foiled").length > 0 || de("threat_destroyed").length > 0 ? t.affaires() : { intrigues: [], menaces: [] },
+    de("have_item").length > 0 ? objetsDuSac(supabase, p.playerEntityId) : [],
+  ]);
+  const suivies = affaires.intrigues.filter((i) => de("intrigue_foiled").some((c) => c.seed === i.seed));
+  const disparus = await morts(supabase, p.campaignId, [...de("npc_dead").map((c) => c.entity_id), ...suivies.flatMap(meneursDe)]);
+  return {
+    objets,
+    morts: disparus,
+    // Le lieu exact : une ville qui le contient n'est pas déduite.
+    lieux: [t.scene.locationId],
+    parleA: new Set([interlocuteur, aQui].filter((x): x is string => x !== null)),
+    dons: donne !== null && aQui !== null ? [{ objet: donne, a: aQui }] : [],
+    menacesDetruites: new Set(affaires.menaces.filter((m) => m.status === "destroyed").map((m) => m.seed)),
+    intriguesDejouees: new Set(suivies.filter((i) => estDejouee(i, disparus)).map((i) => i.seed)),
+  };
+}
+
+async function objetsDuSac(supabase: TypedClient, entityId: string): Promise<string[]> {
+  const sac = await readInventorySnapshot(supabase, entityId);
+  const fiches = (sac?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "entity" ? [i.ref.id] : []));
+  const noms = new Map((fiches.length > 0 ? await listEntitiesByIds(supabase, fiches) : []).map((e) => [e.id, e.name]));
+  return objetsPresentsDansLeSac(sac, noms);
+}
+
+// ——— Ce qu'on offre ———
+
+interface Tablee {
+  scene: SceneState;
+  quetes: readonly Quete[];
+  gens: () => Promise<Personne[]>;
+  affaires: () => ReturnType<typeof lireLesAffaires>;
+}
+type Dit = { fait: string; posee: boolean };
+
+const poser = (supabase: TypedClient, p: ParamsQuetesDuTour, offre: OffreDeQuete, nomDuDonneur?: string) =>
+  offrirQuete(supabase, { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}) });
+
+async function offrirCeTour(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit | null> {
+  if (litUnPanneau(p.text)) return lireLePanneau(supabase, p, t);
+  const { scene } = t;
+  const parole = contientParole(p.text) || demandeDuTravail(p.text);
+  // Un tour sans parole ni arrivée ne fait venir personne : rien de plus à lire.
+  if (!parole && !p.entre) return null;
+  const presents = scene.voyage ? [] : await t.gens();
+  const adresseId = parole ? aQuiParle(p.text, presents, cibleDuTour(p.detail)) : null;
+  if (presents.length > 0) {
+    const [reglages, attitudes] = await Promise.all([
+      getCampaignTableSettingsRaw(supabase, p.campaignId).then(parseTableSettings),
+      listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: presents.map((x) => x.id).filter((id) => UUID.test(id)), targetEntityId: p.playerEntityId }),
+    ]);
+    const dispositionDe = (id: string): Disposition => {
+      const ressenti = axesDepuisJson(attitudes.find((a) => a.source_entity_id === id)?.axes) ?? {};
+      const amitie = amitieDansLaScene(scene, id, ressenti.friendship_hostility ?? null);
+      return dispositionEnvers(amitie === null ? ressenti : { ...ressenti, friendship_hostility: amitie });
+    };
+    const adresse = presents.find((x) => x.id === adresseId);
+    const dit = await laPersonneOffre(supabase, p, t, { presents, dispositionDe, ...(adresse ? { adresse } : {}), destiny: reglages.solo_destiny });
+    if (dit) return dit;
+  }
+  // En arrivant là où l'on affiche, la prime de la ville saute aux yeux.
+  return p.entre && (await panneauIci(supabase, scene)) ? prime(supabase, p, t) : null;
+}
+
+async function laPersonneOffre(
+  supabase: TypedClient,
+  p: ParamsQuetesDuTour,
+  t: Tablee,
+  g: { presents: Personne[]; adresse?: Personne; dispositionDe: (id: string) => Disposition; destiny: Destiny }
+): Promise<Dit | null> {
+  const { adresse } = g;
+  const demande = demandeDuTravail(p.text);
+  const offre = adresse ? await decider(supabase, p, t, adresse, g.dispositionDe(adresse.id)) : null;
+  if (adresse && offre?.kind === "wiki") {
+    const res = await poser(supabase, p, { kind: "existante", blockId: offre.blockId }, adresse.name);
+    if (res.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
+    console.warn(`Quête du wiki non offerte (${res.raison})`);
+  }
+
+  // Une intrigue ou une menace : on demande de l'aide quand le personnage lui parle ; de soi-même seulement aux destinées héroïques.
+  const vient = g.destiny === "heroic" || g.destiny === "chosen";
+  const quiPeut = g.presents.filter((x) => (x.id === adresse?.id || vient) && confierait(g.dispositionDe(x.id), demande || vient));
+  if (quiPeut.length > 0 && g.destiny !== "anonymous") {
+    const { intrigues, menaces } = await t.affaires();
+    const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, destiny: g.destiny, presents: quiPeut };
+    const aide = (await demanderDeLAide(supabase, { ...commun, intrigues })) ?? (await demanderDeLAideContreUneMenace(supabase, { ...commun, menaces }));
+    if (aide?.donneur) return { fait: FAITS_DE_QUETE_FR.offre(aide.donneur, aide.title, aide.etapes), posee: true };
+  }
+
+  if (!adresse || !offre || offre.kind === "wiki") return null;
+  if (offre.kind === "rien") {
+    if (offre.raison === "refuse") return { fait: FAITS_DE_QUETE_FR.refuseDeConfier(adresse.name), posee: false };
+    return { fait: offre.raison === "deja" ? FAITS_DE_QUETE_FR.dejaProposee(offre.title ?? "") : FAITS_DE_QUETE_FR.resteAFinir(adresse.name, offre.title ?? ""), posee: false };
+  }
+  const [graine, monde] = await Promise.all([readGameSeed(supabase, p.campaignId), autourDIci(supabase, p, t.scene, g.presents)]);
+  const libre = tirerQueteLibre({ graine, cle: `jour-${t.scene.time.day}`, donneur: adresse, monde, titresConnus: t.quetes.map((q) => q.titre) });
+  const res = libre ? await poser(supabase, p, { kind: "nouvelle", quete: { giverId: adresse.id, title: libre.title, objectives: libre.objectives, stakes: libre.stakes } }, adresse.name) : null;
+  if (res?.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
+  if (res) console.warn(`Petite quête non offerte (${res.raison})`);
+  return demande ? { fait: FAITS_DE_QUETE_FR.rienAConfier(adresse.name), posee: false } : null;
+}
+
+/** Ce que cette personne offre d'elle-même. Le journal ne se lit que si une carte a pu la concerner. */
+async function decider(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, adresse: Personne, disposition: Disposition) {
+  const [graine, blocs, events] = await Promise.all([
+    readGameSeed(supabase, p.campaignId),
+    UUID.test(adresse.id) ? listBlocksByTypesForEntities(supabase, [adresse.id], ["statblock"]) : [],
+    listSessionEvents(supabase, p.sessionId).then(journal),
+  ]);
+  const fiche = zStatblockBlockData.safeParse(blocs[0]?.data).data;
+  return offreDuTour({
+    graine,
+    tour: p.eventId,
+    phrase: p.text,
+    // Une bête ne confie rien ; sans fiche de combat, c'est quelqu'un.
+    adresse: { ...adresse, disposition, parle: !fiche || /^human/i.test(fiche.creature_type.trim()) },
+    quetes: t.quetes.map((q) => ({ blockId: q.bloc.id, title: q.titre, giverId: q.data.giver?.kind === "entity" ? q.data.giver.id : null, state: q.data.state })),
+    enAttente: offresEnAttente(events),
+    dejaOffertes: new Set(offresDeLaSeance(events).map((o) => o.blockId)),
+  });
+}
+
+/** Les gens et les lieux dont une petite quête peut parler : ceux qui ont une page, sans les morts, et les lieux où l'on peut aller. */
+async function autourDIci(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState, presents: readonly Personne[]): Promise<MondeDeLaQuete> {
+  const viewer = await buildViewerForWorld(supabase, p.worldId, p.callerId);
+  const [absents, lieux] = await Promise.all([
+    absentsDontParler(supabase, { worldId: p.worldId, campaignId: p.campaignId, scene, presentIds: presents.map((x) => x.id), playerEntityId: p.playerEntityId }),
+    resolveMoveTargets(supabase, p.worldId, scene.locationId, viewer),
+  ]);
+  const candidats = absents.filter((a) => UUID.test(a.id));
+  const disparus = await morts(supabase, p.campaignId, candidats.map((a) => a.id));
+  return {
+    personnes: candidats.filter((a) => !disparus.has(a.id)).map((a) => ({ id: a.id, name: a.label })),
+    // La ville entière n'est pas un endroit où aller voir.
+    lieux: lieux.filter((l) => l.id !== scene.life?.cityId),
+  };
+}
+
+// ——— Le panneau d'annonces ———
+
+const lieuDeVie = (scene: SceneState) => (scene.life && scene.life.locationId === scene.locationId ? scene.life : null);
+
+async function panneauIci(supabase: TypedClient, scene: SceneState): Promise<boolean> {
+  if (scene.voyage) return false;
+  const vie = lieuDeVie(scene);
+  if (vie || scene.street) return aUnPanneau({ placeType: vie?.placeType ?? null, dansLaVille: scene.street !== undefined });
+  // Au cœur de la ville, sa page porte le bloc de peuplement.
+  return aUnPanneau({ placeType: null, dansLaVille: (await listBlocksByTypesForEntities(supabase, [scene.locationId], ["settlement"])).length > 0 });
+}
+
+async function prime(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit | null> {
+  const { menaces } = await t.affaires();
+  const lue = await lireLaPrime(supabase, { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, menaces, cityId: lieuDeVie(t.scene)?.cityId ?? t.scene.locationId });
+  return lue && { fait: FAITS_DE_QUETE_FR.annonce(lue.title, lue.etapes), posee: true };
+}
+
+/** Une annonce reste affichée quelques jours : la relire ne la change pas. */
+const JOURS_D_AFFICHAGE = 3;
+
+async function lireLePanneau(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit> {
+  const { scene } = t;
+  if (!(await panneauIci(supabase, scene))) return { fait: FAITS_DE_QUETE_FR.pasDePanneau, posee: false };
+  const affiche = await prime(supabase, p, t);
+  if (affiche) return affiche;
+  const [graine, monde] = await Promise.all([readGameSeed(supabase, p.campaignId), t.gens().then((presents) => autourDIci(supabase, p, scene, presents))]);
+  const annonce = tirerQueteLibre({ graine, cle: `${scene.locationId}|${Math.floor(scene.time.day / JOURS_D_AFFICHAGE)}`, donneur: null, monde, titresConnus: [] });
+  if (!annonce) return { fait: FAITS_DE_QUETE_FR.rienDeNeuf, posee: false };
+  // Déjà lue et refusée, elle est toujours là ; acceptée ou finie, il n'y a rien de neuf.
+  const lue = t.quetes.find((q) => q.titre === annonce.title);
+  const res = await poser(supabase, p, lue ? { kind: "existante", blockId: lue.bloc.id, affichee: true } : { kind: "annonce", quete: annonce });
+  if (res.ok) return { fait: FAITS_DE_QUETE_FR.annonce(res.title, res.etapes), posee: true };
+  return { fait: res.raison === "deja_proposee" ? FAITS_DE_QUETE_FR.dejaProposee(annonce.title) : FAITS_DE_QUETE_FR.rienDeNeuf, posee: false };
+}
+
+// ——— À la main ———
+
+export type CocherResultat = { ok: true; fait: string; reussie: boolean } | { ok: false; raison: "introuvable" | "interdit" | "verifiee_par_le_moteur" | "pas_en_cours" | "conflit" };
+
+/**
+ * V4-24 — La personne qui joue coche une étape que le moteur ne sait pas
+ * vérifier (convaincre, enquêter). Une étape qu'il vérifie se refuse : elle se
+ * coche quand le fait a lieu. L'événement suit le dernier tour : « Annuler ce
+ * tour » le défait aussi.
+ */
+export async function cocherALaMain(supabase: TypedClient, p: { campaignId: string; callerId: string; blockId: string; objectiveId: string }): Promise<CocherResultat> {
+  const qui = await personnageDuJoueur(supabase, { campaignId: p.campaignId, userId: p.callerId });
+  if ("refus" in qui) return { ok: false, raison: qui.refus };
+  if (!(await estLeMjDeLaPartie(supabase, p.campaignId, p.callerId))) return { ok: false, raison: "interdit" };
+  // Cherchée parmi celles du monde de cette partie : jamais un bloc d'ailleurs.
+  const quete = (await lireLesQuetes(supabase, qui.worldId)).find((q) => q.bloc.id === p.blockId);
+  const etape = quete?.data.objectives.find((o) => o.id === p.objectiveId);
+  if (!quete || !etape) return { ok: false, raison: "introuvable" };
+  if (quete.data.state !== "in_progress" || etape.done) return { ok: false, raison: "pas_en_cours" };
+  if (!seCocheALaMain(etape)) return { ok: false, raison: "verifiee_par_le_moteur" };
+  const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
+  const cochee = await cocher(supabase, { worldId: qui.worldId, campaignId: p.campaignId, sessionId, callerId: p.callerId, playerEntityId: qui.entityId, actor: "player", quete, ids: [etape.id] });
+  if (cochee.ok) return cochee;
+  return { ok: false, raison: cochee.raison === "etape_inconnue" ? "introuvable" : cochee.raison };
+}
