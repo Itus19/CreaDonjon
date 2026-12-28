@@ -854,6 +854,7 @@ export default function PlayableCharacterSheet({
                 spellSlotsUsed={runtimeState?.spell_slots_used ?? {}}
                 niveauDuPersonnage={sheet.prerequisiteFacts.level}
                 spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
+                spellMod={sheet.spellcasting ? sheet.abilities[sheet.spellcasting.ability].mod : 0}
                 spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
                 spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
                 onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}

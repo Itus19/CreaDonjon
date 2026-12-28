@@ -157,6 +157,18 @@ describe("zonesEtEffetsJoueuse", () => {
   });
 });
 
+describe("zonesEtEffetsJoueuse, la lumière et le Savoir du chasseur (V4-166)", () => {
+  it("nomme la lumière portée sans la répéter en état, et liste ce que le chasseur sait", () => {
+    const liste = [p({ id: "gob", label: "Gobelin", side: "enemy", conditions: ["lumiere:torch", "prone"] })];
+    const l = zonesEtEffetsJoueuse({ zones: [{ id: "halo:gob", label: "", forme: "cercle", taille: 12, ancreId: "gob", opaque: false, halo: { vive: 6, faible: 6 } }], participants: liste, savoir: { gob: "aucune immunité" } });
+    expect(l).toEqual([
+      { id: "z:halo:gob", genre: "lumiere", titre: "Gobelin", detail: "6 m + 6 m", duree: [] },
+      { id: "e:gob:prone", genre: "etat", titre: "À terre", detail: "Gobelin", duree: [] },
+      { id: "s:gob", genre: "savoir", titre: "Gobelin", detail: "aucune immunité", duree: [] },
+    ]);
+  });
+});
+
 describe("etatsDuRuleset", () => {
   it("ne garde que les noms des états, sans doublon ni nom vide", () => {
     const entrees = [
