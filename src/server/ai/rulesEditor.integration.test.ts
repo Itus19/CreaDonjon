@@ -29,6 +29,7 @@ function scriptedProvider(responses: Array<CompletionResult | "text-only">): AiP
       if (next === "text-only") return { text: "je ne sais pas quoi faire", toolCalls: [], inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
       return next;
     },
+    completeEnFlux: () => Promise.reject(new Error("ce test ne diffuse rien")),
     async embed() {
       return [];
     },

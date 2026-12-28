@@ -6,6 +6,7 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { effetDe } from "./reponses";
+import { mortsSousGarde } from "./puissances";
 
 /**
  * V3.2-188 (specs/histoire-du-monde.md §5.3, lignes directrices du ticket) —
@@ -162,7 +163,7 @@ export function catastrophesDeLaSaison(
   };
 
   if (saison === SAISON_INDICE[SAISON.flood] && conditions.crue(monde.riviere[i] === 1, precipitationOf(c, r)) && tirage(graine, i, RANG.crue) < chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) {
-    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     state.recoltes.stock[i] *= CRUE_RESERVES;
     frapperIci("flood", morts);
     frappes.push(["flood", i, morts]);
@@ -185,7 +186,7 @@ export function catastrophesDeLaSaison(
     frappes.push(["locusts", i, 0]);
   }
   if (saison === SAISON_INDICE[SAISON.storm] && conditions.tempete(monde.cotiere[i] === 1) && tirage(graine, i, RANG.tempete) < chanceSur(TEMPETE_CHANCE, 1)) {
-    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     frapperIci("storm", morts);
     frappes.push(["storm", i, morts]);
@@ -351,7 +352,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     if (!fondee[i] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i])) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood]) continue;
     // V4-40 : sans bois en amont, la crue vient plus souvent (jusqu'à deux fois).
     if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) continue;
-    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     tuer(state, i, morts);
     rec.stock[i] *= CRUE_RESERVES;
     retenirFleau(state.fleaux[i], [year, "flood", morts]);
@@ -365,7 +366,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     if (!regions.seismes[r]) continue;
     for (const i of monde.regionVilles[r]) {
       if (!fondee[i] || !conditions.seisme(monde.altitude[i], monde.menaceVolcan[i] === 1)) continue;
-      const morts = (0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts)) * effetDe(state, i, "catastrophe");
+      const morts = (0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
       tuer(state, i, morts);
       perdreRichesse(state, i, SEISME_RICHESSE);
       k.muraillesAbattuesJusqua[i] = year + SEISME_MURAILLES - 1;
@@ -410,7 +411,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || !conditions.tempete(monde.cotiere[i] === 1) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm]) continue;
     if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
-    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe") * mortsSousGarde(state, i);
     tuer(state, i, morts);
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     retenirFleau(state.fleaux[i], [year, "storm", morts]);

@@ -199,6 +199,8 @@
     "sortLance": "Spell cast, no damage to show.",
     "chercherTitre": "Who are you looking for?",
     "chercherPersonne": "Nobody in particular",
+    "charmeTitre": "Under your charm",
+    "charmeParToi": "Charmed by you: {nom}",
     "revelee": "{nom} is found and is no longer Hidden.",
     "briseurTitre": "Horde Breaker · once per turn",
     "proieTitre": "Superior Hunter's Prey",
@@ -973,16 +975,19 @@
           "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
           "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
           "force_hit": "The missed attack hits",
+          "force_miss": "The attack that hits misses",
           "impose_disadvantage": "The roll has Disadvantage",
           "straight": "The roll has neither Advantage nor Disadvantage",
           "grant_advantage": "The roll has Advantage",
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
           "convert_damage": "Change the hit's damage type",
+          "replace_natural": "Replace the d20 with a noted die",
           "reservoir_takes": "Take the damage on its magical ward"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
+        "rateForceAide": "The attack that hits misses, even a critical hit. Nothing to set.",
         "toucheForceeAide": "The missed attack hits, without becoming a critical hit. Nothing to set.",
         "desavantageImposeAide": "A second d20 is rolled and the lower one is kept. Nothing to set.",
         "botteDeRemplacement": "Replacement mastery",
@@ -1458,6 +1463,7 @@
         "indication": "Hint for the narrator",
         "depense": "Spends {montant} {cle}",
         "inspiration": "Grants Heroic Inspiration",
+        "donneObjet": "Conjures the item “{objet}”",
         "lancerSort": "Casts the spell “{sort}”",
         "forme": "Takes the shape “{forme}”",
         "modeForme": {"overlay": "physical scores of the shape", "replace": "all scores of the shape"},
@@ -2049,6 +2055,7 @@
     "survol": "{face}: {nombre, plural, one {# time} other {# times}}"
   },
   "table": {
+    "sauvegardes": "Requested saves and checks",
     "niveauJoueursTitre": "Use the \"Players\" level",
     "niveauJoueursAide": "Off, visibility is just Public, GM and Private. Content already set to \"Players\" keeps it.",
     "niveauJoueursErreur": "Setting not saved.",
@@ -2536,17 +2543,7 @@
       "titre": "Weather computed by the engine"
     },
     "tirageAuChoix": {"titre": "Two rolls: {table}", "garder": "Keep", "rien": "Nothing", "note": "The others wait for your choice. Writing another line keeps the first.", "echec": "The roll could not be kept."},
-    "vigilant": {
-      "titre": "Alert: swap your Initiative?",
-      "echanger": "Swap",
-      "echangerAvec": "Swap with {nom} ({rang})",
-      "neutralise": "Incapacitated",
-      "garder": "Keep {rang}",
-      "garderSans": "Keep my place",
-      "echec": "The swap could not be played."
-    },
     "jet": {
-      "lancer": "Roll · {quoi}",
       "roule": "Rolling…",
       "reactions": "Waiting for reactions…",
       "echec": "The roll could not be made.",
@@ -2559,14 +2556,16 @@
       "reglageMasques": "hidden",
       "reglageTitre": "Show or hide the DC and the outcome of rolls. When hidden, the story tells you whether you succeeded.",
       "reglageEchec": "The setting could not be changed.",
-      "sansJet": "No roll",
       "changer": "Change check",
-      "rejoue": "One moment…",
-      "relancerInspiration": "Reroll · Inspiration",
-      "garder": "Keep",
-      "inspirationOffre": "You have Heroic Inspiration: reroll this die?"
+      "rejoue": "One moment…"
     },
     "enCours": "Writing the story…",
+    "recitCoupe": {
+      "delai": "The AI went silent partway: the story stops here.",
+      "echec": "The connection to the AI broke: the story stops here.",
+      "raconter": "Narrate this turn",
+      "enCours": "The AI is narrating…"
+    },
     "iaRepond": "AI provider: the last turn was narrated",
     "iaMuette": "AI provider unreachable: the last turn stayed silent",
     "iaAucunFournisseur": "No AI provider: the turn is played without narration (set one in the Account page)",
@@ -2632,47 +2631,6 @@
       "erreur": "The answer could not be sent.",
       "aria": "Quest offered: {titre}"
     },
-    "reaction": {
-      "contresort": "{nom} casts {sort}: {label}?",
-      "represailles": "{nom} hits you: {label}?",
-      "branches": "{nom} starts its turn. Use {label} to pull it near you?",
-      "reagirBranches": "Pull {nom}",
-      "laisserBranches": "Let it be",
-      "rattrapage": "{cible} just dropped to 0 HP. Use {label} to bring them back?",
-      "reagirRattrapage": "Bring {cible} back",
-      "laisserRattrapage": "Leave them down",
-      "reagirContresort": "{label}",
-      "reagirRepresailles": "Strike {nom}",
-      "laisserContresort": "Let it happen",
-      "laisserRepresailles": "Let it go",
-      "reagi": "Reaction used",
-      "laisse": "Let it happen",
-      "erreur": "The answer could not be sent.",
-      "aria": "Possible reaction to {nom}",
-      "unSort": "a spell"
-    },
-    "opportunite": {
-      "question": "{nom} leaves your reach: opportunity attack?",
-      "frapper": "Strike as they go",
-      "laisser": "Let them go",
-      "frappe": "Struck as they went",
-      "laisse": "Let go",
-      "erreur": "The answer could not be sent.",
-      "aria": "Opportunity attack on {nom}",
-      "place": "Where do you move?"
-    },
-    "pretOffre": {
-      "question": "{nom} triggers your readied action. Who do you target?",
-      "questionSort": "{nom} triggers your readied action: you can release {sort}. On whom?",
-      "questionRecul": "{nom} triggers your readied retreat.",
-      "reculer": "Retreat",
-      "pasEncore": "Not yet",
-      "joue": "Targeted: {nom}",
-      "recule": "Retreated",
-      "garde": "Kept for later",
-      "erreur": "The answer could not be sent.",
-      "aria": "Readied action triggered by {nom}"
-    },
     "annulerTour": {
       "bouton": "Undo this turn",
       "question": "Undo this turn? What it changed is reverted; the log keeps it.",
@@ -2723,10 +2681,7 @@
       "description": "In sight: {noms}.",
       "descriptionSeul": "Nobody else in sight.",
       "descriptionAuSol": "On the ground: {objets}.",
-      "aideClavier": "Arrow keys move you one square.",
-      "rapprocher": "Zoom in",
-      "eloigner": "Zoom out",
-      "recentrer": "Recenter on the room"
+      "aideClavier": "Arrow keys move you one square."
     },
     "bandeMonde": {
       "presentsAria": "People present",
@@ -3419,6 +3374,8 @@
     "coupAuButDetail": "the cantrip: this attack uses your spellcasting ability and costs the Magic action; extra radiant dice from level 5",
     "coupAuButRadiant": "Radiant damage",
     "coupAuButRadiantDetail": "with True Strike: the weapon's damage becomes radiant",
+    "crosseForce": "Force damage",
+    "crosseForceDetail": "Shillelagh: this club or quarterstaff hit deals force damage",
     "botteEnPlus": {
       "push": "Extra Push",
       "topple": "Extra Topple"
@@ -3468,21 +3425,6 @@
     "tourSuivant": "Next turn",
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
-  },
-  "fenetreChute": {
-    "titre": "{nom} falls",
-    "titreJoueuse": "You fall",
-    "titreFait": "Fall resolved",
-    "degats": "Fall of {m} m: {des}d6 bludgeoning, then Prone.",
-    "sansDegats": "Fall of {m} m: under 3 m, no damage.",
-    "lancer": "Roll {des}d6",
-    "tomber": "Falls",
-    "total": "Dice total",
-    "valider": "Confirm (real dice)",
-    "poser": "Lands unharmed",
-    "pose": "{nom} lands unharmed.",
-    "tombe": "{nom} falls: {total} bludgeoning damage.",
-    "erreur": "The fall could not be resolved."
   },
   "demande": {
     "genres": {
@@ -3540,15 +3482,17 @@
       "soinSansMontant": "{vue, select, mj {{reacteur}'s effect ends: who does it heal?} other {Your effect ends: who does it heal?}}",
       "attirer": "{vue, select, mj {{source} starts its turn: {reacteur} can pull it.} other {{source} starts its turn near you: pull it to your side?}}",
       "rattraper": "{vue, select, mj {{source} drops to 0 HP: {reacteur} can help them up.} other {{source} drops to 0 HP: you can help them up.}}",
+      "venger": "{vue, select, mj {{reacteur} can raise {source} before their death saving throw.} other {{source} is about to make a death saving throw. You can raise them.}}",
       "danse": "{vue, select, mj {{source} ends its turn next to {reacteur}, who can dance.} other {{source} ends its turn next to you: you can dance.}}",
       "ordreFrapper": "{vue, select, mj {{reacteur} is ordered to strike {source}: +1d{faces} damage.} other {You are ordered to strike {source}: +1d{faces} damage on a hit.}}",
       "ordreSeReplacer": "{vue, select, mj {{reacteur} is ordered to reposition: half their Speed, no opportunity attack from {source}.} other {You are ordered to reposition: half your Speed, no opportunity attack from {source}.}}",
       "pret": "{nom} holds {action}, when {declencheur}. It is {cible}'s turn.",
       "chute": "{vue, select, mj {{nom} falls {m} m: {des}d6 bludgeoning, then Prone.} other {You fall {m} m: {des}d6 bludgeoning, then Prone.}}",
       "chuteSansDegats": "{vue, select, mj {{nom} falls {m} m: less than 3 m, no damage.} other {You fall {m} m: less than 3 m, no damage.}}",
-      "vigilant": "Swap your Initiative ({rang}) with whom?",
-      "vigilantSansRang": "Swap your Initiative with whom?",
-      "vigilantRecue": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
+      "vigilant": "{vue, select, mj {Who does {qui} swap Initiative ({rang}) with?} other {Who will you swap your Initiative ({rang}) with?}}",
+      "vigilantSansRang": "{vue, select, mj {Who does {qui} swap Initiative with?} other {Who will you swap your Initiative with?}}",
+      "vigilantRecue": "{vue, select, mj {{nom} wants to swap Initiative with {qui}, who would go from {moi} to {rang}.} other {{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.}}",
+      "fenetreAttente": "{jet}: waiting for {noms}.",
       "vigilantAttente": "Waiting for {nom}…"
     },
     "details": {
@@ -3557,6 +3501,7 @@
       "soin": "Without an answer before the end of the turn, the checked creature is healed.",
       "attirer": "The reaction: on a failed save, it lands 1.5 m away and its Speed drops to 0 until the end of the turn.",
       "rattraper": "The reaction and one use of the resource.",
+      "venger": "Once per Long Rest, no Reaction: the creature stands up with half its hit points; enemies within 9 m of it take radiant damage and are blinded until the end of the turn.",
       "danse": "The reaction and one Bardic Inspiration.",
       "ordre": "The reaction. The order lapses at the end of the turn.",
       "rangMj": "{rang} · the GM answers",
@@ -3569,6 +3514,7 @@
       "autreCible": "Also targets",
       "allieOrdonne": "Who receives the order",
       "soigne": "Whom to heal",
+      "apres": "Then",
       "place": "Where to go",
       "entrainer": "Bring along",
       "frappeAMainsNues": "Unarmed strike",
@@ -3619,23 +3565,49 @@
     "total": "Dice total",
     "pile": {
       "titre": "{n, plural, one {One request awaits you} other {# requests await you}}",
-      "suite": "{n, plural, one {One other request is waiting} other {# other requests are waiting}}"
+      "suite": "{n, plural, one {One other request is waiting} other {# other requests are waiting}}",
+      "seReferme": "Closes in {secondes} s",
+      "fermer": "Close",
+      "ecartees": "{n, plural, one {One request set aside} other {# requests set aside}}",
+      "lecture": "Reading the choices…"
+    },
+    "quelquUn": "The other side",
+    "notes": {
+      "memeFenetre": "The same request is open on {nom}'s phone. The first answer closes the other.",
+      "pret": "Only the GM triggers a readied action: decide whether the trigger has occurred."
+    },
+    "dejaRepondu": {
+      "mj": "The GM has already answered.",
+      "joueuse": "{nom} has already answered.",
+      "fenetre": "The roll is settled.",
+      "pret": "{nom}'s readied action is no longer waiting."
+    },
+    "suites": {
+      "sauvegardeReussie": "Save succeeded: {total} against DC {dd}",
+      "sauvegardeRatee": "Save failed: {total} against DC {dd}",
+      "testReussi": "Check succeeded: {total} against DC {dd}",
+      "testRate": "Check failed: {total} against DC {dd}",
+      "attenteReactions": "Waiting for reactions…",
+      "jet": "Roll result",
+      "jetReussi": "{what}: {total}, success",
+      "jetRate": "{what}: {total}, failure",
+      "jetSansVerdict": "{what}: {total}",
+      "initiative": "Initiative: {total}",
+      "tombe": "{nom} falls: {total} bludgeoning damage.",
+      "pose": "{nom} lands unharmed."
+    },
+    "erreurs": {
+      "reponse": "The answer could not be sent. Try again.",
+      "reprise": "The roll could not be resumed.",
+      "pret": "The readied action could not be sent. Try again.",
+      "chute": "The fall could not be resolved.",
+      "vigilant": "The Initiative swap could not be sent.",
+      "initiative": "Initiative could not be saved."
     }
   },
   "fenetreDemande": {
-    "titreTest": "Check requested · for {nom}",
-    "titreReaction": "Reaction available · for {nom}",
-    "titreSauvegarde": "Saving throw requested · for {nom}",
-    "titrePret": "Readied action · {nom}",
-    "notePret": "Only the GM triggers a readied action: choose whether the trigger happened.",
-    "titreReactionJoueuse": "Reaction available",
-    "note": "The same window is open on {nom}'s phone. The first answer closes the other.",
     "plusTard": "Later",
-    "fermer": "Close",
-    "dejaRepondu": {
-      "mj": "The GM has already answered.",
-      "joueuse": "{nom} has already answered."
-    }
+    "fermer": "Close"
   },
   "bataille": {
     "pieges": {
@@ -3710,12 +3682,8 @@
       }
     },
     "attente": {
-      "vide": "Nobody is awaited: no reaction, no saving throw.",
-      "reactions": "Reactions and opportunity attacks",
-      "sauvegardes": "Saving throws requested",
-      "prets": "Readied actions",
-      "initiatives": "Awaited initiatives",
-      "lancerPour": "Roll for them"
+      "titre": "Waiting",
+      "vide": "Nothing is waiting for an answer."
     },
     "volet": {
       "aucun": "Pick a creature in the turn order or on the plan.",
@@ -3724,6 +3692,9 @@
     }
   },
   "planCombat": {
+    "outil": {"zone": "Area", "mur": "Wall", "deplacer": "Move", "terrain": "Terrain", "pieges": "Traps"},
+    "peinture": {"terrain": {"pinceaux": "What you paint", "consigne": "Tap or drag over the squares; use two fingers or the wheel to zoom."}, "pieges": {"pinceaux": "The trap to paint", "consigne": "Tap a square to trap it, tap it again to clear it."}, "peintes": "{n, plural, one {1 square painted} other {# squares painted}}", "effacees": "{n, plural, one {1 cleared} other {# cleared}}", "rien": "Nothing changed yet."},
+    "pose": {"titre": "Placing on the plan", "annuler": "Cancel", "valider": "Confirm", "surLePlan": "Over to the plan: tap, then confirm.", "depuisSoi": "The area starts from your token.", "ajuster": "Tap elsewhere to adjust, or confirm.", "ajusterFin": "Tap elsewhere to move the end, or confirm.", "ajusterBord": "Tap elsewhere to change the radius, or confirm.", "ajusterMurQuiPousse": "Tap a caught creature to change the side it is pushed to, or confirm.", "coudesComplets": "{nom}: its full length is drawn. Confirm, or cancel to start over.", "arrivee": "Tap where you arrive, {m, number} m away at most.", "saut": "Tap where {nom} lands.", "sauter": "Jump: {nom}", "pris": "{n, plural, =0 {Nobody is caught.} one {1 creature caught.} other {# creatures caught.}}", "libre": "Unoccupied and in range. The server checks that you can see it.", "refus": {"too_far": "Too far: outside the range circle.", "occupied": "Occupied: choose an unoccupied space.", "unseen": "You cannot see this point.", "no_position": "Your token is not on the map: the GM places it first."}},
     "auras": {
       "legende": "Auras on the map",
       "protection": "Aura of Protection · {nom} · {n} m"
@@ -3734,6 +3705,9 @@
     "murPoser": "Place: {nom}",
     "murRetourner": "⇄ Burning side",
     "murRetournerAide": "Flip the active side of {nom}",
+    "casesEtMetres": "{cases, plural, one {# square} other {# squares}} · {n, number} m",
+    "casesRestantes": "{n, plural, =0 {No movement left} one {# square left} other {# squares left}}",
+    "casesAuDela": "{n, plural, one {# square too many} other {# squares too many}}",
     "panCarte": "{nom} · AC {ca} · HP {restants}/{pv}",
     "panTombe": "{nom} cannot be broken; a spell that undoes it at once (Disintegrate) can target it.",
     "attaquerCePan": "Attack this section",
@@ -3750,19 +3724,14 @@
     "viserLaCouche": "Target the {c} layer",
     "defaireLaCouche": "Undo the {c} layer",
     "panFaireTomber": "Bring down section {n}",
-    "pousseeConsigne": "{nom}: {n, plural, one {one creature is caught inside} other {# creatures are caught inside}}. Tap a creature to change the side it is pushed to.",
-    "pousseeValider": "Confirm the wall",
-    "murAnnuler": "Cancel placing the wall",
     "ventDiriger": "Aim: {nom}",
     "ventTourner": "Turn the wind (Bonus Action): {nom}",
-    "ventAnnuler": "Cancel",
     "ventConsigne": "{nom}: tap the map where the wind blows.",
     "ventConsigneTourner": "{nom}: tap the map where the wind now blows (Bonus Action).",
     "lanterneTourner": "Turn the lantern: {nom}",
     "lanterneConsigne": "{nom}: tap the map where the bullseye lantern should shine.",
     "murErreur": "The wall could not be placed.",
     "murCoudes": "{nom}: {n, plural, =0 {} one {# bend placed, } other {# bends placed, }}{reste} m left. Touch the plan for another bend.",
-    "murTerminer": "Finish the wall",
     "murEtape": { "debut": "Touch the plan where {nom} starts.", "fin": "Touch the plan where {nom} ends (its length stops at the spell's maximum).", "centre": "Touch the plan at the centre of {nom}.", "bord": "Touch the plan on the edge of {nom} (its radius stops at the spell's maximum)." },
     "cache": "hidden",
     "invisible": "invisible",
@@ -3780,11 +3749,8 @@
     "erreurDeplacement": "The move could not be saved.",
     "reserveTitre": "To place",
     "poserAuCentre": "Place {nom} at the centre of the plan",
-    "etapesTitre": "What you are placing",
     "poser": { "point": "Place the point", "aim": "Place the direction" },
     "etape": { "point": "Touch the plan to place the area's point.", "aim": "Touch the plan to place the direction." },
-    "zonePosee": "Area placed. Touch \"Place the point\" or \"Place the direction\" to redo it.",
-    "zoneDepuisSoi": "It starts from your token.",
     "manque": {
       "no_position": "Place your token on the plan first.",
       "no_point": "Place the area's point.",
@@ -3792,23 +3758,11 @@
       "out_of_range": "That point is out of range."
     },
     "dedansTitre": "In the area ({n})",
-    "personneDedans": "Nobody is in the area.",
     "garderCible": "Keep {nom} in the area",
     "garderUneCible": "Keep at least one target, or cancel.",
-    "validerZone": "Confirm the area",
     "depuis": "From:",
     "depuisMoi": "me",
-    "annulerZone": "Cancel",
-    "pieges": {
-      "ouvrir": "Traps",
-      "barre": "Paint a trap's squares",
-      "consigne": "Click squares to add or remove",
-      "lequel": "Trap to paint"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles and cover",
-      "barre": "Paint obstacles",
-      "consigne": "Click cells to place",
       "outil": {
         "wall": "Wall · blocks, total cover",
         "troisQuarts": "Three-quarters cover · +5",
@@ -3821,10 +3775,7 @@
         "haut": "High obstacle · can't be jumped",
         "gomme": "Eraser"
       },
-      "termine": "Done",
-      "annuler": "Cancel",
       "legende": "Obstacles on the plan",
-      "aide": "Click or drag over squares; the wheel or two fingers zoom. Nothing is saved before “Done”.",
       "sorte": {
         "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
         "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
@@ -3838,59 +3789,6 @@
         "trap": "{n, plural, one {# spotted trap square} other {# spotted trap squares}}"
       }
     }
-  },
-  "opportunite": {
-    "aria": "Opportunity attack on {partant}",
-    "questionMj": "{partant} leaves {attaquant}'s reach.",
-    "questionJoueuse": "{partant} leaves your reach",
-    "detailJoueuse": "Opportunity attack · your reaction this round",
-    "frapper": "Strike as it passes",
-    "laisser": "Let it go",
-    "laisserJoueuse": "Let it go",
-    "erreur": "The answer could not be sent. Try again."
-  },
-  "reactionTable": {
-    "attirer": "{source} starts its turn near you: pull it to your side?",
-    "attirerMj": "{reacteur} can pull {source}, who starts its turn.",
-    "attirerDetail": "Your Reaction: the creature makes a save; on a failure it arrives within 1.5 m of you and its Speed drops to 0 until the end of the turn.",
-    "attirerBouton": "Pull {source}",
-    "rattraper": "{source} just dropped to 0 HP: catch them?",
-    "rattraperMj": "{reacteur} can catch {source}, who dropped to 0 HP.",
-    "rattraperDetail": "Your Reaction and one use of the resource: the creature gets back up with the rule's hit points.",
-    "venger": "{source} is about to make a death saving throw: raise them?",
-    "vengerMj": "{reacteur} can raise {source} before their death saving throw.",
-    "vengerDetail": "Once per Long Rest, no Reaction: the creature regains half its hit points and stands up; enemies within 9 m of it take radiant damage and are blinded until the end of the turn.",
-    "soin": "Your effect ends: who regains {pv} hit points?",
-    "soinMj": "{reacteur}'s effect ends: who regains {pv} hit points?",
-    "soinDetail": "Without an answer before the end of the turn, the checked creature is healed.",
-    "soinBouton": "Heal {cible}",
-    "relever": "Bring {source} back",
-    "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
-    "detailJoueuseContresort": "Counterspell or Spell Thief · your reaction (and a spell slot for Counterspell); the spell waits for your answer",
-    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell or Spell Thief). The spell waits for your answer.",
-    "contrer": "Counter",
-    "aria": "Reaction against {source}",
-    "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
-    "questionJoueuse": "Reaction available: {source} just hit you",
-    "detailJoueuse": "Retaliation · your reaction this round",
-    "frapper": "Strike {source}",
-    "laisser": "Not this time",
-    "erreur": "The answer could not be sent. Try again.",
-    "danseQuestion": "{source} ends its turn next to you. {nom} (reaction, 1 Inspiration):",
-    "danseOuAller": "Where to dance",
-    "danseEntrainer": "Bring along:",
-    "dansePersonne": "Nobody",
-    "danser": "Dance",
-    "danseLaisser": "Let it pass",
-    "danseFrappes": "Unarmed strike:",
-    "danseFrapper": "Strike {source} first",
-    "danseSansFrappe": "No strike",
-    "ordreFrapper": "An ally orders you to strike {source}: your reaction, +1d{faces} damage on a hit",
-    "ordreFrapperMj": "{reacteur} is ordered to strike {source} (their reaction, +1d{faces} damage): your call.",
-    "ordreSeReplacer": "An ally orders you to reposition: your reaction, half your Speed, no Opportunity Attack from {source}",
-    "ordreSeReplacerMj": "{reacteur} is ordered to reposition (their reaction, half their Speed, no Opportunity Attack from {source}): you place their token.",
-    "ordreDetail": "An order for this turn · it lapses if not taken",
-    "seReplacer": "Reposition"
   },
   "voletCombat": {
     "sousLEau": "Underwater",
@@ -4127,6 +4025,11 @@
     "familierRadiants": "radiant",
     "familierNecrotiques": "necrotic",
     "familierForce": "force",
+    "fouleeGroupe": "Creature's Bonus Action",
+    "fouleePrendre": "{nom}: teleport",
+    "fouleeCharmer": "Charm {nom}",
+    "fouleeTenebres": "Darkness around it",
+    "fouleeErreur": "The creature's teleport could not be played.",
     "compagnonActionCommune": "Common action, with its Bonus Action",
     "perceptionTransferee": "You perceive through the senses of {label} until the end of your next turn.",
     "forme": "Form: {nom}",
@@ -4136,9 +4039,6 @@
     "erreurSeCacher": "The Stealth check could not be rolled.",
     "planTitre": "Combat plan",
     "planErreurDeplacement": "The move could not be saved.",
-    "invitationTitre": "You enter combat",
-    "invitationAide": "The GM is waiting for your initiative.",
-    "optionInitiative": "Use “{nom}” on this roll",
     "lancer": "Roll initiative · d20",
     "ou": "or",
     "valeurDe": "Die result",
@@ -4146,9 +4046,7 @@
     "saisieAideNu": "The app adds your initiative modifier.",
     "saisieAideTotal": "Enter the total, modifier included.",
     "valider": "Confirm",
-    "valideDans": "confirmed in {secondes}s…",
     "erreurEnvoi": "Your initiative could not be saved.",
-    "titreJet": "Initiative",
     "ordreTitre": "Turn order",
     "round": "Round {numero}",
     "vous": "You",
@@ -4183,7 +4081,6 @@
       "pv": "{courant}/{max} HP",
       "pvInconnus": "HP not entered",
       "historiqueErreur": "The history could not be read.",
-      "reactionsAria": "Answers to give",
       "dernierMessageOuvrir": "Last message: open the thread",
       "gestesAria": "Your other moves"
     },
@@ -4194,92 +4091,18 @@
       "plusTard": "In a moment"
     }
   },
-  "vigilant": {
-    "titre": "Alert: swap your Initiative ({rang})?",
-    "titreSansRang": "Alert: swap your Initiative?",
-    "partenaire": "{nom} · {rang}",
-    "neutralise": "Incapacitated",
-    "leMjRepond": "the GM answers",
-    "echanger": "Swap",
-    "demander": "Ask",
-    "garder": "Keep",
-    "attente": "Waiting for {nom}…",
-    "annuler": "Cancel",
-    "titreDemande": "{nom} wants to swap Initiative with you",
-    "demande": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
-    "accepter": "Accept",
-    "refuser": "Decline",
-    "plusTard": "Later",
-    "echec": "The Initiative swap could not be sent.",
-    "etiquette": "Alert: swap",
-    "etiquetteAria": "Alert: swap {nom}'s Initiative",
-    "choixTitre": "{nom} swaps Initiative with",
-    "garderRang": "Keep {rang}",
-    "demandeMj": "{nom} asks to swap",
-    "fermer": "Close"
-  },
-  "reactions": {
-    "titreBandeau": "Reaction available",
-    "jetAvecIssue": "Total {total} · {issue}",
-    "jetSansIssue": "Total {total}",
-    "enAttenteDesAutres": "Waiting for the other answers…",
-    "changeraitLIssue": "Would change the outcome",
-    "utiliser": "Use",
-    "passer": "Pass",
-    "continuer": "Continue",
-    "erreurEnvoi": "The answer could not be sent.",
-    "erreurReprise": "The roll could not be resumed.",
-    "fermer": "Close",
-    "issueTitre": "Roll result",
-    "seReferme": "closes in {secondes} s…",
-    "jetTestReussi": "{what}: {total}, success",
-    "jetTestRate": "{what}: {total}, failure",
-    "jetTestSansVerdict": "{what}: {total}",
-    "frappeSecondeCible": "Also near the mage hand:",
-    "autreCible": "Also targets:",
-    "allieOrdonne": "Ally who gets the order:",
-    "optionApres": "Then:",
-    "frappeSecondeAucune": "None",
-    "frappeTitre": "Cunning Strike (up to {max}):",
-    "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
-    "frappeCout": "{cout}d6",
-    "frappeGrisee": "{nom}: {raison}",
-    "frappeRefus": {
-      "no_poisoner_kit": "requires a poisoner's kit",
-      "target_too_large": "the target is too large",
-      "too_many": "maximum reached",
-      "not_enough_dice": "not enough dice",
-      "table": "at the table, the GM decides"
-    }
-  },
   "sauvegardes": {
-    "titreTest": "Check requested",
-    "testReussi": "Check succeeded",
-    "testRate": "Check failed",
     "pastilleReactions": "{n, plural, one {# reaction to answer} other {# reactions to answer}}",
     "enAttenteReactions": "Waiting for reactions…",
-    "titreBandeau": "Saving throw requested",
-    "resiste": "Resist {label}",
     "lancer": "Roll",
-    "vraiDe": "I have a real die",
-    "laisserAuMj": "Let the GM enter it",
     "valeurDe": "Die result",
     "modificateurInclus": "Modifier included",
     "saisieAideNu": "The app adds your saving throw modifier.",
     "saisieAideTotal": "Enter the total, modifier included.",
     "valider": "Confirm",
-    "annuler": "Back",
-    "erreurEnvoi": "The saving throw could not be saved.",
     "reussie": "Saving throw passed",
     "ratee": "Saving throw failed",
     "verdict": "{verdict}: {total} against DC {dd}",
-    "seReferme": "closing in {secondes}s…",
-    "listeTitre": "Requested saving throws",
-    "listeTitreTests": "Requested checks",
-    "attend": "waiting for {nom}",
-    "attendJoueuse": "waiting for the player",
-    "aToi": "yours to answer",
-    "saisir": "Enter",
     "pastille": "{n, plural, one {# saving throw to answer} other {# saving throws to answer}}",
     "enAttente": "Waiting for the saving throw…"
   },
@@ -4345,6 +4168,10 @@
       "terre": "Land",
       "trone": "Throne",
       "foi": "Faith",
+      "puissance": "Power",
+      "puissanceIci": "its lair is here",
+      "magie": "Magic",
+      "marqueDeLaTerre": "Marked land",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
       "servitude": "Servitude",
@@ -4462,6 +4289,7 @@
       "capacites": "Abilities",
       "surLaScene": "On the scene",
       "reservoir": "Magical ward: {points} points",
+      "deNote": "die: {valeur}",
       "pastilles": "{restants, plural, one {# use left} other {# uses left}} of {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
@@ -4536,17 +4364,6 @@
         "jeton": "{n, plural, one {# use} other {# uses}} of the token"
       },
       "teleportation": {
-        "consigne": "Tap the map to choose where you arrive, up to {m} m (dashed circle).",
-        "touche": "No point chosen.",
-        "sansJeton": "Your token is not on the map: the GM places it first.",
-        "libre": "Unoccupied and in range. The server checks that you can see it.",
-        "refus": {
-          "too_far": "Too far: outside the range circle.",
-          "occupied": "Occupied: choose an unoccupied space.",
-          "unseen": "You cannot see this point."
-        },
-        "valider": "Teleport here",
-        "annuler": "Cancel",
         "choisir": "Choose arrival",
         "sansPlan": "Teleport without the map"
       }
@@ -6041,6 +5858,49 @@
       "enCours": "The game is starting…",
       "attente": "The AI is writing the opening scene; this may take a moment."
     },
+    "neuf": {
+      "titre": "A brand-new world (recommended)",
+      "aide": "A map drawn from the seed, then its history. Nothing to import.",
+      "attente": "The lands are taking shape… A few seconds, a little longer on a small device.",
+      "attenteCourte": "Generating the map.",
+      "echec": "The map could not be generated. Try again, or import a map file.",
+      "rien": "No map yet.",
+      "perimee": "The seed or the settings changed: generate the map.",
+      "reglages": {
+        "titre": "Tune the map",
+        "hasard": "Random",
+        "etendue": {
+          "titre": "Size of the world",
+          "aide": "The width of the map: about 2,500, 7,500 or 12,500 km. The smaller it is, the closer the towns.",
+          "petite": "Small",
+          "moyenne": "Medium",
+          "grande": "Large"
+        },
+        "terres": {
+          "titre": "Shape of the lands",
+          "aide": "A few islands always remain around.",
+          "continent": "One continent",
+          "continents": "Several continents",
+          "archipel": "An archipelago",
+          "ile": "One large island"
+        },
+        "etats": {
+          "titre": "Number of states",
+          "aide": "About 4, 12 or 25, depending on the room.",
+          "peu": "Few states",
+          "moyen": "A dozen states",
+          "beaucoup": "Many states"
+        }
+      },
+      "sansDessin": "The map is ready, without a drawing.",
+      "dessin": "The lands of {nom}",
+      "resume": "“{nom}”: {villes} towns, {etats, plural, one {# state} other {# states}}, {peuples, plural, one {# people} other {# peoples}}. You will discover them as you play.",
+      "generer": "Generate the map",
+      "autre": "Draw another one",
+      "reessayer": "Try again",
+      "annuler": "Cancel",
+      "importer": "Import a file"
+    },
     "monde": {
       "titre": "The world",
       "nom": "Game name",
@@ -6273,15 +6133,7 @@
     "prepare": "Ready: {action}, when {declencheur}.",
     "prepareHorsBudget": "Ready (over budget): {action}, when {declencheur}.",
     "interdit": "Cannot take the Ready action ({etat}).",
-    "erreur": "The readied action could not be sent. Try again.",
-    "rappelAria": "{nom}'s readied action",
-    "rappel": "{nom} is ready: {action}, when {declencheur}.",
-    "jouer": {
-      "attaque": "{cible} triggers it: {nom} strikes",
-      "recul": "{cible} triggers it: {nom} moves",
-      "sort": "{cible} triggers it: {nom} releases the spell"
-    },
-    "pasEncore": "Not yet"
+    "erreur": "The readied action could not be sent. Try again."
   },
   "ficheCourte": {
     "info": "Read the rule: {nom}",
