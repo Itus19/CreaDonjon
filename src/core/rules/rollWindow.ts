@@ -664,6 +664,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
+        case "force_miss": {
+          // V4-197 (Calque illusoire) : l'attaque rate d'office ; `outcomeOf` lit `forcedMiss` avant tout, critique compris.
+          if (roll.kind !== "attack") break;
+          roll = { ...roll, forcedMiss: true, forcedHit: false };
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
         // V4-197 : l'attaque en retour ne change pas le jet ; le service la joue après (`attaquesEnRetour`).
         case "weapon_attack":
           break;

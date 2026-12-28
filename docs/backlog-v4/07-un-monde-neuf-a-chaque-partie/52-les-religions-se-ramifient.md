@@ -1,4 +1,4 @@
-# ☐ V4-52 — Les religions se ramifient en courants qui durent · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable ; esquisses pour la frise)
+# ☑ V4-52 — Les religions se ramifient en courants qui durent · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable ; esquisses pour la frise)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,11 +18,18 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur dix graines à 2000 ans, les deux premières familles réunies ne dépassent pas une part des fidèles fixée par la spec, et au moins une famille compte trois courants vivants au présent (test).
-- [ ] Des courants vivent au présent, et la religion de chaque ville de la carte reste celle de la carte, comme famille (test).
-- [ ] Chaque naissance de courant cite sa cause dans une autre couche (test).
-- [ ] La frise montre les faits de religion dans leur genre, d'après l'esquisse retenue.
+- [x] Sur dix graines à 2000 ans, les deux premières familles réunies ne dépassent pas une part des fidèles fixée par la spec, et au moins une famille compte trois courants vivants au présent (test).
+- [x] Des courants vivent au présent, et la religion de chaque ville de la carte reste celle de la carte, comme famille (test).
+- [x] Chaque naissance de courant cite sa cause dans une autre couche (test).
+- [x] La frise montre les faits de religion dans leur genre, d'après l'esquisse retenue.
 
 **Dépend de.** V4-35 ; se lie à V4-36, V4-49 et V4-50. Remplace les restes notés à la clôture de V3.2-199.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, spec §25, sans migration).
+- **L'arbre** : `src/core/worldgen/courants.ts` et `history/sim/religions.ts`. La carte donne la famille d'une ville ; ses courants vivent jusqu'au présent.
+- **Sept motifs de naissance**, chacun lié à un fait d'une autre couche, et une figure de plus, « prophète ».
+- **Dix-neuf écarts** possibles, qui poussent les mœurs des villes ; trois rapports entre fois (entente, mépris, persécution) ; des guerres au nom de la foi ; extinction, réunion, religion à part.
+- **En jeu** : ligne « Foi » du bloc « Ville », foi des personnes calculées, secrets donnés au récit.
+- **La frise** : genre « Religion », esquisse B prise par le fil (`religions-dans-la-frise/esquisses.html` dans les fichiers du projet).
+- **Mesures** sur dix histoires d'Anteau : les deux premières familles réunissent 22 à 39 % des fidèles (borne : 60 %), 29 à 39 courants vivent au présent.
+- **Reste ailleurs** : les écarts sur l'intime (V4-49) et sur la magie des lieux (V4-42) s'ajouteront à la fin de la liste ; le temps de calcul est l'affaire de V4-233.

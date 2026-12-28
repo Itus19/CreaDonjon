@@ -60,6 +60,22 @@ describe("les événements de la semaine héritent du présent", () => {
   });
 });
 
+describe("V4-44 : le trône d'à côté fait parler", () => {
+  it("une crise ou une régence proche arrive en rumeur, avec sa source ; un trône tranquille n'en fait aucune", () => {
+    const edges = [{ source_entity_id: "a", target_entity_id: "b" }];
+    const rumeurs = (trouble?: { kind: "regency" | "crisis"; since: number; reason: null; source: string }) =>
+      rumeursDeLHistoire({
+        sources: [{ cityId: "b", name: "Brume", settlement: { ...ville, history_present: { stability: 0.6, famine: null, epidemic: null, refugees: 0, war: null, throne: { law: "election", heirs: "all", ...(trouble ? { trouble } : {}) } } }, regime: null }],
+        hereId: "a",
+        edges,
+        toWeek: 5,
+      });
+    expect(rumeurs()).toEqual([]);
+    expect(rumeurs({ kind: "crisis", since: 998, reason: null, source: "succession:998:e1:crisis" })).toMatchObject([{ source: "succession:998:e1:crisis", phrase: expect.stringContaining("disputé") }]);
+    expect(rumeurs({ kind: "regency", since: 998, reason: null, source: "x" })[0]!.phrase).toMatch(/régence/);
+  });
+});
+
 describe("les rumeurs du présent de l'histoire", () => {
   // Une chaîne de lieux : a - b - c - d - e - f - g - h (sauts de a : 1, 2, 3…).
   const noms = ["a", "b", "c", "d", "e", "f", "g", "h"];

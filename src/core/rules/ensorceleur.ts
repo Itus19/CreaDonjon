@@ -1,3 +1,4 @@
+import type { FormulaNode } from "../formula";
 /**
  * V4-134 — l'ensorceleur complet, niveaux 1 à 20, Sorcellerie draconique
  * comprise (SRD 5.2.1). Ce que le moteur tranche pour la Métamagie, la Source
@@ -419,23 +420,32 @@ export function sorcellerieAuLieuDEmplacement(texte: string): boolean {
   return /\b(avec|par|en depensant) (mes |des |les )?points? de sorcellerie\b|\bpar (la|ma) sorcellerie\b/.test(sansAccents(texte));
 }
 
+/** V4-197 (Créatures fantasmagoriques) : la phrase demande-t-elle la version Illusion, sans emplacement (« en illusion ») ? */
+export function illusionAuLieuDEmplacement(texte: string): boolean {
+  return /\b(en|version|sous forme d'?) ?illusion\b|\bfantasmagorique|\bspectral/.test(sansAccents(texte));
+}
+
 /** Une aptitude qui offre une option de lancement (forme lue : seulement ce dont le solo a besoin). */
 export interface AptitudeAOptions {
   key: string;
-  activation?: { activations: readonly { cast_options?: readonly { id: string; only_spells?: readonly string[]; replaces_slot?: true; no_components?: true; cost: { resources: readonly { key: string }[] } }[] }[] } | null;
+  activation?: { activations: readonly { cast_options?: readonly { id: string; only_spells?: readonly string[]; replaces_slot?: true; no_components?: true; summon_hp?: "half"; cost: { resources: readonly { key: string; amount?: FormulaNode }[] } }[] }[] } | null;
 }
 
 /**
  * V4-197 (Sorcellerie psionique) — l'option de lancement qui paie CE sort à la place de son emplacement (ses ressources,
  * au niveau du sort), ou `null`. La première trouvée l'emporte.
  */
-export function optionQuiRemplaceLEmplacement(features: readonly AptitudeAOptions[], spellKey: string): { ruleKey: string; optionId: string; ressource: string; sansComposantes: boolean } | null {
+export function optionQuiRemplaceLEmplacement(
+  features: readonly AptitudeAOptions[],
+  spellKey: string,
+): { ruleKey: string; optionId: string; ressource: string; sansComposantes: boolean; montant?: FormulaNode; moitieDesPv?: true } | null {
   for (const f of features) {
     for (const a of f.activation?.activations ?? []) {
       for (const o of a.cast_options ?? []) {
         if (!o.replaces_slot || (o.only_spells && !o.only_spells.includes(spellKey))) continue;
         const ressource = o.cost.resources[0]?.key;
-        if (ressource) return { ruleKey: f.key, optionId: o.id, ressource, sansComposantes: o.no_components === true };
+        const montant = o.cost.resources[0]?.amount;
+        if (ressource) return { ruleKey: f.key, optionId: o.id, ressource, sansComposantes: o.no_components === true, ...(montant ? { montant } : {}), ...(o.summon_hp === "half" ? { moitieDesPv: true as const } : {}) };
       }
     }
   }

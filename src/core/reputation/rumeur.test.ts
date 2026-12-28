@@ -29,6 +29,14 @@ describe("porteeDansLaVille — V3.2-167 (specs/reputation.md §3.1)", () => {
     expect(porteeDansLaVille(fait(), { population: 2000, sauts: 0, hour: 900 })).toBe(0);
   });
 
+  it("V4-46 : le délai de la route remplace celui des sauts, et une ville que rien ne relie n'apprend rien", () => {
+    const porteur = (heures: number | null | undefined, hour: number) => rumeursDuPorteur([fait()], { holderId: "port", population: 2000, sautsDepuis: () => 1, heuresDepuis: () => heures, factionId: null, hour, seed: 1 });
+    expect(porteur(100, 1_099)).toEqual([]);
+    expect(porteur(100, 1_130)).toHaveLength(1);
+    expect(porteur(null, 1_130)).toEqual([]);
+    expect(porteur(undefined, 1_060)).toHaveLength(1);
+  });
+
   it("un hameau sait plus vite qu'une capitale", () => {
     const t = { sauts: 0, hour: 1006 };
     expect(porteeDansLaVille(fait(), { ...t, population: 80 })).toBeGreaterThan(porteeDansLaVille(fait(), { ...t, population: 80_000 }));

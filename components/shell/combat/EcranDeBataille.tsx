@@ -85,7 +85,7 @@ export default function EcranDeBataille({
   /** Le signal du journal : le tour et les relectures du combat (le temps réel existant). */
   cleJournal: string;
   onDeplacer: (id: string, position: Point | null) => Promise<MouvementRecu | null>;
-  /** V4-161 : « Terminé » : le tracker écrit toutes les cases d'un bloc, puis relit le combat. Un refus lève. */
+  /** V4-161 : « Valider » : le tracker écrit toutes les cases d'un bloc, puis relit le combat. Un refus lève. */
   onEnregistrerObstacles: (obstacles: readonly Obstacle[]) => Promise<void>;
   volet: ReactNode;
   enAttente: ReactNode;
@@ -143,11 +143,11 @@ export default function EcranDeBataille({
               lumiere={combat.lighting}
               deplacables={() => true}
               onDeplacer={onDeplacer}
-              {...(pieges.peinture ? {} : peindre)}
+              onTerrain={peindre.onTerrain}
               obstacles={peindre.obstacles}
               pieges={pieges.pieges}
-              onPieges={peindre.peinture ? undefined : pieges.onPieges}
-              peintureDePiege={pieges.peinture}
+              onPieges={pieges.onPieges}
+              outil={pieges.outil ?? peindre.outil}
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
