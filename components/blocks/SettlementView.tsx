@@ -3,6 +3,7 @@ import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
+import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 /**
@@ -13,6 +14,7 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * que ses crises lui ont laissé, une ligne par trace, avec son origine. V4-40 :
  * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
  * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
+ * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
   const t = useTranslations("fiche.ville");
@@ -32,6 +34,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
   const traces = data.history_present?.traces ?? [];
+  const loi = loiDeLaVille(data);
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -53,6 +56,19 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
           </dd>
         </div>
       )}
+      <div className="contents">
+        <dt className={libelle}>{t("peines")}</dt>
+        <dd>
+          <ul className="space-y-0.5">
+            {peinesGroupees(loi.peines).map(({ peine, delits }) => (
+              <li key={peine} className="text-ink">
+                {delits.map((d) => nomDuDelit(d)).join(", ")} <span className="text-ink-muted">· {peineEnMots(peine)}</span>
+              </li>
+            ))}
+            <li className="text-ink-soft">{phraseDeLaGarde(loi)}</li>
+          </ul>
+        </dd>
+      </div>
       {traces.length > 0 && (
         <div className="contents">
           <dt className={libelle}>{t("traces")}</dt>

@@ -22,8 +22,9 @@ import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
 import { proposerSurnom, raconterSaReputation } from "@/src/server/services/reputation";
 import type { DeedKind } from "@/src/core/reputation/natures";
-import { proposerHautFait } from "@/src/server/services/hautsFaits";
-import { getSceneState } from "@/src/server/repos/sceneStates";
+import { nombreDeTemoins, proposerHautFait } from "@/src/server/services/hautsFaits";
+import { jugerLesActes } from "@/src/server/services/justice";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
 import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { appliquerObservations, type Observation } from "@/src/server/services/observations";
@@ -616,22 +617,24 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     try {
       const scene = await getSceneState(supabase, params.campaignId);
       if (scene) {
-        await proposerHautFait(
-          supabase,
-          {
-            worldId: params.worldId,
-            campaignId: params.campaignId,
-            sessionEventId: event.id,
-            callerId: params.userId,
-            pcEntityId: params.playerEntityId,
-            pcName: firstContext.playerName ?? "Le personnage",
-            placeId: scene.locationId,
-            hour: scene.time.day * 24 + scene.time.hour,
-            presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-            anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
-          },
-          chosen.pcDeed
-        );
+        const ou = {
+          worldId: params.worldId,
+          campaignId: params.campaignId,
+          sessionEventId: event.id,
+          callerId: params.userId,
+          pcEntityId: params.playerEntityId,
+          pcName: firstContext.playerName ?? "Le personnage",
+          placeId: scene.locationId,
+          hour: scene.time.day * 24 + scene.time.hour,
+          presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
+          anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
+        };
+        const retenu = await proposerHautFait(supabase, ou, chosen.pcDeed);
+        // V4-47 — la loi du lieu répond à cet acte : la garde se présentera au tour suivant.
+        if (retenu.ok) {
+          const jugee = await jugerLesActes(supabase, { scene, actes: [{ kind: retenu.fait.kind, gravity: retenu.fait.gravity, temoins: nombreDeTemoins(ou, retenu.fait) }], campaignId: params.campaignId, pcEntityId: params.playerEntityId, sessionEventId: event.id });
+          if (jugee !== scene) await putSceneState(supabase, { campaignId: params.campaignId, state: jugee, updatedBy: params.userId });
+        }
       }
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
