@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import fr from "@/messages/fr.json";
 import en from "@/messages/en.json";
+import { gesteDeFenetre } from "./reponsesDeDemande";
 import type { FilItem, PendingRequest } from "@/lib/solo/types";
 import {
   REPONSE,
@@ -118,6 +119,13 @@ describe("les demandes de la table dans le type commun", () => {
     expect(demandesDeFenetre(f, { userId: "u1", isMj: false }, t)[0]!.choix[0]).toMatchObject({ cle: "cible", defaut: ["a"], facultatif: false });
   });
 
+  it("V4-197 — l'Échappatoire brumeuse propose sa suite, ou rien ; le choix part avec la réponse", () => {
+    const f = { ...fenetre, choices: [{ ...fenetre.choices[0]!, options_apres: [{ id: "disparaitre", nom: "Disparaître" }] }] };
+    expect(demandesDeFenetre(f, { userId: "u1", isMj: false }, t)[0]!.choix).toMatchObject([{ cle: "apres", defaut: [], facultatif: true, options: [{ cle: "disparaitre", libelle: "Disparaître" }] }]);
+    expect(gesteDeFenetre({ cle: REPONSE.agir, choix: { apres: ["disparaitre"] } }, 0)).toEqual({ action: "answer", index: 0, use: true, after: "disparaitre" });
+    expect(gesteDeFenetre({ cle: REPONSE.agir, choix: { apres: [] } }, 0)).toEqual({ action: "answer", index: 0, use: true });
+  });
+
   it("l'attaque d'opportunité se dit autrement au MJ et à la joueuse, avec les mêmes réponses", () => {
     const o = { reactorId: "p1", moverId: "m1", attaquant: "Brann", partant: "Ogre" };
     const joueuse = demandeDOpportunite(o, "joueuse", t);
@@ -133,6 +141,7 @@ describe("les demandes de la table dans le type commun", () => {
     ["retaliation", "Frapper", true],
     ["counterspell", "Contrer", false],
     ["attirer--branches", "Attirer", false],
+    ["venger--vengeance", "Relever", false],
   ])("la réaction %s : « %s », vrai dé %s", (regle, verbe, vraiDe) => {
     const d = demandeDeReaction(reaction(regle), "joueuse", {}, t);
     expect(d.reponses[0]!.libelle).toBe(verbe);

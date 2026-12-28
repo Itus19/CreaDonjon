@@ -11,6 +11,7 @@ import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } f
 import { indexerMonde, type MondeSim } from "./monde";
 import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
@@ -113,6 +114,11 @@ const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, a
 
 const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
 
+// V4-48 : la monnaie et la dette, sur le trésor et le commerce de l'année ; sans l'économie, il n'y a rien à compter.
+const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
+};
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -134,7 +140,7 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, nature, economie, politique, regnes, guerres, religions, moeurs, convergence };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -186,6 +192,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
@@ -284,6 +291,11 @@ function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCaus
     },
     etatDe: (id) => state.sites[indice.get(id) ?? -1]?.stateId ?? null,
     villesDe: (r) => villes.get(r) ?? [],
+    tenait: (etat, id, annee) => {
+      let maitre = -1;
+      for (const [y, m] of state.politique.maitres[indice.get(id) ?? -1] ?? []) if (y <= annee) maitre = m;
+      return state.states[maitre]?.id === etat;
+    },
   };
 }
 
@@ -342,6 +354,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-48 : un monde créé avant la monnaie part d'une bonne monnaie.
+  state.monnaie ??= monnaieDeDepart(state.states.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
   state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);

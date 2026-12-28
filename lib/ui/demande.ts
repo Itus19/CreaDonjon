@@ -1,7 +1,7 @@
 import type { useTranslations } from "next-intl";
 import type { ActionPrepareeKind, Declencheur } from "@/src/core/rules/actionPreparee";
 import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
-import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { regleQuiAttire, regleQuiRattrape, regleQuiVenge } from "@/src/core/rules/reactionsAuxEvenements";
 import { regleQuiSoigne } from "@/src/core/rules/soinDeFin";
 import type { FilItem, PendingRequest, QuestionVigilantSolo } from "@/lib/solo/types";
 import type { OptionDInitiativeVue, VueCombatJoueur } from "./combatJoueur";
@@ -238,6 +238,8 @@ export function demandesDeFenetre(f: FenetreReaction, moi: QuiReagit, t: Traduct
     if (autres.length > 0) {
       choix.push({ cle: "cible", libelle: t(ligne.autres_allies ? "choix.allieOrdonne" : "choix.autreCible"), options: paires(autres), defaut: [autres[0]!.id], max: 1, facultatif: false });
     }
+    // V4-197 (Échappatoire brumeuse) : ce qui suit la téléportation, ou rien.
+    if (ligne.options_apres?.length) choix.push({ cle: "apres", libelle: t("choix.apres"), options: paires(ligne.options_apres), defaut: [], max: 1, facultatif: true });
     return {
       ...BASE,
       id: idDeLigneDeFenetre(f.id, index),
@@ -294,7 +296,7 @@ export interface ComplementDeReaction {
 /** V4-203 : ce que l'offre demande de lire avant de s'afficher, ou rien. */
 export function complementALire(regle: string): "danse" | "soin" | null {
   if (regleQuiSoigne(regle) !== null) return "soin";
-  return regle === "counterspell" || regleQuiAttire(regle) !== null || regleQuiRattrape(regle) !== null ? null : "danse";
+  return regle === "counterspell" || regleQuiAttire(regle) !== null || regleQuiRattrape(regle) !== null || regleQuiVenge(regle) !== null ? null : "danse";
 }
 
 /** Une réaction à un événement (V4-109) ; sans candidats lus, le soin de fin propose la créature d'origine. */
@@ -318,6 +320,9 @@ export function demandeDeReaction(r: ReactionDuCombat, vue: VueDeLaDemande, comp
   }
   if (regleQuiAttire(regle) !== null) return { ...commun, phrase: t("phrases.attirer", v), detail: t("details.attirer"), reponses: [agir(t("verbes.attirer"))] };
   if (regleQuiRattrape(regle) !== null) return { ...commun, phrase: t("phrases.rattraper", v), detail: t("details.rattraper"), reponses: [agir(t("verbes.relever"))] };
+
+  // V4-197 (Vengeance aveuglante) : relever la créature avant son jet contre la mort, puis l'éclat autour d'elle.
+  if (regleQuiVenge(regle) !== null) return { ...commun, phrase: t("phrases.venger", v), detail: t("details.venger"), reponses: [agir(t("verbes.relever"))] };
 
   const deplacement = estUnOrdreDeDeplacement(regle);
   if (danse) {

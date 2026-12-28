@@ -7,6 +7,8 @@ import { premierReveil, type EvenementDeNuit, type NuitCoupee } from "@/src/core
 import { eventPhrase, eventsAt, perceivedBy } from "@/src/core/worldgen/events";
 import { imprevuALHeure, menaceDuTroncon, typeImprevu, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { CalendarConfig } from "@/src/core/calendar/types";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { betesDuPays, phraseDeLaNuit, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon } from "@/src/core/nature/pays";
 import { CALENDRIER_SANS_SAISONS, dateDeNature } from "@/src/core/nature/reserve";
@@ -53,8 +55,8 @@ export async function nuitDuSommeil(
     const menace = menaceDuTroncon(voyage.menaces, troncon);
     // V4-78 : les bêtes de la nuit sont celles de la contrée, au rythme de sa réserve.
     const marches = await marchesDe(supabase, p.worldId);
-    const contree = contreeDuTroncon(marches?.world.sites ?? [], troncon, voyage.kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, marches?.history);
-    const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) : null;
+    const contree = avecSesBetesPerdues(contreeDuTroncon(marches?.world.sites ?? [], troncon, voyage.kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, marches?.history), marches?.world);
+    const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], marches ? empreinteDuJour(marches, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS) : undefined) : null;
     const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(betes ? { betes: betes.facteur } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {

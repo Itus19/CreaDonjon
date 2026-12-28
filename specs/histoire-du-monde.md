@@ -94,7 +94,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 | Séisme | relief marqué ou volcan proche | morts, murailles abattues, richesse perdue |
 | Éruption | volcan de la carte | ville proche ruinée ou désertée ; hiver volcanique (§5.1) |
 | Incendie | grande ville, été sec | richesse perdue, rarement des morts |
-| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 40 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
+| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 25 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
 | Sauterelles, sécheresse | biomes chauds et secs | récolte détruite |
 | Tempête, raz-de-marée | ville côtière | morts, port endommagé |
 
@@ -268,6 +268,7 @@ La **capacité** d'une ville de la carte est `1,15 × sa population de la carte`
 
 - Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
 - Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- *Fait (V4-231)* : les faits politiques aussi. Une sécession, un soulèvement ou un effondrement porte `instabilite` (le facteur le plus lourd, et depuis quand) ; une source qui s'écrit plus tard que son effet (une famine, une guerre s'écrivent à leur fin) est reliée après la simulation, par `relierLesCauses`.
 - On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
 - Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
 
@@ -289,7 +290,7 @@ Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`,
 
 ### 12.8 Les cibles de réglage
 
-Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+Les constantes se règlent au banc de cohérence, sur **dix graines d'Anteau** agrégées, jusqu'à tenir ces fourchettes. Le monde d'essai (cinq villes, deux États) ne juge plus que les règles strictes et la dernière ligne (V4-232). Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
 
 | Mesure | 300 ans | 2 000 ans |
 |---|---|---|
@@ -310,9 +311,13 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 *Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
 
+*Fait (V4-232)* : toutes les lignes à 2 000 ans tiennent. La colonne à 300 ans se lit au banc mais ne règle rien. Une guerre qui dure réserve l'année suivante dans la table des périodes : les couches qui passent avant celle des guerres (§12.5) la voient.
+
 ### 12.9 Le budget
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+
+V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
 
@@ -527,3 +532,160 @@ Anteau, 2 000 ans, 681 villes, le 27 décembre. L'écart va de 0 (les mêmes mœ
 | d'États différents | 0,14 à 0,16 |
 
 Le banc de cohérence vérifie que des villes reliées restent sous 70 % de l'écart entre États (`moeurs_des_villes_reliees` : 36 % sur Anteau). Budget de la couche : 150 ms ; mesure : 110 ms. L'histoire entière passe de 1,62 s à 1,81 s sur la même machine.
+
+## 18. La monnaie et la dette (V4-48, 27 décembre)
+
+La couche `monnaie` (`sim/monnaie.ts`) passe après l'économie et avant la politique. Elle ne tire **aucun dé** : chaque crise découle du trésor (§5.5), que vident les guerres, les tributs, les famines et les épidémies.
+
+### 18.1 L'enchaînement
+
+1. **La dette** (`debt`). Le trésor passe sous zéro : une ville marchande prête, celle qui commerce le plus parmi les villes de l'État (trois fois leur poids) et celles d'ailleurs reliées aux siennes, sauf ennemies. Personne ne prête à un État déjà enfoncé (sous −0,5 année de recette), ni à celui qui vient de faire défaut. La cause : le tribut, la guerre, le fléau, sinon le commerce.
+2. **L'altération** (`debasement`). Sous −0,5, l'État met moins de métal dans ses pièces : 0,04 par an, jusqu'à la moitié. Il y gagne un dixième de recette par an. Les prix rejoignent `1 / titre` d'un quart de l'écart par an, donc jusqu'au double. La bonne monnaie revient une fois une demi-année de recette d'avance.
+3. **La fin de la dette**, à −1,5 après cinq ans au moins :
+   - la créancière est une ville de l'État qui pèse au moins la moitié de la capitale, et aucune des deux n'est occupée : elle **prend le pouvoir** (`capital_moved`, `byLender`) ;
+   - sinon, la **banqueroute** (`bankruptcy`) : la créancière perd trois dixièmes de sa richesse, la stabilité baisse de 0,1, les relations avec l'État de la créancière de 0,3.
+   - Dans les deux cas la dette est effacée, et plus personne ne prête pendant trente ans.
+4. **La révolte de l'impôt** (`tax_revolt`). Des prix à 1,4 fois l'ordinaire, un trésor vide et une stabilité sous 0,6 soulèvent la plus grande ville hors de la capitale, une fois en quarante ans au plus. L'État cède en partie : il remet du métal dans ses pièces.
+
+Une monnaie affaiblie appauvrit aussi les villes qui s'en servent (2 % par an quand les prix ont doublé). Une crise (`economic_era`) sans guerre ni fléau pendant ce temps a l'altération pour cause. La stabilité lisait déjà la dette ; sa cause remonte maintenant à l'emprunt.
+
+Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajouteront aux villes dans `chercherPreteuse`.
+
+### 18.2 En jeu
+
+- Le résumé garde les monnaies affaiblies (`present.money` : l'État, le niveau des prix, l'événement d'origine). `presentDe` le rend par ville.
+- **Les prix** (`src/core/economie/prix.ts`) : le facteur de chaque famille est multiplié par ce niveau, par-dessus la rareté et hors de sa fourchette. Le prix de base des règles ne change pas. Quand la rareté n'y est pour rien, la raison donnée est la monnaie.
+- **La revente** se compte en bonne monnaie : une dévaluation ne fait pas la fortune de qui change de ville.
+- Un monde plus ancien repart d'une bonne monnaie à sa prochaine année simulée. Aucune migration.
+
+### 18.3 Mesures (Anteau, 2 000 ans)
+
+Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans, sous les 150 ms de la §12.9 (`temps_monnaie`).
+
+## 19. Les lieux d'aventure (V4-43, 27 décembre)
+
+Un lieu d'aventure est ce qu'un fait de l'histoire a vidé. Le calcul (`history/lieuxAventure.ts`) passe après la simulation, comme les légendes et les artefacts : il ne change pas l'histoire et ne coûte rien au pas annuel.
+
+### 19.1 D'où ils viennent
+
+Un ou deux lieux par région, chacun né d'un fait **gardé dans la frise**. Le genre se tire d'abord, le fait ensuite : une région pleine d'épidémies garde une chance d'avoir son temple.
+
+| Genre | Fait |
+|---|---|
+| Ville morte | `ruin` (elle garde son nom, son emplacement et sa page de ruine) |
+| Tombeau | `state_fall`, près de la dernière capitale |
+| Forteresse | `town_taken`, `war_end` |
+| Lazaret | `epidemic` |
+| Mine | une crise (`economic_era`), près d'une ville à 500 m d'altitude ou plus |
+| Temple | `state_religion`, `schism` |
+| Village | famine, sécheresse, crue, séisme, tempête, sauterelles, éruption, incendie, exode, gibier décimé, hiver des loups |
+| Camp | `uprising`, `tax_revolt` |
+
+Une région sans fait local prend une guerre de son État, sinon un âge du climat. Le lieu est à 3 à 18 km d'une ville de la carte (la distance de la ruine pour une ville morte).
+
+Le résumé garde sept valeurs par lieu (`history.places`). Un monde créé avant ce ticket n'en a pas.
+
+### 19.2 Ce qu'ils contiennent
+
+`contenuDuLieu` le redéduit à graine fixe, sans rien stocker : le peuple qui l'a bâti et la langue des inscriptions, ce qui y est resté, ce qui s'y est installé, ses pièces, son piège. Les artefacts y ont leur place : la couronne dans le tombeau de son royaume, la relique ou l'épée d'une figure là où son fait s'est joué.
+
+**Aucun chiffre n'est écrit ici** (règle 8). Un objet laissé est une fiche d'équipement du SRD, avec son prix ; un piège, une fiche du SRD à la tranche du niveau de qui entre ; les occupants, des fiches du ruleset au budget de rencontre, jamais au-dessus du niveau du personnage.
+
+### 19.3 En jeu
+
+1. **On en entend parler.** À l'auberge, à la taverne ou au marché, certains jours, ou en demandant (« y a-t-il des ruines par ici ? », « que sais-tu du Tombeau royal ? »). La page naît alors, avec « Ce qu'on en dit ». Le nom et la distance sont vrais ; le reste l'est une fois sur trois. Quand le fait a sa légende (§5.8), la rumeur la suit : la date décalée, les morts grossis, un dieu pour cause. La vérité est dans la section « Histoire », réservée au MJ : le récit la connaît et ne la dit pas (ADR 0117).
+2. **On y va par la route** (`carteAvecLesLieux`) : un lieu connu est une étape au bout d'un sentier, avec ses heures de marche et ses imprévus. On en repart de même.
+3. **On y entre.** La première fois naissent ce qu'on y voit, les pièces (leur plan se tire à la demande, avec quatre gabarits de ruine sans feu ni lumière), ce qui y est caché et le piège. Ce qui occupe le lieu attaque.
+4. **On fouille, puis on prend** (« je prends le livre », « j'emporte tout ») : seul ce qui a été trouvé entre dans le sac. « Annuler ce tour » le remet à sa place.
+
+Les repaires des puissances attendent V4-42 ; la langue de nommage d'un peuple (V4-37) nommera ces lieux quand elle sera fusionnée.
+
+### 19.4 Mesures (Anteau)
+
+Les 149 régions habitées ont toutes un ou deux lieux, à 200, 500, 1 000 et 2 000 ans (189 à 203 lieux), tous avec leur cause dans la frise. Le résumé grossit d'environ 15 ko.
+
+## 20. La mémoire et le mensonge (V4-45, 28 décembre)
+
+La frise dit ce qui s'est passé ; personne ne la lit que le MJ. Ce qu'on entend en jeu est une **version**, celle d'un peuple. Le calcul passe après la simulation et ne change pas l'histoire.
+
+### 20.1 Ce qui se garde
+
+Le résumé (`history/memoire.ts`) garde deux choses, à l'exclusion de toute version :
+
+- **les faits à deux camps** (`accounts`) : au plus 80 paix, 50 sièges et 20 schismes. Ceux dont une légende est née et les derniers de chaque État passent d'abord. Une guerre compte les morts de ses deux chefs (`war_end.deaths`), dits aussi dans la frise ;
+- **les noms effacés** (`erased`), un par État au plus : une maison chassée du trône, un culte que l'État a quitté (six fois sur dix). **Un nom dont plus rien ne se souviendrait n'est pas effacé** : il faut une ville d'un autre État qui a accueilli l'exil ou garde le culte, ou un temple oublié (§19).
+
+### 20.2 Les versions
+
+`versionDe` les redéduit à graine fixe (`history/recits.ts`). Deux personnes du même camp disent la même chose.
+
+| | Ce que dit chaque camp |
+|---|---|
+| Qui a commencé | Toujours l'autre |
+| Qui a gagné | Le vainqueur le dit ; le vaincu parle de trahison, ou d'une victoire à lui ; après une paix blanche, c'est l'autre qui a demandé la paix |
+| Les morts | Qui gagne diminue les siens et grossit ceux d'en face ; qui perd fait l'inverse. Une légende grossit encore (§5.8) |
+| Une ville prise | Reprise « de droit », ou volée et pillée |
+| Un schisme | La vraie foi sauvée, ou des égarés |
+
+Une personne garde la version de **son peuple** quand il n'est que d'un côté ; sinon celle de l'État qui tenait la ville **à l'époque** ; sinon celle de son État. Loin des deux camps, on ne tranche pas. Une légende sans deux camps change de dieu avec la ville qui la raconte.
+
+Un nom effacé se tait chez qui l'a effacé (« on a martelé son nom sur les pierres »), jusque dans le titre de sa page, et se dit là où l'on s'en souvient.
+
+### 20.3 Qui raconte, et comment
+
+Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou son État, chacun peut le savoir : à la veillée, en chanson à l'auberge, ou par les livres d'un temple ou d'une famille noble. Ce qui est arrivé ailleurs ne se raconte que par qui voyage, qui prie (la foi, les fléaux) ou qui monte la garde (la guerre). Une ville épargnée par l'histoire se raconte ce qui est arrivé à la plus proche, le long des routes.
+
+`choisirUnRecit` prend d'abord ce que la phrase nomme, puis le sujet demandé, puis une version jamais entendue, une histoire d'ici, et une piste vers un lieu ou un objet.
+
+### 20.4 En jeu
+
+1. **On demande** (« connais-tu une vieille légende ? », « parle-moi de la guerre ») à une personne ou à la cantonade ; ou l'on arrive un soir à l'auberge, et l'on chante. L'IA reçoit la version en fait établi, et n'y ajoute rien (ADR 0148).
+2. **Le wiki** ouvre une page pour le fait, avec les seules versions entendues : « Selon Bran (Romnyvania) : … ». La vérité y est, dans un bloc réservé au MJ.
+3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
+4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.
+
+---
+
+## 21. Les artefacts jouables (V4-51, 28 décembre)
+
+Un artefact de l'histoire s'équipe et sert. Deux valeurs le décrivent, et l'une ne dit rien de l'autre : **ce qu'il est** (sa puissance) et **ce qu'on en dit** (sa renommée). Tout est dans `history/artefacts.ts` et `history/natureDesArtefacts.ts` ; rien n'est stocké, tout se redéduit du résumé à graine fixe.
+
+### 21.1 Combien, et de quels faits
+
+Le nombre suit la durée et la taille de l'histoire (`nombreDArtefacts`), 126 au plus et moins de 16 ko dans le résumé. Les genres prennent chacun leur tour, pour qu'aucun ne chasse les autres.
+
+| Genre | Né de |
+|---|---|
+| Épée | Une victoire |
+| Armure | La défaite qui a coûté sa capitale à un État |
+| Relique, livre | Une figure d'un fléau ; un livre si elle pratiquait la magie |
+| Couronne | Un royaume tombé |
+| Instrument, bâton | Une figure de révolte ; un bâton si elle pratiquait la magie |
+| Sceau | Une fondation |
+| Bâton | Une figure qui a mené un exode |
+
+### 21.2 Ce qu'il est, ce qu'on en dit
+
+- **La puissance** va de rien à légendaire. Une figure qui pratiquait la magie laisse presque toujours un objet magique, et plus fort ; un fait majeur et mille ans d'âge aident un peu. **Beaucoup n'ont aucune magie.** Qui pratiquait la magie se tire d'après le rôle (`pratiquaitLaMagie`) : V4-42 remplacera ce seul endroit.
+- **Le but** (vaincre, protéger, régner, guérir, sceller) vient du genre, avec une part de hasard. Il oriente le choix de la fiche.
+- **La renommée** va d'oublié à connu de tous : les légendes (§5.8), les récits gardés (§20.1), l'importance de la figure. Une maison effacée emporte ses objets dans l'oubli.
+
+Seul un artefact qui porte une vraie magie marque la terre (V4-99) ou maudit un lieu (V4-240).
+
+### 21.3 De l'origine aux propriétés
+
+La table `PROPRIETES` donne, par genre, des **clés de fiches** d'objets magiques du SRD et les buts qu'elles servent ; aucun chiffre. La rareté se lit sur la fiche **du ruleset de la partie**. Le moteur prend une fiche de la rareté voulue, qui sert le but si possible ; à défaut une plus modeste, jamais une plus forte ; sans aucune, l'objet est ordinaire.
+
+### 21.4 En jeu
+
+1. **On le trouve** dans un lieu d'aventure (§19) et on le prend. Il entre dans le sac sous son nom, avec l'apparence d'un objet ordinaire (« Épée de Marn (Épée longue) »), marqué non identifié, **qu'il soit magique ou non**. Son identité est rangée à part (V4-95).
+2. **Sa page** naît, avec « Ce qu'on en dit », vrai ou faux. Ce qu'il est, sa renommée et qui le veut sont dans l'infobox réservée au MJ.
+3. **Sa nature se découvre** comme pour tout objet : une heure d'étude, le sort Identification, ou en s'en servant. La page l'écrit alors, à la suite de la rumeur.
+
+### 21.5 Qui le veut
+
+`pretendantsDe`, d'après la renommée et jamais la puissance : personne pour un objet oublié, trois au plus. Dans l'ordre : la maison de la figure (pour une couronne, celle d'une figure du royaume tombé), le clergé pour ce qui guérit ou scelle, l'État, une personne qui collectionne dans une grande ville.
+
+### 21.6 La convoitise
+
+Le personnage qui porte **au vu de tous** un artefact connu de tout un pays, dans une ville où un prétendant a des gens, y laisse un tort (`intrigues/convoitise.ts`) : une dépossession, dont il est l'auteur, une fois par objet et par prétendant dans chaque ville. Les suites ordinaires (`intrigues.md` §13) font le reste : on se plaint, on demande réparation, on fait chanter, on se venge, et les attitudes suivent. Un objet caché ne se remarque pas.
