@@ -31,6 +31,7 @@ import { rollDice } from "../dice/roll";
 import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
 import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/playable";
+import type { RollOption } from "../schemas/rule-blocks/rollOptions";
 import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
@@ -222,6 +223,14 @@ export interface ResolvedFeature {
   weapons?: ArmeDAptitude[];
   /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
   option?: string;
+  /** V4-211 (brique A14) : ce que la règle propose de cocher au moment d'un jet (bloc `roll_options`). */
+  rollOptions?: RollOption[];
+  /**
+   * V4-211 : la clé sous laquelle ses choix sont stockés, quand ce n'est pas la sienne. Une aptitude de sous-classe
+   * garde `<sous-classe>.<identifiant du nom>` (`hunter.hunter-s-prey`), alors que les règles la citent par sa
+   * fiche (`hunter-hunters-prey`) : `clesDesAptitudes` et `choixParRegle` font le pont.
+   */
+  choicePrefix?: string;
 }
 
 /**
@@ -229,8 +238,30 @@ export interface ResolvedFeature {
  * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
  * avec Attaques primitives » : `choice:druid-elemental-fury.fury=primal-strike`).
  */
-export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option">[]): string[] {
-  return features.flatMap((f) => (f.option ? [f.key, `${f.key}=${f.option}`] : [f.key]));
+export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option" | "choicePrefix">[]): string[] {
+  const prefixes = features.filter((f) => f.choicePrefix !== undefined);
+  return features.flatMap((f) => {
+    if (!f.option) return [f.key];
+    const cle = `${f.key}=${f.option}`;
+    // V4-211 : le choix d'une aptitude de sous-classe se cite aussi par la clé de sa fiche.
+    const regle = prefixes.find((r) => f.key.startsWith(`choice:${r.choicePrefix}.`));
+    return regle ? [f.key, cle, `choice:${regle.key}${cle.slice(`choice:${regle.choicePrefix}`.length)}`] : [f.key, cle];
+  });
+}
+
+/**
+ * V4-211 — les réponses du personnage, citées aussi par la clé de la fiche qui les demande
+ * (`land-circle-of-the-land-spells.land`) quand elles sont stockées sous celle de la sous-classe.
+ */
+export function choixParRegle(choices: CharacterBuild["choices"], features: readonly Pick<ResolvedFeature, "key" | "choicePrefix">[]): CharacterBuild["choices"] {
+  const alias = features.flatMap((f) =>
+    f.choicePrefix === undefined
+      ? []
+      : Object.entries(choices ?? {})
+          .filter(([cle]) => cle.startsWith(`${f.choicePrefix}.`))
+          .map(([cle, valeur]) => [`${f.key}${cle.slice(f.choicePrefix!.length)}`, valeur] as const)
+  );
+  return alias.length === 0 ? choices : { ...Object.fromEntries(alias), ...choices };
 }
 
 /** Un sort accordé par une aptitude, sur la fiche calculée (V3.1-116). DD et attaque se calculent avec SA caractéristique, pas celle de la classe. */
@@ -1096,6 +1127,7 @@ export function characterSheet(
 
   // V3.1-168 (ADR 0077) : les retouches des aptitudes (Aura étendue) s'appliquent avant tout calcul.
   const features = applyPatches(build.featureKeys.map((k) => ruleset.features[k]).filter((f): f is ResolvedFeature => f != null));
+  const choix = choixParRegle(build.choices, features);
   // V3.1-168 : ce que l'équipement permet (`when`) — la catégorie d'armure portée, un bouclier.
   const armurePortee = equipment.find((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield")?.armorCategory;
   const categorie = armurePortee ? (armurePortee.toLowerCase() as "light" | "medium" | "heavy") : "none";
@@ -1123,7 +1155,7 @@ export function characterSheet(
     ...features.flatMap((f) => f.modifiers),
     ...activeEffects.flatMap((e) => e.modifiers),
     ...equipment.filter(objetActif).flatMap((e) => e.modifiers),
-  ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, build.choices) ?? m.target] : []));
+  ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, choix) ?? m.target] : []));
   // Connues seulement si le ruleset a lu des maîtrises de classe : une classe maison sans liste ne pénalise personne.
   const formationsConnues = build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
   const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? [])]);
@@ -1149,7 +1181,7 @@ export function characterSheet(
     }),
   ].filter((b) => equipementPermet(b.m.when)).flatMap((b) => {
     // V4-118 (H2) : un joker de choix donne une cible par réponse.
-    return resolveChoiceTargets(b.m.target, build.choices).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
+    return resolveChoiceTargets(b.m.target, choix).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
   });
   // V4-173 : une condition `has_feature` se fige ici, avec les règles du personnage (Tueur implacable).
   const aptitudesDuPerso = clesDesAptitudes(features);

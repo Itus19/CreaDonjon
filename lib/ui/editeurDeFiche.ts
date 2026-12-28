@@ -20,7 +20,7 @@ import { aptitudesDeLaClasse, progressionNeuve } from "@/lib/ui/classeEditeur";
 /** Les blocs qu'on saisit dans l'éditeur, par type de fiche, dans l'ordre de la fiche. Une famille se branche en s'ajoutant ici (§5). */
 export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   spell: ["spell_casting", "effects", "scaling", "description"],
-  feature: ["feat", "prerequisites", "activation", "modifiers", "granted_spells", "triggers", "description"],
+  feature: ["feat", "prerequisites", "activation", "roll_options", "modifiers", "granted_spells", "triggers", "description"],
   condition: ["condition_effects", "activation", "description"],
   subclass: ["subclass_features", "subclass_spellcasting", "description"],
   species: ["species_traits", "description"],
@@ -96,6 +96,8 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return { effects: [] };
     case "subclass_features":
       return { features: [] };
+    case "roll_options":
+      return { options: [] };
     case "granted_spells":
       return { spells: [] };
     case "species_traits":

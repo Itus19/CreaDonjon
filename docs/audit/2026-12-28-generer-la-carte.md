@@ -27,6 +27,8 @@ Le site public d'Azgaar (1.164.0, licence MIT), dans un navigateur sans écran, 
 
 L'essai a d'abord échoué au dernier pas : l'import refusait les cartes de 1.164. C'est corrigé (V4-243).
 
+*Précisé par V4-244 :* une seule carte ne charge pas toutes les bases de noms. La copie complète pour la génération pèse 3 Mo.
+
 **Pas mesuré** : la Surface de l'auteur et un téléphone, plus lents.
 
 ## 3. Les trois voies

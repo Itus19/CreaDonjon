@@ -285,7 +285,15 @@ export interface PreReglage {
    * V4-173 (esquisse 1A) : un test de Perception ou de Survie pendant un combat : « Qui cherchez-vous ? »
    * liste les créatures ; la choisie part dans `cible` de la route de la fiche, qui calcule l'Avantage.
    */
-  chercher?: { cibles: CibleDeJet[] };
+  chercher?: {
+    cibles: CibleDeJet[];
+    /**
+     * V4-195 (Charmé à la table, esquisse A) : le même choix pour un test social, « Charmé par toi : <nom> » ;
+     * le titre et la pastille « personne » changent, déjà traduits. Absents : ceux de la recherche.
+     */
+    titre?: string;
+    personne?: string;
+  };
 }
 
 /** V4-129 — un choix à cocher dans l'outil, avant le lancer : son libellé et ce qu'il fait, déjà traduits. */
@@ -370,8 +378,14 @@ export function cheminAction(action: ActionFiche): "ability-check" | "skill-chec
 /** La partie propre au test dans le corps de la requête (`ability`, `skill`, ou rien pour l'initiative). */
 export function corpsAction(action: ActionFiche, cibleId?: string | null): { ability: Ability } | { skill: Skill; cible?: string } | Record<string, never> {
   if (action.kind === "ability" || action.kind === "save") return { ability: action.ability };
-  if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: `participant:${cibleId}` } : {}) };
+  // V4-195 : une cible déjà préfixée (`entity:<id>`, hors combat) part telle quelle ; sinon, c'est une ligne du combat.
+  if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: cibleId.includes(":") ? cibleId : `participant:${cibleId}` } : {}) };
   return {};
+}
+
+/** V4-195 (Charmé à la table) : un test social peut viser une créature que le personnage a charmée. */
+export function charmePeutViser(action: ActionFiche | undefined): boolean {
+  return action?.kind === "skill" && ["deception", "intimidation", "performance", "persuasion"].includes(action.skill);
 }
 
 /** V4-173 (esquisse 1A) : chercher ou pister, c'est Perception ou Survie. */

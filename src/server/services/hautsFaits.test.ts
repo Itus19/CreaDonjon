@@ -58,7 +58,7 @@ beforeEach(() => {
 
 describe("releverLesCoups — V3.2-166", () => {
   it("tuer un PNJ devant deux autres : un haut fait avec deux témoins, qui le savent, lié au tour", async () => {
-    expect(await releverLesCoups(supabase, scene, { combatId: "cb", agresseurId: PJ, coups: [{ who: "participant:a", from: 4, to: 0 }] })).toBe(1);
+    expect(await releverLesCoups(supabase, scene, { combatId: "cb", agresseurId: PJ, coups: [{ who: "participant:a", from: 4, to: 0 }] })).toMatchObject([{ kind: "meurtre", victimId: BRAM, victimeTemoin: false }]);
     expect(hautsFaits).toMatchObject([{ kind: "meurtre", gravity: "marquant", witnessIds: [ILSE, MIRA], victimEntityId: BRAM, factionEntityId: "guilde", summary: "Ash a tué Bram.", origin: "engine", sourceEventId: "tour-1", occurredHour: 100, anonymousWitnesses: 1 }]);
     expect(savoirs).toEqual([
       {
@@ -85,7 +85,7 @@ describe("releverLesCoups — V3.2-166", () => {
   });
 
   it("un coup qui ne fait tomber personne ne lit rien et n'écrit rien", async () => {
-    expect(await releverLesCoups(supabase, scene, { combatId: "cb", agresseurId: PJ, coups: [{ who: "participant:a", from: 4, to: 2 }] })).toBe(0);
+    expect(await releverLesCoups(supabase, scene, { combatId: "cb", agresseurId: PJ, coups: [{ who: "participant:a", from: 4, to: 2 }] })).toEqual([]);
     expect(hautsFaits).toEqual([]);
   });
 });

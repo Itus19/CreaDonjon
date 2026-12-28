@@ -1649,7 +1649,8 @@ export function facteurDesZonesEn(zones: readonly ZonePosee[], pt: Point): numbe
     if (!dansLaZone(z, pt)) continue;
     f = Math.max(f, z.zone.scene?.difficult_terrain ? 2 : 1, z.zone.wall?.movement_cost ?? 1);
   }
-  return f;
+  // V4-195 : la Vitesse réduite de moitié (Esprits gardiens) double ce qui précède, une seule fois.
+  return zones.some((z) => z.zone.scene?.half_speed && dansLaZone(z, pt)) ? f * 2 : f;
 }
 
 export function coutDuPas(
@@ -1666,7 +1667,9 @@ export function coutDuPas(
   const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
   // V4-187 : dans une ligne de vent, avancer vers son porteur coûte le double (Bourrasque).
   const contraires = ventsContraires(zones, avant, apres);
-  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && !autreTerrain) return d;
+  // V4-195 : la Vitesse réduite de moitié (Esprits gardiens) double le coût, en plus du terrain difficile.
+  const ralentissantes = zones.filter((z) => z.zone.scene?.half_speed);
+  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && ralentissantes.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
@@ -1676,7 +1679,7 @@ export function coutDuPas(
       difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) || contraires.some((z) => dansLaZone(z, milieu)) ? 2 : 1,
       ...lents.filter((z) => dansLaZone(z, milieu)).map((z) => z.zone.wall!.movement_cost!),
     );
-    cout += troncon * facteur;
+    cout += troncon * facteur * (ralentissantes.some((z) => dansLaZone(z, milieu)) ? 2 : 1);
   }
   return Math.round(cout * 100) / 100;
 }
@@ -1907,6 +1910,15 @@ export function apercuDeLaPoussee(
   const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
   const depart = new Map(creatures.map((c) => [c.id, c.pos]));
   return poussesHorsDuMur(z, creatures.map((c) => ({ ...c, retourne: retournes.includes(c.id) }))).map((x) => ({ id: x.id, de: depart.get(x.id)!, vers: x.point }));
+}
+
+/** V4-209 — les créatures prises dans un mur à coudes qu'on trace (Mur de vent), avant de le valider. */
+export function prisDansLesCoudes(mur: { tailleMax: number; epaisseur: number }, points: readonly Point[], creatures: readonly { id: string; pos: Point | null }[]): string[] {
+  const area: ZoneFigee["area"] = { shape: "line", size: mur.tailleMax, width: mur.epaisseur, origin: "point" };
+  const pose = murPoseParCoudes({ angle: 0 }, area, points);
+  if (!pose) return [];
+  const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
+  return creatures.flatMap((c) => (c.pos && dansLeMur(z, c.pos) ? [c.id] : []));
 }
 
 /**

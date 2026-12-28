@@ -498,6 +498,7 @@ const zSpeciesFields = z.object({
   sizes: z.array(z.object({ label: z.string().min(1), range: z.string().optional() })).optional(),
   speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }).optional(),
   lifespan: z.string().optional(),
+  adult_age: z.number().int().min(1).max(5_000).optional(),
   traits: z.array(zSlug),
   /** V4-58 : une fiche de lignage nomme son espèce ; elle n'a alors ni taille ni vitesse à elle. */
   lineage_of: zSlug.optional(),
@@ -527,6 +528,7 @@ function buildSpecies(raw: RawRecord): Built {
         sizes: fields.sizes,
         ...(fields.speed !== undefined ? { speed: { value: fields.speed, unit: "ft" } } : {}),
         lifespan: fields.lifespan,
+        adult_age: fields.adult_age,
         traits: fields.traits.map((key) => ({ kind: "rule", key })),
       },
       150
@@ -795,6 +797,8 @@ export interface MecaniqueSaisie {
   resources?: unknown;
   activation?: unknown;
   coverage?: unknown;
+  /** V4-211 : ce que la règle propose au moment d'un jet (bloc `roll_options`). */
+  roll_options?: unknown;
   /** V4-197 (Adversité diminuée) : les sauvegardes que ses règles changent (bloc `forced_save_failures`). */
   forced_save_failures?: unknown;
   /** Une sous-classe : ses colonnes propres (dés psioniques), fusionnées dans son bloc `subclass_features`, ses renvois gardés. */
@@ -817,12 +821,13 @@ export interface MecaniqueSaisie {
   area?: unknown;
 }
 
-const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
+const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "roll_options" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
   modifiers: { label: "Modificateurs", order: 190 },
   choices: { label: "Choix", order: 195 },
   triggers: { label: "Déclencheurs", order: 200 },
   resources: { label: "Ressources", order: 210 },
   activation: { label: "Activations", order: 220 },
+  roll_options: { label: "Options au jet", order: 222 },
   forced_save_failures: { label: "Échecs automatiques", order: 225 },
   coverage: { label: "Couverture", order: 230 },
 };
@@ -836,7 +841,7 @@ function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
   }
   if (plein(m.grants) || m.presets) blocs.push(block("choices", RANGS.choices.label, "key_values", { grants: m.grants ?? [], ...(m.presets ? { presets: m.presets } : {}) }, RANGS.choices.order));
   if (plein(m.triggers)) blocs.push(block("triggers", RANGS.triggers.label, "key_values", { triggers: m.triggers }, RANGS.triggers.order));
-  for (const type of ["resources", "activation", "forced_save_failures", "coverage"] as const) {
+  for (const type of ["resources", "activation", "roll_options", "forced_save_failures", "coverage"] as const) {
     if (m[type] !== undefined) blocs.push(block(type, RANGS[type].label, "key_values", m[type], RANGS[type].order));
   }
   if (m.granted_spells !== undefined) blocs.push(block("granted_spells", "Sorts toujours préparés", "table", m.granted_spells, 140));

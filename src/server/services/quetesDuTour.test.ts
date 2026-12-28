@@ -217,6 +217,14 @@ describe("quetesDuTour — le tamis du présent (V4-222)", () => {
     expect(lectures).toEqual([]);
   });
 
+  it("V4-46 : une nouvelle dite au personnage est une nouvelle qu'il peut porter ailleurs, pas avant", async () => {
+    const nouvelle = { id: "ev-1", key: "incendie", cityId: "place", ville: "Hornver", phrase: incendie.phrase!, heure: (JOUR - 1) * 24 };
+    avec({ ...incendie, nouvelle });
+    expect(scene!.nouvellesSues).toBeUndefined();
+    await jouer("je marche");
+    expect(scene!.nouvellesSues).toEqual([{ ...nouvelle, dites: [] }]);
+  });
+
   it("qu'une affaire touche une personne présente, et elle vient demander de l'aide d'elle-même", async () => {
     avec(incendie, affaire);
     aide = { donneur: "Mira", title: "Aider Mira", etapes: ["Découvrir qui la menace"] };
