@@ -236,29 +236,28 @@ export async function entendreSaReputation(
 }
 
 /**
- * V3.2-169 — La narration dit qu'un PNJ présent parle au personnage de ce
- * qu'on raconte sur lui (`pc_hears_rumour`). Le moteur vérifie : le PNJ est
- * dans la pièce et a vraiment entendu des rumeurs (V3.2-168) ; le personnage
- * les apprend alors, dans la version de la ville, lié au tour (« Annuler ce
- * tour » les fait oublier). Sinon, rien : l'IA n'invente pas une rumeur.
+ * V3.2-169, V4-22 — Un PNJ présent dit au personnage ce qu'on raconte à son
+ * sujet, une rumeur que le moteur a choisie (`tirerLaParole`). Vérifié : le PNJ
+ * est dans la pièce et l'a vraiment entendue (V3.2-168) ; le personnage
+ * l'apprend alors, dans la version de la ville, lié au tour (« Annuler ce
+ * tour » la fait oublier).
  *
  * Coût : la scène, ce que le PNJ sait du personnage, puis la réserve de
  * rumeurs et une écriture de facettes seulement s'il sait quelque chose.
  */
 export async function raconterSaReputation(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; pcEntityId: string; callerId: string; npcId: string; sessionEventId: string }
+  p: { worldId: string; campaignId: string; pcEntityId: string; callerId: string; npcId: string; deedId: string; sessionEventId: string }
 ): Promise<number> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return 0;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene?.locationId || !presentsIci(scene).some((x) => x.entityId === p.npcId)) return 0;
   const sait = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: [p.npcId] });
-  const deedIds = sait.flatMap((k) => (k.source === "rumour" && k.facet?.startsWith("rumour:") ? [k.facet.slice("rumour:".length)] : []));
-  if (deedIds.length === 0) return 0;
+  if (!sait.some((k) => k.source === "rumour" && k.facet === facetteDeRumeur(p.deedId))) return 0;
   const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
   if (!reserve?.cityId) return 0;
-  const existants = new Set(reserve.faits.map((f) => f.id));
-  return entendreSaReputation(supabase, { campaignId: p.campaignId, cityId: reserve.cityId, deedIds: deedIds.filter((id) => existants.has(id)), userId: p.callerId, sourceEventId: p.sessionEventId });
+  if (!reserve.faits.some((f) => f.id === p.deedId)) return 0;
+  return entendreSaReputation(supabase, { campaignId: p.campaignId, cityId: reserve.cityId, deedIds: [p.deedId], userId: p.callerId, sourceEventId: p.sessionEventId });
 }
 
 export interface TaReputation {

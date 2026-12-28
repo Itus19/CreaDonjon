@@ -39,6 +39,12 @@ export interface Absent {
   /** Le notable tiré qu'elle est, ou le proche calculé d'un présent (`kin:`, V4-238) ; `null` pour un personnage écrit dans le wiki. */
   notableId: string | null;
   label: string;
+  /** V4-22 — une personnalité publique : tout le monde sait où la trouver. */
+  enVue?: true;
+  /** V4-22 — elle vit ou travaille dans la ville. */
+  deLaVille?: true;
+  /** V4-22 — le présent dont elle est la proche. */
+  deQui?: string;
 }
 
 /** Un personnage du wiki (ni le personnage joué, ni une page de notable). */
@@ -61,9 +67,9 @@ export function absentsDeLaVille(params: {
   wikiDeLaVille?: ReadonlySet<string>;
 }): Absent[] {
   const publics = new Set(figuresPubliques(params.notables).map((n) => n.id));
-  const notable = (n: Notable): Absent => ({ id: params.pages.get(n.id) ?? n.id, notableId: n.id, label: n.label });
+  const notable = (n: Notable): Absent => ({ id: params.pages.get(n.id) ?? n.id, notableId: n.id, label: n.label, deLaVille: true, ...(publics.has(n.id) ? { enVue: true as const } : {}) });
   const pagesDeNotables = new Set(params.pages.values());
-  const wiki = (params.wiki ?? []).filter((p) => !pagesDeNotables.has(p.id)).map((p): Absent => ({ id: p.id, notableId: null, label: p.name }));
+  const wiki = (params.wiki ?? []).filter((p) => !pagesDeNotables.has(p.id)).map((p): Absent => ({ id: p.id, notableId: null, label: p.name, ...(params.wikiDeLaVille?.has(p.id) ? { deLaVille: true as const } : {}) }));
   const deLaVille = (a: Absent) => params.wikiDeLaVille?.has(a.id) ?? false;
   const ordre = [
     ...params.notables.filter((n) => publics.has(n.id)).map(notable),

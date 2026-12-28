@@ -28,7 +28,7 @@ vi.mock("@/src/server/repos/sessions", async (reel) => ({ ...(await reel<object>
 vi.mock("@/src/server/services/turnContext", () => ({
   buildSoloTurnContext: async (_s: unknown, p: { conteuse?: string }) => {
     contextes.push(p);
-    return { text: "le contexte du tour", npcIds: [], knownEntityIds: [], recentNarrations: [], addressedNpcId: "esquisse-1", addressedIsQuestion: true, npcs: [{ id: "esquisse-1", name: "Une rousse", attitudeLabel: null, zone: "near" }], trueNames: [{ entityId: "e", trueName: "Mabelle" }], offerableQuestIds: [], questSteps: [], intrigueStates: [], menaceStates: [], cityId: null, intrigueTokens: [], schedulePlaceIds: [], absents: [], wikiRooms: [], playerName: "Perrin" };
+    return { text: "le contexte du tour", npcIds: [], knownEntityIds: [], recentNarrations: [], addressedNpcId: "esquisse-1", addressedIsQuestion: true, npcs: [{ id: "esquisse-1", name: "Une rousse", attitudeLabel: null, zone: "near" }], trueNames: [{ entityId: "e", trueName: "Mabelle" }], offerableQuestIds: [], questSteps: [], intrigueStates: [], menaceStates: [], cityId: null, intrigueTokens: [], wikiRooms: [], playerName: "Perrin" };
   },
 }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: vi.fn(), recordSketchSpeechAndMaybeAnchor: espions.recordSketch, revelerEsquissesNommees: espions.revelerEsquisses }));

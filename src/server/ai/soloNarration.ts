@@ -1,9 +1,5 @@
 import "server-only";
 import { chronometre } from "@/lib/mesure/chrono";
-import type { RendezVousPropose } from "@/src/core/worldgen/agenda";
-import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
-import { noterTemoignage } from "@/src/server/services/testimony";
-import type { TemoignagePropose } from "@/src/core/worldgen/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
@@ -19,7 +15,7 @@ import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
-import { proposerSurnom, raconterSaReputation } from "@/src/server/services/reputation";
+import { proposerSurnom } from "@/src/server/services/reputation";
 import type { DeedKind } from "@/src/core/reputation/natures";
 import { nombreDeTemoins, proposerHautFait } from "@/src/server/services/hautsFaits";
 import { jugerLesActes } from "@/src/server/services/justice";
@@ -27,7 +23,6 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
 import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { faitsDesPresents } from "@/src/server/services/presentsDuTour";
-import { appliquerAveu } from "@/src/server/services/aveux";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
@@ -43,7 +38,6 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 import { AiProviderError, type AiProvider } from "./provider";
 import { AiRateLimitError, runAiCompletion } from "./callAi";
 import type { WorldNoteAspect } from "@/src/core/ai/npcPortrait";
-import { shareNpcKnowledge, spreadRumour } from "@/src/server/services/npcKnowledge";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
@@ -128,13 +122,6 @@ interface NarrationAttempt {
   npcReaction?: { npcId: string; text: string };
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
-  /** V3.2-80 — un PNJ dit à un autre ce qu'il sait du personnage ; une rumeur fausse. */
-  npcShare?: { fromId: string; toId: string };
-  npcRumour?: { npcId: string; claim: string };
-  /** V3.2-154 — un présent se confie : le repère cité, que le moteur juge (`appliquerAveu`). */
-  npcConfide?: { npcId: string; repere: string };
-  /** V3.2-169 — le présent qui raconte au personnage ce qu'on dit de lui. */
-  pcHearsRumour?: { npcId: string };
   /** V3.2-170 — le surnom que la foule donne au personnage. */
   pcTitle?: { title: string; deedKind: DeedKind };
   /** V3.2-157 — ce qu'un geste vu change au ressenti d'un présent (une ampleur nommée) ; `appliquerRessentis` juge. */
@@ -147,10 +134,6 @@ interface NarrationAttempt {
   questStep?: { token: string };
   /** V3.2-112 — l'intrigue touchée que le récit montre servie, par son repère (`I1`) ; le moteur la fait avancer plus tôt. */
   intrigueHelp?: { token: string };
-  /** V3.2-32 — un rendez-vous annoncé par un présent ; le moteur le juge avant de l'inscrire. */
-  schedule?: RendezVousPropose;
-  /** V3.2-38 — un présent parle d'un absent ; le moteur juge et note le témoignage. */
-  testimony?: TemoignagePropose;
   questOffer?: { questBlockId: string };
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
@@ -212,10 +195,6 @@ async function attemptNarration(
     worldNote: parsed.data.world_note
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
-    npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
-    npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
-    npcConfide: parsed.data.npc_confide ? { npcId: parsed.data.npc_confide.npc_id, repere: parsed.data.npc_confide.ref } : undefined,
-    pcHearsRumour: parsed.data.pc_hears_rumour ? { npcId: parsed.data.pc_hears_rumour.npc_id } : undefined,
     pcTitle: parsed.data.pc_title ? { title: parsed.data.pc_title.title, deedKind: parsed.data.pc_title.deed_kind } : undefined,
     pcDeed: parsed.data.pc_deed ? { kind: parsed.data.pc_deed.kind, gravity: parsed.data.pc_deed.gravity ?? null, victimId: parsed.data.pc_deed.victim_id ?? null } : undefined,
     npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
@@ -225,8 +204,6 @@ async function attemptNarration(
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
     intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
-    schedule: parsed.data.schedule,
-    testimony: parsed.data.testimony,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     ms,
@@ -316,7 +293,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(reglages.recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token) };
   marque("contexte de narration");
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
   marque("première narration (IA et application)");
@@ -324,8 +301,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
 
   let chosen = first;
   const chosenNpcs = npcs;
-  // V3.2-38 : les absents de la ville.
-  const chosenAbsents = firstContext.absents;
   // V3.2-95 : la table jeton → étape.
   const chosenSteps = firstContext.questSteps;
   // V3.2-112 : la table repère → intrigue.
@@ -448,18 +423,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-80 — ce que les PNJ se disent du personnage. Un tour déjà joué (« raconter autrement ») ne le refait pas. Best-effort.
-  if (params.npcCheckAllowed !== false && (chosen.npcShare || chosen.npcRumour)) {
-    const commun = { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.playerEntityId, callerId: params.userId, sourceEventId: event.id };
-    try {
-      if (chosen.npcShare) await shareNpcKnowledge(supabase, { ...commun, fromId: chosen.npcShare.fromId, toId: chosen.npcShare.toId });
-      if (chosen.npcRumour) await spreadRumour(supabase, { ...commun, npcId: chosen.npcRumour.npcId, claim: chosen.npcRumour.claim });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Savoir des PNJ impossible à transmettre", erreur);
-    }
-  }
-
   // V3.2-157 — un geste du personnage vu par un présent change ce qu'il ressent : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
   if (chosen.npcFeelings && chosen.npcFeelings.length > 0 && params.npcCheckAllowed !== false) {
     try {
@@ -506,41 +469,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Haut fait impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-154 — un présent se confie : le moteur juge le repère, et l'élément devient découvert. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.npcConfide && params.npcCheckAllowed !== false) {
-    try {
-      await appliquerAveu(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        npcId: chosen.npcConfide.npcId,
-        repere: chosen.npcConfide.repere,
-        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Aveu impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-169 — un présent raconte au personnage ce qu'on dit de lui : s'il l'a vraiment entendu, le personnage l'apprend. Best-effort.
-  if (chosen.pcHearsRumour && params.npcCheckAllowed !== false && UUID_FICHE.test(chosen.pcHearsRumour.npcId)) {
-    try {
-      await raconterSaReputation(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        pcEntityId: params.playerEntityId,
-        callerId: params.userId,
-        npcId: chosen.pcHearsRumour.npcId,
-        sessionEventId: event.id,
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Rumeur racontée au personnage non retenue", erreur);
     }
   }
 
@@ -636,48 +564,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Étape de quête impossible à cocher", erreur);
-    }
-  }
-
-  // V3.2-32 — un rendez-vous annoncé par un présent : le moteur le juge, l'inscrit ou consigne le refus.
-  // AVANT l'horloge, pour que la présence recalculée à l'heure suivante en tienne compte.
-  // Un tour déjà joué (« raconter autrement ») ne réinscrit rien. Best-effort.
-  if (chosen.schedule && params.npcCheckAllowed !== false) {
-    try {
-      const inscrit = await inscrireRendezVous(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        propose: chosen.schedule,
-        personnes: chosenNpcs.map((n) => n.id),
-        lieux: firstContext.schedulePlaceIds,
-      });
-      if (!inscrit.ok) console.warn(`Rendez-vous refusé par le moteur (${inscrit.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Rendez-vous impossible à inscrire", erreur);
-    }
-  }
-
-  // V3.2-38 — un présent a parlé d'un absent : le moteur juge, donne une page, note le témoignage attribué.
-  // Un tour déjà joué (« raconter autrement ») ne renote rien. Best-effort.
-  if (chosen.testimony && params.npcCheckAllowed !== false) {
-    try {
-      const note = await noterTemoignage(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        propose: chosen.testimony,
-        informants: chosenNpcs.map((n) => ({ id: n.id, name: n.name })),
-        absents: chosenAbsents,
-      });
-      if (!note.ok) console.warn(`Témoignage refusé par le moteur (${note.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Témoignage impossible à noter", erreur);
     }
   }
 

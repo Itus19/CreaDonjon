@@ -234,12 +234,6 @@ export interface TurnContextInput {
    * dans celle du personnage. Encadrés.
    */
   elsewhere?: { name: string; room: string | null }[];
-  /**
-   * V3.2-38 — les gens de la ville qui ne sont pas là et dont un présent peut
-   * parler (`testimony`), seulement quand le joueur pose une question. Leur
-   * libellé (« noble, d'âge mûr ») et leur repère. Encadrés.
-   */
-  absents?: { id: string; label: string }[];
 }
 
 /** Exportés : la conteuse (`conteuse.ts`) en est le second lecteur. */
@@ -294,9 +288,9 @@ export const WEATHER_INSTRUCTION =
 export const SECRETS_INSTRUCTION =
   "Consigne : secrets-du-mj est ce que seul le MJ sait ; le personnage joué l'ignore. Sers-t'en pour que les PNJ et le monde agissent de façon cohérente (motifs, gestes, mensonges, hésitations, ce qui se trouve où). N'en écris jamais le contenu, ni dans la narration, ni dans une réplique, ni dans une world_note, sauf ce que les faits établis de ce tour font découvrir au personnage. Un PNJ peut mentir ou se taire pour le cacher.";
 
-/** V3.2-104 — ce que le personnage joué cache sur lui : l'IA le sait, les PNJ non, sauf ce que secrets-du-mj dit qu'ils en savent. */
+/** V3.2-104 — ce que le personnage joué cache sur lui : l'IA le sait, les PNJ non. */
 export const PC_CONCEALED_INSTRUCTION =
-  "Consigne : signes-dissimules-du-personnage sont cachés sur le personnage joué (sous un vêtement, un bandage, du maquillage). Aucun PNJ ne les remarque, ne les commente ni n'y réagit, sauf si secrets-du-mj dit qu'il les connaît ou si les faits établis de ce tour les font découvrir. Ne les décris pas comme visibles.";
+  "Consigne : signes-dissimules-du-personnage sont cachés sur le personnage joué (sous un vêtement, un bandage, du maquillage). Aucun PNJ ne les remarque, ne les commente ni n'y réagit, sauf si les faits établis de ce tour les font découvrir. Ne les décris pas comme visibles.";
 
 /** Les PNJ restent ce que leur page dit qu'ils sont : c'est ce qui empêche un client d'offrir de servir. */
 export const NPC_ROLE_INSTRUCTION =
@@ -415,9 +409,6 @@ export function buildTurnContext(input: TurnContextInput): string {
     // V3.2-28 : qui est ailleurs dans le lieu, et une vraie consigne (hors balise) sur ce qu'on en fait.
     (input.elsewhere?.length ?? 0) > 0
       ? `${fenceUntrustedData("ailleurs-dans-le-lieu", (input.elsewhere ?? []).map((e) => `- ${e.name} (${e.room ?? "espace principal du lieu"})`).join("\n"))}\n\nConsigne : les personnes d'ailleurs-dans-le-lieu ne sont pas avec le personnage. Il peut les entendre de loin ou les retrouver en changeant de pièce, mais elles ne parlent ni n'agissent à côté de lui.`
-      : null,
-    (input.absents?.length ?? 0) > 0
-      ? `${fenceUntrustedData("absents-de-la-ville", (input.absents ?? []).map((a) => `- ${a.label} (id: ${a.id})`).join("\n"))}\n\nConsigne : si un PNJ présent parle de l'une de ces personnes (où la trouver, ce qu'elle fait), remplis testimony. Il ne dit que ce que sa place lui permet de savoir, et il peut se tromper.`
       : null,
     input.npcs.length === 0 && (input.currentRoom !== null || (input.elsewhere?.length ?? 0) > 0)
       ? "Consigne : personne d'autre n'est avec le personnage là où il se trouve. N'y fais apparaître personne, sauf si le joueur fait venir quelqu'un."

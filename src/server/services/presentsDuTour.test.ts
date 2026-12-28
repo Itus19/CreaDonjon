@@ -17,12 +17,17 @@ let blocs: { id: string; entity_id: string; block_type: string; data: unknown; v
 let attitudes: { source_entity_id: string; axes: unknown; shown_axes: unknown }[];
 let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown> }[];
-const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], tires: [] as unknown[] };
+const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+let parole: { texte: string; annonce?: string } | null;
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void ecritures.scenes.push(p.state) }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }].filter((e) => ids.includes(e.id)) }));
+vi.mock("@/src/server/repos/npcKnowledge", () => ({ listNpcKnowledge: async () => [] }));
+vi.mock("@/src/server/services/parolesDuTour", () => ({
+  direLaParole: async (_s: unknown, _p: unknown, t: { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }) => (ecritures.tablees.push(t), parole),
+}));
 vi.mock("@/src/server/services/turnContext", () => ({ knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]) }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
@@ -55,6 +60,7 @@ const fiche = (creature_type: string) => ({ ...(defaultBlockData("statblock") as
 
 beforeEach(() => {
   admin = true;
+  parole = null;
   scene = { ...emptyScene("taverne", { day: 1, hour: 19, minute: 0 }), present: [{ entityId: PJ, zone: "engaged" }, { entityId: ODON, zone: "near" }] };
   blocs = [bloc(ODON, "infobox", { __v: 1, entries: [] })];
   attitudes = [];
@@ -141,5 +147,16 @@ describe("presentsDuTour", () => {
     while (ecritures.jets.length === 0 && i < 60) await presentsDuTour(supabase, { ...base, text: "J'attends.", eventId: `t${++i}` });
     expect(ecritures.jets).toMatchObject([{ npcId: ODON, npcName: "Le vieux buveur", action: "jauger", onPc: { pcEntityId: PJ } }]);
     expect(await faitsDesPresents(supabase, "s", `t${i}`)).toContain("Issue décidée par le moteur : réussite.");
+  });
+
+  it("V4-22 — ce que l'un d'eux dit rejoint les faits et le journal ; un rendez-vous annoncé se retient pour ne pas se redire", async () => {
+    parole = { texte: "Le vieux buveur annonce un rendez-vous.", annonce: "odon|105|fanal" };
+    blocs = [bloc(ODON, "statblock", fiche("Humanoid")), bloc(ODON, "personality", { ...(defaultBlockData("personality") as object), limits: ["Ne supporte pas le mensonge"] })];
+    const r = await presentsDuTour(supabase, base);
+    expect(r.faits.at(-1)).toBe(parole.texte);
+    expect(ecritures.tablees[0]!.presents[0]).toMatchObject({ confidences: [{ repere: "limit:0", texte: "Ne supporte pas le mensonge" }], sait: [] });
+    expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
+    await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
+    expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
   });
 });
