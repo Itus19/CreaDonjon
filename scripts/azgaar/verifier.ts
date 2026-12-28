@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { build } from "esbuild";
 import { ENTETES_AZGAAR, VERSION_AZGAAR } from "../../lib/monde/azgaar";
+import type { ReglagesDeCarte } from "../../lib/monde/reglagesDeCarte";
 import { azgaarToAbstractWorld, zAzgaarExport } from "../../src/core/worldgen/azgaar/import";
 import { zAbstractWorld } from "../../src/core/worldgen/world";
 
@@ -90,6 +91,39 @@ async function main() {
     const version = (JSON.parse(premiere.json) as { info: { version: string } }).info.version;
     verifier("la version est celle annoncée", version === VERSION_AZGAAR, version);
     verifier("rien ne sort de l'app", dehors.size === 0, [...dehors].join(", "));
+
+    // V4-246 : les réglages, sur dix graines, quatre pages à la fois.
+    const reglees = async (reglages: ReglagesDeCarte, graines: number[]) => {
+      const file = [...graines];
+      const lues: { graine: number; monde: string; iles: number; etats: number; echelle: number }[] = [];
+      const travailler = async () => {
+        const p = await navigateur.newPage();
+        await p.goto(origine);
+        for (let graine = file.shift(); graine !== undefined; graine = file.shift()) {
+          const json = await p.evaluate(
+            async (demande) => {
+              const { Monde } = window as unknown as { Monde: typeof import("../../lib/monde/genererLaCarte") };
+              return JSON.stringify(await Monde.genererLaCarte(demande));
+            },
+            { graine, reglages }
+          );
+          const brut = JSON.parse(json) as { settings: { distanceScale: number }; pack: { features: ({ type?: string } | 0)[] } };
+          const monde = mondeDe(json);
+          lues.push({ graine, monde: JSON.stringify(monde), iles: brut.pack.features.filter((f) => f && f.type === "island").length, etats: monde.states.length, echelle: brut.settings.distanceScale });
+        }
+      };
+      await Promise.all([1, 2, 3, 4].map(travailler));
+      return lues.sort((x, y) => x.graine - y.graine);
+    };
+    const dix = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const archipels = await reglees({ terres: "archipel", etats: "peu", etendue: "petite" }, dix);
+    const continents = await reglees({ terres: "continent", etats: "beaucoup", etendue: "grande" }, dix);
+    const [deNouveau] = await reglees({ terres: "archipel", etats: "peu", etendue: "petite" }, [1]);
+    const liste = (l: typeof archipels, quoi: "iles" | "etats") => l.map((x) => x[quoi]).join(" ");
+    verifier("les mêmes réglages et la même graine rendent le même monde", archipels[0]!.monde === deNouveau!.monde);
+    verifier("un archipel a plus d'îles qu'un continent", archipels.every((x, i) => x.iles > continents[i]!.iles), `${liste(archipels, "iles")} / ${liste(continents, "iles")}`);
+    verifier("le nombre d'États suit le réglage", archipels.every((x, i) => x.etats < continents[i]!.etats), `${liste(archipels, "etats")} / ${liste(continents, "etats")}`);
+    verifier("l'étendue suit le réglage", archipels.every((x) => x.echelle === 1) && continents.every((x) => x.echelle === 5));
 
     // Une page posée avec les mêmes en-têtes essaie de lire l'app : c'est ce que pourrait tenter le code tiers.
     const lectures = await page.evaluate(async (url) => {
