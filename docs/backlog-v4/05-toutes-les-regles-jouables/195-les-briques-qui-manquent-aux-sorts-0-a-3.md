@@ -226,3 +226,8 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 
 - **Malédiction** : à la table, un sort sans jet d'attaque (à sauvegarde, ou qui blesse d'office) du personnage ajoute les 1d8 nécrotiques à chaque cible qu'il blesse et qu'il a maudite, lancés par le serveur cible par cible (`desSurLaCibleDuSort` dans `featureActivation`). L'entrée de couverture part.
 - **Terreur** : à la table, un mur peint sur le plan (abri total) entre la créature effrayée et le lanceur la met hors de vue, et le JS se refait à la fin de son tour (`sansLesSourcesEnVue`, cases lues sur le combat déjà chargé, sans lecture de plus). L'entrée de couverture part.
+
+## Fait, trente-troisième lot : Apaisement des émotions et Esprits gardiens (28 décembre)
+
+- **Apaisement des émotions** : les deux options du sort sont des variantes, « Immunité contre Charmé et Effrayé » et « Indifférence ». L'indifférence pose `calm-emotions-indifferent` : la créature n'attaque pas (`no_attack`), son attitude Hostile se lit Indifférente quand le personnage l'influence en solo (`attitudeApaisee`, `influenceALaPose`), et l'effet prend fin si le camp du lanceur la blesse. Le moteur choisit pour « créatures de votre choix » le lanceur et ses alliés. L'entrée de couverture part.
+- **Esprits gardiens** : la zone ne se compte plus comme un terrain difficile mais comme une Vitesse réduite de moitié (`scene.half_speed`), qui s'ajoute au terrain difficile : un mètre de terrain difficile y coûte quatre (`coutDuPas`, `facteurDesZonesEn`). L'entrée de couverture part.
