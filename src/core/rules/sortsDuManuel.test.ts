@@ -4,7 +4,7 @@ import { planActivation } from "./activation";
 import { profilDEtats } from "./etats";
 import { represaillesDesEffets } from "./represailles";
 import { desDeVieApresDepense } from "./pacteDeLaLame";
-import { repousseeParLaZone, resoudreCoup } from "./zones";
+import { coupArme, figerZone, repousseeParLaZone, resoudreCoup } from "./zones";
 import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
@@ -155,5 +155,22 @@ describe("V4-247 — l'action Bonus qui ouvre deux attaques (Vif carquois)", () 
     const b = { ...budgetForTurn(undefined, "1:0"), action: 0, bonus: 0, attacks: 0 };
     expect(attaquesOuvertesParLeBonus(b, 2).attacks).toBe(1);
     expect(attaquesOuvertesParLeBonus(b, 1).attacks).toBe(0);
+  });
+});
+
+describe("V4-247 — une zone aux tirs comptés (Cordon de flèches)", () => {
+  it("fige les tirs à la pose ; à zéro, plus aucun coup", () => {
+    const zone = {
+      area: { shape: "emanation", size: 9, origin: "point" },
+      anchor: "spell_object",
+      affects: "all",
+      ammo: { op: "add", args: [{ op: "num", value: 4 }, { op: "mul", args: [{ op: "num", value: 2 }, { op: "sub", args: [{ op: "ref", name: "slot.level" }, { op: "num", value: 2 }] }] }] },
+      hits: [{ when: ["enter", "turn_end"], save: { ability: "dex", dc: { op: "num", value: 14 } }, damage: { amount: { op: "num", value: 5 }, damage_type: "piercing" } }],
+    } as unknown as Parameters<typeof figerZone>[0];
+    const figee = figerZone(zone, { "slot.level": 3 });
+    expect(figee.ammo).toBe(6);
+    const coup = figee.hits![0]!;
+    expect(coupArme({ zone: figee }, coup)).toBe(true);
+    expect(coupArme({ zone: { ...figee, ammo: 0 } }, coup)).toBe(false);
   });
 });

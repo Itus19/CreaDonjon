@@ -108,6 +108,8 @@ export interface ZoneFigee {
   wall?: MurFige;
   /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
   sprung?: boolean;
+  /** V4-247 (Cordon de flèches) : les tirs qui restent ; à zéro, plus aucun coup ne part. Absent : sans compte. */
+  ammo?: number;
   /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
   drift?: NonNullable<ZoneBrick["drift"]>;
   /** V4-187 : une ligne dirigée depuis son porteur (Bourrasque) ; `aim`, sa direction en degrés une fois choisie. */
@@ -225,6 +227,7 @@ export const zZoneFigee = z.object({
     })
     .optional(),
   sprung: z.boolean().optional(),
+  ammo: z.number().int().min(0).optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -329,6 +332,7 @@ export function figerZone(
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(zone.dispels ? { dispels: { ...zone.dispels } } : {}),
+    ...(zone.ammo ? { ammo: Math.max(0, evaluate(zone.ammo, refs, SANS_DE, "roll").value) } : {}),
     ...(refs["slot.level"] !== undefined ? { level: refs["slot.level"] } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.source_modifiers && duLanceur.length > 0 ? { source_modifiers: { within_m: zone.source_modifiers.within_m, modifiers: duLanceur } } : {}),
@@ -1143,6 +1147,8 @@ export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: st
 
 /** V4-132 — le coup peut-il encore frapper ? Non, s'il referme la zone (`springs`) et qu'elle est déjà refermée. */
 export function coupArme(z: Pick<ZonePosee, "zone">, coup: CoupFige): boolean {
+  // V4-247 (Cordon de flèches) : plus de tir, plus de coup.
+  if (z.zone.ammo !== undefined && z.zone.ammo <= 0) return false;
   return !(coup.springs && z.zone.sprung);
 }
 
