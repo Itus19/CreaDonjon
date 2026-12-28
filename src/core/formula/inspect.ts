@@ -23,6 +23,21 @@ export function additiveTerms(n: FormulaNode): FormulaNode[] {
 }
 
 /**
+ * V4-166 — la même chose sur un texte déjà mis en forme (« 2d8 + {spell_mod} ») : les nombres connus prennent la place
+ * de leur référence, un modificateur négatif s'écrit « - 1 » et un zéro disparaît. Une référence inconnue reste écrite.
+ */
+export function chiffrerLeTexteDeFormule(texte: string, refs: Readonly<Record<string, number>>): string {
+  return texte
+    .replace(/(\s*[+-]\s*)?\{([a-z_.]+)\}/g, (tout, signe: string | undefined, nom: string) => {
+      const v = refs[nom];
+      if (v === undefined) return tout;
+      if (signe === undefined) return String(v);
+      const n = signe.trim() === "-" ? -v : v;
+      return n === 0 ? "" : ` ${n < 0 ? "-" : "+"} ${Math.abs(n)}`;
+    });
+}
+
+/**
  * V4-108 — figer une formule avec des nombres connus (ceux de la source, à la
  * pose d'un effet) : chaque référence devient son nombre, les dés restent des
  * dés (lancés à chaque fois). Une référence inconnue lève une erreur, comme

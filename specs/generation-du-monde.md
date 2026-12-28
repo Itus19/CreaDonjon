@@ -114,7 +114,7 @@ Le format d'export change avec les versions d'Azgaar : l'import dit la version q
 - **un lien** entre deux villes qui se suivent sur une route, un sentier ou une route maritime, long du tracé en kilomètres (`distanceScale`) ; entre deux mêmes villes, le plus court ;
 - **les guerres** de `pack.events` deviennent des événements imposés ; les vassalités attendent la couche 3.
 
-Une version d'Azgaar antérieure à 1.100 est refusée. Sur la carte *Anteau* : 681 villes, 9 États, 14 peuples, 779 liens et 7 guerres, lus et simulés sur 300 ans en moins d'une seconde (`npm run apercu:azgaar -- <fichier.json>`).
+Une version d'Azgaar antérieure à 1.100 est refusée. Les cartes de 1.164 se lisent aussi (V4-243) : bases de noms par identifiant, biens par climat de Köppen, distances en milles converties. Sur la carte *Anteau* : 681 villes, 9 États, 14 peuples, 779 liens et 7 guerres, lus et simulés sur 300 ans en moins d'une seconde (`npm run apercu:azgaar -- <fichier.json>`).
 
 ### 8.1 Ce que contient un export réel
 

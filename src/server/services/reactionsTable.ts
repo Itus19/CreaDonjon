@@ -30,7 +30,8 @@ import { frappeDuCompagnon } from "@/src/server/services/ordreALAllieTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
-import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { regleQuiAttire, regleQuiRattrape, regleQuiVenge } from "@/src/core/rules/reactionsAuxEvenements";
+import { vengerALaTable } from "@/src/server/services/vengeanceAveuglante";
 import { regleQuiSoigne, sansLeSoinEnAttente, soinsEnAttente } from "@/src/core/rules/soinDeFin";
 import { soignerUneLigne } from "@/src/server/services/soinDeFin";
 import { attirerALaTable } from "@/src/server/services/branchesDeLArbreTable";
@@ -145,6 +146,18 @@ export async function repondreReactionALaTable(
     });
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
     return { ok: true, faits };
+  }
+  // V4-197 (Vengeance aveuglante) : relever la créature qui va faire son jet contre la mort (sans Réaction), puis l'éclat.
+  const regleVenge = regleQuiVenge(params.regle);
+  if (regleVenge) {
+    const apres = retirerOffreDeReaction(usage, offre);
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    if (!params.reagir) return { ok: true, faits: [`${reacteur.label} laisse ${source.label} à son jet contre la mort.`] };
+    const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const r = await vengerALaTable(supabase, { campaignId: params.campaignId, lignes, reacteur, source, regle: regleVenge, pcEntityIds, callerId: params.userId, callerIsGm, locale: params.locale });
+    if (!r.ok) return r;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: r.faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
+    return r;
   }
   // V4-197 (Branches de l'arbre) : attirer la créature qui commence son tour (sa sauvegarde, puis sa place près de lui).
   const regleAttire = regleQuiAttire(params.regle);

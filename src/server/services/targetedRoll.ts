@@ -1,4 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
 import { chargeDuTexte, renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
@@ -40,6 +41,8 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
 import { chiffrerLeConvoque } from "@/src/server/services/convoqueALaTable";
+import { reservoirDesUsages } from "@/src/core/rules/reservoir";
+import { contreMarqueDeLEtiquette } from "@/src/core/rules/convocation";
 import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
@@ -225,7 +228,15 @@ async function loadActor(
     deathSaves: { ...state.death_saves },
     resources: { ...state.resources },
     budget: params.scene ? budgetOf(params.scene, params.entityId, params.budgetSpeed) : { action: 1, bonus: 1, reaction: 1, movement: params.budgetSpeed, free: 1 },
+    // V4-197 (Égide arcanique) : son réservoir, s'il en porte un (ses usages déjà lus).
+    ...withReservoir(state.resources),
   };
+}
+
+/** V4-197 (Égide arcanique) : le réservoir que portent ces usages, prêt à étaler dans un acteur. */
+function withReservoir(usages: Readonly<Record<string, number>>): { reservoir?: NonNullable<TurnActor["reservoir"]> } {
+  const r = reservoirDesUsages(usages);
+  return r ? { reservoir: r } : {};
 }
 
 /** Une phrase par changement — c'est ce que l'écran affiche et ce que la narration recevra. */
@@ -245,6 +256,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
     case "drop_to_zero":
       return change.text;
+    case "absorbed":
+      return `${change.label} de ${nameOf(change.who)} prend ${change.amount} dégâts à la place de ${nameOf(change.pour)}`;
     case "hint":
     case "ignored":
       return null;
@@ -415,7 +428,13 @@ export async function applyResolvedEffects(
       conditions: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
       resources: {},
       budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 },
-      ...(porteSesJets && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
+      ...(porteSesJets && p.entity_id
+        ? await (async () => {
+            const etat = await getEntityRuntimeState(supabase, p.entity_id!, params.campaignId);
+            // V4-197 (Égide arcanique) : un PJ porte son réservoir sur sa ligne (le même état de jeu, déjà lu).
+            return { deathSaves: { ...etat.death_saves }, ...(isPc ? withReservoir(etat.resources) : {}) };
+          })()
+        : {}),
       // V4-115 (F5) : une créature garde le type des dégâts subis jusqu'au début de son tour (Régénération du troll).
       ...(!isPc ? { memoireDesDegats: true } : {}),
     };
@@ -598,6 +617,27 @@ export async function applyResolvedEffects(
       actorUserId: params.callerId,
     });
     persisted.push(names[who] ?? who);
+  }
+
+  // V4-197 (Égide arcanique) : ce que les réservoirs ont pris, retiré de l'état de jeu de leur porteur.
+  for (const c of applied.changes) {
+    if (c.kind !== "absorbed") continue;
+    const entite = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who)?.entity_id : c.who;
+    if (!entite) continue;
+    if (params.signedWrites && !params.signedWrites.ownEntityIds.has(entite)) {
+      nonSignables.push(`${names[c.who] ?? entite} : ${c.amount} points de ${c.label.toLowerCase()} pris, à décompter par le MJ.`);
+      continue;
+    }
+    const etat = await getEntityRuntimeState(supabase, entite, params.campaignId);
+    await applyRuntimeStateChange(supabase, {
+      entityId: entite,
+      campaignId: params.campaignId,
+      patch: { resources: { ...etat.resources, [c.key]: Math.max(0, (etat.resources[c.key] ?? 0) - c.amount) } },
+      note: `${params.note} : ${c.label} −${c.amount}`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId),
+      actor: "system",
+      actorUserId: params.callerId,
+    });
   }
 
   // V4-109 (A10) : la ressource qui a payé la chute (Acharnement), sur l'état de jeu du personnage.
@@ -1308,7 +1348,7 @@ export async function resolveTargetedRoll(
      * chemin avec le jet déjà lancé, modifié par les réactions — aucun dé
      * n'est relancé, aucune fenêtre ne se rouvre.
      */
-    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string; /** V4-107 */ extras?: { damageType: string; total: number }[] } };
+    preset?: { attack?: PresetAttack; damage?: { total: number; type?: string; /** V4-107 */ extras?: { damageType: string; total: number }[]; /** V4-197 (Égide projetée) */ prisPar?: { who: string; key: string } } };
     /** V3.1-196 (ADR 0098) : un sort lancé par l'effet gratuit d'une aptitude — passé par le service des activations seul, jamais par une route. */
     freeCast?: boolean;
     /** V4-109 : la reprise d'un sort suspendu pour Contresort, le MJ ayant répondu — il ne se suspend pas deux fois. Jamais par une route. */
@@ -2497,6 +2537,25 @@ export async function resolveTargetedRoll(
             extras.push({ damageType: "force", total: roll.total });
             fait(`${actorParticipant.label} frappe la proie marquée par ${c.maitre.label} : ${roll.total} dégâts de force en plus.`);
           }
+          // V4-197 (Asservissement) : la première touche de chaque tour de l'aberration asservie sur une créature sous le
+          // maléfice de son maître ajoute les dés du sort, psychiques ; daté sur la ligne du maître, une clé par tour joué.
+          const contre = contreMarqueDeLEtiquette(monster?.statBlock ?? null, actorParticipant.label);
+          const ligneDuMaitre = contre ? lignes.find((l) => l.id === actorParticipant.summoned_by) : undefined;
+          if (contre && ligneDuMaitre?.entity_id) {
+            const maitreDuSort = ligneDuMaitre.entity_id;
+            const porteurCible = porteurDeLaLigne(target, pcEntityIds);
+            const sousLeSort = effetsLus.some((e) => e.bearer === porteurCible && e.source === maitreDuSort && e.effectId.startsWith(contre.effectPrefix));
+            const cle = `asservissement:${turnStamp(combat.round, combat.turn_index)}`;
+            const acteur = { entityId: maitreDuSort };
+            if (sousLeSort && (await faitCeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur })) === false) {
+              await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur });
+              const roll = resolveDamageRoll({ formula: `${contre.count}d${contre.faces}`, critical: critique }, rngDegats);
+              await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+              shown.push(roll);
+              extras.push({ damageType: contre.damageType, total: roll.total });
+              fait(`${actorParticipant.label} frappe ${target.label}, sous le maléfice de ${ligneDuMaitre.label} : ${roll.total} dégâts en plus.`);
+            }
+          }
           // V4-197 (Charge de la bête des terres) : son dernier pas, en ligne droite d'au moins 6 m jusqu'à la cible, donne
           // les dés en plus (du même type) et renverse une cible assez petite.
           const charge = c ? chargeDuTexte(actionDeFiche(monsterAction).text) : null;
@@ -2647,8 +2706,20 @@ export async function resolveTargetedRoll(
       return !("error" in arme) && !arme.weapon.isRanged;
     })() : false;
     if (action.kind === "weapon" && action.knockOut && !assommer) fait("Assommer : seulement d'un coup au corps à corps ; les dégâts s'appliquent normalement.");
+    const premierCoup = effects.length;
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
     degatsAPart(extras, critique);
+    // V4-197 (Égide projetée) : le réservoir de celui qui a réagi prend ces dégâts (toutes leurs parts) à la place de la cible.
+    const prisPar = params.preset?.damage?.prisPar;
+    if (prisPar) {
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const ligneDuGardien = prisPar.who.startsWith("participant:") ? lignes.find((l) => `participant:${l.id}` === prisPar.who) : lignes.find((l) => l.entity_id === prisPar.who);
+      const gardien = ligneDuGardien ? `participant:${ligneDuGardien.id}` : null;
+      if (gardien) for (let i = premierCoup; i < effects.length; i++) {
+        const e = effects[i]!;
+        if (e.action === "deal_damage" && e.who === targetKey) effects[i] = { ...e, absorbed_by: { who: gardien, key: prisPar.key } };
+      }
+    }
     // V4-132 sur le modèle de V4-94 : une arme enduite qui blesse expose la cible au poison, et la dose part.
     if (action.kind === "weapon" && ctx && !params.preset?.damage) {
       const arme = armeDuPersonnage(ctx, action.itemId);
@@ -2750,6 +2821,7 @@ export async function resolveTargetedRoll(
       // V4-134 : la Métamagie choisie au lancer ; `castSpell` la refuse (rien dépensé) si elle ne s'applique pas.
       ...(action.metamagic && action.metamagic.length > 0 ? { metamagie: { ids: action.metamagic, ...(action.transmuteTo ? { transmuteEn: action.transmuteTo } : {}) } } : {}),
       ...(action.seekingReroll ? { free: true, metamagie: { ids: ["seeking" as const] } } : {}),
+      ...(action.convertTo ? { convertirEn: action.convertTo } : {}),
       // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
       lireLumiere: (fiche: CharacterActionContext) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     };
@@ -3142,6 +3214,8 @@ export async function resolveTargetedRoll(
             resolu: e,
             rng: rngAttaque,
             joueuse: joueur,
+            // V4-197 (Briseur de sorts) : rien ne finit, l'emplacement payé est gardé (un objet qui lance le sort n'en paie pas).
+            ...(cast.spellRecall?.gratuit || params.freeCast ? {} : emplacementGardePour(ctx, action.spellKey, objet ? 0 : action.slotLevel)),
           });
           for (const f of faits) fait(f);
         } else if (e.action === "reveal" && e.what !== "defenses") {

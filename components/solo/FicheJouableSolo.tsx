@@ -13,7 +13,7 @@ import type { ArmeFiche } from "@/lib/ui/ficheDes";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
 import { ageWithDeath } from "@/src/core/genealogy/lifeDates";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
@@ -200,6 +200,8 @@ export default function FicheJouableSolo({
     apres?: () => void;
     /** V4-197 : la seconde lame d'une arme d'aptitude, ouverte d'après le budget du tour que l'écran de combat a déjà lu. */
     secondeLameOuverte?: boolean;
+    /** V4-166 : ses PV et ses états sur sa ligne de combat (`cleDeLaLigne`) ; un changement venu d'ailleurs (une chute, un coup du MJ) relit la fiche. */
+    ligne?: string;
   };
   /** V4-77 : l'écran a un champ « Que fais-tu ? » où le sac peut proposer une phrase (le solo seulement). */
   champDuTour?: boolean;
@@ -278,6 +280,25 @@ export default function FicheJouableSolo({
       arreter?.();
     };
   }, [entityId, campaignId, relireAuRetourOnglet]);
+
+  // V4-166 : sans cela, le volet gardait les PV et les états d'avant quand un autre écran blessait le personnage.
+  // Une lecture par changement de SA ligne, aucune au montage (QUOTAS Q2).
+  const ligne = jetsALaTable?.ligne;
+  const ligneLue = useRef(ligne);
+  useEffect(() => {
+    if (ligneLue.current === ligne) return;
+    ligneLue.current = ligne;
+    let cancelled = false;
+    fetch(`/api/entities/${entityId}/sheet?campaignId=${campaignId}`)
+      .then(async (res) => {
+        if (!res.ok) console.error("Fiche non relue après un changement de sa ligne de combat", res.status);
+        else if (!cancelled) setRemote(await res.json());
+      })
+      .catch((erreur: unknown) => console.error("Fiche non relue après un changement de sa ligne de combat", erreur));
+    return () => {
+      cancelled = true;
+    };
+  }, [ligne, entityId, campaignId]);
 
   // Le Jeu ne lit pas `/sheet` : il lit la demande en cours que CETTE fiche publie, et demande une recharge après un geste.
   useEffect(() => {
@@ -427,6 +448,7 @@ export default function FicheJouableSolo({
       encumbered: ficheBande.encumbrance.tier !== "none",
       xp: remote?.runtimeState.state.xp ?? 0,
       ...(remote ? { deathSaves: remote.runtimeState.state.death_saves } : {}),
+      ...(remote?.runtimeState.state.table_choice ? { tirageAuChoix: remote.runtimeState.state.table_choice } : {}),
     });
   }, [character, ficheBande, remote]);
 
@@ -717,7 +739,8 @@ export default function FicheJouableSolo({
 
       {survie && <JaugesSurvie faim={survie.faim} soif={survie.soif} />}
 
-      {sansDescription && (
+      {/* V4-166 : pas dans le volet de l'écran de bataille, où aucune IA ne raconte. */}
+      {sansDescription && !jetsALaTable && (
         <Link href={`/m/${worldSlug}/joueur/fiche`} className="w-fit rounded-full border border-edge px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-panel-raised hover:text-ink">
           Décris ton personnage : l&apos;IA ne connaît pas encore son apparence.
         </Link>
@@ -800,6 +823,7 @@ export default function FicheJouableSolo({
               onAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage) : attack(item))}
               onDamage={(item, versatile, arme) => (jetsALaTable ? jetsDeTable.degatsArme(arme, versatile) : damage(item, versatile))}
               onExtraAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage, { enPlus: true }) : attack(item, true))}
+              mainsNues={jetsALaTable ? { de: sheet.martialArtsDie ?? null, renforcee: sheet.empoweredStrikes === true } : null}
               {...(jetsALaTable ? { onUnarmed: (arme: ArmeFiche, quoi: "attaque" | "degats") => (quoi === "attaque" ? jetsDeTable.attaquerArme(arme, advantage) : jetsDeTable.degatsArme(arme, false)) } : {})}
               {...(jetsALaTable
                 ? {
@@ -815,6 +839,7 @@ export default function FicheJouableSolo({
               spellSlotsUsed={runtimeState?.spell_slots_used ?? {}}
               niveauDuPersonnage={sheet.prerequisiteFacts.level}
               spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
+              spellMod={sheet.spellcasting ? sheet.abilities[sheet.spellcasting.ability].mod : 0}
               spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
               spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
               onCast={(spellKey, slotLevel, sort) => (jetsALaTable ? jetsDeTable.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) }) : cast(spellKey, slotLevel))}

@@ -322,6 +322,16 @@ function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]
   return { ids: ids.slice(0, 2), ...(transmuteTo ? { transmuteTo } : {}) };
 }
 
+/** V4-197 (Sorts psychiques) — les dégâts du sort dans un autre type (`degats-en:psychic`), si une aptitude le permet. */
+export const PREFIXE_CONVERSION = "degats-en:";
+
+/** Le type de la pastille de conversion cochée, ou `undefined`. */
+export function conversionDesPastilles(cochees: readonly string[]): string | undefined {
+  const c = cochees.find((x) => x.startsWith(PREFIXE_CONVERSION));
+  const type = c?.slice(PREFIXE_CONVERSION.length);
+  return type && /^[a-z]{1,20}$/.test(type) ? type : undefined;
+}
+
 /** Ce que les pastilles cochées demandent au serveur, posé sur l'action. `auxDegats` : une option jouée avec les dégâts, pas avec l'attaque. */
 function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined, auxDegats = false): DemandeJetCible["action"] {
   if (!cochees || cochees.length === 0) return action;
@@ -354,8 +364,10 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
   }
   if (action.kind !== "spell") return action;
   const mm = metamagieDesPastilles(cochees);
+  const convertTo = conversionDesPastilles(cochees);
   return {
     ...action,
+    ...(convertTo ? { convertTo } : {}),
     ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
     ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
     ...(cochees.includes(PASTILLE_INTERVENTION) ? { divineIntervention: true as const } : {}),

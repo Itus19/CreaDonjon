@@ -35,7 +35,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
-import { lireAutreCible, offreUneAutreCible, poserAutreCible } from "@/src/server/services/autreCibleTable";
+import { lireAutreCible, lireOptionApres, offreUneAutreCible, poserAutreCible, poserOptionApres } from "@/src/server/services/autreCibleTable";
 import { reprendreApresDegatsALaTable, zResumeDegatsSubis } from "@/src/server/services/reactionApresDegatsTable";
 
 type TypedClient = SupabaseClient<Database>;
@@ -142,8 +142,14 @@ async function resumeIfAuthor(supabase: TypedClient, closed: RollWindowRow | nul
 /** Répondre « utiliser » ou « passer » ; ferme la fenêtre si c'était la dernière réponse, et la reprend si l'appelant en est l'auteur. */
 export async function answerRollWindow(
   supabase: TypedClient,
-  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[]; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondTarget?: string },
+  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[]; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondTarget?: string; /** V4-197 (Échappatoire brumeuse) : l'option après la téléportation. */ after?: string },
 ): Promise<RollWindowAnswerResult> {
+  // V4-197 (Échappatoire brumeuse) : l'option qui suivra la téléportation, revérifiée et écrite AVANT la réponse.
+  if (params.use && params.after) {
+    const row = await getRollWindow(supabase, params.windowId);
+    if (!row) return { ok: false, reason: "not_found" };
+    if (!(await poserOptionApres(supabase, { row, index: params.index, option: params.after }))) return { ok: false, reason: "invalid_target" };
+  }
   // V4-125 (esquisse A) : les Frappes malicieuses cochées, revérifiées et écrites AVANT la réponse (la reprise les relit).
   if (params.use && params.strikes && params.strikes.length > 0) {
     const row = await getRollWindow(supabase, params.windowId);
@@ -309,7 +315,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     }
     // V4-197 (Esquive des ombres) : la suite d'une réaction à une attaque qui vise celui qui réagit (se téléporter ensuite).
     const surSoi = cibleDuJet === null && state.roll.target === c.actorId;
-    if (c.suite && (cibleDuJet || surSoi)) {
+    if (c.suite && !c.surLAuteur && (cibleDuJet || surSoi)) {
       const suite = await activateFeature(supabase, {
         entityId: c.actorId,
         campaignId: params.campaignId,
@@ -333,6 +339,14 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       });
       if (suite.ok) suites.push(...suite.changes);
       else if (suite.reason !== "target_filtered") console.error("Suite de la réaction non jouée", c.ruleKey, c.suite, suite.reason);
+      // V4-197 (Échappatoire brumeuse) : l'option choisie dans la fenêtre suit la téléportation (sa place de départ notée).
+      const option = suite.ok && c.apres ? await lireOptionApres(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, index: i, liste: c.apres, callerIsGm: authorIsGm }) : null;
+      if (option) {
+        const [regle, activation] = option.split("#");
+        const joue = await activateFeature(supabase, { entityId: c.actorId, campaignId: params.campaignId, ruleKey: regle!, activationId: activation!, variantId: null, targetParticipantIds: [], callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, skipBudget: true, enchainee: true });
+        if (joue.ok) suites.push(...joue.changes);
+        else console.error("Option après la téléportation non jouée", option, joue.reason);
+      }
     }
     // V4-125 : les Frappes malicieuses cochées avec l'Attaque sournoise : leurs dés sortent avant le jet, leurs effets après.
     const choisies = c.cunning
@@ -360,6 +374,26 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   const { roll } = applyRollOperations(state.roll, used.map((c) => ({ actorId: c.actorId, operations: c.operations, numbers: c.numbers })), serverRng);
   const preset = { natural: roll.natural, total: roll.total };
+  // V4-197 (Charmantes défenses) : la suite sur l'auteur du jet, après le jet modifié ; elle lit les dégâts qui restent.
+  for (const c of used) {
+    if (!c.suite || !c.surLAuteur || !roll.roller.startsWith("participant:")) continue;
+    const suite = await activateFeature(supabase, {
+      entityId: c.actorId,
+      campaignId: params.campaignId,
+      ruleKey: c.ruleKey,
+      activationId: c.suite,
+      variantId: null,
+      targetParticipantIds: [roll.roller.slice("participant:".length)],
+      callerId: params.callerId,
+      callerIsGm: authorIsGm,
+      locale: params.locale,
+      skipBudget: true,
+      enchainee: true,
+      nombresDuJet: { "roll.total": Math.max(0, roll.total) },
+    });
+    if (suite.ok) suites.push(...suite.changes);
+    else if (suite.reason !== "target_filtered") console.error("Suite sur l'assaillant non jouée", c.ruleKey, c.suite, suite.reason);
+  }
   // V4-197 (Défense glorieuse, Esprit de la vengeance) : les attaques en retour de la même réaction, après le jet.
   suites.push(...(await jouerLesAttaquesEnRetour(supabase, { campaignId: params.campaignId, combatId: state.combatId, callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, retours: attaquesEnRetour(roll, used) })));
 
@@ -423,6 +457,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         touche: scene.npcEnPause.parBouclier ? roll.acBonus === 0 : outcomeOf(roll) !== "miss",
         bonusCaPj: roll.acBonus,
         ...(roll.kind === "damage" ? { degats: Math.max(0, roll.total) } : {}),
+        // V4-197 (Égide projetée) : la garde du personnage prend les dégâts de l'allié.
+        ...(roll.damage?.prisPar ? { prisPar: roll.damage.prisPar } : {}),
         // V4-153 : une sauvegarde du personnage (Contre-charme, Indomptable) rend aussi son issue.
         ...(roll.kind === "check" || roll.kind === "save" ? { reussi: outcomeOf(roll) === "success" } : {}),
       },
@@ -513,7 +549,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
             // V4-146 : les dégâts ajoutés dans leur type (Châtiment divin) s'appliquent à part, comme les extras du jet.
             const parts = partsDesDegats(roll);
             const extras = [...(resume.extras ?? []), ...parts.extras];
-            return { damage: { total: parts.base, ...(resume.damageType ? { type: resume.damageType } : {}), ...(extras.length > 0 ? { extras } : {}) } };
+            return { damage: { total: parts.base, ...(resume.damageType ? { type: resume.damageType } : {}), ...(extras.length > 0 ? { extras } : {}), ...(roll.damage?.prisPar ? { prisPar: roll.damage.prisPar } : {}) } };
           })()
         : {
             attack: {

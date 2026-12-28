@@ -2,14 +2,16 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import type { Animal } from "@/src/core/nature/catalogue";
 import type { Carcasse } from "@/src/core/nature/memoire";
 import type { TrouvailleVue } from "@/src/core/nature/recolte";
 import { dateDeNature, niveauxDeLaContree, pressionDeLaContree } from "@/src/core/nature/reserve";
 import { ajouterAuSac } from "@/src/core/nature/sac";
-import { faitFace, familleDeLaBete } from "@/src/core/nature/betes";
+import { faitFace, familleDeLEspece } from "@/src/core/nature/betes";
+import { estAlteree, phraseDuSigne, signeDeLaBete, TERRE_ORDINAIRE } from "@/src/core/nature/betesAlterees";
 import {
-  ajouterUnePeau, apresLaMise, betePistee, ddDeLaPiste, fraisJusquA, issueDeLApproche, jeterLaViandeGatee, MINUTES_DE_TRAQUE, phraseDeLaPiste, phraseDesCarcasses, phraseDuDepecage, phraseSansPiste, traqueEcrite, type Depecage,
+  ajouterDesRestes, ajouterUnePeau, apresLaMise, betePistee, ddDeLaPiste, fraisJusquA, issueDeLApproche, jeterLaViandeGatee, MINUTES_DE_TRAQUE, phraseDeLaPiste, phraseDesCarcasses, phraseDuDepecage, phraseSansPiste, traqueEcrite, type Depecage,
 } from "@/src/core/nature/traque";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { deNom } from "@/src/core/rules/conduite";
@@ -43,12 +45,16 @@ type TypedClient = SupabaseClient<Database>;
  */
 export interface Piste {
   bete: Animal;
+  /** V4-100 : une bête altérée par la magie ; ce qui la distingue. */
+  signe?: string;
   contree: string;
   joursParAn: number;
 }
 export interface TraqueDuTour {
   /** `null` : pas ici ; le temps n'est pas compté. */
   minutes: number | null;
+  /** V4-98 : la contrée battue ; `null` : pas ici. */
+  contree: string | null;
   fait: string;
   piste: Piste | null;
 }
@@ -62,18 +68,19 @@ export async function tenterUneTraque(
   const visee = traqueEcrite(p.texte);
   if (!visee || p.scene.activeCombatId) return null;
   const pays = await paysDuTour(supabase, p);
-  if (pays === "pas_ici") return { minutes: null, fait: PAS_ICI, piste: null };
+  if (pays === "pas_ici") return { minutes: null, contree: null, fait: PAS_ICI, piste: null };
   const { contree, terrain } = pays;
+  const terre = pays.marches ? empreinteDuJour(pays.marches, contree.id, p.scene.time.day, p.contexte.calendar) : TERRE_ORDINAIRE;
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
   const niveaux = niveauxDeLaContree(contree, date, pressionDeLaContree(p.scene.prelevements ?? [], contree.id, date));
   const campagne = await getCampaign(supabase, p.campaignId);
   const table = campagne ? (await getEncounterBudgetTableForRuleset(supabase, campagne.rulesetId))?.rows : null;
   const pxMax = table?.some((r) => r.level === p.niveau) ? encounterBudget([p.niveau], "high", table) : 0;
-  const bete = betePistee(contree, date.jour, niveaux, visee.especes, pxMax);
+  const bete = betePistee(contree, date.jour, niveaux, visee.especes, pxMax, terre);
   // Le dé est lancé dans tous les cas : un pays vide se joue comme un autre.
   const total = p.jetDeSurvie();
-  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, fait: phraseSansPiste, piste: null };
-  return { minutes: MINUTES_DE_TRAQUE, fait: phraseDeLaPiste(bete, total), piste: { bete, contree: contree.id, joursParAn: date.joursParAn } };
+  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseSansPiste, piste: null };
+  return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseDeLaPiste(bete, total), piste: { bete, ...(estAlteree(bete.key) ? { signe: signeDeLaBete(terre.teinte) } : {}), contree: contree.id, joursParAn: date.joursParAn } };
 }
 
 const perceptionPassive = (f: StatblockBlockData) => 10 + (Object.entries(f.skills ?? {}).find(([cle]) => /^perception$/i.test(cle))?.[1] ?? abilityModifier(f.abilities.wis));
@@ -108,7 +115,8 @@ export async function approcherLaBete(
   const ouvert = await ouvrirLeCombat(supabase, {
     campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: ids, noms: [bete.name], but: fuit ? "survivre" : "vaincre", surpris: false, creaturesSurprises: issue === "surprise", ...(fuit ? { proies: true } : {}),
   });
-  return { faits: [issue === "surprise" ? `L'approche réussit (${jet}).` : `L'approche est manquée (${jet}) : la bête fait face.`, ...ouvert.faits], combat: ouvert.combat };
+  const signe = p.piste.signe ? [phraseDuSigne(p.piste.signe, 1)] : [];
+  return { faits: [issue === "surprise" ? `L'approche réussit (${jet}).` : `L'approche est manquée (${jet}) : la bête fait face.`, ...signe, ...ouvert.faits], combat: ouvert.combat };
 }
 
 /** Le combat fini, les bêtes tuées pèsent sur la réserve et laissent une carcasse ; la scène oublie la rencontre. */
@@ -131,16 +139,17 @@ export async function rangerLaCarcasse(
   supabase: TypedClient,
   p: { worldId: string; campaignId: string; entityId: string; userId: string; scene: SceneState; calendrier: WeatherContext["calendar"]; depecage: Depecage }
 ): Promise<{ fait: string; carcasses: Carcasse[] }> {
-  const { bete, portions, kg, peau } = p.depecage;
-  const family = familleDeLaBete(bete.role) ?? "big_game";
+  const { bete, portions, kg, peau, restes } = p.depecage;
+  const family = familleDeLEspece(bete) ?? "big_game";
   const viande: TrouvailleVue = {
     key: bete.key, kind: "animal", family, name: bete.name, signs: "", rarity: "common", uses: ["edible"], edible: true, weight: 1, portions, kg, known: true,
     nom: `Viande ${deNom(bete.name.toLowerCase())}`, frais: fraisJusquA(family, p.scene.time.day),
   };
-  if (portions > 0 || peau) {
+  if (portions > 0 || peau || restes) {
     const range = await changerLeSac(supabase, p, (sac, secrets) => {
       const avec = ajouterAuSac(sac, [viande], secrets, nouvelId);
-      return { sac: peau ? { ...avec, inv: ajouterUnePeau(avec.inv, bete, nouvelId()) } : avec, rendu: true };
+      const avecPeau = peau ? ajouterUnePeau(avec.inv, bete, nouvelId()) : avec.inv;
+      return { sac: { ...avec, inv: restes ? ajouterDesRestes(avecPeau, restes, nouvelId()) : avecPeau }, rendu: true };
     });
     if (!range) return { fait: "La viande n'a pas pu être rangée dans le sac : la carcasse reste là.", carcasses: p.scene.carcasses ?? [] };
     await ecrireLesPages(supabase, { ...p, trouvailles: [{ ...viande, nom: bete.name, edible: (bete.meatKg ?? 0) > 0 }], especes: await blocsDEspece(supabase, p.worldId) });

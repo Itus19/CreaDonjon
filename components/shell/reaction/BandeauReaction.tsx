@@ -109,6 +109,8 @@ function Fenetre({
   const [frappes, setFrappes] = useState<Readonly<Record<number, FrappeId[]>>>({});
   // V4-197 (Omniprésence, esquisse A) : la seconde cible du Croc-en-jambe, par ligne.
   const [secondes, setSecondes] = useState<Readonly<Record<number, string>>>({});
+  // V4-197 (Échappatoire brumeuse) : l'option choisie après la téléportation ; absente, aucune.
+  const [apres, setApres] = useState<Readonly<Record<number, string>>>({});
   const idTitre = `reaction-${fenetre.id}`;
 
   const miennes = fenetre.choices
@@ -194,6 +196,24 @@ function Fenetre({
                   </select>
                 </label>
               )}
+              {choix.options_apres && choix.options_apres.length > 0 && (
+                <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                  {t("optionApres")}
+                  <select
+                    value={apres[index] ?? ""}
+                    disabled={occupe}
+                    onChange={(e) => setApres((s) => ({ ...s, [index]: e.target.value }))}
+                    className="min-h-9 rounded-md border border-edge bg-panel px-2 text-xs text-ink"
+                  >
+                    <option value="">{t("frappeSecondeAucune")}</option>
+                    {choix.options_apres.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.nom}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -208,6 +228,7 @@ function Fenetre({
                         ...((frappes[index] ?? []).includes("trip") && secondes[index] ? { second_target: secondes[index] } : {}),
                         // V4-197 (Balayage) : l'autre créature visée ; sans choix, la première (la plus blessée).
                         ...(choix.autres_cibles && choix.autres_cibles.length > 0 ? { second_target: secondes[index] ?? choix.autres_cibles[0]!.id } : {}),
+                        ...(apres[index] ? { after: apres[index] } : {}),
                       },
                       index
                     )

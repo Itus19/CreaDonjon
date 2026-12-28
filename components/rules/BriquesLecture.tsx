@@ -152,6 +152,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.forme", { forme: e.form }), detail: t(`lecture.modeForme.${e.mode}`) };
     case "summon":
       return { titre: t("lecture.invoquer", { creature: e.creature }), ...(e.count ? { detail: formatFormulaNode(e.count) } : {}) };
+    case "fill_reservoir":
+      return { titre: t("lecture.remplirReservoir"), detail: `${e.mode === "set" ? "=" : "+"} ${formatFormulaNode(e.amount)} (max ${formatFormulaNode(e.max)})` };
     case "restore_resource":
       return { titre: t("lecture.regagner", { ressource: nomsUtilisations.get(e.key) ?? e.key }), detail: e.all ? t("lecture.tout") : formatFormulaNode(e.amount ?? { op: "num", value: 0 }) };
   }
