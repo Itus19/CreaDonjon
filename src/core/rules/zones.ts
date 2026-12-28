@@ -1909,6 +1909,15 @@ export function apercuDeLaPoussee(
   return poussesHorsDuMur(z, creatures.map((c) => ({ ...c, retourne: retournes.includes(c.id) }))).map((x) => ({ id: x.id, de: depart.get(x.id)!, vers: x.point }));
 }
 
+/** V4-209 — les créatures prises dans un mur à coudes qu'on trace (Mur de vent), avant de le valider. */
+export function prisDansLesCoudes(mur: { tailleMax: number; epaisseur: number }, points: readonly Point[], creatures: readonly { id: string; pos: Point | null }[]): string[] {
+  const area: ZoneFigee["area"] = { shape: "line", size: mur.tailleMax, width: mur.epaisseur, origin: "point" };
+  const pose = murPoseParCoudes({ angle: 0 }, area, points);
+  if (!pose) return [];
+  const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
+  return creatures.flatMap((c) => (c.pos && dansLeMur(z, c.pos) ? [c.id] : []));
+}
+
 /**
  * V4-181 — le côté que choisit un lanceur sans geste (le solo) : ses adversaires
  * pris dans le mur sont poussés du côté opposé au sien, ses alliés de son côté.

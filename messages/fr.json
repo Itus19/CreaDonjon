@@ -2736,10 +2736,7 @@
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
       "descriptionAuSol": "Au sol : {objets}.",
-      "aideClavier": "Les flèches du clavier te déplacent d'une case.",
-      "rapprocher": "Rapprocher",
-      "eloigner": "Éloigner",
-      "recentrer": "Recentrer sur la pièce"
+      "aideClavier": "Les flèches du clavier te déplacent d'une case."
     },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
@@ -3739,6 +3736,9 @@
     }
   },
   "planCombat": {
+    "outil": {"zone": "Zone", "mur": "Mur", "deplacer": "Déplacer", "terrain": "Terrain", "pieges": "Pièges"},
+    "peinture": {"terrain": {"pinceaux": "Ce que tu peins", "consigne": "Touche ou glisse sur les cases ; deux doigts ou la molette zooment."}, "pieges": {"pinceaux": "Le piège à peindre", "consigne": "Touche une case pour la piéger, touche-la encore pour l'enlever."}, "peintes": "{n, plural, one {1 case peinte} other {# cases peintes}}", "effacees": "{n, plural, one {1 effacée} other {# effacées}}", "rien": "Rien de changé pour l'instant."},
+    "pose": {"titre": "Pose sur le plan", "annuler": "Annuler", "valider": "Valider", "surLePlan": "À toi de jouer sur le plan : touche, puis valide.", "depuisSoi": "La zone part de ton jeton.", "ajuster": "Touche ailleurs pour ajuster, ou valide.", "ajusterFin": "Touche ailleurs pour déplacer la fin, ou valide.", "ajusterBord": "Touche ailleurs pour changer le rayon, ou valide.", "ajusterMurQuiPousse": "Touche une créature prise pour changer le côté où elle est poussée, ou valide.", "coudesComplets": "{nom} : toute sa longueur est tracée. Valide, ou annule pour recommencer.", "arrivee": "Touche l'arrivée, à {m, number} m au plus.", "saut": "Touche là où {nom} atterrit.", "sauter": "Faire sauter : {nom}", "pris": "{n, plural, =0 {Personne n'est pris.} one {1 créature prise.} other {# créatures prises.}}", "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.", "refus": {"too_far": "Trop loin : hors du cercle de portée.", "occupied": "Occupé : choisis un espace libre.", "unseen": "Tu ne vois pas ce point.", "no_position": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord."}},
     "auras": {
       "legende": "Auras sur le plan",
       "protection": "Aura de protection · {nom} · {n} m"
@@ -3762,19 +3762,14 @@
     "viserLaCouche": "Viser la couche {c}",
     "defaireLaCouche": "Défaire la couche {c}",
     "panFaireTomber": "Faire tomber le pan {n}",
-    "pousseeConsigne": "{nom} : {n, plural, one {une créature est prise dedans} other {# créatures sont prises dedans}}. Touche une créature pour changer le côté où elle est poussée.",
-    "pousseeValider": "Valider le mur",
-    "murAnnuler": "Annuler la pose du mur",
     "ventDiriger": "Diriger : {nom}",
     "ventTourner": "Tourner le vent (action Bonus) : {nom}",
-    "ventAnnuler": "Annuler",
     "ventConsigne": "{nom} : touche le plan vers où souffle le vent.",
     "ventConsigneTourner": "{nom} : touche le plan vers où le vent souffle désormais (action Bonus).",
     "lanterneTourner": "Tourner la lanterne : {nom}",
     "lanterneConsigne": "{nom} : touche le plan là où éclairer avec la lanterne sourde.",
     "murErreur": "Le mur n'a pas pu être posé.",
     "murCoudes": "{nom} : {n, plural, =0 {} one {# coude posé, } other {# coudes posés, }}{reste} m restants. Touche le plan pour un autre coude.",
-    "murTerminer": "Terminer le mur",
     "murEtape": { "debut": "Touche le plan au début de {nom}.", "fin": "Touche le plan à la fin de {nom} (sa longueur s'arrête au maximum du sort).", "centre": "Touche le plan au centre de {nom}.", "bord": "Touche le plan sur le bord de {nom} (son rayon s'arrête au maximum du sort)." },
     "cache": "caché",
     "invisible": "invisible",
@@ -3799,11 +3794,8 @@
     "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
     "reserveTitre": "À poser",
     "poserAuCentre": "Poser {nom} au centre du plan",
-    "etapesTitre": "Ce que tu poses",
     "poser": { "point": "Poser le point", "aim": "Poser la direction" },
     "etape": { "point": "Touche le plan pour poser le point de la zone.", "aim": "Touche le plan pour poser la direction." },
-    "zonePosee": "Zone posée. Touche « Poser le point » ou « Poser la direction » pour la reprendre.",
-    "zoneDepuisSoi": "Elle part de ton jeton.",
     "manque": {
       "no_position": "Pose d'abord ton jeton sur le plan.",
       "no_point": "Pose le point de la zone.",
@@ -3811,23 +3803,11 @@
       "out_of_range": "Ce point est hors de portée."
     },
     "dedansTitre": "Dans la zone ({n})",
-    "personneDedans": "Personne n'est dans la zone.",
     "garderCible": "Garder {nom} dans la zone",
     "garderUneCible": "Garde au moins une cible, ou annule.",
-    "validerZone": "Valider la zone",
     "depuis": "Depuis :",
     "depuisMoi": "moi",
-    "annulerZone": "Annuler",
-    "pieges": {
-      "ouvrir": "Pièges",
-      "barre": "Peindre les cases d'un piège",
-      "consigne": "Clique des cases pour poser ou enlever",
-      "lequel": "Le piège à peindre"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles et abris",
-      "barre": "Peindre des obstacles",
-      "consigne": "Clique des cases pour poser",
       "outil": {
         "wall": "Mur · bloque, abri total",
         "troisQuarts": "Abri important · +5",
@@ -3840,10 +3820,7 @@
         "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
-      "termine": "Terminé",
-      "annuler": "Annuler",
       "legende": "Obstacles posés sur le plan",
-      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
       "sorte": {
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
@@ -4560,17 +4537,6 @@
         "jeton": "{n, plural, one {# usage} other {# usages}} du jeton"
       },
       "teleportation": {
-        "consigne": "Touche le plan pour choisir l'arrivée, à {m} m au plus (cercle pointillé).",
-        "touche": "Aucun point choisi.",
-        "sansJeton": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord.",
-        "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.",
-        "refus": {
-          "too_far": "Trop loin : hors du cercle de portée.",
-          "occupied": "Occupé : choisis un espace libre.",
-          "unseen": "Tu ne vois pas ce point."
-        },
-        "valider": "Se téléporter ici",
-        "annuler": "Annuler",
         "choisir": "Choisir l'arrivée",
         "sansPlan": "Se téléporter sans plan"
       }

@@ -14,3 +14,4 @@ export * from "./plan/outilDeZone";
 export * from "./plan/zonesDurables";
 export * from "./plan/murs";
 export * from "./plan/pansDeMur";
+export * from "./plan/poses";
