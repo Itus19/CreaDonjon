@@ -144,6 +144,23 @@ describe("ensureNpcAppearance — V3.2-54", () => {
   });
 });
 
+describe("sans fournisseur, le moteur écrit l'apparence (V4-26)", () => {
+  it("un bloc lisible, sans appel ni proposition d'IA, avec ce qui est porté", async () => {
+    blocs = [{ id: "inv", entity_id: "pnj", block_type: "inventory", display: { label: "Équipement" }, data: { __v: 1, items: [{ id: "a", qty: 1, equipped: true, label: "Tablier" }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } }, display_order: 2000, version: 1 }];
+    expect(await ensureNpcAppearance(supabase, null, base)).toEqual({ ok: true, created: true });
+    expect(crees.map((c) => [c.label, c.visibilityLevel])).toEqual([["Apparence", "public"]]);
+    expect(JSON.stringify(crees[0]!.data)).toMatch(/yeux .*À la vue de tous : Tablier/);
+    expect(entreesIa).toHaveLength(0);
+    expect(propositions).toHaveLength(0);
+  });
+
+  it("tait un trait que la page dit déjà, même réservé au MJ, sans le recopier", async () => {
+    blocs = [texte("desc", "pnj", "Description", 1000, [{ level: "gm", v: "Ses yeux verts trahissent la lignée." }])];
+    await ensureNpcAppearance(supabase, null, base);
+    expect(JSON.stringify(crees[0]!.data)).not.toMatch(/yeux|lignée/);
+  });
+});
+
 describe("ensureNpcAppearancesForPresents — V3.2-54", () => {
   it("un seul portrait par tour, jamais pour le personnage joué ni une fiche de personnage", async () => {
     presents = [{ entityId: "pj" }, { entityId: "fiche-main" }, { entityId: "a" }, { entityId: "b" }];

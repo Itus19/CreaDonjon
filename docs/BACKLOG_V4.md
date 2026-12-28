@@ -70,8 +70,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☑ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
 | [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☑ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
 | [V4-24](backlog-v4/04-le-moteur-prepare-l-ia-raconte/24-les-quetes-sans-l-ia.md) | ☑ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA | — |
+<<<<<<< HEAD
+| [V4-25](backlog-v4/04-le-moteur-prepare-l-ia-raconte/25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande | — |
+| [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☑ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
+=======
 | [V4-25](backlog-v4/04-le-moteur-prepare-l-ia-raconte/25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☑ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande | — |
 | [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
+>>>>>>> origin/master
 | [V4-27](backlog-v4/04-le-moteur-prepare-l-ia-raconte/27-le-rappel-du-wiki-sans-second-modele.md) | ☐ | Opus | **avec** | Le rappel du wiki tient-il à côté du modèle de récit ? Essai, puis décision | — |
 | [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |

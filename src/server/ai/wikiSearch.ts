@@ -6,6 +6,7 @@ import type { VisibilityContext, VisibilityLevel, Viewer } from "@/src/core/visi
 import { deleteChunksByIds, listChunkSourceBlocks, listPendingEmbeddings, markEmbeddingFailures, matchChunks, requeueOtherModel, saveEmbeddings } from "@/src/server/repos/chunks";
 import { syncWorldChunks } from "@/src/server/services/wikiIndex";
 import { runAiEmbedding } from "./callAi";
+import { ModeleOccupeError } from "./fileLocale";
 import type { AiProvider } from "./provider";
 import { resolveEmbeddingProviderForUser } from "./resolveProvider";
 
@@ -64,6 +65,8 @@ export async function indexWorldStepWith(supabase: TypedClient, embedder: AiProv
     vectors = await runAiEmbedding(supabase, embedder, { userId: params.userId, campaignId: params.campaignId, purpose: "embed" }, pending.map((p) => p.chunk.content));
     verifierDimensions(vectors, pending.length);
   } catch (erreur) {
+    // V4-26 : le modèle était pris par autre chose. Rien n'a été essayé, le lot garde ses essais et repart au tour suivant.
+    if (erreur instanceof ModeleOccupeError) return { embedded: 0 };
     await markEmbeddingFailures(supabase, pending.map((p) => ({ queueId: p.queueId, attempts: p.attempts })), erreur instanceof Error ? erreur.message : String(erreur));
     throw erreur;
   }
@@ -108,7 +111,7 @@ export async function searchWikiPassages(supabase: TypedClient, params: WikiSear
 export async function searchWikiPassagesWith(supabase: TypedClient, embedder: AiProvider, params: WikiSearchParams): Promise<string[]> {
   const query = params.query.trim().slice(0, 2000);
   if (!query) return [];
-  const vectors = await runAiEmbedding(supabase, embedder, { userId: params.userId, campaignId: params.campaignId, purpose: "embed" }, [query]);
+  const vectors = await runAiEmbedding(supabase, embedder, { userId: params.userId, campaignId: params.campaignId, purpose: "embed", rang: "recit" }, [query]);
   verifierDimensions(vectors, 1);
   const matched = await matchChunks(supabase, { worldId: params.worldId, vector: vectors[0]!, model: embedder.model, limit: CANDIDATS });
   if (matched.length === 0) return [];

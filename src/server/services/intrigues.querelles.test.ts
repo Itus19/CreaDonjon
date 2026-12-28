@@ -96,7 +96,7 @@ vi.mock("@/src/server/services/psyche", async (orig) => ({ ...(await orig<object
 vi.mock("@/src/server/repos/psyche", async (orig) => ({ ...(await orig<object>()), getAttitude: async () => null, upsertAttitude: async () => undefined }));
 vi.mock("@/src/server/services/timeline", async (orig) => ({ ...(await orig<object>()), addTimelineEvent: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/permissions", async (orig) => ({ ...(await orig<object>()), isWorldAdmin: async () => true }));
-vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderForCampaign: async () => null }));
+vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderAnnexe: async () => null }));
 vi.mock("@/src/server/services/tableSettings", async (orig) => {
   const { DEFAULT_TABLE_SETTINGS } = await import("@/src/core/campaigns/tableSettings");
   return { ...(await orig<object>()), readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12 }) };
@@ -213,6 +213,8 @@ describe("les querelles de maisons au serveur — V4-239", () => {
       for (const i of nees) vues.add(i.templateKey);
       expect(new Set(nees.map((i) => i.templateKey)).size).toBe(nees.length);
       expect(nees.every((i) => i.startedWeek >= 3)).toBe(true);
+      // V4-26 : sans fournisseur, une intrigue naît avec un nom et ses indices.
+      expect(nees.every((i) => i.dressing && Object.keys(i.dressing.clues).length > 0)).toBe(true);
     }
     expect([...vues].some((k) => k === "succession_disputee" || k === "tutelle_d_un_heritier")).toBe(true);
   });

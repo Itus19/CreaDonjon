@@ -91,6 +91,20 @@ Trois conséquences de conception, toutes déjà à moitié en place :
 
 En mode solo, cela signifie qu'un tour raté doit être **rejouable sans perte** — le journal en ajout seul le permet déjà.
 
+### 4.4 Une seule demande à la fois (V4-26)
+
+Un serveur local (LM Studio, Ollama) ne sert bien qu'une demande : deux appels lancés ensemble se partagent la machine, et le récit dépasse son délai. Chaque serveur local a donc une file (`src/server/ai/fileLocale.ts`), que l'embedding partage avec le récit quand ils sont sur la même machine. Un fournisseur distant n'en a pas.
+
+| Rang | Appels | Attente |
+|---|---|---|
+| le tour attend | récit, classement, passages du wiki cherchés pour le tour | sans limite : ce qui précède a son propre délai |
+| une personne attend | bouton MJ, épilogue, aide à l'écriture, règles, prose des générateurs | 90 s, puis abandon |
+| personne n'attend | habillage d'une intrigue, portrait, indexation du wiki | 20 s, puis abandon ; une complétion en cours s'arrête quand un récit arrive |
+
+Un abandon laisse sa ligne dans `ai_usage_log`, à zéro jeton (règle 13). Un lot d'indexation déjà parti va au bout (il est court), et un lot abandonné ne compte pas comme un essai manqué.
+
+**Dès que l'IA ne fait que conter** (ADR 0148), à tous les crans, elle ne sert qu'au récit : le nom d'une intrigue vient d'une table (`habillageDeSecours`) et l'apparence d'un PNJ d'un gabarit (`portraitDeSecours`), comme sans fournisseur.
+
 ---
 
 ## 4.5 Un cas d'usage qui exige le local
