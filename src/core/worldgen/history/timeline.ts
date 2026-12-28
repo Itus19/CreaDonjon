@@ -1,4 +1,5 @@
 import { RUINES_DE_TERRE } from "../milieu";
+import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -7,8 +8,8 @@ import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
 import { direLesEcarts, type MotifDeCourant } from "../courants";
 import type { RoleDeFigure } from "./figures";
+import { hostile, NOM_DE_LA_FIN, PHRASE_DE_LA_CONDUITE, PUISSANCES } from "../puissances";
 import { APRES_LA_CRISE, TRACES } from "../reponses";
-import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -584,6 +585,33 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "La guerre est gagnée, le trésor est vide : les captifs paieront.",
         visibility,
         scope: "major",
+      };
+    }
+    // V4-42 — une puissance vient, ou finit ; un sortilège tourne mal.
+    if (event.kind === "power_rise" || event.kind === "power_end") {
+      const pres = siteName.get(event.siteId) ?? event.siteId;
+      const { nom } = PUISSANCES[event.power];
+      const fin = event.kind === "power_end" ? { slain: event.stateId === null ? "On en vient à bout." : `${capitalize(nameOf(event.stateId))} en vient à bout.`, asleep: "Nul ne sait pour combien de temps.", gone: "Personne ne sait pour où." }[event.how] : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: hostile(event.conduct) ? "trauma" : "society",
+        title: event.kind === "power_rise" ? `${event.name}, ${nom}, s'installe près ${de(pres)}` : `${NOM_DE_LA_FIN[event.how]} ${de(event.name)}, ${nom}, près ${de(pres)}`,
+        summary: event.kind === "power_rise" ? `Cette puissance ${PHRASE_DE_LA_CONDUITE[event.conduct]}.` : `${fin} Sa présence aura duré ${event.year - event.sinceYear} ans.`,
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "magic_disaster") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "trauma",
+        title: `Un sortilège tourne mal à ${ville}`,
+        summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
+        visibility,
+        scope: event.deaths >= 1_000 ? "major" : "notable",
       };
     }
     // V4-39 — les institutions d'une ville : ce qui les fonde, ce qui les finit.

@@ -319,6 +319,8 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
 
+Le budget se mesure sur le code compilé : `npm run apercu:budget -- anteau.json 1 2000 1` (sous `tsx`, le banc se ralentit lui-même de plus de moitié).
+
 V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
@@ -1071,6 +1073,84 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 ### 25.6 Bornes et mesures
 
 À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
+
+## 26. Les puissances et la magie (V4-42, 28 décembre)
+
+Un dragon, un archimage, une terre hantée ne sont ni un État ni un peuple, et pèsent sur les deux. Code : `src/core/worldgen/puissances.ts` (les données et les phrases), `history/sim/puissances.ts` (la couche).
+
+### 26.1 Cinq genres, quatre conduites
+
+Une **puissance** est une créature ou une personne hors du commun qui s'installe près d'une ville et tient sa région. La liste est fermée ; elle ne s'allonge que par la fin.
+
+| Genre | Ce qui l'attire | Conduites possibles | Ce qu'elle laisse |
+|---|---|---|---|
+| Dragon (`dragon`) | un âge d'or (la ville la plus riche du royaume), une ville morte, un sac | rançonne, dépeuple, protège | un antre |
+| Archimage (`archmage`) | un âge d'or ou une paix, dans une ville où la magie est connue | règne, protège, rançonne | une tour |
+| Seigneur des morts (`undead_lord`) | une ville morte, un sac, un massacre, une grande épidémie | dépeuple, règne | une terre maudite |
+| Fiélon (`fiend`) | un sortilège qui a mal tourné, un massacre | dépeuple, rançonne, règne | une terre maudite |
+| Gardien (`guardian`) | une catastrophe, une terre à bout | protège | une terre sacrée |
+
+| Conduite | Ce que vit la région, chaque année |
+|---|---|
+| Dépeuple | 1,4 % des gens meurent ou s'en vont ; les routes ne portent plus que la moitié de leur commerce |
+| Rançonne | 0,5 % des gens ; le commerce tombe à 60 %, la richesse s'use de 2 % |
+| Règne | rien ne se perd, mais le commerce tombe à 85 % : c'est elle qu'on paie |
+| Protège | les morts d'une catastrophe et d'un sac sont de moitié |
+
+La ville du siège prend l'effet entier, le reste de la région 70 %. Aucun chiffre de règle ici (règle 8) : une puissance ne se rencontre en jeu que par la menace qu'elle envoie (§26.6), dont les créatures viennent du ruleset de la partie.
+
+### 26.2 Une vie : une cause, une durée, une fin
+
+La couche `puissances` passe après les mœurs et avant les réponses : ce qu'elle écrit peut appeler une réponse la même année.
+
+- **Elle s'installe** (`power_rise`) quand un fait du journal l'attire ; ce fait est sa cause. Une région n'en a qu'une à la fois, et souffle un siècle après son départ. Le monde en porte au plus une pour soixante villes : plus il y en a, moins il en vient.
+- **Elle dure** dix ans au moins, puis chaque année peut être la dernière : une cinquantaine d'années en moyenne pour une puissance hostile, un bon siècle pour les autres.
+- **Elle finit** (`power_end`) tuée, endormie ou partie. On tue d'autant mieux une puissance hostile que le royaume a le goût des armes et que la magie y est connue. Une région sans plus personne la fait partir.
+
+### 26.3 La magie dans la société
+
+Chaque ville a sa **magie**, de 0 à 1 : la place qu'elle y tient, d'où l'on tire la part des gens qui la pratiquent (deux pour cent au plus). Elle se relit tous les dix ans et tend lentement vers ce que la ville est : ses mœurs (le goût du nouveau et l'ouverture la font monter, la piété la freine), une source naturelle sur place (`sourcesMagiques.ts`), une école de magie ou un interdit (§15), une foi première qui tient la magie pour un don ou pour une faute (§25), un archimage qui règne. L'école et le tribunal de la foi (§27.2) y comptent pour moitié d'une école de magie et d'un interdit.
+
+Elle ouvre des réponses à une crise, d'autant plus probables que la ville est magique, jamais sans magie :
+
+| Trace | Après | Effet |
+|---|---|---|
+| Cercle de guérison | une épidémie | la moitié des malades survit de plus |
+| Pain de magie | une famine | la moitié des morts de faim en moins |
+| Pluies appelées | une sécheresse | une année sèche coûte moitié moins |
+| École de magie | une catastrophe, une défaite, un sortilège qui a mal tourné | la magie monte, la richesse aussi |
+| Interdit de la magie | un sortilège qui a mal tourné | la magie tombe |
+
+Et elle en cause une : dans une ville magique qu'une crise vient de frapper, quelqu'un peut tenter trop grand. Le **sortilège qui tourne mal** (`magic_disaster`) tue 3 à 12 % des gens et maudit la terre. C'est une crise à part entière (§15).
+
+### 26.4 Les terres marquées
+
+Une ville, vivante ou morte, peut porter une marque, une seule : **maudite** (le départ d'un seigneur des morts ou d'un fiélon, un sortilège qui a mal tourné, parfois un massacre) ou **sacrée** (le départ d'un gardien, le lieu où est né un courant).
+
+- Une terre maudite nourrit jusqu'à 45 % de gens en moins et se vide un peu chaque année ; morte, personne ne la refonde tant que la marque est vive. Elle s'oublie en trois siècles au plus.
+- Une terre sacrée attire : jusqu'à 12 % de gens en plus. Elle s'oublie en quatre à cinq siècles.
+
+**La carte l'emporte.** Dans la fenêtre de convergence (§12.5), puissances et terres marquées cessent de peser sur le nombre de gens : la population de la carte les compte déjà. Celles nées après le présent pèsent de nouveau.
+
+### 26.5 L'empreinte magique
+
+La couche garde les faits que lit `faitsMagiques` (V4-98) : une guerre entre deux cours où la magie est connue marque la ville où elle s'est jouée (`mage_war`) ; un sortilège qui a mal tourné (`magic_disaster`), une puissance (`power`) et une terre marquée (`marked_place`) marquent la leur. Leurs forces, leur montée et leur effacement restent dans `empreinte.ts`.
+
+### 26.6 En jeu
+
+- **La page d'une ville** dit la puissance qui la tient (son nom, ce qu'elle est, ce qu'elle fait, depuis quand, et si son repaire est là), la place de la magie en une phrase, et la marque de la terre. Rien à dire, aucune ligne. Le régime de la ville (§ `regime.ts`) en tient compte : une puissance hostile lui ôte de la prospérité et de la stabilité, une puissance qui règne raffermit la poigne.
+- **Le récit** reçoit les trois comme un secret du MJ (`secretDesPuissances`) : les gestes et les silences, jamais la leçon.
+- **Les menaces** (`threats.ts`) : une puissance hostile de la région et une terre maudite sont des causes, et choisissent le genre de menace. Une puissance qui protège n'en est jamais une.
+- **Les lieux d'aventure** (§19) : la fin d'une puissance laisse un **antre** à son nom ; un sortilège qui a mal tourné vide un village.
+- **Les artefacts** (§21) : qui pratiquait la magie se tire désormais d'après la magie du lieu où cette vie s'est jouée. La liste est gardée dans le résumé (`mages`), pour que la nature d'un artefact ne change pas quand les années passent.
+
+Une histoire simulée avant ce ticket n'a rien de tout cela : aucune ligne, aucun effet ; si l'on y joue des années de plus, la magie s'y pose à la première.
+
+### 26.7 Mesures
+
+Anteau (681 villes), 2 000 ans, dix graines au banc de cohérence : toutes les fourchettes du §12.8 tiennent. Sur deux graines suivies de près : 36 et 47 puissances venues, 32 et 43 finies, 4 en place au présent ; 8 et 23 sortilèges qui ont mal tourné ; 18 et 32 terres marquées. La couche coûte environ 160 ms dans le conteneur, code compilé, pour un budget de 150 (V4-233 mesure sur le poste de l'auteur) ; le temps de toute l'histoire n'a pas bougé.
+
+Le banc a montré au passage un défaut plus ancien : quand deux États étaient liés par deux guerres nées la même année, la paix de l'une refermait la période de l'autre, et une ville pouvait s'enrichir pendant que sa guerre durait encore. Corrigé dans `guerres.ts` (`faireLaPaix`).
 
 ## 27. La société : classes et institutions (V4-39, 28 décembre)
 

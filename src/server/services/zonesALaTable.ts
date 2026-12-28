@@ -29,13 +29,14 @@ import {
   periodiquesDuMoment,
   pointDeDerive,
   poussesHorsDuMur,
-  repousseeLeLongDeLaLigne,
+  repousseeParLaZone,
   pointADistance,
   pointDEntree,
   resoudreCoup,
   zonesDissipees,
   type CoupDue,
   type ZonePosee,
+  type ZoneFigee,
   type CoupFige,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
@@ -134,6 +135,8 @@ interface CoupsResolus {
   surDesPj: DegatsSurUnPj[];
   employees: Map<string, number>;
   refermees: Set<string>;
+  /** V4-247 : les tirs usés par ce lot, par zone (Cordon de flèches). */
+  tirs: Map<string, number>;
   /** V4-181 : les effets qui tiennent les états posés par un coup (`hold`). */
   tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[];
   /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
@@ -167,9 +170,17 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
   const rompues: CombatParticipantRow[] = [];
   // V4-197 (Auréole) : ce que le lanceur de la zone impose encore à chaque sauvegarde.
   const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  /** V4-247 (Cordon de flèches) : les tirs usés par ce lot, par zone. */
+  const tirs = new Map<string, number>();
   for (const { ligne, du } of p.coups) {
     // V4-132 : un piège refermé plus tôt dans ce lot ne prend plus personne.
     if (refermees.has(du.zone.instanceId) && du.coup.springs) continue;
+    // V4-247 (Cordon de flèches) : plus de tir dans la zone, plus de coup ; sinon ce coup en use un.
+    if (du.zone.zone.ammo !== undefined) {
+      const uses = tirs.get(du.zone.instanceId) ?? 0;
+      if (du.zone.zone.ammo - uses <= 0) continue;
+      tirs.set(du.zone.instanceId, uses + 1);
+    }
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
     const who = `participant:${ligne.id}`;
     let total: number | null = null;
@@ -201,7 +212,11 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     if (issue.degats) {
       effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
       if (estPj) surDesPj.push({ ligne, montant: issue.degats.amount, type: issue.degats.damage_type, quoi: du.zone.label });
-      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type] });
+      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type, ...(issue.degatsEnPlus ? [issue.degatsEnPlus.damage_type] : [])] });
+    }
+    if (issue.degatsEnPlus) {
+      effets.push({ action: "deal_damage", who, amount: issue.degatsEnPlus.amount, damage_type: issue.degatsEnPlus.damage_type });
+      if (estPj) surDesPj.push({ ligne, montant: issue.degatsEnPlus.amount, type: issue.degatsEnPlus.damage_type, quoi: du.zone.label });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     if (issue.rompConcentration && !rompues.some((l) => l.id === ligne.id)) rompues.push(ligne);
@@ -213,12 +228,13 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
     if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round, ligne.id) });
     const depart = posOf(ligne);
-    const repousseVers = du.coup.push && !(du.coup.save && issue.reussie) && depart ? repousseeLeLongDeLaLigne(du.zone, depart, du.coup.push.metres) : null;
+    const repousseVers = du.coup.push && !(du.coup.save && issue.reussie) && depart ? repousseeParLaZone(du.zone, depart, du.coup.push.metres) : null;
     if (repousseVers) pousses.push({ ligne, point: repousseVers });
     const suite = [
       issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null,
+      issue.degatsEnPlus ? `${issue.degatsEnPlus.amount} dégâts (${issue.degatsEnPlus.damage_type})` : null,
       issue.conditions.length > 0 ? issue.conditions.join(", ") : null,
-      repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${LE_LONG_DE_LA_LIGNE}` : null,
+      repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${du.zone.zone.aimed ? LE_LONG_DE_LA_LIGNE : "loin de la zone"}` : null,
     ]
       .filter(Boolean)
       .join(", ");
@@ -227,7 +243,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}${referme ? ` ; ${du.zone.label} se referme` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
-  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, tenues, pousses, rompues, parLigne };
+  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, tenues, pousses, rompues, parLigne, tirs };
 }
 
 /**
@@ -293,7 +309,7 @@ async function rompreLesConcentrations(supabase: TypedClient, p: ParamsDesCoups,
 }
 
 /** Les suites des coups : Résistances légendaires décomptées, zones datées « une fois par tour », pièges refermés. */
-async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick<CoupsResolus, "employees" | "datees" | "refermees" | "tenues">): Promise<string[]> {
+async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick<CoupsResolus, "employees" | "datees" | "refermees" | "tenues" | "tirs">): Promise<string[]> {
   const { employees, datees, refermees } = r;
   const phrases: string[] = [];
   // V4-181 : les tenues, posées après les états (le MJ directement, une joueuse par un changement signé).
@@ -342,6 +358,7 @@ async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
   if (refermees.size > 0 && p.scene) await ecrireLesZonesRefermees(supabase, { ...p, scene: p.scene, instanceIds: refermees, refermees: true });
+  if (r.tirs.size > 0 && p.scene) await ecrireLesTirs(supabase, { ...p, scene: p.scene, tirs: r.tirs });
   return phrases;
 }
 
@@ -357,13 +374,36 @@ export async function ecrireLesZonesRefermees(
   supabase: TypedClient,
   p: { campaignId: string; scene: ScèneDesZones; instanceIds: ReadonlySet<string>; refermees: boolean; callerIsGm: boolean; ownEntityId?: string },
 ): Promise<void> {
+  await reecrireLesZones(supabase, p, (zone) => {
+    if (p.refermees) zone.sprung = true;
+    else delete zone.sprung;
+  });
+}
+
+/**
+ * V4-247 (Cordon de flèches) — les tirs usés par ce lot : la zone garde ce qui reste (`ammo`), écrit comme une
+ * zone refermée (dans son effet et dans la scène lue).
+ */
+async function ecrireLesTirs(
+  supabase: TypedClient,
+  p: { campaignId: string; scene: ScèneDesZones; tirs: ReadonlyMap<string, number>; callerIsGm: boolean; ownEntityId?: string },
+): Promise<void> {
+  await reecrireLesZones(supabase, { ...p, instanceIds: new Set(p.tirs.keys()) }, (zone, id) => {
+    if (zone.ammo !== undefined) zone.ammo = Math.max(0, zone.ammo - (p.tirs.get(id) ?? 0));
+  });
+}
+
+async function reecrireLesZones(
+  supabase: TypedClient,
+  p: { campaignId: string; scene: ScèneDesZones; instanceIds: ReadonlySet<string>; callerIsGm: boolean; ownEntityId?: string },
+  changer: (zone: ZoneFigee, instanceId: string) => void,
+): Promise<void> {
   const signes: EngineChangeLine[] = [];
   for (const id of p.instanceIds) {
     const e = p.scene.effets.find((x) => x.instanceId === id);
     if (!e?.zone || !e.ruleKey) continue;
     const zone = { ...e.zone };
-    if (p.refermees) zone.sprung = true;
-    else delete zone.sprung;
+    changer(zone, id);
     const refermee: ActiveDurableEffect = { ...e, zone };
     for (const z of p.scene.zones) if (z.instanceId === id) z.zone = zone;
     const i = p.scene.effets.indexOf(e);
@@ -700,7 +740,8 @@ export async function zonesAuPasDesPnj(
  * solo. Datés du tour du combat (« une fois par tour »).
  *
  * Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ; sinon une
- * lecture des effets du combat, puis les écritures des coups.
+ * lecture des effets du combat, puis les écritures des coups. Avec
+ * `zonesPortees` (la fin du round solo, V4-247), cette lecture a toujours lieu.
  */
 export async function zonesAuMomentEnSolo(
   supabase: TypedClient,
@@ -715,9 +756,14 @@ export async function zonesAuMomentEnSolo(
     callerId: string;
     /** V4-195 : seulement ces coups (le feu d'une toile au début du tour du personnage). */
     seulement?: (coup: CoupFige) => boolean;
+    /**
+     * V4-247 (Présence royale de Yolane) : lire aussi les zones portées par une créature (une émanation), pas
+     * seulement celles d'un objet de sort ; une lecture des effets du combat de plus quand aucun objet n'est posé.
+     */
+    zonesPortees?: boolean;
   },
 ): Promise<string[]> {
-  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
+  if (!p.zonesPortees && !p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
   if (scene.zones.length === 0) return [];
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
@@ -729,7 +775,7 @@ export async function zonesAuMomentEnSolo(
     for (const du of dus) if (!p.seulement || p.seulement(du.coup)) coups.push({ ligne, du });
   }
   if (coups.length === 0) return [];
-  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true, deplacerLesPousses: true });
+  return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, scene, coups, stamp, callerId: p.callerId, callerIsGm: true, deplacerLesPousses: true });
 }
 
 /**

@@ -13,6 +13,7 @@ import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
+import { puissancesAuPresent } from "./puissances";
 import { marquesDeLaVille } from "./violences";
 import { natureAuRang } from "./nature";
 
@@ -139,6 +140,8 @@ export const FAMINE_RECENTE_ANS = 2;
 export const EPIDEMIE_RECENTE_ANS = 5;
 /** V4-48 — une monnaie se remarque dès que les prix ont monté d'un vingtième. */
 export const PRIX_NOTABLE = 1.05;
+/** V4-42 — la magie d'une ville ne se retient qu'à partir d'ici : en dessous, on n'y en trouve presque pas. */
+export const MAGIE_NOTABLE = 0.15;
 /** V4-217 — en dessous, une ville est ordinaire et le résumé ne la nomme pas (en centièmes). */
 export const PART_NOTABLE = 5;
 export const VICE_NOTABLE = 8;
@@ -264,6 +267,17 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return part === 0 && marche === 0 ? [] : [[siteId, part, state.states[sv.origine[i]]?.id ?? null, marche] as [string, number, string | null, number]];
     }),
   };
+  // V4-42 : les puissances en place, la magie des villes, les terres marquées, et ce qui a marqué la magie du monde.
+  const pui = state.puissances;
+  const surnaturel: Partial<Pick<NonNullable<HistorySummary["present"]>, "powers" | "magic" | "hallows" | "prodigies">> = pui
+    ? {
+        powers: puissancesAuPresent(state, monde),
+        magic: monde.siteIds.flatMap((siteId, i) => (pui.magie[i] >= MAGIE_NOTABLE ? [[siteId, Math.min(10, Math.round(10 * pui.magie[i]))] as [string, number]] : [])),
+        hallows: pui.terres.map(([i, sacree, depuis]) => [monde.siteIds[i], sacree, depuis]),
+        prodigies: pui.prodiges.map(([i, ...reste]) => [monde.siteIds[i], ...reste]),
+      }
+    : {};
+
   const foi = state.religions && croyancesAuPresent(state, monde);
 
   // V4-39 : les classes et les institutions de chaque ville qui vit.
@@ -309,7 +323,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

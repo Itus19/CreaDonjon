@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaCondition, secretDeLaViolence, secretDesTemoins, type FicheDeCondition, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaCondition, secretDeLaViolence, secretDesTemoins, type FicheDeCondition, poserLaVie, rafraichirLaVie, roleCalcule, secretDesPuissances } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
 import { volerait } from "../worldgen/condition";
 import { attachedPeople } from "../worldgen/occupants";
@@ -296,6 +296,26 @@ describe("V4-196 (G3) — l'horloge compte le temps passé en ville", () => {
   it("une ville écrite à la main (sans site de carte) ne compte rien", () => {
     const scene = advanceSceneTime(aLAuberge(8), 60);
     expect(scene.tempsEnVille).toBeUndefined();
+  });
+});
+
+describe("les puissances et la magie (V4-42)", () => {
+  const chez = (present: Partial<NonNullable<SettlementBlockData["history_present"]>>) => {
+    const settlement: SettlementBlockData = { ...ville, history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, ...present } };
+    return poserLaVie(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), { placeType: "inn", settlement, workers: [] });
+  };
+
+  it("le MJ reçoit la puissance, la magie qui sort de l'ordinaire et la terre marquée ; rien à dire, rien d'écrit", () => {
+    const dits = secretDesPuissances(
+      chez({ power: { kind: "dragon", name: "Vorath", conduct: "ransoms", since: 1120, seat: false, source: "power_rise:1120:b-4:dragon" }, magic: "known", hallow: { sacred: false, since: 1043 } }),
+    );
+    expect(dits).toHaveLength(3);
+    expect(dits[0]!.text).toContain("Vorath, un dragon, rançonne le pays depuis l'an 1120");
+    expect(dits[0]!.text).toContain("ailleurs dans la région");
+    expect(dits[1]!.text).toContain("8 personnes sur mille");
+    expect(secretDesPuissances(chez({ magic: "absent" }))[0]!.text).not.toContain("sur mille");
+    expect(secretDesPuissances(chez({ magic: "rare" }))).toEqual([]);
+    expect(secretDesPuissances(null)).toEqual([]);
   });
 });
 

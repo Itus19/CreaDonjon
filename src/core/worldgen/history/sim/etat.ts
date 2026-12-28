@@ -12,6 +12,7 @@ import type { SuccessionsSim } from "./trones";
 import type { TerresSim } from "./terres";
 import type { ServitudeSim } from "./servitude";
 import type { SocieteSim } from "./societe";
+import type { PuissancesSim } from "./puissances";
 import type { ViolencesSim } from "./violences";
 import type { ViceSim } from "./vice";
 
@@ -376,6 +377,8 @@ export interface WorldSimState {
   servitude?: ServitudeSim;
   /** V4-39 — les institutions de chaque ville ; ses classes se recalculent (absent sans la couche, et d'un instantané écrit avant). */
   societe?: SocieteSim;
+  /** V4-42 — les puissances, la magie et les terres marquées (absentes sans la couche, et d'un instantané écrit avant). */
+  puissances?: PuissancesSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
   /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */

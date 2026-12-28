@@ -1,7 +1,8 @@
 import type { EncashedTurnResponse, NarrationTourResponse, OffreInspirationResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import { messageErreur, posterJet } from "@/lib/ui/outilDesApi";
-import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
+import { recevoirMorceau, suivreRecit } from "@/lib/solo/recitEnCours";
+import { enDeuxPromesses, lireLeRecit } from "@/lib/solo/tourEnDeuxTemps";
 
 /**
  * Appels réseau de l'écran solo qui partent d'un geste (V3.1-36), sortis des
@@ -57,7 +58,8 @@ export async function raconterTour(eventId: string, corps: { entityId: string; c
       const corpsErreur = (await res.json().catch(() => null)) as { error?: string } | null;
       return { narration: null, time: null, sansNarration: "echec", sansNarrationDetail: corpsErreur?.error ?? `Le serveur a répondu ${res.status}.` };
     }
-    return (await res.json()) as NarrationTourResponse;
+    // V4-18 : le récit s'écrit dans le fil à mesure qu'il arrive.
+    return await suivreRecit(lireLeRecit(res, recevoirMorceau));
   } catch (erreur) {
     console.error("Récit du jet impossible", erreur);
     return { narration: null, time: null, sansNarration: "echec" };
@@ -87,5 +89,11 @@ export async function rejouerDemande(corps: {
   });
   if (!res.ok) throw new ErreurLancer(await messageErreur(res, "Le tour n'a pas pu être joué."));
   // V3.2-273 (ADR 0146) : le tour tout de suite, le récit quand le modèle a fini.
-  return enDeuxPromesses<TurnOutcome | PendingTurnResponse>(res);
+  return lireTourSolo<TurnOutcome | PendingTurnResponse>(res);
+}
+
+/** V4-18 — la réponse d'un tour, avec son récit montré dans le fil à mesure qu'il s'écrit. */
+export async function lireTourSolo<T>(res: Response): Promise<{ tour: T; recit: Promise<NarrationTourResponse | null> }> {
+  const { tour, recit } = await enDeuxPromesses<T>(res, recevoirMorceau);
+  return { tour, recit: suivreRecit(recit) };
 }

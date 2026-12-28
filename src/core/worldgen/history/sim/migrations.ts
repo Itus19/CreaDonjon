@@ -3,7 +3,7 @@ import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
-import { accueillirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
+import { accueillirReligion, partirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 import { effetDe } from "./reponses";
 
 /**
@@ -220,6 +220,7 @@ export function migrer(
       continue;
     }
     p.pop[i] -= flux;
+    partirReligion(state, travail.religions, i);
     const cle =
       cause === null
         ? -1
@@ -232,7 +233,7 @@ export function migrer(
       arrivees[j] += venus;
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
-      accueillirReligion(state, travail.religions, j, i, venus);
+      accueillirReligion(state, travail.religions, j, venus);
       accueillirMoeurs(state, travail.moeurs, j, i, venus);
       const fuyards = (fuite * poids[v]) / total;
       if (

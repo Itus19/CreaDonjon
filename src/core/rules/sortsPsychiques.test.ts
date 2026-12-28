@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversionDansLaPhrase, sansComposantesVS, typesDeConversion } from "./sortsPsychiques";
+import { conversionDansLaPhrase, sansComposantesVS, sansComposanteVerbale, typesDeConversion } from "./sortsPsychiques";
 
 const aptitude = { modifiers: [{ target: "spell_damage_to.psychic.warlock", value: 1 }, { target: "spell_no_vs.warlock.enchantment", value: 1 }, { target: "spell_no_vs.warlock.illusion", value: 1 }] };
 
@@ -24,5 +24,17 @@ describe("Sorts psychiques (V4-197)", () => {
     expect(conversionDansLaPhrase("Décharge Psychique sur le garde", ["psychic"])).toBe("psychic");
     expect(conversionDansLaPhrase("Je lance une décharge", ["psychic"])).toBeNull();
     expect(conversionDansLaPhrase("décharge psychique", [])).toBeNull();
+  });
+});
+
+describe("V4-197 — Illusions améliorées : sans composante verbale", () => {
+  const fiche = [{ modifiers: [{ target: "spell_no_v.any.illusion", value: 1 }, { target: "spell_school_also.convocation-de-bete.illusion", value: 1 }] }];
+  it("ôte la seule composante verbale d'un sort d'Illusion, de toute liste", () => {
+    expect(sansComposanteVerbale(fiche, { school: "Illusion", classLists: ["bard"] })).toBe(true);
+    expect(sansComposantesVS(fiche, { school: "Illusion", classLists: ["bard"] })).toBe(false);
+    expect(sansComposanteVerbale(fiche, { school: "Évocation", classLists: ["wizard"] })).toBe(false);
+  });
+  it("vaut pour un sort qui peut prendre l'école Illusion", () => {
+    expect(sansComposanteVerbale(fiche, { school: "Invocation", classLists: ["druid"], cle: "convocation-de-bete" })).toBe(true);
   });
 });

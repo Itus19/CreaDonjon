@@ -7,6 +7,7 @@ import type { HistoryEvent } from "../simulate";
 import { facteurDeServitude } from "./servitude";
 import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
+import { commerceTenu } from "./puissances";
 
 /**
  * V3.2-190 (specs/histoire-du-monde.md §5.5, lignes directrices du ticket) —
@@ -209,7 +210,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
       // L'embargo (relation sous −0,5) attend les relations de V3.2-191.
-      const o = ouvertureDuLien(entre, ailleurs, abime, false);
+      // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
+      const o = ouvertureDuLien(entre, ailleurs, abime, false) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o);
     }

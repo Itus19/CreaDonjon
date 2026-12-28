@@ -32,7 +32,7 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-39](39-classes-et-institutions.md) | ☑ | Opus | sans | La société : classes, institutions et savoirs |
 | [V4-40](40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☑ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple |
 | [V4-41](41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☑ | Opus | sans | Les espèces ne vivent pas le même temps |
-| [V4-42](42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire |
+| [V4-42](42-les-monstres-et-la-magie-font-l-histoire.md) | ☑ | Opus | sans | Les monstres et la magie font aussi l'histoire |
 | [V4-43](43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les lieux d'aventure naissent de l'histoire |
 | [V4-44](44-les-regles-de-succession.md) | ☑ | Opus | sans | Les règles de succession et de famille |
 | [V4-45](45-la-memoire-et-le-mensonge.md) | ☑ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version |
@@ -44,6 +44,6 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-51](51-les-artefacts-deviennent-des-objets-jouables.md) | ☑ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités |
 | [V4-52](52-les-religions-se-ramifient.md) | ☑ | Opus | sans | Les religions se ramifient en courants qui durent |
 | [V4-243](243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 |
-| [V4-244](244-embarquer-le-generateur-d-azgaar.md) | ☐ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre |
+| [V4-244](244-embarquer-le-generateur-d-azgaar.md) | ☑ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre |
 | [V4-245](245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☐ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie |
 | [V4-246](246-regler-la-carte-a-generer.md) | ☐ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États |

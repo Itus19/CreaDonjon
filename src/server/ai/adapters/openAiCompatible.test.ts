@@ -200,3 +200,101 @@ describe("OpenAiCompatibleProvider — réponse sans réflexion", () => {
     expect(corps(f, 2).reasoning_effort).toBeUndefined();
   });
 });
+
+/** V4-18 (ADR 0148, point 7) — le texte au fil de l'eau, et le silence au lieu du délai total en local. */
+describe("OpenAiCompatibleProvider — réponse diffusée", () => {
+  const demande = { messages: [{ role: "user" as const, content: "a" }], disableThinking: true };
+  const LOCAL = "http://localhost:1234/v1";
+  const DISTANT = "https://x.exemple/v1";
+  const bout = (delta: object, finish: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta, finish_reason: finish }] })}\n\n`;
+  const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+  /** Un serveur qui envoie ces bouts ; un nombre est une pause, `null` un silence sans fin. Il respecte l'abandon, comme `fetch`. */
+  function serveur(etapes: (string | number | null)[], type = "text/event-stream") {
+    return vi.fn(async (_url: string, init: RequestInit) => {
+      const flux = new ReadableStream<Uint8Array>({
+        async start(c) {
+          init.signal!.addEventListener("abort", () => {
+            try {
+              c.error(init.signal!.reason);
+            } catch {
+              // catch-attendu : flux déjà fermé.
+            }
+          });
+          for (const e of etapes) {
+            if (e === null) return;
+            if (typeof e === "number") await pause(e);
+            else if (!init.signal!.aborted) c.enqueue(new TextEncoder().encode(e));
+          }
+          if (!init.signal!.aborted) c.close();
+        },
+      });
+      return new Response(flux, { status: 200, headers: { "content-type": type } });
+    });
+  }
+
+  it("rend chaque bout, assemble le texte et lit le compte, même quand une ligne est coupée en deux", async () => {
+    const ligne = bout({ content: "été" });
+    vi.stubGlobal("fetch", serveur([ligne.slice(0, 20), ligne.slice(20), bout({ content: " venu" }, "stop"), 'data: {"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":12}}\n\n', "data: [DONE]\n\n"]));
+    const recus: string[] = [];
+    const r = await new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m" }).completeEnFlux(demande, (t) => recus.push(t));
+    expect(recus).toEqual(["été", " venu"]);
+    expect(r).toEqual({ text: "été venu", toolCalls: [], inputTokens: 900, outputTokens: 12, cachedTokens: 0 });
+  });
+
+  it("en local, un flux lent mais continu va au bout, bien au-delà du délai total", async () => {
+    vi.stubGlobal("fetch", serveur([60, ...Array.from({ length: 8 }, () => [bout({ content: "x" }), 15]).flat(), bout({}, "stop")]));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m", timeoutMs: 20, silenceMs: 60, premierMotMs: 500 }).completeEnFlux(demande, () => {});
+    expect(r.text).toBe("xxxxxxxx");
+    expect(r.coupe).toBeUndefined();
+  });
+
+  it("en local, un flux qui se tait s'arrête avec sa raison et garde ce qui est arrivé", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", serveur([bout({ content: "La porte" }), null]));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m", silenceMs: 40 }).completeEnFlux(demande, () => {});
+    expect(r).toMatchObject({ text: "La porte", coupe: "delai", outputTokens: 1 });
+  });
+
+  it("sans un mot reçu, le silence jette avec la raison « délai »", async () => {
+    vi.stubGlobal("fetch", serveur([null]));
+    await expect(new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m", premierMotMs: 40 }).completeEnFlux(demande, () => {})).rejects.toMatchObject({ raison: "delai" });
+  });
+
+  it("à distance, le délai total reste", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", serveur(Array.from({ length: 40 }, () => [bout({ content: "x" }), 10]).flat()));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: DISTANT, model: "m", timeoutMs: 60, silenceMs: 5000 }).completeEnFlux(demande, () => {});
+    expect(r.coupe).toBe("delai");
+  });
+
+  it("une réflexion relance le silence sans entrer dans le texte", async () => {
+    vi.stubGlobal("fetch", serveur([bout({ reasoning_content: "hmm" }), 30, bout({ reasoning_content: "hmm" }), 30, bout({ content: "Oui." }, "stop")]));
+    const r = await new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m", silenceMs: 50, premierMotMs: 50 }).completeEnFlux(demande, () => {});
+    expect(r.text).toBe("Oui.");
+  });
+
+  it("un serveur qui refuse les champs facultatifs est rappelé sans eux, et ne les reçoit plus", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const corps: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body)) as Record<string, unknown>;
+      corps.push(b);
+      if ("stream_options" in b || "chat_template_kwargs" in b) return new Response("{}", { status: 422 });
+      return new Response(`${bout({ content: "Oui." }, "stop")}`, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }));
+    const p = new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m" });
+    expect((await p.completeEnFlux(demande, () => {})).text).toBe("Oui.");
+    await p.completeEnFlux(demande, () => {});
+    expect(corps).toHaveLength(4);
+    expect(corps.every((b) => b.stream === true)).toBe(true);
+  });
+
+  it("un serveur qui ignore la diffusion rend son texte d'un bloc", async () => {
+    vi.stubGlobal("fetch", serveur([JSON.stringify({ choices: [{ message: { content: "Tout." } }], usage: { prompt_tokens: 3, completion_tokens: 2 } })], "application/json"));
+    const recus: string[] = [];
+    const r = await new OpenAiCompatibleProvider({ baseUrl: LOCAL, model: "m" }).completeEnFlux(demande, (t) => recus.push(t));
+    expect(recus).toEqual(["Tout."]);
+    expect(r).toMatchObject({ text: "Tout.", inputTokens: 3, outputTokens: 2 });
+  });
+});

@@ -167,6 +167,8 @@ export default function TriggerSandbox() {
         return `${effect.who} dépense ${effect.amount} de « ${effect.key} »`;
       case "grant_inspiration":
         return `${effect.who} gagne l'Inspiration héroïque`;
+      case "give_item":
+        return `${effect.who} reçoit l'objet « ${effect.item} »`;
       case "apply_effect":
         return `${effect.who} reçoit l'effet « ${effect.effect} »`;
       case "roll":
