@@ -4,6 +4,7 @@ import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
+import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
 
@@ -327,6 +328,8 @@ export interface WorldSimState {
   moeurs?: MoeursSim;
   /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
   reponses?: ReponsesSim;
+  /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
+  nature?: NatureSim;
 }
 
 /**

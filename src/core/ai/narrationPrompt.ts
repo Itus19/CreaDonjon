@@ -21,7 +21,7 @@ import type { MatureTone, RecitPersonne, RecitSettings } from "../campaigns/reci
  * rend testable sans modèle.
  */
 
-const PERSONNE: Record<RecitPersonne, string> = {
+export const PERSONNE: Record<RecitPersonne, string> = {
   tu: "à la deuxième personne du singulier : tu t'adresses à la personne qui joue (« Tu pousses la porte »), jamais « il » ni son nom",
   vous: "à la deuxième personne du pluriel de politesse : tu vouvoies la personne qui joue (« Vous poussez la porte »), jamais « il » ni son nom",
   il: "à la troisième personne, en nommant son personnage (« Edran pousse la porte »), comme un roman",
@@ -96,6 +96,19 @@ function sectionMature(contenu: keyof typeof CONSIGNES_MATURES, ton: MatureTone,
   return [c.titre, c.permis, c.ton[ton], ...(limite ? [limite] : []), ...(precisions ? ["Les précisions de la table :", precisions] : []), ""];
 }
 
+/**
+ * V3.2-91 / 105 / 174 — Les sections des contenus matures allumés, chacun avec
+ * son ton ; un contenu coupé n'est jamais mentionné. Partagées par l'ancien
+ * récit et par la conteuse (V4-17).
+ */
+export function sectionsMatures(recit: RecitSettings): string[] {
+  return [
+    ...(recit.scenes_intimes ? sectionMature("intime", recit.ton_intime, recit.style_intime, LIMITE_INTIME) : []),
+    ...(recit.violence_crue ? sectionMature("violence", recit.ton_violence, recit.style_violence) : []),
+    ...(recit.themes_durs ? sectionMature("durs", recit.ton_durs, recit.style_durs, LIMITE_DURS) : []),
+  ];
+}
+
 export function soloSystemPrompt(recit: RecitSettings, toolName: string): string {
   const registre = recit.registre.trim();
   return [
@@ -137,10 +150,7 @@ export function soloSystemPrompt(recit: RecitSettings, toolName: string): string
     "- Ne cite un PNJ présent que s'il fait quelque chose qui compte. Ne décris jamais des PNJ qui « restent immobiles » ou « observent sans bouger ».",
     "- N'utilise que les identifiants de PNJ fournis, n'en invente jamais. Un personnage incident, absent de la liste, qui doit agir MAINTENANT : demande-le via new_character avec seulement son rôle (jamais un nom ni un trait, le moteur les tire).",
     "",
-    // V3.2-91 / 105 / 174 : un contenu mature coupé n'est jamais mentionné ; allumé, sa section entre avec son ton.
-    ...(recit.scenes_intimes ? sectionMature("intime", recit.ton_intime, recit.style_intime, LIMITE_INTIME) : []),
-    ...(recit.violence_crue ? sectionMature("violence", recit.ton_violence, recit.style_violence) : []),
-    ...(recit.themes_durs ? sectionMature("durs", recit.ton_durs, recit.style_durs, LIMITE_DURS) : []),
+    ...sectionsMatures(recit),
     "CE QUE TU PROPOSES AU MOTEUR (il valide, il peut refuser)",
     "- Un déplacement ou une durée dans les changements est déjà fait par le moteur : raconte le trajet et l'arrivée, sans emmener le personnage ailleurs ni faire passer d'autre temps.",
     "- npc_item : si ta narration montre un objet ordinaire tenu par un PNJ présent (une chope, un torchon), nomme-le. Jamais une arme, une armure ni un objet caché : l'équipement d'un PNJ vient de sa fiche, et tu n'en inventes pas.",

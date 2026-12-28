@@ -62,7 +62,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
 | [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
-| [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-recit-se-regle-par-cran.md) | ☐ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine | — |
+| [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-recit-se-regle-par-cran.md) | ☑ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine | — |
 | [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
 | [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
 | [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
@@ -232,11 +232,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
 | [V4-74](backlog-v4/08-la-faune-et-la-flore/74-le-catalogue-de-la-nature-en-donnees.md) | ☑ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture | — |
 | [V4-75](backlog-v4/08-la-faune-et-la-flore/75-la-reserve-d-une-contree.md) | ☑ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise | — |
-| [V4-76](backlog-v4/08-la-faune-et-la-flore/76-cueillir-chasser-pecher.md) | ☐ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom | — |
-| [V4-77](backlog-v4/08-la-faune-et-la-flore/77-reconnaitre-une-plante-et-s-en-servir.md) | ☐ | Opus | sans | Reconnaître une plante et s'en servir | — |
-| [V4-78](backlog-v4/08-la-faune-et-la-flore/78-les-betes-suivent-le-biome-et-la-reserve.md) | ☐ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier | — |
-| [V4-79](backlog-v4/08-la-faune-et-la-flore/79-la-nature-dans-l-histoire-du-monde.md) | ☐ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) | — |
-| [V4-80](backlog-v4/08-la-faune-et-la-flore/80-les-etals-suivent-la-saison-et-le-pays.md) | ☐ | Sonnet | sans | Les étals et les menus suivent la saison et le pays | — |
+| [V4-76](backlog-v4/08-la-faune-et-la-flore/76-cueillir-chasser-pecher.md) | ☑ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom | — |
+| [V4-77](backlog-v4/08-la-faune-et-la-flore/77-reconnaitre-une-plante-et-s-en-servir.md) | ☑ | Opus | sans | Reconnaître une plante et s'en servir | — |
+| [V4-78](backlog-v4/08-la-faune-et-la-flore/78-les-betes-suivent-le-biome-et-la-reserve.md) | ☑ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier | — |
+| [V4-79](backlog-v4/08-la-faune-et-la-flore/79-la-nature-dans-l-histoire-du-monde.md) | ☑ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) | — |
+| [V4-80](backlog-v4/08-la-faune-et-la-flore/80-les-etals-suivent-la-saison-et-le-pays.md) | ☑ | Sonnet | sans | Les étals et les menus suivent la saison et le pays | — |
 | [V4-81](backlog-v4/08-la-faune-et-la-flore/81-donner-la-nature-a-raconter.md) | ☐ | Opus | **avec** | Le moteur donne la nature à raconter | — |
 | [V4-82](backlog-v4/09-l-economie-des-denrees/82-concevoir-l-economie-des-denrees.md) | ☑ | Fable | sans | Concevoir l'économie des denrées : note, ADR et tickets | — |
 | [V4-83](backlog-v4/09-l-economie-des-denrees/83-les-familles-de-denrees.md) | ☑ | Fable | sans | Les familles de denrées : la famille de chaque objet, la production de chaque biome | — |
@@ -245,20 +245,20 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
 | [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
 | [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
-| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
-| [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie | — |
+| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
+| [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |
 | [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie | — |
 | [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
-| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
+| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☑ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
 | [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 | [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |
 | [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
-| [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☐ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
+| [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☑ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
 | [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
 | [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
-| [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☐ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
+| [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☑ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
 | [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
-| [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☐ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
+| [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☑ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
 | [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☐ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
 | [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
 | [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
@@ -341,6 +341,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le résultat avant le récit : V3.2-273 (ADR 0146 ; sur l'app en ligne avec LM Studio, jouer « je fouille la pièce » puis lancer la pastille, et un tour libre de parole : le jet et l'heure s'affichent en quelques secondes, les trois points restent jusqu'au récit, la barre ne permet pas de rejouer avant. Couper LM Studio pendant l'attente : le tour reste, la pastille d'état de l'IA dit pourquoi le récit manque).
 - Les défauts de l'essai local : V3.2-278 (au prochain essai local, lancer un jet depuis la pastille : le récit arrive ; s'il répond encore 404, relever la ligne « Récit du jet refusé » de la console du serveur, ou « Le serveur a répondu 404. » à l'écran, qui dit alors que c'est Next et non la route) ; V3.2-281 (ouvrir le solo d'une partie neuve : « Chargement… » puis les vrais PV, jamais 0/0).
 - Le banc de cohérence : V4-223 et V4-233 (sur le portable, `npm run apercu:coherence -- anteau.json` avec l'export « Complet » d'Anteau : le banc tient en moins d'une minute ; relever les lignes `temps_*` et les reporter dans V4-233).
+- Le récit par cran : V4-17 (sur la Surface, avec LM Studio, volet « Réglages », cran « Petit » : jouer cinq tours, chacun reçoit un récit de 80 à 150 mots, en texte simple ; rouvrir le volet : un cran est conseillé ; passer à « Moyen » : le tour suivant est plus long).
 - L'IA locale en production : V4-3 (sur la Surface, ajouter `AI_ALLOW_PRIVATE_ADDRESSES=1` à `.env.local`, `npm run build` puis `npm run start`, LM Studio allumé : un tour solo est narré ; retirer la ligne, relancer `npm run start` : la page Compte refuse l'adresse `http://localhost:1235/v1` et le tour reste sans récit, la pastille de l'IA dit pourquoi).
 - L'app sans aucun secret : V4-4 (sur la Surface, une fois la PR en ligne ; dans `.env.local`, garder les deux lignes `NEXT_PUBLIC_SUPABASE_…`, ajouter `MODE_POSTE=1`, `POSTE_PORTAIL_URL=` suivi de l'adresse de l'app en ligne, et `AI_ALLOW_PRIVATE_ADDRESSES=1` ; `npm run build` puis `npm run start`, LM Studio allumé : se connecter, jouer un tour solo raconté, puis un tour où une réaction se propose ; un lien de partage copié ouvre l'app en ligne).
 - La conversion assistée : V3.2-270 (avec LM Studio, dans une variante, ouvrir l'éditeur de briques d'une aptitude non jouable, « Proposer depuis le texte » : en moins d'une minute les cartes se remplissent, citations surlignées ; corriger une brique, Enregistrer : la règle devient jouable et `ai_proposals` garde la proposition `applied` avec `applied` ; recommencer et Rejeter : rien ne change. Essayer Second souffle, Rage et Inspiration bardique).

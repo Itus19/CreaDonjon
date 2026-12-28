@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 

@@ -3,9 +3,12 @@ import { COIN_VALUE_CP } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
+import { portionEnLivres } from "../nature/portions";
 import { quantiteAvant } from "./quantite";
+import { normalizeForMatching } from "../linker/normalize";
 import type { NiveauDAbondance } from "../economie/familles";
 import type { ComptoirVue } from "../economie/comptoir";
+import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
@@ -52,6 +55,10 @@ export interface TradeOfferEntry {
   raisonDuPrix?: string;
   /** V4-86 : un lot de denrée en gros ; il entre dans le sac avec son poids (en livres). */
   lot?: { cle: string; poidsLb: number; niveau: NiveauDAbondance };
+  /** V4-80 : une chose de la nature ou des champs, à la portion ; elle entre dans le sac sous son nom. */
+  wild?: NonNullable<PriceListOffer["wild"]>;
+  /** V4-102 : la pièce unique que vend un connaisseur présent. */
+  connaisseur?: string;
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -73,6 +80,10 @@ export interface TradeItemEntry {
   qty?: number;
   /** V4-86 : la clé du lot de denrée, quand c'en est un. */
   lot?: string;
+  /** V4-102 : le connaisseur présent qui l'achète ; sa bourse borne le total. */
+  connaisseur?: { cle: string; plafondCp: number };
+  /** V4-102 : ce qui explique l'offre, en une phrase prête pour les faits du tour. */
+  raisonDuPrix?: string;
 }
 
 /** V4-97 — une personne présente qu'on peut engager (son métier convient), ou déjà engagée (à congédier). */
@@ -125,6 +136,8 @@ export interface TradeCatalog {
   spellServices?: TradeSpellServiceEntry[];
   /** V4-86 : le comptoir des denrées en gros, quand quelqu'un ici en fait commerce. */
   comptoir?: ComptoirVue;
+  /** V4-102 : les objets magiques du sac et les connaisseurs présents. */
+  objetsRares?: ObjetsRaresVue;
 }
 
 /** L'identifiant de l'ardoise comme objet d'un règlement : elle n'a pas d'autre entrée au catalogue. */
@@ -225,6 +238,8 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
 
   const objectHit = direction === "buy" ? firstMatch(text, catalog.offers) : firstMatch(text, catalog.items);
   if (!objectHit) {
+    // V4-102 : passer commande à un connaisseur présent n'est pas acheter : le moteur la prend après le tour.
+    if (/^command/.test(normalizeForMatching(verbHit.matchedText)) && (catalog.objetsRares?.connaisseurs.length ?? 0) > 0) return null;
     return direction === "buy" && !catalog.hasPriceList ? { kind: "no_price_list", verb: verbHit.matchedText } : null;
   }
 
@@ -249,6 +264,7 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
 /** Ce qu'on tire de `qty` exemplaires d'un objet du sac ici ; `null` sans prix connu. */
 export function prixDeRevente(item: TradeItemEntry, qty: number): number | null {
   if (item.resaleCp === null) return null;
+  if (item.connaisseur) return Math.min(item.resaleCp * qty, item.connaisseur.plafondCp);
   return item.reprise ? prixDeVente(item.reprise, qty) : item.resaleCp * qty;
 }
 
@@ -262,10 +278,12 @@ export function tradeOffersFromPriceList(offers: readonly PriceListOffer[], lodg
   return offers.map((offer) => ({
     id: offer.id,
     label: offer.label,
-    terms: offer.group === "lodging" ? [offer.label, ...lodgingTerms] : [offer.label],
+    // Ce qui se vend à la portion se demande aussi au singulier (« une mangue »).
+    terms: offer.group === "lodging" ? [offer.label, ...lodgingTerms] : offer.wild && /^\S+s$/.test(offer.label) ? [offer.label, offer.label.slice(0, -1)] : [offer.label],
     priceCp: priceCp(offer.price),
     ruleKey: offer.rule_key ?? null,
     group: offer.group,
+    ...(offer.wild ? { wild: offer.wild } : {}),
   }));
 }
 
@@ -289,12 +307,14 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
   return splitCp(cp).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount }));
 }
 
-/** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), ou un service. */
-export function tradeForOffer(offer: TradeOfferEntry, qty = 1): Trade {
+/** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), une portion de la nature (V4-80), ou un service. */
+export function tradeForOffer(offer: TradeOfferEntry, qty = 1, /** V4-78 : le dernier jour où une viande ou un poisson se mange. */ frais?: number): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
     ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
+      : offer.wild
+        ? { kind: "item", item: { label: offer.label, weight: { value: portionEnLivres(offer.wild.family), unit: "lb" }, wild: { ...offer.wild, known: true, ...(frais !== undefined ? { fresh_until: frais } : {}) } }, qty }
       : { kind: "service", label: offer.label };
   return { give: coinLines(offer.priceCp * qty), receive: [receive] };
 }

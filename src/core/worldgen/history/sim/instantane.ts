@@ -50,6 +50,8 @@ export const zSimSnapshot = z.object({
       moeurs: z.record(z.string(), z.unknown()).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
+      /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
+      nature: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),

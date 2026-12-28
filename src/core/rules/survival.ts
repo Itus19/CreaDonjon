@@ -146,7 +146,9 @@ const RATION = /\bration/i;
 const BOIRE = /\b(?:je|tu|on|il|elle|iel)\s+(?:\w+\s+)?bois\b|\bbu(?:vons|vez)\b|\bboire\b|\bbuvant\b|\bme désaltère\b|\bétanche\b/i;
 
 /** Ce que le joueur dit manger ou boire dans son tour, ou `null` s'il n'en dit rien. */
-export function apportsDuTexte(texte: string): Apport | null {
+export function apportsDuTexte(phrase: string): Apport | null {
+  // V4-77 : entre parenthèses, les signes d'une plante (« la tige se mange ») ne sont pas un repas.
+  const texte = phrase.replace(/\([^)]*\)/g, " ");
   const mange = MANGER.test(texte) || (RATION.test(texte) && /\b(?:mange|entame|ouvre|prends?)\b/i.test(texte));
   const boit = BOIRE.test(texte);
   if (!mange && !boit) return null;
