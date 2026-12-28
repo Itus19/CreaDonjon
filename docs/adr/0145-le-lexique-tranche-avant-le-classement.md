@@ -29,3 +29,7 @@ L'ADR 0113 fait classer **chaque** tour libre par le modèle (`solo_classify`) a
 - Un tour clair sans jet (sommeil) ne fait plus qu'un appel, la narration. Un tour clair avec jet n'en fait aucun avant la pastille.
 - Le palier « moyen » est moins fin que celui du modèle : une fouille facile coûte un jet qu'un modèle aurait jugé trivial. Le joueur garde « Sans jet ».
 - LM Studio ignore parfois `enable_thinking` selon le modèle et son gabarit (signalé pour Gemma 4 et Qwen 3.5) : dans ce cas, le seul remède est un modèle sans réflexion ou le gabarit modifié dans LM Studio. La vérification sur le poste de l'auteur va au bloc de fin du backlog V4.
+
+## Amendement du 28 décembre 2026 (V4-25)
+
+Le point 3 ne vaut plus que pour le rôle complet (cran grand, avec propositions). Quand l'IA ne fait que conter (ADR 0148), **aucune phrase ne part au modèle** : là où le lexique hésite, la barre propose deux ou trois tests et « Sans jet » (`testsProbables`), et la personne choisit. Ce qui n'est pas un geste à risque se joue sans question ; une question posée au monde lance l'oracle à « incertain ».
