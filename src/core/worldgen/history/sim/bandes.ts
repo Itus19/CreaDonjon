@@ -156,7 +156,7 @@ function seigneurie(state: WorldSimState, b: BandeSim, year: number, c: Contexte
   const ville = [b.origine, ...b.liens].filter(prenable).sort((x, y) => pop[x] - pop[y] || x - y)[0];
   if (ville === undefined) return;
   finir(state, b, c.monde, "seigneur", year, c.emit);
-  fonder(state, [ville], state.politique.maitre[ville], year, c.monde, c.tp, c.tg, c.emit, { kind: "bande", because: [eventId("band", b.naissance, c.monde.siteIds[b.origine])] });
+  fonder(state, [ville], state.politique.maitre[ville], year, { kind: "bande", because: [eventId("band", b.naissance, c.monde.siteIds[b.origine])] }, c.monde, c.tp, c.tg, c.emit);
 }
 
 /** Ce qui, dans la région cette année, peut jeter des gens sur les routes ; la plus lourde d'abord, avec la ville qui la porte. */

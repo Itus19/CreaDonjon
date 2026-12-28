@@ -43,6 +43,10 @@ function ordinal(n: number): string {
   return n === 1 ? "1er" : `${n}e`;
 }
 
+/** V4-217 — ce que fait un État d'un commerce de l'ombre, dans l'ordre de `STATUTS_LEGAUX`, et ces commerces. */
+const DECRET_FR = ["laisse libres", "taxe", "encadre", "prend en régie", "interdit"];
+const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "les combats de fosse"];
+
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
@@ -141,6 +145,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.severity >= 0.5 ? "notable" : "detail",
       };
     }
+    if (event.kind === "game_collapse" || event.kind === "wolf_winter") {
+      const loups = event.kind === "wolf_winter";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, loups ? null : event.endYear),
+        kind: "disaster",
+        title: `${loups ? "Hiver des loups" : "Gibier décimé"} ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: loups ? "Affamés, ils viennent jusqu'aux portes des villages." : "",
+        visibility,
+        scope: loups ? "notable" : "detail",
+      };
+    }
     if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
       const nom = { flood: "Crue", earthquake: "Séisme", locusts: "Sauterelles", storm: "Tempête" }[event.kind];
       return {
@@ -227,6 +243,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
       const clauses = [
         villes.length > 0 ? `${listNames(vaincus.slice(0, 1).map(nameOf))} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}.` : "",
+        event.deaths && event.deaths[0] + event.deaths[1] > 0 ? `Morts : ${(event.deaths[0] + event.deaths[1]).toLocaleString("fr-FR")}.` : "",
         event.tribute ? "Un tribut est versé." : "",
         event.vassal ? `${listNames(vaincus.slice(0, 1).map(nameOf))} devient vassal ${de(nameOf(vainqueurs[0] ?? ""))}.` : "",
       ].filter((c) => c !== "");
@@ -260,7 +277,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "custom",
         title: `La capitale ${de(nameOf(event.stateId))} passe à ${siteName.get(event.toSiteId) ?? event.toSiteId}`,
-        summary: `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
+        summary: event.byLender ? `${siteName.get(event.toSiteId) ?? event.toSiteId} avait prêté ${a(nameOf(event.stateId))}, qui ne pouvait plus rendre : ses marchands gouvernent désormais.` : `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
         visibility,
         scope: "major",
       };
@@ -343,6 +360,70 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: (event.endYear ?? chronicle.presentYear) - event.year >= 30 ? "major" : "notable",
+      };
+    }
+    // V4-48 — la monnaie et la dette.
+    if (event.kind === "debt" || event.kind === "bankruptcy") {
+      const preteuse = event.lenderSiteId === null ? null : (siteName.get(event.lenderSiteId) ?? event.lenderSiteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "debt" ? `Dette ${de(nameOf(event.stateId))}` : `Banqueroute ${de(nameOf(event.stateId))}`,
+        summary:
+          event.kind === "debt"
+            ? `Le trésor est vide : les marchands ${de(preteuse ?? "")} lui prêtent.`
+            : preteuse === null
+              ? "Le trésor ne paie plus personne."
+              : `Les marchands ${de(preteuse)} ne reverront pas leur argent.`,
+        visibility,
+        scope: event.kind === "debt" ? "detail" : "major",
+      };
+    }
+    // V4-217 — les drogues et les commerces du vice.
+    if (event.kind === "drug_crisis") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `Crise de la drogue ${a(nameOf(event.stateId))}`,
+        summary: `${villes.length > 1 ? "Les villes touchées" : "La ville touchée"} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}. ${event.endYear === null ? "Elle dure encore." : `Elle finit en ${event.endYear}.`}`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "vice_policy") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `${capitalize(nameOf(event.stateId))} ${event.from === event.to ? "soigne les victimes de la drogue" : `${DECRET_FR[event.to]} ${COMMERCE_FR[event.trade]}`}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "debasement") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `Mauvaise monnaie ${de(nameOf(event.stateId))}`,
+        summary: "Pour payer ses dettes, l'État met moins de métal dans ses pièces ; les prix montent.",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "tax_revolt") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Révolte de l'impôt à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `Les prix ont trop monté : la ville se soulève contre ${nameOf(event.stateId)}.`,
+        visibility,
+        scope: "notable",
       };
     }
     // V3.2-199 — les religions : un genre de frise propre demandera une esquisse ; en attendant, « Autre ».

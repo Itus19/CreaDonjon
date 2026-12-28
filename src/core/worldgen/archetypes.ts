@@ -275,6 +275,18 @@ export const ARCHETYPES_DE_DEPART: readonly LifeArchetype[] = [
     absence_days_per_10: 1,
   },
   {
+    // V4-217 — qui vend des drogues : le marché le matin, la rue l'après-midi, la taverne le soir.
+    key: "revendeur",
+    label: "Revendeur",
+    routine: [
+      { where: "market", from: 10, to: 13, days: tous, chance: 0.5 },
+      { where: "street", from: 14, to: 17, days: tous, chance: 0.6 },
+      { where: "tavern", from: 17, to: 1, days: tous, chance: 0.8 },
+    ],
+    jitter_minutes: 30,
+    absence_days_per_10: 1,
+  },
+  {
     key: "noble",
     label: "Noble",
     routine: [
@@ -285,6 +297,12 @@ export const ARCHETYPES_DE_DEPART: readonly LifeArchetype[] = [
     absence_days_per_10: 1,
   },
 ];
+
+/** L'archétype est-il l'un de ceux qu'une intrigue cherche ? V4-217 : qui vend des drogues y vaut un malfrat. */
+export function estDeCesArchetypes(archetype: string | null, voulus: readonly string[]): boolean {
+  if (archetype === null) return false;
+  return voulus.includes(archetype) || (archetype === "revendeur" && voulus.includes("malfrat"));
+}
 
 export function archetypeParCle(key: string): LifeArchetype | null {
   return ARCHETYPES_DE_DEPART.find((a) => a.key === key) ?? null;

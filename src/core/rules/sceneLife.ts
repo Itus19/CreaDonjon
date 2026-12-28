@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { SceneState } from "./scene";
 import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
-import { archetypeParCle } from "../worldgen/archetypes";
-import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
-import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
+import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
+import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
@@ -124,7 +123,7 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
     name: occupantLabel(o),
-    trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
+    trait: occupantTrait(o),
   }));
   // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
   const maintenant = enHeures(moment);
@@ -401,9 +400,23 @@ export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] |
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
+  return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
+}
+
+/** Les gens attachés au lieu de la scène aujourd'hui, avec leur peuple et leur archétype (V4-45) ; vide sans vie du lieu. */
+export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((o) => o.seed === seed)?.archetype ?? null;
+  if (!life || life.locationId !== scene.locationId) return [];
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee);
+}
+
+/** Les personnes calculées que le personnage a devant lui, clients d'un soir compris, avec leur identifiant dans la scène (V4-217). */
+export function gensDevantLui(scene: SceneState): PresentOccupant[] {
+  const life = scene.life;
+  if (!life || life.locationId !== scene.locationId) return [];
+  const vus = visibles(scene);
+  const moment = { day: scene.time.day, hour: scene.time.hour };
+  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? [], life.annee).filter((o) => vus.has(occupantId(o)));
 }
 
 /**

@@ -43,6 +43,14 @@ describe("la force et la déclaration (pur)", () => {
     expect(hostile.cause).toBe("hostilite");
   });
 
+  it("V4-103 : la denrée altérée du voisin pousse à la guerre, et en est la cause quand rien ne pèse plus", () => {
+    const base = { forceA: 50, forceB: 50, rancune: 0, disette: false, relation: 0, expansionnisme: 1 };
+    const convoite = chanceDeGuerre({ ...base, convoitise: true });
+    expect(convoite.chance).toBeGreaterThan(chanceDeGuerre(base).chance);
+    expect(convoite.cause).toBe("convoitise");
+    expect(chanceDeGuerre({ ...base, rancune: 4, convoitise: true }).cause).toBe("rancune");
+  });
+
   it("un camp demande la paix las, ruiné, ou après huit ans", () => {
     expect(demandeLaPaix(0.2, 0.8, 1, 2)).toBe(false);
     expect(demandeLaPaix(0.9, 0.8, 1, 2)).toBe(true);
@@ -89,6 +97,39 @@ describe("les guerres jouées (graines fixes)", () => {
       });
     }
     expect(guerres).toBeGreaterThan(0);
+  });
+
+  it("V4-232 : une guerre inventée est vue dès l'année suivante par les couches qui passent avant elle ; aucune ville ne s'y enrichit, et la paix la referme", () => {
+    let annees = 0;
+    for (const seed of GRAINES) {
+      const enGuerre = new Set<number>();
+      let avant: number[] = [];
+      let maitres: number[] = [];
+      const sim = runSimulation({ ...MONDE_ESSAI, seed }, {
+        years: 600,
+        onYear: (state, year) => {
+          // Les États en guerre au début de l'année, d'après les guerres qui couraient à la fin de la précédente.
+          state.sites.forEach((_, i) => {
+            const e = state.politique.maitre[i];
+            if (maitres[i] !== e || !enGuerre.has(e) || avant[i] === 0) return;
+            annees += 1;
+            expect(state.economie.richesse[i], `${seed} ${year}`).toBeLessThanOrEqual(avant[i] + 1e-9);
+          });
+          enGuerre.clear();
+          for (const w of state.guerres.enCours) {
+            if (w.imposee) continue;
+            for (const e of w.chefs) enGuerre.add(e);
+            for (const cle of w.cles) expect(state.busy.get(cle)?.at(-1)).toEqual([w.debut, year + 1]);
+          }
+          avant = [...state.economie.richesse];
+          maitres = [...state.politique.maitre];
+        },
+      });
+      const imposees = new Set(sim.journal.flatMap((e) => (e.kind === "war" && e.imposed ? [e.year] : [])));
+      const periodes = [...sim.state.busy.values()].flat();
+      for (const e of sim.journal) if (e.kind === "war_end" && !imposees.has(e.warYear)) expect(periodes).toContainEqual([e.warYear, e.year]);
+    }
+    expect(annees).toBeGreaterThan(50);
   });
 
   it("une guerre perdue peut coûter des villes : la mémoire de la ville garde son nouveau maître à la date du siège", () => {

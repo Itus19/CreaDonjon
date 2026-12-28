@@ -23,8 +23,8 @@ export type RoadDanger = (typeof ROAD_DANGERS)[number];
 export const DEFAULT_ROAD_DANGER: RoadDanger = "normal";
 export const DANGER_FACTOR: Record<RoadDanger, number> = { calm: 0.4, normal: 1, perilous: 2.2 };
 
-/** Arrête la route (on joue le moment) ou la retarde seulement (le moteur règle, la marche continue). */
-export type GenreImprevu = "rencontre" | "hostile" | "decouverte" | "obstacle" | "intemperie" | "egarement" | "alerte";
+/** Arrête la route (on joue le moment), la retarde (le moteur règle, la marche continue), ou ne fait que se dire (un signe, V4-78). */
+export type GenreImprevu = "rencontre" | "hostile" | "decouverte" | "obstacle" | "intemperie" | "egarement" | "alerte" | "signe";
 
 export interface TypeImprevu {
   key: string;
@@ -56,6 +56,8 @@ export interface TypeImprevu {
   passage?: { genre: GenreDePassage; facteur: number; seul?: true };
   /** V4-216 — n'arrive que sur la route d'une compagnie qui attend un contrat. */
   compagnie?: true;
+  /** V4-78 — son taux suit les prédateurs et le gibier de la contrée (`LieuDeRoute.betes`). */
+  betes?: true;
   /** V3.2-229 — n'arrive que pendant le sommeil (un bruit dans la nuit). */
   sommeil?: true;
   /** V3.2-229 — DD de Perception passive pour qu'il réveille le personnage endormi. */
@@ -68,7 +70,7 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "patrouille", genre: "rencontre", base: 0.25, trafic: "foule", liens: { road: 1.5, trail: 0.3 }, sensitivity: { grip: 1.2, stability: 0.3 }, phrase: "Une patrouille armée arrête les voyageurs pour les questionner." },
   { key: "refugies", genre: "rencontre", base: 0.05, passage: { genre: "refugies", facteur: 10 }, sensitivity: { stability: -1.4, prosperity: -0.6 }, phrase: "Des réfugiés, chargés de ce qu'ils ont pu sauver, fuient quelque chose." },
   { key: "brigands", genre: "hostile", base: 0.1, trafic: "proie", liens: { road: 0.8, trail: 1.3 }, sensitivity: { crime: 1.5, grip: -1, stability: -0.8 }, phrase: "Des brigands barrent le chemin." },
-  { key: "bete", genre: "hostile", base: 0.12, trafic: "fuite", terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], liens: { road: 0.5, trail: 1.4 }, sensitivity: { grip: -0.3 }, phrase: "Une bête sauvage surgit près du chemin." },
+  { key: "bete", genre: "hostile", base: 0.12, trafic: "fuite", terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], liens: { road: 0.5, trail: 1.4 }, betes: true, sensitivity: { grip: -0.3 }, phrase: "Une bête sauvage surgit près du chemin." },
   { key: "ruine", genre: "decouverte", base: 0.05, liens: { road: 0.6, trail: 1.3 }, heures: [6, 21], sensitivity: { stability: -0.4 }, phrase: "Des ruines envahies de végétation se dressent à l'écart du chemin.", jet: { competence: "investigation", dd: "search" } },
   { key: "campement_abandonne", genre: "decouverte", base: 0.06, heures: [6, 21], sensitivity: { crime: 0.5 }, phrase: "Un campement abandonné, aux cendres encore tièdes, au bord du chemin.", jet: { competence: "investigation", dd: "search" } },
   { key: "corps", genre: "decouverte", base: 0.03, heures: [6, 21], sensitivity: { crime: 1, stability: -0.6 }, phrase: "Un corps gît dans le fossé.", jet: { competence: "medicine", dd: 10 } },
@@ -85,6 +87,9 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "saisonniers", genre: "rencontre", base: 0.5, passage: { genre: "saisonniers", facteur: 1, seul: true }, heures: [6, 20], sensitivity: {}, phrase: "Des gens à pied vont louer leurs bras aux moissons." },
   // V4-216 : une compagnie que la paix a laissée sans solde.
   { key: "mercenaires", genre: "rencontre", base: 0.4, compagnie: true, heures: [7, 20], sensitivity: {}, phrase: "Des mercenaires sans contrat remontent la route." },
+  // V4-78 : des bêtes sans combat. En dernier : un signe ne prend la place d'aucun imprévu. La phrase du jour nomme la bête (`nature/betes.ts`).
+  { key: "traces_de_bete", genre: "signe", base: 0.3, terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], liens: { road: 0.6, trail: 1.3 }, betes: true, sensitivity: {}, phrase: "Des empreintes fraîches croisent le chemin." },
+  { key: "cri_nocturne", genre: "alerte", base: 0.25, terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], sommeil: true, reveil: 12, betes: true, sensitivity: {}, phrase: "Des hurlements montent dans la nuit, au loin." },
 ];
 
 /** V4-240 — Ce que chaque étape d'une menace fait au taux de ses rencontres : rares aux premiers signes, les routes coupées à la troisième. */
@@ -123,6 +128,8 @@ export interface LieuDeRoute {
   tenue?: "bande" | "compagnie" | "personne";
   /** V4-240 — l'étape de la menace qui rôde sur ce tronçon (0 à 3) ; absente : aucune. */
   menace?: number;
+  /** V4-78 — ce que la réserve fait au taux des bêtes (`facteurDesBetes`) ; absent : 1. */
+  betes?: number;
 }
 
 export interface ImprevuTire {
@@ -186,7 +193,8 @@ export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDa
   const ordre = trafic && type.trafic === "proie" ? PROIE_NEUTRE * (1 - trafic.garde) : facteurRegime(type, lieu.regime);
   const tenue = type.trafic === "proie" && lieu.tenue !== undefined && lieu.tenue !== "bande" ? RODEURS : 1;
   const eloignement = lieu.kind === "sea" ? 1 : facteurEloignement(lieu.kmDeLaVille);
-  return (type.base / 8) * lien * ordre * eloignement * menace * tenue * (passe ? type.passage!.facteur : 1) * DANGER_FACTOR[danger];
+  const betes = type.betes ? (lieu.betes ?? 1) : 1;
+  return (type.base / 8) * betes * lien * ordre * eloignement * menace * tenue * (passe ? type.passage!.facteur : 1) * DANGER_FACTOR[danger];
 }
 
 /**

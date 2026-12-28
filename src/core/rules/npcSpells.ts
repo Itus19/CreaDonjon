@@ -82,6 +82,14 @@ export function cleDeSort(nom: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/**
+ * V4-166 — la clé de la fiche d'un sort, quand un objet du même nom a déjà pris la clé attendue : « Shield » est le
+ * bouclier que l'on porte, et le sort Bouclier vit sous `shield-spell`. Les textes des monstres, eux, disent `shield`.
+ */
+export function cleDeFicheDuSort(cle: string): string {
+  return cle === "shield" ? "shield-spell" : cle;
+}
+
 /** L'action d'incantation d'une fiche du SRD (« Spellcasting », « Incantation » en français). */
 export function estIncantation(nom: string): boolean {
   return /^(spellcasting|incantation)\b/i.test(nom.trim());

@@ -19,6 +19,8 @@ const base = {
   simulation: undefined as GeneratedWorldBlockData["simulation"],
   blocs: [] as { entityId: string; blockType: string; data: unknown }[],
   carte: true,
+  /** V4-43 — les lieux d'aventure de l'histoire, et ceux dont le personnage a entendu parler. */
+  lieux: {} as Partial<Pick<GeneratedWorldBlockData, "history" | "placePages">>,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
   /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
   mer: false,
@@ -36,7 +38,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   // V4-240 : aucune menace dans ce monde.
   listBlocksOfTypeForWorld: async () => [],
   listBlocksByTypeForEntities: async () => [
-    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads, ...(base.simulation ? { simulation: base.simulation } : {}) } },
+    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads, ...base.lieux, ...(base.simulation ? { simulation: base.simulation } : {}) } },
   ],
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
@@ -91,10 +93,34 @@ beforeEach(() => {
   base.simulation = undefined;
   base.blocs = [];
   base.carte = true;
+  base.lieux = {};
   base.imprevuA = null;
   base.mer = false;
   base.bourse = 0;
   base.paye = [];
+});
+
+describe("V4-43 — aller à un lieu d'aventure et en revenir", () => {
+  const history = { __v: 1, startYear: 0, presentYear: 300, climate: { globalAnomalyC: 0, centuryTrendC: 0 }, towns: [], states: [], ruins: [], grudges: [], places: [[4, "Mine perdue de Hornver", "v-hornver", 9, "economic_era:120:s-1", null, "s-1"]] } as unknown as GeneratedWorldBlockData["history"];
+  const placePages = [{ placeId: "lieu:4:v-hornver", entity: { kind: "entity" as const, id: "page-mine" } }];
+
+  it("un lieu dont on n'a pas entendu parler n'est pas une destination", async () => {
+    base.lieux = { history };
+    // Le nom de la ville, seul reconnu, est celui d'où l'on part : aucun voyage.
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je pars pour la Mine perdue de Hornver."))).toBeNull();
+  });
+
+  it("connu, on y va par son sentier, on arrive sur sa page, et l'on en repart pour la ville", async () => {
+    base.lieux = { history, placePages };
+    const aller = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour la Mine perdue de Hornver."));
+    expect(aller?.voyage).toBeUndefined();
+    expect(aller?.lieu).toBe("page-mine");
+    expect(aller?.minutes).toBeGreaterThan(60);
+    expect(aller?.faits).toContain("Arrivée à Mine perdue de Hornver.");
+    const retour = await preparerLaRoute(supabase, p(emptyScene("page-mine", { day: 3, hour: 8, minute: 0 }), "Je repars pour Hornver."));
+    expect(retour?.lieu).toBe("page-hornver");
+    expect(base.creees).toEqual([]);
+  });
 });
 
 describe("V3.2-232 — traverser par la mer", () => {

@@ -247,7 +247,7 @@ export default function IntentBar({
   const [drawingCarte, setDrawingCarte] = useState(false);
   /** V3.2-10 : la carte tout juste tirée, lue sur place plutôt que par un rafraîchissement complet de la page (docs/CABLAGE.md). */
   const [carteTiree, setCarteTiree] = useState<TradeOfferEntry[] | null>(null);
-  const tradeCatalog = useMemo(() => (carteTiree ? { ...data.trade, offers: carteTiree, hasPriceList: true } : data.trade), [carteTiree, data.trade]);
+  const tradeCatalog = useMemo(() => (carteTiree ? { ...data.trade, offers: [...carteTiree, ...data.trade.offers.filter((o) => o.lot)], hasPriceList: true } : data.trade), [carteTiree, data.trade]);
   const [advantage, setAdvantage] = useState<AdvantageState>("normal");
   const [dc, setDc] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -267,7 +267,7 @@ export default function IntentBar({
   const tradeBlocked = trade?.direction === "sell" && trade.priceCp === null;
   // V3.2-11 : ce qui se consomme sur place (une offre sans fiche de règle) peut aller sur l'ardoise, en campagne seulement.
   const canPutOnTab =
-    campaignId !== null && trade?.direction === "buy" && tradeCatalog.offers.some((o) => o.id === trade.entryId && o.ruleKey === null && !o.lot);
+    campaignId !== null && trade?.direction === "buy" && tradeCatalog.offers.some((o) => o.id === trade.entryId && o.ruleKey === null && !o.lot && !o.wild);
 
   /**
    * V4-25 — la phrase que le lexique ne lit pas : la question se pose ici,

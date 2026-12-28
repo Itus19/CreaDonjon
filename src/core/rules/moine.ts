@@ -26,6 +26,8 @@ export const EFFET_DEFENSE_SUPERIEURE = "superior-defense";
 export const RESSOURCE_CREDO = "focus";
 /** L'effet qui dure posé sur la créature qui vibre (Paume vibratoire). */
 export const EFFET_VIBRATIONS = "quivering-palm";
+/** L'activation qui fait cesser les vibrations (« achever »). */
+export const ACTIVATION_ACHEVER = "quivering-palm-end";
 
 /**
  * La propriété que porte une arme de Moine (ou la frappe à mains nues) tant
