@@ -174,7 +174,6 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "closed_gates", base: 0.7, moeurs: { openness: -1.5 } },
     { trace: "birth_reward", base: 0.4, moeurs: { novelty: -0.7, freedom: -0.4 }, stabilite: 0.4 },
     { trace: "healing_circle", base: 1.6, moeurs: { mutual_aid: 0.6 }, magie: 6, apres: ["magic_school", "medicine"] },
-    { trace: "chaste_orders", base: 0.4, moeurs: { piety: 1.3 }, intimes: { pleasure: -0.8 } },
   ],
   famine: [
     { trace: "birth_law", base: 0.6, moeurs: { freedom: -1.4 }, stabilite: 0.6 },
