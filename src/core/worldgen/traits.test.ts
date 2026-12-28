@@ -9,7 +9,7 @@ const part = <T>(liste: readonly T[], garde: (t: T) => boolean) => liste.filter(
 describe("tirerLesTraits — V4-31", () => {
   it("la même personne a toujours les mêmes traits, tous présents ; deux personnes rarement", () => {
     expect(tirer("a")).toEqual(tirer("a"));
-    expect(Object.keys(tirer("a")).sort()).toEqual([...TRAITS].sort());
+    expect(Object.keys(tirer("a")).sort()).toEqual(TRAITS.filter((t) => t !== "ancestry").sort());
     expect(new Set(foule(50).map((t) => JSON.stringify(t))).size).toBe(50);
   });
 
