@@ -118,6 +118,45 @@ describe("commerceDIci", () => {
   });
 });
 
+describe("chez une personne du milieu (V4-88)", () => {
+  const CONTACT = { cle: "noir:v-hornver", siteId: "v-hornver", entityId: "contact", nom: "Maelis", metier: "fence" as const, objets: { mois: 0, liste: [{ cle: "backpack", nom: "Sac à dos", prixCp: 200 }] } };
+  const chez = (scene: SceneState, policies: { policy: "ban" | "tax"; family: "cloth" }[], present = true): SceneState => ({
+    ...scene, contactsDuMilieu: [CONTACT], present: present ? [{ entityId: "contact", zone: "near" }] as unknown as SceneState["present"] : [],
+    life: { ...scene.life!, settlement: { ...scene.life!.settlement, policies } },
+  });
+  const catalogueDe = (c: Awaited<ReturnType<typeof lire>>) => ({ verbs: TRADE_VERBS_FR, offers: c.offers, items: c.items, purseCp: 0, hasPriceList: true, tabCp: 0, tabTerms: [] });
+
+  it("ce que la loi interdit ne s'achète que là, plus cher, et s'y revend ; le reste du sac n'y change pas", async () => {
+    const libre = (await lire(auMarche())).offers.find((o) => o.id === "gros:laine")!;
+    const c = await lire(chez(auMarche(), [{ policy: "ban", family: "cloth" }]));
+    const laine = c.offers.find((o) => o.lot?.cle === "laine")!;
+    expect(laine).toMatchObject({ id: "noir:laine", noir: true });
+    expect(laine.priceCp).toBeGreaterThan(libre.priceCp);
+    expect(c.offers.find((o) => o.id === "noir:objet:backpack")).toMatchObject({ ruleKey: "backpack", noir: true });
+    expect(c.items[0]).toMatchObject({ noir: true, resaleCp: expect.any(Number) });
+    expect(c.items[1].noir).toBeUndefined();
+    expect(c.comptoir!.noir).toMatchObject({ chez: "Maelis" });
+    expect(c.comptoir!.phraseNoir).toBeNull();
+    for (const o of c.comptoir!.noir!.offres) expect(interpretTrade(o.phrase, catalogueDe(c), []), o.phrase).toMatchObject({ direction: "buy", entryId: o.id });
+  });
+
+  it("ce qui est taxé se vend des deux façons : chaque phrase retrouve la sienne", async () => {
+    const c = await lire(chez(auMarche(), [{ policy: "tax", family: "cloth" }]));
+    const jour = c.offers.find((o) => o.id === "gros:laine")!;
+    const noir = c.offers.find((o) => o.id === "noir:laine")!;
+    expect(noir.priceCp).toBeLessThan(jour.priceCp);
+    for (const l of [...c.comptoir!.lots, ...c.comptoir!.noir!.offres]) expect(interpretTrade(l.phrase, catalogueDe(c), []), l.phrase).toMatchObject({ entryId: l.id });
+    // Devant un comptoir ouvert, la laine se vend au grand jour.
+    expect(c.items[0].noir).toBeUndefined();
+    expect((await lire(chez(auMarche(23), [{ policy: "tax", family: "cloth" }]))).items[0].noir).toBe(true);
+  });
+
+  it("absente, on sait où la revoir ; inconnue, la phrase qui cherche ne dit pas si elle existe", async () => {
+    expect((await lire(chez(auMarche(23), [], false))).comptoir).toMatchObject({ noir: null, lots: [], phraseNoir: "Je retourne voir Maelis" });
+    expect((await lire(auMarche())).comptoir!.phraseNoir).toBe("Je cherche le marché noir");
+  });
+});
+
 describe("sous une politique (V4-87)", () => {
   const regle = (policies: { policy: "ban" | "monopoly"; family: "cloth" }[]) => {
     const s = auMarche();

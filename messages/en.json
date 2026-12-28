@@ -2449,6 +2449,17 @@
       "acheter": "Write the purchase: {lot}",
       "vendre": "Write the sale: {lot}",
       "poids": "{kg} kg",
+      "noir": {
+        "titre": "Under the counter, with {nom}",
+        "rien": "Nothing to sell for now: trade is free here.",
+        "reprise": "under the counter",
+        "ecrire": "Write this sentence",
+        "risque": {
+          "faible": "The guard hardly looks: the risk of being seen is low.",
+          "reel": "Every deal may be seen; the more lots, the higher the risk.",
+          "eleve": "The guard is watching: every deal is likely to be seen."
+        }
+      },
       "manque": "Not to be found here: {denrees}.",
       "regles": "What the State regulates here",
       "sac": "In your bag",

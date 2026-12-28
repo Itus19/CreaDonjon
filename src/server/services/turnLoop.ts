@@ -152,7 +152,7 @@ import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/s
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
-import { jugerLesActes, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
+import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
@@ -168,12 +168,13 @@ import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terre
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
-import { setScene } from "@/src/server/services/soloScene";
+import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { lotsDuTrafic } from "@/src/core/economie/marcheNoir";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
 
 /** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
@@ -645,7 +646,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts] };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -1268,7 +1269,7 @@ async function applyResolvedTurn(
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
         const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
         const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, ruse: ctx.sheet.skills.sleight_of_hand.mod > ctx.sheet.skills.deception.mod ? "sleight_of_hand" : "deception", natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -1864,6 +1865,17 @@ async function applyResolvedTurn(
       scene = await jugerLesActes(supabase, { ...qui, scene, actes: actesVus });
       if (params.choiceKind !== null) {
         const suite = await suivreLaJustice(supabase, { ...qui, scene, texte: params.text, callerId: params.callerId });
+        scene = suite.scene;
+        faitsDeLaJustice.push(...suite.faits);
+      }
+      // V4-88 — un échange sous le manteau a pu être vu ; et la garde de la ville où le personnage arrive a pu le fouiller.
+      const lotsAuNoir = lotsDuTrafic(record.detail);
+      if (record.eventId && (lotsAuNoir > 0 || (route?.contrebande && route.lieu))) {
+        const ou = {
+          worldId: ctx.worldId, campaignId: params.campaignId, sessionEventId: record.eventId, callerId: params.callerId, pcEntityId: params.entityId, pcName: ctx.entityName,
+          placeId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, presentIds: presentsIci(scene).map((x) => x.entityId), anonymousWitnesses: esquissesIci(scene).length,
+        };
+        const suite = lotsAuNoir > 0 ? await risqueDuTrafic(supabase, { ou, scene, lots: lotsAuNoir }) : await prisALaPorte(supabase, { ou: { ...ou, presentIds: [], anonymousWitnesses: 1 }, scene, cityId: route!.lieu!, ...route!.contrebande! });
         scene = suite.scene;
         faitsDeLaJustice.push(...suite.faits);
       }

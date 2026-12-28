@@ -92,6 +92,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -697,7 +698,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-88 : ce jet cherche le marché noir de la ville. */ marcheNoir?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -915,6 +916,8 @@ async function executeTrade(
   let group: string | null = null;
   /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
   let raisonDuPrix: string | null = null;
+  /** V4-88 : l'échange se fait dans le dos de la loi ; la boucle du tour lance le risque d'être vu. */
+  let noir = false;
   /** La scène à écrire si l'échange tient : l'ardoise allongée (crédit) ou soldée (règlement). */
   let sceneAfter: SceneState | null = null;
   if (choice.direction === "settle") {
@@ -931,6 +934,7 @@ async function executeTrade(
     priceCp = offer.priceCp * qty;
     group = offer.group ?? null;
     raisonDuPrix = offer.raisonDuPrix ?? null;
+    noir = offer.noir === true;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
       if (offer.ruleKey || offer.lot || offer.wild) return { error: "tab_services_only" };
@@ -950,6 +954,7 @@ async function executeTrade(
       if (priceCp === null) return { error: item.lot ? "no_buyer_here" : "no_resale_price" };
       trade = tradeForSale(item.id, priceCp, qty);
       raisonDuPrix = item.raisonDuPrix ?? null;
+      noir = item.noir === true;
       if (item.connaisseur && sceneBefore) sceneAfter = apresUneVenteRare(sceneBefore, item.connaisseur.cle, priceCp);
       // V4-86 : le marché d'ici s'en souvient quelques jours, et la prochaine se vendra moins cher.
       if (item.vente && sceneBefore) sceneAfter = { ...sceneBefore, ventes: noterDesVentes(sceneBefore.ventes ?? [], { ...item.vente, jour: sceneBefore.time.day, qty }) };
@@ -1015,6 +1020,7 @@ async function executeTrade(
       target_label: creditor,
       status,
       ...(group ? { group } : {}),
+      ...(noir ? { noir: true } : {}),
       ...(missing.length > 0 ? { missing } : {}),
     },
   };
@@ -1624,6 +1630,7 @@ function buildPendingBasis(
       ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
       ...(choice.marchandage ? { marchandage: true as const } : {}),
       ...(choice.estimation ? { estimation: choice.estimation } : {}),
+      ...(choice.marcheNoir ? { marche_noir: true as const } : {}),
     };
   }
 
@@ -2649,11 +2656,22 @@ async function finishResolution(
   }
 
   // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
-  const sceneAvantMarchandage = pending.marchandage || pending.estimation ? await getSceneState(supabase, params.campaignId) : null;
+  const sceneAvantMarchandage = pending.marchandage || pending.estimation || pending.marche_noir ? await getSceneState(supabase, params.campaignId) : null;
   const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
 
   // V4-102 : ce que vaut un objet : su ou non, une fois pour toutes.
   const estimation = pending.estimation && verdict !== null ? await retenirLEstimation(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, objet: pending.estimation.objet, sait: verdict === "success", ctx, locale: params.locale }) : null;
+
+  // V4-88 : la recherche du marché noir : la personne qui le tient entre dans la scène, ou l'essai du jour est passé.
+  // Best-effort : le dé est tombé, une page qui ne naît pas ne perd pas le tour.
+  let marcheNoir: string[] = [];
+  if (pending.marche_noir && verdict !== null && ctx) {
+    try {
+      marcheNoir = (await marcheNoirApresTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, locale: params.locale, text: pending.player_action_text ?? "", recherche: verdict === "success" ? "reussie" : "ratee" })).facts;
+    } catch (erreur) {
+      console.error("Marché noir impossible à chercher", erreur);
+    }
+  }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
@@ -2668,6 +2686,7 @@ async function finishResolution(
     ...(cache ? [cache] : []),
     ...(marchandage ? [marchandage] : []),
     ...(estimation ? [estimation] : []),
+    ...marcheNoir,
   ];
   const intent = {
     text: pending.player_action_text,
@@ -2681,6 +2700,8 @@ async function finishResolution(
     intent,
     facts,
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
+    // V4-88 : une personne est entrée dans la scène : l'écran la relit (`apresTour.ts`).
+    ...(marcheNoir.length > 0 ? { marche_noir: true } : {}),
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });
