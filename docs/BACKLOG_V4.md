@@ -229,9 +229,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☑ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☑ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 | [V4-243](backlog-v4/07-un-monde-neuf-a-chaque-partie/243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 | — |
-| [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☐ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |
-| [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☐ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
-| [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☐ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
+| [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☑ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |
+| [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
+| [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
@@ -264,7 +264,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☑ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
 | [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
 | [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☑ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
-| [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☐ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
+| [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☑ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
 | [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
 | [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
 | [V4-211](backlog-v4/10-une-grammaire-pour-les-mecaniques/211-les-ressources-de-classe-en-pastilles-communes.md) | ☐ | Sonnet | sans | Les ressources de classe en pastilles, sans fichier par classe | — |

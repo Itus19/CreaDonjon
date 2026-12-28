@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ENTETES_AZGAAR } from "./lib/monde/azgaar";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
@@ -88,6 +89,10 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // V4-244 (ADR 0191) : le generateur de cartes d'Azgaar, seul dossier que
+      // l'app affiche dans un cadre, et isole. Apres la regle generale : pour
+      // une meme cle, la derniere regle l'emporte.
+      { source: "/azgaar/:file*", headers: ENTETES_AZGAAR },
       {
         source: "/backgrounds/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }],

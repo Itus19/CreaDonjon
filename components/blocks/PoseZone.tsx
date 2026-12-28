@@ -71,7 +71,7 @@ export default function PoseZone({
 
   return (
     <div className="flex flex-col gap-2 rounded-md bg-panel p-2.5" data-testid="pose-zone">
-      <PlanCombat jetons={jetons} deplacables={() => false} moiId={lanceurId} zone={{ zone, point, aim, etape, onPoser: poser }} />
+      <PlanCombat jetons={jetons} deplacables={() => false} moiId={lanceurId} outil={{ genre: "zone", zone, point, aim, etape, onPoser: poser }} />
 
       {etapes.length > 0 && (
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("etapesTitre")}>

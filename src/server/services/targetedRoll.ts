@@ -47,7 +47,7 @@ import { reservoirDesUsages } from "@/src/core/rules/reservoir";
 import { contreMarqueDeLEtiquette } from "@/src/core/rules/convocation";
 import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
-import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
+import { frappeSousLaCrosse, sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
@@ -2414,6 +2414,15 @@ export async function resolveTargetedRoll(
       shown.push(rolled.damage);
       extras = (rolled.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total }));
       for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
+      // V4-195 (Crosse des druides) : la force, choisie à ce coup, si l'arme frappe bien sous le sort.
+      if (action.shillelaghForce && !caracDuCoupAuBut) {
+        const objetDuCoup = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
+        const refDuCoup = objetDuCoup ? ((objetDuCoup as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
+        if (refDuCoup?.kind === "rule" && frappeSousLaCrosse(refDuCoup.key, ctx.sheet.armeDeSort)) {
+          damageType = "force";
+          fait("Crosse des druides : dégâts de force.");
+        } else fait("Crosse des druides : l'arme ne frappe pas sous le sort, les dégâts restent ceux de l'arme.");
+      }
       if (caracDuCoupAuBut) {
         // V4-195 (Coup au but) : radiants si la personne l'a pris ; et les dés radiants du niveau, doublés au critique.
         if (action.trueStrikeRadiant) damageType = "radiant";
