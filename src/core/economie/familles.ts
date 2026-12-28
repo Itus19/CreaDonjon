@@ -62,13 +62,34 @@ const TABLE: Readonly<Record<Biome, Ligne>> = {
 };
 
 /**
+ * V4-217 (docs/economie/substances.md) — ce qu'un biome donne de drogues : 3 ou
+ * 4 là où pousse une plante de grande culture (le pavot des prairies et des
+ * steppes, la coca et le bétel des forêts humides, le tabac et le khat des
+ * tropiques secs), 1 ou 2 là où il n'y a que des plantes sauvages, 0 ailleurs.
+ * `substances.test.ts` vérifie que la table et la flore disent la même chose.
+ */
+export const DROGUES_DU_BIOME: Readonly<Record<Biome, number>> = {
+  marine: 0,
+  hot_desert: 2,
+  cold_desert: 4,
+  savanna: 3,
+  grassland: 3,
+  tropical_seasonal_forest: 3,
+  temperate_deciduous_forest: 1,
+  tropical_rainforest: 4,
+  temperate_rainforest: 1,
+  taiga: 1,
+  tundra: 0,
+  glacier: 0,
+  wetland: 0,
+};
+
+/**
  * Ce que la campagne d'une ville de ce biome produit de chaque famille, de 0
  * à 4, avant le relief, la ville et le commerce.
  *
- * `drugs` n'a pas de colonne dans `denrees.md` : la spec (§3.3) la fait
- * suivre les plantes du catalogue de la nature (V4-74), qui n'existe pas
- * encore. En attendant, elle prend la valeur des remèdes, qui viennent des
- * mêmes plantes sauvages ; V4-74 la remplacera.
+ * `drugs` n'a pas de colonne dans `denrees.md` : elle suit les plantes du
+ * catalogue de la nature (`DROGUES_DU_BIOME`).
  */
 export function productionDuBiome(biome: Biome): Record<FamilleDeDenree, number> {
   const ligne = TABLE[biome];
@@ -76,7 +97,7 @@ export function productionDuBiome(biome: Biome): Record<FamilleDeDenree, number>
   COLONNES.forEach((f, k) => {
     out[f] = ligne[k];
   });
-  out.drugs = out.remedies;
+  out.drugs = DROGUES_DU_BIOME[biome];
   return out;
 }
 
@@ -186,7 +207,7 @@ export interface DenreeNommee {
 const TEMPERE: readonly Biome[] = ["grassland", "temperate_deciduous_forest"];
 const TROPIQUES: readonly Biome[] = ["tropical_seasonal_forest", "tropical_rainforest"];
 
-/** Les dix denrées nommées gardées par l'auteur le 9 décembre 2026 ; leurs clés sont génériques, chaque monde leur donnera un nom. */
+/** Les dix denrées nommées gardées par l'auteur le 9 décembre 2026, et l'opium (V4-217), qui suit le pavot ; leurs clés sont génériques, chaque monde leur donnera un nom. */
 export const DENREES_NOMMEES: readonly DenreeNommee[] = [
   { cle: "sel", famille: "salt", biomes: ["hot_desert", "cold_desert"], cote: true, tirage: { combien: [1, 3], biomes: [], reliefs: ["montagne"] }, besoin: 2, suitLaFamille: true },
   { cle: "fer", famille: "iron", biomes: [], reliefs: ["montagne", "collines"], tirage: { combien: [2, 4], biomes: [], reliefs: ["montagne", "collines"] }, besoin: 2, suitLaFamille: true },
@@ -198,4 +219,5 @@ export const DENREES_NOMMEES: readonly DenreeNommee[] = [
   { cle: "encens", famille: "spices", biomes: ["hot_desert"], reliefs: ["collines"], besoin: 1 },
   { cle: "teinture_rare", famille: "luxury", biomes: [], tirage: { combien: [1, 1], biomes: ["marine", ...TROPIQUES], region: true }, besoin: 1 },
   { cle: "chevaux", famille: "livestock", biomes: ["grassland", "cold_desert"], besoin: 1 },
+  { cle: "opium", famille: "drugs", biomes: ["grassland", "cold_desert"], besoin: 2 },
 ];

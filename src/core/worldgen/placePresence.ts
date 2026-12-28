@@ -1,4 +1,5 @@
 import { infoboxValueText, type InfoboxEntry } from "../schemas/blocks/infobox";
+import type { PriceListShop } from "../schemas/blocks/priceList";
 import type { SettlementBlockData, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle } from "./archetypes";
 import type { Occupant, OccupantPlaceType } from "./occupants";
@@ -26,6 +27,10 @@ function normalize(text: string): string {
 
 /** Mots qui désignent un type de lieu, du plus précis au plus vague (une « taverne-auberge » est une auberge). */
 const PLACE_WORDS: readonly (readonly [OccupantPlaceType, readonly string[]])[] = [
+  ["smoking_den", ["fumerie", "fumerie d opium"]],
+  ["gambling_house", ["tripot", "maison de jeu", "maison de jeux", "salle de jeu", "salle de jeux"]],
+  ["brothel", ["maison close", "maison de passe", "bordel", "lupanar"]],
+  ["fighting_pit", ["fosse de combat", "fosse de combats", "fosse aux combats", "combats clandestins"]],
   ["inn", ["auberge", "hostellerie", "hotellerie", "relais"]],
   ["tavern", ["taverne", "estaminet", "cabaret", "gargote", "bar"]],
   ["temple", ["temple", "chapelle", "sanctuaire", "eglise", "abbaye", "monastere"]],
@@ -47,6 +52,18 @@ function placeTypeIn(text: string): OccupantPlaceType | null {
 export function placeTypeOf(name: string, entries: readonly InfoboxEntry[]): OccupantPlaceType | null {
   const typeEntry = entries.find((e) => normalize(e.label) === "type");
   return (typeEntry ? placeTypeIn(infoboxValueText(typeEntry.value)) : null) ?? placeTypeIn(name);
+}
+
+const MOTS_D_HERBORISTERIE = /\b(herborister\w*|herboristes?|apothicaire\w*|(etal|echoppe|marche|boutique) (aux|d|des|de) (herbes|simples))\b/;
+
+/** V4-80 — l'étal que tient un lieu, d'après son infobox puis son nom ; `null` : une table, ou un lieu qui n'en tient pas. */
+export function etalDuLieu(name: string, entries: readonly InfoboxEntry[]): PriceListShop | null {
+  const type = placeTypeOf(name, entries);
+  if (type === "inn" || type === "tavern") return null;
+  const entree = entries.find((e) => normalize(e.label) === "type");
+  const texte = normalize(`${entree ? infoboxValueText(entree.value) : ""} ${name}`).replace(/[^a-z]+/g, " ");
+  if (MOTS_D_HERBORISTERIE.test(texte)) return "herbalist";
+  return type === "market" ? "market" : null;
 }
 
 const ZONES: Record<string, SettlementZone> = { bourg: "bourg", village: "bourg", hameau: "bourg", ville: "ville", cite: "ville", capitale: "capitale" };
@@ -131,28 +148,46 @@ const TRADE_LABELS: Record<string, string> = {
   artisan: "artisan·e",
   apprentice: "apprenti·e",
   hermit: "ermite",
+  den_keeper: "tenancier·ère",
+  den_staff: "serveur·euse",
+  croupier: "croupier·ère",
+  courtesan: "courtisan·e",
+  pit_master: "maître·sse des combats",
+  pit_fighter: "lutteur·euse",
 };
+
+/** V4-40 — qui travaille de ses mains fait un métier du lieu : on dit « mineur·euse » plutôt que « journalier·ère » dans une ville de mines. */
+const METIER_LIBRE: ReadonlySet<string> = new Set(["artisan", "journalier"]);
 
 const AGE_LABELS: Record<Occupant["ageBand"], string> = { young: "jeune", adult: "d'âge mûr", elder: "âgé·e" };
 
 /**
  * Un libellé sans nom (« aubergiste, d'âge mûr », « habitué·e, pilier de
  * bar, jeune ») : une personne calculée n'a pas de nom tant qu'on n'a pas
- * interagi avec elle (§3). Le nom viendra du générateur, jamais de l'IA.
+ * interagi avec elle (§3). V4-41 : `espece`, dite quand la carte en donne une à son peuple.
+ * Le nom viendra du générateur, jamais de l'IA.
  */
-export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">): string {
+export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">, espece?: string): string {
   const archetype = archetypeParCle(o.archetype)?.label.toLowerCase() ?? o.archetype;
   const who =
     o.role === "head" || o.role === "staff"
       ? (TRADE_LABELS[o.trade ?? ""] ?? archetype)
       : o.role === "regular"
-        ? `habitué·e, ${archetype}`
+        ? `habitué·e, ${(METIER_LIBRE.has(o.archetype) && o.trade) || archetype}`
         : o.role === "lodger"
           ? "client·e d'une chambre"
           : o.role === "passing"
             ? `de passage, ${archetype}`
             : "client·e de passage";
-  return `${who}, ${AGE_LABELS[o.ageBand]}`;
+  return `${who}, ${AGE_LABELS[o.ageBand]}${espece ? ` (${espece.toLowerCase()})` : ""}`;
+}
+
+const SIGNES_DE_CONSOMMATION = ["le regard vitreux", "le teint brouillé", "une odeur douceâtre dans les vêtements", "les pupilles trop larges"] as const;
+
+/** V4-217 — ce qu'on voit d'une personne calculée : son mode de vie, et le signe qu'elle porte si elle consomme une drogue. */
+export function occupantTrait(o: Pick<Occupant, "archetype" | "seed" | "consomme">): string {
+  const archetype = archetypeParCle(o.archetype)?.label ?? o.archetype;
+  return o.consomme ? `${archetype}, ${SIGNES_DE_CONSOMMATION[o.seed % SIGNES_DE_CONSOMMATION.length]}` : archetype;
 }
 
 /** Qui est arrivé, qui est parti, entre deux listes d'identifiants (dans l'ordre de la liste d'après, puis d'avant). */

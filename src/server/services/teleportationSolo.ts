@@ -15,7 +15,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { planDeLaPiece, positionsDuCombat, zonesDepuis } from "@/src/server/services/scenePlan";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { getCombatById, type CombatParticipantRow } from "@/src/server/repos/combats";
-import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
+import { noterLaTeleportSansPlan, teleporterSurLePlan } from "@/src/server/services/combatPositions";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -165,23 +165,29 @@ export async function choisirArriveeSolo(
  */
 export async function teleportationParSortSolo(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; scene: SceneState | null; porteeM: number; decrit: boolean; compagnonsMax: number },
+  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; scene: SceneState | null; porteeM: number; decrit: boolean; compagnonsMax: number; /** V4-197 : la clé du sort, notée avec la place de départ. */ regle?: string },
 ): Promise<{ facts: string[]; zones: Record<string, ZoneDeCombat> }> {
   const nom = p.ctx.entityName;
   const portee = `${String(p.porteeM).replace(".", ",")} m au plus`;
   const lu = p.scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId }) : null;
-  if (!lu || !p.scene) return { facts: [`${nom} se téléporte (${portee}${p.decrit ? ", vers un lieu décrit" : ", vers un point vu"}), sans attaque d'opportunité.`], zones: {} };
+  // V4-197 (Foulée des fées) : sans place sur un plan, la téléportation se note dans l'état de jeu, pour l'option qui suit.
+  const noterSansPlan = () => (p.regle ? noterLaTeleportSansPlan(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, regle: p.regle, callerId: p.callerId, callerIsGm: true }) : Promise.resolve());
+  if (!lu || !p.scene) {
+    await noterSansPlan();
+    return { facts: [`${nom} se téléporte (${portee}${p.decrit ? ", vers un lieu décrit" : ", vers un point vu"}), sans attaque d'opportunité.`], zones: {} };
+  }
   const autres = lu.lignes.filter((l) => l.id !== lu.ligne.id && (l.hp_current ?? 1) > 0);
   const but = butDeTeleportation(p.text, autres.map((l) => ({ id: l.id, nom: l.label })));
   const choix = await choisirArriveeSolo(supabase, { lu, scene: p.scene, but, text: p.text, porteeM: p.porteeM, compagnonsMax: p.compagnonsMax });
   if ("refus" in choix) return { facts: [`${nom} ne voit aucun espace libre à ${portee} : le sort est perdu, ${nom} ne bouge pas.`], zones: {} };
 
   const facts: string[] = [];
+  if (!choix.destination) await noterSansPlan();
   if (choix.destination) {
     const combat = await getCombatById(supabase, lu.combatId);
     if (combat) {
-      const ecrire = (ligne: CombatParticipantRow, vers: Point) => teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat, ligne, vers, callerIsGm: true, userId: p.callerId, locale: p.locale });
-      await ecrire(lu.ligne, choix.destination);
+      const ecrire = (ligne: CombatParticipantRow, vers: Point, regle?: string) => teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat, ligne, vers, callerIsGm: true, userId: p.callerId, locale: p.locale, ...(regle ? { regle } : {}) });
+      await ecrire(lu.ligne, choix.destination, p.regle);
       for (const c of choix.compagnons) if (c.vers) await ecrire(c.ligne, c.vers);
     }
   }

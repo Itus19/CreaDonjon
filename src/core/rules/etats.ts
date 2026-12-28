@@ -238,6 +238,8 @@ export interface ProfilDEtats {
   /** La première origine de chaque restriction, pour le dire au journal. */
   originesDesRestrictions: Partial<Record<ActionRestriction, Origine>>;
   attaquesContre: NonNullable<RollsBrick["attacks_against"]>;
+  /** V4-247 (Voile défensif) : les dés que chaque attaque contre le porteur retire de son jet. */
+  desContre: NonNullable<RollsBrick["dice_against"]>[];
   critiqueContre: { auContact: boolean; jamais: boolean };
   sauvegardes: Partial<Record<Ability, SaveOutcome>>;
   liens: { sourceId: string; lien: SourceLinkBrick }[];
@@ -268,6 +270,7 @@ export function profilDEtats(p: {
     restrictions: [],
     originesDesRestrictions: {},
     attaquesContre: [],
+    desContre: [],
     critiqueContre: { auContact: false, jamais: false },
     sauvegardes: {},
     liens: [],
@@ -283,6 +286,7 @@ export function profilDEtats(p: {
   const jets = (r: RollsBrick | undefined, perception: boolean) => {
     if (!r) return;
     if (!perception) profil.attaquesContre.push(...(r.attacks_against ?? []));
+    if (r.dice_against) profil.desContre.push(r.dice_against);
     if (r.critical_against === "auto_on_contact") profil.critiqueContre.auContact = true;
     if (r.critical_against === "never") profil.critiqueContre.jamais = true;
     for (const s of r.saves ?? []) {
@@ -627,7 +631,8 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
  */
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
-  charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
+  // V4-195 : Charmé est joué en entier : en solo (`charmeeParLaSource`) et à la table (pastille « Charmé par toi »,
+  // en combat comme hors combat, `creaturesCharmeesALaTable`).
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,

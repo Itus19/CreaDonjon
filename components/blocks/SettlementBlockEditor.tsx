@@ -3,7 +3,9 @@
 import { useTranslations } from "next-intl";
 import { BoutonPetit, ChampListe } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
+import Checkbox from "@/components/shared/Checkbox";
 import { BIOMES } from "@/src/core/worldgen/biomes";
+import { NOM_DE_RESSOURCE, RESSOURCES } from "@/src/core/worldgen/milieu";
 import { SETTLEMENT_WEALTH, SETTLEMENT_ZONES, type SettlementBlockData, type SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 const CHAMP = "w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
@@ -16,7 +18,8 @@ function tirerUneGraine(): number {
 /**
  * G-3 (ADR 0109) — le bloc « Ville » : les agrégats d'une ville. Peuples et
  * métiers sont des lignes « nom + poids » ; la graine fixe le tirage des
- * habitants, elle se tire d'un geste mais ne se saisit pas.
+ * habitants, elle se tire d'un geste mais ne se saisit pas. V4-40 : les
+ * ressources de la terre se cochent.
  */
 export default function SettlementBlockEditor({ data, onChange }: { data: SettlementBlockData; onChange: (d: SettlementBlockData) => void }) {
   const t = useTranslations("fiche.ville");
@@ -78,6 +81,13 @@ export default function SettlementBlockEditor({ data, onChange }: { data: Settle
         <ChampListe libelle={t("rang")} valeur={data.zone} options={optionsRang} onChange={(z) => onChange({ ...data, zone: SETTLEMENT_ZONES.find((x) => x === z) ?? data.zone })} />
         <ChampListe libelle={t("richesse")} valeur={data.wealth} options={optionsRichesse} onChange={(w) => onChange({ ...data, wealth: SETTLEMENT_WEALTH.find((x) => x === w) ?? data.wealth })} />
         <ChampListe libelle={t("biome")} valeur={data.biome} options={optionsBiome} onChange={(b) => onChange({ ...data, biome: BIOMES.find((x) => x === b) ?? data.biome })} />
+      </div>
+      <div role="group" aria-label={t("ressources")} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink">
+        <span className="text-xs text-ink-soft">{t("ressources")}</span>
+        {RESSOURCES.map((r) => {
+          const coche = data.resources?.includes(r) === true;
+          return <Checkbox key={r} label={NOM_DE_RESSOURCE[r]} checked={coche} onChange={() => onChange({ ...data, resources: RESSOURCES.filter((x) => (x === r ? !coche : data.resources?.includes(x) === true)) })} />;
+        })}
       </div>
       {listeEditable("peoples", t("peuples"), t("ajouterPeuple"))}
       {listeEditable("trades", t("metiers"), t("ajouterMetier"))}

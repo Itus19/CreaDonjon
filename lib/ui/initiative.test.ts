@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   interventionDivineProposee,
+  connaitLaCrosse,
   connaitLeCoupAuBut,
   aurasADire,
   actionsDeMonstre,
@@ -618,5 +619,12 @@ describe("connaitLeCoupAuBut (V4-195)", () => {
     expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "true-strike" } }] })).toBe(true);
     expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "fire-bolt" } }] })).toBe(false);
     expect(connaitLeCoupAuBut(undefined)).toBe(false);
+  });
+});
+
+describe("connaitLaCrosse (V4-195)", () => {
+  it("offre la pastille de force quand Crosse des druides est connue", () => {
+    expect(connaitLaCrosse({ known: [{ ref: { kind: "rule", key: "shillelagh" } }] })).toBe(true);
+    expect(connaitLaCrosse({ known: [{ ref: { kind: "rule", key: "true-strike" } }] })).toBe(false);
   });
 });

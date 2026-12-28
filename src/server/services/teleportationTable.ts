@@ -8,7 +8,7 @@ import { verifierTeleportation } from "@/src/core/rules/teleportation";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { voitLePoint } from "@/src/server/services/combatPerception";
-import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
+import { noterLaTeleportSansPlan, noterLeDepart, teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lireTeleport, signerTeleport, TELEPORT_JETON } from "@/src/server/services/jetonsDeDeplacement";
 import { getEntityRuntimeState, applyRuntimeStateChange } from "@/src/server/services/runtimeState";
@@ -32,7 +32,7 @@ const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null &&
  */
 export async function annonceDeTeleportation(
   supabase: TypedClient,
-  p: { campaignId: string | null; entityId: string; entityName: string; cause: string; porteeM: number; decrit: boolean; compagnons: number; callerIsGm: boolean },
+  p: { campaignId: string | null; entityId: string; entityName: string; cause: string; porteeM: number; decrit: boolean; compagnons: number; callerIsGm: boolean; /** V4-197 : la clé du sort, notée avec la place de départ ; qui la lance. */ regle?: string; userId?: string },
 ): Promise<AnnonceDeDeplacement | null> {
   if (!p.campaignId) return null;
   const campagne = await getCampaignById(supabase, p.campaignId);
@@ -40,11 +40,16 @@ export async function annonceDeTeleportation(
   const note = p.compagnons > 0 ? `avec ${p.compagnons} créature${p.compagnons > 1 ? "s" : ""} consentante${p.compagnons > 1 ? "s" : ""} à 1,50 m` : undefined;
   const annonce: AnnonceDeDeplacement = { cause: p.cause, cible: p.entityName, metres: p.porteeM, sens: "teleporter", ...(note ? { note } : {}) };
   const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
-  if (!combat || combat.status !== "running") return annonce;
-  const lignes = p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
+  const lignes = combat && combat.status === "running" ? (p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id })) : [];
   const moi = lignes.find((l) => l.entity_id === p.entityId);
-  if (!moi || !posDe(moi)) return annonce;
-  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit }, cleDesJetons());
+  if (!combat || combat.status !== "running" || !moi || !posDe(moi)) {
+    // V4-197 (Foulée des fées) : sans place sur un plan, la téléportation se note dans l'état de jeu.
+    if (p.regle && p.userId) await noterLaTeleportSansPlan(supabase, { entityId: p.entityId, campaignId: p.campaignId, regle: p.regle, callerId: p.userId, callerIsGm: p.callerIsGm });
+    return annonce;
+  }
+  // V4-197 (Foulée des fées) : le départ se note dès l'annonce ; le jeton posé plus tard (même à la main) part d'ici.
+  if (p.regle) await noterLeDepart(supabase, { campaignId: p.campaignId, combat, ligneId: moi.id, depuis: posDe(moi)!, regle: p.regle, callerIsGm: p.callerIsGm });
+  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit, ...(p.regle ? { regle: p.regle } : {}) }, cleDesJetons());
   return { ...annonce, pose: { jeton, participantId: moi.id, porteeM: p.porteeM } };
 }
 
@@ -96,6 +101,8 @@ export async function teleporterParLeJeton(
     actor: p.callerIsGm ? "gm" : "player",
     actorUserId: p.userId,
   });
-  const ecrit = await teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat, ligne: moi, vers: p.destination, callerIsGm: p.callerIsGm, userId: p.userId, locale: p.locale });
+  // V4-197 (Foulée des fées) : la place de départ se note pour qui se téléporte lui-même par une règle connue.
+  const regle = lu.rule && moi.entity_id === p.entityId ? lu.rule : undefined;
+  const ecrit = await teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat, ligne: moi, vers: p.destination, callerIsGm: p.callerIsGm, userId: p.userId, locale: p.locale, ...(regle ? { regle } : {}) });
   return ecrit ? { ok: true } : { ok: false, reason: "refused" };
 }

@@ -317,6 +317,16 @@ function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]
   return { ids: ids.slice(0, 2), ...(transmuteTo ? { transmuteTo } : {}) };
 }
 
+/** V4-197 (Sorts psychiques) — les dégâts du sort dans un autre type (`degats-en:psychic`), si une aptitude le permet. */
+export const PREFIXE_CONVERSION = "degats-en:";
+
+/** Le type de la pastille de conversion cochée, ou `undefined`. */
+export function conversionDesPastilles(cochees: readonly string[]): string | undefined {
+  const c = cochees.find((x) => x.startsWith(PREFIXE_CONVERSION));
+  const type = c?.slice(PREFIXE_CONVERSION.length);
+  return type && /^[a-z]{1,20}$/.test(type) ? type : undefined;
+}
+
 /** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
 export const PASTILLE_SURCHARGE = "overchannel";
 export const PASTILLE_EPARGNE = "spared";
@@ -331,6 +341,8 @@ export const PASTILLE_ARME_SACREE = "sacred";
 /** V4-195 (Coup au but, l'option au jet) — l'attaque d'arme est le sort ; et ses dégâts radiants, au choix. */
 export const PASTILLE_COUP_AU_BUT = "true-strike";
 export const PASTILLE_COUP_AU_BUT_RADIANT = "true-strike:radiant";
+/** V4-195 (Crosse des druides) : les dégâts de force, au choix à chaque coup. */
+export const PASTILLE_CROSSE_FORCE = "shillelagh:force";
 /** V4-197 (Rossée de racines) — la botte jouée en plus de celle de l'arme (`extra-mastery:push`, `extra-mastery:topple`). */
 export const PREFIXE_BOTTE_EN_PLUS = "extra-mastery:";
 /** V4-173 (esquisse 3A) — la créature qui subit aussi la Marque (Proie supérieure), aux dégâts : `proie:<ligne>`. */
@@ -371,6 +383,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_AU_BUT) ? { trueStrike: true, ...(cochees.includes(PASTILLE_COUP_AU_BUT_RADIANT) ? { trueStrikeRadiant: true } : {}) } : {}),
+      ...(cochees.includes(PASTILLE_CROSSE_FORCE) ? { shillelaghForce: true } : {}),
       ...(cochees.includes(PASTILLE_ASSOMMER) ? { knockOut: true } : {}),
       ...(enPlus ? { extraMastery: enPlus } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
@@ -381,8 +394,10 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
   }
   if (action.kind !== "spell") return action;
   const mm = metamagieDesPastilles(cochees);
+  const convertTo = conversionDesPastilles(cochees);
   return {
     ...action,
+    ...(convertTo ? { convertTo } : {}),
     ...(cochees.includes(PASTILLE_SURCHARGE) ? { overchannel: true } : {}),
     ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
     ...(cochees.includes(PASTILLE_INTERVENTION) ? { divineIntervention: true as const } : {}),

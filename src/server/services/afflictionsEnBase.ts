@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { ABILITIES, type Ability } from "@/src/core/rules/abilities";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { CLE_DU_MAL, avancerApresLesReposEnAttente, consequenceVide, contagionDuSrd, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
+import { CLE_DU_MAL, avancerApresLesReposEnAttente, consequenceVide, contagionDuSrd, epuisementDesAfflictions, minuteDeJeu, propagationParContact, propagationParEmanation, type Avantage, type Consequence, type Jets, type MomentDAffliction } from "@/src/core/rules/afflictions";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
@@ -128,11 +128,7 @@ export async function epuisementDuPorteur(supabase: TypedClient, p: { campaignId
  */
 function epuisementDeLaCreature(porteur: PorteurDAffliction, effets: readonly ActiveDurableEffect[]): number {
   const marque = porteur.participant ? epuisementDesEtats(porteur.participant.conditions as readonly unknown[] | null) : 0;
-  return Math.max(marque, epuisementTenuSurLesAfflictions(effets, porteur.cle));
-}
-/** Les niveaux d'Épuisement qu'une créature sans état de jeu doit à ses contagions. */
-export function epuisementTenuSurLesAfflictions(effets: readonly ActiveDurableEffect[], cle: string): number {
-  return effets.filter((e) => e.bearer === cle && e.affliction?.famille === "contagion").reduce((s, e) => s + (e.affliction?.epuisement ?? 0), 0);
+  return Math.max(marque, epuisementDesAfflictions(effets, porteur.cle));
 }
 
 /**
@@ -233,9 +229,11 @@ export async function jouerLaConsequence(
   const resolus: ResolvedEffect[] = [];
   for (const e of c.remplacer) {
     const ligne = effectToRow(e, e.ruleKey ?? "affliction");
-    await updateFeatureEffect(supabase, e.instanceId, { duration: ligne.duration as unknown as Json, payload: ligne.payload as unknown as Json });
-    await ecrireLeSecret(supabase, { effectId: e.instanceId, campaignId: p.campaignId, effet: e });
     const vieux = p.avant.find((a) => a.instanceId === e.instanceId);
+    // V4-218 : une dépendance change de nom et de poids quand le manque vient ou s'en va.
+    const vue = vieux && (vieux.label !== e.label || vieux.modifiers !== e.modifiers) ? { label: ligne.label, modifiers: ligne.modifiers as unknown as Json } : {};
+    await updateFeatureEffect(supabase, e.instanceId, { duration: ligne.duration as unknown as Json, payload: ligne.payload as unknown as Json, ...vue });
+    await ecrireLeSecret(supabase, { effectId: e.instanceId, campaignId: p.campaignId, effet: e });
     for (const k of vieux?.conditions ?? []) if (!e.conditions.includes(k)) resolus.push({ action: "remove_condition", who: quiDe(e.bearer), key: k });
     for (const k of e.conditions) if (!(vieux?.conditions ?? []).includes(k)) resolus.push({ action: "apply_condition", who: quiDe(e.bearer), key: k });
   }

@@ -4,6 +4,7 @@ import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
 import { accueillirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-189 (spec §5.4) — Les migrations, dans la couche population. La
@@ -114,6 +115,8 @@ export interface TravailMigrations {
   exodes: boolean;
   /** Par ville, cette année : 1 si elle est en guerre, malade ou en famine. */
   difficile: Uint8Array;
+  /** V4-35, V4-36 : l'accueil de chaque ville cette année, d'après ses mœurs et ses usages. */
+  accueil: Float64Array;
   /** L'attrait de chaque voisine de la ville en cours (brouillon). */
   poids: Float64Array;
   /** V3.2-199 — les religions arrivées avec les migrants (absentes sans religions). */
@@ -139,6 +142,7 @@ export function travailMigrations(
     depart: { part: 0, cause: null },
     exodes: false,
     difficile: new Uint8Array(n),
+    accueil: new Float64Array(n),
     poids: new Float64Array(Math.max(1, ...monde.voisins.map((v) => v.length))),
     ...(religions ? { religions } : {}),
     ...(moeurs ? { moeurs } : {}),
@@ -168,11 +172,13 @@ export function migrer(
   const p = state.population;
   const K = p.nbParts;
   const n = monde.siteIds.length;
-  const { arrivees, partsArrivees, depart, difficile, poids } = travail;
+  const { arrivees, partsArrivees, depart, difficile, accueil, poids } = travail;
   etatsEnGuerre(state, year, travail.enGuerre);
-  for (let j = 0; j < n; j++)
+  for (let j = 0; j < n; j++) {
     difficile[j] =
       state.sites[j].founded && enDifficulte(state, j, travail) ? 1 : 0;
+    accueil[j] = facteurDAccueil(state, j) * effetDe(state, j, "accueil");
+  }
   const lente = (year - state.startYear) % PAS_LENT === 0;
   const echange = lente ? ECHANGE * PAS_LENT : 0;
 
@@ -204,7 +210,7 @@ export function migrer(
     for (let v = 0; v < voisins.length; v++) {
       const j = voisins[v];
       poids[v] = state.sites[j].founded
-        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v]) * facteurDAccueil(state, j)
+        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v]) * accueil[j]
         : 0;
       total += poids[v];
     }

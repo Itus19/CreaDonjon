@@ -221,7 +221,7 @@ Toute mécanique d'une aptitude de sous-classe vit sur sa fiche (`modifiers`, `c
 
 | Bloc | Layout | Contenu |
 |---|---|---|
-| `species_traits` | `key_values` | `lineage_of` (facultatif, V4-58) : l'espèce d'une fiche de lignage, dont le personnage reçoit les traits, la taille et la vitesse ; `sizes` (`label`, `range`, et `size`, la taille lue par le moteur, sinon le libellé est lu), `speed`, `creature_type`, `lifespan`, `traits` (renvois vers des fiches `feature`) |
+| `species_traits` | `key_values` | `lineage_of` (facultatif, V4-58) : l'espèce d'une fiche de lignage, dont le personnage reçoit les traits, la taille et la vitesse ; `sizes` (`label`, `range`, et `size`, la taille lue par le moteur, sinon le libellé est lu), `speed`, `creature_type`, `lifespan`, `adult_age` (facultatif, V4-41 : l'âge adulte en années ; absent, un cinquième de la longévité), `traits` (renvois vers des fiches `feature`) |
 | `background` | `key_values` | la seule forme lue d'un historique : trois caractéristiques, un don, des compétences, un outil, l'équipement A et B ; ce que l'historique impose au don reste dans `choices.presets` |
 
 La taille devient la cible `size` (rang de `TAILLES`), posée par l'espèce, ou un choix `<espèce>.size` quand il y en a deux ; la vision dans le noir, `sense.darkvision` en `min` sur les traits. Une fiche de lignage porte ses sorts dans `granted_spells`, avec la caractéristique d'incantation dans son propre `choices`. La fiche minimale ne change pas : `species` exige `species_traits`, `background` exige `background`. Au 10 décembre, elle couvre les 33 fiches d'espèce et de lignage du SRD 2024 et l'espèce personnelle, les 4 historiques du SRD et les 12 personnels.
@@ -231,6 +231,8 @@ La taille devient la cible `size` (rang de `TAILLES`), posée par l'espèce, ou 
 | Bloc | Layout | Contenu |
 |---|---|---|
 | `currency_system` | `key_values` | les pièces d'un monde, sur la fiche « Pièces de monnaie » (`standard-exchange-rates`) : `coins` (`key` — une des cinq SRD ou une clé maison en `snake_case` —, `label` fr/en, `value_cp` entier positif, `role` `common` ou `reserve`) et `break_order` (réserves seulement). Refusé : clés en double, aucune pièce courante, aucune pièce courante de valeur 1. Sans bloc : `DEFAULT_CURRENCY_SYSTEM` (le système du 13 octobre) |
+| `substance` | `key_values` | une dose (V4-218) : `substance` (clé de `data/nature/substances.json`), `degree` (`none`, `mild`, `moderate`, `severe`), `dc`, `withdrawal_ability` (obligatoire en `mild`), `lot` (`trade_good`, `doses`), `poison` (SRD), `effect` (vocabulaire commun) |
+| `dependence` | `table` | la table des degrés de dépendance (V4-218) : `save`, `window_days`, `dc_per_dose`, `dc_per_day`, `care_dc`, et par degré `dc`, `first_save_at`, `delay_days`, `successes`, `withdrawal` |
 
 ### Blocs requis par type d'entrée
 

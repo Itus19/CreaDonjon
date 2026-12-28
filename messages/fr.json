@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -674,6 +676,7 @@
         "tailles": "Tailles au choix",
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
+        "ageAdulte": "Âge adulte, en années",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -945,7 +948,7 @@
         "deQui": "De qui",
         "quand": "Quand",
         "jets": { "attack": "Une attaque", "save": "Une sauvegarde", "check": "Un test", "d20": "Un d20 (attaque, sauvegarde ou test)", "damage": "Des dégâts" },
-        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "damage_against_self": "Des dégâts contre moi", "damage_against_ally": "Des dégâts contre un allié ou moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui" },
+        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "damage_against_self": "Des dégâts contre moi", "damage_against_ally": "Des dégâts contre un allié ou moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui", "other": "Une autre créature" },
         "moments": { "rolled": "Le dé est lancé", "hit": "L'attaque touche", "failed": "Le jet est raté", "succeeded": "Le jet est réussi", "natural": "Le d20 donne une valeur précise", "critical": "L'attaque est un coup critique" },
         "valeurDuD20": "Valeur du d20 (1 à 20)",
         "seuilDuD20": "Seuil du d20 (cette valeur ou moins)",
@@ -973,14 +976,19 @@
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
           "force_hit": "L'attaque ratée touche",
+          "force_miss": "L'attaque qui touche rate",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "straight": "Le jet n'a ni Avantage ni Désavantage",
+          "grant_advantage": "Le jet a l'Avantage",
           "reduce_damage": "Réduire les dégâts",
           "weapon_attack": "Attaque en retour contre l'auteur du jet",
-          "convert_damage": "Changer le type des dégâts du coup"
+          "convert_damage": "Changer le type des dégâts du coup",
+          "replace_natural": "Remplacer le d20 par un dé noté",
+          "reservoir_takes": "Prendre les dégâts sur sa garde magique"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "rateForceAide": "L'attaque qui touche rate, même un coup critique. Rien à régler.",
         "toucheForceeAide": "L'attaque ratée touche, sans devenir un coup critique. Rien à régler.",
         "desavantageImposeAide": "Un second d20 est lancé, le plus bas est gardé. Rien à régler.",
         "botteDeRemplacement": "Botte de remplacement",
@@ -1456,11 +1464,13 @@
         "indication": "Indication au narrateur",
         "depense": "Dépense {montant} {cle}",
         "inspiration": "Accorde l'Inspiration héroïque",
+        "donneObjet": "Fait apparaître l'objet « {objet} »",
         "lancerSort": "Lance le sort « {sort} »",
         "forme": "Prend la forme « {forme} »",
         "modeForme": {"overlay": "caractéristiques physiques de la forme", "replace": "toutes les caractéristiques de la forme"},
         "invoquer": "Invoque « {creature} »",
         "regagner": "Regagne {ressource}",
+        "remplirReservoir": "Remplit une garde magique qui prend les dégâts à sa place",
         "tout": "toutes les utilisations",
         "sansEmplacement": "sans emplacement",
         "effetQuiDure": "effet qui dure",
@@ -2151,6 +2161,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Terre marquée par la magie",
+        "signesDeMagie": "Des signes de magie",
+        "niveaux": {
+          "faint": "Empreinte faible",
+          "marked": "Empreinte nette",
+          "strong": "Empreinte forte"
+        },
+        "teintes": {
+          "fire": "feu",
+          "cold": "froid",
+          "storm": "orage",
+          "life": "vie",
+          "death": "mort",
+          "mind": "esprit",
+          "shadow": "ombre",
+          "light": "lumière"
+        },
+        "origines": {
+          "source": "une source naturelle",
+          "artefact": "un objet ancien",
+          "mage_war": "une guerre de mages",
+          "magic_disaster": "une catastrophe magique",
+          "power": "une puissance installée là",
+          "marked_place": "un lieu maudit ou sacré"
+        },
+        "empreinte": "{niveau}, teinte : {teinte}. Origine : {origine}.",
+        "empreinteVoisine": "{niveau}, teinte : {teinte}. Origine : {origine}, dans une contrée voisine.",
+        "appris": {
+          "sign": "vu sur place",
+          "arcana": "lu par un test d'Arcanes",
+          "told": "dit par {qui}"
+        }
+      },
       "vide": "Rien trouvé ici pour l'instant.",
       "plante": "Plante, {famille}",
       "bete": "Bête, {famille}",
@@ -2166,7 +2210,80 @@
       "jour": "jour {jour}",
       "inconnu": "inconnu",
       "planteInconnue": "plante inconnue",
+      "varianteAlteree": "Altérée par la magie",
+      "alteree": "altérée",
+      "etrange": "étrange",
+      "employer": "Employer",
+      "employerAide": "Prend une portion et en tire l'effet.",
+      "employerPhrase": "J'emploie la plante : {nom}.",
+      "etudierEtrangeAide": "Un test d'Arcanes par plante et par jour.",
+      "gouterEtrangeAide": "Y goûter dit ce que c'est, bon ou mauvais.",
+      "etudierEtrangePhrase": "J'étudie la plante étrange : {nom}.",
+      "gouterEtrangePhrase": "Je goûte la plante étrange : {nom}.",
+      "apprisLe": "Appris : {date}",
+      "ouvrir": "Ouvrir",
+      "ouvrirAide": "Ouvrir le lot en portions ; ouvert, il ne se vend plus en gros",
+      "ouvrirPhrase": "J'ouvre : {nom}",
+      "boire": "Boire",
+      "boirePhrase": "Je bois une coupe : {nom}",
+      "manger": "Manger",
+      "mangerPhrase": "Je mange une portion : {nom}",
+      "denrees": {
+        "better_edible": "Une portion nourrit pour la journée entière.",
+        "moon_tear": "Une portion soigne 2d4 + 2 points de vie.",
+        "bloodleaf": "Une portion donne l'Avantage aux jets de sauvegarde contre la mort pendant 24 heures.",
+        "frostbloom": "Une portion donne la Résistance au feu pendant une heure.",
+        "emberwort": "Une portion donne la Résistance au froid pendant une heure.",
+        "nightlight": "Qui en prend une portion éclaire faiblement à 3 mètres pendant huit heures.",
+        "liars_herb": "Une portion donne l'Avantage aux tests d'Intuition pendant une heure.",
+        "echo_root": "Une portion donne l'Avantage aux tests d'Arcanes pendant une heure.",
+        "hushleaf": "Une portion donne l'Avantage aux tests de Discrétion pendant une heure.",
+        "breathweed": "Une portion permet de respirer sous l'eau pendant dix minutes.",
+        "mother_vine": "Une portion soigne 4d4 + 4 points de vie, au prix d'un niveau d'Épuisement.",
+        "better_medicinal": "Le lot tient lieu des matières d'un remède au matériel d'herboriste, qui donne deux doses.",
+        "better_timber": "Plus dur et plus léger : le lot tient lieu des matières d'un ouvrage de bois.",
+        "iron_thorn": "Il n'émousse jamais : le lot tient lieu des matières d'un ouvrage de forge.",
+        "better_fiber": "Plus solide : le lot tient lieu des matières d'un ouvrage de toile ou de cuir."
+      },
+      "alterations": {
+        "better_edible": "Une portion nourrit pour la journée entière.",
+        "better_medicinal": "Une portion tient lieu des matières d'un remède au matériel d'herboriste, qui donne deux doses.",
+        "better_toxic": "Avalée, un poison tenace. Une portion tient lieu des matières d'un poison, qui donne deux doses.",
+        "better_timber": "Plus dur et plus léger : une portion tient lieu des matières d'un ouvrage de bois.",
+        "better_fiber": "Plus solide : une portion tient lieu des matières d'un ouvrage de toile, de corde ou de cuir.",
+        "better_dye": "Une couleur qui ne passe jamais : une portion tient lieu des matières d'un ouvrage teint ou peint.",
+        "better_aromatic": "Un parfum qui tient des jours : une portion tient lieu des matières d'un parfum. Se vend très cher.",
+        "better_fodder": "Les bêtes en raffolent. Se vend très cher aux gens qui en élèvent.",
+        "spoiled": "Gâtée par la magie : elle empoisonne qui la mange.",
+        "moon_tear": "Mangée, soigne 2d4 + 2 points de vie. Une portion tient lieu des matières d'un remède, qui donne trois doses.",
+        "bloodleaf": "Posée sur les plaies, elle donne l'Avantage aux jets de sauvegarde contre la mort pendant 24 heures.",
+        "frostbloom": "Frottée sur la peau ou mangée, elle donne la Résistance au feu pendant une heure.",
+        "emberwort": "Portée ou mangée, elle donne la Résistance au froid pendant une heure.",
+        "nightlight": "Écrasée, elle éclaire faiblement à 3 mètres pendant huit heures, sans feu.",
+        "drowsehollow": "Un poison qui endort profondément qui la mange.",
+        "liars_herb": "Brûlée, sa fumée fait mal mentir : Avantage aux tests d'Intuition pendant une heure.",
+        "echo_root": "Serrée dans la main, elle vibre près de la magie : Avantage aux tests d'Arcanes pendant une heure.",
+        "hushleaf": "Glissée dans les bottes, elle étouffe les pas : Avantage aux tests de Discrétion pendant une heure.",
+        "breathweed": "Mâchée, elle permet de respirer sous l'eau pendant dix minutes.",
+        "iron_thorn": "Aussi dure que le métal : une portion tient lieu des matières d'une arme, de pointes ou d'aiguilles.",
+        "mother_vine": "Referme les plaies d'un coup, 4d4 + 4 points de vie, au prix d'un niveau d'Épuisement."
+      },
+      "os": {
+        "titre": "Des os de pierre",
+        "terrePerdue": "Une terre perdue",
+        "endroits": {
+          "cliff": "Dans une falaise, près de {pays}.",
+          "quarry": "Dans une vieille carrière, près de {pays}.",
+          "badlands": "Dans des ravines sèches, près de {pays}.",
+          "riverbank": "Sur une berge que l'eau ronge, près de {pays}.",
+          "lost_land": "Du côté de {pays}."
+        },
+        "legende": "{qui} raconte : {legende}.",
+        "compris": "Compris : ce sont les os d'une bête disparue d'ici ({bete})."
+      },
+      "restes": { "hide": "Reste d'une bête altérée (une peau) ; les connaisseurs en achètent", "bone": "Reste d'une bête altérée (un os) ; les connaisseurs en achètent", "organ": "Reste d'une bête altérée (un organe) ; les connaisseurs en achètent", "fossil": "Un os de pierre ; les connaisseurs en achètent" },
       "sertASac": "Sert à : {usages}",
+      "frais": "se garde trois jours",
       "gouter": "Goûter",
       "gouterAide": "Une bouchée suffit à savoir ce que c'est, bon ou mauvais.",
       "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
@@ -2193,7 +2310,9 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
-        "magic": "la magie"
+        "drug": "griser ou faire rêver",
+        "magic": "la magie",
+        "hide": "la vendre"
       },
       "saisons": {
         "spring": "printemps",
@@ -2214,6 +2333,30 @@
       "jour": "jour {jour}",
       "vu": "vu sur place",
       "entendu": "par ouï-dire"
+    },
+    "objetsRares": {
+      "aria": "Objets magiques du sac et personnes qui s'y connaissent",
+      "pastille": "Objets rares",
+      "sac": "Dans le sac",
+      "inconnue": "Valeur inconnue",
+      "introuvable": "Valeur inconnue : il faut l'avis de quelqu'un qui s'y connaît",
+      "inestimable": "Pièce unique, sans prix",
+      "vaut": "Vaut environ {prix}",
+      "estimer": "Estimer",
+      "estimerObjet": "Estimer la valeur : {objet}",
+      "vendre": "Vendre",
+      "vendreObjet": "Vendre {objet} pour {prix}",
+      "aVendre": "À vendre : {piece}",
+      "acheter": "Acheter",
+      "acheterPiece": "Acheter {piece} pour {prix}",
+      "commande": {
+        "attente": "Commande en cours : {piece}",
+        "prete": "Commande arrivée : {piece}",
+        "introuvable": "Commande sans résultat : {piece}"
+      },
+      "commander": "Commander une pièce",
+      "retourner": "Retourner chez {nom}",
+      "chercher": "Chercher quelqu'un qui s'y connaît"
     },
     "comptoir": {
       "aria": "Denrées en gros",
@@ -2399,6 +2542,7 @@
       },
       "titre": "Météo calculée par le moteur"
     },
+    "tirageAuChoix": {"titre": "Deux tirages : {table}", "garder": "Garder", "rien": "Rien", "note": "Les autres attendent ton choix. Écrire une autre phrase garde le premier.", "echec": "Le tirage n'a pas pu être gardé."},
     "vigilant": {
       "titre": "Vigilant : échanger ton Initiative ?",
       "echanger": "Échanger",
@@ -3282,6 +3426,8 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "crosseForce": "Dégâts de force",
+    "crosseForceDetail": "Crosse des druides : ce coup du gourdin ou du bâton fait des dégâts de force",
     "botteEnPlus": {
       "push": "Poussée en plus",
       "topple": "Renversement en plus"
@@ -3300,6 +3446,8 @@
     "metamagie": {"careful": "Sort prudent", "distant": "Sort distant", "empowered": "Sort renforcé", "extended": "Sort étendu", "heightened": "Sort intensifié", "quickened": "Sort accéléré", "seeking": "Sort ciblé", "subtle": "Sort subtil", "transmuted": "Sort transmuté", "twinned": "Sort jumelé"},
     "metamagieCout": "{nom} · {n, plural, one {# pt} other {# pts}}",
     "metamagieTransmute": "Sort transmuté → {type} · 1 pt",
+    "conversionDegats": { "psychic": "Dégâts psychiques" },
+    "conversionDetail": "Tous les dégâts du sort deviennent de ce type.",
     "metamagieDetail": {"careful": "cette cible réussit d'office sa sauvegarde, sans dégâts", "distant": "portée doublée (ou 9 m pour un sort au contact)", "empowered": "relance les dés de dégâts sous la moyenne, jusqu'à ton modificateur de Charisme", "extended": "durée doublée", "heightened": "la cible a le désavantage à sa sauvegarde", "quickened": "le sort ne prend que l'action Bonus", "subtle": "ni composante verbale ni somatique", "transmuted": "change le type de dégâts", "twinned": "une seconde cible : lance le sort encore sur elle"},
     "relanceCiblee": "Relancer l'attaque · Sort ciblé · 1 pt",
     "typeDegats": {"acid": "acide", "cold": "froid", "fire": "feu", "lightning": "foudre", "poison": "poison", "thunder": "tonnerre"},
@@ -3557,6 +3705,8 @@
       "vide": "Aucune zone, aucune aura, aucun état en ce moment.",
       "zone": "Zone",
       "aura": "Aura",
+      "lumiere": "Lumière",
+      "savoir": "Savoir",
       "etat": "État",
       "auraPortee": "portée par ce personnage",
       "auraPorteeRayon": "portée par ce personnage · rayon {rayon}",
@@ -3711,6 +3861,9 @@
     "rattraper": "{source} vient de tomber à 0 PV : le ou la rattraper ?",
     "rattraperMj": "{reacteur} peut rattraper {source}, tombé·e à 0 PV.",
     "rattraperDetail": "Votre Réaction et une utilisation de la ressource : la créature se relève avec les PV de la règle.",
+    "venger": "{source} va faire son jet contre la mort : le ou la relever ?",
+    "vengerMj": "{reacteur} peut relever {source} avant son jet contre la mort.",
+    "vengerDetail": "Une fois par Repos long, sans Réaction : la créature regagne la moitié de ses PV et se relève ; les adversaires à 9 m d'elle subissent des dégâts radiants et sont aveuglés jusqu'à la fin du tour.",
     "soin": "Votre effet prend fin : qui récupère {pv} PV ?",
     "soinMj": "L'effet de {reacteur} prend fin : qui récupère {pv} PV ?",
     "soinDetail": "Sans réponse avant la fin du tour, la créature cochée est soignée.",
@@ -3978,6 +4131,11 @@
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
     "familierForce": "de force",
+    "fouleeGroupe": "Action Bonus de la créature",
+    "fouleePrendre": "{nom} : se téléporter",
+    "fouleeCharmer": "Charmer {nom}",
+    "fouleeTenebres": "Ténèbres autour d'elle",
+    "fouleeErreur": "La téléportation de la créature n'a pas pu être jouée.",
     "compagnonActionCommune": "Action commune, par son action Bonus",
     "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
@@ -4089,6 +4247,7 @@
     "frappeSecondeCible": "Aussi près de la main du mage :",
     "autreCible": "Vise aussi :",
     "allieOrdonne": "Allié qui reçoit l'ordre :",
+    "optionApres": "Puis :",
     "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
@@ -4134,6 +4293,7 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "tirageAuChoix": {"titre": "Deux tirages : {table}", "note": "Rien ne s'applique avant le choix. La même fenêtre est ouverte chez le MJ et chez la personne qui joue.", "garder": "Garder", "rien": "Rien", "erreur": "Le tirage n'a pas pu être gardé.", "dejaGarde": "L'un des deux tirages est déjà gardé."},
     "armeDAptitude": {"enPlus": "{nom} (action Bonus)", "enPlusDetail": "Après une attaque avec la lame ce tour", "portee": "Lancer {normale}/{longue} m", "botte": "Botte : {botte}", "proprietes": {"finesse": "Finesse", "light": "Légère", "thrown": "Lancer", "reach": "Allonge"}, "bottes": {"vex": "Ouverture", "nick": "Coup double", "sap": "Sape", "slow": "Ralentissement", "topple": "Renversement", "push": "Poussée", "graze": "Écorchure", "cleave": "Enchaînement"}},
     "regime": {
       "normes": "Normes",
@@ -4189,6 +4349,14 @@
       "peuples": "Peuples",
       "metiers": "Métiers",
       "moeurs": "Mœurs",
+      "traces": "Lois et coutumes",
+      "ressources": "Ressources",
+      "terre": "Terre",
+      "trone": "Trône",
+      "foi": "Foi",
+      "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
+      "peines": "Peines",
+      "violence": "Violence",
       "cle": "Nom",
       "poids": "Poids",
       "ajouterPeuple": "Ajouter un peuple",
@@ -4301,6 +4469,8 @@
       "regainEmplacement": "un emplacement niv. {niveau}+",
       "capacites": "Capacités",
       "surLaScene": "Sur la scène",
+      "reservoir": "Garde magique : {points} points",
+      "deNote": "dé : {valeur}",
       "pastilles": "{restants, plural, one {# utilisation restante} other {# utilisations restantes}} sur {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
@@ -4822,7 +4992,9 @@
         "town_taken": "Ville prise",
         "ruin": "Ville ruinée",
         "treaty": "Traité",
-        "climate": "Climat"
+        "climate": "Climat",
+        "society": "Loi, coutume, savoir",
+        "faith": "Religion"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -5212,6 +5384,7 @@
       "politique": "politique",
       "climat": "climat et récoltes",
       "fondations": "fondations et ruines",
+      "croyances": "croyances",
       "personnes": "personnes"
     },
     "titre": "Chronologie",
@@ -5865,6 +6038,49 @@
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
     },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "perimee": "La graine ou les réglages ont changé : génère la carte.",
+      "reglages": {
+        "titre": "Régler la carte",
+        "hasard": "Au hasard",
+        "etendue": {
+          "titre": "Étendue du monde",
+          "aide": "La largeur de la carte : environ 2 500, 7 500 ou 12 500 km. Plus elle est petite, plus les villes sont proches.",
+          "petite": "Petite",
+          "moyenne": "Moyenne",
+          "grande": "Grande"
+        },
+        "terres": {
+          "titre": "Forme des terres",
+          "aide": "Il reste toujours quelques îles autour.",
+          "continent": "Un continent",
+          "continents": "Plusieurs continents",
+          "archipel": "Un archipel",
+          "ile": "Une grande île"
+        },
+        "etats": {
+          "titre": "Nombre d'États",
+          "aide": "Environ 4, 12 ou 25, selon la place.",
+          "peu": "Peu d'États",
+          "moyen": "Une douzaine d'États",
+          "beaucoup": "Beaucoup d'États"
+        }
+      },
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
+    },
     "monde": {
       "titre": "Le monde",
       "nom": "Nom de la partie",
@@ -5890,7 +6106,16 @@
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
       "copier": "Copier",
-      "copie": "Copiée"
+      "copie": "Copiée",
+      "peuples": {
+        "titre": "Les peuples de la carte",
+        "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
+        "tirer": "Tirer au sort",
+        "tousHumains": "Tous humains",
+        "option": "{espece}, {ans} ans",
+        "choisir": "Espèce du peuple {peuple}",
+        "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"
+      }
     },
     "temps": {
       "titre": "Le temps",
@@ -6195,6 +6420,7 @@
     "onglets": {
       "poison": "Poison",
       "contagion": "Contagion",
+      "substance": "Substance",
       "peur": "Peur",
       "stress": "Grand stress",
       "soigner": "Soigner",
@@ -6205,6 +6431,8 @@
     "aSonInsu": "À son insu",
     "aSonInsuAide": "Sa fiche dira « Un mal inconnu » ; vous voyez le vrai nom.",
     "dosePartielle": "Dose partielle (Avantage au jet)",
+    "substance": "Substance prise",
+    "substanceAide": "Une dose : son effet, et la dépendance qu'elle peut installer, d'après les règles de ce monde.",
     "parPropagation": "Par propagation (jet de propagation de la règle)",
     "source": "Ce qui effraie",
     "sourceStress": "Ce qui ébranle",
@@ -6247,6 +6475,7 @@
     "unJourPasseAide": "Avance l'horloge de la scène d'un jour : jets de 24 heures, aube, minuit, incubations.",
     "reussites": "{n}/{total} réussites",
     "dormante": "en incubation",
+    "prisesRecentes": "prises récentes, sans dépendance",
     "epuisement": "Épuisement {n}",
     "enCombat": "en combat",
     "chargement": "Chargement…",

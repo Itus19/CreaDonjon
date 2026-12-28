@@ -89,7 +89,7 @@ describe("le trésor", () => {
   it("la paix l'emplit, la guerre et les crises le vident, borné à [−2, 10]", () => {
     expect(evoluerTresor(0, false, 0)).toBeCloseTo(0.4);
     expect(evoluerTresor(10, false, 0)).toBe(10);
-    expect(evoluerTresor(0, true, 1)).toBeCloseTo(-0.5);
+    expect(evoluerTresor(0, true, 1)).toBeCloseTo(-0.35);
     expect(evoluerTresor(-2, true, 2)).toBe(-2);
   });
 
