@@ -274,7 +274,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
 | [V4-222](backlog-v4/11-les-flux-et-les-ombres/222-le-tamis-du-present.md) | ☐ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage (lignes directrices : Fable) | — |
 | [V4-223](backlog-v4/11-les-flux-et-les-ombres/223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes | — |
-| [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☐ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |
+| [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☑ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |
 | [V4-232](backlog-v4/11-les-flux-et-les-ombres/232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage | — |
 | [V4-233](backlog-v4/11-les-flux-et-les-ombres/233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique | — |
 | [V4-234](backlog-v4/12-les-intrigues-qui-s-enchainent/234-concevoir-les-intrigues-qui-s-enchainent.md) | ☑ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification | — |
