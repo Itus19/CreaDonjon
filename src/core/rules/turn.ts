@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { soinsBloques } from "./soinsBloques";
 import { ASSOMMER, MARQUE_ASSOMME, reveilDeLAssomme } from "./armesEtArmures";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
@@ -330,6 +331,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         const actor = next.actors[effect.who];
         if (!actor) {
           missing(effect, effect.who);
+          break;
+        }
+        // V4-247 (Griffes du slaad) : une marque de soins bloqués, et le soin ne prend pas.
+        if (effect.action === "heal" && soinsBloques(actor.conditions)) {
+          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Ne peut pas regagner de points de vie pour l'instant (soins bloqués)." });
           break;
         }
         const from = actor.hp;
