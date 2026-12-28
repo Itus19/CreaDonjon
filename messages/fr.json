@@ -2357,6 +2357,17 @@
       "acheter": "Écrire l'achat : {lot}",
       "vendre": "Écrire la vente : {lot}",
       "poids": "{kg} kg",
+      "noir": {
+        "titre": "Sous le manteau, chez {nom}",
+        "rien": "Rien à vendre en ce moment : le commerce est libre ici.",
+        "reprise": "sous le manteau",
+        "ecrire": "Écrire cette phrase",
+        "risque": {
+          "faible": "La garde regarde peu : le risque d'être vu est faible.",
+          "reel": "Chaque échange risque d'être vu ; plus il y a de lots, plus le risque monte.",
+          "eleve": "La garde veille : chaque échange risque fort d'être vu."
+        }
+      },
       "manque": "Introuvable ici : {denrees}.",
       "regles": "Ce que l'État règle ici",
       "sac": "Dans ton sac",

@@ -33,6 +33,10 @@ import { menacesSurLesRoutes } from "@/src/server/services/menaces";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
+import { issueDeLaPorte, passeEnDouce } from "@/src/core/economie/marcheNoir";
+import { loiDeLaVille, type LoiDeLaVille } from "@/src/core/worldgen/loi";
+import { NOIR_FR } from "@/src/i18n/marcheNoirFr";
+import { lotsInterdits } from "@/src/server/services/contrebande";
 import { avecLaLoiDesDrogues, peageDeLaPorte } from "@/src/core/economie/politiques";
 import { presentDe } from "@/src/core/worldgen/history/present";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -73,6 +77,8 @@ export interface TourDeRoute {
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
   rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
+  /** V4-88 — la garde de la ville d'arrivée (`lieu`) a trouvé de la contrebande : sa loi, et combien de lots. */
+  contrebande?: { loi: LoiDeLaVille; lots: number };
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -98,6 +104,8 @@ export async function preparerLaRoute(
     charge?: ChargeEnRoute | null;
     /** V4-78 — le calendrier du monde (déjà lu avec la météo) : la saison règle la réserve, donc les bêtes. `null` : une année sans saisons. */
     calendrier?: CalendarConfig | null;
+    /** V4-88 — la meilleure des deux compétences pour passer une porte en douce : Escamotage ou Tromperie. */
+    ruse?: Skill;
   }
 ): Promise<TourDeRoute | null> {
   const { scene, text } = p;
@@ -112,7 +120,10 @@ export async function preparerLaRoute(
   const rythmeNouveau = enCours ? rythmeEcrit(text) : null;
   const changeMoyen = enCours !== undefined && moyenNouveau !== null && moyenNouveau !== enCours.moyen;
   const avance = part || forcer || repriseEcrite(text) || demi;
-  if (enCours && !(avance || changeMoyen || rythmeNouveau)) return null;
+  if (enCours && !(avance || changeMoyen || rythmeNouveau)) {
+    // V4-88 — « je cache le sel sous la paille », à la halte : la route s'en souvient, l'horloge suit son cours.
+    return !enCours.enDouce && passeEnDouce(text) ? refus(NOIR_FR.cache, { ...enCours, enDouce: true }) : null;
+  }
 
   const carte = await lireLaCarte(supabase, p.worldId);
   if (!carte) return enCours ? null : refus(RAISON_FR.sans_carte);
@@ -256,6 +267,8 @@ export async function preparerLaRoute(
     const acclimate = elevationM !== null && estAcclimate({ depuisJour: altitudeDepuis, jour: scene.time.day, elevationM, natif: p.natifDeLAltitude === true });
     return minutesDeMarcheEnAltitude({ minutes: 60, elevationM, acclimate }) / 60;
   };
+  // V4-88 — « en cachant le sel » se dit au départ ou en chemin ; la route s'en souvient jusqu'à la porte.
+  if (passeEnDouce(text)) voyage = { ...voyage, enDouce: true };
   const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche });
   faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
   const tireArret = arrete as ImprevuTire | null;
@@ -299,8 +312,14 @@ export async function preparerLaRoute(
   if (pas.arret === "arrivee") {
     const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: pas.voyage.destinationSiteId });
     const dernier = pas.voyage.troncons[pas.voyage.troncons.length - 1];
-    if (lieu && dernier?.kind !== "sea") faits.push(...(await passerLaPorte(supabase, { lieu, siteId: pas.voyage.destinationSiteId, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId })));
-    return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement };
+    const porte = lieu
+      ? await passerLaPorte(supabase, {
+          lieu, siteId: pas.voyage.destinationSiteId, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId,
+          parLaMer: dernier?.kind === "sea", enDouce: pas.voyage.enDouce === true, jetDeRuse: (avantage) => p.jetDeCompetence(p.ruse ?? "deception", avantage),
+        })
+      : null;
+    if (porte) faits.push(...porte.faits);
+    return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement, ...(porte?.contrebande ? { contrebande: porte.contrebande } : {}) };
   }
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
@@ -309,26 +328,53 @@ export async function preparerLaRoute(
 }
 
 /**
- * V4-87 — le péage à la porte d'une ville dont l'État taxe une denrée. Qui ne
- * peut pas payer entre quand même : la garde le laisse passer pour cette fois.
+ * V4-87, V4-88 — la porte d'une ville, ou son port. Le péage, quand l'État
+ * taxe une denrée : qui ne peut pas payer entre quand même, la garde le laisse
+ * passer pour cette fois ; par la mer, il est dans le prix du passage. La
+ * fouille, quand le personnage porte ce que la loi d'ici interdit. Qui a dit
+ * cacher ce qu'il porte évite l'un et trompe l'autre, si son jet le permet.
  *
- * Coût (docs/QUOTAS.md) : une lecture à l'arrivée d'un voyage (le bloc
- * « Ville », où le MJ a pu régler le commerce) ; l'inventaire et la monnaie
- * seulement quand il y a un péage.
+ * Coût (docs/QUOTAS.md) : à l'arrivée d'un voyage, une lecture (le bloc
+ * « Ville », où le MJ a pu régler le commerce) ; l'inventaire si la ville
+ * interdit une denrée, la monnaie seulement quand il y a un péage.
  */
 async function passerLaPorte(
   supabase: TypedClient,
-  p: { lieu: string; siteId: string; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string }
-): Promise<string[]> {
+  p: {
+    lieu: string; siteId: string; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string;
+    parLaMer: boolean; enDouce: boolean; jetDeRuse: (avantage: "normal" | "disadvantage") => number;
+  }
+): Promise<{ faits: string[]; contrebande?: { loi: LoiDeLaVille; lots: number } }> {
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.lieu], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (ville && !ville.success) console.error("Bloc settlement illisible, le péage suit l'État", p.lieu, ville.error.issues.slice(0, 3));
   const present = presentDe(p.siteId, p.history);
-  const prix = peageDeLaPorte(avecLaLoiDesDrogues((ville?.success ? ville.data.policies : undefined) ?? present?.politiques ?? [], present?.vice?.statuts), p.avecDesBetes);
-  if (prix === 0) return [];
-  const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
-  if (paye === true) return [`À la porte de la ville, le personnage paie ${sommeEnMots(prix)} de péage.`];
-  return [`À la porte de la ville, le péage est de ${sommeEnMots(prix)}${paye === false ? ", et la bourse n'y suffit pas" : ` ; ${paye}`} : la garde laisse entrer le personnage pour cette fois.`];
+  const politiques = avecLaLoiDesDrogues((ville?.success ? ville.data.policies : undefined) ?? present?.politiques ?? [], present?.vice?.statuts);
+  const prix = p.parLaMer ? 0 : peageDeLaPorte(politiques, p.avecDesBetes);
+  const caches = ville?.success && politiques.some((x) => x.policy === "ban") ? lotsInterdits((await readInventorySnapshot(supabase, p.entityId))?.items ?? [], politiques) : [];
+  if (prix === 0 && caches.length === 0) return { faits: [] };
+
+  const loi = ville?.success ? loiDeLaVille(ville.data) : null;
+  const lots = caches.reduce((n, l) => n + l.qty, 0);
+  const issue = issueDeLaPorte({
+    repression: loi?.zele ?? 0.5, lotsInterdits: lots, peage: prix > 0, enDouce: p.enDouce, avecDesBetes: p.avecDesBetes,
+    tirage: serverRng.nextInt(1_000) / 1_000, total: p.jetDeRuse(p.enDouce ? "normal" : "disadvantage"),
+  });
+  const faits: string[] = [];
+  if (issue.interdit === "libre") faits.push(NOIR_FR.porteLibre);
+  if (issue.interdit === "cachee") faits.push(NOIR_FR.porteCachee);
+  if (issue.interdit === "pris") faits.push(NOIR_FR.portePrise(caches.map((l) => l.label)));
+  if (issue.peage === "evite") faits.push(NOIR_FR.peageEvite);
+  if (issue.peage === "trahi") faits.push(NOIR_FR.peageTrahi);
+  if (issue.peage === "du" || issue.peage === "trahi") {
+    const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
+    faits.push(
+      paye === true
+        ? `À la porte de la ville, le personnage paie ${sommeEnMots(prix)} de péage.`
+        : `À la porte de la ville, le péage est de ${sommeEnMots(prix)}${paye === false ? ", et la bourse n'y suffit pas" : ` ; ${paye}`} : la garde laisse entrer le personnage pour cette fois.`
+    );
+  }
+  return { faits, ...(loi && (issue.interdit === "pris" || issue.peage === "trahi") ? { contrebande: { loi, lots } } : {}) };
 }
 
 /** La page d'une ville de la carte (ou d'un lieu d'aventure connu, V4-43) : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */

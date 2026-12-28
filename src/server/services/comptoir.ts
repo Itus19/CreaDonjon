@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import {
-  PREFIXE_DE_LOT, comptoirOuvert, coursDuComptoir, lotsAVendre, politiquesPoseesIci, quelquUnIci, reventeIci, vendSousLeManteau, type ComptoirVue,
+  PREFIXE_DE_LOT, comptoirOuvert, contactPresent, coursDuComptoir, lotsAVendre, offresAuNoir, politiquesPoseesIci, quelquUnIci, reventeIci, vendSousLeManteau, type AuNoirVue, type ComptoirVue,
 } from "@/src/core/economie/comptoir";
 import {
   DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
@@ -24,6 +24,11 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
+import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import type { ContactDuMilieu } from "@/src/core/economie/memoire";
+import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
+import { loiDeLaVille } from "@/src/core/worldgen/loi";
+import { PHRASE_CHERCHER_LE_NOIR_FR, phraseRevoirLeContactFr } from "@/src/i18n/marcheNoirFr";
 import { LOTS_FR, etatDeLaDenreeFr, faitDuPrixFr, issueDuMarchandageFr, phraseDuLotFr, raisonDuLotFr, rumeurDOrigineFr, rumeurDePrixFr, termesDuLotFr } from "@/src/i18n/denreesFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -64,13 +69,13 @@ function cleDeRegle(item: InventoryItem): string | null {
 }
 
 /** V4-87 — les politiques en vigueur dans la ville de la scène : celles du MJ, sinon celles de son État. */
-function politiquesDIci(marches: MarchesGardes, scene: SceneState, siteId: string): readonly PolitiqueDuLieu[] {
+export function politiquesDIci(marches: MarchesGardes, scene: SceneState, siteId: string): readonly PolitiqueDuLieu[] {
   const present = presentDe(siteId, marches.history);
   return avecLaLoiDesDrogues(politiquesPoseesIci(scene) ?? present?.politiques ?? [], present?.vice?.statuts);
 }
 
 /** V4-87 — le commerce du monde, où la ville de la scène suit ce que le MJ y a posé. */
-const commerceVuDIci = (marches: MarchesGardes, scene: SceneState, siteId: string): CommerceDuMonde => commerceSousPolitiques(marches.commerce, siteId, politiquesPoseesIci(scene));
+export const commerceVuDIci = (marches: MarchesGardes, scene: SceneState, siteId: string): CommerceDuMonde => commerceSousPolitiques(marches.commerce, siteId, politiquesPoseesIci(scene));
 
 export interface CommerceDIci {
   offers: TradeOfferEntry[];
@@ -96,7 +101,10 @@ export async function commerceDIci(
   const ouvert = scene !== null && comptoirOuvert(scene, p.archetypes);
   // V4-217 : une fumerie, ou quelqu'un qui revend des drogues, tient un comptoir à soi.
   const manteau = scene !== null && vendSousLeManteau(scene, p.archetypes);
-  const tenu = ouvert || manteau;
+  // V4-88 : une personne du milieu, quand le personnage l'a trouvée et qu'elle est là ; ou celle qu'il sait où revoir.
+  const contact = siteId ? contactPresent(scene) : null;
+  const aRevoir = scene && !scene.activeCombatId && !contact ? (scene.contactsDuMilieu?.find((c) => c.siteId === siteId) ?? null) : null;
+  const tenu = ouvert || manteau || contact !== null || aRevoir !== null;
   // V4-77 : une plante, un poisson, un collet se vendent si l'on sait ce que c'est (une inconnue, non).
   const cueilli = (item: InventoryItem): { cp: number; famille?: FamilleDeDenree } | null => {
     // V4-103 : une portion sortie d'un lot altéré se revend pour elle-même, sans suivre le cours des boissons ou du grain.
@@ -124,25 +132,31 @@ export async function commerceDIci(
       terms: lot ? [name, ...termesDuLotFr(lot)] : name ? [name] : [],
       qty: item.qty,
       ...(lot ? { lot } : {}),
-      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(cueilli(item)?.famille ? { famille: cueilli(item)!.famille } : {}) }, scene, commerce, siteId, ouvert, manteau }),
+      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(cueilli(item)?.famille ? { famille: cueilli(item)!.famille } : {}) }, scene, commerce, siteId, ouvert, manteau, contact: contact !== null }),
     };
   });
   if (!scene || !siteId || !tenu || !marches || !commerce) return { offers: [], items, comptoir: null };
 
-  const offers = lotsAVendre({
+  const mots = (cle: string) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle) });
+  const auJour = lotsAVendre({
     scene,
     commerce,
     siteId,
     ouvert,
     manteau,
-    mots: (cle) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle) }),
+    mots,
     raison: (c) => (!c.raison ? null : denreeAlteree(c.denree.cle) ? `${c.raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison)}.` : faitDuPrixFr(c.denree.famille, c.raison)),
   });
+  const dejaDites = new Set(auJour.map((o) => o.lot!.cle));
+  // Une drogue interdite que quelqu'un revend déjà ici n'est pas vendue deux fois.
+  const interditesDites = new Set(auJour.filter((o) => o.noir).map((o) => o.lot!.cle));
+  const auNoir = contact ? offresAuNoir({ scene, commerce, siteId, contact, dejaDites, mots }).filter((o) => !o.lot || !interditesDites.has(o.lot.cle)) : [];
+  const offers = [...auJour, ...auNoir];
   const cours = new Map(coursDuComptoir({ commerce, siteId, ouvert, manteau }).map((c) => [c.denree.cle, c]));
   const connus = await listBlocksOfTypeForWorld(supabase, p.worldId, "known_prices");
   const comptoir: ComptoirVue = {
     ville: marches.world.sites.find((s) => s.id === siteId)?.name ?? "",
-    lots: offers.map((o) => {
+    lots: auJour.map((o) => {
       const c = cours.get(o.lot!.cle)!;
       return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
     }),
@@ -150,13 +164,26 @@ export async function commerceDIci(
     regles: politiquesDIci(marches, scene, siteId).map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })),
     ventes: items.flatMap((i) =>
       i.lot && i.reprise && i.resaleCp !== null
-        ? [{ id: i.id, label: i.label, qty: i.qty ?? 1, premierCp: i.resaleCp, suivantCp: prixDeVente(i.reprise, 2) - i.resaleCp, phrase: phraseDuLotFr(i.lot, "vente") }]
+        ? [{ id: i.id, label: i.label, qty: i.qty ?? 1, premierCp: i.resaleCp, suivantCp: prixDeVente(i.reprise, 2) - i.resaleCp, phrase: phraseDuLotFr(i.lot, "vente"), ...(i.noir ? { noir: true as const } : {}) }]
         : []
     ),
     ailleurs: rappelDesCours(connus.filter((b) => marches.siteDeLaPage.get(b.entity_id) !== siteId)),
     charge: chargeEnRoute(p.sheet, p.items),
+    noir: contact ? vueAuNoir(scene, contact, auNoir) : null,
+    // La même phrase partout : rien ne dit s'il y a ici un marché noir (règle 5).
+    phraseNoir: contact ? null : aRevoir ? phraseRevoirLeContactFr(aRevoir.nom) : PHRASE_CHERCHER_LE_NOIR_FR,
   };
   return { offers, items, comptoir };
+}
+
+/** V4-88 — ce que l'écran montre chez une personne du milieu. */
+function vueAuNoir(scene: SceneState, contact: ContactDuMilieu, offres: readonly TradeOfferEntry[]): AuNoirVue {
+  const chance = scene.life ? chanceDEtrePris({ repression: loiDeLaVille(scene.life.settlement, regimeDeLaVie(scene.life)).zele, lots: 1 }) : 0;
+  return {
+    chez: contact.nom,
+    offres: offres.map((o) => ({ id: o.id, label: o.label, poidsLb: o.lot?.poidsLb ?? null, priceCp: o.priceCp, phrase: `J'achète ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` })),
+    risque: chance >= 0.19 ? "eleve" : chance >= 0.11 ? "reel" : "faible",
+  };
 }
 
 const LOTS_RACONTES_MAX = 8;
@@ -170,14 +197,19 @@ export async function lotsPourLeRecit(supabase: TypedClient, p: { worldId: strin
   const siteId = villeDeLaScene(p.scene);
   const ouvert = comptoirOuvert(p.scene);
   const manteau = vendSousLeManteau(p.scene);
-  if (!siteId || (!ouvert && !manteau)) return [];
+  const contact = contactPresent(p.scene);
+  if (!siteId || (!ouvert && !manteau && !contact)) return [];
   const marches = await marchesDe(supabase, p.worldId);
   if (!marches) return [];
-  const lots = lotsAVendre({ scene: p.scene, commerce: commerceVuDIci(marches, p.scene, siteId), siteId, ouvert, manteau, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
+  const commerce = commerceVuDIci(marches, p.scene, siteId);
+  const mots = (cle: string) => ({ label: LOTS_FR[cle].un, termes: [] });
+  const lots = lotsAVendre({ scene: p.scene, commerce, siteId, ouvert, manteau, mots, raison: () => null });
+  const auNoir = contact ? offresAuNoir({ scene: p.scene, commerce, siteId, contact, dejaDites: new Set(), mots }).slice(0, LOTS_RACONTES_MAX) : [];
   const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire" || !ouvert).slice(0, LOTS_RACONTES_MAX);
   const regles = politiquesDIci(marches, p.scene, siteId);
   return [
     ...(notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : []),
+    ...(contact && auNoir.length > 0 ? [`${contact.nom} vend sous le manteau, à voix basse : ${auNoir.map((o) => `${o.label.toLowerCase()} ${formatCpFr(o.priceCp)}`).join(", ")}`] : []),
     ...(regles.length > 0 ? [`Ce que l'État règle du commerce ici : ${regles.map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })).join(" ")}`] : []),
   ];
 }
@@ -212,7 +244,7 @@ export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: s
   if (!lu) return null;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene || scene.activeCombatId) return null;
-  if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
+  if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && !contactPresent(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return "deja";
   return { competence: lu.competence, dc: DD_DU_MARCHANDAGE };
 }

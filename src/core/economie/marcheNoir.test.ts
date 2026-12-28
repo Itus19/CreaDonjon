@@ -3,7 +3,7 @@ import type { HistorySummary } from "../schemas/blocks/historySummary";
 import { priceCp } from "../rules/priceList";
 import { MONDE_ESSAI as MONDE } from "../worldgen/history/mondeEssai";
 import {
-  chanceDEtrePris, chanceDeFouille, chercheLeMarcheNoir, coursAuNoir, ddDeLaPorte, ddDuMarcheNoir, facteurAuNoir, facteurDeVenteAuNoir, famillesAuNoir, forceAuNoir, forceDeLaVille, interdits, objetsDuContact, passeEnDouce, personneDuMilieu,
+  chanceDEtrePris, chanceDeFouille, chercheLeMarcheNoir, coursAuNoir, ddDeLaPorte, ddDuMarcheNoir, facteurAuNoir, facteurDeVenteAuNoir, famillesAuNoir, issueDeLaPorte, lotsDuTrafic, forceAuNoir, forceDeLaVille, interdits, objetsDuContact, passeEnDouce, personneDuMilieu,
 } from "./marcheNoir";
 import { REPRISE_EN_GROS, coursDeLaVille } from "./negoce";
 import { POLITIQUES, type PolitiqueDuLieu } from "./politiques";
@@ -18,15 +18,14 @@ describe("ce qui se vend au marché noir — V4-88", () => {
   it("sous un interdit, la denrée ne s'achète qu'au marché noir, à un prix plus haut", () => {
     const libre = coursDeLaVille(commerce([]), VILLE).find((c) => c.denree.cle === "sel")!;
     const c = commerce([{ policy: "ban", family: "salt" }]);
-    const auJour = coursDeLaVille(c, VILLE).find((x) => x.denree.cle === "sel")!;
-    expect(horsDesEtals(auJour)).toBe(true);
-    const auNoir = coursAuNoir(c, VILLE, 0.5);
+    expect(coursDeLaVille(c, VILLE).some((x) => x.denree.cle === "sel")).toBe(false);
+    const auNoir = coursAuNoir(c, VILLE);
     expect(auNoir.map((x) => x.denree.famille)).toEqual(["salt"]);
     expect(priceCp(auNoir[0]!.prix)).toBeGreaterThan(priceCp(libre.prix));
   });
 
   it("sans politique, il n'y a pas de marché noir", () => {
-    expect(coursAuNoir(commerce([]), VILLE, 1)).toEqual([]);
+    expect(coursAuNoir(commerce([]), VILLE)).toEqual([]);
     expect(forceDeLaVille(commerce([]).marche(VILLE))).toBe(0);
   });
 
@@ -35,17 +34,17 @@ describe("ce qui se vend au marché noir — V4-88", () => {
       expect(forceAuNoir(sousLaPolitique(denree("surabondant"), p))).toBe(0);
       const vide = sousLaPolitique(denree("penurie"), p);
       expect(horsDesEtals(vide)).toBe(true);
-      expect(facteurAuNoir(vide, 0.5)!).toBeGreaterThan(vide.facteur);
+      expect(facteurAuNoir(vide)!).toBeGreaterThan(vide.facteur);
     }
   });
 
   it("sous une taxe, un monopole, un permis ou une régie, la fraude vend moins cher que l'officiel, plus cher qu'un commerce libre", () => {
     for (const p of ["tax", "monopoly", "licensed", "state_run"] as const) {
       const officiel = sousLaPolitique(denree("ordinaire"), p);
-      const f = facteurAuNoir(officiel, 0.9)!;
+      const f = facteurAuNoir(officiel)!;
       expect(f).toBeLessThan(officiel.facteur);
       expect(f).toBeGreaterThan(1);
-      expect(facteurDeVenteAuNoir(officiel, 0.9)!, p).toBeGreaterThan(facteurPourQuiVend(officiel));
+      expect(facteurDeVenteAuNoir(officiel)!, p).toBeGreaterThan(facteurPourQuiVend(officiel));
     }
   });
 
@@ -54,8 +53,8 @@ describe("ce qui se vend au marché noir — V4-88", () => {
     for (const p of POLITIQUES)
       for (const niveau of NIVEAUX_D_ABONDANCE)
         for (const repression of [0, 0.5, 1]) {
-          const d = sousLaPolitique(denree(niveau), p);
-          const [achat, vente] = [facteurAuNoir(d, repression), facteurDeVenteAuNoir(d, repression)];
+          const d = sousLaPolitique(denree(niveau), p, repression);
+          const [achat, vente] = [facteurAuNoir(d), facteurDeVenteAuNoir(d)];
           if (achat === null || vente === null) continue;
           expect(vente * REPRISE_EN_GROS * 1.1, `${p} ${niveau} au noir`).toBeLessThan(achat * 0.9 + 1e-9);
           if (!horsDesEtals(d)) {
@@ -66,9 +65,9 @@ describe("ce qui se vend au marché noir — V4-88", () => {
   });
 
   it("une monnaie affaiblie gonfle le prix, pas ce qu'on touche", () => {
-    const d = sousLaPolitique({ ...denree("ordinaire"), facteur: 1.5, monnaie: 1.5 }, "ban");
-    expect(facteurDeVenteAuNoir(d, 0)).toBeCloseTo(1.5);
-    expect(facteurAuNoir(d, 0)).toBeCloseTo(2.25);
+    const d = sousLaPolitique({ ...denree("ordinaire"), facteur: 1.5, monnaie: 1.5 }, "ban", 0);
+    expect(facteurDeVenteAuNoir(d)).toBeCloseTo(1.5);
+    expect(facteurAuNoir(d)).toBeCloseTo(2.25);
   });
 
   it("les familles cachées et leur force", () => {
@@ -122,6 +121,24 @@ describe("le trouver, et ce qu'on y risque", () => {
   it("la garde ne cherche que ce que la ville interdit", () => {
     const lots = [{ famille: "salt" as const }, { famille: "cloth" as const }];
     expect(interdits(lots, [{ policy: "ban", family: "salt" }, { policy: "tax", family: "cloth" }])).toEqual([{ famille: "salt" }]);
+  });
+});
+
+describe("la porte et l'échange", () => {
+  const porte = { repression: 0.5, lotsInterdits: 2, peage: true, enDouce: true, avecDesBetes: false, tirage: 0, total: 40 };
+
+  it("un seul jet pour la fouille et le péage ; sans rien cacher, le péage se paie", () => {
+    expect(issueDeLaPorte(porte)).toEqual({ interdit: "cachee", peage: "evite" });
+    expect(issueDeLaPorte({ ...porte, total: 1 })).toEqual({ interdit: "pris", peage: "trahi" });
+    expect(issueDeLaPorte({ ...porte, enDouce: false })).toEqual({ interdit: "cachee", peage: "du" });
+    expect(issueDeLaPorte({ ...porte, tirage: 0.99, lotsInterdits: 0, peage: false })).toEqual({ interdit: "aucun", peage: "aucun" });
+  });
+
+  it("seul un échange réglé au marché noir se risque", () => {
+    expect(lotsDuTrafic({ trade: { noir: true, status: "settled", qty: 3 } })).toBe(3);
+    expect(lotsDuTrafic({ trade: { noir: true, status: "settled" } })).toBe(1);
+    expect(lotsDuTrafic({ trade: { noir: true, status: "short" } })).toBe(0);
+    expect(lotsDuTrafic({ trade: { status: "settled" } })).toBe(0);
   });
 });
 

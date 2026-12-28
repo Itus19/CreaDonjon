@@ -32,11 +32,6 @@ const PRIME_DU_RATIONNEMENT = 1.25;
 /** Ce que la fraude garde de la surcote de l'État : moins cher que l'officiel, plus cher qu'un commerce libre. */
 const PART_DE_LA_SURCOTE = 0.6;
 
-/** Le prix de ce qui est interdit : de × 1,5 à × 3 selon la répression. */
-export function facteurDuMarcheNoir(repression: number): number {
-  return 1.5 + 1.5 * Math.min(1, Math.max(0, repression));
-}
-
 /** La force du marché noir de cette denrée ici ; 0 : on la trouve au marché, au prix de tout le monde, ou nulle part. */
 export function forceAuNoir(d: Pick<DenreeAuMarche, "niveau" | "politique" | "surcote">): number {
   if (!d.politique) return 0;
@@ -46,9 +41,10 @@ export function forceAuNoir(d: Pick<DenreeAuMarche, "niveau" | "politique" | "su
 }
 
 /** Le facteur de prix au marché noir ; `null` : la denrée n'y est pas. */
-export function facteurAuNoir(d: DenreeAuMarche, repression: number): number | null {
+export function facteurAuNoir(d: DenreeAuMarche): number | null {
   if (forceAuNoir(d) === 0) return null;
-  if (d.politique === "ban") return d.facteur * facteurDuMarcheNoir(repression);
+  // Sous un interdit, le cours est déjà celui du marché noir (`sousLaPolitique`).
+  if (d.politique === "ban") return d.facteur;
   if (d.surcote !== undefined) return (d.facteur / d.surcote) * (1 + PART_DE_LA_SURCOTE * (d.surcote - 1));
   return Math.max(d.facteur, FACTEUR_DU_NIVEAU[d.niveau] * (d.monnaie ?? 1)) * PRIME_DU_RATIONNEMENT;
 }
@@ -63,17 +59,17 @@ export function famillesAuNoir(marche: Marche | null): Map<FamilleDeDenree, numb
 export const forceDeLaVille = (marche: Marche | null): number => Math.max(0, ...famillesAuNoir(marche).values());
 
 /** Les denrées en gros du marché noir de la ville, à son prix. */
-export function coursAuNoir(commerce: CommerceDuMonde, siteId: string, repression: number): Cours[] {
+export function coursAuNoir(commerce: CommerceDuMonde, siteId: string): Cours[] {
   return DENREES_EN_GROS.flatMap((denree) => {
     const c = coursDe(commerce, siteId, denree);
-    const facteur = c ? facteurAuNoir(c, repression) : null;
+    const facteur = c ? facteurAuNoir(c) : null;
     return c && facteur !== null ? [{ ...c, facteur, prix: prixMultiplie(denree.prix, facteur) }] : [];
   });
 }
 
 /** Ce qu'en touche qui la vend au marché noir, en bonne monnaie : aucune part pour l'État. `null` : personne n'en veut. */
-export function facteurDeVenteAuNoir(d: DenreeAuMarche, repression: number): number | null {
-  const facteur = facteurAuNoir(d, repression);
+export function facteurDeVenteAuNoir(d: DenreeAuMarche): number | null {
+  const facteur = facteurAuNoir(d);
   return facteur === null ? null : facteur / (d.monnaie ?? 1);
 }
 
@@ -140,12 +136,38 @@ export function chanceDEtrePris(p: { repression: number; lots: number }): number
   return Math.min(0.6, 0.02 + 0.25 * p.repression + 0.02 * (Math.max(1, p.lots) - 1));
 }
 
+/** Combien de lots ce tour a échangés au marché noir, d'après son détail ; 0 : aucun, ou l'échange n'a pas eu lieu. */
+export function lotsDuTrafic(detail: Record<string, unknown>): number {
+  const t = detail.trade as { noir?: unknown; status?: unknown; qty?: unknown } | undefined;
+  return t?.noir === true && t.status === "settled" ? (typeof t.qty === "number" ? t.qty : 1) : 0;
+}
+
 /** La chance qu'on fouille à la porte qui porte des denrées interdites. */
 export const chanceDeFouille = (repression: number): number => Math.min(0.95, 0.2 + 0.75 * repression);
 
 /** Le DD pour tromper la garde à la porte. `lots` : ce qu'il y a à cacher. */
 export function ddDeLaPorte(p: { repression: number; lots: number; avecDesBetes: boolean }): number {
   return DD_DE_BASE + Math.round(8 * p.repression) + (p.lots >= 10 ? 4 : p.lots >= 4 ? 2 : 0) + (p.avecDesBetes ? 1 : 0);
+}
+
+/** Ce qui arrive à la porte d'une ville : à ce que le personnage porte d'interdit, et au péage. */
+export interface IssueDeLaPorte {
+  /** `libre` : on ne l'a pas fouillé ; `cachee` : fouillé, rien trouvé. */
+  interdit: "aucun" | "libre" | "cachee" | "pris";
+  peage: "aucun" | "du" | "evite" | "trahi";
+}
+
+/**
+ * La porte d'une ville, d'après des dés déjà lancés par le serveur. `tirage`
+ * (de 0 à 1) : la fouille ; `total` : le meilleur d'Escamotage ou de
+ * Tromperie, un seul jet pour tout. Qui ne cache rien déclare ses denrées et
+ * paie le péage ; ce qui est interdit se fouille dans les deux cas.
+ */
+export function issueDeLaPorte(p: { repression: number; lotsInterdits: number; peage: boolean; enDouce: boolean; avecDesBetes: boolean; tirage: number; total: number }): IssueDeLaPorte {
+  const reussi = p.total >= ddDeLaPorte({ repression: p.repression, lots: p.lotsInterdits, avecDesBetes: p.avecDesBetes });
+  const interdit = p.lotsInterdits === 0 ? "aucun" : p.tirage >= chanceDeFouille(p.repression) ? "libre" : reussi ? "cachee" : "pris";
+  const peage = !p.peage ? "aucun" : !p.enDouce ? "du" : interdit === "pris" || !reussi ? "trahi" : "evite";
+  return { interdit, peage };
 }
 
 /** Ce que la garde cherche dans un sac : les lots de denrées dont la ville interdit le commerce. */

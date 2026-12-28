@@ -82,7 +82,7 @@ abondance = production(biome, relief, côte, fleuve, ressources, réserves de la
 
 - Le prix d'un même objet change d'une ville à l'autre, et le fil dit pourquoi quand l'écart est net (« le sel vient de loin »).
 - **Acheter ici, vendre là-bas** : une personne qui joue peut vivre du commerce. Le prix de vente suit l'abondance du lieu ; les rumeurs disent où une denrée manque ; la charge et la route (ADR 0139) font le reste.
-- Une denrée en pénurie disparaît des étals ; elle peut se trouver au marché noir (§6).
+- Une denrée en pénurie disparaît des étals. Elle se trouve au marché noir quand l'État en fixe le prix ou la réquisitionne (§6.3) ; sinon, personne n'en a à vendre.
 
 **Le négoce, tel qu'il est codé (V4-86, ADR 0186).**
 
@@ -111,7 +111,7 @@ Les deux dernières lignes ont été ajoutées le 21 décembre (décision de l'a
 - **Qui choisit quoi** : d'après le régime de l'État (emprise, répression), l'état de son trésor et la crise du moment. Un État à forte emprise fixe les prix pendant une famine ; un État endetté crée un monopole ou une taxe ; un État en guerre réquisitionne. Plusieurs réponses restent possibles (V4-36).
 - **Dans l'histoire** : l'édit entre au journal avec sa cause ; il peut nourrir une révolte, une contrebande, une ville marchande qui s'enrichit.
 - **Au présent** : la page d'un État liste ses politiques connues ; le moteur les applique aux prix et aux étals.
-- **Le marché noir** est un lieu ou une personne à trouver (réputation, Investigation, contacts), avec ses risques ; le détail dépend de la loi et du crime (V4-47).
+- **Le marché noir** est un lieu ou une personne à trouver (réputation, Investigation, contacts), avec ses risques : §6.3.
 
 **Tel que c'est codé (V4-87, `src/core/economie/politiques.ts`).** Quand un État prend une politique et comment elle finit : `specs/histoire-du-monde.md` §26.
 
@@ -158,10 +158,28 @@ Décision de l'auteur du 20 décembre : les drogues, les tripots, les maisons cl
 | Tenu par l'État | × 1,5 | faible (0,25) | recette forte | Une régie, des comptoirs officiels ; vendre à côté est un crime |
 | Interdit | rien en vente libre | fort (1) ; prix × 1,5 à × 3 selon la répression | rien ; la répression coûte | Tout passe par le marché noir ; peine si l'on est pris (V4-47) |
 
-- **Tel que codé** (V4-217, `src/core/worldgen/vice.ts`, `src/core/economie/prix.ts`) : la loi multiplie le prix des drogues après la rareté et la monnaie. Ce que l'État prend (taxe, permis, régie) ne revient pas à qui vend. Sous un interdit, la denrée quitte tout marché ouvert, à l'achat comme à la vente ; son prix devient celui du marché noir, × 1,5 à × 3 selon la stabilité de l'État. Une ville a le statut de son État ; une ville sans État laisse tout libre. **Sous le manteau** (`src/core/economie/comptoir.ts`) : une fumerie, ou une personne présente qui revend, tient un comptoir de drogues, loi ou pas ; sous un interdit, on y achète et on y revend au prix du marché noir, avec la reprise ordinaire (80 %). La recherche d'un marché noir pour les autres biens, le risque et les peines sont à V4-88.
+- **Tel que codé** (V4-217, `src/core/worldgen/vice.ts`, `src/core/economie/prix.ts`) : la loi multiplie le prix des drogues après la rareté et la monnaie. Ce que l'État prend (taxe, permis, régie) ne revient pas à qui vend. Sous un interdit, la denrée quitte tout marché ouvert, à l'achat comme à la vente ; son prix devient celui du marché noir, × 1,5 à × 3 selon la stabilité de l'État. Une ville a le statut de son État ; une ville sans État laisse tout libre. **Sous le manteau** (`src/core/economie/comptoir.ts`) : une fumerie, ou une personne présente qui revend, tient un comptoir de drogues, loi ou pas ; sous un interdit, on y achète et on y revend au prix du marché noir, avec la reprise ordinaire (80 %). Le marché noir des autres biens, le risque et les peines : §6.3.
 - **Qui choisit quoi** : le statut de départ vient des mœurs (V4-35) et de la religion ; il change par une réponse à une crise (V4-36), jamais par un dé nu. Un État endetté taxe ou prend la régie ; un État pieux ou à forte emprise interdit ; un État marchand encadre.
 - **Ce que la simulation garde et calcule** : `specs/histoire-du-monde.md` §13.5 (les deux parts par ville, la crise de la drogue, la guerre pour un commerce).
 - **Bornes** : les maisons closes ne concernent que des adultes ; le récit suit les réglages de contenu de la partie (V4-49, V4-50).
+
+### 6.3 Le marché noir et la contrebande
+
+**Tel que c'est codé (V4-88, `src/core/economie/marcheNoir.ts`).** Tout se recalcule à la lecture : seuls la personne trouvée et ses quelques objets du mois vivent dans la scène.
+
+| Politique | Ce qui s'y vend | Force | Prix |
+|---|---|---|---|
+| Interdit | la denrée | 1 | × 1,5 à × 3 selon la stabilité de l'État, par-dessus la rareté |
+| Prix fixé, réquisition | la denrée, seulement en pénurie | 0,7 | celui de la rareté, un quart plus cher |
+| Monopole | la denrée | 0,5 | entre le prix libre et l'officiel (60 % de la surcote) |
+| Taxe, régie, permis | la denrée | 0,3 ; 0,25 ; 0,2 | de même |
+
+- **Une fraude vend moins cher que l'officiel** : c'est ce qui la fait vivre. Qui revend une denrée taxée ou sous monopole en tire plus qu'au grand jour. Acheter d'un côté pour revendre de l'autre ne rapporte jamais rien (test).
+- **Le trouver** : « je cherche le marché noir » (Investigation) ou une question à quelqu'un (Persuasion), un essai par jour et par ville. Le DD, de 8 à 25, monte avec le zèle de la garde et dans un bourg de moins de mille âmes ; un mauvais nom et une personne du milieu l'abaissent, une bonne réputation le monte. Une recherche ratée et une ville sans marché noir répondent la même chose.
+- **Qui le tient** : une personne par ville, tirée à graine fixe, qui ne naît au wiki qu'à la découverte. On la retrouve ensuite sans jet. Elle vend les lots, et jusqu'à quatre objets de règle par mois pris dans les familles qui ont quitté les étals.
+- **Le risque d'être vu**, à chaque échange : 2 % plus un quart du zèle de la garde, plus 2 % par lot. Vu, le personnage laisse un haut fait que la ville peut répéter, et la garde vient avec la peine que la loi du lieu donne à la **contrebande** (un délit de plus dans `loi.ts`). Payer ou se rendre fait perdre la marchandise interdite ; soudoyer ou fuir, non.
+- **La porte d'une ville** : ce qui est interdit ici peut se fouiller (de 20 à 95 % selon le zèle), par la route comme par la mer. Le personnage joue alors le meilleur d'Escamotage ou de Tromperie, avec un désavantage s'il n'a pas dit cacher ce qu'il porte. « En douce » évite aussi le péage d'une ville qui taxe, au même jet ; raté, il se paie et la garde poursuit.
+- **Seuls les lots de denrées se fouillent et se saisissent** : la loi défend un commerce, pas l'épée qu'on porte.
 
 ## 7. Ce qu'on ne fait pas
 

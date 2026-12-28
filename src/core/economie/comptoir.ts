@@ -7,12 +7,13 @@ import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
 import type { PolitiqueDuLieu } from "./politiques";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import { facteurEnBonneMonnaie, facteurPourQuiVend, type CommerceDuMonde } from "./prix";
+import { facteurEnBonneMonnaie, facteurPourQuiVend, horsDesEtals, type CommerceDuMonde } from "./prix";
 import {
   DENREES_EN_GROS, REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
   type Cours,
 } from "./negoce";
-import type { SensDuMarchandage } from "./memoire";
+import { facteurAuNoir, facteurDeVenteAuNoir, coursAuNoir } from "./marcheNoir";
+import type { ContactDuMilieu, SensDuMarchandage } from "./memoire";
 
 /**
  * V4-86 — le comptoir : où l'on achète et vend en gros, et à quel prix, dans
@@ -98,8 +99,60 @@ export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; s
         ruleKey: null,
         lot: { cle: c.denree.cle, poidsLb: c.denree.poidsLb, niveau: c.niveau },
         ...(raison ? { raisonDuPrix: raison } : {}),
+        // V4-88 : une drogue interdite se paie au même risque chez qui en revend que chez une personne du milieu.
+        ...(c.politique === "ban" ? { noir: true as const } : {}),
       };
     });
+}
+
+/** V4-88 — le préfixe d'une offre du marché noir : un lot, ou un objet introuvable sur les étals. */
+export const PREFIXE_AU_NOIR = "noir:";
+
+/** V4-88 — la personne du milieu que le personnage a trouvée, quand elle est devant lui. */
+export function contactPresent(scene: SceneState | null): ContactDuMilieu | null {
+  if (!scene || scene.activeCombatId || !scene.contactsDuMilieu?.length) return null;
+  const ici = new Set(presentsIci(scene).map((p) => p.entityId));
+  return scene.contactsDuMilieu.find((c) => ici.has(c.entityId)) ?? null;
+}
+
+/**
+ * V4-88 — ce que vend une personne du milieu : les denrées que la ville
+ * interdit, rationne ou renchérit, et quelques objets qui ont quitté les étals.
+ * `dejaDites` : les lots qui se vendent aussi au grand jour ; ceux d'ici se
+ * demandent alors « sous le manteau ».
+ */
+export function offresAuNoir(p: {
+  scene: SceneState;
+  commerce: CommerceDuMonde;
+  siteId: string;
+  contact: ContactDuMilieu;
+  dejaDites: ReadonlySet<string>;
+  mots: (cle: string) => { label: string; termes: string[] };
+}): TradeOfferEntry[] {
+  const facteur = facteurDeLaScene(p.scene, "achat");
+  const marche = p.commerce.marche(p.siteId);
+  const enCachette = (mots: string[], aussiAuJour: boolean) => [...mots.map((m) => `${m} sous le manteau`), ...(aussiAuJour ? [] : mots)];
+  const lots = coursAuNoir(p.commerce, p.siteId).map((c): TradeOfferEntry => {
+    const { label, termes } = p.mots(c.denree.cle);
+    const aussiAuJour = p.dejaDites.has(c.denree.cle);
+    return {
+      id: `${PREFIXE_AU_NOIR}${c.denree.cle}`,
+      label: aussiAuJour ? `${label} sous le manteau` : label,
+      terms: enCachette(termes, aussiAuJour),
+      priceCp: priceCp(prixMultiplie(c.prix, facteur)),
+      ruleKey: null,
+      lot: { cle: c.denree.cle, poidsLb: c.denree.poidsLb, niveau: c.niveau },
+      noir: true,
+    };
+  });
+  const objets = (p.contact.objets?.liste ?? []).flatMap((o): TradeOfferEntry[] => {
+    const famille = familleDeLObjet(o.cle);
+    const cote = famille ? marche?.[famille] : undefined;
+    const cours = cote && horsDesEtals(cote) ? facteurAuNoir(cote) : null;
+    if (cours === null) return [];
+    return [{ id: `${PREFIXE_AU_NOIR}objet:${o.cle}`, label: o.nom, terms: enCachette([o.nom], false), priceCp: Math.max(1, Math.round(o.prixCp * cours * facteur)), ruleKey: o.cle, noir: true }];
+  });
+  return [...lots, ...objets];
 }
 
 /**
@@ -116,7 +169,9 @@ export function reventeIci(p: {
   ouvert: boolean;
   /** V4-217 : quelqu'un ici achète des drogues, même interdites (`vendSousLeManteau`). */
   manteau?: boolean;
-}): Pick<TradeItemEntry, "resaleCp" | "reprise" | "vente"> {
+  /** V4-88 : une personne du milieu est là ; elle reprend ce que le grand jour refuse. */
+  contact?: boolean;
+}): Pick<TradeItemEntry, "resaleCp" | "reprise" | "vente" | "noir"> {
   const { scene, objet } = p;
   const facteur = scene ? facteurDeLaScene(scene, "vente") : 1;
   const lieu = scene ? marcheDeLaScene(scene) : null;
@@ -126,21 +181,24 @@ export function reventeIci(p: {
   if (objet.lot) {
     const denree = denreeEnGros(objet.lot);
     const sousLeManteau = p.manteau === true && denree?.famille === "drugs";
-    const cours = denree && (p.ouvert || sousLeManteau) && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
+    const cours = denree && (p.ouvert || sousLeManteau || p.contact) && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
     if (!cours || !lieu) return { resaleCp: null };
+    // V4-88 : au grand jour quand il y a un comptoir et le droit ; sinon, la personne du milieu en donne le prix du marché noir.
+    const auNoir = p.contact && (!p.ouvert || cours.politique === "ban") ? facteurDeVenteAuNoir(cours) : null;
+    if (auNoir === null && !p.ouvert && !sousLeManteau) return { resaleCp: null };
     const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
     // V4-87 : personne ne reprend au grand jour ce que l'État interdit. V4-217 : qui revend des drogues en reprend, au prix du marché noir.
-    if (cours.politique === "ban" && !sousLeManteau) return { resaleCp: null };
+    if (cours.politique === "ban" && !sousLeManteau && auNoir === null) return { resaleCp: null };
     // V4-48, V4-87 : une monnaie affaiblie et une taxe gonflent les étiquettes, pas ce qu'on reçoit en bonnes pièces.
-    const enMain = cours.politique === "ban" ? facteurEnBonneMonnaie(cours) : facteurPourQuiVend(cours);
+    const enMain = auNoir ?? (cours.politique === "ban" ? facteurEnBonneMonnaie(cours) : facteurPourQuiVend(cours));
     const reprise = { valeurCp: Math.round((priceCp(cours.prix) * enMain) / cours.facteur), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
-    return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
+    return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle }, ...(auNoir !== null || cours.politique === "ban" ? { noir: true as const } : {}) };
   }
   if (objet.prixCp === null) return { resaleCp: null };
   const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
   const ici = famille && p.commerce && p.siteId ? p.commerce.marche(p.siteId)?.[famille] : undefined;
   const interdite = ici?.politique === "ban";
-  if (interdite && !(p.manteau && famille === "drugs")) return { resaleCp: null };
+  if (interdite && !p.contact && !(p.manteau && famille === "drugs")) return { resaleCp: null };
   const cote = ici ? (interdite ? facteurEnBonneMonnaie(ici) : facteurPourQuiVend(ici)) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {
@@ -149,7 +207,15 @@ export function reventeIci(p: {
     dejaVendues: cle ? deja(cle) : 0,
     pas: cle && lieu ? lassitudeParVente(population) : 0,
   };
-  return { resaleCp: prixDeVente(reprise, 1), reprise, ...(cle && lieu ? { vente: { lieu, cle } } : {}) };
+  return { resaleCp: prixDeVente(reprise, 1), reprise, ...(cle && lieu ? { vente: { lieu, cle } } : {}), ...(interdite ? { noir: true as const } : {}) };
+}
+
+/** V4-88 — ce qui se vend et se reprend sous le manteau, devant une personne du milieu. */
+export interface AuNoirVue {
+  chez: string;
+  offres: { id: string; label: string; poidsLb: number | null; priceCp: number; phrase: string }[];
+  /** La part de risque de chaque échange, en mots : la garde veille plus ou moins. */
+  risque: "faible" | "reel" | "eleve";
 }
 
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */
@@ -160,8 +226,12 @@ export interface ComptoirVue {
   manque: string[];
   /** V4-87 : ce que l'État règle du commerce d'ici, une phrase par denrée. */
   regles: string[];
-  ventes: { id: string; label: string; qty: number; premierCp: number; suivantCp: number; phrase: string }[];
+  ventes: { id: string; label: string; qty: number; premierCp: number; suivantCp: number; phrase: string; /** V4-88 : repris sous le manteau, avec son risque. */ noir?: true }[];
   ailleurs: { id: string; phrase: string; prixCp: number | null; date: string | null }[];
   /** Ce que le personnage porte et peut porter, bêtes et véhicules compris (livres) ; `null` sans règle de charge. */
   charge: { porteeLb: number; capaciteLb: number } | null;
+  /** V4-88 — la personne du milieu présente, et ce qu'elle vend ; `null` : elle n'est pas là. */
+  noir: AuNoirVue | null;
+  /** V4-88 — ce qu'on écrit pour chercher le marché noir, ou pour retrouver qui le tient ; `null` : on y est. */
+  phraseNoir: string | null;
 }

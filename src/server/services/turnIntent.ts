@@ -688,7 +688,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-88 : ce jet cherche le marché noir de la ville. */ marcheNoir?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -906,6 +906,8 @@ async function executeTrade(
   let group: string | null = null;
   /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
   let raisonDuPrix: string | null = null;
+  /** V4-88 : l'échange se fait dans le dos de la loi ; la boucle du tour lance le risque d'être vu. */
+  let noir = false;
   /** La scène à écrire si l'échange tient : l'ardoise allongée (crédit) ou soldée (règlement). */
   let sceneAfter: SceneState | null = null;
   if (choice.direction === "settle") {
@@ -922,6 +924,7 @@ async function executeTrade(
     priceCp = offer.priceCp * qty;
     group = offer.group ?? null;
     raisonDuPrix = offer.raisonDuPrix ?? null;
+    noir = offer.noir === true;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
       if (offer.ruleKey || offer.lot || offer.wild) return { error: "tab_services_only" };
@@ -941,6 +944,7 @@ async function executeTrade(
       if (priceCp === null) return { error: item.lot ? "no_buyer_here" : "no_resale_price" };
       trade = tradeForSale(item.id, priceCp, qty);
       raisonDuPrix = item.raisonDuPrix ?? null;
+      noir = item.noir === true;
       if (item.connaisseur && sceneBefore) sceneAfter = apresUneVenteRare(sceneBefore, item.connaisseur.cle, priceCp);
       // V4-86 : le marché d'ici s'en souvient quelques jours, et la prochaine se vendra moins cher.
       if (item.vente && sceneBefore) sceneAfter = { ...sceneBefore, ventes: noterDesVentes(sceneBefore.ventes ?? [], { ...item.vente, jour: sceneBefore.time.day, qty }) };
@@ -1006,6 +1010,7 @@ async function executeTrade(
       target_label: creditor,
       status,
       ...(group ? { group } : {}),
+      ...(noir ? { noir: true } : {}),
       ...(missing.length > 0 ? { missing } : {}),
     },
   };
@@ -1615,6 +1620,7 @@ function buildPendingBasis(
       ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
       ...(choice.marchandage ? { marchandage: true as const } : {}),
       ...(choice.estimation ? { estimation: choice.estimation } : {}),
+      ...(choice.marcheNoir ? { marche_noir: true as const } : {}),
     };
   }
 
@@ -2667,6 +2673,8 @@ async function finishResolution(
     intent,
     facts,
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
+    // V4-88 : les suites du tour trouvent, ou non, la personne qui tient le marché noir (`apresTour.ts`).
+    ...(pending.marche_noir ? { marche_noir: true } : {}),
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });

@@ -87,6 +87,8 @@ export const zContactDuMilieu = z.object({
   entityId: z.string().min(1).max(64),
   nom: z.string().min(1).max(120),
   metier: z.enum(METIERS_DU_MILIEU),
+  /** Les objets introuvables sur les étals qu'il a sous la main ce mois-ci, au prix des règles ; le cours s'applique à la lecture. */
+  objets: z.object({ mois: z.number().int(), liste: z.array(z.object({ cle: z.string().min(1).max(120), nom: z.string().min(1).max(200), prixCp: z.number().int().positive() })).max(8) }).optional(),
 });
 export type ContactDuMilieu = z.infer<typeof zContactDuMilieu>;
 export const CONTACTS_CONNUS_MAX = 40;

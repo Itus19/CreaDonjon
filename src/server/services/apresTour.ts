@@ -18,6 +18,7 @@ import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
+import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/services/marcheNoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
 type TypedClient = SupabaseClient<Database>;
@@ -76,12 +77,20 @@ export interface ParamsApresTour {
   marchandage: "automatique" | "deja" | null;
   /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
   estimation?: EstimationSansDe | null;
+  /** V4-88 : une recherche du marché noir sans dé (réussite automatique, déjà tentée aujourd'hui, ou contact déjà connu). */
+  marcheNoir?: IssueDeLaRecherche;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
   sceneARelire?: boolean;
   /** Appelé après chaque phase (mesure par étape, V3.2-246). */
   marque?: (etape: string) => void;
+}
+
+/** V4-88 : ce que le jet de ce tour a donné, quand il cherchait le marché noir. */
+function issueDuJet(detail: Record<string, unknown>): IssueDeLaRecherche {
+  if (detail.marche_noir !== true) return null;
+  return (detail.check as { verdict?: unknown } | undefined)?.verdict === "success" ? "reussie" : "ratee";
 }
 
 interface SortieChaine {
@@ -241,9 +250,16 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     if (p.aTerre) return sortie;
     try {
       const rares = await connaisseursApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, estimation: p.estimation ?? null });
-      return { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
+      sortie = { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
     } catch (erreur) {
       console.error("Marché des connaisseurs impossible à suivre", erreur);
+    }
+    // V4-88 — le marché noir : le jet de ce tour l'a trouvé ou non, ou le personnage retourne voir quelqu'un.
+    try {
+      const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? issueDuJet(result.record.detail) });
+      return { facts: [...sortie.facts, ...noir.facts], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
+    } catch (erreur) {
+      console.error("Marché noir impossible à suivre", erreur);
       return sortie;
     }
   };
