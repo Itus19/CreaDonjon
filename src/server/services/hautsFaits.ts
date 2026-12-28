@@ -31,6 +31,13 @@ export interface ScenaDuHautFait {
   anonymousWitnesses: number;
 }
 
+/** V4-47 : combien de personnes ont vu cet acte, fiches et figurants, sans le personnage ni une victime à terre. */
+export const nombreDeTemoins = (scene: Pick<ScenaDuHautFait, "presentIds" | "pcEntityId" | "anonymousWitnesses">, f: Pick<HautFaitAEcrire, "victimId" | "victimeTemoin">): number =>
+  temoinsDe(scene, f).length + scene.anonymousWitnesses;
+
+const temoinsDe = (scene: Pick<ScenaDuHautFait, "presentIds" | "pcEntityId">, f: Pick<HautFaitAEcrire, "victimId" | "victimeTemoin">): string[] =>
+  scene.presentIds.filter((id) => id !== scene.pcEntityId && (f.victimeTemoin || id !== f.victimId));
+
 export interface HautFaitAEcrire {
   kind: DeedKind;
   gravity: DeedGravity;
@@ -41,6 +48,8 @@ export interface HautFaitAEcrire {
   victimeTemoin: boolean;
   origin: "engine" | "ai";
   proposalId: string | null;
+  /** V4-46 : la phrase du moteur, sans sujet, quand celle de la nature ne dit pas assez. */
+  phrase?: string;
 }
 
 /**
@@ -71,7 +80,7 @@ export async function ecrireHautsFaits(supabase: TypedClient, scene: ScenaDuHaut
   const factionDeVictime = new Map(factions);
 
   const lignes = faits.map((f) => {
-    const temoins = scene.presentIds.filter((id) => id !== scene.pcEntityId && (f.victimeTemoin || id !== f.victimId));
+    const temoins = temoinsDe(scene, f);
     const victime = f.victimLabel ?? (f.victimId ? (nomDe.get(f.victimId) ?? null) : null);
     return {
       campaignId: scene.campaignId,
@@ -85,7 +94,7 @@ export async function ecrireHautsFaits(supabase: TypedClient, scene: ScenaDuHaut
       victimEntityId: f.victimId,
       factionEntityId: f.victimId ? (factionDeVictime.get(f.victimId) ?? null) : null,
       named: false,
-      summary: `${scene.pcName} ${phraseDuHautFait(f.kind, victime)}.`.slice(0, 300),
+      summary: `${scene.pcName} ${f.phrase ?? phraseDuHautFait(f.kind, victime)}.`.slice(0, 300),
       origin: f.origin,
       sourceEventId: scene.sessionEventId,
       proposalId: f.proposalId,
@@ -132,7 +141,7 @@ export async function proposerHautFait(
   supabase: TypedClient,
   scene: ScenaDuHautFait,
   propose: HautFaitPropose
-): Promise<{ ok: true } | { ok: false; raison: "forbidden" | "victime_absente" | "trop_grave" }> {
+): Promise<{ ok: true; fait: HautFaitAEcrire } | { ok: false; raison: "forbidden" | "victime_absente" | "trop_grave" }> {
   if (!(await isWorldAdmin(supabase, { worldId: scene.worldId, userId: scene.callerId }))) return { ok: false, raison: "forbidden" };
   const commun = { worldId: scene.worldId, campaignId: scene.campaignId, sessionEventId: scene.sessionEventId, kind: "set_deed" as const, targetEntityId: propose.victimId };
   const verdict = jugerHautFaitPropose(propose, { presentIds: scene.presentIds });
@@ -148,31 +157,31 @@ export async function proposerHautFait(
     autoApplied: true,
     appliedAt: new Date().toISOString(),
   });
-  await ecrireHautsFaits(supabase, scene, [{ kind: verdict.kind, gravity: verdict.gravity, victimId: verdict.victimId, victimeTemoin: true, origin: "ai", proposalId: proposal.id }]);
-  return { ok: true };
+  const fait: HautFaitAEcrire = { kind: verdict.kind, gravity: verdict.gravity, victimId: verdict.victimId, victimeTemoin: true, origin: "ai", proposalId: proposal.id };
+  await ecrireHautsFaits(supabase, scene, [fait]);
+  return { ok: true, fait };
 }
 
 /**
  * Le moteur relève seul les coups du personnage qui mettent quelqu'un à terre
  * pendant son tour (`hautsFaitsDesCoups`). `coups` : les changements de PV du
  * tour sur des lignes de combat. Une lecture des lignes du combat, seulement
- * quand un coup en fait tomber une.
+ * quand un coup en fait tomber une. Rend les hauts faits écrits : la loi du lieu
+ * leur répond (`justice.ts`, V4-47).
  */
 export async function releverLesCoups(
   supabase: TypedClient,
   scene: ScenaDuHautFait,
   params: { combatId: string | null; agresseurId: string | null; coups: readonly CoupDuTour[] }
-): Promise<number> {
+): Promise<HautFaitAEcrire[]> {
   const tombes = params.coups.filter((c) => c.from > 0 && c.to <= 0 && c.who.startsWith("participant:"));
-  if (tombes.length === 0 || !params.combatId) return 0;
-  if (!(await isWorldAdmin(supabase, { worldId: scene.worldId, userId: scene.callerId }))) return 0;
+  if (tombes.length === 0 || !params.combatId) return [];
+  if (!(await isWorldAdmin(supabase, { worldId: scene.worldId, userId: scene.callerId }))) return [];
   const lignes = new Map(
     (await listCombatParticipants(supabase, params.combatId)).map((p) => [`participant:${p.id}`, { entityId: p.entity_id, label: p.label, fiche: p.source_kind === "entity" && p.entity_id !== null }] as const)
   );
   const faits = hautsFaitsDesCoups(tombes, { lignes, pcEntityId: scene.pcEntityId, agresseurId: params.agresseurId });
-  return ecrireHautsFaits(
-    supabase,
-    scene,
-    faits.map((f) => ({ kind: f.kind, gravity: f.gravity, victimId: f.victimId, victimLabel: f.victimLabel, victimeTemoin: false, origin: "engine" as const, proposalId: null }))
-  );
+  const aEcrire = faits.map((f) => ({ kind: f.kind, gravity: f.gravity, victimId: f.victimId, victimLabel: f.victimLabel, victimeTemoin: false, origin: "engine" as const, proposalId: null }));
+  await ecrireHautsFaits(supabase, scene, aEcrire);
+  return aEcrire;
 }
