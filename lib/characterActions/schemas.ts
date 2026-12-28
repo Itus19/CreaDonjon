@@ -366,6 +366,10 @@ export const activateFeatureSchema = z.object({
   destination: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
   /** V4-197 (Arme occulte) : la ligne du sac à lier ou à convoquer, et l'arme liée à laquelle on renonce ; le serveur vérifie le sac. */
   objetDuSac: z.string().min(1).max(64).optional(),
+  /** V4-197 (Égide arcanique) : le niveau de l'emplacement dépensé par une aptitude (`any_slot`) ; le serveur vérifie qu'il reste. */
+  emplacement: z.number().int().min(1).max(9).optional(),
+  /** V4-197 (Égide arcanique) : la suite d'un sort, le niveau de l'emplacement que ce sort a dépensé (`slot.level`). */
+  apresUnSort: z.object({ niveau: z.number().int().min(0).max(9) }).strict().optional(),
   renonce: z.string().min(1).max(64).optional(),
   /** V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage ; le serveur le vérifie parmi ceux qu'il a lancés. */
   tirageGarde: z.number().int().min(1).max(100).optional(),

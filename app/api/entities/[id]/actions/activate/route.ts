@@ -96,6 +96,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.sparedParticipantIds ? { sparedParticipantIds: body.sparedParticipantIds } : {}),
     ...(body.partage ? { partage: body.partage.parts ? { parts: body.partage.parts } : {} } : {}),
     ...(body.objetDuSac ? { objetDuSac: body.objetDuSac } : {}),
+    ...(body.emplacement !== undefined ? { emplacement: body.emplacement } : {}),
+    ...(body.apresUnSort ? { apresUnSort: body.apresUnSort } : {}),
     ...(body.renonce ? { renonce: body.renonce } : {}),
     // V4-197 (Chaos maîtrisé) : le dé gardé rejoue la seule table ; rien ne se paie une seconde fois.
     ...(body.tirageGarde !== undefined ? { tirageGarde: body.tirageGarde, skipBudget: true } : {}),

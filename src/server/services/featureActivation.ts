@@ -1,5 +1,6 @@
 import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
+import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
 import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
@@ -95,6 +96,9 @@ import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAG
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
+import { emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
+import { emplacementGardePour, maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
+import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 
 /** V4-195 : Murmures dissonants, dont la cible qui rate fuit aussitôt par sa Réaction. */
 const MURMURES_DISSONANTS = "dissonant-whispers";
@@ -317,6 +321,13 @@ async function jouerLActivation(
     phrase?: string;
     /** V4-197 (Arme occulte) : la ligne du sac à lier (`bond_weapon`) ou à convoquer (`summon_bonded`). */
     objetDuSac?: string;
+    /** V4-197 (Égide arcanique) : le niveau de l'emplacement que l'aptitude dépense (`cost.any_slot`) ; sans lui, le plus bas qui reste. */
+    emplacement?: number;
+    /**
+     * V4-197 (Égide arcanique) : la suite d'un sort (`trigger.on: spell_cast`), le niveau de l'emplacement que ce sort a
+     * dépensé ; les formules le lisent (`slot.level`). Borné au plus haut niveau d'emplacement de la fiche.
+     */
+    apresUnSort?: { niveau: number };
     /** V4-197 : au-delà du nombre de liens permis, l'arme liée à laquelle on renonce. */
     renonce?: string;
     /**
@@ -700,7 +711,21 @@ async function jouerLActivation(
 
   // Les nombres de celui qui active : ce que ses formules lisent.
   const sheet = ctx.sheet;
+  // V4-197 (Égide arcanique) : l'emplacement au choix qu'une aptitude dépense (`any_slot`), le plus bas qui reste sans choix.
+  const auChoix = activation.cost.any_slot && !params.spell
+    ? emplacementsOfferts({ base: activation.cost.any_slot.min_level, totaux: sheet.spellcasting?.slots ?? {}, depenses: state.spell_slots_used, pacte: sheet.spellcasting?.pactSlots ?? null, pacteDepense: state.pact_slots_used })
+    : null;
+  const emplacementAuChoix = auChoix ? (params.emplacement !== undefined ? auChoix.find((o) => o.niveau === params.emplacement) : auChoix[0]) : undefined;
+  if (auChoix && !emplacementAuChoix) return { ok: false, reason: "no_slot_available" };
+  // V4-197 : la suite d'un sort lit le niveau de son emplacement, borné au plus haut que la fiche connaisse.
+  const plusHautNiveau = Math.max(0, ...Object.keys(sheet.spellcasting?.slots ?? {}).map(Number), sheet.spellcasting?.pactSlots?.slotLevel ?? 0);
+  const niveauDeLaSuite = params.apresUnSort && activation.trigger?.on === "spell_cast" ? Math.min(params.apresUnSort.niveau, plusHautNiveau) : undefined;
   const actorNumbers = jeton ? withTokenValues(actorNumbersFor(ctx, params.ruleKey), jeton.values) : actorNumbersFor(ctx, params.ruleKey);
+  // V4-197 (Briseur de sorts) : un sort lancé ici lit `spell_mod` comme au lancer de l'outil de dés (le test de
+  // Dissipation de la magie), la maîtrise en plus pour le sort marqué.
+  if (params.spell && sheet.spellcasting) {
+    actorNumbers[SPELL_MOD_REF] = sheet.abilities[sheet.spellcasting.ability].mod + maitriseAuTestDuSort(sheet.features.flatMap((f) => f.modifiers), params.ruleKey, sheet.proficiencyBonus);
+  }
   // V4-125 (Visée appliquée) : « seulement si vous ne vous êtes pas déplacé ce tour » — lu seulement quand la condition le demande.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
     actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
@@ -904,7 +929,7 @@ async function jouerLActivation(
     locale: params.locale,
     // V4-171 (Soins suprêmes) : les dés de soins au maximum.
     ...(sheet.healing.maxDice ? { maxHealDice: true } : {}),
-    ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
+    ...(params.spell ? { slotLevel: params.spell.slotLevel } : emplacementAuChoix ? { slotLevel: emplacementAuChoix.niveau } : niveauDeLaSuite !== undefined ? { slotLevel: niveauDeLaSuite } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),
     profiles,
@@ -1136,6 +1161,14 @@ async function jouerLActivation(
     else if (pact && pact.slotLevel === niveau && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
     else return { ok: false, reason: "no_slot_available" };
   }
+  if (emplacementAuChoix) {
+    const n = emplacementAuChoix.niveau;
+    const used = state.spell_slots_used[String(n)] ?? 0;
+    const pact = sheet.spellcasting?.pactSlots;
+    if (used < (sheet.spellcasting?.slots[n] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(n)]: used + 1 } };
+    else if (pact && pact.slotLevel === n && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
+    else return { ok: false, reason: "no_slot_available" };
+  }
 
   // V3.1-183 (ADR 0078) : un consommable (une fiole) se retire de l'inventaire ; sans l'objet, rien n'est joué.
   let inventaireApres: { items: unknown[] } | null = null;
@@ -1186,6 +1219,14 @@ async function jouerLActivation(
     regain = true;
   }
 
+  // V4-197 (Égide arcanique) : le réservoir du porteur, dans ses usages (`reservoir:<clé>`), rempli sans passer son maximum.
+  for (const e of plan.plan.effects) {
+    if (e.action !== "fill_reservoir" || e.who !== params.entityId) continue;
+    const cle = `${PREFIXE_RESERVOIR}${e.key}`;
+    usesApres[cle] = remplirLeReservoir(usesApres[cle] ?? 0, { mode: e.mode, montant: e.amount, max: e.max });
+    regain = true;
+  }
+
   const label = activation.label[params.locale] ?? activation.label.fr ?? activation.id;
   const note = `Activation — ${label} (${ctx.entityName})`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
@@ -1199,7 +1240,7 @@ async function jouerLActivation(
       campaignId: params.campaignId,
       // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
       patch: paye,
-      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
+      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${emplacementAuChoix?.niveau ?? niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
       actorUserId: params.callerId,
@@ -1272,6 +1313,7 @@ async function jouerLActivation(
           targetId: e.who,
           targetLabel: visee?.label ?? ctx.entityName,
           text: "",
+          ...(params.spell && !params.spell.free && !souvenir?.gratuit ? emplacementGardePour(ctx, params.ruleKey, params.spell.slotLevel) : {}),
           resolu: e,
           rng: serverRng,
           joueuse: !params.callerIsGm,
