@@ -5405,7 +5405,13 @@ async function jouerTourDesPnjSansSelles(
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
     {
-      const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
+      // V4-197 (Convocation d'aberration) : une créature convoquée régénère selon sa forme (le slaad), lue à sa convocation.
+      const regenDuConvoque = convoques.find((x) => x.participantId === pnj.id)?.regeneration;
+      const regen: Regeneration | undefined = pnj.entity_id
+        ? regenerations.get(pnj.entity_id)
+        : regenDuConvoque
+          ? { label: regenDuConvoque.nom, brique: { when: "turn_start", kind: "heal", amount: { op: "num", value: regenDuConvoque.pv } }, revientDeZero: false, auMoinsUnPv: true }
+          : undefined;
       const etatsDebut = [...etatsDe(pnj), ...[...(subisDuPassage.get(pnj.id) ?? [])].map(marqueDeDegats)];
       subisDuPassage.delete(pnj.id);
       // V4-184 : le feu subi depuis son dernier tour, lu avant que ses marques tombent, empêche ses têtes de repousser.
@@ -5485,6 +5491,16 @@ async function jouerTourDesPnjSansSelles(
       if (empecheC) {
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
+      }
+      // V4-197 (Convocation d'aberration) : l'aura de sa forme (les murmures du flagelleur mental) au début de son tour, sur
+      // chaque créature autre que son maître à sa portée, sur le plan (sans plan, le moteur ne sait pas qui est si près).
+      if (convoque.aura && at[pnj.id]) {
+        const a = convoque.aura;
+        const ids = lignes.filter((l) => l.id !== pnj.id && l.entity_id !== convoque.maitreId && auCombat(l) && !estObjetDeSort(l) && at[l.id] && distance(at[pnj.id]!, at[l.id]!) <= a.metres + 1e-9).map((l) => l.id);
+        if (ids.length > 0) {
+          const cap: NpcSaveAction = { name: a.nom, ability: a.ability, dc: a.dc, zone: null, failDamage: { count: a.count, faces: a.faces, bonus: 0, type: a.type }, failCondition: null, halfOnSuccess: false };
+          if ((await jouerCapacite(pnj, cap, ids)) !== "suite") break;
+        }
       }
       // V4-184 : un spectre levé par une âme-en-peine (son maître n'est pas le personnage) vise l'ennemi debout le plus proche
       // quand sa cible est tombée.
@@ -5569,6 +5585,31 @@ async function jouerTourDesPnjSansSelles(
           faits.push(`${pnj.label} prend aussi l'action ${commune === "dash" ? "Foncer" : "Se désengager"}.`);
         }
         continue;
+      }
+      // V4-197 (Asservissement) : sa première touche du tour sur une créature sous le maléfice de son maître (un effet du
+      // maître dont l'id a ce préfixe) inflige les dés de ce sort en plus.
+      const contre = convoque.contreMarque;
+      if (contre) {
+        const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+        effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+        const porteur = porteurDeLaLigne(cible, pcIds);
+        const marquee = effetsDuCombatLus.some((e) => e.bearer === porteur && e.source === convoque.maitreId && e.effectId.startsWith(contre.effectPrefix));
+        if (marquee) {
+          let donne = false;
+          let interrompu = false;
+          for (const a of sequence) {
+            const avantLeCoup = pv.get(cible.id) ?? 0;
+            const coup = donne ? a : { ...a, damage: [...a.damage, { count: contre.count, faces: contre.faces, bonus: 0, type: contre.damageType }] };
+            if (await frapper(pnj, cible, [coup], "", bonusC)) {
+              interrompu = true;
+              break;
+            }
+            if ((pv.get(cible.id) ?? 0) < avantLeCoup) donne = true;
+            if ((pv.get(cible.id) ?? 0) <= 0) break;
+          }
+          if (interrompu) break;
+          continue;
+        }
       }
       if (await frapper(pnj, cible, sequence, "", bonusC)) break;
       continue;

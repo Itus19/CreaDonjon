@@ -7,6 +7,7 @@ import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
+import { LIBRE, PART_ORDINAIRE } from "../vice";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -50,6 +51,8 @@ export interface PresentDeVille {
   monnaie: { prix: number; source: string } | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
+  /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
+  vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
 
 /** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
@@ -124,6 +127,18 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     marques: marquesDuResume(resume, siteId),
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
+  };
+}
+
+/** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
+function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, siteId: string, maitre: string | null): NonNullable<PresentDeVille["vice"]> {
+  const ville = v.towns.find((t) => t[0] === siteId);
+  const etat = maitre !== null ? v.states.find((s) => s[0] === maitre) : undefined;
+  return {
+    consommateurs: ville ? ville[1] / 100 : PART_ORDINAIRE.consommateurs,
+    poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
+    statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
   };
 }
 
@@ -176,5 +191,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.trone ? { throne: present.trone } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
     ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
+    ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

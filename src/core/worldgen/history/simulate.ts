@@ -181,7 +181,11 @@ export type HistoryEvent =
   /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
-  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string };
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
+  | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
+  /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
+  | { kind: "vice_policy"; year: number; stateId: string; trade: number; from: number; to: number };
 
 export interface Chronicle {
   startYear: number;
@@ -280,6 +284,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   land_ruined: 36,
   succession: 37,
   violence: 38,
+  drug_crisis: 39,
+  vice_policy: 40,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

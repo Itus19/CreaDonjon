@@ -1,4 +1,6 @@
 import { denreesAlterees } from "../../../economie/alterees";
+import { DROGUES_DU_BIOME } from "../../../economie/familles";
+import { BESOIN, CRAN_KM, FACTEUR_MER, PORTEE_DES_DROGUES } from "../../../economie/production";
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
@@ -83,6 +85,9 @@ export interface MondeSim {
   capacite: Float64Array;
   /** V4-103 — 1 : la ville produit une denrée altérée par la magie. */
   alteree: Uint8Array;
+  /** V4-217 — l'abondance des drogues, de 0 à 1 : celles de sa terre, et celles que les routes ouvertes lui apportent. */
+  drogueLocale: Float64Array;
+  drogueVenue: Float64Array;
   /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte, le fleuve, et (V4-40) la croisée des routes et les ressources. */
   productivite: Float64Array;
   /** V4-40 (spec §17) — ce que la terre de chaque ville nourrit (1 : une bonne terre à blé), ce que son site ouvre et son isolement (0 à 1). */
@@ -142,6 +147,29 @@ export function siteIdsOf(world: AbstractWorld): string[] {
   return [...world.sites.map((s) => s.id), ...(world.freeSites ?? []).map((f) => f.id)].sort();
 }
 
+/**
+ * V4-217 — ce que les routes apportent de drogues à chaque ville, le même
+ * calcul que l'abondance du présent (`calculerAbondance`) sans les guerres : le
+ * meilleur de ses voisines, moins ce que la route en laisse. Sans cesse
+ * repris jusqu'à ce que rien ne bouge : une file, donc sans ordre à fixer.
+ */
+function repandreLaDrogue(locale: Float64Array, voisins: readonly (readonly number[])[], km: readonly (readonly number[])[], mer: readonly (readonly number[])[]): Float64Array {
+  const venue = Float64Array.from(locale);
+  const file = [...locale.keys()].filter((i) => locale[i] > 0);
+  for (let q = 0; q < file.length; q++) {
+    const i = file[q];
+    for (let k = 0; k < voisins[i].length; k++) {
+      const j = voisins[i][k];
+      const arrive = venue[i] - (km[i][k] * (mer[i][k] === 1 ? FACTEUR_MER : 1)) / (CRAN_KM * PORTEE_DES_DROGUES * BESOIN);
+      if (arrive > venue[j] + 1e-9) {
+        venue[j] = arrive;
+        file.push(j);
+      }
+    }
+  }
+  return venue;
+}
+
 export function indexerMonde(world: AbstractWorld): MondeSim {
   const siteIds = siteIdsOf(world);
   const n = siteIds.length;
@@ -174,6 +202,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const nature = new Uint8Array(n);
   const ressources = new Uint8Array(n);
   const alteree = new Uint8Array(n);
+  const drogueLocale = new Float64Array(n);
   for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
@@ -184,6 +213,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     const repli = CLIMAT_DU_BIOME[biome];
     T[i] = climate?.mean_temp_c ?? repli.T;
     P[i] = climate?.precipitation ?? repli.P;
+    drogueLocale[i] = Math.max(0, DROGUES_DU_BIOME[biome] - BESOIN) / BESOIN;
     riviere[i] = (site?.river ?? libre?.river) ? 1 : 0;
     altitude[i] = climate?.elevation_m ?? 0;
     port[i] = site?.settlement.townFeatures?.port ? 1 : 0;
@@ -284,6 +314,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     popCarte,
     capacite,
     alteree,
+    drogueLocale,
+    drogueVenue: repandreLaDrogue(drogueLocale, voisins, voisinsKm, voisinsMer),
     productivite,
     fertilite,
     acces,

@@ -34,6 +34,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { lumiereEnPlace } from "@/src/server/services/combatPerception";
 import { serverRng } from "@/src/server/services/rng";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
+import { auraAuDebutDuTour } from "@/src/server/services/auraALaTable";
 import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
 
 type TypedClient = SupabaseClient<Database>;
@@ -307,6 +308,12 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
     try {
       const campagne = await getCampaign(supabase, combat.campaign_id);
       if (campagne) await debutDeTourDeCreature(supabase, { row: entrant, isPc: false, worldId: campagne.worldId, actorUserId: params.actorUserId, locale: "fr" });
+      // V4-197 (Convocation d'aberration) : l'aura de la forme d'une créature convoquée, sur qui est à sa portée.
+      if (campagne) {
+        const pcIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+        const murmures = await auraAuDebutDuTour(supabase, { row: entrant, participants, campaignId: combat.campaign_id, combatId: combat.id, worldId: campagne.worldId, callerId: params.actorUserId, pcEntityIds: pcIds, locale: "fr" });
+        if (murmures.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+      }
       // V4-94 : un poison qui se refait au début de son tour (Fumées d'othur).
       await afflictionsAuDebutDuTour(supabase, { campaignId: combat.campaign_id, callerId: params.actorUserId, entityId: null, participantId: entrant.id, moteur: MOTEUR_DES_AFFLICTIONS });
     } catch (err) {

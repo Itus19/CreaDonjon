@@ -389,6 +389,15 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
 
+**Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
+
+- La cible des consommateurs est `0,01 + 0,04 × misere + 0,02 si guerre depuis moins de dix ans + 0,5 × abondance × misere³`, multipliée par `1 − 0,5 × garde` sous un interdit, moins 0,03 pendant des soins. Avec la somme d'origine, toutes les villes d'Anteau se ressemblaient (de 5 à 13 %) et aucune ne passait 15 % : la drogue prend désormais là où elle arrive **et** où la vie est dure. La guerre pèse peu, parce qu'un État d'Anteau en a presque toujours une de moins de dix ans.
+- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année.
+- La couche passe tous les cinq ans, un cinquième des États chaque année.
+- La crise est celle d'un État : elle commence quand trois de ses villes sur dix sont au-dessus de 0,15 depuis cinq ans, finit quand moins de trois sur dix passent 0,12, et s'écrit à sa fin (`drug_crisis`). L'État répond au début, puis tous les dix ans, jamais deux fois de suite pareil (`vice_policy`). Un État qui s'endette peut aussi taxer ou prendre en régie un commerce, une fois en quarante ans.
+- Le statut de départ se tire d'après les mœurs de la capitale ; une ville libre laisse tout libre. Un interdit coûte au trésor `0,1 × part`.
+- **Mesuré** sur Anteau (six graines, 2 000 ans) : médiane 3,8 %, 2,9 % des villes au-dessus de 15 %, 0,7 crise par siècle pour vingt États. Temps : 2,5 % de l'histoire, 90 ms sur une machine où toute l'histoire en prend 3 400 au lieu des 1 500 prévues, donc une quarantaine à l'échelle du budget, pour 30 prévues.
+
 - **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
 - **Deux parts par ville**, gardées : `consommateurs[i]` (la part de la population qui consomme une drogue à dépendance moyenne ou sévère) et `vice[i]` (le poids des trois autres commerces). Elles suivent une cible, lentement : `part ← part + (cible − part) / 10`.
   - `cible des consommateurs = 0,02 + 0,06 × misere + 0,04 si guerre depuis moins de dix ans + 0,05 × abondance des drogues (0 à 1, V4-84) − 0,05 × garde si interdit`, bornée de 0 à 0,4.

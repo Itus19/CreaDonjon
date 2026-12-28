@@ -7,6 +7,7 @@ import { rapportDesFois } from "./religions";
 import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
+import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
@@ -53,6 +54,8 @@ const GUERRE_DE_FOI = 1.1;
 const FOI_INVOQUEE = 1.5;
 /** V4-103 — la denrée altérée du voisin, quand on n'en a pas, pousse à la guerre. */
 const CONVOITISE = 1.8;
+/** V4-217 — le voisin interdit la drogue que l'État vend lui-même. */
+const COMMERCE_PERDU = 1.6;
 /** Au-dessus de 0,6, deux États sont alliés ; l'allié entre en guerre avec la chance `relation`. */
 const ALLIANCE = 0.6;
 /** Au plus deux guerres à la fois par État. */
@@ -157,7 +160,7 @@ export function forceDe(pop: number, tresor: number, stabilite: number): number 
  * La chance par an qu'un État `a` déclare la guerre à son voisin `b` (pur),
  * et le facteur le plus lourd, qui en est la cause.
  */
-export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; /** V4-103 : l'autre tient une denrée altérée, l'attaquant aucune. */ convoitise?: boolean; ressource?: boolean; foi?: boolean }): {
+export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; /** V4-103 : l'autre tient une denrée altérée, l'attaquant aucune. */ convoitise?: boolean; ressource?: boolean; foi?: boolean; /** V4-217 : son interdit prive l'attaquant d'un commerce. */ commerce?: boolean }): {
   chance: number;
   cause: NonNullable<GuerreSim["cause"]>;
 } {
@@ -178,6 +181,7 @@ export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune
   peser("hostilite", 1 - termes.relation);
   peser("expansion", termes.expansionnisme);
   peser("convoitise", termes.convoitise ? CONVOITISE : 1);
+  peser("commerce", termes.commerce ? COMMERCE_PERDU : 1);
   if (termes.ressource) peser("ressource", RESSOURCE);
   if (termes.foi) {
     chance *= GUERRE_DE_FOI;
@@ -724,8 +728,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V4-52 : deux trônes de foi différente, dont l'un au moins persécute celle de l'autre.
       const [fa, fb] = [state.religions?.religionDEtat[a] ?? -1, state.religions?.religionDEtat[b] ?? -1];
       const foi = fa >= 0 && fb >= 0 && fa !== fb && (rapportDesFois(state, tp.capitale[a], a, fb) === "persecution" || rapportDesFois(state, tp.capitale[b], b, fa) === "persecution");
-      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: t.convoitee[b] >= 0 && t.convoitee[a] < 0, ressource: (tresors[b] & ~tresors[a]) !== 0, foi });
-      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: t.convoitee[a] >= 0 && t.convoitee[b] < 0, ressource: (tresors[a] & ~tresors[b]) !== 0, foi });
+      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: t.convoitee[b] >= 0 && t.convoitee[a] < 0, ressource: (tresors[b] & ~tresors[a]) !== 0, foi, commerce: interditQuiPrive(state, b, a, year) !== null });
+      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: t.convoitee[a] >= 0 && t.convoitee[b] < 0, ressource: (tresors[a] & ~tresors[b]) !== 0, foi, commerce: interditQuiPrive(state, a, b, year) !== null });
       const k = a * S + b;
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
@@ -754,7 +758,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const pris = new Set([a, b]);
       const alliesAtt = suivre(state, att, def, graine, k, pris, t);
       const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);
-      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
+      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
     }
   }
 }
