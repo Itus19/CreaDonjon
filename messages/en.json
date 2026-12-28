@@ -2573,6 +2573,12 @@
       "inspirationOffre": "You have Heroic Inspiration: reroll this die?"
     },
     "enCours": "Writing the story…",
+    "recitCoupe": {
+      "delai": "The AI went silent partway: the story stops here.",
+      "echec": "The connection to the AI broke: the story stops here.",
+      "raconter": "Narrate this turn",
+      "enCours": "The AI is narrating…"
+    },
     "iaRepond": "AI provider: the last turn was narrated",
     "iaMuette": "AI provider unreachable: the last turn stayed silent",
     "iaAucunFournisseur": "No AI provider: the turn is played without narration (set one in the Account page)",

@@ -2574,6 +2574,12 @@
       "inspirationOffre": "Tu as l'Inspiration héroïque : relancer ce dé ?"
     },
     "enCours": "Le récit s'écrit…",
+    "recitCoupe": {
+      "delai": "L'IA s'est tue en cours de route : le récit s'arrête ici.",
+      "echec": "La liaison avec l'IA s'est interrompue : le récit s'arrête ici.",
+      "raconter": "Raconter ce tour",
+      "enCours": "L'IA raconte…"
+    },
     "iaRepond": "Fournisseur d'IA : le dernier tour a été raconté",
     "iaMuette": "Fournisseur d'IA injoignable : le dernier tour est resté muet",
     "iaAucunFournisseur": "Aucun fournisseur d'IA : le tour est joué sans narration (à déclarer dans la page Compte)",

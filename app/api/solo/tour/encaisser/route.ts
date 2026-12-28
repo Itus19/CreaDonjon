@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
   // récit suit dans la même réponse. La narration, TOUJOURS après et TOUJOURS
   // best-effort, même raison qu'en `POST /api/solo/tour` (specs/cible-locale-et-ia.md
   // §4 : aucune fonction essentielle ne dépend du succès d'un appel).
-  return reponseEnDeuxTemps(result, async (): Promise<NarrationTourResponse> => {
+  return reponseEnDeuxTemps(result, async (emettre): Promise<NarrationTourResponse> => {
     const narre = await narrerTourSoloSansFaillir(supabase, {
       worldId: world.id,
       campaignId: parsed.data.campaignId,
@@ -182,6 +182,7 @@ export async function POST(request: NextRequest) {
       changes: result.changes,
       hints: result.hints,
       playerHpMax: result.actorHpMax ?? null,
+      surRecit: emettre,
     });
     marque("narration (contexte et IA)");
     if (!narre.ok) return recitManque(narre.raison, narre.detail);

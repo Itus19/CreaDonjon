@@ -39,6 +39,7 @@ function vecteur(texte: string): number[] {
 const fauxEncodeur: AiProvider = {
   model: "faux-encodeur-test",
   complete: () => Promise.reject(new Error("pas de récit ici")),
+  completeEnFlux: () => Promise.reject(new Error("ce test ne diffuse rien")),
   embed: (texts) => Promise.resolve(texts.map(vecteur)),
   capabilities: () => ({ toolCalls: false, contextWindow: 8192, embedDim: EMBEDDING_DIM, isLocal: true }),
 };
