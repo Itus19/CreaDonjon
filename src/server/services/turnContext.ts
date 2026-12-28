@@ -67,6 +67,7 @@ import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
+import { natureDuRecit } from "@/src/server/services/natureDuRecit";
 import { ligneDeRoute } from "@/src/core/voyage/recit";
 import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
@@ -1083,6 +1084,9 @@ export async function buildSoloTurnContext(
       : null;
   const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase, ...(rueDit.peutSurnommer ? { nicknameOffer: true } : {}) } : joueurSurvie;
 
+  // V4-81 : ce qui pousse et vit là, seulement dehors et loin des rues.
+  const nature = scene && weatherCtx ? await natureDuRecit(supabase, { ...params, scene, contexte: weatherCtx, motsDuLieu: [locationEntity?.name ?? "", pieceCourante(scene) ?? ""].join(" ") }) : [];
+
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",
     player: joueur,
@@ -1102,6 +1106,7 @@ export async function buildSoloTurnContext(
     // V3.2-59 : la date du monde, lue sur le calendrier déjà chargé pour la météo (aucune lecture de plus). La saison est dans la ligne météo.
     dateLabel: scene && weatherCtx ? sceneDateLabel(scene.time.day, weatherCtx.calendar) : null,
     weather: scene && weatherCtx ? describeWeatherForAi(weatherForScene(weatherCtx, scene.time, pieceCourante(scene))) : null,
+    ...(nature.length > 0 ? { nature } : {}),
     ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,

@@ -303,8 +303,10 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `foi`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "foi" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | null;
+  /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
+  convoitee?: string;
   because: string[];
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];

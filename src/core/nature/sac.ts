@@ -1,3 +1,4 @@
+import { denreeAlteree } from "../economie/denreesAlterees";
 import type { SecretDObjet } from "../rules/identification";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import type { CleDAlteration } from "./clesDAlteration";
@@ -150,6 +151,8 @@ const PLANTE = /\b(plantes?|herbes?|baies?|fruits?|champignons?|racines?|fleurs?
 const FAMILLE_DU_MOT: Readonly<Record<string, ReserveFamily>> = { baie: "fruits", fruit: "fruits", champignon: "mushrooms", racine: "roots", fleur: "herbs", herbe: "herbs" };
 const GOUTER = /\b(goute|gouter|goutant)\b/;
 const MANGER = /\b(mange|manger|mangeons|avale|avaler|croque|croquer|devore|grignote)\b/;
+/** V4-103 — « je bois le vin de givre » : il faut le nommer (« le bois » n'est pas un geste). */
+const BOIRE = /\b(je (?:le |la |en )?bois|(?:on|il|elle|iel) boit|nous buvons|boire|je trinque|je vide (?:ma|la|une) coupe)\b/;
 const ETUDIER = /\b(etudi\w*|examin\w*|identifi\w*|inspect\w*|scrut\w*|reconnaitre)\b/;
 const MONTRER = /\b(montre|montrer|montrant|presente|fais voir|faire voir)\b|\bdemande\w*\b.*\b(reconn\w*|identifi\w*|connait|connaissent|quel(?:le)?s?|ce que c'est|ce que sont|qu'est|a quoi|nomme\w*|appelle\w*)/;
 
@@ -164,7 +167,7 @@ export function gesteSurUnePlante(phrase: string, lignes: readonly InventoryItem
   if (plantes.length === 0) return null;
   // Entre parenthèses, les signes de la plante (« la tige se mange ») ne sont pas un geste.
   const t = normaliser(phrase.replace(/\([^)]*\)/g, " "));
-  const geste: GesteDePlante | null = MONTRER.test(t) ? "montrer" : GOUTER.test(t) ? "gouter" : MANGER.test(t) ? "manger" : ETUDIER.test(t) ? "etudier" : EMPLOYER.test(t) ? "employer" : null;
+  const geste: GesteDePlante | null = MONTRER.test(t) ? "montrer" : GOUTER.test(t) ? "gouter" : MANGER.test(t) ? "manger" : ETUDIER.test(t) ? "etudier" : EMPLOYER.test(t) || BOIRE.test(t) ? "employer" : null;
   if (!geste) return null;
   const id = nommee(phrase, plantes.map((i) => ({ id: i.id, nom: "label" in i ? i.label : "" })));
   if (geste === "employer") {
@@ -183,6 +186,23 @@ export function gesteSurUnePlante(phrase: string, lignes: readonly InventoryItem
       : (inconnues.find((i) => i.wild!.family === famille) ?? inconnues[0])) ??
     null;
   return { geste, ligne };
+}
+
+const OUVRIR = /\b(ouvre|ouvrir|ouvrons|entame|entamer|debouche|deboucher|deballe|deballer|perce|percer)\b/;
+
+/**
+ * V4-103 — le lot de denrée altérée que la phrase ouvre : « j'ouvre la caisse
+ * de vin de givre », ou « je bois le vin de givre » quand le sac n'en a pas de
+ * portion. `consomme` : la phrase en prend aussi une. Il faut le nommer.
+ */
+export function lotAOuvrir(phrase: string, items: readonly InventoryItem[]): { ligne: InventoryItem; consomme: boolean } | null {
+  const t = normaliser(phrase);
+  const consomme = GOUTER.test(t) || MANGER.test(t) || BOIRE.test(t);
+  if (!consomme && !OUVRIR.test(t)) return null;
+  const nomme = (i: InventoryItem) => t.includes(normaliser("label" in i ? i.label : "").split(/[^a-z]+/).at(-1)!);
+  const ligne = items.find((i) => i.qty > 0 && i.trade_good && denreeAlteree(i.trade_good)?.portions && nomme(i));
+  if (!ligne || (!OUVRIR.test(t) && items.some((i) => i.qty > 0 && i.wild?.species === ligne.trade_good))) return null;
+  return { ligne, consomme };
 }
 
 const METIERS_DES_PLANTES = /\b(herborist|apothicair|guerisseu|rebouteu|sorcier|druid|botanist|jardinier|garde-chasse|garde-forestier|forestier|alchimist|cueilleu)/;

@@ -820,14 +820,28 @@ export async function automaticSelfReactions(
  */
 async function jouerLesSuitesAutomatiques(
   supabase: TypedClient,
-  p: { campaignId: string; roll: PendingRoll; automatic: readonly EligibleReaction[]; activationOf: (e: EligibleReaction) => { follow_up?: string } | undefined; callerId: string; callerIsGm: boolean; locale: Locale },
+  p: { campaignId: string; roll: PendingRoll; automatic: readonly EligibleReaction[]; activationOf: (e: EligibleReaction) => { follow_up?: string; follow_up_roller?: boolean } | undefined; callerId: string; callerIsGm: boolean; locale: Locale },
 ): Promise<void> {
   const cible = p.roll.target?.startsWith("participant:") ? p.roll.target.slice("participant:".length) : null;
-  if (!cible) return;
+  // V4-197 (Bouclier mental) : une suite sur l'auteur du jet (`follow_up_roller`), qui lit le total du jet (`roll.total`).
+  const auteur = p.roll.roller.startsWith("participant:") ? p.roll.roller.slice("participant:".length) : null;
   for (const e of p.automatic) {
-    const suite = p.activationOf(e)?.follow_up;
+    const a = p.activationOf(e);
+    const suite = a?.follow_up;
     if (!suite) continue;
-    await jouerUneSuiteAutomatique(supabase, { entityId: e.actorId, campaignId: p.campaignId, ruleKey: e.ruleKey, activationId: suite, cibleParticipantId: cible, callerId: p.callerId, callerIsGm: p.callerIsGm, locale: p.locale });
+    const vise = a.follow_up_roller ? auteur : cible;
+    if (!vise) continue;
+    await jouerUneSuiteAutomatique(supabase, {
+      entityId: e.actorId,
+      campaignId: p.campaignId,
+      ruleKey: e.ruleKey,
+      activationId: suite,
+      cibleParticipantId: vise,
+      callerId: p.callerId,
+      callerIsGm: p.callerIsGm,
+      locale: p.locale,
+      ...(a.follow_up_roller ? { nombresDuJet: { "roll.total": Math.max(0, p.roll.total) } } : {}),
+    });
   }
 }
 

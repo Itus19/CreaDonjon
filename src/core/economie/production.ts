@@ -1,0 +1,57 @@
+import type { Ressource } from "../worldgen/milieu";
+import type { AbstractWorld, WorldSite } from "../worldgen/world";
+import { FAMILLES_DE_DENREES, corrigerDuRelief, productionDuBiome, reliefDe, type FamilleDeDenree, type Relief } from "./familles";
+
+/**
+ * V4-84 (docs/economie/denrees.md §2) — ce qu'une ville produit de chaque
+ * famille de denrées. À part de `abondance.ts` : l'histoire du monde en a
+ * besoin aussi (V4-103), et l'abondance lit déjà l'histoire.
+ */
+
+/** Une grande ville, puis une ville : leurs ateliers, et ce que mange la première. */
+export const GRANDE_VILLE = 20_000;
+const VILLE = 2_000;
+
+export interface Lieu {
+  site: WorldSite;
+  relief: Relief;
+  cotiere: boolean;
+  region: string;
+}
+
+export function lieuDe(site: WorldSite): Lieu {
+  const climate = site.settlement.climate;
+  return {
+    site,
+    relief: reliefDe(climate?.elevation_m),
+    cotiere: climate?.coastal === true || site.settlement.townFeatures?.port === true,
+    region: site.regionId ?? site.id,
+  };
+}
+
+/** V4-40 — la famille de denrées que nourrit chaque ressource du lieu. */
+const FAMILLE_DE_RESSOURCE: Readonly<Record<Ressource, FamilleDeDenree>> = { metal: "iron", salt: "salt", timber: "timber", stone: "stone", precious: "precious" };
+
+/** Ce que la campagne et les ateliers d'une ville produisent de chaque famille, de 0 à 4. */
+export function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Record<FamilleDeDenree, number> {
+  const { site } = l;
+  const biome = site.settlement.biome;
+  const base = productionDuBiome(biome);
+  // Les biens de la carte affinent la table : là où la carte voit plus que la table, on prend la moyenne des
+  // deux. Jamais moins : les rendements par biome d'Azgaar ignorent les gisements et le relief (son fer n'est
+  // « que » dans les marais), un bien absent d'un biome n'y est donc pas forcément introuvable.
+  const duBiome = biens?.[biome];
+  for (const f of FAMILLES_DE_DENREES) {
+    const bien = duBiome?.[f];
+    if (bien !== undefined && bien > base[f]) base[f] = (base[f] + bien) / 2;
+  }
+  const p = corrigerDuRelief(base, { relief: l.relief, cotiere: l.cotiere, fleuve: site.river === true, desert: biome === "hot_desert" || biome === "cold_desert" });
+  // V4-40 : une mine, une saline, un bois ou une carrière au pied de la ville, et le marché s'en ressent.
+  for (const r of site.settlement.resources ?? []) p[FAMILLE_DE_RESSOURCE[r]] = Math.min(4, Math.max(3, p[FAMILLE_DE_RESSOURCE[r]] + 1));
+  // Une capitale fabrique ce qu'un hameau achète (denrees.md §2).
+  const pop = site.settlement.population;
+  const ateliers = pop >= GRANDE_VILLE ? 2 : pop >= VILLE ? 1 : 0;
+  p.craft = Math.min(4, p.craft + ateliers);
+  p.luxury = Math.min(4, p.luxury + ateliers);
+  return p;
+}

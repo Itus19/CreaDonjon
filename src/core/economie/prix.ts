@@ -7,6 +7,7 @@ import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
 import type { AbstractWorld } from "../worldgen/world";
 import { calculerAbondance, presentDuCommerce } from "./abondance";
+import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
 
@@ -70,7 +71,7 @@ export type Marche = Readonly<Record<FamilleDeDenree, DenreeAuMarche>>;
 export interface CommerceDuMonde {
   /** Le marché d'une ville, famille par famille ; `null` pour une ville inconnue. */
   marche(siteId: string): Marche | null;
-  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`) dans une ville ; `null` pour une ville inconnue. */
+  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`, ou altérée, V4-103) dans une ville ; `null` pour une ville inconnue. */
   nommee(siteId: string, cle: string): DenreeAuMarche | null;
   /** V4-86 : la population d'une ville, qui dit combien son marché absorbe ; 0 pour une ville inconnue. */
   population(siteId: string): number;
@@ -125,7 +126,9 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       return marche;
     },
     nommee: (siteId, cle) => {
-      const famille = DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
+      // V4-103 : une denrée altérée que ce monde ne produit pas n'y a pas de prix.
+      const alteree = abondance.lieuxTires(cle).length > 0 ? denreeAlteree(cle) : null;
+      const famille = alteree?.famille ?? DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
       if (!sites.has(siteId) || !famille) return null;
       return coter(siteId, famille, abondance.niveauNommee(siteId, cle), enPaix.niveauNommee(siteId, cle), abondance.origineNommee(siteId, cle)?.km ?? null);
     },

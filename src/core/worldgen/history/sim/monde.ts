@@ -1,3 +1,4 @@
+import { denreesAlterees } from "../../../economie/alterees";
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
@@ -80,6 +81,8 @@ export interface MondeSim {
   popCarte: Float64Array;
   /** Ce que la ville récolte une année ordinaire (bouches-années), et la population qu'elle peut nourrir. */
   capacite: Float64Array;
+  /** V4-103 — 1 : la ville produit une denrée altérée par la magie. */
+  alteree: Uint8Array;
   /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte, le fleuve, et (V4-40) la croisée des routes et les ressources. */
   productivite: Float64Array;
   /** V4-40 (spec §17) — ce que la terre de chaque ville nourrit (1 : une bonne terre à blé), ce que son site ouvre et son isolement (0 à 1). */
@@ -131,6 +134,8 @@ const BONUS_ACCES = 0.2;
 /** La côte et le fleuve ajoutent chacun 0,1. */
 const BONUS_COTE = 0.1;
 const BONUS_FLEUVE = 0.1;
+/** V4-103 — une denrée que personne d'autre n'a : la ville en vit moitié mieux. */
+const BONUS_ALTEREE = 0.5;
 
 /** Les identifiants des villes et des emplacements libres, triés : l'indice d'une ville est son rang (spec §12.2). */
 export function siteIdsOf(world: AbstractWorld): string[] {
@@ -168,6 +173,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const repos = new Float64Array(n);
   const nature = new Uint8Array(n);
   const ressources = new Uint8Array(n);
+  const alteree = new Uint8Array(n);
+  for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
@@ -202,7 +209,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
       tire += VALEUR_DE_RESSOURCE[r];
     }
     const terre = 1 - PART_DE_LA_FERTILITE + PART_DE_LA_FERTILITE * fertilite[i];
-    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) * terre + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i] + tire;
+    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) * terre + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i] + tire + BONUS_ALTEREE * alteree[i];
   });
 
   const regionIds = [...new Set(regionOfSite)].sort();
@@ -276,6 +283,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     menaceVolcan,
     popCarte,
     capacite,
+    alteree,
     productivite,
     fertilite,
     acces,
