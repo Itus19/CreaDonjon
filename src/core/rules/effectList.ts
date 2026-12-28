@@ -83,10 +83,15 @@ export function bindActors<T>(value: T, roles: Readonly<Record<string, string>>)
  * Un type inconnu ne retire rien : la table tranche (V4-107).
  */
 export function sansDegatsEpargnes(effects: readonly EffectNode[], profil: TargetProfile | undefined): EffectNode[] {
-  if (!profil || profil.creatureType === null) return [...effects];
   const garde = (liste: readonly EffectNode[]): EffectNode[] =>
     liste.flatMap((e): EffectNode[] => {
-      if (e.action === "deal_damage") return e.except_creature_types && !filtreDeCible({ exclude_creature_types: e.except_creature_types }, profil).ok ? [] : [e];
+      if (e.action === "deal_damage") {
+        if (e.except_creature_types && profil && !filtreDeCible({ exclude_creature_types: e.except_creature_types }, profil).ok) return [];
+        if (e.amount_if_wounded === undefined) return [e];
+        // V4-247 (Glas) : le second montant sur une cible blessée ; PV inconnus, le premier.
+        const { amount_if_wounded: siBlessee, ...reste } = e;
+        return [profil?.hp && profil.hp.current < profil.hp.max ? { ...reste, amount: siBlessee } : reste];
+      }
       if (e.action === "saving_throw") return [{ ...e, ...(e.on_fail ? { on_fail: garde(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: garde(e.on_pass) } : {}) }];
       if (e.action === "attack") return [{ ...e, ...(e.on_hit ? { on_hit: garde(e.on_hit) } : {}), ...(e.on_miss ? { on_miss: garde(e.on_miss) } : {}) }];
       if (e.action === "hp_threshold") return [{ ...e, ...(e.on_under ? { on_under: garde(e.on_under) } : {}), ...(e.on_over ? { on_over: garde(e.on_over) } : {}) }];
@@ -97,7 +102,7 @@ export function sansDegatsEpargnes(effects: readonly EffectNode[], profil: Targe
 
 /** V4-191 — la liste porte-t-elle des dégâts qui épargnent un type ? L'appelant lit alors le profil des cibles. */
 export function aDesDegatsEpargnes(effects: readonly EffectNode[]): boolean {
-  return effects.some((e) => (e.action === "deal_damage" && e.except_creature_types !== undefined) || effectBranches(e).some(aDesDegatsEpargnes));
+  return effects.some((e) => (e.action === "deal_damage" && (e.except_creature_types !== undefined || e.amount_if_wounded !== undefined)) || effectBranches(e).some(aDesDegatsEpargnes));
 }
 
 class Refus extends Error {
@@ -385,6 +390,8 @@ function estMontant(e: EffectNode): e is Montant {
 /** Les montants de la liste, dans l'ordre de lecture (l'échec avant la réussite) ; jamais sous une attaque, qui se lance par cible. */
 function montants(effects: readonly EffectNode[], out: Montant[] = []): Montant[] {
   for (const e of effects) {
+    // V4-247 (Glas) : un montant qui dépend de la cible (blessée ou non) se lance par cible, jamais figé d'avance.
+    if (e.action === "deal_damage" && e.amount_if_wounded !== undefined) continue;
     if (estMontant(e)) out.push(e);
     else if (e.action === "saving_throw") {
       montants(e.on_fail ?? [], out);

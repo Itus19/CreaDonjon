@@ -244,8 +244,10 @@ export const zRollsBrick = z
       .optional(),
     critical_against: z.enum(["auto_on_contact", "never"]).optional(),
     saves: z.array(z.object({ abilities: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).min(1), outcome: z.enum(SAVE_OUTCOMES) })).optional(),
+    /** V4-247 (Voile défensif) : un dé que chaque attaque contre le porteur retire de son jet (« retire 1d4 »), lancé par le serveur. */
+    dice_against: z.object({ count: z.number().int().min(1).max(4), faces: z.number().int().min(2).max(12) }).strict().optional(),
   })
-  .refine((r) => (r.attacks_against?.length ?? 0) > 0 || r.critical_against !== undefined || (r.saves?.length ?? 0) > 0, { message: "Des jets subis sans aucun jet." });
+  .refine((r) => (r.attacks_against?.length ?? 0) > 0 || r.critical_against !== undefined || (r.saves?.length ?? 0) > 0 || r.dice_against !== undefined, { message: "Des jets subis sans aucun jet." });
 export type RollsBrick = z.infer<typeof zRollsBrick>;
 
 /**

@@ -845,6 +845,12 @@ async function jouerLActivation(
           .map((e) => e.bearer),
       )
     : new Set<string>();
+  // V4-247 (Trait ensorcelé) : une activation réservée à la cible qui porte une marque (`requires` sur `target`) lit les
+  // marques des cibles. Coût (QUOTAS) : une lecture des effets du combat, seulement pour une telle activation.
+  const marquesDesCibles =
+    combatId !== null && cibles.length > 0 && JSON.stringify(activation.requires ?? null).includes('"who":"target"')
+      ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm })
+      : null;
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -883,6 +889,9 @@ async function jouerLActivation(
       saveDice,
       ...(issueDuConduit ? { saveOutcomes: Object.fromEntries(abilities.flatMap((a) => [[a, issueDuConduit], [a.toUpperCase(), issueDuConduit]])) } : {}),
       ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
+      ...(marquesDesCibles
+        ? { marks: marquesDesCibles.filter((e) => e.bearer === porteurDeLaLigne(p, pcEntityIds)).map((e) => ({ effect: e.effectId, source: e.source })) }
+        : {}),
     };
   }
   const sceneCtx: TriggerContext = { actors, ...(tablesGardees ? { tableChoices: tablesGardees } : {}) };

@@ -524,6 +524,11 @@ export interface DerivedSheet {
   damageDefenses: DamageDefenses;
   /** V4-195 : les dégâts réduits d'un dé (Résistance), par type. */
   damageReduction: ReductionDeDegats[];
+  /**
+   * V4-247 (Armure d'Agathys ; cible `retaliation.melee.<type>`) : les dégâts que subit qui le touche d'une attaque au
+   * corps à corps, tant qu'il lui reste des PV temporaires ; montant figé à la pose (l'emplacement).
+   */
+  retaliation: { type: string; amount: number; label: string }[];
   /** V3.1-180 (ADR 0078) : la lumière que le personnage émet (`light.bright`, `light.dim`, en mètres) ; `null` s'il n'en émet pas. */
   light: { bright: number; dim: number } | null;
   /** V3.1-180 (M15) : les étiquettes qui ne peuvent pas le viser (`untargetable.divination`). */
@@ -1407,6 +1412,9 @@ export function characterSheet(
   const damageReduction: ReductionDeDegats[] = allModifiers
     .filter((m) => m.target.startsWith("damage_reduction.") && m.op === "add" && m.dice)
     .flatMap((m) => m.dice!.filter((d) => !d.soustrait).map((d) => ({ type: m.target.slice("damage_reduction.".length), count: d.count, faces: d.faces, label: m.label })));
+  const retaliation = allModifiers
+    .filter((m) => m.target.startsWith("retaliation.melee.") && m.op === "add" && (m.value ?? 0) > 0)
+    .map((m) => ({ type: m.target.slice("retaliation.melee.".length), amount: m.value!, label: m.label }));
   // V3.1-180 (ADR 0078) : la lumière émise ; les cibles et sorts qui ne peuvent pas le viser.
   const rayon = (cible: string) => (allModifiers.some((m) => m.target === cible) ? resolveTargetStack(cible, allModifiers, 0, null).value : 0);
   const light = rayon("light.bright") > 0 || rayon("light.dim") > 0 ? { bright: rayon("light.bright"), dim: rayon("light.dim") } : null;
@@ -1602,7 +1610,7 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,

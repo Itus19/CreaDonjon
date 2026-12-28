@@ -253,6 +253,11 @@ export type EffectNode =
       max_per_target?: FormulaNode;
       /** V4-197 : qui agit regagne autant de PV que ces dégâts. */
       drain?: true;
+      /**
+       * V4-247 (Glas) : le montant sur une cible blessée (PV sous le maximum), à la place de `amount` ; PV inconnus :
+       * `amount`. Lu avec le profil de la cible (`sansDegatsEpargnes`), qui le retire de l'effet.
+       */
+      amount_if_wounded?: FormulaNode;
     }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
@@ -706,6 +711,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         max_per_target: zFormulaNode.optional(),
         /** V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que ces dégâts (le jet, avant les défenses de la cible). */
         drain: z.literal(true).optional(),
+        amount_if_wounded: zFormulaNode.optional(),
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
