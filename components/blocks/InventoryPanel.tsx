@@ -1,5 +1,6 @@
 "use client";
 
+import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
@@ -419,6 +420,7 @@ export function ItemCard({
                     <span className="block truncate text-sm font-semibold text-ink">{title || "Sans nom"}</span>
                   )}
                   {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
+                  <PlanteDuSac item={item} />
                   {identification && <PastilleObjetInconnu {...identification} />}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

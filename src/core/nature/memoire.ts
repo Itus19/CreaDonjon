@@ -22,3 +22,27 @@ export const zPrelevementGarde = z.object({
 export type PrelevementGarde = z.infer<typeof zPrelevementGarde>;
 
 export const PRELEVEMENTS_SUIVIS_MAX = 120;
+
+/** V4-99 — un pied altéré par la magie a été pris là, ce jour-là : la contrée met des années à en redonner un. Ni l'espèce ni la propriété n'y sont. */
+export const zPiedPris = z.object({ contree: z.string().min(1).max(80), jour: z.number().int() });
+export type PiedPris = z.infer<typeof zPiedPris>;
+export const PIEDS_SUIVIS_MAX = 60;
+
+/** V4-78 — qui, dans la scène, est une bête de la contrée : son espèce du catalogue, et où sa mort se comptera. */
+export const zBetesDeLaScene = z.object({
+  contree: z.string().min(1).max(200),
+  joursParAn: z.number().positive(),
+  creatures: z.array(z.object({ entityId: z.string().min(1).max(64), espece: z.string().min(1).max(80) })).min(1).max(16),
+});
+export type BetesDeLaScene = z.infer<typeof zBetesDeLaScene>;
+
+/** V4-78 — une bête abattue, là où elle est tombée. `kg` : la viande encore dessus ; `peau` : pas encore prise. */
+export const zCarcasse = z.object({
+  espece: z.string().min(1).max(80),
+  locationId: z.string().min(1).max(64),
+  jour: z.number().int().nonnegative(),
+  kg: z.number().min(0),
+  peau: z.boolean(),
+});
+export type Carcasse = z.infer<typeof zCarcasse>;
+export const CARCASSES_MAX = 12;

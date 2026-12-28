@@ -42,6 +42,8 @@ import IntrigueView from "@/components/blocks/IntrigueView";
 import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import KnownPricesView from "@/components/blocks/KnownPricesView";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
+import { PlaceFindsView, SpeciesView } from "@/components/blocks/NatureViews";
+import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsView from "@/components/blocks/RoomsView";
 
@@ -572,6 +574,7 @@ export default function PublicBlockView({
     return null;
   }
   const leadRule = hasLeadRule(block);
+  const adresses = Object.fromEntries(Object.entries(block.textRefs ?? {}).map(([id, ref]) => [id, `${hrefBase}/${ref.slug}`]));
   return (
     // `flow-root` seulement quand ce bloc heberge une image : il contient le
     // flottement a l'interieur du bloc, pour qu'une image plus haute que son
@@ -664,6 +667,9 @@ export default function PublicBlockView({
       {block.blockType === "equippable" && <PublicEquippableBlock data={block.data as unknown as EquippableBlockData} />}
       {block.blockType === "price_list" && <PriceListView data={block.data as unknown as PriceListBlockData} />}
       {block.blockType === "known_prices" && <KnownPricesView data={block.data as unknown as KnownPricesBlockData} />}
+      {/* V4-76 : ce que le personnage a trouvé dans la nature ; jamais sur un lien de partage. */}
+      {block.blockType === "species" && <SpeciesView data={block.data as unknown as SpeciesBlockData} adresses={adresses} />}
+      {block.blockType === "place_finds" && <PlaceFindsView data={block.data as unknown as PlaceFindsBlockData} adresses={adresses} />}
       {block.blockType === "settlement" && <SettlementView data={block.data as unknown as SettlementBlockData} />}
       {/* V3.2-33 : réservé au MJ, la RLS ne l'envoie jamais à un joueur ni à un lien public. */}
       {block.blockType === "regime" && <RegimeView data={block.data as unknown as RegimeBlockData} />}
