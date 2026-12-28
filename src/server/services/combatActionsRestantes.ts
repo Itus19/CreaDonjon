@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { resolveCheckRoll } from "@/src/core/rules/action";
 import { SKILL_ABILITIES, usesProficiency, type Skill } from "@/src/core/rules/sheet";
 import { abilityModifier } from "@/src/core/rules/combat";
@@ -152,7 +153,8 @@ export async function optionsDesActionsRestantes(
   const campaign = await getCampaign(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_found" };
   // Une joueuse ne voit pas les créatures masquées (règle 5) : la vue signée les porte déjà filtrées.
-  const autres = a.lignes.filter((l) => l.id !== a.row.id && !(l.hidden_from_players && !a.callerIsGm));
+  // V4-166 : un objet posé (des chausse-trappes, l'Arme spirituelle) n'est pas une créature à influencer ni à étudier.
+  const autres = a.lignes.filter((l) => l.id !== a.row.id && !estObjetDeSort(l) && !(l.hidden_from_players && !a.callerIsGm));
   const profils = await Promise.all(autres.map((l) => profilDeLaLigne(supabase, l, campaign.worldId, params.locale)));
   const cibles = autres.map((l, i) => ({
     id: l.id,

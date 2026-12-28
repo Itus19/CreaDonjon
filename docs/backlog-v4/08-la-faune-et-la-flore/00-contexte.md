@@ -26,13 +26,13 @@ V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée)
 | [V4-73](73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier |
 | [V4-74](74-le-catalogue-de-la-nature-en-donnees.md) | ☑ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture |
 | [V4-75](75-la-reserve-d-une-contree.md) | ☑ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise |
-| [V4-76](76-cueillir-chasser-pecher.md) | ☐ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom |
-| [V4-77](77-reconnaitre-une-plante-et-s-en-servir.md) | ☐ | Opus | sans | Reconnaître une plante et s'en servir |
-| [V4-78](78-les-betes-suivent-le-biome-et-la-reserve.md) | ☐ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier |
-| [V4-79](79-la-nature-dans-l-histoire-du-monde.md) | ☐ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) |
-| [V4-80](80-les-etals-suivent-la-saison-et-le-pays.md) | ☐ | Sonnet | sans | Les étals et les menus suivent la saison et le pays |
-| [V4-81](81-donner-la-nature-a-raconter.md) | ☐ | Opus | **avec** | Le moteur donne la nature à raconter |
-| [V4-98](98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) |
-| [V4-99](99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie |
-| [V4-100](100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie |
-| [V4-101](101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles |
+| [V4-76](76-cueillir-chasser-pecher.md) | ☑ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom |
+| [V4-77](77-reconnaitre-une-plante-et-s-en-servir.md) | ☑ | Opus | sans | Reconnaître une plante et s'en servir |
+| [V4-78](78-les-betes-suivent-le-biome-et-la-reserve.md) | ☑ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier |
+| [V4-79](79-la-nature-dans-l-histoire-du-monde.md) | ☑ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) |
+| [V4-80](80-les-etals-suivent-la-saison-et-le-pays.md) | ☑ | Sonnet | sans | Les étals et les menus suivent la saison et le pays |
+| [V4-81](81-donner-la-nature-a-raconter.md) | ☑ | Opus | **avec** | Le moteur donne la nature à raconter |
+| [V4-98](98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) |
+| [V4-99](99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie |
+| [V4-100](100-les-betes-alterees.md) | ☑ | Opus | sans | Les bêtes altérées par la magie |
+| [V4-101](101-les-terres-perdues-et-les-fossiles.md) | ☑ | Opus | sans | Les terres perdues et les fossiles |

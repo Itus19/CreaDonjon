@@ -9,7 +9,9 @@ import type { WorldExport } from "../schemas/worldExport";
  * (ADR 0058).
  *
  * Les « Cours connus » d'une ville (V4-86) restent aussi : c'est ce que le
- * personnage de la partie source a appris, à une date de cette partie-là.
+ * personnage de la partie source a appris, à une date de cette partie-là. De
+ * même les « Trouvailles » d'un lieu et les pages d'espèces nées de la
+ * cueillette (V4-76) : le nouveau personnage les découvrira.
  *
  * Une mention d'un PJ laissé, écrite dans le texte d'un autre bloc, garde son
  * identifiant d'origine : elle s'affiche comme un lien mort, ce qui vaut
@@ -18,12 +20,13 @@ import type { WorldExport } from "../schemas/worldExport";
  * Pur : ne touche pas à son entrée.
  */
 export function gameWorldCopy(source: WorldExport, params: { name: string; leaveOut: readonly string[] }): WorldExport {
-  const out = new Set(params.leaveOut);
+  const out = new Set([...params.leaveOut, ...source.blocks.filter((b) => b.blockType === "species").map((b) => b.entityRef)]);
+  const appris = new Set(["known_prices", "place_finds"]);
   return {
     ...source,
     world: { ...source.world, name: params.name },
     entities: source.entities.filter((e) => !out.has(e.ref)),
-    blocks: source.blocks.filter((b) => !out.has(b.entityRef) && b.blockType !== "known_prices"),
+    blocks: source.blocks.filter((b) => !out.has(b.entityRef) && !appris.has(b.blockType)),
     relations: source.relations.filter((r) => !out.has(r.sourceRef) && !out.has(r.targetRef)),
     mechanicalRevisions: source.mechanicalRevisions.filter((r) => !out.has(r.entityRef)),
   };

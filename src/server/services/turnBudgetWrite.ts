@@ -8,7 +8,7 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
-import { actionPrise, budgetForTurn, interagirAvecUnObjet, ONCE_ACTION_LIMITEE, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
+import { actionPrise, attaquesOuvertesParLeBonus, budgetForTurn, interagirAvecUnObjet, ONCE_ACTION_LIMITEE, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, payerSeCacher, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -92,6 +92,8 @@ export async function spendTurnBudgetFor(
     attaques?: number;
     /** V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque se paie par l'action Bonus, l'action épuisée. */
     pendantLaConcentration?: boolean;
+    /** V4-247 (Vif carquois) : avec `pendantLaConcentration`, l'action Bonus paie ce nombre d'attaques. */
+    attaquesParBonus?: number;
     /** V4-197 (Frappes agiles) : une frappe à mains nues, gratuite si une Inspiration bardique l'a offerte ce tour. */
     frappeAgile?: boolean;
     /**
@@ -134,7 +136,9 @@ export async function spendTurnBudgetFor(
       // V4-197 (Magie de guerre) : l'attaque d'arme se paie par l'action Bonus après un sort d'une action.
       const kind =
         params.kind === "attack" && ((params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp)) || (params.pendantLaConcentration && attaqueEnBonusPendantLaConcentration(budget))) ? "bonus" : params.kind;
-      const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon", ...(params.attaques ? { attaques: params.attaques } : {}) });
+      const r0 = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon", ...(params.attaques ? { attaques: params.attaques } : {}) });
+      // V4-247 (Vif carquois) : l'action Bonus qui paie l'attaque en ouvre d'autres.
+      const r = kind === "bonus" && params.kind === "attack" && (params.attaquesParBonus ?? 1) > 1 && !r0.over ? { ...r0, budget: attaquesOuvertesParLeBonus(r0.budget, params.attaquesParBonus!) } : r0;
       // V4-195 (Hâte) : l'action épuisée, l'action en plus limitée paie une seule attaque ou une action (pas la Magie).
       if (r.over && params.actionLimitee && params.light === undefined && (kind === "attack" || kind === "action") && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp) {
         parLaHate = true;
@@ -591,20 +595,21 @@ export async function updateTurnBudgetFor(
 export async function lireTourDuPj(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string },
-): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string } | null> {
+): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string; /** Sa place dans l'ordre du combat. */ rang: number } | null> {
   const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
   if (!combat || combat.status !== "running") return null;
   const lignes = await listCombatParticipants(supabase, combat.id);
   const ligne = lignes.find((p) => p.entity_id === params.entityId);
   if (!ligne) return null;
   const ordre = orderParticipants(lignes);
-  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
+  const rang = Math.max(0, ordre.findIndex((o) => o.id === ligne.id));
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rang);
   const lu = zTurnUsage.safeParse(ligne.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture.
   const neuf = usage.budget?.at !== stamp;
   const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
-  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp };
+  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp, rang };
 }
 
 /**
@@ -649,7 +654,10 @@ export async function depenserGesteSolo(
   // V4-197 (Prêtre de guerre) : l'attaque qu'une activation a offerte ce tour ne coûte rien, une fois.
   const offerteParActivation = coutLimite.kind === "attack" && coutLimite.light === undefined && attaqueOfferte(lu.usage.once, lu.stamp);
   const offerte = (coutLimite.frappeAgile === true && frappeAgileOfferte(lu.usage.once, lu.stamp)) || offerteParActivation;
-  const paye = offerte ? { budget: { ...lu.budget, gestures: (lu.budget.gestures ?? 0) + 1 }, over: false } : depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
+  const paye0 = offerte ? { budget: { ...lu.budget, gestures: (lu.budget.gestures ?? 0) + 1 }, over: false } : depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
+  // V4-247 (Vif carquois) : l'action Bonus qui paie l'attaque en ouvre d'autres.
+  const parLeCarquois = coutLimite.kind === "bonus" && coutLimite0.kind === "attack" && coutLimite0.pendantLaConcentration && (coutLimite0.attaquesParBonus ?? 1) > 1 && !paye0.over;
+  const paye = parLeCarquois ? { ...paye0, budget: attaquesOuvertesParLeBonus(paye0.budget, coutLimite0.attaquesParBonus!) } : paye0;
   const spent = { ...paye, budget: (params.accorde ?? []).reduce((b, g) => grantTurnBudget(b, g), paye.budget) };
   const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : []), ...(paye.actionLimitee ? [ONCE_ACTION_LIMITEE] : []), ...(params.cout.sortDAction ? [ONCE_SORT_D_ACTION] : [])];
   const datee = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;

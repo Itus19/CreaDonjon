@@ -10,6 +10,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 - Les créatures viennent des monstres du ruleset ; ce ticket n'en invente aucune et ne fixe aucun chiffre de règle.
 - **La magie dans la société** : une part de gens qui la pratiquent, par ville, liée aux mœurs et aux institutions (V4-39) ; elle ouvre des réponses aux crises (V4-36 : soigner une épidémie, nourrir une ville) et en cause d'autres (un sortilège qui tourne mal).
 - **Les terres marquées** : un lieu maudit ou sacré reste vide ou attire, pendant des siècles.
+- **L'empreinte magique** (V4-98) : rendre ces faits (guerre de mages, catastrophe magique, puissance, lieu marqué) dans `faitsMagiques` (`src/core/nature/empreinte.ts`) ; leurs forces et leurs rythmes y sont déjà.
 - Tout vit dans `src/core`, à graine fixe, tests d'abord ; le budget de temps de la simulation tient.
 
 **Sous-tâches Haiku** : rien.

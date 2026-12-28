@@ -30,6 +30,7 @@ import { convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/servic
 import { avancerLesAfflictionsEnBase, effetsDesPorteurs, epuisementDuPorteur, jetsDesPorteurs, jouerLaConsequence, natureDuPorteur, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
+import { effetDUneDose, substanceDuMonde } from "@/src/server/services/substances";
 
 /**
  * V4-94 — ce que le MJ fait des afflictions à la table (option C de Gab) : le
@@ -44,6 +45,8 @@ const zCle = z.string().min(1).max(80);
 export const zGesteDAffliction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("poison"), cle: zCle, dd: z.number().int().min(1).max(30).optional(), aSonInsu: z.boolean().optional(), dosePartielle: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal("contagion"), cle: zCle, aSonInsu: z.boolean().optional(), parPropagation: z.boolean().optional() }).strict(),
+  // V4-218 : une dose d'une substance du catalogue ; ce qu'elle fait vient des règles du monde.
+  z.object({ kind: z.literal("substance"), cle: zCle }).strict(),
   z.object({ kind: z.literal("peur"), dd: z.number().int().min(1).max(30), source: z.string().trim().min(1).max(80), enPlus: z.array(z.enum(EFFETS_DE_PEUR_EN_PLUS)).max(3).optional() }).strict(),
   z
     .object({
@@ -105,9 +108,9 @@ function lire(e: ActiveDurableEffect): AfflictionLue {
     famille: a.famille,
     aSonInsu: a.ignore === true,
     dormante: a.dormante === true,
-    reussites: a.reussites ?? null,
-    pourFinir: a.repetition?.pourFinir ?? null,
-    epuisement: a.epuisement ?? null,
+    reussites: a.dependance?.installee?.reussites ?? a.reussites ?? null,
+    pourFinir: a.dependance?.installee ? a.dependance.regle.reussites : (a.repetition?.pourFinir ?? null),
+    epuisement: a.dependance?.epuisement ?? a.epuisement ?? null,
     etats: e.conditions,
   };
 }
@@ -183,8 +186,11 @@ export async function jouerLAffliction(
   // Le round de pose n'est lu par aucune fin d'affliction (elles comptent en minutes ou par jet de fin de tour).
   const round = null;
 
+  const substance = g.kind === "substance" ? await substanceDuMonde(supabase, campagne.worldId, g.cle) : null;
+  if (substance && "erreur" in substance) return substance;
   let c: Consequence = consequenceVide();
   let note = "Afflictions";
+  const dejaDit: string[] = [];
   for (const x of porteurs) {
     const pose = { porteur: x.cle, source: x.cle, qui: x.nom, round, maintenant };
     const siens = effets.filter((e) => e.bearer === x.cle);
@@ -201,6 +207,11 @@ export async function jouerLAffliction(
       note = `Contagion : ${contagion.nom}`;
       const nature = await natureDuPorteur(supabase, { campaignId: p.campaignId, worldId: campagne.worldId, porteur: x, moteur: MOTEUR_DES_AFFLICTIONS });
       c = fusionner(c, exposerALaContagion(contagion, { ...pose, aSonInsu: g.aSonInsu === true, ...nature, dejaAtteinte: dejaAtteint(siens, x.cle, contagion.cle), parPropagation: g.parPropagation === true }, j));
+    } else if (substance) {
+      note = `Une dose : ${substance.nom}`;
+      const r = await effetDUneDose(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId, porteur: x, effets: siens, jets: j, maintenant, substance });
+      dejaDit.push(`${x.nom} prend une dose de « ${substance.nom} ».`, ...r.faits);
+      c = fusionner(c, r.consequence);
     } else if (g.kind === "peur") {
       note = `Peur : ${g.source}`;
       c = fusionner(c, effrayer({ ...pose, dd: g.dd, nomDeLaSource: g.source, ...(g.enPlus ? { enPlus: g.enPlus } : {}) }, j));
@@ -237,7 +248,7 @@ export async function jouerLAffliction(
       c = fusionner(c, avancerApresLesReposEnAttente(siens, moment, x.cle, j, { qui: () => x.nom, epuisement: () => niveau }));
     }
   }
-  if (c.faits.length === 0 && c.poser.length === 0 && c.remplacer.length === 0 && c.retirer.length === 0) return { faits: ["Rien ne change."] };
+  if (c.faits.length === 0 && c.poser.length === 0 && c.remplacer.length === 0 && c.retirer.length === 0) return { faits: dejaDit.length > 0 ? dejaDit : ["Rien ne change."] };
   const faits = await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId, porteurs, consequence: c, avant: effets, note, moteur: MOTEUR_DES_AFFLICTIONS });
-  return { faits };
+  return { faits: [...dejaDit, ...faits] };
 }

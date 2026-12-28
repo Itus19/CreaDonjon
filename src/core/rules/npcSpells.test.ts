@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaTargetsInScene, cleDeSort, usagesReportes, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { areaTargetsInScene, cleDeFicheDuSort, cleDeSort, usagesReportes, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -232,5 +232,12 @@ describe("V4-198 — les usages bornés d'un PNJ, d'un combat à l'autre et hors
     expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:fireball": 1, "recharge:breath": 1 })).toEqual({ "spell:fireball": 1, "recharge:breath": 1, "spell:silent-image": 1 });
     expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:silent-image": 1 })).toBeNull();
     expect(usagesReportes(incantation, { "spell:light": 4 }, {})).toBeNull();
+  });
+});
+
+describe("cleDeFicheDuSort (V4-166)", () => {
+  it("mène le sort Bouclier à sa fiche, pas à celle du bouclier que l'on porte", () => {
+    expect(cleDeFicheDuSort(cleDeSort("Shield"))).toBe("shield-spell");
+    expect(cleDeFicheDuSort("fireball")).toBe("fireball");
   });
 });

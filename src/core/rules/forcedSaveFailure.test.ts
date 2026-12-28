@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionsWithSource, etatsDeLaLanceuse, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy, typesDeDegatsDuSort } from "./forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy, typesDeDegatsDuSort, clesDesEtatsAuLancer, etatsTenusDuLancer } from "./forcedSaveFailure";
 import { zForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 
 /**
@@ -133,5 +133,28 @@ describe("une sauvegarde changée selon les dégâts du sort ou l'activation nom
   it("les types de dégâts d'un bloc d'effets, branches et variantes comprises", () => {
     const bloc = { effects: [{ action: "saving_throw", on_fail: [{ action: "deal_damage", damage_type: "fire" }] }], variants: [{ effects: [{ action: "deal_damage", damage_type: "cold" }] }] };
     expect(typesDeDegatsDuSort(bloc).sort()).toEqual(["cold", "fire"]);
+  });
+
+  describe("V4-197 (Embuscade magique) : l'état de la lanceuse au lancer tient pour le tour", () => {
+    const regles = zForcedSaveFailuresBlockData.parse({ failures: [{ outcome: "disadvantage", caster_condition: "invisible", imposed_by_caster: false, for_the_turn: true }] }).failures;
+    it("au lancer, Invisible : une clé par état tenu, datée du tour", () => {
+      expect(clesDesEtatsAuLancer(regles, "boule-de-feu", ["invisible", "prone"])).toEqual(["etat-au-lancer:boule-de-feu:invisible"]);
+    });
+    it("sans l'état au lancer, ou sans `for_the_turn`, rien n'est gardé", () => {
+      expect(clesDesEtatsAuLancer(regles, "boule-de-feu", [])).toEqual([]);
+      const sansTour = zForcedSaveFailuresBlockData.parse({ failures: [{ outcome: "disadvantage", caster_condition: "invisible", imposed_by_caster: false }] }).failures;
+      expect(clesDesEtatsAuLancer(sansTour, "boule-de-feu", ["invisible"])).toEqual([]);
+    });
+    it("une règle qui nomme ses sorts ne garde que pour eux", () => {
+      const nommee = zForcedSaveFailuresBlockData.parse({ failures: [{ spells: ["sommeil"], caster_condition: "invisible", imposed_by_caster: false, for_the_turn: true }] }).failures;
+      expect(clesDesEtatsAuLancer(nommee, "boule-de-feu", ["invisible"])).toEqual([]);
+    });
+    it("plus tard dans le même tour, l'état revient pour ce sort seulement ; au tour suivant, plus rien", () => {
+      const once = { "etat-au-lancer:boule-de-feu:invisible": "3:1" };
+      expect(etatsTenusDuLancer(regles, "boule-de-feu", once, "3:1")).toEqual(["invisible"]);
+      expect(etatsTenusDuLancer(regles, "toile", once, "3:1")).toEqual([]);
+      expect(etatsTenusDuLancer(regles, "boule-de-feu", once, "4:1")).toEqual([]);
+      expect(saveRuleOutcome(regles, { spellKey: "boule-de-feu", casterId: "x", targetConditions: [], casterConditions: etatsTenusDuLancer(regles, "boule-de-feu", once, "3:1") })).toBe("disadvantage");
+    });
   });
 });

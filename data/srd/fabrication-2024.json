@@ -1,5 +1,5 @@
 {
-  "_source": "SRD 5.2.1 (CC-BY-4.0) : « Équipement », Fabrication d'objets non magiques, Préparer des potions de guérison, Écrire des parchemins de sort et la table « Coût des parchemins de sort » (data/srd/en-source/srd-5.2.1-en.txt, l. 7154 à 7200) ; « Objets magiques », Fabrication d'objets magiques, tables « Outils pour objets magiques » et « Temps et coût de fabrication » (l. 11697 à 11793). V4-89. `outilHorsListe` est un choix de l'auteur, pas du SRD : le SRD laisse le MJ donner l'outil d'un objet absent de toute liste « Artisanat » ; cette table fermée le donne en solo, et le MJ peut le changer à la table.",
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : « Équipement », Fabrication d'objets non magiques, Préparer des potions de guérison, Écrire des parchemins de sort et la table « Coût des parchemins de sort » (data/srd/en-source/srd-5.2.1-en.txt, l. 7154 à 7200) ; « Objets magiques », Fabrication d'objets magiques, tables « Outils pour objets magiques » et « Temps et coût de fabrication » (l. 11697 à 11793) ; `valeurPo` : table « Raretés et valeurs des objets magiques » (l. 11643 à 11674, V4-102). V4-89. `outilHorsListe` est un choix de l'auteur, pas du SRD : le SRD laisse le MJ donner l'outil d'un objet absent de toute liste « Artisanat » ; cette table fermée le donne en solo, et le MJ peut le changer à la table.",
   "heuresParJour": 8,
   "aidesParDefaut": 1,
   "nonMagique": { "diviseurDesMatieres": 2, "poParJour": 10 },
@@ -25,11 +25,11 @@
     "competence": "arcana",
     "diviseurConsommable": 2,
     "table": [
-      { "rarete": "common", "jours": 5, "po": 50 },
-      { "rarete": "uncommon", "jours": 10, "po": 200 },
-      { "rarete": "rare", "jours": 50, "po": 2000 },
-      { "rarete": "very_rare", "jours": 125, "po": 20000 },
-      { "rarete": "legendary", "jours": 250, "po": 100000 }
+      { "rarete": "common", "jours": 5, "po": 50, "valeurPo": 100 },
+      { "rarete": "uncommon", "jours": 10, "po": 200, "valeurPo": 400 },
+      { "rarete": "rare", "jours": 50, "po": 2000, "valeurPo": 4000 },
+      { "rarete": "very_rare", "jours": 125, "po": 20000, "valeurPo": 40000 },
+      { "rarete": "legendary", "jours": 250, "po": 100000, "valeurPo": 200000 }
     ],
     "outils": {
       "armor": { "outils": ["leatherworkers-tools", "smiths-tools", "weavers-tools"], "selonLaBase": true },

@@ -67,6 +67,13 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /**
+   * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
+   * maisons closes et combats, et la loi de l'État sur chacun des quatre
+   * commerces (rangs de `STATUTS_LEGAUX`). Facultatif : absent d'une histoire
+   * plus ancienne.
+   */
+  vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 
