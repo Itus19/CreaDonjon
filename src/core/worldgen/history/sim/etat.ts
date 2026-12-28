@@ -4,6 +4,7 @@ import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
+import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
 import type { SuccessionsSim } from "./trones";
@@ -333,6 +334,8 @@ export interface WorldSimState {
   terres?: TerresSim;
   /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
   successions?: SuccessionsSim;
+  /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
+  nature?: NatureSim;
 }
 
 /**

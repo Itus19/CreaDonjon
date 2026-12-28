@@ -56,8 +56,10 @@ import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rul
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
-import { aiderIntrigue, contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
-import { demanderDeLAideContreUneMenace } from "@/src/server/services/menaces";
+import { aiderIntrigue, contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
+import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresRecit";
+import { iaPropose } from "@/src/core/campaigns/recit";
+import { conterLeTour, mesureDuRecit } from "./soloConteuse";
 
 /** Un identifiant de fiche (les esquisses ont un identifiant local, sans attitude enregistrée). */
 const UUID_FICHE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,6 +123,8 @@ export interface SoloNarrationOutcome {
   time?: GameTime;
   /** V3.2-19 — la nouvelle scène quand la narration l'a déplacée : l'écran la pose sans la redemander. */
   scene?: SceneView;
+  /** V4-17 — le récit de la conteuse : l'appelant n'en tire rien (ni portrait, ni donnée ; ADR 0148, point 4). */
+  texteSimple?: boolean;
   invalidReason?: string;
   inputTokens: number;
   outputTokens: number;
@@ -170,6 +174,8 @@ interface NarrationAttempt {
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
   invalidReason?: string;
+  /** V4-17 — la durée de l'appel, pour conseiller un cran. */
+  ms?: number;
   inputTokens: number;
   outputTokens: number;
 }
@@ -186,6 +192,7 @@ async function attemptNarration(
   campaignId: string,
   quests: SoloNarrationQuestIds = {}
 ): Promise<NarrationAttempt> {
+  const debut = Date.now();
   const result = await runAiCompletion(
     supabase,
     provider,
@@ -205,6 +212,7 @@ async function attemptNarration(
     }
   );
 
+  const ms = Date.now() - debut;
   const call = result.toolCalls.find((tc) => tc.name === TOOL_NAME);
   if (!call) {
     return { ok: false, invalidReason: "aucun appel d'outil", inputTokens: result.inputTokens, outputTokens: result.outputTokens };
@@ -248,6 +256,7 @@ async function attemptNarration(
     testimony: parsed.data.testimony,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
+    ms,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
   };
@@ -310,24 +319,28 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const marque = chronometre("narration");
   await tirerCarteSiDemandee(supabase, params);
   marque("carte du lieu");
-  // V3.2-5 : le réglage « Récit » (une lecture de la ligne de campagne, en parallèle du contexte).
-  const [firstContext, rawSettings] = await Promise.all([
-    buildSoloTurnContext(supabase, {
-      worldId: params.worldId,
-      campaignId: params.campaignId,
-      playerEntityId: params.playerEntityId,
-      viewer: params.viewer,
-      sessionId: params.sessionId,
-      playerAction: params.playerAction,
-      fromEventId: params.fromEventId,
-      facts: params.facts,
-      changes: params.changes,
-      hints: params.hints,
-      playerHpMax: params.playerHpMax ?? null,
-    }),
-    getCampaignTableSettingsRaw(supabase, params.campaignId),
-  ]);
-  const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
+  // V3.2-5 : le réglage « Récit » (une lecture de la ligne de campagne). V4-17 : avant le contexte, que le cran règle.
+  const reglages = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
+  const { cran } = reglages.recit;
+  // `aucun` est arrêté par les appelants (`partieSansRecit`) ; s'il arrive ici, le réglage a changé entre-temps : on ne conte pas.
+  if (cran === "aucun") return { ok: false, invalidReason: "partie sans récit", inputTokens: 0, outputTokens: 0 };
+  if (!iaPropose(reglages.recit)) return conterLeTour(supabase, provider, params, reglages, cran);
+
+  // L'ancien récit structuré (ADR 0148, point 8) : une transition, jusqu'à V4-24.
+  const firstContext = await buildSoloTurnContext(supabase, {
+    worldId: params.worldId,
+    campaignId: params.campaignId,
+    playerEntityId: params.playerEntityId,
+    viewer: params.viewer,
+    sessionId: params.sessionId,
+    playerAction: params.playerAction,
+    fromEventId: params.fromEventId,
+    facts: params.facts,
+    changes: params.changes,
+    hints: params.hints,
+    playerHpMax: params.playerHpMax ?? null,
+  });
+  const systemPrompt = soloSystemPrompt(reglages.recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
   const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
@@ -454,6 +467,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
             npc_attitude: speaker?.attitudeLabel ?? null,
           }
         : null,
+      ...(chosen.ms !== undefined ? { mesure: mesureDuRecit(provider, chosen.ms, chosen.outputTokens) } : {}),
     } as unknown as Json,
   });
 
@@ -731,23 +745,19 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   // V3.2-112 — un PNJ du casting présent demande de l'aide, si la destinée le permet et qu'aucune quête n'a été proposée ce tour.
   // Un tour déjà joué ne redemande rien. Best-effort : la narration ci-dessus est acquise ; le fait sert au tour suivant.
   if (params.npcCheckAllowed !== false && !chosen.newQuest && !chosen.questOffer && !chosen.noticeQuest) {
-    try {
-      const demande = {
+    await demanderDeLAideApresLeRecit(
+      supabase,
+      {
         worldId: params.worldId,
         campaignId: params.campaignId,
         sessionId: params.sessionId,
         sessionEventId: event.id,
         callerId: params.userId,
         playerEntityId: params.playerEntityId,
-        destiny: parseTableSettings(rawSettings).solo_destiny,
-        presents: npcs,
-      };
-      const demandee = await demanderDeLAide(supabase, { ...demande, intrigues: firstContext.intrigueStates });
-      // V4-240 : sinon, le proche d'une victime d'une menace, ou la prime que la ville affiche.
-      if (!demandee) await demanderDeLAideContreUneMenace(supabase, { ...demande, menaces: firstContext.menaceStates, cityId: firstContext.cityId });
-    } catch (erreur) {
-      console.error("Demande d'aide impossible", erreur);
-    }
+        destiny: reglages.solo_destiny,
+      },
+      firstContext
+    );
   }
 
   // V3.2-112 — le récit montre le personnage servir une intrigue touchée : le moteur la fait avancer plus tôt.

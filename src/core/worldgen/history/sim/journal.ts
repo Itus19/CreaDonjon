@@ -14,6 +14,8 @@ export type Cause =
    * famine découle (`because`, leurs identifiants `eventId`).
    */
   | { kind: "secheresse" | "eruption" | "froid" | "pluies" | "sauterelles" | "terre"; part: number; because: string[] }
+  /** V4-79 — un hiver des loups : les deux indices au pire de la région, et le gibier décimé qu'il suit. */
+  | { kind: "loups"; gibier: number; predateurs: number; because: string[] }
   /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
   | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] }
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
@@ -77,6 +79,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.volcanoId);
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
     case "flood":
     case "earthquake":
     case "locusts":
@@ -114,6 +118,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "climate_era":
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
       return "climat";
     case "eruption":
     case "flood":
@@ -218,6 +224,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "eruption":
     case "drought":
     case "famine":
+    case "game_collapse":
+    case "wolf_winter":
     case "flood":
     case "earthquake":
     case "locusts":
@@ -259,6 +267,8 @@ function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
   // V4-44 : un partage, une union et un mariage ne durent pas, ils ont lieu.
   if (event.kind === "succession" && event.outcome !== "regency" && event.outcome !== "crisis") return 0;
   if (event.kind === "war_end") return event.year - event.warYear;
+  // V4-79 : un pays sans gibier ne se remarque pas à sa durée, mais à l'hiver des loups qu'il amène.
+  if (event.kind === "game_collapse") return 0;
   if ("endYear" in event) return (event.endYear ?? presentYear ?? event.year) - event.year;
   return 0;
 }
@@ -313,6 +323,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-44 : même loin de la carte, une couronne est en jeu.
   const couronne = event.kind === "succession" && rang === 0 ? 1 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture) * 100) / 100);
+  // V4-79 : on ne compte pas les morts d'un hiver des loups, mais un pays en garde la mémoire.
+  const memoire = event.kind === "wolf_winter" ? 2 : 0;
+  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture + memoire) * 100) / 100);
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */
