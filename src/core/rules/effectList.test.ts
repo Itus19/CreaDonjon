@@ -288,3 +288,26 @@ describe("V4-195 — Couteau de glace : les cibles après la première sont les 
     ]);
   });
 });
+
+describe("V4-247 — Flèche de foudre : une explosion qui épargne la cible (`splash_skips_target`)", () => {
+  it("la cible subit les dégâts sans sauvegarder ; la voisine sauvegarde seule", () => {
+    const FLECHE = zEffectPayload.parse({
+      targets: { kind: "creature" },
+      effects: [
+        { action: "deal_damage", who: "target", amount: { op: "num", value: 9 }, damage_type: "lightning" },
+        { action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 13 }, splash_m: 3, splash_skips_target: true, on_fail: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, damage_type: "lightning" }] },
+      ],
+      durable_effects: [],
+    });
+    const scene: TriggerContext = { actors: { mage: { conditions: [], features: [], numbers: {} }, b1: { conditions: [], features: [], numbers: { "save.dex": 0 } }, b2: { conditions: [], features: [], numbers: { "save.dex": 0 } } } };
+    // Un seul JS (b2, 5 : raté).
+    const r = runEffectList({ ...base, ctx: scene, originId: "fleche", effects: FLECHE.effects, durableEffects: [], targetIds: ["b1", "b2"], rng: faces(5) });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.effects.filter((e) => e.action === "saving_throw").map((s) => s.who)).toEqual(["b2"]);
+    expect(r.effects.filter((e) => e.action === "deal_damage").map((d) => (d.action === "deal_damage" ? [d.who, d.amount] : null))).toEqual([
+      ["b1", 9],
+      ["b2", 4],
+    ]);
+  });
+});

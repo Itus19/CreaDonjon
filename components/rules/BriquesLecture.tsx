@@ -145,6 +145,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.depense", { montant: formatFormulaNode(e.amount), cle: e.key }) };
     case "grant_inspiration":
       return { titre: t("lecture.inspiration") };
+    case "give_item":
+      return { titre: t("lecture.donneObjet", { objet: e.item }) };
     case "cast_spell":
       return { titre: t("lecture.lancerSort", { sort: e.spell }), ...(e.free ? { detail: t("lecture.sansEmplacement") } : {}) };
     case "transform":
