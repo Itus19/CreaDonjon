@@ -55,3 +55,14 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - **Une explosion qui épargne la cible** : `saving_throw.splash_skips_target` (`effectList.ts`) ; les voisines sauvegardent, la cible non. Flèche de foudre se saisit en deux réactions à l'attaque d'arme à distance : touchée, l'attaque est rendue sans effet (`force_miss`) et la suite inflige 4d8 à la cible ; ratée, la moitié ; dans les deux cas les créatures à 3 m de la cible sauvegardent (`follow_up_other.around_m`). Le lanceur, à 3 m de sa cible, n'est pas compté parmi les voisines.
 
 **Restent pour un lot suivant** (une brique chacun) : Cordon de flèches (une zone à munitions comptées), Couronne du dément (l'attaque imposée), Perception bestiale (percevoir par les sens d'une Bête).
+
+### Lot 2a — les sorts 4 et 5 dans les briques existantes (28 décembre, données seules)
+
+7 sorts saisis sans code nouveau, importés : Châtiment de stupeur (Étourdie jusqu'à la fin du prochain tour du lanceur), Invocation de volée (cylindre de 12 m, créatures choisies), Vague destructrice (variantes radiants ou nécrotiques, À terre), Perturbations synaptiques (−1d6 aux attaques et aux tests, sauvegarde répétée), Aura de pureté (Résistance au poison, Avantage aux sauvegardes contre sept états), Fontaine de lune (lumière, Résistance radiante, +2d6 au corps à corps, la réaction qui aveugle l'assaillant), Frappe du vent d'acier (cinq attaques de sort, puis téléportation). Limite inscrite : Perturbations synaptiques ne retire pas encore son dé aux jets de Concentration.
+
+### Lot 2b — Présence royale, Tempête radieuse, Cercle de pouvoir, Châtiment du ban (28 décembre)
+
+- **Une zone qui repousse loin d'elle** : la poussée d'un coup de zone (`push`) part droit loin du centre quand la zone n'est pas une ligne dirigée (`repousseeParLaZone`, `zones.ts`) ; jusqu'ici seule la Bourrasque repoussait. Joué à la table.
+- **Un filtre de cible par PV** : `hp_at_most` (`targetRestriction.ts`), lu sur le profil de la cible ; PV inconnus, elle est prise.
+- **4 sorts saisis** : Présence royale de Yolane (émanation de 3 m, 4d6 psychiques, À terre, repoussée de 3 m), Tempête radieuse de Jallarzi (cylindre sur un objet de sort : Aveuglée dedans, silence, radiants et tonnerre), Cercle de pouvoir (Avantage aux sauvegardes contre la magie), Châtiment du ban (5d10 force ; à 50 PV ou moins, sauvegarde de Charisme ou Neutralisée).
+- **Limites inscrites au relevé** : la poussée de zone en solo ; une sauvegarde par type de dégâts dans la Tempête ; la réussite sans dégâts du Cercle de pouvoir ; la créature bannie reste sur le plan.

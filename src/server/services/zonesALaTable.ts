@@ -29,7 +29,7 @@ import {
   periodiquesDuMoment,
   pointDeDerive,
   poussesHorsDuMur,
-  repousseeLeLongDeLaLigne,
+  repousseeParLaZone,
   pointADistance,
   pointDEntree,
   resoudreCoup,
@@ -213,12 +213,12 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     // V4-181 : des états qui tiennent (une durée, une sauvegarde répétée) : un effet qui dure les porte, et les retire en finissant.
     if (du.coup.hold && issue.conditions.length > 0) tenues.push({ ligne, estPj, effet: tenueDuCoup(du, issue.conditions, porteurDeLaLigne(ligne, p.pcEntityIds), p.combat.round, ligne.id) });
     const depart = posOf(ligne);
-    const repousseVers = du.coup.push && !(du.coup.save && issue.reussie) && depart ? repousseeLeLongDeLaLigne(du.zone, depart, du.coup.push.metres) : null;
+    const repousseVers = du.coup.push && !(du.coup.save && issue.reussie) && depart ? repousseeParLaZone(du.zone, depart, du.coup.push.metres) : null;
     if (repousseVers) pousses.push({ ligne, point: repousseVers });
     const suite = [
       issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null,
       issue.conditions.length > 0 ? issue.conditions.join(", ") : null,
-      repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${LE_LONG_DE_LA_LIGNE}` : null,
+      repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${du.zone.zone.aimed ? LE_LONG_DE_LA_LIGNE : "loin de la zone"}` : null,
     ]
       .filter(Boolean)
       .join(", ");

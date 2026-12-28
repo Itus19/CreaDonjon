@@ -580,6 +580,20 @@ export function repousseeLeLongDeLaLigne(z: { zone: ZoneFigee }, p: Point, metre
 }
 
 /**
+ * V4-247 (Présence royale de Yolane) — où une créature repoussée par une zone arrive : le long de la ligne pour une
+ * ligne dirigée ; sinon, droit loin du centre de la zone (une émanation : loin de son porteur). Au centre même, nulle part.
+ */
+export function repousseeParLaZone(z: Pick<ZonePosee, "zone" | "centre">, p: Point, metres: number): Point | null {
+  if (z.zone.aimed) return repousseeLeLongDeLaLigne(z, p, metres);
+  const dx = p.x - z.centre.x;
+  const dy = p.y - z.centre.y;
+  const n = Math.hypot(dx, dy);
+  if (n < 1e-6) return null;
+  const arrondi = (v: number) => Math.round(v * 100) / 100;
+  return { x: arrondi(p.x + (dx / n) * metres), y: arrondi(p.y + (dy / n) * metres) };
+}
+
+/**
  * Les gaz que touche une ligne de vent qui les disperse (Bourrasque) : la
  * ligne et le gaz ont un point commun (échantillonné tous les demi-mètres,
  * sur l'axe et sur les deux bords de la ligne).
