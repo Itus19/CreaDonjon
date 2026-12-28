@@ -1,6 +1,6 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDesFois, secretDeLaSociete, secretDeLaTerre, secretDuTrone, secretDeLaCondition, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence, secretDesPuissances } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -149,7 +149,7 @@ function sansSignesCaches<T extends { concealed?: unknown }>(segments: readonly 
  * `text` dans l'ordre d'affichage) : la même lecture que la description du
  * lieu (`resolveLocationPage`). Un secret de MJ n'y entre jamais (règle 11).
  */
-function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
+export function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
   const out = new Map<string, string>();
   for (const bloc of filtrerBlocsVisibles(blocks, viewer).sort((a, b) => a.display_order - b.display_order)) {
     if (out.has(bloc.entity_id)) continue;
@@ -209,7 +209,7 @@ export function lecteursDuTour(viewer: Viewer, campaignId: string): { joueur: Vi
 }
 
 /** Les secrets du MJ par entité : ce que `mj` lit et que `joueur` ne lit pas. */
-function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
+export function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
   const out = new Map<string, string>();
   if (lecteurs.joueur === lecteurs.mj) return out;
   const connus = paragraphsByEntity(blocks, lecteurs.joueur);
@@ -444,18 +444,27 @@ async function resolveLifeNews(
   supabase: TypedClient,
   params: { scene: SceneState; playerEntityId: string; npcs: TurnContextNpc[]; violenceCrue: () => Promise<boolean> }
 ): Promise<string[]> {
-  const news = nouvellesNonDites(params.scene);
+  const nommees = await nommerLesNouvelles(supabase, { news: nouvellesNonDites(params.scene), playerEntityId: params.playerEntityId, connus: params.npcs });
+  const crue = nommees.some((n) => n.change === "event") && (await params.violenceCrue());
+  return nommees.map((n) => phraseDeNouvelle(n.nom, n.change, crue));
+}
+
+/** Des allées et venues, sous le nom que le personnage connaît ; une entité que la RLS cache est tue. */
+export async function nommerLesNouvelles(
+  supabase: TypedClient,
+  params: { news: readonly SceneNews[]; playerEntityId: string; connus: readonly { id: string; name: string }[] }
+): Promise<{ nom: string; change: SceneNews["change"] }[]> {
+  const { news } = params;
   if (news.length === 0) return [];
-  const known = new Map(params.npcs.map((n) => [n.id, n.name]));
+  const known = new Map(params.connus.map((n) => [n.id, n.name]));
   const missing = news.filter((n) => n.name === null && !known.has(n.id)).map((n) => n.id);
   if (missing.length > 0) {
     const [entities, knownAs] = await Promise.all([listEntitiesByIds(supabase, missing), knownAsByTarget(supabase, params.playerEntityId)]);
     for (const e of entities) known.set(e.id, knownAs.get(e.id) ?? e.name);
   }
-  const crue = news.some((n) => n.change === "event") && (await params.violenceCrue());
   return news.flatMap((n) => {
-    const name = n.name ?? known.get(n.id);
-    return name ? [phraseDeNouvelle(name, n.change, crue)] : [];
+    const nom = n.name ?? known.get(n.id);
+    return nom ? [{ nom, change: n.change }] : [];
   });
 }
 

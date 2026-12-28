@@ -509,9 +509,12 @@ export function demandeDeJet(d: PendingRequest, montrerIssue: boolean, t: Traduc
   const test = d.kind === "skill_check" || d.kind === "ability_check" || d.kind === "saving_throw";
   return {
     ...commun,
+    // V4-229 : ce que la personne dit en hésitant se lit avec la demande.
+    ...(d.influence?.replique ? { detail: d.influence.replique } : {}),
     jet: montrerIssue && d.dc !== null ? t(attaque ? "phrases.ca" : "phrases.dd", { dd: d.dc }) : null,
     reponses: [agir(t("verbes.lancer"))],
     // Le tour attend ce jet : on ne le remet pas, mais une phrase mal classée se joue sans dé (V3.2-24).
-    renoncer: test ? { cle: REPONSE.sansJet, libelle: t("mots.sansJet") } : null,
+    // V4-230 : devant quelqu'un qui hésite à répondre, on n'insiste pas, et cela ne coûte pas de tour.
+    renoncer: test ? { cle: REPONSE.sansJet, libelle: t(d.influence?.sujet !== undefined ? "mots.nePasInsister" : "mots.sansJet") } : null,
   };
 }

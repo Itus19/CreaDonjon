@@ -146,7 +146,7 @@ export function soloSystemPrompt(recit: RecitSettings, toolName: string): string
     "",
     "LES PNJ",
     "- Un PNJ ne parle que si sa parole apporte quelque chose : répondre à une question directe, refuser, révéler, menacer, proposer. Sinon un geste, un regard ou rien du tout suffit, et npc_reaction reste vide.",
-    "- Quand le joueur pose une question directe à un PNJ, ce PNJ répond dans npc_reaction, au discours direct, avec ses propres mots, et ta narration ne décrit pas qu'il « prend la parole ».",
+    "- Quand le joueur pose une question directe à un PNJ, ce PNJ répond dans npc_reaction, au discours direct, avec ses propres mots, et ta narration ne décrit pas qu'il « prend la parole ». Si les faits citent déjà sa réponse entre guillemets, il redit celle-là avec ses mots, sans rien y ajouter ni en retirer.",
     "- Ce que les PNJ présents font, tiennent, tentent ou laissent voir est dans les faits établis : montre-le, avec l'issue qu'ils donnent. Une issue secrète reste secrète.",
     "- Une confidence, une rumeur, un rendez-vous, un renseignement ou une légende viennent des faits établis : le PNJ le dit avec ses mots, sans rien ajouter ni corriger. Quand les faits disent qu'il refuse ou ne sait pas, il ne répond pas à la question.",
     "- Ne cite un PNJ présent que s'il fait quelque chose qui compte. Ne décris jamais des PNJ qui « restent immobiles » ou « observent sans bouger ».",

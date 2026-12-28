@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { revelerImage } from "@/components/shared/revelerImage";
 import type { WoundState } from "@/src/core/rules/combatPlayerView";
 
@@ -8,6 +9,7 @@ import { AvatarPresent, NomVu, libellePerception } from "@/components/solo/Ronds
 import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import VoletLecture from "@/components/solo/VoletLecture";
 import EnversToi from "@/components/solo/EnversToi";
+import { useSoloContexte } from "@/components/solo/SoloContexte";
 import type { SceneView } from "@/lib/solo/types";
 
 /**
@@ -72,7 +74,10 @@ export default function VoletPersonne({
   /** V3.2-62 : en combat, la fiche découverte passe en tête. */
   enCombat?: boolean;
 }) {
+  const { parlerA } = useSoloContexte();
+  const t = useTranslations("solo.conversation");
   const nom = personne?.name ?? esquisse?.name ?? "";
+  const id = personne?.entityId ?? esquisse?.id;
   const inconnu = personne?.inconnu === true || esquisse?.inconnu === true;
   const perception = personne?.perception ?? null;
   const zone = personne?.zone ?? esquisse?.zone ?? "near";
@@ -105,6 +110,11 @@ export default function VoletPersonne({
             ))}
             {humeur && <li className="rounded-full border border-edge-strong px-2.5 py-0.5 text-xs text-ink-soft">{humeur}</li>}
           </ul>
+        )}
+        {parlerA && id && (
+          <button type="button" onClick={() => parlerA({ id, nom })} className="min-h-11 rounded-full border border-accent px-4 py-1 text-sm text-accent transition-colors hover:bg-panel-raised md:min-h-8">
+            {t("parler")}
+          </button>
         )}
       </div>
 

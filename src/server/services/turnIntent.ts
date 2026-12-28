@@ -89,6 +89,7 @@ import {
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
@@ -715,7 +716,7 @@ export type IntentChoice =
       qty?: number;
     }
   /** V3.2-101 (ADR 0125) : `oracle`, posé par la route d'après le classement, jamais reçu du navigateur ; le d20 se lance ici. */
-  | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood };
+  | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood; /** V4-228 : le tour est un échange avec un présent, reconnu par la route (`preparerLaConversation`). */ echange?: EchangeDuTour };
 
 /**
  * V3.2-10 — les refus propres à un échange : l'offre a quitté la carte, l'objet
@@ -1221,6 +1222,7 @@ export async function executeIntent(
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
     corrected: params.corrected,
+    ...(choice.kind === "free" && choice.echange ? { echange: choice.echange } : {}),
   };
 
   // Action libre : aucune resolution, et c'est un CHOIX consigne comme tel.
@@ -1724,6 +1726,10 @@ export async function proposeIntentRequest(
     text: string;
     corrected: boolean;
     choice: RollChoice;
+    /** V4-228 : le sujet sur lequel la cible hésite ; le test est alors l'action Influence, quoi que dise la phrase. */
+    sujet?: CleDeSujet;
+    /** V4-229 : ce qu'elle dit en hésitant, montré avec la demande. */
+    hesitation?: string;
   }
 ): Promise<ProposeIntentOutcome> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
@@ -1778,8 +1784,8 @@ export async function proposeIntentRequest(
   // V4-90 (Influence, option A de l'auteur) : un test de Charisme ou de Dressage sur un présent : accord ou refus sans
   // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
   const influence =
-    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
-      ? await influenceALaPose(supabase, { worldId: params.world.id, campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
+    !cacheEnCombat && choice.kind === "skill_check" && (choice.dc === null || params.sujet) && target?.source === "scene" && target.id.startsWith("entity:")
+      ? await influenceALaPose(supabase, { worldId: params.world.id, campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}), ...(params.sujet ? { surUnSujet: true } : {}) })
       : null;
   if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
   if (influence?.kind === "refus") return { kind: "refus", fait: influence.fait };
@@ -1793,7 +1799,7 @@ export async function proposeIntentRequest(
     basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
   }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
-  const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
+  const ddInfluence = influence?.kind === "test" && (params.sujet || !(choice.kind === "skill_check" && choice.actionId === "deception")) ? influence.dd : null;
 
   // V4-173 (ex-V4-141) : chercher ou pister une créature (la cible, ou « ma proie ») : les modificateurs en situation
   // de la fiche contre elle (l'Avantage de la Marque du chasseur), posés avec le jet.
@@ -1970,7 +1976,7 @@ export async function proposeIntentRequest(
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     ...(moine ? moine.pending : {}),
-    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande } } : {}),
+    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande, ...(params.sujet ? { sujet: params.sujet, ...(params.hesitation ? { replique: params.hesitation } : {}) } : {}) } } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -2695,6 +2701,7 @@ async function finishResolution(
     target_id: pending.target_id,
     target_label: pending.target_label,
     corrected: false,
+    ...(pending.influence?.sujet && verdict ? { echange: { npcId: pending.influence.npc_id, cle: pending.influence.sujet as CleDeSujet, minutes: 1, influence: verdict === "success" ? "reussie" : "ratee" } satisfies EchangeDuTour } : {}),
   };
   const payload = {
     intent,

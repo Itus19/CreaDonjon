@@ -330,11 +330,68 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 
 ### B4.10 Critères
 
-- [ ] Aucun sujet sur une entité que le personnage ne connaît pas de nom.
-- [ ] La liste et la phrase tapée donnent le même échange, sans appel d'IA.
-- [ ] La charge envoyée au client ne porte ni couche, ni issue, ni attitude ressentie, ni rien de ce qui a été tu.
-- [ ] Une réplique fausse et une réplique vraie ont la même forme.
-- [ ] La même conversation rejouée donne les mêmes réponses.
+- [x] Aucun sujet sur une entité que le personnage ne connaît pas de nom.
+- [x] La liste et la phrase tapée donnent le même échange, sans appel d'IA.
+- [x] La charge envoyée au client ne porte ni couche, ni issue, ni attitude ressentie, ni rien de ce qui a été tu.
+- [x] Une réplique fausse et une réplique vraie ont la même forme.
+- [x] La même conversation rejouée donne les mêmes réponses.
+
+### B4.11 Ce que le code a précisé (V4-228)
+
+- **Les étapes d'un sujet.** Une couche peut porter plusieurs choses à dire (trois nouvelles, trois proches). Chacune est une **étape**, à un rang fixe ; insister demande la première étape pas encore dite. La mémoire du PNJ les garde sous `asked:<clé>-<rang + 1>`. La réponse n'est donc jamais décalée quand le monde change.
+- **Une étape refusée n'est pas dite** : la redemander repose la même question. Dite une fois à cette personne, elle ne se redit pas.
+- **« Ta famille »** (`kin`, repris de V4-238) s'ajoute aux sujets fixes quand la personne a des proches : un premier proche en ouverte, les suivants en réservée. Un proche seulement calculé reçoit sa page par le témoignage.
+- **Une relation réservée au MJ est gardée**, et la dire peut trahir (servir quelqu'un en secret).
+- **Quelque chose à protéger** ne concerne que qui mène une intrigue (instigateur, complice) et ses proches, pour les étapes qui touchent à cette intrigue ou à ses autres rôles. Un témoin ou une victime n'a rien à protéger.
+- **Une ignorance feinte renvoie vers quelqu'un comme une vraie** : sinon l'absence de renvoi dénoncerait le mensonge.
+- **Une personne sans page** (une esquisse) n'a que des étapes ouvertes, et ne garde pas de mémoire ; « Qui es-tu » lui donne son nom et sa page.
+- **Un métier que sa fiche n'écrit pas** se dit par sa façon de vivre, en une phrase ; une personne malhonnête ne l'avoue pas.
+- **« Les nouvelles »** sont celles de la vie du monde, puis une légende de la ville (dix minutes).
+- **Plusieurs présents et personne de nommé** : la phrase se joue comme un tour ordinaire, le moteur ne choisit pas à la place de la personne qui joue.
+- **Une question sans sujet connu** (« je demande à Bran s'il a peur du noir ») va au récit quand un modèle est joignable ; sans modèle, la liste s'affiche. Un sujet nommé que le personnage ne connaît pas (« des nouvelles de la guilde », « au sujet du trésor ») et « je parle à Bran » montrent toujours la liste.
+- **Demander où est un habitant sans nom** (« le garde ») garde le chemin de V4-22.
+- **« Du travail » et « Le commerce » sans rien à offrir** ne sont pas des sujets : la phrase se joue comme un tour ordinaire.
+
+### B4.12 Les répliques (V4-229)
+
+**La forme.** Une réplique tient en une ou deux phrases autour de ce que le moteur a décidé, et s'écrit dans un fait : « Bran refuse de répondre : « Non. » ». Le verbe suit la **sorte** de réplique (§B4.8), jamais l'issue ni la couche : un mensonge prend les tournures d'une vérité, au même tirage.
+
+**La manière.** La façon de parler d'une fiche est un texte libre. Des racines de mots la ramènent à l'une des cinq manières ; sinon elle se tire une fois pour la personne.
+
+| Manière | Se lit dans | Comment elle parle |
+|---|---|---|
+| bref | sec, bourru, las, à voix basse | peu de mots, sans politesse |
+| familier | chaleureux, simple, vif, direct | tutoie, phrases parlées |
+| bavard | volubile, enjôleur, par digressions | s'exclame, se met en avant |
+| posé | poli, précis, solennel, doux | phrases entières, formules |
+| hésitant | cherche ses mots, timide, chevrotant | silences, reprises |
+
+**Un mot de plus, au plus** : le salut au premier échange, sinon l'attitude, sinon un tic de la fiche. L'attitude est celle que la personne **montre** (sa façade si elle en porte une) : froide, neutre ou chaleureuse.
+
+**L'écriture.** Ni la personne qui parle ni celle qui écoute ne s'accordent en genre. Aucune préposition devant un nom inséré. Une tournure n'ajoute aucun fait, et ne laisse pas entendre qu'elle ment.
+
+**La variété.** Trois tournures au moins par sorte et par manière. La graine est (partie, personne, sujet, échange) ; la tournure de la réplique précédente ne revient pas aussitôt.
+
+**Se répéter.** Quand il n'y a rien de plus à savoir, la personne redit ce qu'elle a déjà dit, vrai ou faux. Elle ne le fait ni pour une réponse longue, ni si elle en veut au personnage. Une ignorance feinte se tient jusqu'au bout.
+
+**Ce qui se rapporte.** Un trait ou un secret écrit sur sa propre fiche à la troisième personne ne se met pas dans sa bouche : « Bran se confie : « Que cela reste entre nous. » Ce que le personnage en retient : … ».
+
+### B4.13 L'écran (V4-230)
+
+**Où.** La liste des sujets s'ouvre au-dessus de la barre de saisie : la réplique, les sujets et la phrase tapée se lisent au même endroit, volet fermé ou sur téléphone.
+
+**Comment elle s'ouvre.** « Parler » sur une personne présente, ou une phrase dont le sujet n'est pas reconnu. Dans les deux cas aucun tour ne passe. Elle suit ensuite chaque échange, et se retire pendant un jet demandé, un combat, ou quand la personne n'est plus là.
+
+| Ce qui se passe | Ce que l'écran montre |
+|---|---|
+| sujet neuf | un point d'accent |
+| sujet abordé | estompé ; le choisir encore insiste |
+| la personne hésite | sa réplique dans le fil, la demande de jet, « Ne pas insister » |
+| la réponse apprend quelque chose | « Noté au wiki : », avec un lien par page |
+| un mensonge | la même chose qu'une vérité ; « Quelque chose sonne faux. » s'il est décelé, dans la réplique |
+| la patience s'épuise | « Bran a pris congé », plus aucun sujet |
+
+**Prendre congé** ferme la liste sans jouer de tour. La personne reste celle à qui une phrase sans nom s'adresse, tant que la conversation dure (§B4.6).
 
 ---
 

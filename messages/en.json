@@ -2485,6 +2485,25 @@
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },
+    "conversation": {
+      "parler": "Talk",
+      "parlerA": "Talk to {nom}",
+      "avec": "Talking with {nom}",
+      "prendreConge": "Take leave",
+      "fermer": "Close",
+      "conge": "{nom} has taken leave",
+      "congeSuite": "Give it some time before talking again.",
+      "sansTour": "What do you want to talk about? No turn has passed.",
+      "appris": "Added to the wiki:",
+      "neuf": "new topic",
+      "aborde": "already discussed",
+      "insister": "Already discussed: choosing it again means insisting.",
+      "phrases": {
+        "aborder": "I talk to {nom}.",
+        "neuf": "I talk to {nom}: {sujet}.",
+        "aborde": "I press {nom}: {sujet}."
+      }
+    },
     "voyage": {
       "aria": "Journey in progress",
       "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",
@@ -3507,6 +3526,7 @@
       "plusTard": "Later",
       "garderPrete": "Keep ready",
       "annuler": "Cancel",
+      "nePasInsister": "Let it go",
       "sansJet": "No roll",
       "vraiDe": "Real die",
       "valider": "Confirm"
