@@ -52,4 +52,6 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Deux défauts d'avant corrigés en passant : la chute d'un État pouvait citer la naissance d'un autre déjà là au départ, absente du journal ; et une capitale déplacée après le présent revenait à celle de la carte à chaque année jouée (dix fois un an ne donnait pas dix ans d'un coup).
 - Une vérification du banc précisée : une ville du camp vaincu qui passe de 0,38 à 0,43 de richesse sort de la misère, elle ne s'est pas enrichie de la guerre (un cas sur 240 000 ; le seuil est la moitié de la richesse ordinaire).
 - Écarts à la consigne, expliqués au §13.6 de la spec : l'ordre de la couche, le réglage des entrées et des sorties, et le budget (110 à 140 ms au lieu de 40).
-- Reste, faute des tickets dont cela dépend : les raids des bandes (V4-216), les captifs au marché noir (V4-88 : la ville dit déjà que la traite s'y cache), l'effet des classes (V4-39), et le fait `captifs_liberes` quand le personnage libère ou rachète quelqu'un (V4-220, à brancher dès que les deux sont fusionnés).
+- Les raids des bandes (V4-216) : raccordés le 28 décembre, voir la spécification.
+- L'effet des classes (V4-39) est raccordé. L'histoire sait appliquer le fait `captifs_liberes` (V4-220), mais aucun geste du jeu ne l'écrit encore : libérer ou racheter quelqu'un reste raconté.
+- Reste, faute du ticket dont cela dépend : les captifs au marché noir (V4-88 : la ville dit déjà que la traite s'y cache).
