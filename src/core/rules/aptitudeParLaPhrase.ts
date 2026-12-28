@@ -1,4 +1,5 @@
 import { nommeDansLaPhrase } from "./clerc";
+import { NOMBRES } from "./quantite";
 
 /**
  * V4-197 — une aptitude de sous-classe qui se joue d'un clic à la table se dit
@@ -72,4 +73,16 @@ export function partsDansLaPhrase(
   if (!dit) return null;
   if (pourLeReste !== null && reste > 0) parts[pourLeReste] = (parts[pourLeReste] ?? 0) + reste;
   return parts;
+}
+
+/**
+ * V4-197 (Bastion de loi, Soldat des dieux) — la quantité qu'une activation fait choisir (`amount`), dite dans la phrase :
+ * un nombre, en chiffres ou en lettres, devant « point(s) », « dé(s) » ou un dé (« d8 »). Rien de dit : `null`.
+ */
+export function quantiteDansLaPhrase(texte: string): number | null {
+  const mots = Object.keys(NOMBRES).sort((a, b) => b.length - a.length).join("|");
+  const m = new RegExp(`(?:^|[^\\p{L}\\d])(\\d{1,2}|${mots})\\s+(?:de\\s+(?:mes\\s+|ses\\s+)?)?(?:points?|dés?|d\\d{1,2})(?![\\p{L}\\d])`, "iu").exec(texte);
+  if (!m) return null;
+  const brut = m[1]!.toLowerCase();
+  return /^\d+$/.test(brut) ? Number(brut) : (NOMBRES[brut] ?? null);
 }

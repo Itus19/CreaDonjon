@@ -4,6 +4,7 @@ import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { modePoste, urlDuPortail } from "@/lib/poste/mode";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getOwnProfile } from "@/src/server/repos/account";
 import { resolveBackgroundSelection } from "@/src/server/services/backgroundImages";
@@ -105,6 +106,8 @@ export default async function RootLayout({
       lang={locale}
       data-mode={mode}
       data-contrast={contrast}
+      // V4-4 : sur l'app installée, les liens à copier portent l'adresse du portail (`lib/poste/origineDesLiens.ts`).
+      data-portail={modePoste() ? urlDuPortail() : undefined}
       style={{ ["--h" as string]: background.hue, ["--c" as string]: background.chroma, ["--bg-blur" as string]: `${bgBlur}px` }}
       className={`${geistSans.variable} ${outfit.variable} ${geistMono.variable} h-full antialiased`}
     >

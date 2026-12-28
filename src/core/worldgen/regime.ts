@@ -1,8 +1,10 @@
+import { PART_ORDINAIRE, PART_QUI_PESE } from "./vice";
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
+import { MORES_AXES, type MoresAxis } from "./moeurs";
 import { deriveSeed } from "./seed";
 
 /**
@@ -186,10 +188,26 @@ export function initialRegime(settlement: SettlementBlockData): RegimeBlockData 
 const STABILITE_DE_REFERENCE = 0.6;
 
 /**
+ * V4-35 (specs/histoire-du-monde.md §14.5) — ce que des mœurs extrêmes font à
+ * l'équilibre : là où l'on aime obéir, l'emprise est forte et le pouvoir
+ * reconnu ; l'entraide et la piété tiennent les gens ensemble.
+ */
+const MOEURS_DU_REGIME: ReadonlyArray<readonly [RegimeAggregate, MoresAxis, number]> = [
+  ["grip", "freedom", -20],
+  ["legitimacy", "freedom", -10],
+  ["cohesion", "mutual_aid", 15],
+  ["cohesion", "piety", 5],
+  ["crime", "mutual_aid", -8],
+];
+
+/** V4-217 — l'écart au poids ordinaire du vice où il corrompt au plus. */
+const VICE_AU_PLUS = 0.08;
+
+/**
  * V3.2-195 (spec §7.5) — l'équilibre d'une ville tirée d'une carte hérite du
  * présent de l'histoire : la stabilité de son État, une famine (la
  * prospérité tombe, le crime monte), une épidémie, une guerre, des réfugiés
- * (la cohésion se tend). Une famine ou une épidémie finie récemment pèse à
+ * (la cohésion se tend), V4-35 : ses mœurs. Une famine ou une épidémie finie récemment pèse à
  * moitié. Les chiffres vivent ici, jamais dans un prompt (règle 8).
  */
 function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, population: number): void {
@@ -212,6 +230,15 @@ function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, popu
   if (h.war) {
     add("stability", -5);
     add("grip", 5);
+  }
+  if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
+  // V4-217 (spec §13.8) : une ville où la drogue pèse a plus de crime et travaille moins ; le vice corrompt, au plus de 10.
+  if (h.vice) {
+    if (h.vice.users > PART_QUI_PESE) {
+      add("crime", 10);
+      add("prosperity", -5);
+    }
+    add("corruption", 10 * Math.min(1, Math.max(0, h.vice.weight - PART_ORDINAIRE.vice) / VICE_AU_PLUS));
   }
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
 }

@@ -1,12 +1,15 @@
 import "server-only";
 import type { WorldCapabilities } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { estUnPiedDuSac } from "@/src/core/nature/sac";
 import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
+import type { SceneState } from "@/src/core/rules/scene";
 import type { PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import {
+  NOURRITURE_QUOTA_KG,
   PORTIONS,
   apportDeLAchat,
   apportDuRepos,
@@ -24,6 +27,7 @@ import { readCurrencySystemForEntity } from "@/src/server/services/currencySyste
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { serverRng } from "@/src/server/services/rng";
+import { mangerDuSac } from "@/src/server/services/plantes";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 
 type TypedClient = SupabaseClient<Database>;
@@ -57,17 +61,20 @@ export function jetDeConstitution(mod: number): () => number {
   return () => serverRng.nextInt(20) + 1 + mod;
 }
 
-function vivresPortes(sac: InventoryBlockData | null): { ration: string | null; outre: boolean } {
+/** `cueilli` (V4-76) : à défaut de ration, ce qu'on a cueilli ou pris et qu'on sait bon à manger, en portions d'un repas. */
+function vivresPortes(sac: InventoryBlockData | null): { ration: string | null; cueilli: { id: string; nom: string; portions: number } | null; outre: boolean } {
   let ration: string | null = null;
+  let cueilli: { id: string; nom: string; portions: number } | null = null;
   let outre = false;
   for (const item of sac?.items ?? []) {
     if (item.qty <= 0) continue;
+    if (item.wild?.known && item.wild.edible && !estUnPiedDuSac(item) && "label" in item && item.qty >= 1 && (!cueilli || item.qty > cueilli.portions)) cueilli = { id: item.id, nom: item.label, portions: Math.floor(item.qty) };
     const nom = "label" in item ? item.label : item.ref.kind === "rule" ? item.ref.key : "";
     const sorte = sorteDeVivre(nom);
     if (sorte === "ration" && ration === null) ration = item.id;
     if (sorte === "outre") outre = true;
   }
-  return { ration, outre };
+  return { ration, cueilli, outre };
 }
 
 /**
@@ -91,6 +98,8 @@ export async function repasDuTour(
     jetCon: () => number;
     /** V4-172 (Autosubsistance) : les capacités de monde du personnage (`sustenance.none`). */
     capacites?: WorldCapabilities;
+    /** V4-77 : où et quand, pour la plante prise pour une autre qu'on avale ; son monde apprend son vrai nom. */
+    plantes: { worldId: string; scene: Pick<SceneState, "time" | "locationId"> };
   }
 ): Promise<{ etat: SurvieEtat; epuisement: number; faits: string[]; repas: Apport }> {
   const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon, params.capacites);
@@ -101,7 +110,7 @@ export async function repasDuTour(
   if (params.dort) {
     const sac = await readInventorySnapshot(supabase, params.entityId);
     const porte = vivresPortes(sac);
-    const apport = apportDuRepos(etat, { ration: porte.ration !== null, outre: porte.outre });
+    const apport = apportDuRepos(etat, { ration: porte.ration !== null || porte.cueilli !== null, outre: porte.outre });
     if (apport.nourritureKg > 0 && porte.ration) {
       const systeme = await readCurrencySystemForEntity(supabase, { entityId: params.entityId, campaignId: params.campaignId });
       const mange = await applyTrade(supabase, { entityId: params.entityId, trade: { give: [{ kind: "item", itemId: porte.ration, qty: 1 }], receive: [] }, actorUserId: params.callerId, system: systeme });
@@ -111,6 +120,15 @@ export async function repasDuTour(
         etat = consommer(etat, { nourritureKg: PORTIONS.ration });
         repas.nourritureKg += PORTIONS.ration;
         faits.push("Avant de dormir, une ration est mangée.");
+      }
+    } else if (apport.nourritureKg > 0 && porte.cueilli) {
+      // V4-76 : seulement ce qui manque à la journée, dans ce que le personnage a cueilli.
+      const qty = Math.min(porte.cueilli.portions, Math.ceil((NOURRITURE_QUOTA_KG - etat.nourritureKg) / PORTIONS.repas));
+      const suites = await mangerDuSac(supabase, { ...params.plantes, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, itemId: porte.cueilli.id, portions: qty });
+      if (suites !== null) {
+        etat = consommer(etat, { nourritureKg: qty * PORTIONS.repas });
+        repas.nourritureKg += qty * PORTIONS.repas;
+        faits.push(`Avant de dormir, ${qty > 1 ? `${qty} portions sont mangées` : "une portion est mangée"} : ${porte.cueilli.nom}.`, ...suites);
       }
     }
     if (apport.eauL > 0) {

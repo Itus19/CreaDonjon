@@ -30,14 +30,16 @@ const TERME_SAUTERELLES = E.TERME_SAUTERELLES;
 const tirage = Co.tirage;
 const precipitationOf = Cl.precipitationOf;
 
-/** Les greniers gardent au plus un an et demi de besoin ; ils perdent 5 % par an. */
-export const STOCK_MAX = 1.5;
+/** Les greniers gardent au plus deux ans de besoin (V4-232 : un an et demi laissait trop de famines durer) ; ils perdent 5 % par an. */
+export const STOCK_MAX = 2;
 const STOCK_USURE = 0.95;
 /** Une voisine garde toujours tant d'années de son besoin, et donne au plus la moitié du reste. */
-const VOISINE_GARDE = 0.3;
+const VOISINE_GARDE = 0.2;
 const VOISINE_PART = 0.5;
-/** Un manque plus petit, après secours, est une disette passagère, pas une famine. */
-export const SEUIL_FAMINE = 0.15;
+/** Les tournées de secours d'une année : ce qu'une voisine à court ne peut donner, les autres le donnent à la suivante. */
+const TOURNEES = 4;
+/** Un manque plus petit, après secours, est une disette passagère, pas une famine (V4-232 : un quart du besoin). */
+export const SEUIL_FAMINE = 0.25;
 /** Une éruption proche ne laisse que cette part de la récolte, de un à trois ans. */
 const RECOLTE_VOLCANIQUE = 0.4;
 /** La mémoire des termes de perte : une famine se nourrit des mauvaises années d'avant. */
@@ -182,28 +184,35 @@ export interface Commerce {
  * V3.2-190 — remplace `secourir` quand l'économie tourne : le surplus des
  * villes reliées ne vient que par un lien ouvert, au prorata de son volume.
  * Une ville assiégée ou sous embargo n'est plus secourue.
+ *
+ * V4-232 — par tournées : quand une voisine n'a pas de quoi donner sa part, les
+ * autres la prennent aux tournées suivantes, au prorata de ce qui leur reste. Sans cela, une ville avait faim à
+ * côté d'une voisine aux greniers pleins, dont le lien portait peu.
  */
 export function secourirParLeCommerce(i: number, stock: number[], voisins: readonly number[], besoin: ArrayLike<number>, fondee: ArrayLike<number>, commerce: Commerce): void {
   const d = commerce.debut[i];
-  let total = 0;
-  for (let v = 0; v < voisins.length; v++) {
-    const j = voisins[v];
-    if (fondee[j] && stock[j] > VOISINE_GARDE * besoin[j]) total += commerce.volume[d + v];
+  for (let tournee = 0; tournee < TOURNEES && stock[i] < 0; tournee++) {
+    let total = 0;
+    for (let v = 0; v < voisins.length; v++) {
+      const j = voisins[v];
+      const surplus = fondee[j] ? stock[j] - VOISINE_GARDE * besoin[j] : 0;
+      if (surplus > 0 && commerce.volume[d + v] > 0) total += tournee === 0 ? commerce.volume[d + v] : surplus;
+    }
+    if (total <= 0) return;
+    const manque = -stock[i];
+    let recu = 0;
+    for (let v = 0; v < voisins.length; v++) {
+      const j = voisins[v];
+      const volume = commerce.volume[d + v];
+      if (!fondee[j] || volume <= 0) continue;
+      const surplus = stock[j] - VOISINE_GARDE * besoin[j];
+      if (surplus <= 0) continue;
+      const don = Math.min(surplus * VOISINE_PART, (manque * (tournee === 0 ? volume : surplus)) / total);
+      stock[j] -= don;
+      recu += don;
+    }
+    stock[i] += recu;
   }
-  if (total <= 0) return;
-  const manque = -stock[i];
-  let recu = 0;
-  for (let v = 0; v < voisins.length; v++) {
-    const j = voisins[v];
-    const volume = commerce.volume[d + v];
-    if (!fondee[j] || volume <= 0) continue;
-    const surplus = stock[j] - VOISINE_GARDE * besoin[j];
-    if (surplus <= 0) continue;
-    const don = Math.min(surplus * VOISINE_PART, (manque * volume) / total);
-    stock[j] -= don;
-    recu += don;
-  }
-  stock[i] += recu;
 }
 
 /** Ce que la couche garde entre deux appels sans le mettre dans l'état : des tableaux de travail, réutilisés. */
@@ -224,7 +233,7 @@ export function travailRecoltes(monde: MondeSim): TravailRecoltes {
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
-const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
+export const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
 const TERME_DE_PREFIXE: Readonly<Record<string, number>> = { climate_era: TERME_FROID, drought: TERME_SECHERESSE, eruption: TERME_ERUPTION, locusts: TERME_SAUTERELLES };
 
 function ajouterCause(liste: string[], id: string): void {
@@ -232,7 +241,7 @@ function ajouterCause(liste: string[], id: string): void {
 }
 
 /** Les événements d'où vient le manque de la ville `i` cette année (seulement quand elle a faim). */
-function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year: number, liste: string[]): void {
+export function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year: number, liste: string[]): void {
   const c = state.climat;
   const rec = state.recoltes;
   const r = monde.region[i];

@@ -111,6 +111,16 @@ export function freeCastKey(spellKey: string, freeCast?: Pick<FreeCast, "pool">)
   return `${FREE_CAST_PREFIX}${freeCast?.pool ?? spellKey}`;
 }
 
+/**
+ * V4-197 (Échappatoire brumeuse) — les usages gratuits comme ressources d'activation (`free-cast:<sort>`, leur nombre
+ * en maximum) : une aptitude peut lancer le sort en dépensant l'un d'eux (« lancer foulée brumeuse en Réaction »,
+ * sans emplacement, sur le quota de la Foulée des fées). L'à-volonté n'en donne aucune.
+ */
+export function ressourcesDesLancersGratuits(accordes: readonly { key: string; freeCast?: FreeCastResolu }[]): { key: string; max: number }[] {
+  const out = accordes.flatMap((g) => (g.freeCast && typeof g.freeCast.uses === "number" ? [{ key: freeCastKey(g.key, g.freeCast), max: g.freeCast.uses }] : []));
+  return out.filter((t, i) => out.findIndex((x) => x.key === t.key) === i);
+}
+
 /** Les usages gratuits que le repos recharge ; l'à-volonté (Maîtrise des sorts) n'en compte aucun. Une réserve partagée ne compte qu'une fois. */
 export function freeCastTrackers(accordes: readonly { key: string; freeCast?: FreeCastResolu }[]): { key: string; recharge: "short_rest" | "long_rest" }[] {
   const out = accordes.flatMap((g) => (g.freeCast && g.freeCast.uses !== "at_will" ? [{ key: freeCastKey(g.key, g.freeCast), recharge: g.freeCast.refresh }] : []));

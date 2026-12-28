@@ -24,13 +24,15 @@ import { vitesseDesAurasPour } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { poserLeDernierPasDe, spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { cleTeleportHorsCombat, poserDepart } from "@/src/core/rules/departDeTeleportation";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
 import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
 import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { typeDeLaLigne } from "@/src/server/services/typesDesSources";
 import { serverRng } from "@/src/server/services/rng";
@@ -605,9 +607,22 @@ export async function moveParticipant(
  */
 export async function teleporterSurLePlan(
   supabase: TypedClient,
-  params: { campaignId: string; combat: CombatRow; ligne: CombatParticipantRow; vers: Point; callerIsGm: boolean; userId: string; locale: Locale; /** V4-113 : le verbe du journal (« est repoussé·e ») ; défaut : se téléporte. */ verbe?: string },
+  params: {
+    campaignId: string;
+    combat: CombatRow;
+    ligne: CombatParticipantRow;
+    vers: Point;
+    callerIsGm: boolean;
+    userId: string;
+    locale: Locale;
+    /** V4-113 : le verbe du journal (« est repoussé·e ») ; défaut : se téléporte. */ verbe?: string;
+    /** V4-197 (Foulée des fées) : la règle par laquelle la ligne se téléporte elle-même ; sa place de départ se note. */
+    regle?: string;
+  },
 ): Promise<boolean> {
   const before = params.ligne.pos_x !== null && params.ligne.pos_y !== null ? { x: Number(params.ligne.pos_x), y: Number(params.ligne.pos_y) } : null;
+  // V4-197 : « l'espace que vous venez de quitter », sur le compte du tour de la ligne (`departDeTeleportation.ts`).
+  if (params.regle && before) await noterLeDepart(supabase, { campaignId: params.campaignId, combat: params.combat, ligneId: params.ligne.id, depuis: before, regle: params.regle, callerIsGm: params.callerIsGm });
   let written: { before: unknown; after: unknown };
   if (params.callerIsGm) {
     const after = await updateCombatParticipant(supabase, params.ligne.id, { position: params.vers });
@@ -631,6 +646,43 @@ export async function teleporterSurLePlan(
 }
 
 /**
+ * V4-197 (Foulée des fées) — la place de départ d'une téléportation par une règle, notée sur le compte du tour de la
+ * ligne (`turn_usage.once`) : à l'écriture de la nouvelle place, ou dès l'annonce quand le jeton se posera à la main.
+ * La ligne est relue (son compte a pu changer pendant l'activation) ; une joueuse écrit par une demande signée.
+ *
+ * Coût (QUOTAS) : une lecture de la ligne (signée pour une joueuse), une écriture.
+ */
+export async function noterLeDepart(
+  supabase: TypedClient,
+  p: { campaignId: string; combat: CombatRow; ligneId: string; depuis: Point; regle: string; callerIsGm: boolean },
+): Promise<void> {
+  const ligne = p.callerIsGm ? await getCombatParticipantById(supabase, p.ligneId) : (await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combat.id })).find((l) => l.id === p.ligneId);
+  if (!ligne) return;
+  const usage = turnUsageOf(ligne.turn_usage);
+  const apres = { ...usage, once: poserDepart(usage.once, { round: p.combat.round, regle: p.regle, depuis: p.depuis }) };
+  if (p.callerIsGm) await updateCombatParticipant(supabase, ligne.id, { turnUsage: apres as unknown as Json });
+  else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: apres }] });
+}
+
+/**
+ * V4-197 (Foulée des fées) — une téléportation par une règle sans place sur un plan (hors combat, ou jeton non posé) :
+ * notée dans l'état de jeu de qui se téléporte, à la minute (`teleport:<règle>`), pour l'option qui la suit.
+ *
+ * Coût (QUOTAS) : la lecture et l'écriture de l'état de jeu.
+ */
+export async function noterLaTeleportSansPlan(supabase: TypedClient, p: { entityId: string; campaignId: string; regle: string; callerId: string; callerIsGm: boolean }): Promise<void> {
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  await applyRuntimeStateChange(supabase, {
+    entityId: p.entityId,
+    campaignId: p.campaignId,
+    patch: { resources: { ...etat.resources, [cleTeleportHorsCombat(p.regle)]: Math.floor(Date.now() / 60000) } },
+    note: "Téléportation notée (hors du plan)",
+    actor: p.callerIsGm ? "gm" : "player",
+    actorUserId: p.callerId,
+  });
+}
+
+/**
  * V4-147 (esquisse A) — « Placer les jetons » : la place qu'une poussée ou une
  * traction a calculée, signée par le serveur à l'annonce (`signerPlacement`),
  * écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité). Le
@@ -645,7 +697,7 @@ export async function placerUnJetonSigne(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; userId: string; jeton: string; locale: Locale },
 ): Promise<{ ok: true; participantId: string; position: Point } | { ok: false; reason: "invalid_token" | "not_found" | "ended" | "not_yours" | "refused" }> {
-  const lu = lirePlacement(params.jeton, engineSigningKeyFromEnv());
+  const lu = lirePlacement(params.jeton, cleDesJetons());
   if (!lu || lu.combat !== params.combatId) return { ok: false, reason: "invalid_token" };
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };

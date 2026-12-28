@@ -1,9 +1,12 @@
 import { useTranslations } from "next-intl";
+import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 /**
  * G-3 — le bloc « Ville » en lecture : des paires clé/valeur, sans la graine
- * (un détail de tirage, pas une information du lieu).
+ * (un détail de tirage, pas une information du lieu). V4-35 (esquisse B) :
+ * les mœurs en puces, trois au plus, en doré quand un trait est très marqué ;
+ * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
   const t = useTranslations("fiche.ville");
@@ -16,14 +19,28 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
     { libelle: t("peuples"), valeur: liste(data.peoples) },
     { libelle: t("metiers"), valeur: liste(data.trades) },
   ];
+  const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
+  const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       {lignes.map((l) => (
         <div key={l.libelle} className="contents">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{l.libelle}</dt>
+          <dt className={libelle}>{l.libelle}</dt>
           <dd className="text-ink">{l.valeur}</dd>
         </div>
       ))}
+      {moeurs.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("moeurs")}</dt>
+          <dd className="flex flex-wrap items-center gap-1.5">
+            {moeurs.map((m) => (
+              <span key={m.mot} className={`rounded-full border px-2 py-0.5 text-xs ${m.fort ? "border-accent/60 text-accent" : "border-edge text-ink-soft"}`}>
+                {m.mot}
+              </span>
+            ))}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

@@ -4,7 +4,7 @@ import type { ReserveDeDegats } from "@/src/core/rules/effectList";
 import { zSaveRequestEffect } from "@/src/core/rules/saveRequest";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { engineSigningKeyFromEnv, type EngineSigningKey } from "@/src/server/services/engineSigning";
+import { cleDesJetons, type EngineSigningKey } from "@/src/server/services/engineSigning";
 import { lire, signer } from "@/src/server/services/jetonsDeDeplacement";
 
 /**
@@ -87,7 +87,7 @@ export function retenirLaReserve(p: {
   const reserve = p.reserve;
   const jeton = signerReserve(
     { combat: p.combatId, entity: p.entityId, label: p.label.slice(0, 200), total: reserve.total, plafond: reserve.plafond, cibles: lignes.map((l) => l.id), ...(reserve.damage_type ? { damage_type: reserve.damage_type } : {}), ...(p.sauvegardes ? { sauvegardes: { ...p.sauvegardes } } : {}), ...(p.onSuccess ? { on_success: p.onSuccess } : {}), ...(p.demandes && p.demandes.length > 0 ? { demandes: p.demandes } : {}) },
-    engineSigningKeyFromEnv(),
+    cleDesJetons(),
   );
   return {
     effects: p.effects.filter((e) => !(e.action === "deal_damage" && e.pool)),

@@ -1,4 +1,4 @@
-# ☐ V4-99 — Les plantes altérées par la magie · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-99 — Les plantes altérées par la magie · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,12 +15,19 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Dans un monde, la même espèce altérée a toujours la même propriété ; dans un monde d'une autre graine, la répartition diffère (test).
-- [ ] Sur mille cueillettes sous forte empreinte, au plus une sur dix est altérée ; aucune sous empreinte nulle (test).
-- [ ] Une teinte `fire` tire plus souvent une propriété de feu que les autres teintes (test).
-- [ ] Après une trouvaille, la suivante au même endroit attend des années de jeu (test).
-- [ ] Une plante altérée non reconnue ne montre ni son nom ni sa propriété, y compris dans le JSON envoyé au navigateur (test).
+- [x] Dans un monde, la même espèce altérée a toujours la même propriété ; dans un monde d'une autre graine, la répartition diffère (test).
+- [x] Sur mille cueillettes sous forte empreinte, au plus une sur dix est altérée ; aucune sous empreinte nulle (test).
+- [x] Une teinte `fire` tire plus souvent une propriété de feu que les autres teintes (test).
+- [x] Après une trouvaille, la suivante au même endroit attend des années de jeu (test).
+- [x] Une plante altérée non reconnue ne montre ni son nom ni sa propriété, y compris dans le JSON envoyé au navigateur (test).
 
 **Dépend de.** V4-76, V4-77, V4-98 ; V4-61 pour les règles des propriétés.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026, sans migration).
+- **Le tirage** : `src/core/nature/alterations.ts`. `proprieteAlteree(monde, espèce)` ne prend pas la teinte, contrairement au ticket : sinon la même espèce changerait de propriété d'une terre à l'autre, et le premier critère tomberait. La teinte pèse sur ce qui pousse dans la contrée (`affinite`), donc une terre de feu donne bien plus de propriétés de feu.
+- **Les règles** : `reglesDesPlantes.ts`, dans le vocabulaire commun (V4-61) ou par un poison du SRD ; `data/nature/alterations.json` ne garde que noms, teintes et signes. Le tableau est dans la spec, §3.8.
+- **En jeu, en solo** : trouver, reconnaître, manger, appliquer, étudier, montrer, préparer un ouvrage, vendre (`piedsAlteres.ts`). La scène garde la contrée et le jour d'un pied pris, sans dire lequel.
+- **Esquisse A** retenue par le fil : une ligne au sac, un encart sur la page de l'espèce.
+- **Réparé au passage** : la fin du §3.8, les §3.9 et §4 et le début du §5 de la spec, effacés par erreur avec V4-77.
+
+**Ce qui n'est pas joué.** Le fourrage altéré se vend seulement : aucune règle ne suit la fatigue d'une monture. La Givrelle ne garde pas la viande fraîche. La Sangreline aide son porteur ; la poser sur quelqu'un d'autre attend un geste de premiers secours en solo.

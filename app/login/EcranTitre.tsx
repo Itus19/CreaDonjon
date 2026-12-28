@@ -26,6 +26,8 @@ interface EcranTitreProps {
   tagline: string;
   logoKey: AppLogoKey;
   logoUrl: string | null;
+  /** Sur l'app installée (V4-4), l'adresse du portail, où se crée un compte ; `null` ailleurs. */
+  portail: string | null;
 }
 
 /**
@@ -34,7 +36,7 @@ interface EcranTitreProps {
  * mène toujours à un compte « tag » (nom + mot de passe, aucun email) ; `/signup`
  * (compte à email) n'est pas lié d'ici.
  */
-export function EcranTitre({ name, tagline, logoKey, logoUrl }: EcranTitreProps) {
+export function EcranTitre({ name, tagline, logoKey, logoUrl, portail }: EcranTitreProps) {
   const t = useTranslations("ecranTitre");
   const [panneau, setPanneau] = useState<PanneauTitre>("menu");
   const searchParams = useSearchParams();
@@ -69,9 +71,15 @@ export function EcranTitre({ name, tagline, logoKey, logoUrl }: EcranTitreProps)
             >
               {t("seConnecter")}
             </button>
-            <button type="button" onClick={() => setPanneau("creation")} className={PILULE}>
-              {t("creerCompte")}
-            </button>
+            {portail ? (
+              <a href={`${portail}/login`} className={`${PILULE} text-center`}>
+                {t("creerCompteSurLePortail")}
+              </a>
+            ) : (
+              <button type="button" onClick={() => setPanneau("creation")} className={PILULE}>
+                {t("creerCompte")}
+              </button>
+            )}
             <button type="button" onClick={() => setPanneau("invitation")} className={PILULE}>
               {t("lienInvitation")}
             </button>

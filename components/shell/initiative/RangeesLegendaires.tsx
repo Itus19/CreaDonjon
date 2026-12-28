@@ -7,8 +7,7 @@ import { pastilles, usagesApresLegendaire, type ActionLegendaireAffichee, type A
 import type { Lancable } from "@/lib/ui/initiative";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import RangeesLancer from "./RangeesLancer";
-
-const BOUTON = "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-ink";
+import RangeeDAction from "./RangeeDAction";
 
 /**
  * V4-115 (F3, esquisse A choisie par l'auteur le 12 décembre 2026) — les actions légendaires d'une créature,
@@ -88,21 +87,19 @@ export default function RangeesLegendaires({
           a.verrouillee ? t("legendaireVerrouillee") : null,
         ].filter((m): m is string => m !== null);
         return (
-          <li key={a.nom} className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className="truncate text-sm font-semibold text-ink">{a.nom}</b>
-              <small className="truncate text-xs text-ink-muted">{detail.join(" · ")}</small>
-            </span>
-            <button
-              type="button"
-              disabled={!contexte.enCours || contexte.sonTour || !a.possible || busy}
-              title={!contexte.enCours ? t("jetsApresDebut") : contexte.sonTour ? t("legendaireSonTour") : undefined}
-              onClick={() => void jouer(a)}
-              className={BOUTON}
-            >
-              {t("lancer")} ▸
-            </button>
-          </li>
+          <RangeeDAction
+            key={a.nom}
+            nom={a.nom}
+            detail={detail.join(" · ")}
+            boutons={[
+              {
+                libelle: <>{t("lancer")} ▸</>,
+                onClick: () => void jouer(a),
+                inactif: !contexte.enCours || contexte.sonTour || !a.possible || busy,
+                raison: !contexte.enCours ? t("jetsApresDebut") : contexte.sonTour ? t("legendaireSonTour") : undefined,
+              },
+            ]}
+          />
         );
       })}
       {erreur && (

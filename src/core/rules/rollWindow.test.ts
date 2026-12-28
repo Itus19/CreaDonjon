@@ -190,6 +190,39 @@ describe("eligibleReactions : qui peut réagir", () => {
 });
 
 describe("applyRollOperations : ce que la réaction fait au jet", () => {
+  it("V4-197 (Marée du chaos) : l'Avantage donné garde le plus haut de deux d20 ; au Désavantage, un d20 neuf ; déjà à l'Avantage, rien", () => {
+    const jet: PendingRoll = { ...attaque(), natural: 6, total: 11 };
+    const haut = applyRollOperations(jet, [{ actorId: "ens", operations: [{ op: "grant_advantage" }], numbers: {} }], des(14));
+    expect([haut.roll.natural, haut.roll.total, haut.roll.advantage]).toEqual([15, 20, "advantage"]);
+    const bas = applyRollOperations(jet, [{ actorId: "ens", operations: [{ op: "grant_advantage" }], numbers: {} }], des(2));
+    expect([bas.roll.natural, bas.roll.total]).toEqual([6, 11]);
+    const annule = applyRollOperations({ ...jet, advantage: "disadvantage" }, [{ actorId: "ens", operations: [{ op: "grant_advantage" }], numbers: {} }], des(2));
+    expect([annule.roll.natural, annule.roll.advantage]).toEqual([3, undefined]);
+    const deja = applyRollOperations({ ...jet, advantage: "advantage" }, [{ actorId: "ens", operations: [{ op: "grant_advantage" }], numbers: {} }], des(19));
+    expect(deja.roll.natural).toBe(6);
+  });
+
+  it("V4-197 (Comme par hasard) : le sujet « other », le jet d'une autre créature, jamais le sien", () => {
+    const HASARD = activation({ id: "hasard", trigger: { on: "roll", roll: "d20", subject: "other", when: "rolled" }, roll_operations: [{ op: "add_die", count: n(1), faces: n(4), sign: 1 }] });
+    expect(eligibles(attaque(), [candidat("ens", HASARD)]).choices).toHaveLength(1);
+    expect(eligibles({ ...attaque(), roller: "ens" }, [candidat("ens", HASARD)]).choices).toEqual([]);
+  });
+
+  it("V4-197 (Équilibre restauré) : seulement un d20 à l'Avantage ou au Désavantage, qui redevient un jet simple", () => {
+    const EQUILIBRE = activation({
+      id: "equilibre",
+      trigger: { on: "roll", roll: "d20", subject: "any", when: "rolled", advantage_state: true },
+      roll_operations: [{ op: "straight" }],
+    });
+    expect(eligibles(attaque(), [candidat("ens", EQUILIBRE)]).choices).toEqual([]);
+    expect(eligibles({ ...attaque(), advantage: "advantage" }, [candidat("ens", EQUILIBRE)]).choices).toHaveLength(1);
+    const jet: PendingRoll = { ...attaque(), natural: 18, total: 23, advantage: "advantage" };
+    const r = applyRollOperations(jet, [{ actorId: "ens", operations: [{ op: "straight" }], numbers: {} }], des(3));
+    expect([r.roll.natural, r.roll.total, r.roll.advantage]).toEqual([4, 9, undefined]);
+    const simple = applyRollOperations({ ...jet, advantage: undefined }, [{ actorId: "ens", operations: [{ op: "straight" }], numbers: {} }], des(3));
+    expect(simple.roll.natural).toBe(18);
+  });
+
   it("V4-197 (Éclat protecteur) : le Désavantage imposé garde le plus bas de deux d20", () => {
     const jet: PendingRoll = { ...attaque(), natural: 15, total: 20 };
     const bas = applyRollOperations(jet, [{ actorId: "clerc", operations: [{ op: "impose_disadvantage" }], numbers: {} }], des(4));
@@ -760,5 +793,47 @@ describe("V4-197 — Frappes élémentaires : les dégâts du coup changent de t
   it("n'a de sens que sur des dégâts", () => {
     expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, [{ op: "convert_damage", damage_type: "fire" }])).toHaveLength(1);
     expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "convert_damage", damage_type: "fire" }])).toHaveLength(0);
+  });
+});
+
+describe("V4-197 — Égide projetée : la garde de celui qui réagit prend les dégâts (`reservoir_takes`)", () => {
+  const degats = (): PendingRoll => ({ ...attaque(), kind: "damage", roller: "orc", natural: null, total: 9, ac: null, damage: { base: 9, multiplier: 1 }, damageType: "slashing" });
+  const garde = { actorId: "mage", operations: [{ op: "reservoir_takes" as const, key: "egide-arcanique" }], numbers: {} };
+
+  it("le jet ne change pas ; il dit quelle garde prend les dégâts", () => {
+    const apres = applyRollOperations(degats(), [garde], des()).roll;
+    expect(apres.total).toBe(9);
+    expect(apres.damage?.prisPar).toEqual({ who: "mage", key: "reservoir:egide-arcanique" });
+  });
+
+  it("n'a de sens que sur des dégâts", () => {
+    expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, [{ op: "reservoir_takes", key: "garde" }])).toHaveLength(1);
+    expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "reservoir_takes", key: "garde" }])).toHaveLength(0);
+  });
+});
+
+describe("V4-197 — Présage : un dé noté remplace le d20 (`replace_natural`)", () => {
+  const presage = (valeur: number) => ({ actorId: "devin", operations: [{ op: "replace_natural" as const, value: { op: "ref" as const, name: "resource.presage-1.value" } }], numbers: { "resource.presage-1.value": valeur } });
+
+  it("le d20 devient le dé noté ; le total suit", () => {
+    const r = applyRollOperations(attaque(), [presage(2)], des()).roll;
+    expect(r.natural).toBe(2);
+    expect(r.total).toBe(attaque().total - attaque().natural! + 2);
+  });
+
+  it("un dé absent (0) ne change rien", () => {
+    expect(applyRollOperations(attaque(), [presage(0)], des()).roll).toEqual(attaque());
+  });
+});
+
+describe("V4-197 — Calque illusoire : l'attaque qui touche rate (`force_miss`)", () => {
+  const calque = { actorId: "illusionniste", operations: [{ op: "force_miss" as const }], numbers: {} };
+  it("une touche devient un raté", () => {
+    const touche = attaque({ natural: 15, total: 25, ac: 14 });
+    expect(outcomeOf(touche)).toBe("hit");
+    expect(outcomeOf(applyRollOperations(touche, [calque], des()).roll)).toBe("miss");
+  });
+  it("un coup critique aussi", () => {
+    expect(outcomeOf(applyRollOperations(attaque({ natural: 20, total: 30, ac: 14 }), [calque], des()).roll)).toBe("miss");
   });
 });

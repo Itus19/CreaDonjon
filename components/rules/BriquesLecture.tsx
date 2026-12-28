@@ -145,12 +145,16 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.depense", { montant: formatFormulaNode(e.amount), cle: e.key }) };
     case "grant_inspiration":
       return { titre: t("lecture.inspiration") };
+    case "give_item":
+      return { titre: t("lecture.donneObjet", { objet: e.item }) };
     case "cast_spell":
       return { titre: t("lecture.lancerSort", { sort: e.spell }), ...(e.free ? { detail: t("lecture.sansEmplacement") } : {}) };
     case "transform":
       return { titre: t("lecture.forme", { forme: e.form }), detail: t(`lecture.modeForme.${e.mode}`) };
     case "summon":
       return { titre: t("lecture.invoquer", { creature: e.creature }), ...(e.count ? { detail: formatFormulaNode(e.count) } : {}) };
+    case "fill_reservoir":
+      return { titre: t("lecture.remplirReservoir"), detail: `${e.mode === "set" ? "=" : "+"} ${formatFormulaNode(e.amount)} (max ${formatFormulaNode(e.max)})` };
     case "restore_resource":
       return { titre: t("lecture.regagner", { ressource: nomsUtilisations.get(e.key) ?? e.key }), detail: e.all ? t("lecture.tout") : formatFormulaNode(e.amount ?? { op: "num", value: 0 }) };
   }

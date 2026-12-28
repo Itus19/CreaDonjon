@@ -17,9 +17,9 @@ type TypedClient = SupabaseClient<Database>;
 export async function consumeGrantedToken(
   supabase: TypedClient,
   effects: readonly ActiveDurableEffect[],
-  params: { instanceId: string; bearer: string },
+  params: { instanceId: string; bearer: string; uses?: number },
 ): Promise<void> {
-  const r = consumeToken(effects, { instanceId: params.instanceId, by: params.bearer });
+  const r = consumeToken(effects, { instanceId: params.instanceId, by: params.bearer, ...(params.uses ? { uses: params.uses } : {}) });
   if (!r.ok) throw new Error(`Jeton introuvable ou d'un autre porteur (${r.reason}).`);
   // V4-107 (D7) : un jeton sans limite ne change pas ; rien à écrire.
   if (effects.find((e) => e.instanceId === params.instanceId)?.tokenUnlimited) return;

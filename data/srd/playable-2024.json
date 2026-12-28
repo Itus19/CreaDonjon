@@ -7134,6 +7134,68 @@
       ]
     }
   },
+  "mage-hand": {
+    "_regle": "Main du mage (sort mineur, 1 minute) : action Magie, une main spectrale à 9 m ; elle est un objet de sort sur le plan (on ne la cible pas, elle n'a ni tour ni PV), posée à 9 m puis 9 m par tour, comptés au tour du lanceur (V4-197 : Omniprésence de l'Arnaqueur arcanique mesure sa seconde cible depuis elle). Ce qu'elle manipule reste au récit (effet décrit de spell-effects-2024.json).",
+    "activation": {
+      "activations": [
+        {
+          "id": "mage-hand",
+          "label": {
+            "fr": "Main du mage",
+            "en": "Mage Hand"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "mage-hand"
+            },
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "mage-hand",
+              "replaces": true,
+              "object_move": {
+                "placement_m": 9,
+                "per_turn_m": 9
+              }
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "mage-hand",
+          "label": {
+            "fr": "Main du mage",
+            "en": "Mage Hand"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Une main spectrale et flottante apparaît en un point que vous choisissez à portée. La main persiste pour toute la durée."
+        }
+      ]
+    }
+  },
   "spiritual-weapon": {
     "_regle": "Arme spirituelle (sort, niveau 2, concentration 1 minute) : action Bonus, une arme spectrale à 18 m ; attaque de sort au corps à corps, 1d8 + mod. d'incantation de force ; à chaque tour, par une action Bonus, elle attaque de nouveau tant que le sort dure ; +1d8 par niveau au-delà du 2e (V4-107 : jeton sans limite, D7 ; l'arme est un objet de sort sur le plan : on ne la cible pas, elle n'a ni tour ni PV, la frappe se mesure depuis elle, pose à 18 m puis 6 m par tour, comptés au tour du lanceur).",
     "activation": {
