@@ -214,6 +214,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-195 (Discours captivant) : la cible que le lanceur ou ses compagnons combattent réussit d'office (lu par l'appelant, issue `success`). */
       success_if_fighting?: true;
+      /**
+       * V4-247 (Amis) : la cible qui porte déjà cet effet (son `id`), posé par le même lanceur, réussit d'office
+       * (« si le sort l'a visée dans les dernières 24 heures ») ; lu par l'appelant, qui connaît ses effets.
+       */
+      success_if_bears?: string;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
       /**
@@ -684,6 +689,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       success_if_fighting: z.literal(true).optional(),
+      success_if_bears: z.string().min(1).max(60).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
       splash_m: z.number().positive().max(30).optional(),
       splash_skips_target: z.literal(true).optional(),

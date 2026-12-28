@@ -80,3 +80,8 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - Un coup de zone porte `also_damage` : d'autres dégâts, d'un autre type, sous la même sauvegarde, moitié sur la même réussite (`resoudreCoup`, `degatsEnPlus` ; joués à la table, en solo par `zonesALaTable`, et au début du tour d'un PNJ en solo). La Tempête radieuse de Jallarzi ne fait plus qu'une sauvegarde pour ses radiants et son tonnerre.
 - **Limites qui restent** (chacune une brique) : le souvenir de 24 heures d'Amis ; la laisse de Duel forcé et ses deux fins ; la réussite sans dégâts du Cercle de pouvoir (`degatsAvecDerobade` ne connaît que l'Esquive totale) ; la créature bannie qui quitte le plan.
+
+### Lot 6 — le souvenir de 24 heures d'Amis (28 décembre)
+
+- Une sauvegarde porte `success_if_bears` : la cible qui porte encore cet effet, posé par le même lanceur, réussit d'office (`ciblesQuiSeSouviennent`, `spellCast.ts`). Lu en solo (`soloSpells`) et à la table (`targetedRoll`), une lecture des effets des cibles seulement pour un sort qui le demande.
+- Amis pose, réussi ou raté, un effet « le souvenir du sort » de 24 heures sur sa cible ; relancé sur elle dans ce délai, il échoue d'office.

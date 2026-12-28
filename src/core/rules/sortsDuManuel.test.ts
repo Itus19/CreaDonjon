@@ -7,6 +7,7 @@ import { desDeVieApresDepense } from "./pacteDeLaLame";
 import { repousseeParLaZone, resoudreCoup } from "./zones";
 import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
+import { ciblesQuiSeSouviennent } from "./spellCast";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -134,5 +135,16 @@ describe("V4-247 — un coup de zone à deux types de dégâts sous une sauvegar
   it("ratée, les deux entiers ; réussie, la moitié de chacun", () => {
     expect(resoudreCoup(coup, 3, { nextInt: () => 0 })).toMatchObject({ degats: { amount: 10, damage_type: "radiant" }, degatsEnPlus: { amount: 7, damage_type: "thunder" } });
     expect(resoudreCoup(coup, 20, { nextInt: () => 0 })).toMatchObject({ degats: { amount: 5 }, degatsEnPlus: { amount: 3 } });
+  });
+});
+
+describe("V4-247 — la cible qui se souvient du sort réussit d'office (Amis)", () => {
+  it("seulement l'effet de ce lanceur, sur cette cible", () => {
+    const effets = [
+      { bearer: "pnj-1", effectId: "souvenir", source: "pj" },
+      { bearer: "pnj-2", effectId: "souvenir", source: "autre" },
+      { bearer: "pnj-3", effectId: "autre-effet", source: "pj" },
+    ];
+    expect([...ciblesQuiSeSouviennent(effets, { effectId: "souvenir", lanceur: "pj", cibles: ["pnj-1", "pnj-2", "pnj-3", "pnj-4"] })]).toEqual(["pnj-1"]);
   });
 });

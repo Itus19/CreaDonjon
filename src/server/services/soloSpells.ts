@@ -21,7 +21,7 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
-import { issueSiCombattue } from "@/src/core/rules/spellCast";
+import { ciblesQuiSeSouviennent, issueSiCombattue } from "@/src/core/rules/spellCast";
 import { conversionDansLaPhrase, sansComposanteVerbale, sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, illusionAuLieuDEmplacement, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { proposalsAfterSpell, suiteNommeeDansLaPhrase } from "@/src/core/rules/afterSpell";
@@ -53,7 +53,7 @@ import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAu
 import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
-import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { DurableEffect, TargetFilter } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { exclueParSesEtats } from "@/src/core/rules/targetRestriction";
 import { etatsTenusParLeSort } from "@/src/core/rules/desarmement";
@@ -1042,6 +1042,19 @@ export async function castSoloSpell(
     // V4-195 (Discours captivant) : celles-là réussissent d'office.
     const siCombattue = mechanics?.save?.successIfFighting ? ("success" as const) : ("advantage" as const);
     const combattues = new Set((mechanics?.save?.advantageIfFighting || mechanics?.save?.successIfFighting) && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
+    // V4-247 (Amis) : la cible qui porte encore le souvenir du sort, posé par ce lanceur, réussit d'office.
+    // Coût (QUOTAS) : une lecture des effets des cibles, seulement pour un sort qui le demande.
+    const souvenu = mechanics?.save?.successIfBears;
+    const seSouviennent = souvenu && params.campaignId
+      ? ciblesQuiSeSouviennent(
+          (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: lues.map((l) => l.id), participantIds: lues.map((l) => l.id) })).flatMap((r) => {
+            const porteur = r.entity_id ?? r.combat_participant_id;
+            const e = porteur ? effectFromRow(r, porteur) : null;
+            return e ? [{ bearer: e.bearer, effectId: e.effectId, source: e.source }] : [];
+          }),
+          { effectId: souvenu, lanceur: ctx.entityId, cibles: lues.map((l) => l.id) },
+        )
+      : new Set<string>();
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
     let intensifiee: string | null = null;
     const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
@@ -1052,7 +1065,7 @@ export async function castSoloSpell(
         const selon = imposee === "fail" ? "fail" : imposee === "disadvantage" ? avecDesavantage(l.selonEtats) : l.selonEtats;
         const issueLue = l.id === intensifiee ? avecDesavantage(selon) : selon;
         // V4-180 (Domination) : en combat, la cible que le camp du lanceur combat fait son jet avec l'Avantage.
-        const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue, siCombattue) : issueLue;
+        const issue = seSouviennent.has(l.id) ? "success" : combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue, siCombattue) : issueLue;
         const etat: TriggerActorState = {
           conditions: [],
           features: [],
