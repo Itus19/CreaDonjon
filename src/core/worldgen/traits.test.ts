@@ -107,6 +107,33 @@ describe("repartitionsDeLaVille — V4-32", () => {
     expect(repartitionsDeLaVille({ peoples: [] }, repli)).toEqual([{ repartition: repartitionDuPeuple(7, "ville"), part: 1 }]);
   });
 
+  describe("l'espèce que la carte donne à un peuple", () => {
+    const ville = (history_present: object) => repartitionsDeLaVille({ peoples: [], history_present }, repli);
+    const tirage = (peuples: PersonneATirer["peuples"], reste: Partial<PersonneATirer> = {}) => Array.from({ length: 200 }, (_, i) => tirerLesTraits({ id: `g${i}`, texte: "", peuples, ...reste }));
+
+    it("ses gens en ont le physique, dit par la lignée ou, sur une page plus ancienne, par les peuples d'aujourd'hui", () => {
+      const nains = ville({ ancestry: { seed: 3, peoples: [{ key: "a", share: 100, climate: 5, species: "dwarf" }] } });
+      expect(nains).toEqual([{ repartition: repartitionDuPeuple(3, "a", { espece: "dwarf", climat: 5 }), part: 100, espece: "dwarf" }]);
+      expect(ville({ ancestry: { seed: 3, peoples: [{ key: "a", share: 100, climate: 5 }] }, species: [{ people: "a", name: "Nain" }] })).toEqual(nains);
+      expect(tirage(nains).every((t) => t.stature === "short")).toBe(true);
+    });
+
+    it("une humaine d'une ville naine n'a pas la stature d'une naine, qu'elle ait ou non une lignée humaine", () => {
+      const nains = { repartition: repartitionDuPeuple(3, "a", { espece: "dwarf" }), part: 90, espece: "dwarf" };
+      const autres = { repartition: repartitionDuPeuple(3, "b"), part: 10 };
+      for (const peuples of [[nains], [nains, autres]]) {
+        for (const qui of [{ especes: { species: "human", ancestries: [] } }, { texte: "Une humaine venue du port." }]) {
+          expect(part(tirage(peuples, qui), (t) => t.stature === "short")).toBeLessThan(0.6);
+        }
+      }
+    });
+
+    it("un peuple à écailles n'a pas de cheveux", () => {
+      const gens = tirage([{ repartition: repartitionDuPeuple(3, "a", { espece: "dragonborn" }), part: 1, espece: "dragonborn" }]);
+      for (const t of gens) expect([t.skin, t.hair_color, t.hair_style]).toEqual(["scaled", undefined, undefined]);
+    });
+  });
+
   it("un pays froid éclaircit, un pays chaud fonce, en moyenne", () => {
     const clairs = (climat: number) => {
       let somme = 0;

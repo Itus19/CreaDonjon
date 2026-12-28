@@ -51,6 +51,20 @@ describe("la page d'une figure", () => {
     expect(communs((i) => `m${i}`)).toBeGreaterThan(communs(() => null) + 0.3);
   });
 
+  it("une figure d'un peuple nain est naine, où qu'elle ait vécu, et ses cheveux blanchissent à son rythme (V4-32)", () => {
+    const nain = { key: "dwarf", name: "Nain", lifespan: 350, adult: 50 };
+    const traits = (especes: Map<string, typeof nain>, i: number, naissance: number) => {
+      const f: ResumeFigure = ["X", 0, 0, "c-grane", i % 2 ? ["m", "m"] : null, null, "v", naissance, null, [`war_end:${i}:x`], 5];
+      return Object.fromEntries(traitsDeFigure(figureDuResume(f), { ...resume, figures: [f] }, { graine: 5, peuples: [], especes }).entries.map((e) => [e.label, e.value]));
+    };
+    const cent = Array.from({ length: 100 }, (_, i) => i);
+    expect(new Set(cent.map((i) => traits(new Map([["c-grane", nain]]), i, 900).Stature)).size).toBe(1);
+    expect(new Set(cent.map((i) => traits(new Map(), i, 900).Stature)).size).toBeGreaterThan(1);
+    const blancs = (especes: Map<string, typeof nain>) => cent.filter((i) => /gris|blanc|poivre/i.test(String(traits(especes, i, 900).Cheveux))).length;
+    expect(blancs(new Map())).toBeGreaterThan(80);
+    expect(blancs(new Map([["c-grane", nain]]))).toBe(0);
+  });
+
   it("chaque rôle a une fiche allégée prévue", () => {
     for (const a of Object.values(ARCHETYPE_DE_FIGURE)) expect(NPC_SHEET_BY_ARCHETYPE[a]).toBeTruthy();
   });

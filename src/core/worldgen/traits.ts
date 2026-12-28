@@ -131,7 +131,16 @@ export function repartitionDuPeuple(graineDuMonde: number, peuple: string, { esp
 /** Ce qu'on sait des gens d'une ville : ses peuples déclarés, et leurs lignées quand l'histoire du monde les a suivies. */
 export interface GensDeLaVille {
   peoples: readonly { key: string; share: number }[];
-  history_present?: { ancestry?: { seed: number; peoples: readonly { key: string; share: number; climate: number | null }[] } };
+  history_present?: {
+    ancestry?: { seed: number; peoples: readonly { key: string; share: number; climate: number | null; species?: string }[] };
+    /** V4-41 — l'espèce des peuples d'aujourd'hui, par son nom. */
+    species?: readonly { people: string; name: string }[];
+  };
+}
+
+function unPeuple(graine: number, cle: string, part: number, options: { espece: string; climat?: number | null }): PeupleATirer {
+  const espece = especeDe(`${options.espece} ${cle}`)?.cle;
+  return { repartition: repartitionDuPeuple(graine, cle, options), part, ...(espece ? { espece } : {}) };
 }
 
 /**
@@ -141,10 +150,12 @@ export interface GensDeLaVille {
  * est le sien (`cle`) : on s'y ressemble quand même.
  */
 export function repartitionsDeLaVille(ville: GensDeLaVille, repli: { graine: number; cle: string }): PersonneATirer["peuples"] {
-  const lignees = ville.history_present?.ancestry;
-  if (lignees) return lignees.peoples.map((p) => ({ repartition: repartitionDuPeuple(lignees.seed, p.key, { climat: p.climate }), part: p.share }));
+  const { ancestry: lignees, species } = ville.history_present ?? {};
+  // Une page née avant que ses lignées portent leur espèce la lit chez ses peuples d'aujourd'hui.
+  const especeDuPeuple = (cle: string, dite?: string) => dite ?? species?.find((e) => e.people === cle)?.name ?? "";
+  if (lignees) return lignees.peoples.map((p) => unPeuple(lignees.seed, p.key, p.share, { espece: especeDuPeuple(p.key, p.species), climat: p.climate }));
   const declares = ville.peoples.length > 0 ? ville.peoples : [{ key: repli.cle, share: 1 }];
-  return declares.map((p) => ({ repartition: repartitionDuPeuple(repli.graine, p.key), part: p.share }));
+  return declares.map((p) => unPeuple(repli.graine, p.key, p.share, { espece: especeDuPeuple(p.key) }));
 }
 
 /** La répartition d'ensemble d'une ville, en parts de 1 par trait : pour comparer deux lieux. */
@@ -191,13 +202,23 @@ const DEJA_DIT: Record<Trait, RegExp> = {
   bearing: /\b(boite|boiteu\w*|voutee?|demarche|raide)\b/,
 };
 
+/** L'espèce humaine n'a pas d'entrée dans `especes.ts` : elle a le physique de son peuple. */
+const HUMAINE = /\bhumaine?s?\b/;
+
+/** Un peuple où tirer quelqu'un : sa répartition, sa part, et son espèce quand on la connaît (elle est déjà dans la répartition). */
+export interface PeupleATirer {
+  repartition: Repartition;
+  part: number;
+  espece?: string;
+}
+
 export interface PersonneATirer {
   /** Son identifiant : la graine en découle. La même personne a toujours la même tête. */
   id: string;
   /** Tout ce que sa page dit déjà (nom, textes, encadrés). Tait un trait, donne l'âge, le métier et l'espèce ; rien n'en est recopié. */
   texte: string;
-  /** Les répartitions possibles et leur part : une par peuple de la ville. */
-  peuples: readonly { repartition: Repartition; part: number }[];
+  /** Les peuples possibles : ceux de la ville. */
+  peuples: readonly PeupleATirer[];
   /** V4-33 — ce que ses parents connus lui transmettent (`traitsATransmettre`) ; un seul : l'autre compte comme la répartition du lieu. */
   parents?: readonly TraitsPhysiques[];
   /** V4-34 — ses espèces connues, par leur clé de règles ; celle que son texte nomme l'emporte. */
@@ -261,12 +282,15 @@ function tirer(rng: SeededRng, poids: readonly number[]): number {
 export function tirerLesTraits(personne: PersonneATirer): TraitsPhysiques {
   const dit = sansAccent(personne.texte);
   const rng = (nom: string) => new SeededRng(deriveSeed(0, personne.id, "traits", nom));
-  const nommee = especeDe(dit)?.cle ?? personne.especes?.species ?? null;
+  const nommee = especeDe(dit)?.cle ?? personne.especes?.species ?? (HUMAINE.test(dit) ? "human" : null);
   const ascendances = (personne.especes?.ancestries ?? []).filter((cle) => nommee !== null && (especeDe(cle)?.cle ?? cle) !== (especeDe(nommee)?.cle ?? nommee));
   const especes = nommee === null ? [] : [nommee, ...ascendances].map((cle) => especeDe(cle));
   const melee = especes.length > 1;
   const metier = METIERS.find((m) => m.motif.test(dit));
-  const duPeuple = personne.peuples.length > 0 ? personne.peuples[tirer(rng("peuple"), personne.peuples.map((p) => p.part))]!.repartition : COMMUNE;
+  // Une humaine d'une ville elfe n'a pas la stature d'une elfe : on ne naît que d'un peuple de son espèce, ou dont on ne sait pas l'espèce.
+  const sienne = nommee === null ? null : (especeDe(nommee)?.cle ?? nommee);
+  const possibles = personne.peuples.filter((p) => sienne === null || !p.espece || p.espece === sienne);
+  const duPeuple = possibles.length > 0 ? possibles[tirer(rng("peuple"), possibles.map((p) => p.part))]!.repartition : COMMUNE;
 
   const grandAge = !personne.avantLAge && GRAND_AGE.test(personne.texte);
   const estTransmis = (trait: Trait): trait is TraitTransmis => (TRAITS_TRANSMIS as readonly Trait[]).includes(trait);
@@ -285,10 +309,14 @@ export function tirerLesTraits(personne: PersonneATirer): TraitsPhysiques {
       return marques.length > 0 ? marques[rng(t).nextInt(marques.length)]! : null;
     }
     const recu = personne.parents?.length && estTransmis(t) && !(t === "hair_color" && grandAge) ? herite(rng(`parents-${t}`), t, personne.parents) : null;
-    return recu ?? valeursDe(t)[tirer(rng(t), poidsDe(t))]!;
+    const poids = poidsDe(t);
+    const valeurs: readonly string[] = valeursDe(t);
+    // Une valeur voisine de celle d'un parent n'est retenue que si les siens la portent : deux naines n'ont pas d'enfant de taille humaine.
+    const duParent = personne.parents?.some((p) => p[t] === recu);
+    return recu !== null && (duParent || poids[valeurs.indexOf(recu)]! > 0) ? recu : valeurs[tirer(rng(t), poids)]!;
   };
-  // Une espèce sans cheveux n'en a pas ; un enfant de deux espèces en a, sauf s'il a tiré la peau à écailles.
-  const chauve = melee ? especes.some((e) => e?.sansCheveux) && valeurDe("skin") === "scaled" : especes[0]?.sansCheveux;
+  // Une espèce sans cheveux n'en a pas ; un enfant de deux espèces, ou d'un peuple à écailles, en a sauf s'il a tiré cette peau.
+  const chauve = especes.length === 1 ? especes[0]?.sansCheveux : valeurDe("skin") === "scaled";
   const tus = (trait: Trait) => DEJA_DIT[trait].test(dit) || (chauve && (trait === "hair_color" || trait === "hair_style"));
   return Object.fromEntries(TRAITS.filter((t) => !tus(t)).flatMap((t) => { const v = valeurDe(t); return v === null ? [] : [[t, v]]; })) as TraitsPhysiques;
 }
@@ -359,9 +387,9 @@ const GENERATION = 28;
  * cousines, l'autre parent a donc le même air : c'est ce qui rend une dynastie
  * reconnaissable, avec les mêmes poids que pour tout le monde.
  */
-export function traitsDeLaMaison(graine: number, maison: string, generation: number, peuples: PersonneATirer["peuples"]): TraitsPhysiques {
+export function traitsDeLaMaison(graine: number, maison: string, generation: number, peuples: PersonneATirer["peuples"], especes?: EspecesDUnePersonne): TraitsPhysiques {
   let membre: TraitsPhysiques | null = null;
-  for (let g = 0; g <= generation; g++) membre = tirerLesTraits({ id: `${graine}:maison:${maison}:${g}`, texte: "", peuples, ...(membre ? { parents: [membre, membre] } : {}) });
+  for (let g = 0; g <= generation; g++) membre = tirerLesTraits({ id: `${graine}:maison:${maison}:${g}`, texte: "", peuples, ...(especes ? { especes } : {}), ...(membre ? { parents: [membre, membre] } : {}) });
   return membre!;
 }
 

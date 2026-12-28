@@ -9,11 +9,12 @@ import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { entreesDesEvenements, fusionnerEntrees, presentApres } from "@/src/core/worldgen/history/absence";
-import { avecLaNatureDe, presentDe, presentPourLaVille, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
+import { avecLaNatureDe, presentDe, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
 import { rattraper } from "@/src/core/worldgen/history/rattrapage";
 import { laVisite, phraseDuChangement, type VisiteDeVille } from "@/src/core/worldgen/history/visite";
 import { VISITES_GARDEES } from "@/src/core/worldgen/history/visiteDeVille";
 import { compresserInstantane, decompresserInstantane, depuisInstantane } from "@/src/core/worldgen/history/sim/instantane";
+import { presentDeLaPage } from "@/src/core/worldgen/toWorldExport";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { updateBlockContent } from "@/src/server/services/blocks";
@@ -106,7 +107,7 @@ export async function rattraperLaVilleDeLaScene(
     instantane = r.instantane;
     await ecrireLaFrise(supabase, { userId: p.userId, blocs, r, world: g.world, siteId, annee: instantane.etat.year });
     const present = resume && histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
-    if (present) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: presentPourLaVille(present) });
+    if (present && histoire) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: presentDeLaPage(siteId, present, histoire, g.world.cultures) });
   }
 
   const v = laVisite({ instantane, world: g.world, siteId, quand, avant, rattrapage: r.changements.saisons > 0 ? r.changements : null });

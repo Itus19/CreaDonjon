@@ -82,12 +82,13 @@ export const zSettlementHistoryPresent = z.object({
   /**
    * V4-32 : de quels peuples descendent ses gens, et la graine qui donne à
    * chacun son visage (`repartitionsDeLaVille`). `climate` : celui de leur
-   * pays, en °C. Facultatif : absent d'une histoire plus ancienne.
+   * pays, en °C ; `species` : la clé de leur espèce, quand la carte en donne
+   * une (V4-41). Facultatif : absent d'une histoire plus ancienne.
    */
   ancestry: z
     .object({
       seed: z.number().int().min(0).max(0xffffffff),
-      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable() })).min(1).max(40),
+      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable(), species: z.string().min(1).max(120).optional() })).min(1).max(40),
     })
     .optional(),
   /** V4-37 : la langue du peuple le plus nombreux, pour nommer qui l'on y croise. */

@@ -9,9 +9,9 @@ import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
 import { especesDeLaVille, memoireDeLaVille } from "./history/temoins";
-import { presentDe, presentPourLaVille } from "./history/present";
+import { presentDe, presentPourLaVille, type PresentDeVille } from "./history/present";
 import { especesDuMonde } from "./longevite";
-import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
 import type { SettlementClimate } from "../weather/climate";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 
@@ -160,7 +160,25 @@ export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>
  */
 export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, cultures: AbstractWorld["cultures"] = []) {
   const present = presentDe(site.id, resume, site.regionId);
-  return { ...site.settlement, siteId: site.id, ...(present && resume ? { history_present: { ...presentPourLaVille(present), ...souvenirsDeLaVille(site.id, present.peuples, resume, cultures) } } : {}) };
+  return { ...site.settlement, siteId: site.id, ...(present && resume ? { history_present: presentDeLaPage(site.id, present, resume, cultures) } : {}) };
+}
+
+/**
+ * Le présent d'une ville tel que sa page le garde : celui de l'histoire, et ce
+ * que les espèces de la carte y ajoutent. V4-32 : une lignée porte l'espèce de
+ * son peuple, même si plus personne en ville ne se dit de ce peuple.
+ */
+export function presentDeLaPage(siteId: string, present: PresentDeVille, resume: HistorySummary, cultures: AbstractWorld["cultures"]): SettlementHistoryPresent {
+  const { ancestry, ...reste } = presentPourLaVille(present);
+  const especes = especesDuMonde({ cultures });
+  const lignees = ancestry && {
+    ...ancestry,
+    peoples: ancestry.peoples.map((p) => {
+      const espece = especes.get(p.key);
+      return espece ? { ...p, species: espece.key } : p;
+    }),
+  };
+  return { ...reste, ...(lignees ? { ancestry: lignees } : {}), ...souvenirsDeLaVille(siteId, present.peuples, resume, cultures) };
 }
 
 /** V4-41 — l'espèce des peuples de la ville, et ce que ses habitants les plus âgés ont vu. */
@@ -194,7 +212,7 @@ export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWo
   const present = presentDe(site.id, resume, site.regionId);
   const suite: SettlementBlockData = { ...ville, population: site.settlement.population };
   delete suite.history_present;
-  if (present && resume) suite.history_present = { ...presentPourLaVille(present), ...souvenirsDeLaVille(site.id, present.peuples, resume, cultures) };
+  if (present && resume) suite.history_present = presentDeLaPage(site.id, present, resume, cultures);
   const climat = climatApres(ville.climate, resume, site.id, site.regionId);
   delete suite.climate;
   if (climat) suite.climate = climat;
