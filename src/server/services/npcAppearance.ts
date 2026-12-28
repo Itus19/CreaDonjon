@@ -1,7 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { zInfoboxBlockData, infoboxValueText } from "@/src/core/schemas/blocks/infobox";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { TRAITS_LABEL, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, type PersonneATirer } from "@/src/core/worldgen/traits";
+import { ModeleOccupeError } from "@/src/server/ai/fileLocale";
 import { APPEARANCE_LABEL, HIDDEN_LABEL, blockLabel, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
+import { portraitDeSecours } from "@/src/core/ai/portraitDeSecours";
+import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { excerptFromSegments } from "@/src/core/richtext/excerpt";
 import { zTextBlockData, type TextBlockData } from "@/src/core/schemas/blocks/text";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -36,48 +42,101 @@ function visibleDescription(blocks: readonly BlockRow[]): string | undefined {
   return excerptFromSegments(visible) ?? undefined;
 }
 
+/** Tout ce que la page dit d'une personne, réservé au MJ compris : le tirage s'en sert pour TAIRE un trait déjà dit, jamais pour le recopier. */
+function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): string {
+  const textes = blocks.flatMap((b) => {
+    if (b.block_type === "text") return zTextBlockData.safeParse(b.data).data?.segments.map(segmentPlainText) ?? [];
+    if (b.block_type === "infobox") return zInfoboxBlockData.safeParse(b.data).data?.entries.map((e) => infoboxValueText(e.value)) ?? [];
+    return [];
+  });
+  return [name, ...textes].join("\n");
+}
+
+const estDuTexte = (label: string) => (b: BlockRow) => b.block_type === "text" && blockLabel(b) === label;
+const estLEncadre = (b: BlockRow) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL;
+
+/** Les objets portés à la vue de tous, par leur nom. Un objet caché n'en est jamais. */
+async function portesEnVue(supabase: TypedClient, params: { world: { id: string; slug: string }; locale: Locale; blocks: readonly BlockRow[] }): Promise<string[]> {
+  const gear = zInventoryBlockData.safeParse(params.blocks.find((b) => b.block_type === "inventory")?.data);
+  const portes = gear.success ? gear.data.items.filter((i) => i.equipped === true && i.concealed !== true) : [];
+  return (await nameInventoryItems(supabase, { world: params.world, locale: params.locale, items: portes })).map((i) => i.name);
+}
+
+/**
+ * V4-31 (ADR 0148) — Tire les traits physiques d'un PNJ et les range sur sa
+ * page : un encadré « Traits physiques », lisible de qui voit la fiche, que
+ * chacun peut corriger ; et pour une personne sur quatre un signe que ses
+ * vêtements cachent, réservé au MJ, avec sa difficulté (ADR 0122).
+ *
+ * Des faits du moteur : rien ne passe par l'IA, donc rien dans `ai_proposals`.
+ * Coût : une lecture de la fiche ; une création de bloc, deux avec un signe caché.
+ */
+export async function poserLesTraits(
+  supabase: TypedClient,
+  params: { entityId: string; blocks: readonly BlockRow[]; peuples: PersonneATirer["peuples"]; callerId: string }
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const entity = await getEntityById(supabase, params.entityId);
+  if (!entity) return { ok: false, reason: "not_found" };
+  const texte = toutCeQuiEstEcrit(entity.name, params.blocks);
+  const commun = { entityId: params.entityId, visibilityScopeId: null, createdBy: params.callerId };
+  const encadre = encadreDesTraits(tirerLesTraits({ id: params.entityId, texte, peuples: params.peuples }));
+  const pose = await createBlockWithData(supabase, { ...commun, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", data: encadre });
+  if (!pose.ok) return { ok: false, reason: "forbidden" };
+
+  const cache = params.blocks.some(estDuTexte(HIDDEN_LABEL)) ? null : signeCache(params.entityId, texte);
+  if (cache) {
+    const bloc = oneParagraph(cache.texte, "gm");
+    const data = zTextBlockData.parse({ ...bloc, segments: bloc.segments.map((s) => ({ ...s, concealed: { dc: cache.dc, under: cache.under } })) });
+    const hidden = await createBlockWithData(supabase, { ...commun, blockType: "text", label: HIDDEN_LABEL, visibilityLevel: "gm", data });
+    if (!hidden.ok) console.warn(`Signe caché non écrit pour ${params.entityId}`);
+  }
+  return { ok: true };
+}
+
 export type EnsureNpcAppearanceOutcome = { ok: true; created: boolean } | { ok: false; reason: string };
 
 /**
- * V3.2-54 (retour de l'auteur, 27 novembre) — Donne à un PNJ son bloc
- * « Apparence » : un portrait riche, rédigé par l'IA d'après ce que le moteur
- * a déjà fixé (libellé, description visible, objets portés) et ce que la
- * narration du tour a montré de lui. Il se place en tête de la fiche, lisible
- * de qui voit la fiche. Un détail caché proposé par l'IA part dans un bloc
- * « Ce qui ne se voit pas », réservé au MJ.
+ * V3.2-54, V4-31 — Donne à un PNJ son paragraphe « Apparence », en tête de sa
+ * page : un portrait romancé écrit par l'IA d'après les traits rangés, les
+ * objets portés et sa description visible. Une fois, à la naissance de la page.
  *
- * Règle 9 : l'écriture est tracée par une ligne `ai_proposals`
- * (`create_block`, appliquée d'office comme une note du monde, ADR 0114) ;
- * la personne qui joue la corrige ou la retire dans le wiki.
+ * Sans fournisseur, si l'appel échoue ou s'il contredit deux fois un trait, le
+ * moteur l'assemble par gabarit : la page n'est jamais vide. Exception : un
+ * modèle local seulement occupé (`ModeleOccupeError`) laisse la place, et le
+ * portrait est redemandé au tour suivant.
  *
- * Coût : une lecture des blocs de la fiche, un appel d'IA, une résolution des
- * noms d'objets, deux créations de bloc au plus. Une fois par PNJ.
+ * Règle 9 : le paragraphe de l'IA est tracé par une ligne `ai_proposals`
+ * (appliquée d'office, ADR 0114) ; un portrait refusé aussi, avec ses raisons.
+ *
+ * Coût : une lecture des blocs, un appel d'IA (deux au plus), une résolution
+ * des noms d'objets, une création de bloc.
  */
 export async function ensureNpcAppearance(
   supabase: TypedClient,
-  provider: AiProvider,
-  params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; entityId: string; callerId: string; locale: Locale; narration?: string; place?: string }
+  provider: AiProvider | null,
+  params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; entityId: string; callerId: string; locale: Locale }
 ): Promise<EnsureNpcAppearanceOutcome> {
   const blocks = await listBlocksForEntity(supabase, params.entityId);
-  if (blocks.some((b) => b.block_type === "text" && blockLabel(b) === APPEARANCE_LABEL)) return { ok: true, created: false };
+  if (blocks.some(estDuTexte(APPEARANCE_LABEL))) return { ok: true, created: false };
   const entity = await getEntityById(supabase, params.entityId);
   if (!entity) return { ok: false, reason: "not_found" };
 
-  const inventory = blocks.find((b) => b.block_type === "inventory");
-  const gear = inventory ? zInventoryBlockData.safeParse(inventory.data) : null;
-  const wornItems = gear?.success ? gear.data.items.filter((i) => i.equipped === true && i.concealed !== true) : [];
-  const worn = (await nameInventoryItems(supabase, { world: params.world, locale: params.locale, items: wornItems })).map((i) => i.name);
+  const { mots } = lireLesTraits(zInfoboxBlockData.safeParse(blocks.find(estLEncadre)?.data).data?.entries ?? []);
+  const worn = await portesEnVue(supabase, { world: params.world, locale: params.locale, blocks });
   const description = visibleDescription(blocks);
 
-  const input: NpcPortraitInput = {
-    label: entity.name,
-    worn,
-    ...(description ? { description } : {}),
-    ...(params.place ? { place: params.place } : {}),
-    ...(params.narration ? { narration: params.narration } : {}),
-  };
-  const drafted = await draftNpcPortrait(supabase, provider, { userId: params.callerId, campaignId: params.campaignId, input });
-  if (!drafted.ok) return { ok: false, reason: drafted.reason };
+  let ecrit: { apparence: string | null; errors: string[] } | null = null;
+  if (provider) {
+    try {
+      const input: NpcPortraitInput = { label: entity.name, mots, worn, ...(description ? { description } : {}) };
+      ecrit = await draftNpcPortrait(supabase, provider, { userId: params.callerId, campaignId: params.campaignId, input });
+    } catch (erreur) {
+      if (erreur instanceof ModeleOccupeError) return { ok: false, reason: "modele_occupe" };
+      console.error("Portrait par l'IA impossible, gabarit à la place", params.entityId, erreur);
+      ecrit = { apparence: null, errors: ["appel impossible"] };
+    }
+  }
+  const apparence = ecrit?.apparence ?? portraitDeSecours({ mots, worn });
 
   const created = await createBlockWithData(supabase, {
     entityId: params.entityId,
@@ -86,35 +145,24 @@ export async function ensureNpcAppearance(
     visibilityLevel: "public",
     visibilityScopeId: null,
     createdBy: params.callerId,
-    data: oneParagraph(drafted.portrait.apparence, "public"),
+    data: oneParagraph(apparence, "public"),
   });
   if (!created.ok) return { ok: false, reason: "forbidden" };
   await putFirst(supabase, { entityId: params.entityId, before: blocks, changedBy: params.callerId });
 
-  if (drafted.portrait.cache) {
-    const hidden = await createBlockWithData(supabase, {
-      entityId: params.entityId,
-      blockType: "text",
-      label: HIDDEN_LABEL,
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      createdBy: params.callerId,
-      data: oneParagraph(drafted.portrait.cache, "gm"),
+  if (ecrit) {
+    const accepte = ecrit.apparence !== null;
+    await insertAiProposal(supabase, {
+      worldId: params.world.id,
+      campaignId: params.campaignId,
+      sessionEventId: params.sessionEventId,
+      kind: "create_block",
+      targetEntityId: params.entityId,
+      payload: { label: APPEARANCE_LABEL, ...(accepte ? { apparence: ecrit.apparence } : {}) } as unknown as Json,
+      status: accepte ? "applied" : "rejected",
+      ...(accepte ? { autoApplied: true, appliedAt: new Date().toISOString() } : { validationErrors: ecrit.errors as unknown as Json }),
     });
-    if (!hidden.ok) console.warn(`Détail caché du portrait non écrit pour ${params.entityId}`);
   }
-
-  await insertAiProposal(supabase, {
-    worldId: params.world.id,
-    campaignId: params.campaignId,
-    sessionEventId: params.sessionEventId,
-    kind: "create_block",
-    targetEntityId: params.entityId,
-    payload: { label: APPEARANCE_LABEL, apparence: drafted.portrait.apparence, ...(drafted.portrait.cache ? { cache: drafted.portrait.cache } : {}) } as unknown as Json,
-    status: "applied",
-    autoApplied: true,
-    appliedAt: new Date().toISOString(),
-  });
   return { ok: true, created: true };
 }
 
@@ -130,53 +178,48 @@ async function putFirst(supabase: TypedClient, params: { entityId: string; befor
   if (!moved.ok) console.warn(`Bloc Apparence laissé en fin de fiche (${moved.reason})`);
 }
 
-/** Un portrait par tour au plus : un appel d'IA de plus après la narration, jamais une rafale. */
-const PORTRAITS_PER_TURN = 1;
+/** Au plus trois personnes reçoivent leurs traits dans un tour, avant le récit : quelques écritures, sans IA. Les autres au tour suivant. */
+const TRAITS_PAR_TOUR = 3;
 
 /**
- * V3.2-54 — Après la narration d'un tour solo : le premier PNJ de la pièce
- * sans bloc « Apparence » reçoit son portrait, nourri de ce que la narration
- * vient de montrer. Les autres attendent les tours suivants.
+ * V4-31 — Avant le récit d'un tour solo : les présents sans traits les
+ * reçoivent, pour que le récit les montre dès la première fois. Rend la
+ * personne dont le portrait reste à écrire, APRÈS la réponse
+ * (`ensureNpcAppearance`), une par tour.
  *
  * Réservé au MJ du monde (en solo : la personne qui joue). Une fiche de
  * personnage (`character` : un PJ, un PNJ bâti à la main) n'est jamais
- * complétée d'office.
+ * complétée d'office. Une page qui a déjà son « Apparence » (d'avant ce
+ * ticket, ou écrite à la main) ne reçoit pas de traits : ils la contrediraient.
  *
  * Coût : le droit de MJ, une lecture de la scène et une lecture groupée des
- * blocs des présents à chaque tour ; un portrait (`ensureNpcAppearance`)
- * seulement s'il en manque un.
+ * blocs des présents à chaque tour ; le reste seulement s'il manque quelque chose.
  */
-export async function ensureNpcAppearancesForPresents(
+export async function preparerLesPresents(
   supabase: TypedClient,
-  provider: AiProvider,
-  params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; actorEntityId: string; callerId: string; locale: Locale; narration?: string }
-): Promise<{ given: string[] }> {
-  if (!(await isWorldAdmin(supabase, { worldId: params.world.id, userId: params.callerId }))) return { given: [] };
+  params: { worldId: string; campaignId: string; actorEntityId: string; callerId: string }
+): Promise<{ portraitAFaire: string | null }> {
+  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return { portraitAFaire: null };
   const scene = await getSceneState(supabase, params.campaignId);
-  if (!scene) return { given: [] };
+  if (!scene) return { portraitAFaire: null };
   const ids = [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId);
-  if (ids.length === 0) return { given: [] };
+  if (ids.length === 0) return { portraitAFaire: null };
 
-  const blocks = await listBlocksByTypesForEntities(supabase, ids, ["text", "character"]);
-  const lacking = ids.filter(
-    (id) =>
-      !blocks.some((b) => b.entity_id === id && b.block_type === "character") &&
-      !blocks.some((b) => b.entity_id === id && b.block_type === "text" && blockLabel(b) === APPEARANCE_LABEL)
-  );
+  const blocks = await listBlocksByTypesForEntities(supabase, ids, ["text", "infobox", "character"]);
+  const deLui = (id: string) => blocks.filter((b) => b.entity_id === id);
+  const sansPortrait = ids.filter((id) => !deLui(id).some((b) => b.block_type === "character" || estDuTexte(APPEARANCE_LABEL)(b)));
+  const sansTraits = sansPortrait.filter((id) => !deLui(id).some(estLEncadre)).slice(0, TRAITS_PAR_TOUR);
 
-  const given: string[] = [];
-  for (const entityId of lacking.slice(0, PORTRAITS_PER_TURN)) {
-    const outcome = await ensureNpcAppearance(supabase, provider, {
-      world: params.world,
-      campaignId: params.campaignId,
-      sessionEventId: params.sessionEventId,
-      entityId,
-      callerId: params.callerId,
-      locale: params.locale,
-      ...(params.narration ? { narration: params.narration } : {}),
-    });
-    if (outcome.ok && outcome.created) given.push(entityId);
-    else if (!outcome.ok) console.warn(`Pas de portrait pour ${entityId} (${outcome.reason})`);
+  const graine = deriveSeed(0, params.worldId);
+  const declares = scene.life?.settlement.peoples ?? [];
+  // Une ville sans peuple déclaré est son propre peuple : on s'y ressemble quand même.
+  const parts = declares.length > 0 ? declares : scene.life ? [{ key: scene.life.cityId ?? params.worldId, share: 1 }] : [];
+  const peuples = parts.map((p) => ({ repartition: repartitionDuPeuple(graine, p.key), part: p.share }));
+  const traces = new Set(sansPortrait.filter((id) => deLui(id).some(estLEncadre)));
+  for (const entityId of sansTraits) {
+    const pose = await poserLesTraits(supabase, { entityId, blocks: deLui(entityId), peuples, callerId: params.callerId });
+    if (pose.ok) traces.add(entityId);
+    else console.warn(`Pas de traits pour ${entityId} (${pose.reason})`);
   }
-  return { given };
+  return { portraitAFaire: sansPortrait.find((id) => traces.has(id)) ?? null };
 }

@@ -48,6 +48,8 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
+      /** V4-214 — absentes d'un instantané écrit avant : les chemins repartent de la carte. */
+      routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()) }).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
@@ -66,7 +68,7 @@ export const zSimSnapshot = z.object({
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
       nature: z.record(z.string(), z.unknown()).optional(),
-      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
+      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),
 });

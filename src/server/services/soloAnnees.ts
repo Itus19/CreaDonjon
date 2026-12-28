@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { CalendarConfig } from "@/src/core/calendar/types";
 import { yearLength } from "@/src/core/calendar/sortKey";
 import { ageFromCharacter, lifeDatesFromCharacter } from "@/src/core/genealogy/lifeDates";
 import {
@@ -135,7 +136,7 @@ export async function laisserPasserLesAnnees(
   }
 
   // 3. Le monde : règnes, guerres, villes.
-  const monde = await faireVivreLeMonde(supabase, { ...p, graine, anneeDuJour: aujourdhui?.year ?? null, anneeDuRetour: anneeDuJourDeJeu(p.scene.time.day + jours, calendrier), longueurAn: yearLength(calendrier) || 365, joursDAbsence: jours });
+  const monde = await faireVivreLeMonde(supabase, { ...p, graine, calendrier, anneeDuJour: aujourdhui?.year ?? null, anneeDuRetour: anneeDuJourDeJeu(p.scene.time.day + jours, calendrier), longueurAn: yearLength(calendrier) || 365, joursDAbsence: jours });
   const faits = faitsDeLAbsence({ mois: p.mois, successions: monde.successions, morts: morts.length, guerres: monde.guerres, conquetes: monde.conquetes, villes: monde.villes, naissances: nes });
   return sceneApresLAbsence(p.scene, { mois: p.mois, jours, faits });
 }
@@ -202,19 +203,21 @@ async function faireNaitre(
  */
 async function faireVivreLeMonde(
   supabase: TypedClient,
-  p: { worldId: string; userId: string; mois: number; graine: number; scene: SceneState; anneeDuJour: number | null; anneeDuRetour: number | null; longueurAn: number; joursDAbsence: number }
+  p: { campaignId: string; worldId: string; userId: string; mois: number; graine: number; scene: SceneState; calendrier: CalendarConfig; anneeDuJour: number | null; anneeDuRetour: number | null; longueurAn: number; joursDAbsence: number }
 ): Promise<AnneesDuMonde> {
   return faireVivreLesAnnees(supabase, {
+    campaignId: p.campaignId,
+    calendrier: p.calendrier,
     worldId: p.worldId,
     userId: p.userId,
     graine: p.graine,
     scene: p.scene,
     jusquA: p.anneeDuRetour ?? ((world) => world.presentYear + Math.floor((p.scene.time.day - 1 + p.joursDAbsence) / p.longueurAn)),
     sansEtatGarde: "regnes",
-    regnes: ({ entries, world, trones }) => {
+    regnes: ({ entries, world, morts, trones }) => {
       const depuisAnnee = p.anneeDuJour ?? world.presentYear + Math.floor((p.scene.time.day - 1) / p.longueurAn);
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
-      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world), ...(trones ? { trones } : {}) });
+      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world), morts, ...(trones ? { trones } : {}) });
       return { entrees: r.entrees, successions: r.successions };
     },
   });

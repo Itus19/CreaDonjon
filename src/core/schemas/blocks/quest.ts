@@ -13,15 +13,26 @@ export const QUEST_STATES = ["not_started", "in_progress", "succeeded", "failed"
 export type QuestState = (typeof QUEST_STATES)[number];
 
 /**
- * V3.2-95 (ADR 0128) — ce que le moteur vérifie avant de cocher une étape
- * que le récit dit accomplie : un objet dans le sac du personnage, un PNJ
- * mort, un lieu atteint. Facultatif : une étape sans vérification se coche
- * sur la parole du récit (convaincre, enquêter…).
+ * V3.2-95, V4-24 (ADR 0128, ADR 0148) — le fait qui coche une étape : le
+ * moteur le constate seul, à chaque tour. Facultatif : une étape sans
+ * vérification (convaincre, enquêter…) se coche à la main.
+ *
+ * Un bloc de quête se lit dans le wiki : une vérification ne porte jamais un
+ * secret du MJ. L'intrigue et la menace n'y sont que par leur graine, jamais
+ * par le nom ni la fiche de qui les mène.
  */
 export const zQuestCheck = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("have_item"), name: z.string().trim().min(1).max(80) }),
   z.object({ kind: z.literal("npc_dead"), entity_id: z.string().min(1) }),
   z.object({ kind: z.literal("reach_location"), entity_id: z.string().min(1) }),
+  /** Le personnage a parlé à cette personne. */
+  z.object({ kind: z.literal("talked_to"), entity_id: z.string().min(1) }),
+  /** Le personnage lui a donné cet objet, sorti de son sac. */
+  z.object({ kind: z.literal("item_given"), name: z.string().trim().min(1).max(80), entity_id: z.string().min(1) }),
+  /** La menace de cette graine n'a plus de source. */
+  z.object({ kind: z.literal("threat_destroyed"), seed: z.number().int().nonnegative() }),
+  /** L'intrigue de cette graine est déjouée, ou qui la menait est mort. */
+  z.object({ kind: z.literal("intrigue_foiled"), seed: z.number().int().nonnegative() }),
 ]);
 export type QuestCheck = z.infer<typeof zQuestCheck>;
 

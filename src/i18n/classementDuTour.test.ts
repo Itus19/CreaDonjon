@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decideClassement } from "@/src/core/rules/classementDuTour";
+import { CHECK_CLASSIFY_CORPUS } from "@/src/core/ai/checkClassifyCorpus";
+import { decideClassement, decideSansModele } from "@/src/core/rules/classementDuTour";
 import { lectureSure } from "@/src/core/rules/intent";
 import { CATALOGUE_DES_TESTS_FR } from "./testsDeLaFiche";
+import { TESTS_PROBABLES_FR } from "./testsProbablesFr";
 
 /**
  * V3.2-272 (ADR 0145) — le lexique français tranche ce dont il est sûr ; le
@@ -60,5 +62,24 @@ describe("une phrase ambiguë part toujours au modèle", () => {
 
   it("un sommeil nié n'est pas un sommeil", () => {
     expect(decide("je ne dors pas, je veille")).toEqual({ kind: "modele" });
+  });
+});
+
+describe("V4-25 — quand l'IA ne fait que conter, aucune phrase ne part au modèle", () => {
+  const sans = (text: string, choice: Parameters<typeof decideSansModele>[0]["choice"] = { kind: "free" }) => decideSansModele({ text, choice, lexique: TESTS_PROBABLES_FR });
+
+  it("tout le corpus se décide sans modèle", () => {
+    for (const e of CHECK_CLASSIFY_CORPUS) expect(["sommeil", "fabrication", "test", "oracle", "sans_jet"], e.text).toContain(sans(e.text).kind);
+  });
+
+  it("le test lu ou choisi prend le palier moyen", () => {
+    expect(sans("j'identifie la rune", { kind: "skill_check", actionId: "arcana" })).toEqual({ kind: "test", tier: "moyen" });
+  });
+
+  it("dormir, fabriquer, demander au monde, ou jouer sans jet", () => {
+    expect(sans("je vais me coucher")).toEqual({ kind: "sommeil" });
+    expect(sans("je forge une épée longue")).toEqual({ kind: "fabrication" });
+    expect(sans("y a-t-il une porte de derrière ?")).toEqual({ kind: "oracle", likelihood: "incertain" });
+    expect(sans("je m'assois près du feu")).toEqual({ kind: "sans_jet" });
   });
 });

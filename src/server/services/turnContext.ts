@@ -15,7 +15,7 @@ import type { Database } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
 import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
-import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
+import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest } from "@/src/core/ai/turnContext";
 import { contexteConteuse, contexteQuestionMj } from "@/src/core/ai/conteuse";
 import { CRANS_DU_RECIT, type SectionDuCran } from "@/src/core/ai/cransDuRecit";
 import type { CranConte } from "@/src/core/campaigns/recit";
@@ -45,7 +45,7 @@ import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
-import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
+import { intrigueSecrets } from "@/src/core/intrigues/contact";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -53,6 +53,9 @@ import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/re
 import { lireBudget } from "@/src/core/rules/questReward";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
+import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { TRAITS_LABEL, lireLesTraits, traitsEnMots } from "@/src/core/worldgen/traits";
+import { APPEARANCE_LABEL, blockLabel } from "@/src/core/ai/npcPortrait";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { ceQueLaVilleDit } from "@/src/server/services/reputation";
@@ -155,6 +158,29 @@ function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTy
     out.set(bloc.entity_id, paragraphe.length <= NPC_DESCRIPTION_MAX ? paragraphe : `${paragraphe.slice(0, NPC_DESCRIPTION_MAX - 1).trimEnd()}…`);
   }
   return out;
+}
+
+/** V4-31 — Les traits physiques rangés sur chaque page, en quelques mots, que CE viewer peut lire. */
+function traitsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const bloc of filtrerBlocsVisibles(blocks.filter((b) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL), viewer)) {
+    const lu = zInfoboxBlockData.safeParse(bloc.data);
+    const enMots = lu.success ? traitsEnMots(lireLesTraits(lu.data.entries).mots) : null;
+    if (enMots) out.set(bloc.entity_id, enMots);
+  }
+  return out;
+}
+
+/**
+ * V4-31 — Qui sont les présents, pour le récit : leurs traits en quelques mots,
+ * et le premier paragraphe de leur page. Le portrait « Apparence » est écrit
+ * pour la personne qui joue : dès que les traits existent, il ne part plus au
+ * modèle. Une page d'avant les traits garde le sien.
+ */
+export function quiSontLesPresents(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): { traits: Map<string, string>; descriptions: Map<string, string> } {
+  const traits = traitsByEntity(blocks, viewer);
+  const textes = blocks.filter((b) => b.block_type === "text" && !(traits.has(b.entity_id) && blockLabel(b) === APPEARANCE_LABEL));
+  return { traits, descriptions: firstParagraphByEntity(textes, viewer) };
 }
 
 /** Tous les paragraphes que CE viewer peut lire, par entité, blocs `text` dans l'ordre d'affichage (ADR 0117). */
@@ -284,7 +310,7 @@ async function resolvePresentNpcs(
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text", "personality", "inventory"]
+      ["text", "personality", "inventory", "infobox"]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
     listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
@@ -293,7 +319,7 @@ async function resolvePresentNpcs(
   const remarques = await remarquesDesPresents(supabase, { worldId: params.worldId, others, blocs: textBlocks, facettes });
   const attitudeById = new Map(attitudes.map((a) => [a.source_entity_id, { ressenti: axesDepuisJson(a.axes) ?? {}, facade: axesDepuisJson(a.shown_axes) }]));
   const textes = textBlocks.filter((b) => b.block_type === "text");
-  const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
+  const { traits: traitsById, descriptions: descriptionById } = quiSontLesPresents(textBlocks, lecteurs.joueur);
   const secretById = secretsByEntity(textes, lecteurs);
   // V3.2-40 : la sexualité ne part au modèle que si le réglage « Récit » permet les scènes intimes et que le PNJ est adulte (âge connu).
   // Une lecture de la campagne, seulement quand un présent a l'intérêt « sexualité » (`docs/QUOTAS.md` Q1).
@@ -331,6 +357,7 @@ async function resolvePresentNpcs(
       zone: p.zone,
       ...(pronounsById.has(p.entityId) ? { pronouns: pronounsById.get(p.entityId) } : {}),
       ...(descriptionById.has(p.entityId) ? { description: descriptionById.get(p.entityId) } : {}),
+      ...(traitsById.has(p.entityId) ? { traits: traitsById.get(p.entityId) } : {}),
       ...(temperaments.connu.has(p.entityId) ? { temperament: temperaments.connu.get(p.entityId) } : {}),
       ...(remarques.has(p.entityId) ? { noticed: remarques.get(p.entityId) } : {}),
     });
@@ -566,45 +593,6 @@ function toContextQuests(quests: ActiveQuestSummary[]): TurnContextQuest[] {
   }));
 }
 
-/** V3.2-95 — une étape ouverte d'une quête en cours, sous le jeton court que voit le modèle (`E1`, `E2`…). */
-export interface QuestStepToken {
-  token: string;
-  blockId: string;
-  objectiveId: string;
-}
-
-/**
- * V3.2-95 — les quêtes en cours avec un jeton par étape ouverte. Le modèle
- * ne voit que le jeton ; la table jeton → (bloc, étape) reste côté serveur,
- * et l'enum `step_id` de `quest_step` ne contient que ces jetons.
- */
-function questsWithSteps(quests: ActiveQuestSummary[]): { quests: TurnContextQuest[]; steps: QuestStepToken[] } {
-  const steps: QuestStepToken[] = [];
-  const enCours = quests.map((q) => {
-    const ouvertes = q.data.objectives.filter((o) => !o.done);
-    return {
-      title: q.label,
-      openObjectives: ouvertes.map((o) => o.text),
-      steps: ouvertes.map((o) => {
-        const token = `E${steps.length + 1}`;
-        steps.push({ token, blockId: q.blockId, objectiveId: o.id });
-        return { token, text: o.text };
-      }),
-    };
-  });
-  return { quests: enCours, steps };
-}
-
-/**
- * V3.2-94 — les quêtes du monde en une lecture : celles en cours pour le
- * contexte, et celles du wiki pas encore commencées, que l'un des présents
- * peut confier (`quest_offer`). Le nom du donneur est celui que la table
- * connaît (`npcs`, déjà résolu par `known_as`).
- */
-async function resolveAllQuests(supabase: TypedClient, worldId: string, viewer: Viewer): Promise<ActiveQuestSummary[]> {
-  return listQuestsForWorld(supabase, worldId, viewer);
-}
-
 /** Assez d'événements récents pour retrouver la carte d'une offre de la soirée ; une offre plus ancienne n'est simplement pas rappelée au narrateur. */
 const QUEST_OFFER_EVENTS_READ = 300;
 
@@ -629,18 +617,6 @@ async function budgetsDesDonneurs(
     if (!tire || !nom) return [];
     return [{ name: nom, text: `Pour la quête « ${q.label} », peut payer jusqu'à ${tire.budget} po. Ne dis jamais ce montant ni aucune somme : le moteur fixe ce qui est convenu.` }];
   });
-}
-
-function offerableQuests(quests: ActiveQuestSummary[], npcs: TurnContextNpc[]): TurnContextOfferableQuest[] {
-  const nomDe = new Map(npcs.map((n) => [n.id, n.name]));
-  return quests
-    .filter((q) => q.data.state === "not_started" && q.data.giver?.kind === "entity" && nomDe.has(q.data.giver.id))
-    .map((q) => ({
-      id: q.blockId,
-      title: q.label,
-      giverName: q.data.giver?.kind === "entity" ? (nomDe.get(q.data.giver.id) ?? "") : "",
-      objectives: q.data.objectives.map((o) => o.text),
-    }));
 }
 
 /** Les derniers `rule_application` relus pour y trouver les jets de PNJ à raconter : un tour en écrit un ou deux. */
@@ -806,17 +782,6 @@ export interface SoloTurnContext {
   locationName: string | null;
   /** V3.2-80 — le nom du personnage joué, pour les faits sur ce que les PNJ savent de lui. */
   playerName: string | null;
-  /** V3.2-94 — les quêtes du wiki qu'un présent peut confier : ce qui borne l'enum `quest_id` de `quest_offer`. */
-  offerableQuestIds: string[];
-  /** V3.2-95 — les étapes ouvertes des quêtes en cours, par jeton : ce qui borne l'enum `step_id` de `quest_step`. */
-  questSteps: QuestStepToken[];
-  /** V3.2-112 — les intrigues du monde (secret du MJ), lues pour ce tour : la demande d'aide s'en sert sans relire. Jamais envoyées au client. */
-  intrigueStates: IntrigueState[];
-  /** V4-240 : les menaces du monde, et la ville où l'on se trouve : ce qui fait demander de l'aide, ou lire une prime. */
-  menaceStates: ThreatState[];
-  cityId: string | null;
-  /** V3.2-112 — les intrigues touchées par leur repère (« I1 ») : ce qui borne `intrigue_help`. */
-  intrigueTokens: { token: string; seed: number }[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
@@ -988,7 +953,7 @@ export async function buildSoloTurnContext(
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
-    resolveAllQuests(supabase, params.worldId, params.viewer),
+    listQuestsForWorld(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
       playerEntityId: params.playerEntityId,
@@ -1045,8 +1010,7 @@ export async function buildSoloTurnContext(
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
-  const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
-  const aConfier = offerableQuests(allQuests, realNpcs);
+  const quests: TurnContextQuest[] = allQuests.filter((q) => q.data.state === "in_progress").map((q) => ({ title: q.label, openObjectives: q.data.objectives.filter((o) => !o.done).map((o) => o.text) }));
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => (await recit()).violence_crue }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
@@ -1081,7 +1045,6 @@ export async function buildSoloTurnContext(
     lighting: scene?.lighting ?? "bright",
     npcs,
     quests,
-    offerableQuests: aConfier,
     facts: [...history.npcOutcomes, ...params.facts, ...lifeFacts],
     changes: params.changes,
     hints: params.hints,
@@ -1106,7 +1069,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: params.conteuse ? contexteConteuse(input, params.conteuse) : buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates) };
+  return { text: params.conteuse ? contexteConteuse(input, params.conteuse) : buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null };
 }
 
 /**
@@ -1173,7 +1136,6 @@ export async function buildSoloGmQuestionContext(
     lighting: scene?.lighting ?? "bright",
     npcs,
     quests,
-    offerableQuests: [],
     facts: [],
     changes: [],
     hints: [],

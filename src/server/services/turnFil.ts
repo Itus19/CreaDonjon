@@ -359,6 +359,9 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   });
   const remplaces = recitsRemplaces(events);
   const items: FilItem[] = [];
+  // V4-24 : le moteur pose l'offre avant le récit, qui la raconte ; la carte se lit après lui, quand il y en a un.
+  const cartes: FilItem[] = [];
+  const poserLesCartes = () => items.push(...cartes.splice(0));
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
     if (remplaces.has(e.id)) continue;
     const base = { id: e.id, seq: e.seq, createdAt: e.created_at };
@@ -366,7 +369,8 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     const replie = e.seq >= premierTour && (e.kind === "rule_application" || e.kind === "world_update");
     // Une carte d'offre reste dans le fil, même dans un tour : on y répond.
     const ouverture = e.kind === "rule_application" ? mapOpening(base, (e.payload as Record<string, unknown> | null) ?? {}, racontes.has(e.id)) : null;
-    if (offre) items.push(offre);
+    if (e.kind === "roll" || e.kind === "player_action") poserLesCartes();
+    if (offre) cartes.push(offre);
     // L'ouverture précède toute action : jamais repliée dans un tour.
     else if (ouverture) items.push(ouverture);
     else if (notesDeCombat && e.kind === "combat") {
@@ -386,6 +390,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     const ordre = e.kind === "roll" ? mapInitiativeOrder(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
     if (ordre) items.push(ordre);
     const r = parFin.get(e.id);
+    if (r || e.kind === "narration") poserLesCartes();
     if (r) {
       items.push({
         id: `tour-${r.startEventId}`,
@@ -402,6 +407,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
       });
     }
   }
+  poserLesCartes();
   return items;
 }
 

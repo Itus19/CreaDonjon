@@ -492,6 +492,33 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    // V4-220 — un fait de la partie que l'histoire a retenu.
+    if (event.kind === "played_fact") {
+      const ville = event.siteId === null ? null : (siteName.get(event.siteId) ?? event.siteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
+        summary: event.title !== null && ville ? `À ${ville}.` : "",
+        visibility,
+        scope: event.fact === "haut_fait" ? "notable" : "detail",
+      };
+    }
+    // V4-214 — un chemin se fait ou se perd.
+    if (event.kind === "road_built" || event.kind === "road_lost") {
+      const [a, b] = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const route = event.kind === "road_built" ? event.to === "road" : event.to === "trail";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "road_built" ? `${route ? "Une route" : "Un sentier"} entre ${a} et ${b}` : route ? `La route entre ${a} et ${b} se perd` : `Le chemin entre ${a} et ${b} s'efface`,
+        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
+        visibility,
+        scope: "detail",
+      };
+    }
     if (event.kind === "faith") {
       return {
         id: `history:${idOf(event)}`,

@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -27,18 +27,20 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-import { partieSansRecit, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
-import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
+import { gesteDePiege } from "@/src/core/rules/pieges";
+import { ensureNpcAppearance, preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
 import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
-import { decideClassement } from "@/src/core/rules/classementDuTour";
+import { decideClassement, decideSansModele } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
+import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
 import type { NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -287,7 +289,10 @@ export async function POST(request: NextRequest) {
   // Le fournisseur du compte, résolu une seule fois pour le classement et la narration.
   // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
   const campaignId = parsed.data.campaignId;
-  const sansRecit = campaignId ? await partieSansRecit(supabase, campaignId) : false;
+  const roleIa = campaignId ? await roleDeLIa(supabase, campaignId) : "complet";
+  const sansRecit = roleIa === "aucun";
+  // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
+  const propose = campaignId !== undefined && roleIa === "complet";
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
     if (sansRecit) return null;
@@ -351,13 +356,15 @@ export async function POST(request: NextRequest) {
       (await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await selleEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
-      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
+      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
+      gesteDePiege(parsed.data.text))
   ) {
     // V4-123 : un ordre à une créature convoquée (« le dragon attaque le garde ») — aucune action, rien à classer.
     // V4-138 : l'attaque du familier (Pacte de la chaîne) — la boucle du tour la paie et la joue.
     // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
     // V4-188 : monter en selle, mettre pied à terre, l'ordre à une monture contrôlée.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
+    // V4-242 : désarmer un piège, se dégager d'un filet — le moteur lance lui-même le test au DD du piège (`piegesSolo.ts`).
     // V4-67 : Se tenir prêt aussi (son déclencheur est lu par le lexique, jamais par un modèle).
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
@@ -380,9 +387,13 @@ export async function POST(request: NextRequest) {
     // seule une phrase ambiguë part au modèle. Un sommeil n'a pas de jet (le
     // moteur applique le repos long) ; un test que la phrase désigne sans
     // doute prend le palier moyen, et la réussite automatique reste.
-    const decision = decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR });
+    const decision = propose
+      ? decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR })
+      : decideSansModele({ text: parsed.data.text, choice, lexique: TESTS_PROBABLES_FR });
     if (decision.kind === "test" && choice.kind !== "free") {
       choice = { ...choice, tier: decision.tier };
+    } else if (decision.kind === "oracle") {
+      choice = { kind: "free", oracle: decision.likelihood };
     } else if (decision.kind === "modele") {
       const p = await fournisseur();
       if (p) {
@@ -499,7 +510,7 @@ export async function POST(request: NextRequest) {
       eventId: result.record.eventId,
       reponseQuete,
       aTerre: Boolean(aTerre),
-      negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
+      negociation: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { marge: 0 } : null,
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       estimation: estimationSansDe,
       indicesRemarques,
@@ -518,9 +529,27 @@ export async function POST(request: NextRequest) {
       result.sansNarrationDetail = detailSansNarration(erreur);
       return NextResponse.json(result, { status: 200 });
     }
-    if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const campagne = parsed.data.campaignId;
     const eventId = result.record.eventId;
+    // V4-31 (ADR 0148) : les présents sans traits physiques les reçoivent du moteur, avant le récit qui les montrera.
+    // Leur paragraphe « Apparence » s'écrit une fois, APRÈS la réponse : la personne ne l'attend pas.
+    let presents: Promise<{ portraitAFaire: string | null }> | null = null;
+    const presentsPrets = () =>
+      (presents ??= preparerLesPresents(supabase, { worldId: world.id, campaignId: campagne, actorEntityId: parsed.data.entityId, callerId: user.id }).catch((erreur: unknown) => {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Traits des présents impossibles", erreur);
+        return { portraitAFaire: null };
+      }));
+    after(async () => {
+      try {
+        const { portraitAFaire } = await presentsPrets();
+        if (portraitAFaire) await ensureNpcAppearance(supabase, provider, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, entityId: portraitAFaire, callerId: user.id, locale });
+      } catch (erreur) {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Portrait d'un PNJ impossible", erreur);
+      }
+    });
+    if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const fournisseurDuTour = provider;
 
     // V3.2-273 (ADR 0146) : le tour part MAINTENANT, en première ligne ; le récit
@@ -531,8 +560,8 @@ export async function POST(request: NextRequest) {
     marque("première ligne (le tour)");
     return reponseEnDeuxTemps(result, async (emettre): Promise<NarrationTourResponse> => {
       try {
-        const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-        marque("lecteur");
+        const [viewer] = await Promise.all([buildViewerForWorld(supabase, world.id, user.id), presentsPrets()]);
+        marque("lecteur, traits des présents");
         const outcome = await narrateSoloTurn(supabase, fournisseurDuTour, {
           worldId: world.id,
           campaignId: campagne,
@@ -550,26 +579,6 @@ export async function POST(request: NextRequest) {
         });
         marque("narration (contexte et IA)");
         if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");
-        // V3.2-54 — un PNJ de la pièce sans portrait reçoit son bloc « Apparence »,
-        // nourri de ce que la narration vient de montrer. Best-effort, un par tour.
-        // V4-17 (ADR 0148) : un récit en texte simple ne nourrit aucune page, et un tour ne fait qu'un appel ; le portrait attend V4-31.
-        if (!outcome.texteSimple) {
-          try {
-            await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
-              world: { id: world.id, slug: world.slug },
-              campaignId: campagne,
-              sessionEventId: eventId,
-              actorEntityId: parsed.data.entityId,
-              callerId: user.id,
-              locale,
-              narration: outcome.narration,
-            });
-          } catch (erreur) {
-            // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
-            console.error("Portrait d'un PNJ impossible", erreur);
-          }
-        }
-        marque("portraits des présents");
         // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête ; V3.2-19 : la scène si elle a bougé.
         return {
           narration: { text: outcome.narration, npcReaction: outcome.npcReaction ?? null },

@@ -195,6 +195,13 @@ export async function findEventDuTour(supabase: TypedClient, sessionId: string, 
   return data;
 }
 
+/** V4-242 — L'événement qui garde les faits des suites d'un tour (`payload.suites_de`) : un au plus. */
+export async function findEventSuitesDuTour(supabase: TypedClient, sessionId: string, eventId: string): Promise<{ payload: Json } | null> {
+  const { data, error } = await supabase.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", "rule_application").eq("payload->>suites_de", eventId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** V4-18 — Les récits déjà écrits d'un tour, et s'ils ont été coupés en route (`payload.coupe`). Deux ou trois lignes au plus. */
 export async function listRecitsDuTour(supabase: TypedClient, sessionId: string, fromEventId: string): Promise<{ coupe: boolean }[]> {
   const { data, error } = await supabase

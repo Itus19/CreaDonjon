@@ -238,3 +238,23 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }
+
+type PresentDuResume = NonNullable<HistorySummary["present"]>;
+type VilleAuPresent = PresentDuResume["towns"][number];
+
+/**
+ * V4-220 (§13.8) — le résumé après le rattrapage d'UNE ville : sa famine et son
+ * épidémie du moment (`frais`, le présent recalculé sur son état), rien d'autre.
+ * Un malheur en cours qui n'y est plus vient de finir. `null` : rien n'a changé.
+ */
+export function resumeApresLeRattrapage(resume: HistorySummary, siteId: string, frais: PresentDuResume, annee: number): HistorySummary | null {
+  const present = resume.present;
+  if (!present) return null;
+  const avant = present.towns.find((t) => t[0] === siteId) ?? ([siteId, null, null, 0] as VilleAuPresent);
+  const neuf = frais.towns.find((t) => t[0] === siteId);
+  const famine: VilleAuPresent[1] = neuf?.[1] ?? (avant[1] && avant[1][1] === null ? [avant[1][0], annee, avant[1][2], avant[1][3]] : avant[1]);
+  const epidemie: VilleAuPresent[2] = neuf?.[2] ?? (avant[2] && avant[2][1] === null ? [avant[2][0], annee, avant[2][2]] : avant[2]);
+  const apres: VilleAuPresent = [siteId, famine, epidemie, avant[3]];
+  if (JSON.stringify(apres) === JSON.stringify(avant)) return null;
+  return { ...resume, present: { ...present, towns: [...present.towns.filter((t) => t[0] !== siteId), apres] } };
+}

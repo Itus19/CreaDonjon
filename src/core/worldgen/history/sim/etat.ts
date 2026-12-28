@@ -138,7 +138,9 @@ export interface EpidemieSim {
   malades: number;
   /** Les morts, en personnes. */
   morts: number;
-  cause: "densite" | "famine" | "guerre";
+  cause: "densite" | "famine" | "guerre" | "personnage" | "vie_du_monde";
+  /** V4-220 — le fait de la partie qui l'a apportée (`fleau_porte`). */
+  fait?: string;
 }
 
 /**
@@ -364,6 +366,8 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-214 — ce que le trafic laisse sur les liens de terre ; absent d'un instantané écrit avant. */
+  routes?: RoutesSim;
   /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
   reponses?: ReponsesSim;
   /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
@@ -385,6 +389,19 @@ export interface WorldSimState {
 }
 
 /**
+ * V4-214 (spec §13.2) — les liens de terre, dans l'ordre de `MondeSim.liens`.
+ * Le trafic de l'année n'est jamais gardé : seulement sa moyenne lente et ce
+ * qu'elle a fait du chemin.
+ */
+export interface RoutesSim {
+  usage: number[];
+  /** 0 effacé, 1 sentier, 2 route. */
+  genre: number[];
+  /** L'année du dernier changement de genre : jamais deux en vingt ans. */
+  depuis: number[];
+}
+
+/**
  * V3.2-201 (spec §8, §12.7) — ce que le rattrapage à la saison laisse au pas
  * annuel. Par ville : la dernière saison faite, en saisons absolues
  * (`année × 4 + saison + 1`, la saison comptée de 0, le printemps, à 3,
@@ -395,6 +412,8 @@ export interface WorldSimState {
 export interface RattrapageSim {
   faitJusqua: number[];
   frappes: Array<[string, number, number]>;
+  /** V4-220 — les faits de la partie déjà comptés cette année, `[identifiant, force comptée]` : le pas annuel ne fait que le reste. */
+  faits?: Array<[string, number]>;
 }
 
 /** Les saisons de l'année `year` déjà faites par le rattrapage pour la ville `i` (0 à 4). */

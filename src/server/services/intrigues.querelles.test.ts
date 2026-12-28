@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
+import { zFilsDeLaScene } from "@/src/core/rules/tamisDuPresent";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
 import type { Wrong } from "@/src/core/intrigues/wrongs";
@@ -96,7 +97,7 @@ vi.mock("@/src/server/services/psyche", async (orig) => ({ ...(await orig<object
 vi.mock("@/src/server/repos/psyche", async (orig) => ({ ...(await orig<object>()), getAttitude: async () => null, upsertAttitude: async () => undefined }));
 vi.mock("@/src/server/services/timeline", async (orig) => ({ ...(await orig<object>()), addTimelineEvent: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/permissions", async (orig) => ({ ...(await orig<object>()), isWorldAdmin: async () => true }));
-vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderForCampaign: async () => null }));
+vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderAnnexe: async () => null }));
 vi.mock("@/src/server/services/tableSettings", async (orig) => {
   const { DEFAULT_TABLE_SETTINGS } = await import("@/src/core/campaigns/tableSettings");
   return { ...(await orig<object>()), readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12 }) };
@@ -213,7 +214,30 @@ describe("les querelles de maisons au serveur — V4-239", () => {
       for (const i of nees) vues.add(i.templateKey);
       expect(new Set(nees.map((i) => i.templateKey)).size).toBe(nees.length);
       expect(nees.every((i) => i.startedWeek >= 3)).toBe(true);
+      // V4-26 : sans fournisseur, une intrigue naît avec un nom et ses indices.
+      expect(nees.every((i) => i.dressing && Object.keys(i.dressing.clues).length > 0)).toBe(true);
     }
     expect([...vues].some((k) => k === "succession_disputee" || k === "tutelle_d_un_heritier")).toBe(true);
+  });
+});
+
+describe("la réserve du tamis du présent — V4-222", () => {
+  it("un passage de la semaine y laisse ses faits, une fois chacun, avec ce qui les rattache à la ville", async () => {
+    let s = scene(HORNVER, 2, {});
+    const ids: string[] = [];
+    for (let w = 2; w <= 40; w += 1) {
+      s = await faireVivreLesIntrigues(supabase, { campaignId: "c", worldId: "w", callerId: "u", playerEntityId: null, scene: { ...s, time: { ...s.time, day: w * 7 + 1 } }, sessionId: "s" });
+      const faits = s.fils!.faits;
+      expect(new Set(faits.map((f) => f.id)).size).toBe(faits.length);
+      ids.push(...faits.map((f) => f.id));
+      expect(zFilsDeLaScene.safeParse(s.fils).success).toBe(true);
+      expect(faits.every((f) => f.villeId === HORNVER)).toBe(true);
+      // Un secret n'a jamais de phrase ; tout le reste en a une.
+      expect(faits.every((f) => (f.phrase === undefined) === (f.affaire !== undefined))).toBe(true);
+      // Rien n'arrive plus d'un bloc dans les nouvelles à dire.
+      expect(s.life?.news ?? []).toEqual([]);
+    }
+    expect(ids.some((id) => id.startsWith("ev-"))).toBe(true);
+    expect(ids.some((id) => id.startsWith("rumeur-"))).toBe(true);
   });
 });
