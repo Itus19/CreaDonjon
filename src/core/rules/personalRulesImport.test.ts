@@ -353,6 +353,45 @@ describe("findConflicts", () => {
   });
 });
 
+describe("V4-247 — appliquerMecanique sur un sort", () => {
+  const sort = () =>
+    transformPersonalFile({
+      Spells: [{ index: "sort-invente", name: "Sort inventé", level: 0, school: "evocation", classes: ["wizard"], casting_time: "Action", range: "Personnelle", components: ["V"], duration: "Instantanée", description: "Une émanation." }],
+    }).entries.map((e) => e.entry);
+
+  it("pose ses effets, sa montée en puissance par paliers et sa zone dans l'incantation", () => {
+    const entries = sort();
+    const effects = {
+      targets: { kind: "creature" },
+      effects: [{ action: "saving_throw", who: "target", ability: "con", dc: { op: "ref", name: "spell_save_dc" }, on_fail: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 6 }, damage_type: "radiant" }] }],
+      durable_effects: [],
+      variants: null,
+    };
+    const { inconnues } = appliquerMecanique(entries, {
+      "sort-invente": { effects, scaling: { axis: "character_level", table: { "1": "1d6", "5": "2d6" } }, area: { shape: "emanation", size: 1.5, origin: "self", chosen: true } },
+    });
+    expect(inconnues).toEqual([]);
+    const fiche = entries[0]!;
+    expect(fiche.blocks.map((b) => [b.block_type, b.display_order])).toEqual([
+      ["description", 100],
+      ["spell_casting", 200],
+      ["effects", 300],
+      ["scaling", 400],
+      ["custom_table", 900],
+    ]);
+    expect(fiche.blocks.find((b) => b.block_type === "scaling")?.data).toEqual({ axis: "character_level", base: 1, rule: null, table: { "1": "1d6", "5": "2d6" } });
+    expect((fiche.blocks.find((b) => b.block_type === "spell_casting")?.data as { area?: unknown }).area).toEqual({ shape: "emanation", size: 1.5, origin: "self", chosen: true });
+  });
+
+  it("refuse une zone sur une fiche sans incantation, et une table de montée illisible", () => {
+    const aptitude = transformPersonalFile({
+      Subclasses: [{ index: "voie-inventee", name: "Voie inventée", class: { index: "rogue" }, features: [{ name: "Coup inventé", level: 3, description: "Une phrase." }] }],
+    }).entries.map((e) => e.entry);
+    expect(() => appliquerMecanique(aptitude, { "voie-inventee-coup-invente": { area: { shape: "sphere", size: 6, origin: "point" } } })).toThrow(/voie-inventee-coup-invente/);
+    expect(() => appliquerMecanique(sort(), { "sort-invente": { scaling: { table: { "1": 3 } } } })).toThrow(/sort-invente/);
+  });
+});
+
 describe("V4-197 — appliquerMecanique", () => {
   const sousClasse = () =>
     transformPersonalFile({

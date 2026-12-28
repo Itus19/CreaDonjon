@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -974,16 +976,19 @@
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
           "force_hit": "L'attaque ratée touche",
+          "force_miss": "L'attaque qui touche rate",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "straight": "Le jet n'a ni Avantage ni Désavantage",
           "grant_advantage": "Le jet a l'Avantage",
           "reduce_damage": "Réduire les dégâts",
           "weapon_attack": "Attaque en retour contre l'auteur du jet",
           "convert_damage": "Changer le type des dégâts du coup",
+          "replace_natural": "Remplacer le d20 par un dé noté",
           "reservoir_takes": "Prendre les dégâts sur sa garde magique"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "rateForceAide": "L'attaque qui touche rate, même un coup critique. Rien à régler.",
         "toucheForceeAide": "L'attaque ratée touche, sans devenir un coup critique. Rien à régler.",
         "desavantageImposeAide": "Un second d20 est lancé, le plus bas est gardé. Rien à régler.",
         "botteDeRemplacement": "Botte de remplacement",
@@ -1459,6 +1464,7 @@
         "indication": "Indication au narrateur",
         "depense": "Dépense {montant} {cle}",
         "inspiration": "Accorde l'Inspiration héroïque",
+        "donneObjet": "Fait apparaître l'objet « {objet} »",
         "lancerSort": "Lance le sort « {sort} »",
         "forme": "Prend la forme « {forme} »",
         "modeForme": {"overlay": "caractéristiques physiques de la forme", "replace": "toutes les caractéristiques de la forme"},
@@ -3420,6 +3426,8 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "crosseForce": "Dégâts de force",
+    "crosseForceDetail": "Crosse des druides : ce coup du gourdin ou du bâton fait des dégâts de force",
     "botteEnPlus": {
       "push": "Poussée en plus",
       "topple": "Renversement en plus"
@@ -4132,6 +4140,11 @@
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
     "familierForce": "de force",
+    "fouleeGroupe": "Action Bonus de la créature",
+    "fouleePrendre": "{nom} : se téléporter",
+    "fouleeCharmer": "Charmer {nom}",
+    "fouleeTenebres": "Ténèbres autour d'elle",
+    "fouleeErreur": "La téléportation de la créature n'a pas pu être jouée.",
     "compagnonActionCommune": "Action commune, par son action Bonus",
     "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
@@ -4466,6 +4479,7 @@
       "capacites": "Capacités",
       "surLaScene": "Sur la scène",
       "reservoir": "Garde magique : {points} points",
+      "deNote": "dé : {valeur}",
       "pastilles": "{restants, plural, one {# utilisation restante} other {# utilisations restantes}} sur {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
@@ -6043,6 +6057,49 @@
       "commencer": "Commencer la partie",
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
+    },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "perimee": "La graine ou les réglages ont changé : génère la carte.",
+      "reglages": {
+        "titre": "Régler la carte",
+        "hasard": "Au hasard",
+        "etendue": {
+          "titre": "Étendue du monde",
+          "aide": "La largeur de la carte : environ 2 500, 7 500 ou 12 500 km. Plus elle est petite, plus les villes sont proches.",
+          "petite": "Petite",
+          "moyenne": "Moyenne",
+          "grande": "Grande"
+        },
+        "terres": {
+          "titre": "Forme des terres",
+          "aide": "Il reste toujours quelques îles autour.",
+          "continent": "Un continent",
+          "continents": "Plusieurs continents",
+          "archipel": "Un archipel",
+          "ile": "Une grande île"
+        },
+        "etats": {
+          "titre": "Nombre d'États",
+          "aide": "Environ 4, 12 ou 25, selon la place.",
+          "peu": "Peu d'États",
+          "moyen": "Une douzaine d'États",
+          "beaucoup": "Beaucoup d'États"
+        }
+      },
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
     },
     "monde": {
       "titre": "Le monde",

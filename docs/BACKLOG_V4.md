@@ -196,6 +196,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-195](backlog-v4/05-toutes-les-regles-jouables/195-les-briques-qui-manquent-aux-sorts-0-a-3.md) | ☐ | Opus | sans | Les briques qui manquent aux sorts de classe des niveaux 0 à 3 : sorts non écrits, bonus négatif en dé, lumière portée, restes partiels | V4-194 |
 | [V4-196](backlog-v4/05-toutes-les-regles-jouables/196-le-monde-repond-aux-sorts-suite.md) | ☑ | Opus | sans | Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans | — |
 | [V4-197](backlog-v4/05-toutes-les-regles-jouables/197-les-sous-classes-du-manuel-jouables.md) | ☐ | Opus | sans | Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table | — |
+| [V4-247](backlog-v4/05-toutes-les-regles-jouables/247-les-sorts-du-manuel-jouables.md) | ☐ | Opus | sans | Les sorts du Manuel jouables, en solo comme à la table | V4-197 |
 | [V4-198](backlog-v4/05-toutes-les-regles-jouables/198-le-monde-repond-aux-sorts-les-restes.md) | ☑ | Opus | sans | Le monde répond aux sorts, les restes : PNJ illusionnistes | V4-196 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☑ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
@@ -228,9 +229,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☑ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☑ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 | [V4-243](backlog-v4/07-un-monde-neuf-a-chaque-partie/243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 | — |
-| [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☐ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |
-| [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☐ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
-| [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☐ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
+| [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☑ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |
+| [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
+| [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
