@@ -3,6 +3,11 @@ import { ENTETES_AZGAAR } from "./lib/monde/azgaar";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
+  // V4-5 — l'app installée emporte son serveur sans `node_modules` complet :
+  // Next rassemble alors ce qu'il faut dans `.next/standalone`. Demandé
+  // seulement par `poste/scripts/construire.mjs` : le build de Vercel ne
+  // change pas.
+  output: process.env.CONSTRUIRE_LE_POSTE === "1" ? "standalone" : undefined,
   // AG-23 — le compilateur React mémoïse composants et valeurs à la
   // compilation : moins de rendus inutiles sans useMemo écrits à la main.
   // Accepté par l'auteur le 24 nov. (babel-plugin-react-compiler, MIT,
