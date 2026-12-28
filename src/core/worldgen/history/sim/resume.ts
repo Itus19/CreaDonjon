@@ -1,7 +1,7 @@
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
-import { idOf } from "./journal";
+import { eventId, idOf } from "./journal";
 import { moresAuRang } from "./moeurs";
 import { natureAuRang } from "./nature";
 
@@ -123,6 +123,8 @@ export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate
 export const FAMINE_RECENTE_ANS = 2;
 /** Une épidémie finie depuis moins de tant d'années se raconte encore. */
 export const EPIDEMIE_RECENTE_ANS = 5;
+/** V4-48 — une monnaie se remarque dès que les prix ont monté d'un vingtième. */
+export const PRIX_NOTABLE = 1.05;
 /** Les réfugiés comptent s'ils sont arrivés depuis moins de tant d'années. */
 export const REFUGIES_ANS = 10;
 
@@ -203,6 +205,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
+  // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
+  const mon = state.monnaie;
+  const money = mon
+    ? state.states.flatMap((s, e): NonNullable<NonNullable<HistorySummary["present"]>["money"]> => {
+        const depuis = mon.altereeEn[e];
+        if (!s.founded || s.mort !== null || depuis === null || mon.prix[e] < PRIX_NOTABLE) return [];
+        return [[s.id, arrondi2(mon.prix[e]), eventId("debasement", depuis, s.id)]];
+      })
+    : [];
+
   // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
   const nat = state.nature;
   const nature: NonNullable<HistorySummary["present"]>["nature"] =
@@ -212,5 +224,5 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(money.length > 0 ? { money } : {}) };
 }

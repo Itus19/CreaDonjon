@@ -59,6 +59,8 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): 
       return `la région manque ${de}`;
     case "abonde":
       return `la région regorge ${de}`;
+    case "monnaie":
+      return "la monnaie du pays a perdu de sa valeur, tout y coûte plus de pièces";
   }
 }
 

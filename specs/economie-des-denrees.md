@@ -64,6 +64,7 @@ abondance = production(biome, relief, côte, fleuve, ressources, réserves de la
 - La **production** est une table maison, 13 biomes × familles, corrigée par le relief (la pierre et le fer en montagne, le sel sur la côte ou dans un désert) et par les ressources de V4-40.
 - Les **apports** réutilisent le volume des liens de `sim/economie.ts` : une denrée coule de la ville où elle abonde vers celle où elle manque, et s'amenuise avec la distance. Une route coupée par la guerre n'apporte plus rien.
 - Le **prix** : facteur de 0,5 (surabondant) à 3 (pénurie), sans recompter la famine ni la guerre, déjà dans l'abondance (la famine garde un prix plancher sur la nourriture, V4-85), puis multiplié par la monnaie (V4-48) et la politique du lieu (§6).
+- **La monnaie** (V4-48) : dans un État qui rogne ses pièces, chaque facteur est encore multiplié par le niveau de ses prix (jusqu'à 2), hors de la fourchette. La revente et les rumeurs comparent en bonne monnaie (`histoire-du-monde.md` §18).
 
 ## 5. En jeu
 

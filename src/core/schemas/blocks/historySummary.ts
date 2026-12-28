@@ -112,6 +112,12 @@ export const zHistoryPresent = z.object({
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
   /**
+   * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le
+   * niveau de leurs prix (1 : l'ordinaire, non écrit), et l'événement où ils
+   * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
+   */
+  money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
    * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
    * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
    * une ville absente est à l'ordinaire. Absent d'un résumé écrit avant.

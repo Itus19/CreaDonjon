@@ -6,7 +6,7 @@ import { villeDeLaScene, type SceneState } from "../rules/scene";
 import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import type { CommerceDuMonde } from "./prix";
+import { facteurEnBonneMonnaie, type CommerceDuMonde } from "./prix";
 import {
   REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
   type Cours,
@@ -99,12 +99,14 @@ export function reventeIci(p: {
     const cours = denree && p.ouvert && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
     if (!cours || !lieu) return { resaleCp: null };
     const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
-    const reprise = { valeurCp: priceCp(cours.prix), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
+    // V4-48 : une monnaie affaiblie gonfle les étiquettes, pas ce qu'on reçoit en bonnes pièces.
+    const reprise = { valeurCp: Math.round(priceCp(cours.prix) / (cours.monnaie ?? 1)), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
     return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
   }
   if (objet.prixCp === null) return { resaleCp: null };
   const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
-  const cote = famille && p.commerce && p.siteId ? (p.commerce.marche(p.siteId)?.[famille].facteur ?? 1) : 1;
+  const ici = famille && p.commerce && p.siteId ? p.commerce.marche(p.siteId)?.[famille] : undefined;
+  const cote = ici ? facteurEnBonneMonnaie(ici) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {
     valeurCp: Math.round(objet.prixCp * cote),
