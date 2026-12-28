@@ -296,6 +296,7 @@ export function planActivation(p: {
 
     // Effets : V4-61 (ADR 0152), la seule exécution d'une liste d'effets — une résolution par cible, les effets qui durent ancrés.
     const run = runEffectList({
+      parUnSort: cost.slot !== undefined && !cost.slot.pact,
       effects,
       durableEffects: p.block.durable_effects,
       actorId: p.actorId,

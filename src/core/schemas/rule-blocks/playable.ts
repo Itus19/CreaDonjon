@@ -102,6 +102,11 @@ const zActivationCost = z.object({
       pact: z.literal(true).optional(),
     })
     .optional(),
+  /**
+   * V4-197 (Égide arcanique) : une aptitude qui dépense un emplacement au choix, d'au moins `min_level` (ordinaire, ou
+   * de pacte à son niveau) ; les formules lisent son niveau (`slot.level`). Sans choix, le plus bas qui reste.
+   */
+  any_slot: z.object({ min_level: z.number().int().min(1).max(9) }).strict().optional(),
   /** V3.1-182 (ADR 0078) : un objet de l'inventaire consommé (fiole, munition), par sa clé de règle. */
   consume_item: z.object({ key: z.string().min(1), count: z.number().int().min(1).max(100) }).optional(),
 });
@@ -439,6 +444,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
   /**
+   * V4-197 (Égide projetée) : le réservoir de celui qui réagit (`reservoir.ts`, la clé de sa règle) prend ces dégâts à la
+   * place de la cible, après les défenses de la cible ; le reste passe.
+   */
+  z.object({ op: z.literal("reservoir_takes"), key: z.string().regex(/^[a-z0-9-]{1,60}$/) }),
+  /**
    * V4-197 (Défense glorieuse, Esprit de la vengeance) : dans la même réaction, une attaque avec l'arme en main de
    * celui qui réagit contre l'auteur du jet (`against: "roller"`), jouée après le jet ; `if_missed` : seulement si
    * l'attaque visée rate finalement ; `reach: "melee"` : une arme de corps à corps.
@@ -471,6 +481,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   replace_mastery: ["attack"],
   force_hit: ["attack"],
   reduce_damage: ["damage"],
+  reservoir_takes: ["damage"],
   weapon_attack: ["attack"],
   convert_damage: ["damage"],
 };

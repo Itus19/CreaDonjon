@@ -5,6 +5,8 @@ import { priceCp } from "./priceList";
 import type { ActiveDurableEffect } from "./durableEffects";
 import type { Modifier } from "./sheet";
 import { inArea, type Point } from "./geometry";
+import { apresUnReposLong, epuisementTenace, passerLeTemps, prendreUneDose, soignerParUnSort, veillerSurLeSevrage, zDependance, type Dependance, type Etape, type JetDeDependance, type RegleDeDependance } from "./dependance";
+import { MINUTES_PAR_JOUR, minuteDeJeu, prochaineAube, prochainMinuit } from "./minutesDeJeu";
 
 /**
  * V4-94 — Poisons, contagions magiques, peur et grand stress (SRD 5.2.1,
@@ -160,20 +162,7 @@ export function prixDeLaDoseCp(p: Poison): number {
 
 // --- le temps --------------------------------------------------------------
 
-export const MINUTES_PAR_JOUR = 1440;
-const HEURE_DE_L_AUBE = 6;
-export function minuteDeJeu(t: { day: number; hour: number; minute: number }): number {
-  return t.day * MINUTES_PAR_JOUR + t.hour * 60 + t.minute;
-}
-/** Le prochain minuit strictement après `m`. */
-export function prochainMinuit(m: number): number {
-  return (Math.floor(m / MINUTES_PAR_JOUR) + 1) * MINUTES_PAR_JOUR;
-}
-/** La prochaine aube (6 h) strictement après `m`. */
-export function prochaineAube(m: number): number {
-  const aube = Math.floor(m / MINUTES_PAR_JOUR) * MINUTES_PAR_JOUR + HEURE_DE_L_AUBE * 60;
-  return aube > m ? aube : aube + MINUTES_PAR_JOUR;
-}
+export { MINUTES_PAR_JOUR, minuteDeJeu, prochaineAube, prochainMinuit };
 
 // --- les dés, venus du serveur ----------------------------------------------
 
@@ -198,7 +187,7 @@ function dureeEnMinutes(d: z.infer<typeof zDuree>, jets: Jets): number {
 
 // --- l'état propre d'une affliction -----------------------------------------
 
-export const FAMILLES = ["poison", "contagion", "peur", "tension", "enduit"] as const;
+export const FAMILLES = ["poison", "contagion", "peur", "tension", "enduit", "dependance"] as const;
 export type Famille = (typeof FAMILLES)[number];
 
 export const zEtatDAffliction = z.object({
@@ -234,6 +223,8 @@ export const zEtatDAffliction = z.object({
    * prochain geste du MJ les rejoue, dans l'ordre (`rejouerLesReposEnAttente`).
    */
   reposEnAttente: z.array(z.number().int()).optional(),
+  /** V4-218 : les prises d'une substance, et la dépendance quand elle s'est installée. */
+  dependance: zDependance.optional(),
 });
 export type EtatDAffliction = z.infer<typeof zEtatDAffliction>;
 
@@ -454,6 +445,7 @@ export function avancerLesAfflictions(effets: readonly ActiveDurableEffect[], mo
     if (a.famille === "poison") c = fusionner(c, avancerPoison(e, a, moment, jets, ctx));
     else if (a.famille === "contagion") c = fusionner(c, avancerContagion(e, a, moment, jets, ctx, effets));
     else if (a.famille === "tension" || a.famille === "peur") c = fusionner(c, avancerEsprit(e, moment, ctx));
+    else if (a.famille === "dependance" && a.dependance) c = fusionner(c, avancerDependance(e, a.dependance, moment, jets, ctx));
   }
   return c;
 }
@@ -798,6 +790,88 @@ export function convalescenceFaite(minutesDeRepos: number, tables: TablesDAfflic
   return minutesDeRepos >= tables.contagions.recuperation.jours * MINUTES_PAR_JOUR;
 }
 
+// --- la dépendance (V4-218) ---------------------------------------------------
+
+/** La clé de l'effet qui garde les prises d'une substance chez un porteur : un seul par substance. */
+export const cleDeDependance = (substance: string) => `dependance-${substance}`;
+
+export const dependanceDe = (effets: readonly ActiveDurableEffect[], porteur: string, substance: string): ActiveDurableEffect | null =>
+  effets.find((e) => e.bearer === porteur && e.affliction?.cle === cleDeDependance(substance) && e.affliction.dependance !== undefined) ?? null;
+
+const jetDe = (jets: Jets): JetDeDependance => (carac, avantage) => jets.sauvegarde(carac, avantage);
+
+/** Ce que l'effet montre et fait, d'après l'état : il dort tant que la dépendance n'est pas là, et ne pèse que pendant le manque. */
+function vueDeLaDependance(d: Dependance, substance: string, nom: string): { label: string; modifiers: Modifier[]; affliction: EtatDAffliction } {
+  const label = !d.installee ? nom : d.installee.manque ? `En manque : ${nom}` : `Dépendance : ${nom}`;
+  const pese = d.installee?.manque && "desavantage" in d.regle.manque ? d.regle.manque.desavantage : null;
+  return {
+    label,
+    modifiers: pese ? [{ target: `check.${pese}`, op: "disadvantage", source: `affliction:${cleDeDependance(substance)}`, label, layer: 7 }] : [],
+    affliction: { cle: cleDeDependance(substance), famille: "dependance", ...(d.installee ? {} : { dormante: true as const }), dependance: d },
+  };
+}
+
+const nomDeLaSubstance = (e: ActiveDurableEffect) => e.label.replace(/^(En manque|Dépendance) : /, "");
+
+/** L'étape décidée, dite en ce qu'il faut écrire : l'effet remplacé, ou retiré s'il n'y a plus rien à retenir. */
+function ecrireLEtape(e: ActiveDurableEffect, d: Dependance, r: Etape): Consequence {
+  const c = consequenceVide();
+  if (r.epuisement !== 0) c.epuisement.push({ porteur: e.bearer, niveaux: r.epuisement });
+  c.faits.push(...r.faits);
+  if (!r.etat) c.retirer.push(e.instanceId);
+  else if (r.etat !== d) c.remplacer.push({ ...e, ...vueDeLaDependance(r.etat, e.affliction!.cle.slice(cleDeDependance("").length), nomDeLaSubstance(e)) });
+  return c;
+}
+
+/** Une dose prise : ce que la dépendance en retient. `tolerance` : la personne en dépendait déjà, l'effet ne dure que la moitié. */
+export function prendreUneSubstance(effets: readonly ActiveDurableEffect[], x: Pose & { substance: string; nom: string; regle: RegleDeDependance }, jets: Jets): { consequence: Consequence; tolerance: boolean } {
+  const deja = dependanceDe(effets, x.porteur, x.substance);
+  const r = prendreUneDose(deja?.affliction?.dependance ?? null, x.regle, { qui: x.qui, nom: x.nom, maintenant: x.maintenant }, jetDe(jets));
+  if (deja) return { consequence: ecrireLEtape(deja, deja.affliction!.dependance!, r), tolerance: r.tolerance };
+  const c = consequenceVide();
+  c.faits.push(...r.faits);
+  if (r.etat) {
+    const vue = vueDeLaDependance(r.etat, x.substance, x.nom);
+    c.poser.push(effet(x, { id: cleDeDependance(x.substance), label: vue.label, conditions: [], minutes: null, modifiers: vue.modifiers, affliction: vue.affliction }));
+  }
+  return { consequence: c, tolerance: r.tolerance };
+}
+
+function avancerDependance(e: ActiveDurableEffect, d: Dependance, m: MomentDAffliction, jets: Jets, ctx: ContexteDAvance): Consequence {
+  const x = { qui: ctx.qui(e.bearer), nom: nomDeLaSubstance(e) };
+  switch (m.kind) {
+    case "temps":
+      return ecrireLEtape(e, d, passerLeTemps(d, m.jusqua, x, jetDe(jets)));
+    case "repos_long":
+      return m.porteur === e.bearer ? ecrireLEtape(e, d, { etat: apresUnReposLong(d), epuisement: 0, faits: [] }) : consequenceVide();
+    case "remede": {
+      if (m.porteur !== e.bearer) return consequenceVide();
+      if (m.remede === "lesser-restoration") return ecrireLEtape(e, d, soignerParUnSort(d, "partielle", x));
+      return m.remede === "greater-restoration" || m.remede === "heal" ? ecrireLEtape(e, d, soignerParUnSort(d, "complete", x)) : consequenceVide();
+    }
+    default:
+      return consequenceVide();
+  }
+}
+
+/** Un jour de repos sous des soins (Médecine) : l'Avantage au prochain jet de chaque sevrage en cours. */
+export function veillerSurLesSevrages(effets: readonly ActiveDurableEffect[], porteur: string, total: number, qui: string): Consequence {
+  return effets.reduce((c, e) => {
+    const d = e.bearer === porteur ? e.affliction?.dependance : undefined;
+    return d?.installee ? fusionner(c, ecrireLEtape(e, d, veillerSurLeSevrage(d, total, { qui, nom: nomDeLaSubstance(e) }))) : c;
+  }, consequenceVide());
+}
+
+/** Les niveaux d'Épuisement qu'un Repos long ne retire pas : ceux d'un manque sévère. */
+export function epuisementSansRepos(effets: readonly ActiveDurableEffect[], porteur: string): number {
+  return effets.reduce((s, e) => s + (e.bearer === porteur && e.affliction?.dependance ? epuisementTenace(e.affliction.dependance) : 0), 0);
+}
+
+/** Les niveaux d'Épuisement que les afflictions de ce porteur ont posés, contagions et manque confondus. */
+export function epuisementDesAfflictions(effets: readonly ActiveDurableEffect[], porteur: string): number {
+  return effets.reduce((s, e) => s + (e.bearer !== porteur ? 0 : e.affliction?.famille === "contagion" ? (e.affliction.epuisement ?? 0) : (e.affliction?.dependance?.epuisement ?? 0)), 0);
+}
+
 /** Peste des égouts : tant que dure l'Épuisement, les dés de vie ne rendent que la moitié, et un Repos long ne rend ni PV ni niveau d'Épuisement. */
 export function entraveDuRepos(effets: readonly ActiveDurableEffect[], porteur: string, epuisement: number, tables: TablesDAfflictions = AFFLICTIONS_SRD): { desDeVieMoitie: boolean; reposLongSansSoin: boolean } {
   let desDeVieMoitie = false;
@@ -1065,7 +1139,7 @@ export function devoiler(e: ActiveDurableEffect, secret: unknown): ActiveDurable
 export function afflictionPourLeJoueur(e: ActiveDurableEffect): ActiveDurableEffect | null {
   const a = e.affliction;
   if (!a) return e;
-  if (a.dormante && (a.ignore || a.famille === "contagion")) return null;
+  if (a.dormante && (a.ignore || a.famille === "contagion" || a.famille === "dependance")) return null;
   if (!a.ignore) return e;
   const reste: ActiveDurableEffect = { ...e, label: MAL_INCONNU, effectId: "mal", activationId: "affliction:mal", source: e.bearer };
   delete reste.affliction;
