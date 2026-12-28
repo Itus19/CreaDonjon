@@ -38,3 +38,4 @@ Proposition de l'auteur : des passages cachés dans la description d'un personna
 - Le geste de cacher (point 3) retrouve aussi un paragraphe par ses mots ; le total du jet devient sa difficulté.
 - La narration ne le compte pas dans ce que sait le personnage : il reste dans ce que sait le MJ.
 
+*Note du 27 décembre 2026 (V4-22, ADR 0148) : le récit ne propose plus `npc_share` ni `npc_rumour`. Le moteur choisit qui répète quoi, et la rumeur fausse vient d'une table (`src/core/rules/parolesDuTour.ts`).*

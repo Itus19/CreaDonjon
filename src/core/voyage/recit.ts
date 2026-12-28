@@ -29,7 +29,7 @@ export function ligneDeRoute(voyage: Voyage): string {
 }
 
 /** La consigne qui suit la ligne de route (une vraie instruction, hors balise). */
-export const ROAD_STORY_INSTRUCTION =
+const ROAD_STORY_INSTRUCTION =
   "Consigne de route : raconte la portion de chemin en accéléré, en un ou deux paragraphes : le paysage du terrain traversé, le temps qu'il fait, la fatigue, un détail du bord du chemin. " +
   "S'il y a un imprévu, termine sur lui sans le résoudre. S'il y a une halte, termine à la halte. " +
   "N'annonce jamais une arrivée, une durée, une distance ni un incident que le moteur n'a pas donnés : ils viennent de lui seul.";

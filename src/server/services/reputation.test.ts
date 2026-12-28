@@ -209,7 +209,7 @@ describe("laReputationQuiPrecede — V3.2-168 §4.1", () => {
 });
 
 describe("raconterSaReputation — V3.2-169", () => {
-  const appel = (npcId: string) => raconterSaReputation(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", npcId, sessionEventId: "tour-9" });
+  const appel = (npcId: string) => raconterSaReputation(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", npcId, deedId: "d1", sessionEventId: "tour-9" });
 
   it("Mira a vraiment entendu la rumeur : le personnage l'apprend, liée au tour, sur la ville", async () => {
     connus = [{ knowerId: MIRA, facet: "rumour:d1", claim: "par ouï-dire : …", source: "rumour" }];
@@ -217,7 +217,7 @@ describe("raconterSaReputation — V3.2-169", () => {
     expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "rumour:d1", userId: "u", sourceEventId: "tour-9" }]);
   });
 
-  it("un PNJ qui n'a rien entendu ne peut rien raconter : l'IA n'invente pas une rumeur", async () => {
+  it("un PNJ qui n'a rien entendu ne peut rien raconter", async () => {
     connus = [{ knowerId: ILSE, facet: null, claim: "Ash a tué Bram.", source: "observation" }];
     expect(await appel(ILSE)).toBe(0);
     expect(facettesEcrites).toEqual([]);

@@ -1,7 +1,7 @@
 import { applyDelta, clamp } from "./apply";
-import { BAND_TIERS, RELATIONSHIP_AXIS_BAND_LABELS_FR, bandTierFor, type BandTier } from "./bands";
+import { RELATIONSHIP_AXIS_BAND_LABELS_FR, bandTierFor } from "./bands";
 import { RELATIONSHIP_AXIS_KEYS, type RelationshipAxisKey } from "./keys";
-import { axesDepuisJson, ecartDeCrans, type Axes } from "./perception";
+import { axesDepuisJson, type Axes } from "./perception";
 
 /**
  * V3.2-15 (ADR 0111) — Écrire la façade d'un PNJ : ce qu'il laisse voir au
@@ -12,8 +12,7 @@ import { axesDepuisJson, ecartDeCrans, type Axes } from "./perception";
  * même amortissement (`applyDelta`). `shown_deltas` peut aussi porter
  * `reset: true` : la façade d'avant tombe AVANT d'appliquer ses deltas.
  *
- * Poser une façade précise (le MJ règle un curseur, le moteur accepte une
- * proposition de l'IA) s'écrit donc `{ reset: true, axe: valeur }` : depuis
+ * Poser une façade précise (le MJ règle un curseur) s'écrit donc `{ reset: true, axe: valeur }` : depuis
  * zéro, `applyDelta(0, v)` vaut exactement `v`, et le rejeu retombe juste,
  * sans les arrondis d'un delta calculé à rebours.
  *
@@ -102,49 +101,4 @@ export function consigneFacade(ressenti: Axes, facade: Axes | null): string | nu
     return `${AXE_FR[axe]} : ressent « ${mots[bandTierFor(ressenti[axe] ?? 0)]} », laisse voir « ${mots[bandTierFor(facade![axe]!)]} »`;
   });
   return `Façade envers le personnage joué (${paires.join(" ; ")}) : narre seulement ce qu'il laisse voir ; laisse filtrer au plus un indice de ce qu'il ressent, jamais un aveu.`;
-}
-
-/** La valeur que le moteur pose pour une bande : son milieu. L'IA nomme une bande, jamais un nombre (règle 8). */
-export const VALEUR_DE_BANDE: Record<BandTier, number> = {
-  extreme_neg: -83,
-  strong_neg: -50,
-  slight_neg: -22,
-  neutral: 0,
-  slight_pos: 22,
-  strong_pos: 50,
-  extreme_pos: 83,
-};
-
-/** Ce que l'IA peut proposer : une bande à montrer sur un axe, ou `felt` (cesser de feindre sur cet axe). */
-export const FACADE_CHOIX = [...BAND_TIERS, "felt"] as const;
-export type FacadeChoix = (typeof FACADE_CHOIX)[number];
-
-export interface FacadeProposee {
-  axis: RelationshipAxisKey;
-  shows: FacadeChoix;
-}
-
-export type VerdictFacade = { ok: true; facade: Axes | null; signale: boolean } | { ok: false; raison: "inchange" };
-
-/**
- * Le moteur juge une façade proposée par l'IA (règle 9) : il pose le chiffre
- * (le milieu de la bande), refuse ce qui ne changerait rien, et signale un
- * changement perçu de deux crans ou plus (specs/psyche-pnj.md §5, mêmes
- * seuils que les vraies attitudes).
- */
-export function validerFacadeProposee(proposee: FacadeProposee, etat: EtatAttitude): VerdictFacade {
-  const { axis, shows } = proposee;
-  const percuAvant = bandTierFor(etat.shown?.[axis] ?? etat.axes[axis] ?? 0);
-  let facade: Axes | null;
-  if (shows === "felt") {
-    if (etat.shown?.[axis] === undefined) return { ok: false, raison: "inchange" };
-    const reste: Axes = { ...etat.shown };
-    delete reste[axis];
-    facade = Object.keys(reste).length === 0 ? null : reste;
-  } else {
-    if (shows === percuAvant) return { ok: false, raison: "inchange" };
-    facade = { ...(etat.shown ?? {}), [axis]: VALEUR_DE_BANDE[shows] };
-  }
-  const percuApres = bandTierFor(facade?.[axis] ?? etat.axes[axis] ?? 0);
-  return { ok: true, facade, signale: ecartDeCrans(percuAvant, percuApres) >= 2 };
 }

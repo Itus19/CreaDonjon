@@ -71,16 +71,16 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 |---|---|---|---|
 | `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
 
-## Mecaniques.dc.html (56 Ko, 7 sections)
+## Mecaniques.dc.html (60 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `demande` | La demande | CarteDeDemande, PileDeDemandes, ListeDeDemandes, FenetreDeDemande · lib/ui/pileDeLaTable.ts · à la table (V4-203) · solo/OffreDuFil.tsx, QuestionVigilant.tsx, PastilleJet.tsx : en solo (V4-204) | 23 |
-| `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
+| `rangee` | La rangée d'action | RangeeDAction (le composant commun de toutes les rangées, V4-205 et V4-206) | 7 |
 | `plan` | Le geste sur le plan | PlanCombat · combat/plan/BarreDuPlan · BandeauDePose · en solo PlanDeLaPiece et BarreDeVue | 3 |
 | `capsule` | La capsule du tour | CapsuleDuTour (le même à la table et en solo, V4-207) | 4 |
-| `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles (déjà commun) | 3 |
-| `pastille` | La pastille sur la créature | CapsuleDesEtats · à venir : V4-211 (ressources par classe) | 3 |
+| `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles, lues sur les fiches (useOptionsAuJet) | 3 |
+| `pastille` | La pastille sur la créature | CapsuleDesEtats, OrdreDuTourCompact (déjà commun) | 3 |
 | `outil-mj` | L'outil du MJ hors combat | PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun) | 4 |
 
 ## Navigation.dc.html (118 Ko, 11 sections)

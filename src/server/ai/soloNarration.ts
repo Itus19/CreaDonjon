@@ -1,9 +1,5 @@
 import "server-only";
 import { chronometre } from "@/lib/mesure/chrono";
-import type { RendezVousPropose } from "@/src/core/worldgen/agenda";
-import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
-import { noterTemoignage } from "@/src/server/services/testimony";
-import type { TemoignagePropose } from "@/src/core/worldgen/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
@@ -16,21 +12,17 @@ import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { buildSoloTurnContext } from "@/src/server/services/turnContext";
 import { drawPriceListForScene } from "@/src/server/services/priceListDraw";
 import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
-import { drawSketchForScene, recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
+import { recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
-import { proposerFacade } from "@/src/server/services/attitudeFacade";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
-import { proposerSurnom, raconterSaReputation } from "@/src/server/services/reputation";
+import { proposerSurnom } from "@/src/server/services/reputation";
 import type { DeedKind } from "@/src/core/reputation/natures";
 import { nombreDeTemoins, proposerHautFait } from "@/src/server/services/hautsFaits";
 import { jugerLesActes } from "@/src/server/services/justice";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
 import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
-import { appliquerObservations, type Observation } from "@/src/server/services/observations";
-import { appliquerAveu } from "@/src/server/services/aveux";
-import { appliquerDetailDeLaPiece } from "@/src/server/services/detailsDeLaPiece";
-import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
+import { faitsDesPresents } from "@/src/server/services/presentsDuTour";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
@@ -46,11 +38,6 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 import { AiProviderError, type AiProvider } from "./provider";
 import { AiRateLimitError, runAiCompletion } from "./callAi";
 import type { WorldNoteAspect } from "@/src/core/ai/npcPortrait";
-import { addNarratedItem } from "@/src/server/services/narratedItems";
-import { jouerJetDePnj } from "@/src/server/services/npcChecks";
-import { shareNpcKnowledge, spreadRumour } from "@/src/server/services/npcKnowledge";
-import type { CheckTier } from "@/src/core/rules/checkDifficulty";
-import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
 import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
 import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
@@ -85,10 +72,6 @@ const NARRATION_MAX_TOKENS = 2048;
  * vocabulaire se lisent déjà comme une redite, en français comme ailleurs.
  */
 const SIMILARITY_THRESHOLD = 0.6;
-
-/** V3.2-266 : le fait établi d'un second essai quand aucun figurant n'a pu être tiré. */
-const AUCUN_FIGURANT =
-  "Personne de nouveau n'entre dans la scène : ne décris aucune personne absente de la liste des PNJ présents, pas même une silhouette, et ne demande pas new_character.";
 
 /**
  * Narration solo — la consigne vit dans `src/core/ai/narrationPrompt.ts`
@@ -137,42 +120,20 @@ interface NarrationAttempt {
   ok: boolean;
   narration?: string;
   npcReaction?: { npcId: string; text: string };
-  /** V3-C2 — un role demande, jamais un nom : `narrateSoloTurn` seul decide d'en tirer une esquisse. */
-  newCharacterRequest?: { role: string };
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
-  npcItem?: { npcId: string; name: string };
-  /** V3.2-128 — une sortie ou un objet que la narration montre dans la pièce ; `appliquerDetailDeLaPiece` le confronte au plan. */
-  roomFeature?: { kind: "exit" | "object"; name: string };
-  /** V3.2-52 — une tentative de PNJ dans la liste fermée ; `jouerJetDePnj` lance le dé. */
-  npcCheck?: { npcId: string; action: NpcCheckAction; tier: CheckTier; onPc: boolean };
-  /** V3.2-80 — un PNJ dit à un autre ce qu'il sait du personnage ; une rumeur fausse. */
-  npcShare?: { fromId: string; toId: string };
-  npcRumour?: { npcId: string; claim: string };
-  /** V3.2-15 — une façade proposée (une bande, jamais un nombre) ; `proposerFacade` juge. */
-  npcFacade?: { npcId: string; proposee: FacadeProposee };
-  /** V3.2-154 — un présent se confie : le repère cité, que le moteur juge (`appliquerAveu`). */
-  npcConfide?: { npcId: string; repere: string };
-  /** V3.2-169 — le présent qui raconte au personnage ce qu'on dit de lui. */
-  pcHearsRumour?: { npcId: string };
   /** V3.2-170 — le surnom que la foule donne au personnage. */
   pcTitle?: { title: string; deedKind: DeedKind };
   /** V3.2-157 — ce qu'un geste vu change au ressenti d'un présent (une ampleur nommée) ; `appliquerRessentis` juge. */
   npcFeelings?: RessentiPropose[];
   /** V3.2-166 — un acte notable du personnage, dans la liste fermée ; `proposerHautFait` juge. */
   pcDeed?: HautFaitPropose;
-  /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
-  observations?: Observation[];
   /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
   newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
   /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
   questStep?: { token: string };
   /** V3.2-112 — l'intrigue touchée que le récit montre servie, par son repère (`I1`) ; le moteur la fait avancer plus tôt. */
   intrigueHelp?: { token: string };
-  /** V3.2-32 — un rendez-vous annoncé par un présent ; le moteur le juge avant de l'inscrire. */
-  schedule?: RendezVousPropose;
-  /** V3.2-38 — un présent parle d'un absent ; le moteur juge et note le témoignage. */
-  testimony?: TemoignagePropose;
   questOffer?: { questBlockId: string };
   /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
   noticeQuest?: AnnonceProposee;
@@ -231,32 +192,18 @@ async function attemptNarration(
     ok: true,
     narration: parsed.data.narration,
     npcReaction: parsed.data.npc_reaction ? { npcId: parsed.data.npc_reaction.npc_id, text: parsed.data.npc_reaction.text } : undefined,
-    newCharacterRequest: parsed.data.new_character ? { role: parsed.data.new_character.role } : undefined,
     worldNote: parsed.data.world_note
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
-    npcItem: parsed.data.npc_item ? { npcId: parsed.data.npc_item.npc_id, name: parsed.data.npc_item.name } : undefined,
-    roomFeature: parsed.data.room_feature,
-    npcCheck: parsed.data.npc_check
-      ? { npcId: parsed.data.npc_check.npc_id, action: parsed.data.npc_check.action, tier: parsed.data.npc_check.tier, onPc: parsed.data.npc_check.target === "pc" }
-      : undefined,
-    npcShare: parsed.data.npc_share ? { fromId: parsed.data.npc_share.from_npc, toId: parsed.data.npc_share.to_npc } : undefined,
-    npcRumour: parsed.data.npc_rumour ? { npcId: parsed.data.npc_rumour.npc_id, claim: parsed.data.npc_rumour.claim } : undefined,
-    npcConfide: parsed.data.npc_confide ? { npcId: parsed.data.npc_confide.npc_id, repere: parsed.data.npc_confide.ref } : undefined,
-    pcHearsRumour: parsed.data.pc_hears_rumour ? { npcId: parsed.data.pc_hears_rumour.npc_id } : undefined,
     pcTitle: parsed.data.pc_title ? { title: parsed.data.pc_title.title, deedKind: parsed.data.pc_title.deed_kind } : undefined,
     pcDeed: parsed.data.pc_deed ? { kind: parsed.data.pc_deed.kind, gravity: parsed.data.pc_deed.gravity ?? null, victimId: parsed.data.pc_deed.victim_id ?? null } : undefined,
     npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
-    npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
-    observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
     newQuest: parsed.data.new_quest
       ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: ENJEU_DUNE_QUETE_LIBRE }
       : undefined,
     questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
     questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
     intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
-    schedule: parsed.data.schedule,
-    testimony: parsed.data.testimony,
     // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
     noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     ms,
@@ -346,88 +293,21 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(reglages.recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token) };
   marque("contexte de narration");
   const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
   marque("première narration (IA et application)");
   if (!first.ok) return first;
 
   let chosen = first;
-  // Les présents vus par l'essai retenu : le second essai d'un nouveau
-  // personnage voit une esquisse de plus, absente de `npcs`.
-  let chosenNpcs = npcs;
-  // V3.2-38 : les absents vus par l'essai retenu.
-  let chosenAbsents = firstContext.absents;
-  // V3.2-95 : la table jeton → étape vue par l'essai retenu.
-  let chosenSteps = firstContext.questSteps;
-  // V3.2-112 : la table repère → intrigue vue par l'essai retenu.
-  let chosenIntrigues = firstContext.intrigueTokens;
+  const chosenNpcs = npcs;
+  // V3.2-95 : la table jeton → étape.
+  const chosenSteps = firstContext.questSteps;
+  // V3.2-112 : la table repère → intrigue.
+  const chosenIntrigues = firstContext.intrigueTokens;
   // V4-18 (ADR 0148, point 7) : en local, un seul essai ; un second doublerait une attente déjà longue.
-  if (provider.capabilities().isLocal) {
-    if (first.newCharacterRequest) console.warn(`Figurant demandé (« ${first.newCharacterRequest.role} ») non tiré : un seul essai en local`);
-  } else if (first.newCharacterRequest) {
-    // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
-    // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
-    // raconte avec l'identite reellement tiree. Sans outil MJ dans ce monde,
-    // le tirage de secours prend le relais (V3.2-266) ; un tirage vraiment
-    // impossible fait raconter le tour sans personne de nouveau (plus bas).
-    const drawn = await drawSketchForScene(supabase, {
-      campaignId: params.campaignId,
-      worldId: params.worldId,
-      sessionId: params.sessionId,
-      callerId: params.userId,
-    });
-    if (drawn.ok) {
-      const retry = await buildSoloTurnContext(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        playerEntityId: params.playerEntityId,
-        viewer: params.viewer,
-        sessionId: params.sessionId,
-        playerAction: params.playerAction,
-        fromEventId: params.fromEventId,
-        facts: params.facts,
-        changes: params.changes,
-        hints: params.hints,
-        playerHpMax: params.playerHpMax ?? null,
-      });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id) });
-      if (second.ok) {
-        chosen = second;
-        chosenNpcs = retry.npcs;
-        chosenAbsents = retry.absents;
-        chosenSteps = retry.questSteps;
-        chosenIntrigues = retry.intrigueTokens;
-      }
-    } else {
-      // V3.2-266 : aucun figurant n'a pu entrer (plus de scène, droit refusé). Le premier essai a pu
-      // décrire quelqu'un que rien ne porte : on ne le garde pas tel quel. Un second essai, avec un
-      // fait établi qui interdit toute nouvelle personne ; s'il échoue aussi, le premier reste
-      // (une narration vaut mieux qu'un tour sans narration), mais l'échec est journalisé.
-      console.warn(`Aucun figurant tiré pour « ${first.newCharacterRequest.role} » : ${drawn.reason}`);
-      const silent = await buildSoloTurnContext(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        playerEntityId: params.playerEntityId,
-        viewer: params.viewer,
-        sessionId: params.sessionId,
-        playerAction: params.playerAction,
-        fromEventId: params.fromEventId,
-        facts: [...params.facts, AUCUN_FIGURANT],
-        changes: params.changes,
-        hints: params.hints,
-        playerHpMax: params.playerHpMax ?? null,
-      });
-      const second = await attemptNarration(supabase, provider, systemPrompt, silent.text, silent.npcIds, silent.knownEntityIds, params.userId, params.campaignId, { offerableQuestIds: silent.offerableQuestIds, questStepIds: silent.questSteps.map((e) => e.token), intrigueIds: silent.intrigueTokens.map((t) => t.token), schedulePlaceIds: silent.schedulePlaceIds, absentIds: silent.absents.map((a) => a.id) });
-      if (second.ok && !second.newCharacterRequest) {
-        chosen = second;
-        chosenNpcs = silent.npcs;
-        chosenAbsents = silent.absents;
-        chosenSteps = silent.questSteps;
-        chosenIntrigues = silent.intrigueTokens;
-      }
-    }
-  } else if (addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
+  const secondEssaiPermis = !provider.capabilities().isLocal;
+  if (secondEssaiPermis && addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
     // Le joueur a posé une QUESTION à un PNJ désigné par le code
     // (`npcAddressedBy`, `estQuestionDirecte`) et le modèle ne l'a pas fait
     // répondre : UN second essai, même contexte (la consigne y est déjà). On
@@ -436,7 +316,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     // de second essai (V3.2-17).
     const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
     if (second.ok && second.npcReaction?.npcId === addressedNpcId) chosen = second;
-  } else if (recentNarrations.length > 0 && maxSimilarityToRecent(first.narration!, recentNarrations) > SIMILARITY_THRESHOLD) {
+  } else if (secondEssaiPermis && recentNarrations.length > 0 && maxSimilarityToRecent(first.narration!, recentNarrations) > SIMILARITY_THRESHOLD) {
     const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
     if (second.ok) {
       const firstScore = maxSimilarityToRecent(first.narration!, recentNarrations);
@@ -543,77 +423,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  if (chosen.npcItem) {
-    // V3.2-54 — un objet montré par la narration entre dans l'inventaire du PNJ ; même discipline best-effort.
-    try {
-      const added = await addNarratedItem(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        entityId: chosen.npcItem.npcId,
-        name: chosen.npcItem.name,
-        callerId: params.userId,
-      });
-      if (!added.ok && added.reason !== "refused" && added.reason !== "no_inventory") console.warn(`Objet du récit non ajouté (${added.reason})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Objet du récit impossible à ajouter", erreur);
-    }
-  }
-
-  if (chosen.npcCheck && params.npcCheckAllowed !== false) {
-    // V3.2-52 — le PNJ a tenté quelque chose : le moteur lance son dé, la narration suivante racontera l'issue. Best-effort.
-    try {
-      await jouerJetDePnj(supabase, {
-        worldId: params.worldId,
-        sessionId: params.sessionId,
-        npcId: chosen.npcCheck.npcId,
-        action: chosen.npcCheck.action,
-        tier: chosen.npcCheck.tier,
-        callerId: params.userId,
-        campaignId: params.campaignId,
-        pcEntityId: params.playerEntityId,
-        ...(chosen.npcCheck.onPc ? { onPc: { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: firstContext.playerName ?? "le personnage" } } : {}),
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Jet du PNJ impossible", erreur);
-    }
-  }
-
-  // V3.2-80 — ce que les PNJ se disent du personnage. Un tour déjà joué (« raconter autrement ») ne le refait pas. Best-effort.
-  if (params.npcCheckAllowed !== false && (chosen.npcShare || chosen.npcRumour)) {
-    const commun = { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.playerEntityId, callerId: params.userId, sourceEventId: event.id };
-    try {
-      if (chosen.npcShare) await shareNpcKnowledge(supabase, { ...commun, fromId: chosen.npcShare.fromId, toId: chosen.npcShare.toId });
-      if (chosen.npcRumour) await spreadRumour(supabase, { ...commun, npcId: chosen.npcRumour.npcId, claim: chosen.npcRumour.claim });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Savoir des PNJ impossible à transmettre", erreur);
-    }
-  }
-
-  // V3.2-15 — un présent se met à feindre, ou cesse : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.npcFacade && params.npcCheckAllowed !== false) {
-    try {
-      const facade = await proposerFacade(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        npcId: chosen.npcFacade.npcId,
-        pcEntityId: params.playerEntityId,
-        proposee: chosen.npcFacade.proposee,
-        // Les esquisses n'ont pas d'attitude enregistrée : seuls les présents réels (identifiant de fiche).
-        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-      });
-      if (!facade.ok) console.warn(`Façade refusée par le moteur (${facade.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Façade impossible à poser", erreur);
-    }
-  }
-
   // V3.2-157 — un geste du personnage vu par un présent change ce qu'il ressent : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
   if (chosen.npcFeelings && chosen.npcFeelings.length > 0 && params.npcCheckAllowed !== false) {
     try {
@@ -663,41 +472,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-154 — un présent se confie : le moteur juge le repère, et l'élément devient découvert. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.npcConfide && params.npcCheckAllowed !== false) {
-    try {
-      await appliquerAveu(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        npcId: chosen.npcConfide.npcId,
-        repere: chosen.npcConfide.repere,
-        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Aveu impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-169 — un présent raconte au personnage ce qu'on dit de lui : s'il l'a vraiment entendu, le personnage l'apprend. Best-effort.
-  if (chosen.pcHearsRumour && params.npcCheckAllowed !== false && UUID_FICHE.test(chosen.pcHearsRumour.npcId)) {
-    try {
-      await raconterSaReputation(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        pcEntityId: params.playerEntityId,
-        callerId: params.userId,
-        npcId: chosen.pcHearsRumour.npcId,
-        sessionEventId: event.id,
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Rumeur racontée au personnage non retenue", erreur);
-    }
-  }
-
   // V3.2-170 — la foule donne un surnom au personnage : le moteur le juge et le retient pour la ville. Best-effort.
   if (chosen.pcTitle && params.npcCheckAllowed !== false) {
     try {
@@ -705,23 +479,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Surnom impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-64 — ce que la narration a montré des présents : humeur dans la scène, façon de parler découverte ou notée. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.observations && chosen.observations.length > 0 && params.npcCheckAllowed !== false) {
-    try {
-      await appliquerObservations(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        observations: chosen.observations,
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Observations du récit impossibles à retenir", erreur);
     }
   }
 
@@ -810,48 +567,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-32 — un rendez-vous annoncé par un présent : le moteur le juge, l'inscrit ou consigne le refus.
-  // AVANT l'horloge, pour que la présence recalculée à l'heure suivante en tienne compte.
-  // Un tour déjà joué (« raconter autrement ») ne réinscrit rien. Best-effort.
-  if (chosen.schedule && params.npcCheckAllowed !== false) {
-    try {
-      const inscrit = await inscrireRendezVous(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        propose: chosen.schedule,
-        personnes: chosenNpcs.map((n) => n.id),
-        lieux: firstContext.schedulePlaceIds,
-      });
-      if (!inscrit.ok) console.warn(`Rendez-vous refusé par le moteur (${inscrit.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Rendez-vous impossible à inscrire", erreur);
-    }
-  }
-
-  // V3.2-38 — un présent a parlé d'un absent : le moteur juge, donne une page, note le témoignage attribué.
-  // Un tour déjà joué (« raconter autrement ») ne renote rien. Best-effort.
-  if (chosen.testimony && params.npcCheckAllowed !== false) {
-    try {
-      const note = await noterTemoignage(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        propose: chosen.testimony,
-        informants: chosenNpcs.map((n) => ({ id: n.id, name: n.name })),
-        absents: chosenAbsents,
-      });
-      if (!note.ok) console.warn(`Témoignage refusé par le moteur (${note.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Témoignage impossible à noter", erreur);
-    }
-  }
-
   // V3.2-31 — les allées et venues que cette narration a reçues sont dites. V4-20 : le temps
   // du tour et le déplacement ont été décidés par le moteur AVANT le récit (`playTurn`).
   let time: GameTime | null = null;
@@ -862,28 +577,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     console.error("Allées et venues non marquées dites après la narration", erreur);
   }
   let scene: SceneView | null = null;
-
-  // V3.2-128 — le détail que la narration montre dans la pièce, confronté au plan : seulement si elle n'a changé ni de lieu ni de pièce.
-  if (chosen.roomFeature) {
-    try {
-      const detail = await appliquerDetailDeLaPiece(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionEventId: event.id,
-        pcId: params.playerEntityId,
-        callerId: params.userId,
-        detail: chosen.roomFeature,
-        roomsVues: firstContext.wikiRooms,
-      });
-      if (!detail.ok && detail.reason !== "refused") console.warn(`Détail de la pièce non posé (${detail.reason})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Détail de la pièce impossible à juger", erreur);
-    }
-  }
-
   // V3.2-95 — une étape cochée change la colonne Quêtes : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
-  if (queteChangee && !scene) {
+  if (queteChangee) {
     try {
       scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
     } catch (erreur) {
@@ -945,7 +640,8 @@ export async function reconstructTurnForNarration(supabase: TypedClient, session
   const changes = Array.isArray(applicationPayload?.changes_text) ? applicationPayload!.changes_text.filter((c): c is string => typeof c === "string") : [];
   const hints = Array.isArray(applicationPayload?.hints_text) ? applicationPayload!.hints_text.filter((h): h is string => typeof h === "string") : [];
 
-  return { ok: true, playerAction, facts, changes, hints };
+  // V4-21 : ce que les présents ont fait ce tour-là, dé compris, tel que le premier récit l'a reçu.
+  return { ok: true, playerAction, facts: [...facts, ...(await faitsDesPresents(supabase, sessionId, fromEventId))], changes, hints };
 }
 
 /**

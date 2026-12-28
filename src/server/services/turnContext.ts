@@ -1,11 +1,8 @@
 import "server-only";
-import { ABSENTS_MAX, absentsDeLaVille, rattachesALaVille, type Absent } from "@/src/core/worldgen/testimony";
-import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
-import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
+import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
@@ -19,13 +16,13 @@ import type { Viewer } from "@/src/core/visibility";
 import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
-import { contexteConteuse } from "@/src/core/ai/conteuse";
-import { CRANS_DU_RECIT } from "@/src/core/ai/cransDuRecit";
+import { contexteConteuse, contexteQuestionMj } from "@/src/core/ai/conteuse";
+import { CRANS_DU_RECIT, type SectionDuCran } from "@/src/core/ai/cransDuRecit";
 import type { CranConte } from "@/src/core/campaigns/recit";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
-import { buildGmQuestionContext } from "@/src/core/ai/gmQuestionContext";
+import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { bandTierFor, relationshipAxisLabel } from "@/src/core/psyche/bands";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { esquissesAilleurs, esquissesIci, pieceCourante, presentsAilleurs, presentsIci } from "@/src/core/rules/scenePresence";
@@ -51,7 +48,7 @@ import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repo
 import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
-import { listEntitiesByIds, listEntitiesByKinds } from "@/src/server/repos/entities";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/repos/sessions";
 import { lireBudget } from "@/src/core/rules/questReward";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
@@ -61,7 +58,6 @@ import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { ceQueLaVilleDit } from "@/src/server/services/reputation";
 import { premierParagraphe } from "@/src/core/entities/premierePhrase";
 import { paragraphesDe, secretsEntre } from "@/src/core/ai/secretsMj";
-import { confidencesPossibles, texteDesConfidences } from "@/src/core/psyche/aveux";
 import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
 import { BLOCS_DU_PLAN, planDepuisBlocs } from "@/src/server/services/scenePlan";
 import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
@@ -78,7 +74,6 @@ import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { consigneFacade } from "@/src/core/psyche/attitudeFacade";
 import { listActiveQuestsForWorld, listQuestsForWorld, type ActiveQuestSummary } from "@/src/server/services/quests";
 import { NPC_CHECK_SOURCE } from "@/src/server/services/npcChecks";
-import { knowledgeSecrets } from "@/src/server/services/npcKnowledge";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { npcTemperamentText, playerStateText } from "@/src/core/ai/sceneCharacters";
@@ -344,22 +339,12 @@ async function resolvePresentNpcs(
   // V3.2-65 : l'orientation de chaque présent adulte, celle de la fiche ou tirée à graine fixe, en secret du MJ (le moteur plafonne l'attirance avec elle).
   // V3.2-137 : et ses penchants d'intimité nommés, seulement si le réglage « Récit » permet les scènes intimes.
   const orientationParId = new Map<string, string>();
-  // V3.2-154 : ce que chaque présent pourrait confier, avec son repère (l'aveu, `npc_confide`, que le moteur juge).
-  const confidencesParId = new Map<string, string>();
   const intimiteParId = new Map<string, string>();
   if (lecteurs.joueur !== lecteurs.mj) {
     const blocsMj = filtrerBlocsVisibles(
       textBlocks.filter((b) => b.block_type === "personality"),
       lecteurs.mj
     );
-    const lisiblesDuJoueur = new Set(filtrerBlocsVisibles(textBlocks.filter((b) => b.block_type === "personality"), lecteurs.joueur).map((b) => b.entity_id));
-    for (const n of npcs) {
-      const bloc = blocsMj.find((b) => b.entity_id === n.id);
-      const fiche = bloc ? zPersonalityBlockData.safeParse(bloc.data) : null;
-      if (!fiche?.success) continue;
-      const texte = texteDesConfidences(confidencesPossibles({ personality: fiche.data, known: facettes.get(n.id) ?? new Set<string>(), lisibles: { bloc: lisiblesDuJoueur.has(n.id) } }));
-      if (texte) confidencesParId.set(n.id, texte);
-    }
     for (const n of npcs) {
       if (!isAdultAge(ageById.get(n.id))) continue;
       const bloc = blocsMj.find((b) => b.entity_id === n.id);
@@ -377,7 +362,7 @@ async function resolvePresentNpcs(
     const temperamentSecret = temperaments.secret.get(n.id);
     const attitude = attitudeById.get(n.id);
     const facade = attitude ? (consigneFacade(attitude.ressenti, attitude.facade) ?? undefined) : undefined;
-    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), intimiteParId.get(n.id), confidencesParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
+    const text = [secretById.get(n.id), temperamentSecret, orientationParId.get(n.id), intimiteParId.get(n.id), facade, trueNameById.has(n.id) ? vraiNomSecret(trueNameById.get(n.id)!) : undefined]
       .filter((t): t is string => t !== undefined)
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
@@ -677,7 +662,7 @@ async function resolveRecentHistory(
   supabase: TypedClient,
   sessionId: string,
   fromEventId: string | null
-): Promise<{ narrations: string[]; narrationsDAvant: string[]; playerActions: string[]; npcOutcomes: string[] }> {
+): Promise<{ narrations: string[]; narrationsDAvant: string[]; playerActions: string[]; npcOutcomes: string[]; derniersFaits: string[] }> {
   const [events, annulations, regles] = await Promise.all([
     listRecentEventsByKinds(supabase, sessionId, ["narration", "player_action", "roll"], RECENT_NARRATIONS_KEPT * 3 + RECENT_PLAYER_ACTIONS_KEPT * 3),
     listRecentEventsByKind(supabase, sessionId, "system", 50),
@@ -710,7 +695,23 @@ async function resolveRecentHistory(
     .filter((p) => p?.source === NPC_CHECK_SOURCE && Array.isArray(p.changes_text))
     .flatMap((p) => (p!.changes_text as unknown[]).filter((t): t is string => typeof t === "string"))
     .reverse();
-  return { narrations, narrationsDAvant, playerActions, npcOutcomes };
+  // V4-19 — les faits et les changements du dernier tour joué, pour une question au MJ : les mêmes lignes, déjà lues.
+  const phrases = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string") : []);
+  const dernierTour = vivants.find((e) => e.kind === "player_action" || e.kind === "roll");
+  const derniersFaits = dernierTour
+    ? [
+        ...phrases((dernierTour.payload as { facts?: unknown } | null)?.facts),
+        ...regles
+          .filter((e) => !defaits.has(e.id) && e.seq > dernierTour.seq)
+          .reverse()
+          .flatMap((e) => {
+            const p = e.payload as { changes_text?: unknown; faits?: unknown } | null;
+            // V4-21 : ce que les présents ont fait n'est dans la ligne du tour qu'au cran « sans récit ».
+            return phrases(p?.faits).length > 0 ? phrases(p?.faits) : phrases(p?.changes_text);
+          }),
+      ]
+    : [];
+  return { narrations, narrationsDAvant, playerActions, npcOutcomes, derniersFaits };
 }
 
 /**
@@ -799,8 +800,6 @@ export interface SoloTurnContext {
   addressedNpcId: string | null;
   /** V3.2-19 — les mêmes avec leur nom : le contrôle d'une pièce inventée refuse le nom d'un lieu voisin. */
   moveTargets: { id: string; name: string }[];
-  /** V3.2-32 — les lieux où un présent peut se donner rendez-vous : le lieu courant et les lieux accessibles. Borne `schedule`. */
-  schedulePlaceIds: string[];
   /** V3.2-19 — les pièces du bloc « Pièces » visibles du joueur, telles qu'écrites. */
   wikiRooms: Room[];
   /** V3.2-19 — le nom du lieu courant, pour le même contrôle. */
@@ -822,8 +821,6 @@ export interface SoloTurnContext {
   addressedIsQuestion: boolean;
   /** Les présents tels que le modèle les a vus (nom déjà résolu par `known_as`, bande d'attitude) : la réplique retenue garde le nom et l'attitude de son PNJ pour le fil. */
   npcs: TurnContextNpc[];
-  /** V3.2-38 — les absents de la ville dont un présent peut parler ce tour : ce qui borne `testimony`. */
-  absents: Absent[];
   /** V3.2-45 — les vrais noms secrets des présents : une narration qui en écrit un le révèle (`revelerNomsDits`). */
   trueNames: { entityId: string; trueName: string }[];
 }
@@ -878,49 +875,6 @@ async function resolveMoney(
 }
 
 /**
- * V3.2-38 — Les notables de la ville du lieu qui ne sont pas là, sous leur
- * page quand ils en ont une. Coût : une lecture (les pages de notables de la
- * ville), seulement quand le joueur pose une question à un présent.
- */
-/**
- * V3.2-38 — Les absents dont un présent peut parler : les notables de la ville
- * et les personnages du wiki (choix de l'auteur, 2026-12-05), sans le
- * personnage joué. Coût : quatre lectures en parallèle, seulement quand la
- * personne qui joue pose une question à un présent.
- */
-async function resolveAbsents(supabase: TypedClient, params: { worldId: string; campaignId: string; scene: SceneState; presentIds: string[]; playerEntityId: string }): Promise<Absent[]> {
-  const life = params.scene.life;
-  if (!life?.cityId || life.locationId !== params.scene.locationId) return [];
-  const [pages, personnes, partOf, liens] = await Promise.all([
-    listNotablePagesForCity(supabase, params.worldId, life.cityId),
-    listEntitiesByKinds(supabase, params.worldId, ["character", "npc"]),
-    listPartOfRelationsForWorld(supabase, params.worldId),
-    listPlaceLinksForWorld(supabase, params.worldId),
-  ]);
-  const wiki = personnes.filter((p) => p.id !== params.playerEntityId).map((p) => ({ id: p.id, name: p.name }));
-  const deLaVille = absentsDeLaVille({
-    notables: notablesOfCity(life.settlement, life.cityId).people,
-    pages,
-    presents: new Set(params.presentIds),
-    wiki,
-    wikiDeLaVille: rattachesALaVille(life.cityId, partOf, liens),
-  });
-  // V4-238 (choix de Gab, 25 décembre) : un présent peut parler de ses proches ; le premier témoignage sur l'un d'eux lui donne sa page.
-  const presents = params.presentIds.flatMap((id) => {
-    const nom = personnes.find((x) => x.id === id)?.name;
-    return nom ? [{ id, nom }] : [];
-  });
-  const { proches } = await prochesDontParler(supabase, { worldId: params.worldId, campaignId: params.campaignId, cityId: life.cityId, settlement: life.settlement, day: params.scene.time.day, presents, pages });
-  const famille: Absent[] = [...proches.values()].flatMap((l) => l.slice(0, PROCHES_PAR_PRESENT)).slice(0, PROCHES_MAX).map((k) => ({ id: pages.get(k.id) ?? k.id, notableId: k.id, label: k.label }));
-  const ids = new Set(famille.map((a) => a.id));
-  return [...famille, ...deLaVille.filter((a) => !ids.has(a.id))].slice(0, ABSENTS_MAX);
-}
-
-/** V4-238 — Les proches nommés dans le contexte : trois par présent, huit en tout, pour ne pas noyer les absents de la ville. */
-const PROCHES_PAR_PRESENT = 3;
-const PROCHES_MAX = 8;
-
-/**
  * V3.2-261 (ADR 0143) — ce que le wiki dit de lié à l'action, tel que le
  * JOUEUR le sait : lecteur joueur (`lecteursDuTour`), fiches qu'il connaît
  * (découvertes `known` ou `detailed` ; un nom seulement entendu ne livre pas
@@ -953,6 +907,43 @@ async function passagesDuWikiPourLeTour(
     console.error("Recherche dans le wiki impossible, tour sans passages", params.worldId, erreur);
     return [];
   }
+}
+
+/**
+ * Ce que l'endroit contient : ses pièces connues, celle où l'on est, son plan.
+ * Partagé par le tour et la question au MJ (V4-19). Une lecture de plus dans la
+ * rue seulement (les lieux que le personnage connaît).
+ */
+async function decorDeLaScene(
+  supabase: TypedClient,
+  p: {
+    scene: SceneState | null;
+    locationPage: Pick<Awaited<ReturnType<typeof resolveLocationPage>>, "rooms" | "lignes">;
+    townName: string | null;
+    moveTargets: readonly { id: string; name: string }[];
+    npcs: readonly TurnContextNpc[];
+    campaignId: string;
+    viewer: Viewer;
+    playerEntityId: string;
+  }
+): Promise<Pick<TurnContextInput, "rooms" | "currentRoom" | "plan">> {
+  const { scene, locationPage } = p;
+  // V3.2-19 : les pièces connues ici, celles du wiki puis les esquisses de la scène ; et celle où l'on est.
+  const esquisses = (scene?.roomSketches ?? []).filter((r) => r.locationId === scene?.locationId);
+  const rooms = [...locationPage.rooms, ...esquisses].map((r) => ({ name: r.name, description: r.description }));
+  // V3.2-163 : dans la rue, le tronçon tient lieu de pièce ; il ne nomme que les lieux que le personnage connaît.
+  const rue = scene ? rueDuPlanCourant(scene) : null;
+  const rueDite = rue && p.townName ? await rueRacontee(supabase, { rue, townName: p.townName, campaignId: p.campaignId, viewer: p.viewer, moveTargets: p.moveTargets }) : null;
+  const currentRoom = rueDite ? rueDite.piece : scene?.room && scene.room.locationId === scene.locationId ? { name: scene.room.name, description: scene.room.description } : null;
+  if (!scene) return { rooms, currentRoom };
+  // V3.2-128 : ce que l'espace contient vraiment, d'après les blocs déjà lus. Le plan l'emporte sur le récit.
+  const plan = planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, {
+    pcId: p.playerEntityId,
+    roomsVues: locationPage.rooms,
+    people: p.npcs.map((n) => ({ id: n.id, name: n.name })),
+    ...(rueDite ? { nomDeSortie: rueDite.nomDeSortie } : {}),
+  });
+  return { rooms, currentRoom, plan };
 }
 
 export async function buildSoloTurnContext(
@@ -1027,16 +1018,8 @@ export async function buildSoloTurnContext(
   }
   const recentNarrations = params.conteuse ? history.narrationsDAvant : history.narrations;
   const locationDescription = locationPage.description;
-  // V3.2-19 : les pièces connues ici, celles du wiki puis les esquisses de la scène ; et celle où l'on est.
-  const roomSketchesHere = (scene?.roomSketches ?? []).filter((r) => r.locationId === scene?.locationId);
-  const knownRooms = [...locationPage.rooms.map((r) => ({ name: r.name, description: r.description })), ...roomSketchesHere.map((r) => ({ name: r.name, description: r.description }))];
-  // V3.2-163 : dans la rue, le tronçon tient lieu de pièce ; il ne nomme que les lieux que le personnage connaît.
-  const rue = scene ? rueDuPlanCourant(scene) : null;
-  const rueDite = rue && locationEntity ? await rueRacontee(supabase, { rue, townName: locationEntity.name, campaignId: params.campaignId, viewer: params.viewer, moveTargets }) : null;
-  const currentRoom = rueDite ? rueDite.piece : scene?.room && scene.room.locationId === scene.locationId ? { name: scene.room.name, description: scene.room.description } : null;
   const realNpcs = presents.npcs;
-  // ADR 0117 : ce que seul le MJ sait du lieu et des présents, à part. V3.2-80 : et ce que chaque présent sait du personnage.
-  const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
+  // ADR 0117 : ce que seul le MJ sait du lieu et des présents, à part. V4-22 : ce que chacun sait du personnage n'y est plus, le moteur le fait dire.
   const budgets = await budgetsDesDonneurs(supabase, { sessionId: params.sessionId, quests: allQuests, npcs: realNpcs });
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
   const { intrigueStates, menaceStates } = scene ? await lireLesIntrigues(supabase, params.worldId) : { intrigueStates: [], menaceStates: [] };
@@ -1055,16 +1038,16 @@ export async function buildSoloTurnContext(
   const temoins = secretDesTemoins(scene, annee, pnjDIci);
   // V4-50 : le moteur a les mêmes faits quels que soient les réglages ; ils disent seulement jusqu'où on les montre.
   const violence = scene?.life ? secretDeLaViolence(scene, annee, await recit(), pnjDIci) : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
   // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose.
   const signes = scene ? await signesDesConsommateurs(supabase, { worldId: params.worldId, scene }) : new Map<string, string>();
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
+  const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
   const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => (await recit()).violence_crue }) : [];
-  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, campaignId: params.campaignId, scene, presentIds: npcs.map((n) => n.id), playerEntityId: params.playerEntityId }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
@@ -1114,26 +1097,24 @@ export async function buildSoloTurnContext(
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,
     moveTargets,
-    rooms: knownRooms,
+    rooms,
     currentRoom,
-    // V3.2-128 : ce que l'espace contient vraiment, d'après les blocs déjà lus. Le plan l'emporte sur le récit.
-    ...(scene ? { plan: planDuRecitPour(planDepuisBlocs(locationPage.lignes, scene), scene, { pcId: params.playerEntityId, roomsVues: locationPage.rooms, people: npcs.map((n) => ({ id: n.id, name: n.name })), ...(rueDite ? { nomDeSortie: rueDite.nomDeSortie } : {}) }) } : {}),
+    ...(plan ? { plan } : {}),
     elsewhere,
     secrets,
-    absents: absents.map((a) => ({ id: a.id, label: a.label })),
     wikiPassages: await wikiPassagesP,
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: params.conteuse ? contexteConteuse(input, params.conteuse) : buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: params.conteuse ? contexteConteuse(input, params.conteuse) : buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates) };
 }
 
 /**
- * V3-D4 — Même résolution que `buildSoloTurnContext` (scène, PNJ présents,
- * quêtes, dernières narrations), mais pour une question posée HORS DU
- * TEMPS DE JEU (le bouton `MJ`) : pas de `playerAction`/`facts`/`changes`/
- * `hints`, rien n'a été résolu — voir `buildGmQuestionContext`
- * (`src/core/ai/`) pour ce qui distingue les deux compositions.
+ * V3-D4, V4-19 — Le contexte du bouton « MJ » : la même scène que le tour, au
+ * même cran, pour une question posée HORS DU TEMPS DE JEU
+ * (`contexteQuestionMj`). Il ne fait que lire : rien ne naît de la carte,
+ * aucune nouvelle n'est tenue pour dite. Ce que seul le MJ sait n'est jamais
+ * transmis (ADR 0117 : le personnage n'a pas à l'apprendre par ce bouton).
  */
 export async function buildSoloGmQuestionContext(
   supabase: TypedClient,
@@ -1145,32 +1126,71 @@ export async function buildSoloGmQuestionContext(
     viewer: Viewer;
     sessionId: string;
     question: string;
+    cran: CranConte;
+    scenesIntimes: boolean;
   }
 ): Promise<{ text: string }> {
   const scene = await getSceneState(supabase, params.campaignId);
+  const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
+  const veut = (section: SectionDuCran) => CRANS_DU_RECIT[params.cran].sections.has(section);
+  const meteoP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
+  const today = meteoP.then(
+    (ctx) => (scene && ctx ? sceneCalendarDate(scene.time.day, ctx.calendar) : null),
+    // L'échec remonte par le `Promise.all` plus bas, qui attend la même lecture.
+    () => null
+  );
+  const scenesIntimes = async () => params.scenesIntimes;
 
-  // La question hors du temps de jeu ne reçoit pas les secrets (ADR 0117 : seule la narration du tour les voit).
-  const [locationEntity, presents, quests, recentNarrations] = await Promise.all([
+  const [locationEntity, presents, quests, history, player, money, locationPage, elsewhere, moveTargets, meteo] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
-      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), scene })
+      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
-    resolveQuests(supabase, params.worldId, params.viewer),
-    resolveRecentHistory(supabase, params.sessionId, null).then((h) => h.narrations),
+    veut("quetes") ? resolveQuests(supabase, params.worldId, lecteurs.joueur) : Promise.resolve([]),
+    resolveRecentHistory(supabase, params.sessionId, null),
+    resolvePlayer(supabase, { playerEntityId: params.playerEntityId, campaignId: params.campaignId, hpMax: null, lecteurs, today, scenesIntimes }),
+    demandeLaCarte(params.question) ? resolveMoney(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, scene }) : Promise.resolve({}),
+    scene ? resolveLocationPage(supabase, scene.locationId, lecteurs) : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
+    veut("ailleurs") ? resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }) : Promise.resolve([]),
+    // Seulement dans la rue, où la pièce se dit par les lieux voisins.
+    scene && !scene.voyage && rueDuPlanCourant(scene) ? resolveMoveTargets(supabase, params.worldId, scene.locationId, params.viewer) : Promise.resolve([]),
+    meteoP,
   ]);
   const npcs = [...presents.npcs, ...(scene ? sketchesAsNpcs(scene) : [])];
+  const [decor, wikiPassages] = await Promise.all([
+    decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params }),
+    veut("wiki") && scene && params.viewer.kind === "user"
+      ? passagesDuWikiPourLeTour(supabase, { ...params, playerAction: params.question, userId: params.viewer.userId, locationName: locationEntity?.name ?? "", exclude: [scene.locationId, params.playerEntityId, ...presents.npcs.map((n) => n.id)] })
+      : Promise.resolve([] as string[]),
+  ]);
 
-  return {
-    text: buildGmQuestionContext({
-      locationName: locationEntity?.name ?? "Hors scène",
-      time: scene?.time ?? { day: 1, hour: 8, minute: 0 },
-      lighting: scene?.lighting ?? "bright",
-      npcs,
-      quests,
-      recentNarrations,
-      question: params.question,
-    }),
+  const input: TurnContextInput = {
+    locationName: locationEntity?.name ?? "Hors scène",
+    player,
+    addressedNpcId: npcAddressedBy(params.question, npcs),
+    addressedIsQuestion: false,
+    time: scene?.time ?? { day: 1, hour: 8, minute: 0 },
+    lighting: scene?.lighting ?? "bright",
+    npcs,
+    quests,
+    offerableQuests: [],
+    facts: [],
+    changes: [],
+    hints: [],
+    playerAction: "",
+    recentNarrations: history.narrations,
+    ...money,
+    locationDescription: locationPage.description,
+    dateLabel: scene && meteo ? sceneDateLabel(scene.time.day, meteo.calendar) : null,
+    weather: scene && meteo ? describeWeatherForAi(weatherForScene(meteo, scene.time, pieceCourante(scene))) : null,
+    ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
+    recentPlayerActions: history.playerActions,
+    moveTargets: [],
+    ...decor,
+    elsewhere,
+    wikiPassages,
   };
+  return { text: contexteQuestionMj(input, params.cran, { question: params.question, derniersFaits: history.derniersFaits }) };
 }
 
 /** Une lecture paresseuse partagée : faite au premier appel, jamais deux fois dans le même tour. */

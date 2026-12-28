@@ -32,6 +32,7 @@ vi.mock("@/src/server/services/intrigues", () => ({ ouvrirQuetesDIntrigue: () =>
 vi.mock("@/src/server/services/npcKnowledge", () => ({ observePcAtSight: () => etape("observation", 0)() }));
 vi.mock("@/src/server/services/reputation", () => ({ entendreParlerDuPersonnage: () => etape("rumeurs", 0)() }));
 vi.mock("@/src/server/services/comptoir", () => ({ negoceApresTour: () => etape("commerce", { facts: ["on parle du sel"], sceneARelire: false })() }));
+vi.mock("@/src/server/services/presentsDuTour", () => ({ presentsDuTour: () => etape("gestes", { faits: ["Mabelle essuie une chope"], sceneARelire: true })() }));
 vi.mock("@/src/server/services/connaisseurs", () => ({ connaisseursApresTour: () => etape("connaisseurs", { facts: ["on indique une porte"], sceneARelire: false })() }));
 vi.mock("@/src/server/services/pcConcealment", () => ({ applyPcConcealment: () => etape("dissimulation", "caché")() }));
 vi.mock("@/src/server/services/soloScene", () => ({
@@ -88,6 +89,23 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
     }
   });
 
+  it("V4-21 : les gestes des présents viennent en dernier, après le commerce qui écrit aussi la scène, et avant sa relecture", async () => {
+    const p = params();
+    await jouerApresTour(supabase, p);
+    for (const nom of ["commerce", "decouverte", "quetesIntrigue"]) expect(debut("gestes"), nom).toBeGreaterThan(fin(nom));
+    expect(debut("scene")).toBeGreaterThan(fin("gestes"));
+    expect(p.result.record.facts.at(-1)).toBe("Mabelle essuie une chope");
+  });
+
+  it("V4-21 : à terre, personne ne vaque ; un tirage impossible ne casse pas le tour", async () => {
+    await jouerApresTour(supabase, params({ aTerre: true }));
+    expect(debut("gestes")).toBe(-1);
+    echoue = new Set(["gestes"]);
+    const p = params();
+    await jouerApresTour(supabase, p);
+    expect(p.result.record.facts).toContain("fait du tour");
+  });
+
   it("la dissimulation finit avant que les PNJ observent", async () => {
     await jouerApresTour(supabase, params());
     expect(debut("observation")).toBeGreaterThan(fin("dissimulation"));
@@ -128,10 +146,10 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
 });
 
 describe("jouerApresTour — le résultat du tour", () => {
-  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, connaisseurs", async () => {
+  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, connaisseurs, gestes", async () => {
     const p = params({ negociationAutomatique: true });
     await jouerApresTour(supabase, p);
-    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte"]);
+    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte", "Mabelle essuie une chope"]);
   });
 
   it("relit la scène une seule fois, à la fin", async () => {

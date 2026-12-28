@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { moineALaTable } from "@/src/server/services/moineSolo";
+import { optionsAuJetALaTable } from "@/src/server/services/optionsAuJet";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -61,6 +62,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             activerArmeSacree: armeSacreeParLaFiche(supabase, { entityId: acteur.entityId, campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }),
             // V4-172 : la frappe du moine et ses techniques, par la fiche du PJ.
             moine: moineALaTable(supabase, { campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }),
+            // V4-211 : les options au jet de ses règles qui jouent une activation.
+            jouerLesOptions: optionsAuJetALaTable(supabase, { campaignId: adresse.data.campaignId, callerId: user.id, callerIsGm: false, locale }),
           }
         : {}),
     });
