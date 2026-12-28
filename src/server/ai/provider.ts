@@ -34,6 +34,8 @@ export interface CompletionRequest {
    * ne sait pas l'éteindre l'ignore.
    */
   disableThinking?: boolean;
+  /** V4-26 — tombe quand cet appel doit céder sa place au récit ; un fournisseur qui ne sait pas s'arrêter l'ignore. */
+  signal?: AbortSignal;
 }
 
 export interface AiToolCall {
@@ -72,6 +74,8 @@ export interface AiCapabilities {
  */
 export interface AiProvider {
   readonly model: string;
+  /** V4-26 — le serveur local qui ne sert qu'une demande à la fois (`fileLocale.ts`) ; absent pour un fournisseur distant. Le récit et l'embedding d'un même serveur partagent leur file. */
+  readonly file?: string;
   complete(request: CompletionRequest): Promise<CompletionResult>;
   /**
    * V4-18 (ADR 0148, point 7) — la même complétion, en texte simple, rendue au

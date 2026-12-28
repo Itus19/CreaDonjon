@@ -170,7 +170,7 @@ Décidé par l'ADR 0127 : une intrigue née devient une **entité du wiki** rés
 |---|---|
 | Une intrigue peut-elle s'étendre sur deux villes ? | oui par ses rôles (`other_site`), mais elle germe et avance dans une seule ville |
 | Le MJ humain voit-il les intrigues ? | oui, comme tout secret de MJ, et peut en lancer une à la main depuis un gabarit |
-| Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026 |
+| Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026. Depuis V4-24, le moteur les tire de ses tables, toujours modestes |
 | Un gabarit par culture ? | un catalogue commun d'abord (règle des trois) |
 
 ---
@@ -572,7 +572,7 @@ Une alliance relie deux maisons de villes différentes : l'intrigue germe dans u
 
 ### 19.1 Le tamis du présent (V4-222)
 
-Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Tant que V4-222 n'est pas fait, le contact ordinaire du §6 suffit.
+Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Fait le 28 décembre : `faitDeLIntrigue` et `faitDeLaMenace` lui donnent leurs faits.
 
 ### 19.2 Le retour du jeu dans la simulation (V4-220)
 

@@ -2239,6 +2239,12 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "questionDuTest": {
+      "titre": "Quel test ?",
+      "aide": "La phrase peut se jouer de plusieurs façons : choisis le test, ou joue sans jet.",
+      "choisir": "Choisir un test",
+      "sansJet": "Sans jet"
+    },
     "nature": {
       "magie": {
         "terreMarquee": "Terre marquée par la magie",
@@ -2822,7 +2828,8 @@
     "quetesAucuneEnCours": "Aucune quête en cours.",
     "quetesAucuneTerminee": "Aucune quête terminée.",
     "queteDonneePar": "donnée par {nom}",
-    "queteRecompense": "Récompense : {texte}"
+    "queteRecompense": "Récompense : {texte}",
+    "queteCocheImpossible": "Impossible de cocher cette étape."
   },
   "ecranTitre": {
     "menu": "‹ Menu",
@@ -6080,7 +6087,7 @@
       "conseilSansReponse": "Conseillé pour ta machine : {cran}. Les derniers récits n'ont pas abouti.",
       "iaPropose": "L'IA propose encore des quêtes et des rumeurs",
       "iaProposeAide": "Demande un modèle puissant. Coupé, l'IA conte en texte simple, plus vite. Cet interrupteur disparaîtra quand le moteur saura le faire seul.",
-      "pasEncore": "Pas encore à ce cran : une quête, une confidence, une rumeur ou une personne nouvelle qui naît de la conversation, un ressenti qui change selon tes gestes, le portrait des présents.",
+      "pasEncore": "Pas encore à ce cran : une quête, une confidence, une rumeur ou une personne nouvelle qui naît de la conversation, ou un ressenti qui change selon tes gestes.",
       "personne": "À qui parle le récit",
       "tu": "Tu",
       "vous": "Vous",

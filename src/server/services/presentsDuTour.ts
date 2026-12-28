@@ -77,6 +77,8 @@ export interface ParamsPresentsDuTour {
   entre: boolean;
   /** Au cran « sans récit », aucun récit ne dira les allées et venues : la scène dite par le moteur (V4-226) les marque dites. */
   sansRecit: boolean;
+  /** V4-24 — quelqu'un vient de confier une tâche : c'est la parole de ce tour. */
+  seTaisent?: boolean;
 }
 
 /**
@@ -167,7 +169,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   const issue = await jouerLaTentative(supabase, p, tires, presents);
 
   // V4-22 : une parole au plus, choisie par le moteur ; ce qu'elle change est déjà écrit quand le récit la dit.
-  const parole = await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
+  const parole = p.seTaisent ? null : await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
   if (parole) phrases.push(parole.texte);
   faits.push(...phrases);
 

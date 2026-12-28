@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { APPEARANCE_LABEL, HIDDEN_LABEL, blockLabel, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
+import { portraitDeSecours } from "@/src/core/ai/portraitDeSecours";
+import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { excerptFromSegments } from "@/src/core/richtext/excerpt";
 import { zTextBlockData, type TextBlockData } from "@/src/core/schemas/blocks/text";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -36,6 +38,19 @@ function visibleDescription(blocks: readonly BlockRow[]): string | undefined {
   return excerptFromSegments(visible) ?? undefined;
 }
 
+/**
+ * V4-26 — Le nom et tous les textes de la page, réservés au MJ compris : le
+ * portrait du moteur s'en sert pour TAIRE un trait déjà dit, jamais pour le
+ * recopier.
+ */
+function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): string {
+  const textes = blocks.flatMap((b) => {
+    const parsed = b.block_type === "text" ? zTextBlockData.safeParse(b.data) : null;
+    return parsed?.success ? parsed.data.segments.map((s) => segmentPlainText(s)) : [];
+  });
+  return [name, ...textes].join("\n");
+}
+
 export type EnsureNpcAppearanceOutcome = { ok: true; created: boolean } | { ok: false; reason: string };
 
 /**
@@ -50,12 +65,15 @@ export type EnsureNpcAppearanceOutcome = { ok: true; created: boolean } | { ok: 
  * (`create_block`, appliquée d'office comme une note du monde, ADR 0114) ;
  * la personne qui joue la corrige ou la retire dans le wiki.
  *
- * Coût : une lecture des blocs de la fiche, un appel d'IA, une résolution des
+ * V4-26 (ADR 0148) — Sans fournisseur (`provider` à `null`), le moteur écrit
+ * le portrait par gabarit (`portraitDeSecours`), sans appel ni proposition.
+ *
+ * Coût : une lecture des blocs de la fiche, un appel d'IA au plus, une résolution des
  * noms d'objets, deux créations de bloc au plus. Une fois par PNJ.
  */
 export async function ensureNpcAppearance(
   supabase: TypedClient,
-  provider: AiProvider,
+  provider: AiProvider | null,
   params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; entityId: string; callerId: string; locale: Locale; narration?: string; place?: string }
 ): Promise<EnsureNpcAppearanceOutcome> {
   const blocks = await listBlocksForEntity(supabase, params.entityId);
@@ -76,7 +94,9 @@ export async function ensureNpcAppearance(
     ...(params.place ? { place: params.place } : {}),
     ...(params.narration ? { narration: params.narration } : {}),
   };
-  const drafted = await draftNpcPortrait(supabase, provider, { userId: params.callerId, campaignId: params.campaignId, input });
+  const drafted = provider
+    ? await draftNpcPortrait(supabase, provider, { userId: params.callerId, campaignId: params.campaignId, input })
+    : { ok: true as const, portrait: { apparence: portraitDeSecours({ entityId: entity.id, dejaDit: toutCeQuiEstEcrit(entity.name, blocks), worn }), cache: undefined } };
   if (!drafted.ok) return { ok: false, reason: drafted.reason };
 
   const created = await createBlockWithData(supabase, {
@@ -104,6 +124,8 @@ export async function ensureNpcAppearance(
     if (!hidden.ok) console.warn(`Détail caché du portrait non écrit pour ${params.entityId}`);
   }
 
+  // Le portrait du moteur n'est pas une proposition d'IA : rien à tracer.
+  if (!provider) return { ok: true, created: true };
   await insertAiProposal(supabase, {
     worldId: params.world.id,
     campaignId: params.campaignId,
@@ -148,7 +170,7 @@ const PORTRAITS_PER_TURN = 1;
  */
 export async function ensureNpcAppearancesForPresents(
   supabase: TypedClient,
-  provider: AiProvider,
+  provider: AiProvider | null,
   params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; actorEntityId: string; callerId: string; locale: Locale; narration?: string }
 ): Promise<{ given: string[] }> {
   if (!(await isWorldAdmin(supabase, { worldId: params.world.id, userId: params.callerId }))) return { given: [] };

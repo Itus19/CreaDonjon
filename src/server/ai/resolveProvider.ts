@@ -5,7 +5,7 @@ import { modePoste } from "@/lib/poste/mode";
 import { verifierUrlFournisseur } from "@/src/core/ai/providerUrl";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
 import { choixEmbedding } from "@/src/core/ai/embeddingChoice";
-import { sansRecit } from "@/src/core/campaigns/recit";
+import { iaPropose, sansRecit } from "@/src/core/campaigns/recit";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { listAiProvidersWithChoice } from "@/src/server/repos/aiProviders";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
@@ -107,23 +107,43 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
 }
 
 /**
- * V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? Une lecture de
- * `campaigns.table_settings` (docs/QUOTAS.md : une ligne, par tour, seulement
- * en solo). Une partie introuvable n'est pas « sans récit ».
+ * V4-26 (ADR 0148) — À quoi l'IA sert dans une partie : à rien (cran `aucun`),
+ * à conter seulement (`conteuse`), ou aussi à proposer (`complet`, l'ancien
+ * récit). Une lecture de `campaigns.table_settings` (docs/QUOTAS.md : une
+ * ligne, par tour, seulement en solo). Une partie introuvable est `complet`.
  */
-export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
+export type RoleDeLIa = "aucun" | "conteuse" | "complet";
+export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<RoleDeLIa> {
   const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
-  return raw !== undefined && sansRecit(parseTableSettings(raw).recit);
+  if (raw === undefined) return "complet";
+  const { recit } = parseTableSettings(raw);
+  if (sansRecit(recit)) return "aucun";
+  return iaPropose(recit) ? "complet" : "conteuse";
+}
+
+/** V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? */
+export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
+  return (await roleDeLIa(supabase, campaignId)) === "aucun";
 }
 
 /**
  * V4-225 — Le fournisseur d'une PARTIE : `null` au cran « sans récit », même si
  * le compte en déclare un. Tout appel d'IA d'un tour solo passe ici (récit,
- * épilogue, habillage d'une intrigue, portrait), ainsi aucun appel ne part
+ * épilogue), ainsi aucun appel ne part
  * et `ai_usage_log` ne reçoit rien (règle 13 : il n'y a pas d'appel).
  */
 export async function resolveProviderForCampaign(supabase: TypedClient, params: { userId: string | null; campaignId: string }): Promise<AiProvider | null> {
   if (await partieSansRecit(supabase, params.campaignId)) return null;
+  return resolveProviderForUser(supabase, params.userId);
+}
+
+/**
+ * V4-26 (ADR 0148) — Le fournisseur des travaux d'à-côté (l'habillage d'une
+ * intrigue) : `null` dès que l'IA ne fait que conter, à tous les crans. Le
+ * modèle ne sert alors qu'au récit, et l'appelant prend son repli sans modèle.
+ */
+export async function resolveProviderAnnexe(supabase: TypedClient, params: { userId: string | null; campaignId: string }): Promise<AiProvider | null> {
+  if ((await roleDeLIa(supabase, params.campaignId)) !== "complet") return null;
   return resolveProviderForUser(supabase, params.userId);
 }
 
