@@ -149,7 +149,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
 | `fil` | Fil du mode solo | components/solo/Fil.tsx | 7 |
 | `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119 | 7 |
-| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · V3.2-230 · V4-86 | 35 |
+| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · ObjetsRares.tsx · V3.2-230 · V4-86 · V4-102 | 35 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
 | `ailes` | Ailes d'ordinateur | SoloShell.tsx · BandeMonde.tsx · BandeFiche.tsx | 4 |
 | `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 4 |
@@ -210,7 +210,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `frise-monde` | Frise du monde (Chronologie, MJ) | components/shell/WorldTimelineView.tsx · components/shell/frise/ · lib/ui/frise.ts · app/m/[worldSlug]/joueur/chronologie/page.tsx | 10 |
 | `encadre` | Bloc Encadré | blocks/InfoboxBlockEditor.tsx · lib/ui/encadre.ts | 7 |
 | `tableau` | Bloc Tableau | blocks/CustomTableBlockEditor.tsx · lib/ui/tableauBloc.ts | 7 |
-| `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 6 |
+| `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 8 |
 | `cours-connus` | Bloc Cours connus | blocks/KnownPricesView.tsx · src/core/schemas/blocks/knownPrices.ts | 2 |
 | `nature` | Blocs Espèce et Trouvailles | blocks/NatureViews.tsx · blocks/PlanteDuSac.tsx · src/core/schemas/blocks/nature.ts | 6 |
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |

@@ -113,6 +113,8 @@ Choix de l'auteur (9 décembre 2026) : les objets magiques ne suivent pas l'abon
 - Les fossiles, les pièces des bêtes altérées et les œuvres d'art passent par les mêmes connaisseurs.
 - La monnaie (V4-48) pèse sur l'estimation comme sur tout prix.
 
+**Le marché, tel qu'il est codé (V4-102).** L'estimation est la valeur du SRD 5.2.1 pour la rareté (100, 400, 4 000, 40 000, 200 000 po ; un artefact est inestimable). Un connaisseur en donne 90, 75 ou 50 % selon son goût, 10 points de plus par rival rencontré (deux au plus), jamais plus que l'estimation ni que sa bourse. Un marchand ordinaire en donne 5 à 15 %, ou le prix de l'arme seule. Un connaisseur vend à 120 %, à 150 % sur commande. Rien de tout cela n'est stocké : la scène garde les personnes rencontrées, ce que leur bourse a dépensé, leur pièce du mois, la commande en cours et les objets dont le personnage a cherché la valeur.
+
 ### 6.2 Les drogues et les commerces du vice (Fable, 21 décembre, V4-213)
 
 Décision de l'auteur du 20 décembre : les drogues, les tripots, les maisons closes et les combats clandestins sont dans la simulation, et un État peut les encadrer ou les tenir lui-même.
