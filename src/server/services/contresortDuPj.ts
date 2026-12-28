@@ -174,6 +174,8 @@ export async function contrerLeSortDUnPnj(
       faits.push(`${p.ctx.entityName} vole ${nom} : préparé pendant ${heures} heures ; ${p.pnj.label} ne peut plus le lancer d'ici là.`);
     }
   }
+  // Un sort qu'aucune fiche du ruleset ne décrit (le texte seul d'un PNJ) n'a rien à préparer : le fait le dit.
+  if (issue.annule && op.steal_spell && !p.sort) faits.push(`${p.ctx.entityName} déjoue ${p.sortNom}, mais aucune fiche des règles ne le décrit : rien à voler.`);
   return { annule: issue.annule, seulSurSoi, faits };
 }
 

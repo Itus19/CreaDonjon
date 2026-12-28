@@ -49,12 +49,12 @@ import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
-import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
+import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, MAIN_DU_MAGE, porteUneTrousseDEmpoisonneur, prochesDeLaMainDuMage, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { attackSightFor, lumiereDuLanceurEnPlace, lumiereEnPlace, recomputeMasking, touchesPerception } from "@/src/server/services/combatPerception";
 import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
-import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, objetDeSortDe, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
@@ -2615,9 +2615,14 @@ export async function resolveTargetedRoll(
                 // V4-197 (Omniprésence, esquisse A) : les autres créatures debout du combat, lues seulement si la fiche le permet.
                 ...(ctx.sheet.tripSecondTarget
                   ? {
-                      secondesCibles: (participantsSignes ?? (await listCombatParticipants(supabase, combat.id)))
-                        .filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && (l.hp_current ?? 1) > 0)
-                        .map((l) => ({ id: l.id, nom: l.label })),
+                      // « à 1,50 m ou moins de votre main du mage » : mesurées depuis la main posée du roublard.
+                      secondesCibles: await (async () => {
+                        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+                        const soi = lignes.find((l) => l.entity_id === ctx.entityId);
+                        const main = soi ? objetDeSortDe(lignes, soi.id, MAIN_DU_MAGE) : null;
+                        const candidates = lignes.filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
+                        return prochesDeLaMainDuMage(candidates, main).map((l) => ({ id: l.id, nom: l.label }));
+                      })(),
                     }
                   : {}),
               }),
