@@ -10,6 +10,7 @@ import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
 import { passageDuPortail } from "./portail";
+import { abriTotalDEngloutissement } from "./declencheursDeMonstre";
 import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } from "./conduite";
 import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -239,5 +240,16 @@ describe("V4-247 — passer d'un portail à l'autre (Portail arcanique)", () => 
   it("trop loin des deux, ou un seul portail : refusé", () => {
     expect(passageDuPortail({ ici: { x: 9, y: 0 }, portails, autres: [] })).toEqual({ ok: false, raison: "trop_loin" });
     expect(passageDuPortail({ ici: { x: 0, y: 0 }, portails: portails.slice(0, 1), autres: [] })).toEqual({ ok: false, raison: "deux_portails" });
+  });
+});
+
+describe("V4-247 — bannie dans un demi-plan (Châtiment du ban)", () => {
+  it("ni atteinte ni atteignant, sauf elle-même", () => {
+    const bannie = { id: "g", conditions: ["incapacitated", "dans_un_demi_plan"] };
+    const pj = { id: "pj", conditions: [] };
+    expect(abriTotalDEngloutissement(pj, bannie)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, pj)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, bannie)).toBe(false);
+    expect(abriTotalDEngloutissement(pj, { id: "o", conditions: [] })).toBe(false);
   });
 });
