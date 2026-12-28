@@ -33,6 +33,7 @@ import { zVoyage, type Voyage } from "../voyage/etat";
 import {
   CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
   type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+  CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
 import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
@@ -218,6 +219,9 @@ export interface SceneState {
   /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
   connaisseurs?: ConnaisseurConnu[];
   estimations?: EstimationTentee[];
+  /** V4-88 : les gens du milieu que le personnage a trouvés, et sa dernière recherche du marché noir. Facultatifs, sans changer `__v`. */
+  contactsDuMilieu?: ContactDuMilieu[];
+  marcheNoirCherche?: RechercheDuMarcheNoir;
   /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
   betes?: BetesDeLaScene;
   /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
@@ -715,6 +719,8 @@ export const zSceneState = z.object({
   fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
   connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
   estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
+  contactsDuMilieu: z.array(zContactDuMilieu).max(CONTACTS_CONNUS_MAX).optional(),
+  marcheNoirCherche: zRechercheDuMarcheNoir.optional(),
   betes: zBetesDeLaScene.optional(),
   carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
   terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),

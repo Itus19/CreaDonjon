@@ -74,3 +74,23 @@ export const CONNAISSEURS_CONNUS_MAX = 20;
 export const zEstimationTentee = z.object({ objet: z.string().min(1).max(80), sait: z.boolean() });
 export type EstimationTentee = z.infer<typeof zEstimationTentee>;
 export const ESTIMATIONS_SUIVIES_MAX = 80;
+
+// ——— V4-88 : le marché noir ———
+
+export const METIERS_DU_MILIEU = ["fence", "smuggler", "broker"] as const;
+export type MetierDuMilieu = (typeof METIERS_DU_MILIEU)[number];
+
+/** Quelqu'un du milieu que le personnage a trouvé : il sait où le revoir. */
+export const zContactDuMilieu = z.object({
+  cle: z.string().min(1).max(80),
+  siteId: z.string().min(1).max(80),
+  entityId: z.string().min(1).max(64),
+  nom: z.string().min(1).max(120),
+  metier: z.enum(METIERS_DU_MILIEU),
+});
+export type ContactDuMilieu = z.infer<typeof zContactDuMilieu>;
+export const CONTACTS_CONNUS_MAX = 40;
+
+/** La dernière fois qu'il a cherché le marché noir : un essai par jour et par ville. */
+export const zRechercheDuMarcheNoir = z.object({ siteId: z.string().min(1).max(80), jour: z.number().int() });
+export type RechercheDuMarcheNoir = z.infer<typeof zRechercheDuMarcheNoir>;
