@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import CarteDeDemande from "@/components/shared/demande/CarteDeDemande";
 import PileDeDemandes from "@/components/shared/demande/PileDeDemandes";
 import messages from "@/messages/fr.json";
+import { ErreurDeReponse } from "./demandesDeReponse";
+import { creerPile, type DemandeDeTable, type PileDeLaTable } from "./pileDeLaTable";
 import { demandeDOpportunite, demandeDeChute, demandeDuFil, type OffreDuFil, type TraducteurDeDemande, type VueDeDemande } from "./demande";
 
 // Une clé absente ferait échouer le test au lieu de s'afficher telle quelle.
@@ -49,27 +51,52 @@ describe("CarteDeDemande", () => {
 });
 
 describe("PileDeDemandes", () => {
-  const pile = (demandes: VueDeDemande[], refus: string | null = null) => html(createElement(PileDeDemandes, { variante: "feuille", demandes, refus, onRepondre: vi.fn(), onPlusTard: vi.fn() }));
+  const demande = (vue: VueDeDemande, plus: Partial<DemandeDeTable> = {}): DemandeDeTable => ({ vue, envoyer: async () => null, dejaRepondu: "Le MJ a déjà répondu.", ...plus });
+  const pileDe = (...demandes: DemandeDeTable[]) => {
+    const p = creerPile();
+    p.deposer("offre", demandes);
+    return p;
+  };
+  const rendu = (pile: PileDeLaTable) => html(createElement(PileDeDemandes, { variante: "feuille", pile }));
 
-  it("la plus ancienne est ouverte, les autres tiennent sur une ligne", () => {
-    const texte = enTexte(pile([opportunite, chute]));
-    dansLOrdre(texte, ["2 demandes t'attendent", "Frapper", "Passer", "Une autre demande attend", "Chute · Lia"]);
-    expect(texte).not.toContain("Lancer 2d6");
+  it("la première est ouverte, les autres tiennent sur une ligne ; leur carte reste cachée, sans se perdre", () => {
+    const h = rendu(pileDe(demande(opportunite), demande(chute)));
+    dansLOrdre(enTexte(h), ["2 demandes t'attendent", "Frapper", "Passer", "Lancer 2d6", "Une autre demande attend"]);
+    expect(enTexte(h).lastIndexOf("Chute · Lia")).toBeGreaterThan(enTexte(h).indexOf("Une autre demande attend"));
+    expect(h.match(/<div hidden="">/g)).toHaveLength(1);
+    expect(h.indexOf('<div hidden="">')).toBeGreaterThan(h.indexOf("Frapper"));
+    expect(h.indexOf('<div hidden="">')).toBeLessThan(h.indexOf("Lancer 2d6"));
   });
 
   it("« Plus tard » n'est jamais écrit deux fois", () => {
-    expect(enTexte(pile([chute])).split("Plus tard")).toHaveLength(2);
-    expect(enTexte(pile([opportunite])).split("Plus tard")).toHaveLength(2);
+    expect(enTexte(rendu(pileDe(demande(chute)))).split("Plus tard")).toHaveLength(2);
+    expect(enTexte(rendu(pileDe(demande(opportunite)))).split("Plus tard")).toHaveLength(2);
   });
 
-  it("déjà répondu de l'autre côté : le message et « Fermer », même sans pied", () => {
-    const texte = enTexte(pile([chute], "Le MJ a déjà répondu."));
+  it("déjà répondu de l'autre côté : le message et « Fermer », sans la carte", async () => {
+    const p = pileDe(demande(chute, { envoyer: async () => { throw new ErreurDeReponse("trop tard", 409); } }));
+    await p.repondre(chute.id, { cle: "agir", choix: {} });
+    const texte = enTexte(rendu(p));
     expect(texte).toContain("Le MJ a déjà répondu.");
     expect(texte).toContain("Fermer");
     expect(texte).not.toContain("Lancer 2d6");
   });
 
+  it("remise à plus tard, une demande laisse un bouton qui la rouvre", () => {
+    const p = pileDe(demande(opportunite));
+    p.plusTard(opportunite.id);
+    const texte = enTexte(rendu(p));
+    expect(texte).toContain("Une demande remise à plus tard");
+    expect(texte).not.toContain("Frapper");
+  });
+
+  it("tant que ses choix se lisent, la carte attend", () => {
+    const texte = enTexte(rendu(pileDe(demande(opportunite, { enLecture: true }))));
+    expect(texte).toContain("Lecture des choix…");
+    expect(texte).not.toContain("Frapper");
+  });
+
   it("sans demande, rien", () => {
-    expect(pile([])).toBe("");
+    expect(rendu(creerPile())).toBe("");
   });
 });

@@ -5,6 +5,9 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { dcForTier, type CheckTier } from "@/src/core/rules/checkDifficulty";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { sansTraces } from "@/src/core/rules/passageSansTrace";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { NPC_CHECK_ACTIONS, ddOppose, jetOppose, modificateurJetPnj, resoudreJetPnj, type NpcCheckAction } from "@/src/core/rules/npcRolls";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
 import { combinerTous, profilDEtats, sauvegardeSelonEtats, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
@@ -53,6 +56,8 @@ export async function jouerJetDePnj(
     onPc?: { campaignId: string; pcEntityId: string; pcName: string };
     /** V4-105 (suite) — la partie : les états du PNJ (son état de jeu) pèsent sur son jet. Absente : aucun état lu. */
     campaignId?: string;
+    /** V4-195 (Passage sans trace) : le personnage joué, que le PNJ piste peut-être. */
+    pcEntityId?: string;
   }
 ): Promise<string | null> {
   // La fiche est un secret de MJ : en solo, la personne qui joue est MJ de son monde.
@@ -69,6 +74,24 @@ export async function jouerJetDePnj(
 
   const jet = NPC_CHECK_ACTIONS[params.action];
   const dc = dcForTier(params.tier);
+  // V4-195 (Passage sans trace) : « ne laisse aucune trace » : pister le personnage qui porte le sort échoue, sans dé.
+  // Coût (QUOTAS) : une lecture des effets du personnage, seulement quand un PNJ piste.
+  if (params.action === "pister" && params.campaignId && params.pcEntityId) {
+    const rows = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pcEntityId], participantIds: [] });
+    const effets = rows.flatMap((r) => effectFromRow(r, params.pcEntityId!) ?? []);
+    if (sansTraces(effets)) {
+      const fait = `Issue décidée par le moteur : ${entites[0]?.name ?? "Le PNJ"} tente de pister, mais Passage sans trace ne laisse aucune trace à suivre — échec.`;
+      await insertSessionEvent(supabase, {
+        sessionId: params.sessionId,
+        seq: await nextEventSeq(supabase, params.sessionId),
+        kind: "rule_application",
+        actor: "system",
+        actorUserId: null,
+        payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [fait], hints_text: [], ignored_text: [] } as unknown as Json,
+      });
+      return fait;
+    }
+  }
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
   const profil = profilDEtats({ conditions: (runtime?.conditions ?? []).map((key) => ({ key, sourceId: null })), definitions });
   const soleil = jet.kind === "save" ? null : await soleilDuPnj(supabase, fiche, params.campaignId);

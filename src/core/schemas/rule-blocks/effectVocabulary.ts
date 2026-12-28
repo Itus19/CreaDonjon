@@ -381,6 +381,11 @@ export const zZoneScene = z.object({
   obscured: z.enum(["light", "heavy"]).optional(),
   darkness: z.enum(["normal", "magical"]).optional(),
   difficult_terrain: z.boolean().optional(),
+  /**
+   * V4-195 (Esprits gardiens) : la Vitesse de qui est dedans est réduite de moitié. Chaque mètre y coûte deux, et
+   * cela s'ajoute au terrain difficile (un mètre de terrain difficile y coûte quatre), au contraire de deux terrains.
+   */
+  half_speed: z.boolean().optional(),
   silence: z.boolean().optional(),
   /**
    * V4-181 : la zone éclaire : `bright` mètres de lumière vive, puis `dim` mètres de lumière faible au-delà,

@@ -44,7 +44,8 @@ vi.mock("@/src/server/services/intrigues", () => ({
     return true;
   },
 }));
-vi.mock("@/src/server/services/hautsFaits", () => ({
+vi.mock("@/src/server/services/hautsFaits", async (original) => ({
+  ...(await original<typeof import("@/src/server/services/hautsFaits")>()),
   ecrireHautsFaits: async (_s: unknown, scene: Record<string, unknown>, f: Record<string, unknown>[]) => {
     if (f.length > 0) faits.push({ scene, faits: f });
   },
@@ -54,7 +55,7 @@ const { retenirLesGestes } = await import("./gestesDuTour");
 const supabase = {} as SupabaseClient<Database>;
 const sceneAvec = (ids: string[], plus: Partial<SceneState> = {}): SceneState => ({ ...emptyScene("taverne"), present: [PJ, ...ids].map((entityId) => ({ entityId, zone: "near" as const })), ...plus });
 const jouer = (phrase: string, plus: Partial<Parameters<typeof retenirLesGestes>[1]> = {}) =>
-  retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM]), phrase, detail: {}, soins: [], ...plus });
+  retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM]), phrase, detail: {}, soins: [], ...plus }).then((r) => r.gestes);
 
 beforeEach(() => {
   admin = true;
@@ -98,6 +99,12 @@ describe("retenirLesGestes — V4-23", () => {
     await jouer("je vole la bourse de Bram", { detail: { intent: { kind: "skill_check", action_id: "sleight_of_hand", target_id: `entity:${BRAM}` }, check: { verdict: "fail" } } });
     expect(ressentis[0]!.propositions).toMatchObject([{ npcId: BRAM, weight: "marquant" }]);
     expect(faits[0]!.faits).toMatchObject([{ kind: "vol", victimId: BRAM, victimeTemoin: true }]);
+  });
+
+  it("V4-47 : l'acte et le nombre de ses témoins reviennent à l'appelant, pour la loi du lieu", async () => {
+    const detail = { intent: { kind: "skill_check", action_id: "sleight_of_hand", target_id: `entity:${BRAM}` }, check: { verdict: "fail" } };
+    const r = await retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM, MIRA]), phrase: "je vole la bourse de Bram", detail, soins: [] });
+    expect(r.actes).toMatchObject([{ kind: "vol", temoins: 2 }]);
   });
 
   it("un vol réussi : personne n'a rien vu", async () => {

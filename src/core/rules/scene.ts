@@ -12,6 +12,7 @@ import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
 import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey";
 import type { CalendarConfig, GameDate } from "../calendar/types";
+import { NOUVELLES_SUES_MAX, zDelaisDeNouvelles, zNouvelleSue, type DelaisDeNouvelles, type NouvelleSue } from "../worldgen/nouvelles";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
@@ -19,6 +20,7 @@ import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "./milieu";
+import { zJustice, type Justice } from "../reputation/justice";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
@@ -497,6 +499,12 @@ export interface SceneState {
    * changer `__v`.
    */
   fils?: FilsDeLaScene;
+  /** V4-46 — le temps que les nouvelles mettent entre la ville où l'on est et les autres, par les routes de la carte (`nouvelles.ts`). Secret du MJ. */
+  delaisDeNouvelles?: DelaisDeNouvelles;
+  /** V4-46 — les nouvelles que le personnage a vues ou entendues, et celles qu'il a annoncées. */
+  nouvellesSues?: NouvelleSue[];
+  /** V4-47 — les démêlés du personnage avec la loi, par ville (`reputation/justice.ts`). */
+  justice?: Justice;
   /** V3.2-38 — les villes dont le personnage connaît déjà de nom les personnalités publiques. */
   publicFiguresCities?: string[];
   /**
@@ -902,6 +910,9 @@ export const zSceneState = z.object({
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   fils: zFilsDeLaScene.optional(),
+  delaisDeNouvelles: zDelaisDeNouvelles.optional(),
+  nouvellesSues: z.array(zNouvelleSue).max(NOUVELLES_SUES_MAX).optional(),
+  justice: zJustice.optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),

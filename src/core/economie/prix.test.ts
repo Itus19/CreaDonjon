@@ -9,7 +9,7 @@ import type { AbstractWorld, WorldLink, WorldSite } from "../worldgen/world";
 import { FAMILLES_DE_DENREES } from "./familles";
 import { OBJETS_SANS_FAMILLE, familleDeLObjet } from "./objets";
 import { familleDuPlat } from "./plats";
-import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, commerceDuMonde, facteurEnBonneMonnaie, marchesDuMonde } from "./prix";
+import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, commerceDuMonde, facteurEnBonneMonnaie, facteurPourQuiVend, marchesDuMonde } from "./prix";
 import { coursDe, coursDeLaVille, denreeEnGros } from "./negoce";
 import { reventeIci } from "./comptoir";
 import { ENCADRE, INTERDIT, LIBRE, TAXE, TENU } from "../worldgen/vice";
@@ -232,7 +232,7 @@ describe("V4-217 — les drogues et la loi", () => {
     expect(tenu.facteur).toBeCloseTo(libre.facteur * 1.5);
     expect(tenu.raison).toBe("regie");
     expect(taxe.raison).toBe("taxe");
-    expect(facteurEnBonneMonnaie(tenu)).toBeCloseTo(facteurEnBonneMonnaie(libre));
+    expect(facteurPourQuiVend(tenu)).toBeCloseTo(facteurPourQuiVend(libre));
     // La loi d'un pays ne passe pas la frontière, et ne touche que les drogues.
     expect(commerceDuMonde(MONDE, lois(TENU, 0)).nommee("plaine", "opium")!.raison).toBeNull();
     expect(commerceDuMonde(MONDE, lois(TENU, 0)).marche("mine")!.iron.facteur).toBe(commerceDuMonde(MONDE, lois(0, 0)).marche("mine")!.iron.facteur);
@@ -241,7 +241,7 @@ describe("V4-217 — les drogues et la loi", () => {
   it("sous un interdit, rien ne s'achète ni ne se vend au grand jour ; le marché noir en veut bien plus", () => {
     const commerce = commerceDuMonde(MONDE, lois(INTERDIT, 0));
     const cote = commerce.nommee("mine", "opium")!;
-    expect(cote).toMatchObject({ interdite: true, raison: "interdit" });
+    expect(cote).toMatchObject({ politique: "ban", raison: "interdit" });
     expect(cote.facteur).toBeGreaterThanOrEqual(commerceDuMonde(MONDE, lois(0, 0)).nommee("mine", "opium")!.facteur * 1.5);
     expect(coursDeLaVille(commerce, "mine").filter((c) => c.denree.famille === "drugs")).toEqual([]);
     const chique: PriceListOffer = { id: "other-9", label: "Chique de khat", group: "other", price: { amount: 2, coin: "sp" }, family: "drugs" };

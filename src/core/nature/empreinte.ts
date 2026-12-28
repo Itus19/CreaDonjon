@@ -6,7 +6,7 @@ import { artefactsMagiques, type HistoireDesArtefacts } from "../worldgen/histor
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld } from "../worldgen/world";
 import { sourcesNaturelles, voisinesDe, type MondeMarque } from "./sourcesMagiques";
-import type { NiveauDEmpreinte, OrigineDEmpreinte, Teinte } from "./teintes";
+import { TEINTES, type NiveauDEmpreinte, type OrigineDEmpreinte, type Teinte } from "./teintes";
 
 /**
  * V4-98 (specs/faune-et-flore.md §3.8) — l'empreinte magique d'une contrée :
@@ -54,12 +54,20 @@ const DEBORDEMENT = 0.4;
 
 const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"], baton: ["life", "storm"], armure: ["cold", "shadow"], livre: ["mind", "light"], instrument: ["storm", "mind"], sceau: ["mind", "shadow"] };
 
-/** Ce que l'histoire du monde a laissé de magie : ses artefacts qui en portent vraiment (V4-51). V4-42 y ajoutera ses guerres de mages, ses puissances et ses lieux maudits. */
+/** Les genres de prodige du résumé, dans l'ordre de `GENRES_DE_PRODIGE` (`history/sim/puissances.ts`). */
+const GENRES_DU_RESUME = ["mage_war", "magic_disaster", "power", "marked_place"] as const satisfies readonly FaitMagique["genre"][];
+
+/**
+ * Ce que l'histoire du monde a laissé de magie : ses artefacts qui en portent
+ * vraiment (V4-51), et (V4-42) ses guerres de mages, ses sortilèges qui ont
+ * mal tourné, ses puissances et ses terres marquées.
+ */
 export function faitsMagiques(graine: number, histoire: HistoireDesArtefacts | undefined): FaitMagique[] {
-  return artefactsMagiques(graine, histoire ?? {}).map((a) => {
+  const prodiges = (histoire?.present?.prodigies ?? []).map(([siteId, genre, debut, fin, teinte]): FaitMagique => ({ siteId, teinte: TEINTES[teinte]!, genre: GENRES_DU_RESUME[genre]!, debut, fin }));
+  return [...prodiges, ...artefactsMagiques(graine, histoire ?? {}).map((a): FaitMagique => {
     const teintes = TEINTES_D_ARTEFACT[a.genre];
     return { siteId: a.siteId, teinte: teintes[new SeededRng(deriveSeed(graine, "nature:teinte", a.id)).nextInt(teintes.length)]!, genre: "artefact", debut: a.year, fin: null };
-  });
+  })];
 }
 
 function forceDuFait(f: FaitMagique, annee: number): number {
