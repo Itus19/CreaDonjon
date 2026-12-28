@@ -46,6 +46,8 @@ export interface PresentDeVille {
   passages: PassageDeVille[] | null;
   /** V4-216 — les bandes qui tiennent une de ses routes ; `null` pour une histoire plus ancienne. */
   bandes: BandeDeVille[] | null;
+  /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
+  lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
   traces: TracePresente[] | null;
   /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
@@ -164,6 +166,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
     passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
     bandes: present.bands ? bandesDeLaVille(siteId, present.bands) : null,
+    lignees: ligneesDe(siteId, present.ancestry),
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
@@ -188,6 +191,16 @@ function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, 
     poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
     statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
   };
+}
+
+function ligneesDe(siteId: string, a: NonNullable<HistorySummary["present"]>["ancestry"]): PresentDeVille["lignees"] {
+  const plat = a?.towns.find((t) => t[0] === siteId)?.[1] ?? [];
+  const peoples: NonNullable<PresentDeVille["lignees"]>["peoples"] = [];
+  for (let q = 0; q + 1 < plat.length; q += 2) {
+    const peuple = a?.peoples[plat[q]];
+    if (peuple && plat[q + 1] > 0) peoples.push({ key: peuple[0], share: plat[q + 1], climate: peuple[1] });
+  }
+  return a && peoples.length > 0 ? { seed: a.seed, peoples } : null;
 }
 
 /** V4-79 — ce que l'histoire a laissé de bêtes autour d'une ville : 1, l'ordinaire du pays. */
@@ -235,6 +248,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.moeurs ? { mores: present.moeurs } : {}),
     ...(present.passages ? { passages: present.passages } : {}),
     ...(present.bandes ? { bands: present.bandes } : {}),
+    ...(present.lignees ? { ancestry: present.lignees } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),

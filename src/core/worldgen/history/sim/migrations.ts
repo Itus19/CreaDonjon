@@ -110,6 +110,8 @@ export interface TravailMigrations {
   /** V4-214 — les gens passés cette année par chaque demi-lien (`monde.debutLiens`), pour le trafic des routes. */
   passages: Float64Array;
   partsArrivees: Float64Array;
+  /** V4-32 — les lignées arrivées, comme les parts. */
+  ligneesArrivees: Float64Array;
   /** Par région de départ et par cause : les personnes parties en exode, et leurs villes d'arrivée. */
   exode: Float64Array;
   exodeVers: number[][];
@@ -141,6 +143,7 @@ export function travailMigrations(
     arrivees: new Float64Array(n),
     passages: new Float64Array(monde.debutLiens[n]),
     partsArrivees: new Float64Array(n * nbParts),
+    ligneesArrivees: new Float64Array(n * nbParts),
     exode: new Float64Array(cles),
     exodeVers: Array.from({ length: cles }, () => []),
     depart: { part: 0, cause: null },
@@ -176,7 +179,8 @@ export function migrer(
   const p = state.population;
   const K = p.nbParts;
   const n = monde.siteIds.length;
-  const { arrivees, partsArrivees, depart, difficile, accueil, poids, passages } = travail;
+  const lignees = p.lignees;
+  const { arrivees, partsArrivees, ligneesArrivees, depart, difficile, accueil, poids, passages } = travail;
   passages.fill(0);
   etatsEnGuerre(state, year, travail.enGuerre);
   for (let j = 0; j < n; j++) {
@@ -239,6 +243,7 @@ export function migrer(
       passages[monde.debutLiens[i] + v] = venus;
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
+      if (lignees !== undefined) for (let k = 0; k < K; k++) ligneesArrivees[j * K + k] += lignees[i * K + k] * venus;
       accueillirReligion(state, travail.religions, j, venus);
       accueillirMoeurs(state, travail.moeurs, j, i, venus);
       const fuyards = (fuite * poids[v]) / total;
@@ -263,13 +268,17 @@ export function migrer(
         (p.parts[j * K + k] * p.pop[j] + partsArrivees[j * K + k]) / total;
       partsArrivees[j * K + k] = 0;
     }
+    for (let k = 0; lignees !== undefined && k < K; k++) {
+      lignees[j * K + k] = (lignees[j * K + k] * p.pop[j] + ligneesArrivees[j * K + k]) / total;
+      ligneesArrivees[j * K + k] = 0;
+    }
     appliquerArriveesReligion(state, travail.religions, j, p.pop[j], venus);
     appliquerArriveesMoeurs(state, travail.moeurs, j, p.pop[j], venus);
     p.pop[j] = total;
     arrivees[j] = 0;
   }
 
-  // 3. L'assimilation lente vers le peuple majoritaire.
+  // 3. L'assimilation lente vers le peuple majoritaire (jamais les lignées : on change de peuple, pas de visage).
   for (let i = 0; lente && i < n; i++) {
     if (!state.sites[i].founded) continue;
     let majorite = 0;

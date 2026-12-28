@@ -40,6 +40,7 @@ import { MARQUE_SPECTRE_LEVE, corpsALever, leveeDe, type ProfilDeLevee } from "@
 import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
@@ -2691,6 +2692,8 @@ async function jouerTourDesPnjSansSelles(
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
       // V4-184 : le Drain de vie (âme-en-peine, spectre, golem d'argile) : le maximum de PV baisse d'autant que les dégâts subis.
       if (jet.touche) await drainerLeMaximum(pnj, cible, attaque.name, Math.max(0, pvAvantLeCoup - (pv.get(cible.id) ?? 0)), jet.parts);
+      // V4-247 (Griffes du slaad) : la touche qui empêche de regagner des PV jusqu'au début du prochain tour de la source.
+      if (jet.touche) bloquerLesSoins(pnj, cible, attaque.name);
       // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
       if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
       // V4-184 : la Morsure du lycanthrope qui maudit le personnage.
@@ -4192,6 +4195,16 @@ async function jouerTourDesPnjSansSelles(
    * jusqu'à son repos long (`effetDeDrain`, lu par sa fiche). Un maximum ramené à 0 tue. Coût : une écriture de ligne,
    * et pour le personnage une insertion d'effet (et son état de jeu s'il en meurt).
    */
+  /** V4-247 — la marque de soins bloqués que pose la touche, si l'action le dit (sa fiche, ou l'attaque chiffrée d'une convocation). */
+  const bloquerLesSoins = (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string): void => {
+    const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
+    const bloque = action ? bloqueLesSoinsALaTouche(action.text) : convoques.find((x) => x.participantId === source.id)?.attaques.find((a) => a.name === nomDeLAction)?.soinsBloques === true;
+    if (!bloque) return;
+    const marque = marqueDeSoinsBloques(source.id);
+    marquesRetirees.delete(`participant:${cible.id}|${marque}`);
+    if (!etatsActuels(cible).includes(marque)) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marque });
+    faits.push(`${cible.label} ne peut plus regagner de points de vie avant le début du prochain tour ${deNom(source.label)}.`);
+  };
   const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
     const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
     // V4-184 : un spectre levé (sans fiche du wiki) porte son drain sur son attaque chiffrée.
@@ -5615,6 +5628,8 @@ async function jouerTourDesPnjSansSelles(
       if (l.id === pnj.id) continue;
       // V4-184 : la Protection qu'il a donnée au porteur de son amulette tombe au début de son tour.
       for (const key of protectionsDuGardien(etatsDe(l), pnj.id)) retirerMarque(l, key);
+      // V4-247 : les soins qu'il bloquait reprennent au début de son tour.
+      if (etatsDe(l).includes(marqueDeSoinsBloques(pnj.id))) retirerMarque(l, marqueDeSoinsBloques(pnj.id));
       for (const key of etatsDe(l)) {
         const m = parseMasteryMarker(key);
         if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
