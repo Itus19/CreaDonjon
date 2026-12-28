@@ -528,7 +528,7 @@ export async function POST(request: NextRequest) {
     // injoignable, une sortie invalide ou une limite de débit ne retirent rien
     // au tour déjà affiché (specs/cible-locale-et-ia.md §4).
     marque("première ligne (le tour)");
-    return reponseEnDeuxTemps(result, async (): Promise<NarrationTourResponse> => {
+    return reponseEnDeuxTemps(result, async (emettre): Promise<NarrationTourResponse> => {
       try {
         const viewer = await buildViewerForWorld(supabase, world.id, user.id);
         marque("lecteur");
@@ -545,6 +545,7 @@ export async function POST(request: NextRequest) {
           changes: result.changes,
           hints: result.hints,
           playerHpMax: result.actorHpMax ?? null,
+          surRecit: emettre,
         });
         marque("narration (contexte et IA)");
         if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");

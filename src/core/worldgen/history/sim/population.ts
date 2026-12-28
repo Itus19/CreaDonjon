@@ -8,6 +8,7 @@ import { migrer, type TravailMigrations } from "./migrations";
 import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 import { effetDe, heriterDesTraces } from "./reponses";
+import { plafondMarque, terreInterdite } from "./puissances";
 import { naissancesDeLaVille, partagerLesNaissances } from "./longevite";
 
 /**
@@ -130,7 +131,7 @@ export function plafondDe(capacite: number, recolteLissee: number): number {
 
 /** Le plafond de la ville `i` (V3.2-190 : l'ouverture au commerce, 1 sans l'économie, l'abaisse d'un quart au plus). */
 export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: number): number {
-  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i]));
+  return plafondDe(monde.capacite[i], state.population.recolteLissee[i]) * (1 - POIDS_DU_COMMERCE * (1 - state.economie.ouverture[i])) * plafondMarque(state, i);
 }
 
 /**
@@ -673,7 +674,8 @@ export function stepPopulation(
       // V3.2-192 : dans la fenêtre de convergence, une ville de la carte désertée est refondée sans attendre.
       if (monde.horsCarte[i]) continue;
       const forcee = travail.refonder && year >= travail.convergence;
-      if (!forcee && year - ruinee < DELAI_DE_REFONDATION) continue;
+      // V4-42 : on ne rebâtit pas sur une terre maudite, tant que la marque est vive.
+      if (!forcee && (year - ruinee < DELAI_DE_REFONDATION || terreInterdite(state, i))) continue;
       mere = mereSousPression(state, monde, travail.proches, i);
       if (mere < 0 && forcee) {
         mere = voisinePlusProche(state, monde, i);

@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE } from "@/src/core/worldgen/puissances";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
 import { servitudeEnMots } from "@/src/core/worldgen/servitudeEnVille";
@@ -18,6 +19,7 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
  * V4-50 : la violence de la ville en un mot, ses formes marquées et leur cause, puis ce qui l'a marquée.
  * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
+ * V4-42 : la puissance qui tient le pays, la place de la magie et la terre marquée, sur trois lignes ordinaires.
  * V4-219 : ce que la loi y fait de la servitude, les gens tenus et le marché, en mots.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
@@ -27,6 +29,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const terre = data.history_present?.land;
   const trone = data.history_present?.throne;
   const servitude = data.history_present?.bondage;
+  const { power: puissance, magic: magie, hallow: marqueDeLaTerre } = data.history_present ?? {};
   const lignes: { libelle: string; valeur: string }[] = [
     { libelle: t("population"), valeur: data.population.toLocaleString("fr-FR") },
     { libelle: t("rang"), valeur: t(`zones.${data.zone}`) },
@@ -37,6 +40,9 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
     ...(terre ? [{ libelle: t("terre"), valeur: `${RUINES_DE_TERRE[terre.nature].etat}, depuis l'an ${terre.since}` }] : []),
     ...(trone ? [{ libelle: t("trone"), valeur: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter(Boolean).join(" ") }] : []),
     ...(servitude ? [{ libelle: t("servitude"), valeur: servitudeEnMots(servitude) }] : []),
+    ...(puissance ? [{ libelle: t("puissance"), valeur: `${direLaPuissance(puissance)}${puissance.seat ? ` (${t("puissanceIci")})` : ""}` }] : []),
+    ...(magie ? [{ libelle: t("magie"), valeur: PHRASE_DE_LA_MAGIE[magie] }] : []),
+    ...(marqueDeLaTerre ? [{ libelle: t("marqueDeLaTerre"), valeur: direLaTerreMarquee(marqueDeLaTerre) }] : []),
     { libelle: t("metiers"), valeur: liste(data.trades) },
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];

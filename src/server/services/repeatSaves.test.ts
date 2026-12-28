@@ -33,10 +33,12 @@ vi.mock("@/src/server/repos/combats", () => ({
   updateCombatParticipant: async (_s: unknown, id: string, patch: Record<string, unknown>) => {
     majLignes.push({ id, patch });
   },
-  getCombatById: async () => ({ id: "c", lighting: "bright" }),
-  listCombatParticipants: async () => [{ id: "lpj", entity_id: "pj", label: "Ysolde", conditions: [] }],
+  getCombatById: async () => ({ id: "c", lighting: "bright", obstacles: obstaclesDuPlan }),
+  listCombatParticipants: async () => [{ id: "lpj", entity_id: "pj", label: "Ysolde", conditions: [], pos_x: posDeLaSource, pos_y: posDeLaSource === null ? null : 0.75, hp_current: 10 }],
 }));
 let vueDeLaSource: "clear" | "unseen" = "clear";
+let obstaclesDuPlan: { c: number; r: number; k: string }[] = [];
+let posDeLaSource: number | null = null;
 vi.mock("@/src/server/services/combatPerception", () => ({ attackSightFor: async () => ({ sight: "normal", attackerSees: vueDeLaSource, targetSees: "clear" }) }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "ev" }), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
@@ -138,6 +140,20 @@ describe("V4-195 — Terreur : le JS refait seulement hors de vue du lanceur", (
     vueDeLaSource = "clear";
     de = 18;
     expect(await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: gobelin, actorUserId: "u" })).toEqual([]);
+  });
+
+  it("un mur peint sur le plan entre elle et le lanceur la cache : le jet (V4-195)", async () => {
+    lignesDEffets = [{ id: "t1", ...effectToRow(terreur, "fear") }];
+    vueDeLaSource = "clear";
+    posDeLaSource = 0.75;
+    obstaclesDuPlan = [{ c: 2, r: 0, k: "wall" }];
+    de = 18;
+    const pose = { ...gobelin, pos_x: 6.75, pos_y: 0.75, hp_current: 7 } as unknown as CombatParticipantRow;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: pose, actorUserId: "u" });
+    expect(jets[0]?.passed).toBe(true);
+    obstaclesDuPlan = [];
+    expect(await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: pose, actorUserId: "u" })).toEqual([]);
+    posDeLaSource = null;
   });
 
   it("hors de vue : le jet, et une réussite finit la Terreur", async () => {

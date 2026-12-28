@@ -7,12 +7,13 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
-import { lireCiblesDeRecherche } from "@/lib/ui/ficheDesApi";
+import { lireCiblesDeRecherche, lireCreaturesCharmees } from "@/lib/ui/ficheDesApi";
 import OutilDes, { PanneauFlottant, type PositionPanneau } from "./OutilDes";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
 import type { DiceRollRow } from "@/src/server/repos/diceRolls";
 import {
+  charmePeutViser,
   cherchePeutViser,
   fusionnerJets,
   jetDepuisLigne,
@@ -304,6 +305,22 @@ export default function DiceRollProvider({
   const rollSkill = useCallback(
     (entityId: string, skill: Skill, advantage: AdvantageState, apercu: ApercuFiche) => {
       const preReglage = preReglageDepuisFiche({ kind: "skill", entityId, skill }, advantage, apercu);
+      if (campaignId && charmePeutViser(preReglage.action)) {
+        // V4-195 (esquisse A) : un test social pendant un combat : « Charmé par toi : <nom> » pour chaque créature charmée.
+        void lireCreaturesCharmees(campaignId, entityId)
+          .catch((e: unknown) => {
+            console.error("Créatures charmées non lues", e);
+            return [];
+          })
+          .then((cibles) =>
+            ouvrir(
+              cibles.length > 0
+                ? { ...preReglage, chercher: { cibles: cibles.map((c) => ({ id: c.id, label: t("charmeParToi", { nom: c.label }) })), titre: t("charmeTitre") } }
+                : preReglage
+            )
+          );
+        return;
+      }
       if (!campaignId || !cherchePeutViser(preReglage.action)) {
         ouvrir(preReglage);
         return;

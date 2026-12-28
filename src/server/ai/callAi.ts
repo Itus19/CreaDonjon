@@ -67,7 +67,9 @@ export async function runAiCompletion(
   provider: AiProvider,
   context: AiCallContext,
   request: CompletionRequest,
-  limit?: number
+  limit?: number,
+  /** V4-18 — reçoit le texte au fil de l'eau ; un flux coupé est journalisé comme les autres appels (règle 13). */
+  surMorceau?: (texte: string) => void
 ): Promise<CompletionResult> {
   const decision = await checkAiRateLimit(supabase, context.userId, limit);
   if (!decision.allowed) throw new AiRateLimitError(decision.retryAfterMs ?? 0);
@@ -82,7 +84,7 @@ export async function runAiCompletion(
       cachedTokens: result?.cachedTokens ?? 0,
     }),
     // V3.2-246 : la durée de l'appel seul, sous CREADONJON_MESURE=1 (la ligne ne porte que le motif de l'appel).
-    () => mesurer("ia", context.purpose, () => provider.complete(request))
+    () => mesurer("ia", context.purpose, () => (surMorceau ? provider.completeEnFlux(request, surMorceau) : provider.complete(request)))
   );
 }
 

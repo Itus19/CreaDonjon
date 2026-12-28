@@ -105,7 +105,7 @@ flowchart TD
     SVC --> REPOS
     SVC --> AI
     AI -->|"ai_usage_log, limite horaire"| REPOS
-    AI -->|"HTTP, délai 45 s"| IA
+    AI -->|"HTTP, délai 45 s ;<br/>récit diffusé en local : 30 s de silence"| IA
     REPOS -->|"client de l'utilisateur"| DB
     SVC -->|"images"| STO
     DB -.->|"changements"| RT
@@ -201,7 +201,9 @@ sequenceDiagram
         M->>DB: contexte du tour (borné par l'audience), réglages « Récit »
         alt Récit en texte simple (cran petit, moyen, ou grand sans proposition, V4-17)
             M->>IA: appel 2 : la narration (solo_turn), sans outil ni schéma
-            IA-->>M: le texte, affiché et journalisé, jamais relu comme une donnée
+            IA-->>M: le texte au fil de l'eau (V4-18)
+            M-->>N: des lignes « morceau », montrées sous les yeux
+            Note over M: le texte entier est journalisé une fois, jamais relu comme une donnée
         else Ancien récit (cran grand, l'IA propose encore)
             M->>IA: appel 2 : la narration (solo_turn)
             IA-->>M: récit + propositions structurées
@@ -218,7 +220,7 @@ sequenceDiagram
 À retenir :
 
 - **Le moteur décide avant que l'IA parle** (règle 8) : l'ordre est sain. Le problème est la longueur de la chaîne, pas sa direction.
-- **Jusqu'à trois appels d'IA en série** dans une même requête, chacun avec un délai de 45 s (`DELAI_PAR_DEFAUT_MS`). Depuis V3.2-273 (ADR 0146), le résultat mécanique s'affiche **avant** la narration : seule la seconde ligne attend le modèle. Le récit lui-même n'est pas diffusé mot à mot (sortie structurée validée par Zod, règle 9). Les routes qui attendent un modèle déclarent `maxDuration = 300`. Même forme pour `POST .../encaisser` (dé annoncé à la main) ; le jet de la fiche passe toujours par `narrer: false` puis `.../raconter`.
+- **Jusqu'à trois appels d'IA en série** dans une même requête, chacun avec un délai de 45 s (`DELAI_PAR_DEFAUT_MS`). Depuis V3.2-273 (ADR 0146), le résultat mécanique s'affiche **avant** la narration : seule la seconde ligne attend le modèle. Le récit en texte simple s'écrit sous les yeux (V4-18) : ses morceaux partent entre les deux lignes, et en local c'est le silence (30 s), non la durée, qui l'arrête. L'ancien récit structuré, validé d'un bloc par Zod (règle 9), ne se diffuse pas. Les routes qui attendent un modèle déclarent `maxDuration = 300`. Même forme pour `POST .../encaisser` (dé annoncé à la main) ; le jet de la fiche passe toujours par `narrer: false` puis `.../raconter`.
 - **Les étapes d'après-tour sont en série**, alors que plusieurs sont indépendantes les unes des autres.
 - **Mesuré (V3.2-246, `historique/cablage-mesures.md` §8)**, sans IA : un tour libre fait 10 s et 131 requêtes. **Le contexte du personnage y est calculé deux fois** (`executeIntent` 47 requêtes, puis `applyResolvedTurn` 29), soit 76 requêtes et près de 5 s ; un repos long le refait une troisième fois (+49), et la pose d'un jet coûte 77 requêtes à elle seule. Les dix étapes d'après-tour pèsent 2,4 s (150 à 400 ms chacune). La scène relue « jusqu'à quatre fois » pèse peu : ces relectures ne partent que si quelque chose a changé.
 

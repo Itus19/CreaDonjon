@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -974,16 +976,19 @@
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
           "force_hit": "L'attaque ratée touche",
+          "force_miss": "L'attaque qui touche rate",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "straight": "Le jet n'a ni Avantage ni Désavantage",
           "grant_advantage": "Le jet a l'Avantage",
           "reduce_damage": "Réduire les dégâts",
           "weapon_attack": "Attaque en retour contre l'auteur du jet",
           "convert_damage": "Changer le type des dégâts du coup",
+          "replace_natural": "Remplacer le d20 par un dé noté",
           "reservoir_takes": "Prendre les dégâts sur sa garde magique"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "rateForceAide": "L'attaque qui touche rate, même un coup critique. Rien à régler.",
         "toucheForceeAide": "L'attaque ratée touche, sans devenir un coup critique. Rien à régler.",
         "desavantageImposeAide": "Un second d20 est lancé, le plus bas est gardé. Rien à régler.",
         "botteDeRemplacement": "Botte de remplacement",
@@ -1459,6 +1464,7 @@
         "indication": "Indication au narrateur",
         "depense": "Dépense {montant} {cle}",
         "inspiration": "Accorde l'Inspiration héroïque",
+        "donneObjet": "Fait apparaître l'objet « {objet} »",
         "lancerSort": "Lance le sort « {sort} »",
         "forme": "Prend la forme « {forme} »",
         "modeForme": {"overlay": "caractéristiques physiques de la forme", "replace": "toutes les caractéristiques de la forme"},
@@ -2050,6 +2056,7 @@
     "survol": "{face} : {nombre} fois"
   },
   "table": {
+    "sauvegardes": "Sauvegardes et tests demandés",
     "niveauJoueursTitre": "Utiliser le niveau « Joueur·euses »",
     "niveauJoueursAide": "Coupé, la visibilité se résume à Public, MJ et Privé. Ce qui est déjà « Joueur·euses » le reste.",
     "niveauJoueursErreur": "Réglage non enregistré.",
@@ -2537,17 +2544,7 @@
       "titre": "Météo calculée par le moteur"
     },
     "tirageAuChoix": {"titre": "Deux tirages : {table}", "garder": "Garder", "rien": "Rien", "note": "Les autres attendent ton choix. Écrire une autre phrase garde le premier.", "echec": "Le tirage n'a pas pu être gardé."},
-    "vigilant": {
-      "titre": "Vigilant : échanger ton Initiative ?",
-      "echanger": "Échanger",
-      "echangerAvec": "Échanger avec {nom} ({rang})",
-      "neutralise": "Neutralisé",
-      "garder": "Garder {rang}",
-      "garderSans": "Garder mon rang",
-      "echec": "L'échange n'a pas pu être joué."
-    },
     "jet": {
-      "lancer": "Lancer · {quoi}",
       "roule": "Le dé roule…",
       "reactions": "En attente des réactions…",
       "echec": "Le jet n'a pas pu être lancé.",
@@ -2560,14 +2557,16 @@
       "reglageMasques": "masqués",
       "reglageTitre": "Afficher ou masquer le DD et l'issue des jets. Masqués, c'est le récit qui dit si tu as réussi.",
       "reglageEchec": "Le réglage n'a pas pu être changé.",
-      "sansJet": "Sans jet",
       "changer": "Changer de test",
-      "rejoue": "Un instant…",
-      "relancerInspiration": "Relancer · Inspiration",
-      "garder": "Garder",
-      "inspirationOffre": "Tu as l'Inspiration héroïque : relancer ce dé ?"
+      "rejoue": "Un instant…"
     },
     "enCours": "Le récit s'écrit…",
+    "recitCoupe": {
+      "delai": "L'IA s'est tue en cours de route : le récit s'arrête ici.",
+      "echec": "La liaison avec l'IA s'est interrompue : le récit s'arrête ici.",
+      "raconter": "Raconter ce tour",
+      "enCours": "L'IA raconte…"
+    },
     "iaRepond": "Fournisseur d'IA : le dernier tour a été raconté",
     "iaMuette": "Fournisseur d'IA injoignable : le dernier tour est resté muet",
     "iaAucunFournisseur": "Aucun fournisseur d'IA : le tour est joué sans narration (à déclarer dans la page Compte)",
@@ -2633,47 +2632,6 @@
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
     },
-    "reaction": {
-      "contresort": "{nom} lance {sort} : {label} ?",
-      "represailles": "{nom} te frappe : {label} ?",
-      "branches": "{nom} commence son tour. Utiliser {label} pour l'attirer près de vous ?",
-      "reagirBranches": "Attirer {nom}",
-      "laisserBranches": "Le laisser",
-      "rattrapage": "{cible} vient de tomber à 0 PV. Utiliser {label} pour l'en relever ?",
-      "reagirRattrapage": "Relever {cible}",
-      "laisserRattrapage": "Laisser à terre",
-      "reagirContresort": "{label}",
-      "reagirRepresailles": "Frapper {nom}",
-      "laisserContresort": "Laisser faire",
-      "laisserRepresailles": "Laisser",
-      "reagi": "Réaction jouée",
-      "laisse": "Laissé faire",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Réaction possible à {nom}",
-      "unSort": "un sort"
-    },
-    "opportunite": {
-      "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
-      "frapper": "Frapper au passage",
-      "laisser": "Le laisser partir",
-      "frappe": "Frappé au passage",
-      "laisse": "Laissé partir",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Attaque d'opportunité sur {nom}",
-      "place": "Où te places-tu ?"
-    },
-    "pretOffre": {
-      "question": "{nom} déclenche ton action prête. Qui vises-tu ?",
-      "questionSort": "{nom} déclenche ton action prête : tu peux libérer {sort}. Sur qui ?",
-      "questionRecul": "{nom} déclenche ton recul préparé.",
-      "reculer": "Reculer",
-      "pasEncore": "Pas encore",
-      "joue": "Visé : {nom}",
-      "recule": "Reculé",
-      "garde": "Gardée pour plus tard",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Action prête déclenchée par {nom}"
-    },
     "annulerTour": {
       "bouton": "Annuler ce tour",
       "question": "Annuler ce tour ? Ce qu'il a changé est défait ; le journal le garde.",
@@ -2724,10 +2682,7 @@
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
       "descriptionAuSol": "Au sol : {objets}.",
-      "aideClavier": "Les flèches du clavier te déplacent d'une case.",
-      "rapprocher": "Rapprocher",
-      "eloigner": "Éloigner",
-      "recentrer": "Recentrer sur la pièce"
+      "aideClavier": "Les flèches du clavier te déplacent d'une case."
     },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
@@ -3420,6 +3375,8 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "crosseForce": "Dégâts de force",
+    "crosseForceDetail": "Crosse des druides : ce coup du gourdin ou du bâton fait des dégâts de force",
     "botteEnPlus": {
       "push": "Poussée en plus",
       "topple": "Renversement en plus"
@@ -3469,21 +3426,6 @@
     "tourSuivant": "Tour suivant",
     "toutLeMondeALance": "Tout le monde a lancé.",
     "typeAjout": "Type de participant à ajouter"
-  },
-  "fenetreChute": {
-    "titre": "{nom} tombe",
-    "titreJoueuse": "Tu tombes",
-    "titreFait": "Chute résolue",
-    "degats": "Chute de {m} m : {des}d6 contondants, puis À terre.",
-    "sansDegats": "Chute de {m} m : moins de 3 m, aucun dégât.",
-    "lancer": "Lancer {des}d6",
-    "tomber": "Tombe",
-    "total": "Total des dés",
-    "valider": "Valider (vrais dés)",
-    "poser": "Se pose sans dommage",
-    "pose": "{nom} se pose sans dommage.",
-    "tombe": "{nom} tombe : {total} dégâts contondants.",
-    "erreur": "La chute n'a pas pu être résolue."
   },
   "demande": {
     "genres": {
@@ -3541,15 +3483,17 @@
       "soinSansMontant": "{vue, select, mj {L'effet de {reacteur} prend fin : qui soigne-t-il ?} other {Ton effet prend fin : qui soigne-t-il ?}}",
       "attirer": "{vue, select, mj {{source} commence son tour : {reacteur} peut l'attirer.} other {{source} commence son tour près de toi : l'attirer à tes côtés ?}}",
       "rattraper": "{vue, select, mj {{source} tombe à 0 PV : {reacteur} peut l'aider à se relever.} other {{source} tombe à 0 PV : tu peux l'aider à se relever.}}",
+      "venger": "{vue, select, mj {{reacteur} peut relever {source} avant son jet contre la mort.} other {{source} va faire son jet contre la mort. Tu peux relever cette créature.}}",
       "danse": "{vue, select, mj {{source} finit son tour au contact de {reacteur}, qui peut danser.} other {{source} finit son tour à ton contact : tu peux danser.}}",
       "ordreFrapper": "{vue, select, mj {{reacteur} reçoit l'ordre de frapper {source} : +1d{faces} aux dégâts.} other {On t'ordonne de frapper {source} : +1d{faces} aux dégâts si tu touches.}}",
       "ordreSeReplacer": "{vue, select, mj {{reacteur} reçoit l'ordre de se replacer : la moitié de sa Vitesse, sans attaque d'opportunité de {source}.} other {On t'ordonne de te replacer : la moitié de ta Vitesse, sans attaque d'opportunité de {source}.}}",
       "pret": "{nom} tient {action}, quand {declencheur}. C'est le tour de {cible}.",
       "chute": "{vue, select, mj {{nom} tombe de {m} m : {des}d6 contondants, puis À terre.} other {Tu tombes de {m} m : {des}d6 contondants, puis À terre.}}",
       "chuteSansDegats": "{vue, select, mj {{nom} tombe de {m} m : moins de 3 m, aucun dégât.} other {Tu tombes de {m} m : moins de 3 m, aucun dégât.}}",
-      "vigilant": "Avec qui échanger ton Initiative ({rang}) ?",
-      "vigilantSansRang": "Avec qui échanger ton Initiative ?",
-      "vigilantRecue": "{nom} veut échanger son Initiative avec toi : tu passerais de {moi} à {rang}.",
+      "vigilant": "{vue, select, mj {{qui} échange son Initiative ({rang}) avec qui ?} other {Avec qui échanger ton Initiative ({rang}) ?}}",
+      "vigilantSansRang": "{vue, select, mj {{qui} échange son Initiative avec qui ?} other {Avec qui échanger ton Initiative ?}}",
+      "vigilantRecue": "{vue, select, mj {{nom} veut échanger son Initiative avec {qui}, qui passerait de {moi} à {rang}.} other {{nom} veut échanger son Initiative avec toi : tu passerais de {moi} à {rang}.}}",
+      "fenetreAttente": "{jet} : en attente de {noms}.",
       "vigilantAttente": "En attente de {nom}…"
     },
     "details": {
@@ -3558,6 +3502,7 @@
       "soin": "Sans réponse avant la fin du tour, la créature cochée est soignée.",
       "attirer": "La réaction : si sa sauvegarde échoue, elle arrive à 1,50 m et sa Vitesse tombe à 0 jusqu'à la fin du tour.",
       "rattraper": "La réaction et une utilisation de la ressource.",
+      "venger": "Une fois par Repos long, sans Réaction : la créature se relève avec la moitié de ses PV ; les adversaires à 9 m d'elle subissent des dégâts radiants et restent aveuglés jusqu'à la fin du tour.",
       "danse": "La réaction et une Inspiration bardique.",
       "ordre": "La réaction. L'ordre tombe à la fin du tour.",
       "rangMj": "{rang} · le MJ répond",
@@ -3570,6 +3515,7 @@
       "autreCible": "Vise aussi",
       "allieOrdonne": "Qui reçoit l'ordre",
       "soigne": "Qui soigner",
+      "apres": "Ensuite",
       "place": "Où aller",
       "entrainer": "Entraîner",
       "frappeAMainsNues": "Frappe à mains nues",
@@ -3620,23 +3566,49 @@
     "total": "Total des dés",
     "pile": {
       "titre": "{n, plural, one {Une demande t'attend} other {# demandes t'attendent}}",
-      "suite": "{n, plural, one {Une autre demande attend} other {# autres demandes attendent}}"
+      "suite": "{n, plural, one {Une autre demande attend} other {# autres demandes attendent}}",
+      "seReferme": "Se referme dans {secondes} s",
+      "fermer": "Fermer",
+      "ecartees": "{n, plural, one {Une demande remise à plus tard} other {# demandes remises à plus tard}}",
+      "lecture": "Lecture des choix…"
+    },
+    "quelquUn": "L'autre côté",
+    "notes": {
+      "memeFenetre": "La même demande est ouverte sur le téléphone de {nom}. La première réponse ferme l'autre.",
+      "pret": "Seul le MJ déclenche une action préparée : choisis si le déclencheur a eu lieu."
+    },
+    "dejaRepondu": {
+      "mj": "Le MJ a déjà répondu.",
+      "joueuse": "{nom} a déjà répondu.",
+      "fenetre": "Le jet est tranché.",
+      "pret": "L'action prête de {nom} n'attend plus."
+    },
+    "suites": {
+      "sauvegardeReussie": "Sauvegarde réussie : {total} contre DD {dd}",
+      "sauvegardeRatee": "Sauvegarde ratée : {total} contre DD {dd}",
+      "testReussi": "Test réussi : {total} contre DD {dd}",
+      "testRate": "Test raté : {total} contre DD {dd}",
+      "attenteReactions": "En attente des réactions…",
+      "jet": "Résultat du jet",
+      "jetReussi": "{what} : {total}, réussi",
+      "jetRate": "{what} : {total}, raté",
+      "jetSansVerdict": "{what} : {total}",
+      "initiative": "Initiative : {total}",
+      "tombe": "{nom} tombe : {total} dégâts contondants.",
+      "pose": "{nom} se pose sans dommage."
+    },
+    "erreurs": {
+      "reponse": "La réponse n'a pas pu partir. Réessaie.",
+      "reprise": "Le jet n'a pas pu être repris.",
+      "pret": "L'action préparée n'a pas pu partir. Réessaie.",
+      "chute": "La chute n'a pas pu être résolue.",
+      "vigilant": "L'échange d'Initiative n'a pas pu être envoyé.",
+      "initiative": "L'initiative n'a pas pu être enregistrée."
     }
   },
   "fenetreDemande": {
-    "titreTest": "Test demandé · pour {nom}",
-    "titreReaction": "Réaction possible · pour {nom}",
-    "titreSauvegarde": "Sauvegarde demandée · pour {nom}",
-    "titrePret": "Action préparée · {nom}",
-    "notePret": "Seul le MJ déclenche une action préparée : choisis si le déclencheur a eu lieu.",
-    "titreReactionJoueuse": "Réaction possible",
-    "note": "La même fenêtre est ouverte sur le téléphone de {nom}. La première réponse ferme l'autre.",
     "plusTard": "Plus tard",
-    "fermer": "Fermer",
-    "dejaRepondu": {
-      "mj": "Le MJ a déjà répondu.",
-      "joueuse": "{nom} a déjà répondu."
-    }
+    "fermer": "Fermer"
   },
   "bataille": {
     "pieges": {
@@ -3711,12 +3683,8 @@
       }
     },
     "attente": {
-      "vide": "Personne n'est attendu : aucune réaction, aucune sauvegarde.",
-      "reactions": "Réactions et attaques d'opportunité",
-      "sauvegardes": "Sauvegardes demandées",
-      "prets": "Actions préparées",
-      "initiatives": "Initiatives attendues",
-      "lancerPour": "Lancer pour sa part"
+      "titre": "En attente",
+      "vide": "Rien n'attend de réponse."
     },
     "volet": {
       "aucun": "Choisissez une créature dans l'ordre du tour ou sur le plan.",
@@ -3725,6 +3693,9 @@
     }
   },
   "planCombat": {
+    "outil": {"zone": "Zone", "mur": "Mur", "deplacer": "Déplacer", "terrain": "Terrain", "pieges": "Pièges"},
+    "peinture": {"terrain": {"pinceaux": "Ce que tu peins", "consigne": "Touche ou glisse sur les cases ; deux doigts ou la molette zooment."}, "pieges": {"pinceaux": "Le piège à peindre", "consigne": "Touche une case pour la piéger, touche-la encore pour l'enlever."}, "peintes": "{n, plural, one {1 case peinte} other {# cases peintes}}", "effacees": "{n, plural, one {1 effacée} other {# effacées}}", "rien": "Rien de changé pour l'instant."},
+    "pose": {"titre": "Pose sur le plan", "annuler": "Annuler", "valider": "Valider", "surLePlan": "À toi de jouer sur le plan : touche, puis valide.", "depuisSoi": "La zone part de ton jeton.", "ajuster": "Touche ailleurs pour ajuster, ou valide.", "ajusterFin": "Touche ailleurs pour déplacer la fin, ou valide.", "ajusterBord": "Touche ailleurs pour changer le rayon, ou valide.", "ajusterMurQuiPousse": "Touche une créature prise pour changer le côté où elle est poussée, ou valide.", "coudesComplets": "{nom} : toute sa longueur est tracée. Valide, ou annule pour recommencer.", "arrivee": "Touche l'arrivée, à {m, number} m au plus.", "saut": "Touche là où {nom} atterrit.", "sauter": "Faire sauter : {nom}", "pris": "{n, plural, =0 {Personne n'est pris.} one {1 créature prise.} other {# créatures prises.}}", "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.", "refus": {"too_far": "Trop loin : hors du cercle de portée.", "occupied": "Occupé : choisis un espace libre.", "unseen": "Tu ne vois pas ce point.", "no_position": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord."}},
     "auras": {
       "legende": "Auras sur le plan",
       "protection": "Aura de protection · {nom} · {n} m"
@@ -3748,19 +3719,14 @@
     "viserLaCouche": "Viser la couche {c}",
     "defaireLaCouche": "Défaire la couche {c}",
     "panFaireTomber": "Faire tomber le pan {n}",
-    "pousseeConsigne": "{nom} : {n, plural, one {une créature est prise dedans} other {# créatures sont prises dedans}}. Touche une créature pour changer le côté où elle est poussée.",
-    "pousseeValider": "Valider le mur",
-    "murAnnuler": "Annuler la pose du mur",
     "ventDiriger": "Diriger : {nom}",
     "ventTourner": "Tourner le vent (action Bonus) : {nom}",
-    "ventAnnuler": "Annuler",
     "ventConsigne": "{nom} : touche le plan vers où souffle le vent.",
     "ventConsigneTourner": "{nom} : touche le plan vers où le vent souffle désormais (action Bonus).",
     "lanterneTourner": "Tourner la lanterne : {nom}",
     "lanterneConsigne": "{nom} : touche le plan là où éclairer avec la lanterne sourde.",
     "murErreur": "Le mur n'a pas pu être posé.",
     "murCoudes": "{nom} : {n, plural, =0 {} one {# coude posé, } other {# coudes posés, }}{reste} m restants. Touche le plan pour un autre coude.",
-    "murTerminer": "Terminer le mur",
     "murEtape": { "debut": "Touche le plan au début de {nom}.", "fin": "Touche le plan à la fin de {nom} (sa longueur s'arrête au maximum du sort).", "centre": "Touche le plan au centre de {nom}.", "bord": "Touche le plan sur le bord de {nom} (son rayon s'arrête au maximum du sort)." },
     "cache": "caché",
     "invisible": "invisible",
@@ -3785,11 +3751,8 @@
     "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
     "reserveTitre": "À poser",
     "poserAuCentre": "Poser {nom} au centre du plan",
-    "etapesTitre": "Ce que tu poses",
     "poser": { "point": "Poser le point", "aim": "Poser la direction" },
     "etape": { "point": "Touche le plan pour poser le point de la zone.", "aim": "Touche le plan pour poser la direction." },
-    "zonePosee": "Zone posée. Touche « Poser le point » ou « Poser la direction » pour la reprendre.",
-    "zoneDepuisSoi": "Elle part de ton jeton.",
     "manque": {
       "no_position": "Pose d'abord ton jeton sur le plan.",
       "no_point": "Pose le point de la zone.",
@@ -3797,23 +3760,11 @@
       "out_of_range": "Ce point est hors de portée."
     },
     "dedansTitre": "Dans la zone ({n})",
-    "personneDedans": "Personne n'est dans la zone.",
     "garderCible": "Garder {nom} dans la zone",
     "garderUneCible": "Garde au moins une cible, ou annule.",
-    "validerZone": "Valider la zone",
     "depuis": "Depuis :",
     "depuisMoi": "moi",
-    "annulerZone": "Annuler",
-    "pieges": {
-      "ouvrir": "Pièges",
-      "barre": "Peindre les cases d'un piège",
-      "consigne": "Clique des cases pour poser ou enlever",
-      "lequel": "Le piège à peindre"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles et abris",
-      "barre": "Peindre des obstacles",
-      "consigne": "Clique des cases pour poser",
       "outil": {
         "wall": "Mur · bloque, abri total",
         "troisQuarts": "Abri important · +5",
@@ -3826,10 +3777,7 @@
         "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
-      "termine": "Terminé",
-      "annuler": "Annuler",
       "legende": "Obstacles posés sur le plan",
-      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
       "sorte": {
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
@@ -3843,59 +3791,6 @@
         "trap": "{n, plural, one {# case de piège repéré} other {# cases de piège repéré}}"
       }
     }
-  },
-  "opportunite": {
-    "aria": "Attaque d'opportunité sur {partant}",
-    "questionMj": "{partant} quitte l'allonge de {attaquant}.",
-    "questionJoueuse": "{partant} quitte ton allonge",
-    "detailJoueuse": "Attaque d'opportunité · ta réaction de ce round",
-    "frapper": "Frapper au passage",
-    "laisser": "Laisser partir",
-    "laisserJoueuse": "Le laisser partir",
-    "erreur": "La réponse n'a pas pu partir. Réessaie."
-  },
-  "reactionTable": {
-    "attirer": "{source} commence son tour près de vous : l'attirer à vos côtés ?",
-    "attirerMj": "{reacteur} peut attirer {source}, qui commence son tour.",
-    "attirerDetail": "Votre Réaction : la créature fait une sauvegarde ; ratée, elle arrive à 1,50 m de vous et sa Vitesse tombe à 0 jusqu'à la fin du tour.",
-    "attirerBouton": "Attirer {source}",
-    "rattraper": "{source} vient de tomber à 0 PV : le ou la rattraper ?",
-    "rattraperMj": "{reacteur} peut rattraper {source}, tombé·e à 0 PV.",
-    "rattraperDetail": "Votre Réaction et une utilisation de la ressource : la créature se relève avec les PV de la règle.",
-    "venger": "{source} va faire son jet contre la mort : le ou la relever ?",
-    "vengerMj": "{reacteur} peut relever {source} avant son jet contre la mort.",
-    "vengerDetail": "Une fois par Repos long, sans Réaction : la créature regagne la moitié de ses PV et se relève ; les adversaires à 9 m d'elle subissent des dégâts radiants et sont aveuglés jusqu'à la fin du tour.",
-    "soin": "Votre effet prend fin : qui récupère {pv} PV ?",
-    "soinMj": "L'effet de {reacteur} prend fin : qui récupère {pv} PV ?",
-    "soinDetail": "Sans réponse avant la fin du tour, la créature cochée est soignée.",
-    "soinBouton": "Soigner {cible}",
-    "relever": "Relever {source}",
-    "questionJoueuseContresort": "Réaction possible : {source} lance un sort",
-    "detailJoueuseContresort": "Contresort ou Voleur de sorts · ta réaction (et un emplacement pour Contresort) ; le sort attend ta réponse",
-    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort ou Voleur de sorts). Le sort attend ta réponse.",
-    "contrer": "Contrer",
-    "aria": "Réaction contre {source}",
-    "questionMj": "{source} vient de toucher {reacteur} au contact : Représailles possible.",
-    "questionJoueuse": "Réaction possible : {source} vient de te frapper",
-    "detailJoueuse": "Représailles · ta réaction de ce round",
-    "frapper": "Frapper {source}",
-    "laisser": "Pas cette fois",
-    "erreur": "La réponse n'a pas pu partir. Réessaie.",
-    "danseQuestion": "{source} finit son tour à ton contact. {nom} (réaction, 1 Inspiration) :",
-    "danseOuAller": "Où danser",
-    "danseEntrainer": "Entraîner :",
-    "dansePersonne": "Personne",
-    "danser": "Danser",
-    "danseLaisser": "Laisser passer",
-    "danseFrappes": "Frappe à mains nues :",
-    "danseFrapper": "Frapper {source} d'abord",
-    "danseSansFrappe": "Sans frappe",
-    "ordreFrapper": "Un allié t'ordonne de frapper {source} : ta réaction, +1d{faces} aux dégâts si tu touches",
-    "ordreFrapperMj": "{reacteur} reçoit l'ordre de frapper {source} (sa réaction, +1d{faces} aux dégâts) : à toi de répondre.",
-    "ordreSeReplacer": "Un allié t'ordonne de te replacer : ta réaction, la moitié de ta Vitesse, sans attaque d'Opportunité de {source}",
-    "ordreSeReplacerMj": "{reacteur} reçoit l'ordre de se replacer (sa réaction, la moitié de sa Vitesse, sans attaque d'Opportunité de {source}) : tu poses son jeton.",
-    "ordreDetail": "Un ordre de ce tour · il tombe s'il n'est pas pris",
-    "seReplacer": "Se replacer"
   },
   "voletCombat": {
     "sousLEau": "Sous l'eau",
@@ -4132,6 +4027,11 @@
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
     "familierForce": "de force",
+    "fouleeGroupe": "Action Bonus de la créature",
+    "fouleePrendre": "{nom} : se téléporter",
+    "fouleeCharmer": "Charmer {nom}",
+    "fouleeTenebres": "Ténèbres autour d'elle",
+    "fouleeErreur": "La téléportation de la créature n'a pas pu être jouée.",
     "compagnonActionCommune": "Action commune, par son action Bonus",
     "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
@@ -4141,9 +4041,6 @@
     "erreurSeCacher": "Le test de Discrétion n'a pas pu être lancé.",
     "planTitre": "Plan du combat",
     "planErreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
-    "invitationTitre": "Vous entrez en combat",
-    "invitationAide": "Le MJ attend votre initiative.",
-    "optionInitiative": "Jouer « {nom} » à ce jet",
     "lancer": "Lancer l'initiative · d20",
     "ou": "ou",
     "valeurDe": "Résultat du dé",
@@ -4151,9 +4048,7 @@
     "saisieAideNu": "L'app ajoute votre modificateur d'initiative.",
     "saisieAideTotal": "Saisissez le total, modificateur compris.",
     "valider": "Valider",
-    "valideDans": "validé dans {secondes} s…",
     "erreurEnvoi": "L'initiative n'a pas pu être enregistrée.",
-    "titreJet": "Initiative",
     "ordreTitre": "Ordre du tour",
     "round": "Round {numero}",
     "vous": "Vous",
@@ -4188,7 +4083,6 @@
       "pv": "{courant}/{max} PV",
       "pvInconnus": "PV non saisis",
       "historiqueErreur": "L'historique n'a pas pu être lu.",
-      "reactionsAria": "Réponses à donner",
       "dernierMessageOuvrir": "Dernier message : ouvrir le fil",
       "gestesAria": "Tes autres gestes"
     },
@@ -4199,92 +4093,18 @@
       "plusTard": "Dans un instant"
     }
   },
-  "vigilant": {
-    "titre": "Vigilant : échanger ton Initiative ({rang}) ?",
-    "titreSansRang": "Vigilant : échanger ton Initiative ?",
-    "partenaire": "{nom} · {rang}",
-    "neutralise": "Neutralisé",
-    "leMjRepond": "le MJ répond",
-    "echanger": "Échanger",
-    "demander": "Demander",
-    "garder": "Garder",
-    "attente": "En attente de {nom}…",
-    "annuler": "Annuler",
-    "titreDemande": "{nom} veut échanger son Initiative avec toi",
-    "demande": "{nom} veut échanger son Initiative avec toi : tu passerais de {moi} à {rang}.",
-    "accepter": "Accepter",
-    "refuser": "Refuser",
-    "plusTard": "Plus tard",
-    "echec": "L'échange d'Initiative n'a pas pu être envoyé.",
-    "etiquette": "Vigilant : échanger",
-    "etiquetteAria": "Vigilant : échanger l'Initiative de {nom}",
-    "choixTitre": "{nom} échange son Initiative avec",
-    "garderRang": "Garder {rang}",
-    "demandeMj": "{nom} demande l'échange",
-    "fermer": "Fermer"
-  },
-  "reactions": {
-    "titreBandeau": "Réaction possible",
-    "jetAvecIssue": "Total {total} · {issue}",
-    "jetSansIssue": "Total {total}",
-    "enAttenteDesAutres": "En attente des autres réponses…",
-    "changeraitLIssue": "Changerait l'issue",
-    "utiliser": "Utiliser",
-    "passer": "Passer",
-    "continuer": "Continuer",
-    "erreurEnvoi": "La réponse n'a pas pu être envoyée.",
-    "erreurReprise": "Le jet n'a pas pu être repris.",
-    "fermer": "Fermer",
-    "issueTitre": "Résultat du jet",
-    "seReferme": "se referme dans {secondes} s…",
-    "jetTestReussi": "{what} : {total}, réussi",
-    "jetTestRate": "{what} : {total}, raté",
-    "jetTestSansVerdict": "{what} : {total}",
-    "frappeSecondeCible": "Aussi près de la main du mage :",
-    "autreCible": "Vise aussi :",
-    "allieOrdonne": "Allié qui reçoit l'ordre :",
-    "optionApres": "Puis :",
-    "frappeSecondeAucune": "Aucune",
-    "frappeTitre": "Frappe malicieuse ({max} au plus) :",
-    "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
-    "frappeCout": "{cout}d6",
-    "frappeGrisee": "{nom} : {raison}",
-    "frappeRefus": {
-      "no_poisoner_kit": "il faut une trousse d'empoisonneur",
-      "target_too_large": "la cible est trop grande",
-      "too_many": "maximum atteint",
-      "not_enough_dice": "pas assez de dés",
-      "table": "à la table, le MJ tranche"
-    }
-  },
   "sauvegardes": {
-    "titreTest": "Test demandé",
-    "testReussi": "Test réussi",
-    "testRate": "Test raté",
     "pastilleReactions": "{n, plural, one {# réaction à répondre} other {# réactions à répondre}}",
     "enAttenteReactions": "En attente des réactions…",
-    "titreBandeau": "Sauvegarde demandée",
-    "resiste": "Résiste à {label}",
     "lancer": "Lancer",
-    "vraiDe": "J'ai un vrai dé",
-    "laisserAuMj": "Laisser le MJ saisir",
     "valeurDe": "Résultat du dé",
     "modificateurInclus": "Modificateur inclus",
     "saisieAideNu": "L'app ajoute votre modificateur de sauvegarde.",
     "saisieAideTotal": "Saisissez le total, modificateur compris.",
     "valider": "Valider",
-    "annuler": "Retour",
-    "erreurEnvoi": "La sauvegarde n'a pas pu être enregistrée.",
     "reussie": "Sauvegarde réussie",
     "ratee": "Sauvegarde ratée",
     "verdict": "{verdict} : {total} contre DD {dd}",
-    "seReferme": "se referme dans {secondes} s…",
-    "listeTitre": "Sauvegardes demandées",
-    "listeTitreTests": "Tests demandés",
-    "attend": "attend {nom}",
-    "attendJoueuse": "attend sa réponse",
-    "aToi": "à toi",
-    "saisir": "Saisir",
     "pastille": "{n, plural, one {# sauvegarde à répondre} other {# sauvegardes à répondre}}",
     "enAttente": "En attente de la sauvegarde…"
   },
@@ -4350,6 +4170,10 @@
       "terre": "Terre",
       "trone": "Trône",
       "foi": "Foi",
+      "puissance": "Puissance",
+      "puissanceIci": "son repaire est ici",
+      "magie": "Magie",
+      "marqueDeLaTerre": "Terre marquée",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
       "servitude": "Servitude",
@@ -4467,6 +4291,7 @@
       "capacites": "Capacités",
       "surLaScene": "Sur la scène",
       "reservoir": "Garde magique : {points} points",
+      "deNote": "dé : {valeur}",
       "pastilles": "{restants, plural, one {# utilisation restante} other {# utilisations restantes}} sur {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
@@ -4541,17 +4366,6 @@
         "jeton": "{n, plural, one {# usage} other {# usages}} du jeton"
       },
       "teleportation": {
-        "consigne": "Touche le plan pour choisir l'arrivée, à {m} m au plus (cercle pointillé).",
-        "touche": "Aucun point choisi.",
-        "sansJeton": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord.",
-        "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.",
-        "refus": {
-          "too_far": "Trop loin : hors du cercle de portée.",
-          "occupied": "Occupé : choisis un espace libre.",
-          "unseen": "Tu ne vois pas ce point."
-        },
-        "valider": "Se téléporter ici",
-        "annuler": "Annuler",
         "choisir": "Choisir l'arrivée",
         "sansPlan": "Se téléporter sans plan"
       }
@@ -6045,6 +5859,49 @@
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
     },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "perimee": "La graine ou les réglages ont changé : génère la carte.",
+      "reglages": {
+        "titre": "Régler la carte",
+        "hasard": "Au hasard",
+        "etendue": {
+          "titre": "Étendue du monde",
+          "aide": "La largeur de la carte : environ 2 500, 7 500 ou 12 500 km. Plus elle est petite, plus les villes sont proches.",
+          "petite": "Petite",
+          "moyenne": "Moyenne",
+          "grande": "Grande"
+        },
+        "terres": {
+          "titre": "Forme des terres",
+          "aide": "Il reste toujours quelques îles autour.",
+          "continent": "Un continent",
+          "continents": "Plusieurs continents",
+          "archipel": "Un archipel",
+          "ile": "Une grande île"
+        },
+        "etats": {
+          "titre": "Nombre d'États",
+          "aide": "Environ 4, 12 ou 25, selon la place.",
+          "peu": "Peu d'États",
+          "moyen": "Une douzaine d'États",
+          "beaucoup": "Beaucoup d'États"
+        }
+      },
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
+    },
     "monde": {
       "titre": "Le monde",
       "nom": "Nom de la partie",
@@ -6277,15 +6134,7 @@
     "prepare": "Action prête : {action}, quand {declencheur}.",
     "prepareHorsBudget": "Action prête (hors budget) : {action}, quand {declencheur}.",
     "interdit": "Impossible de se tenir prêt ({etat}).",
-    "erreur": "L'action préparée n'a pas pu partir. Réessaie.",
-    "rappelAria": "Action préparée de {nom}",
-    "rappel": "{nom} tient une action prête : {action}, quand {declencheur}.",
-    "jouer": {
-      "attaque": "{cible} déclenche : {nom} frappe",
-      "recul": "{cible} déclenche : {nom} se déplace",
-      "sort": "{cible} déclenche : {nom} libère son sort"
-    },
-    "pasEncore": "Pas encore"
+    "erreur": "L'action préparée n'a pas pu partir. Réessaie."
   },
   "ficheCourte": {
     "info": "Lire la règle : {nom}",
