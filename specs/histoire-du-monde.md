@@ -979,3 +979,35 @@ Les violences sexuelles n'existent que dans la troisième couche : un fait du pa
 ### 24.6 Mesures (Anteau, 2 000 ans)
 
 968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).
+
+## 25. Les États règlent le commerce (V4-87, 28 décembre)
+
+La couche `edits` (`sim/edits.ts`) passe après la monnaie, dont elle lit la dette, et avant la politique. **Aucun dé ne décide d'un édit** : une crise l'ouvre, la poigne de l'État choisit la politique, sa terre la denrée. La graine ne départage que des denrées équivalentes.
+
+### 25.1 Quand et quoi
+
+La **poigne** (0 à 1) vient du goût de l'autorité dans les mœurs de la capitale et, pour un quart, de la stabilité : ferme dès 0,58, lâche sous 0,42.
+
+| Crise | Ferme | Mesuré | Lâche |
+|---|---|---|---|
+| Famine : un quart des villes de l'État ont faim | prix fixé sur le grain | interdit sur les boissons (le grain va au pain), si la société est pieuse | rien |
+| Guerre, moins d'une demi-année de recette d'avance | réquisition | réquisition | rien |
+| Dette de deux ans, ou guerre avec un trésor vide | monopole ; régie au-delà de 0,72 | taxe | permis |
+
+Un monopole ou une régie porte d'abord sur ce que donne la terre (sel, métal, métaux précieux). Trois édits au plus par État, un par famille de denrées, dix ans entre deux.
+
+### 25.2 Ce que fait un édit, et comment il finit
+
+Chaque année, il rapporte au trésor (de 0,02 à 0,06 année de recette), pèse sur la stabilité et un peu sur la richesse des villes (`EFFETS_DANS_L_HISTOIRE`). Chaque taxe compte pour un dixième de plus dans les prix qui font éclater la révolte de l'impôt (§18.1).
+
+Il est levé après quelques années sans sa crise : une pour une réquisition, trois pour un prix fixé, cinq pour un interdit, quinze à quarante-cinq pour une recette. Au bout de 120 ans, il tombe en désuétude.
+
+Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guerre ou sa dette ; la levée cite l'édit. L'identifiant de la famine est connu dès l'édit, celui de la guerre se fixe à la paix (`relierLesCauses`).
+
+### 25.3 Au présent
+
+`present.edicts` garde les édits en vigueur (État, politique, famille, année), `presentDe` les rend par ville, la section « Histoire » de l'État les liste. Leurs effets sur les prix sont dans `specs/economie-des-denrees.md` §6. Un monde plus ancien commence sans édit et en prend à ses prochaines années simulées. Aucune migration.
+
+### 25.4 Mesures (Anteau, 2 000 ans)
+
+Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
