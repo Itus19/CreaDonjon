@@ -584,6 +584,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         } else changes.push({ kind: "roll", label: `${effect.label} (d${effect.die})`, value: effect.roll, ...(effect.entry ? { note: effect.entry } : {}) });
         break;
 
+      case "give_item":
+        // V4-247 : le sac s'écrit par le service de l'activation (`featureActivation`), pas par l'état du tour.
+        changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Objet donné : le sac s'écrit par l'activation, pas par le tour." });
+        break;
+
       case "grant_inspiration":
         // ADR 0050 : l'etat du tour ne porte pas l'inspiration ; seul un
         // repos l'applique (`applyRestEffects`). Rapporte, jamais perdu.

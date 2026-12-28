@@ -1,3 +1,6 @@
+import type { FormulaNode } from "../formula/ast";
+import { evaluate } from "../formula/evaluate";
+import type { Rng } from "../dice/rng";
 import type { Concentration } from "../schemas/runtimeState";
 
 /**
@@ -34,4 +37,22 @@ export function applyConcentrationChange(current: Concentration | null, incoming
 export function concentratingConditions(conditions: readonly string[], concentration: Concentration | null): string[] {
   if (concentration === null || conditions.includes(CONCENTRATING)) return [...conditions];
   return [...conditions, CONCENTRATING];
+}
+
+/**
+ * V4-247 (Perturbations synaptiques ; Imprécation) — ce que les effets qui durent d'un PNJ ajoutent à son jet de
+ * Concentration, qui est une sauvegarde de Constitution : leurs modificateurs `add` de cible `save`, `save.con` ou
+ * `save.concentration`, nombre ou formule (dés du `Rng` du serveur, règle 8). Le personnage, lui, les lit sur sa fiche.
+ */
+export function bonusDeConcentrationDesEffets(
+  effets: readonly { modifiers: readonly { target: string; op: string; value?: number | FormulaNode }[] }[],
+  rng: Rng,
+): number {
+  let total = 0;
+  for (const e of effets)
+    for (const m of e.modifiers) {
+      if (m.op !== "add" || m.value === undefined || !["save", "save.con", "save.concentration"].includes(m.target)) continue;
+      total += typeof m.value === "number" ? m.value : evaluate(m.value, {}, rng, "roll").value;
+    }
+  return total;
 }
