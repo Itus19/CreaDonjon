@@ -232,6 +232,25 @@ describe("la population sur des siècles", () => {
     expect(long).toBeGreaterThan(court);
   });
 
+  it("V4-232 : une colonie cite la refondation de sa mère, pas une fondation que le journal n'a pas", () => {
+    const fondationsAvecMere = (refondee: boolean) =>
+      runSimulation(AVEC_LIBRES, {
+        years: 2_000,
+        onYear: (s) => {
+          if (refondee) s.population.refondee?.fill(true);
+        },
+      }).journal.flatMap((e) =>
+        e.kind === "founding" && e.cause && "because" in e.cause
+          ? e.cause.because
+          : [],
+      );
+    const simples = fondationsAvecMere(false);
+    expect(simples.length).toBeGreaterThan(0);
+    expect(fondationsAvecMere(true)).toEqual(
+      simples.map((id) => id.replace("founding:", "refounding:")),
+    );
+  });
+
   it("la pire chute séculaire de la population du monde reste sous 35 %", () => {
     for (const seed of graines) {
       const pops: number[] = [];

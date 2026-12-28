@@ -34,6 +34,8 @@ export interface PopulationSim {
   parts: number[];
   /** Année de fondation (ou de refondation) ; `null` : jamais fondée. */
   fondeeEn: (number | null)[];
+  /** V4-232 — `fondeeEn` est une refondation : le journal l'écrit sous un autre genre, et une colonie doit citer le bon. Absent d'un instantané écrit avant. */
+  refondee?: boolean[];
   /** Année où la ville a été désertée, et pourquoi ; `null` : jamais. */
   ruinee: (number | null)[];
   causeDeRuine: (string | null)[];
