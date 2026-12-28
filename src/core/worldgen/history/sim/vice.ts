@@ -264,10 +264,12 @@ export function stepVice(state: WorldSimState, year: number, graine: number, mon
       continue;
     }
     const m = misere(state, i);
+    // V4-219 : la servitude enrichit la ville, pas les gens qu'elle tient ; pour eux, la vie est dure quoi qu'il arrive.
+    const vecue = Math.min(1, m + (state.servitude?.asservis[i] ?? 0));
     const g = e >= 0 ? garde[e] : gardeLibre;
     let trafic = 0;
     for (let k = t.debut[i]; k < t.debut[i + 1]; k++) if (t.volume[k] > trafic) trafic = t.volume[k];
-    const cc = cibleDesConsommateurs({ misere: m, guerre: e >= 0 && recente[e] === 1, abondance: abondanceDe(state, monde, i), interdit: e >= 0 && v.statut[e][0] === INTERDIT, garde: g, soin: e >= 0 && (v.soinJusqua[e] ?? -Infinity) >= year });
+    const cc = cibleDesConsommateurs({ misere: vecue, guerre: e >= 0 && recente[e] === 1, abondance: abondanceDe(state, monde, i), interdit: e >= 0 && v.statut[e][0] === INTERDIT, garde: g, soin: e >= 0 && (v.soinJusqua[e] ?? -Infinity) >= year });
     const cv = cibleDuVice({ misere: m, trafic: cranDuTrafic(trafic), port: monde.port[i] === 1, interdits: e >= 0 ? interdits[e] : 0, garde: g });
     v.consommateurs[i] += (cc - v.consommateurs[i]) * RYTHME;
     v.vice[i] += (cv - v.vice[i]) * RYTHME;
