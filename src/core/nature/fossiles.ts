@@ -6,7 +6,7 @@ import type { PlaceFossils } from "../schemas/blocks/nature";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldSite } from "../worldgen/world";
 import { especeDeBete } from "./betes";
-import { voisinesDe } from "./empreinte";
+import { voisinesDe } from "./sourcesMagiques";
 import { normaliser } from "./lexique";
 import { FOSSILES_SUIVIS_MAX, type FossilesConnus } from "./memoire";
 import { TAILLES_DE_FOSSILE, type LieuDeFossiles, type TailleDeFossile } from "./restes";

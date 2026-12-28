@@ -4,11 +4,14 @@ import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { SeededRng } from "@/src/core/dice/rng";
 import { DD_DE_L_ALTERATION, alteration } from "@/src/core/nature/alterations";
+import { denreeAlteree, ouvrirUnLot, portionAuSac } from "@/src/core/economie/denreesAlterees";
+import { portionEnLivres } from "@/src/core/nature/recolte";
+import { LOTS_FR, portionAltereeFr } from "@/src/i18n/denreesFr";
 import { sertTelleQuelle, type CleDAlteration } from "@/src/core/nature/clesDAlteration";
 import { matiereDesRestes } from "@/src/core/nature/betesAlterees";
 import { normaliser } from "@/src/core/nature/lexique";
 import { MATIERES_D_UNE_PORTION_CP, REGLES_DES_PLANTES, poisonDeLAlteration } from "@/src/core/nature/reglesDesPlantes";
-import { alterationCachee, connaitLesPlantes, estUnPiedDuSac, gesteSurUnePlante, retirerDuSac, revelerLAlteration, type SacEtSecrets, type SecretsDuSac } from "@/src/core/nature/sac";
+import { alterationCachee, connaitLesPlantes, estUnPiedDuSac, gesteSurUnePlante, lotAOuvrir, retirerDuSac, revelerLAlteration, type SacEtSecrets, type SecretsDuSac } from "@/src/core/nature/sac";
 import { connaitLaMagie } from "@/src/core/nature/terreMarquee";
 import { consequenceVide } from "@/src/core/rules/afflictions";
 import { runEffectList } from "@/src/core/rules/effectList";
@@ -116,8 +119,31 @@ const cetait = (pied: Pied) => `Cette plante étrange est « ${pied.label} » : 
  * `null` : la phrase ne parle pas d'un pied altéré du sac.
  */
 export async function gesteSurUnPiedSolo(supabase: TypedClient, p: Ici & { ctx: CharacterActionContext; scene: SceneState; texte: string }): Promise<string[] | null> {
-  const items = p.ctx.inventoryData?.items ?? [];
-  if (p.scene.activeCombatId || !items.some(estUnPiedDuSac)) return null;
+  if (p.scene.activeCombatId) return null;
+  const ouvert = await ouvrirUnLotAltere(supabase, p);
+  if (ouvert && (!ouvert.inv || !ouvert.consomme)) return ouvert.faits;
+  const items = (ouvert?.inv ?? p.ctx.inventoryData)?.items ?? [];
+  const faits = await gesteSurUnPied(supabase, { ...p, items });
+  return ouvert ? [...ouvert.faits, ...(faits ?? [])] : faits;
+}
+
+/** V4-103 — un lot de denrée altérée s'ouvre en portions (une lecture et une écriture du sac). `null` : la phrase n'en ouvre pas ; `inv` à `null` : le sac n'a pas pu s'écrire. */
+async function ouvrirUnLotAltere(supabase: TypedClient, p: Ici & { ctx: CharacterActionContext; texte: string }): Promise<{ inv: InventoryBlockData | null; consomme: boolean; faits: string[] } | null> {
+  const lu = lotAOuvrir(p.texte, p.ctx.inventoryData?.items ?? []);
+  if (!lu) return null;
+  const denree = denreeAlteree(lu.ligne.trade_good!)!;
+  const label = portionAltereeFr(denree.cle);
+  const inv = await changerLeSac(supabase, p, (sac) => {
+    const apres = ouvrirUnLot(sac.inv, lu.ligne.id, { label, id: nouvelId(), poidsLb: portionEnLivres(portionAuSac(denree).family) });
+    return apres ? { sac: { ...sac, inv: apres }, rendu: apres } : null;
+  });
+  const faits = inv ? [`${p.ctx.entityName} ouvre « ${labelDe(lu.ligne)} » : ${denree.portions} portions de ${label.toLowerCase()}.`] : ["Le sac n'a pas pu être mis à jour : rien n'a été ouvert."];
+  return { inv, consomme: lu.consomme, faits };
+}
+
+async function gesteSurUnPied(supabase: TypedClient, p: Ici & { ctx: CharacterActionContext; scene: SceneState; texte: string; items: readonly InventoryItem[] }): Promise<string[] | null> {
+  const { items } = p;
+  if (!items.some(estUnPiedDuSac)) return null;
   const lu = gesteSurUnePlante(p.texte, items, ligneNommeeDansLaPhrase);
   if (!lu) return null;
   const nom = p.ctx.entityName;
@@ -177,6 +203,8 @@ export async function gesteSurUnPiedSolo(supabase: TypedClient, p: Ici & { ctx: 
 
 /** La phrase fait-elle manger un pied qui nourrit pour la journée ? Une lecture des secrets s'il est encore étrange. */
 export async function unPiedNourrit(supabase: TypedClient, p: { entityId: string; items: readonly InventoryItem[]; texte: string }): Promise<boolean> {
+  const lot = lotAOuvrir(p.texte, p.items);
+  if (lot) return lot.consomme && REGLES_DES_PLANTES[denreeAlteree(lot.ligne.trade_good!)!.propriete].nourrit === true;
   if (!p.items.some(estUnPiedDuSac)) return false;
   const lu = gesteSurUnePlante(p.texte, p.items, ligneNommeeDansLaPhrase);
   if (!lu?.ligne || (lu.geste !== "manger" && lu.geste !== "gouter") || !estUnPiedDuSac(lu.ligne)) return false;
@@ -197,21 +225,31 @@ function piedNomme(texte: string, items: readonly InventoryItem[]): InventoryIte
   return pieds.find((i) => i.id === id) ?? null;
 }
 
+/** V4-103 — un lot de matière altérée (« en fer d'épine ») : le lot entier fait un ouvrage, comme une portion de pied. */
+function lotNomme(texte: string, items: readonly InventoryItem[]): InventoryItem | null {
+  const phrase = normaliser(texte);
+  return items.find((i) => {
+    const d = i.qty > 0 && i.trade_good ? denreeAlteree(i.trade_good) : null;
+    return d !== null && d.portions === null && phrase.includes(normaliser(LOTS_FR[d.cle]!.termes[0]!));
+  }) ?? null;
+}
+
 /**
  * Une portion d'un pied altéré tient lieu des matières de l'ouvrage, si la
  * phrase la nomme et que l'outil s'y prête. `null` : non, le sac et la bourse
  * paient comme d'habitude.
  */
 export function piedPourLOuvrage(supabase: TypedClient, p: QuiAgit & { texte: string; inventaire: InventoryBlockData; outils: readonly string[]; coutCp: number }): { valeurCp: number; doses: number; payer: () => Promise<string[] | null> } | null {
-  const ligne = piedNomme(p.texte, p.inventaire.items);
-  const regle = ligne?.wild?.altered ? REGLES_DES_PLANTES[ligne.wild.altered].ouvrage : undefined;
+  const ligne = piedNomme(p.texte, p.inventaire.items) ?? lotNomme(p.texte, p.inventaire.items);
+  const propriete = ligne?.wild?.altered ?? (ligne?.trade_good ? denreeAlteree(ligne.trade_good)?.propriete : undefined);
+  const regle = propriete ? REGLES_DES_PLANTES[propriete].ouvrage : undefined;
   if (!ligne || !regle || p.coutCp <= 0 || !p.outils.some((o) => regle.outils.includes(o))) return null;
   return {
     valeurCp: Math.min(p.coutCp, MATIERES_D_UNE_PORTION_CP),
     doses: regle.doses,
     payer: () =>
       changerLeSac(supabase, p, (sac, secrets) =>
-        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [`Une portion de « ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
+        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [ligne.wild ? `Une portion de « ${labelDe(ligne)} » entre dans l'ouvrage.` : `« ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
       ),
   };
 }

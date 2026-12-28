@@ -127,6 +127,41 @@ describe("V4-99 — se servir d'un pied altéré", () => {
   });
 });
 
+describe("V4-103 — un lot de denrée altérée", () => {
+  const lot = (cle: string, label: string, qty = 1) => ({ id: cle, label, qty, trade_good: cle }) as InventoryItem;
+
+  it("« j'ouvre la caisse » en fait dix portions, sans en boire", async () => {
+    base.sac = { ...VIDE, items: [lot("vin_frostbloom", "Caisse de vin de givre", 2)] };
+    expect(await jouer("J'ouvre : Caisse de vin de givre.")).toEqual(["Lia ouvre « Caisse de vin de givre » : 10 portions de vin de givre."]);
+    expect(noms()).toEqual([["Caisse de vin de givre", 1], ["Vin de givre", 10]]);
+    expect(coups).toEqual([]);
+  });
+
+  it("« je bois le vin de givre » ouvre le lot s'il le faut, puis la portion joue l'effet de la givrelle", async () => {
+    base.sac = { ...VIDE, items: [lot("vin_frostbloom", "Caisse de vin de givre")] };
+    const faits = (await jouer("Je bois le vin de givre"))!;
+    expect(faits[0]).toContain("ouvre");
+    expect(coups[0]!.consequence.poser).toMatchObject([{ bearer: "pj", modifiers: [{ target: "resist.fire" }], remainingRounds: 600 }]);
+    expect(noms()).toEqual([["Vin de givre", 9]]);
+    await jouer("Je bois une coupe : Vin de givre.");
+    expect(noms()).toEqual([["Vin de givre", 8]]);
+    // « Le bois » n'est pas un geste.
+    expect(await jouer("Je cherche dans le bois un abri contre le givre")).toBeNull();
+  });
+
+  it("le blé d'abondance nourrit la journée, même encore en sac", async () => {
+    const items = [lot("ble_better_edible", "Sac de blé d'abondance")];
+    expect(await unPiedNourrit(supabase, { entityId: "pj", items, texte: "Je mange le blé d'abondance" })).toBe(true);
+    expect(await unPiedNourrit(supabase, { entityId: "pj", items, texte: "J'ouvre le sac de blé d'abondance" })).toBe(false);
+  });
+
+  it("une matière ne s'ouvre pas", async () => {
+    base.sac = { ...VIDE, items: [lot("fer_iron_thorn", "Lot de fer d'épine")] };
+    expect(await jouer("J'ouvre le lot de fer d'épine")).toBeNull();
+    expect(noms()).toEqual([["Lot de fer d'épine", 1]]);
+  });
+});
+
 describe("V4-99 — apprendre ce qu'il est", () => {
   it("étudier : un test d'Arcanes par jour ; raté, la réponse ne dit rien", async () => {
     etrange("frostbloom", "Givrelle (myrtille)");
