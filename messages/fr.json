@@ -2616,17 +2616,7 @@
       "titre": "Météo calculée par le moteur"
     },
     "tirageAuChoix": {"titre": "Deux tirages : {table}", "garder": "Garder", "rien": "Rien", "note": "Les autres attendent ton choix. Écrire une autre phrase garde le premier.", "echec": "Le tirage n'a pas pu être gardé."},
-    "vigilant": {
-      "titre": "Vigilant : échanger ton Initiative ?",
-      "echanger": "Échanger",
-      "echangerAvec": "Échanger avec {nom} ({rang})",
-      "neutralise": "Neutralisé",
-      "garder": "Garder {rang}",
-      "garderSans": "Garder mon rang",
-      "echec": "L'échange n'a pas pu être joué."
-    },
     "jet": {
-      "lancer": "Lancer · {quoi}",
       "roule": "Le dé roule…",
       "reactions": "En attente des réactions…",
       "echec": "Le jet n'a pas pu être lancé.",
@@ -2639,12 +2629,8 @@
       "reglageMasques": "masqués",
       "reglageTitre": "Afficher ou masquer le DD et l'issue des jets. Masqués, c'est le récit qui dit si tu as réussi.",
       "reglageEchec": "Le réglage n'a pas pu être changé.",
-      "sansJet": "Sans jet",
       "changer": "Changer de test",
-      "rejoue": "Un instant…",
-      "relancerInspiration": "Relancer · Inspiration",
-      "garder": "Garder",
-      "inspirationOffre": "Tu as l'Inspiration héroïque : relancer ce dé ?"
+      "rejoue": "Un instant…"
     },
     "enCours": "Le récit s'écrit…",
     "recitCoupe": {
@@ -2717,47 +2703,6 @@
       "phraseRefuser": "Je refuse la quête « {titre} ».",
       "erreur": "La réponse n'a pas pu être envoyée.",
       "aria": "Quête proposée : {titre}"
-    },
-    "reaction": {
-      "contresort": "{nom} lance {sort} : {label} ?",
-      "represailles": "{nom} te frappe : {label} ?",
-      "branches": "{nom} commence son tour. Utiliser {label} pour l'attirer près de vous ?",
-      "reagirBranches": "Attirer {nom}",
-      "laisserBranches": "Le laisser",
-      "rattrapage": "{cible} vient de tomber à 0 PV. Utiliser {label} pour l'en relever ?",
-      "reagirRattrapage": "Relever {cible}",
-      "laisserRattrapage": "Laisser à terre",
-      "reagirContresort": "{label}",
-      "reagirRepresailles": "Frapper {nom}",
-      "laisserContresort": "Laisser faire",
-      "laisserRepresailles": "Laisser",
-      "reagi": "Réaction jouée",
-      "laisse": "Laissé faire",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Réaction possible à {nom}",
-      "unSort": "un sort"
-    },
-    "opportunite": {
-      "question": "{nom} quitte ton allonge : attaque d'opportunité ?",
-      "frapper": "Frapper au passage",
-      "laisser": "Le laisser partir",
-      "frappe": "Frappé au passage",
-      "laisse": "Laissé partir",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Attaque d'opportunité sur {nom}",
-      "place": "Où te places-tu ?"
-    },
-    "pretOffre": {
-      "question": "{nom} déclenche ton action prête. Qui vises-tu ?",
-      "questionSort": "{nom} déclenche ton action prête : tu peux libérer {sort}. Sur qui ?",
-      "questionRecul": "{nom} déclenche ton recul préparé.",
-      "reculer": "Reculer",
-      "pasEncore": "Pas encore",
-      "joue": "Visé : {nom}",
-      "recule": "Reculé",
-      "garde": "Gardée pour plus tard",
-      "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Action prête déclenchée par {nom}"
     },
     "annulerTour": {
       "bouton": "Annuler ce tour",
@@ -4263,6 +4208,10 @@
       "terre": "Terre",
       "trone": "Trône",
       "foi": "Foi",
+      "puissance": "Puissance",
+      "puissanceIci": "son repaire est ici",
+      "magie": "Magie",
+      "marqueDeLaTerre": "Terre marquée",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
       "violence": "Violence",

@@ -71,11 +71,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 |---|---|---|---|
 | `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
 
-## Mecaniques.dc.html (55 Ko, 7 sections)
+## Mecaniques.dc.html (57 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `demande` | La demande | CarteDeDemande, PileDeDemandes, ListeDeDemandes, FenetreDeDemande · lib/ui/pileDeLaTable.ts · à la table (V4-203) ; solo : V4-204 | 22 |
+| `demande` | La demande | CarteDeDemande, PileDeDemandes, ListeDeDemandes, FenetreDeDemande · lib/ui/pileDeLaTable.ts · à la table (V4-203) · solo/OffreDuFil.tsx, QuestionVigilant.tsx, PastilleJet.tsx : en solo (V4-204) | 23 |
 | `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
 | `plan` | Le geste sur le plan | PlanCombat · combat/plan/BarreDuPlan · BandeauDePose · en solo PlanDeLaPiece et BarreDeVue | 3 |
 | `capsule` | La capsule du tour | CapsuleDuTour (le même à la table et en solo, V4-207) | 4 |
@@ -136,7 +136,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (175 Ko, 26 sections)
+## Solo.dc.html (171 Ko, 23 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `jauges` | Jauges circulaires | FicheJouableEnTete.tsx (JaugeCirculaire) | 9 |
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
 | `fil` | Fil du mode solo | components/solo/Fil.tsx · components/solo/RecitEnCours.tsx (V4-18) | 9 |
-| `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119 | 7 |
+| `pastille-jet` | Le jet demandé, dans le fil | components/solo/PastilleJet.tsx · shared/demande/CarteDeDemande.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119, V4-204 | 11 |
 | `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · ObjetsRares.tsx · V3.2-230 · V4-86 · V4-102 | 41 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
 | `ailes` | Ailes d'ordinateur | SoloShell.tsx · BandeMonde.tsx · BandeFiche.tsx | 4 |
@@ -158,9 +158,6 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `reglage-recit` | Réglage « Récit » | components/shell/RecitPanel.tsx · Gestion de campagne · V3.2-5 | 3 |
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
-| `carte-opportunite` | Attaque d'opportunité offerte | components/solo/CarteOpportunite.tsx · Fil.tsx · V4-65 (esquisse B) | 2 |
-| `carte-reaction` | Réaction à un événement offerte | components/solo/CarteReaction.tsx · Fil.tsx · V4-109 (esquisse A) | 3 |
-| `carte-pret` | Action prête déclenchée | components/solo/CartePret.tsx · Fil.tsx · V4-67 (esquisse B) | 3 |
 | `sans-recit` | Le cran du récit, et jouer sans récit | components/solo/LieuSansRecit.tsx · Fil.tsx · components/solo/reglages/CranDuRecit.tsx · V4-225 (esquisses A et A), V4-17 (esquisse A) | 8 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · V3.2-240, ADR 0140 | 6 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/PlanDeVille.tsx · lib/carte/dessinCarte.ts · V3.2-142, V3.2-132, V3.2-163, ADR 0133 | 5 |
@@ -194,7 +191,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (176 Ko, 22 sections)
+## WikiVisuel.dc.html (177 Ko, 22 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -213,7 +210,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
 | `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/plan/CalquePieges.tsx et BarresDePeinture.tsx (outil « Pièges ») | 4 |
 | `magie-du-lieu` | Bloc Magie du lieu (MJ seul) | blocks/WorldMagicBlockEditor.tsx · lib/ui/magieDuLieuApi.ts · /api/campaigns/[id]/magie-du-lieu | 7 |
-| `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 10 |
+| `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 11 |
 | `image` | Bloc Image et image dans le texte | blocks/ImageBlockEditor.tsx · entities/richtext/InlineImage.tsx · lib/ui/imageBloc.ts | 8 |
 | `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |
 | `signes-distinctifs` | Signes distinctifs | entities/public/PublicDistinctiveMarks.tsx · V3.2-103 | 3 |

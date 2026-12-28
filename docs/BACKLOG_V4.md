@@ -56,7 +56,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-2](backlog-v4/01-le-poste-et-l-installateur/02-vercel-ne-deploie-que-la-version-publiee.md) | ☑ | Sonnet | sans | Vercel ne déploie plus que la version publiée | V3.2-257 |
 | [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
-| [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
+| [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
 | [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
@@ -217,7 +217,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☑ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☑ | Opus | sans | Les espèces ne vivent pas le même temps | — |
-| [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
+| [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☑ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
 | [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
 | [V4-44](backlog-v4/07-un-monde-neuf-a-chaque-partie/44-les-regles-de-succession.md) | ☑ | Opus | sans | Les règles de succession et de famille | — |
 | [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☑ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
@@ -260,7 +260,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
 | [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☑ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
 | [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☑ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
-| [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
+| [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☑ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
 | [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☑ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
 | [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
 | [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☑ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
@@ -359,6 +359,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le récit s'écrit sous les yeux : V4-18 (sur la Surface, avec LM Studio, cran « Petit » : le texte apparaît peu à peu, même si le récit dure plus de 45 s ; arrêter le modèle en plein récit : ce qui est écrit reste, le fil dit que le récit s'arrête là, et « Raconter ce tour » le redemande).
 - L'IA locale en production : V4-3 (sur la Surface, ajouter `AI_ALLOW_PRIVATE_ADDRESSES=1` à `.env.local`, `npm run build` puis `npm run start`, LM Studio allumé : un tour solo est narré ; retirer la ligne, relancer `npm run start` : la page Compte refuse l'adresse `http://localhost:1235/v1` et le tour reste sans récit, la pastille de l'IA dit pourquoi).
 - L'app sans aucun secret : V4-4 (sur la Surface, une fois la PR en ligne ; dans `.env.local`, garder les deux lignes `NEXT_PUBLIC_SUPABASE_…`, ajouter `MODE_POSTE=1`, `POSTE_PORTAIL_URL=` suivi de l'adresse de l'app en ligne, et `AI_ALLOW_PRIVATE_ADDRESSES=1` ; `npm run build` puis `npm run start`, LM Studio allumé : se connecter, jouer un tour solo raconté, puis un tour où une réaction se propose ; un lien de partage copié ouvre l'app en ligne).
+- L'app installée : V4-5 (sur la Surface : lancer l'installateur, se connecter, jouer un tour solo raconté par LM Studio ; envoyer une image sur une fiche ; laisser la fenêtre ouverte plus d'une minute, la fermer, et recopier ici les lignes « mémoire » de `%APPDATA%\CreaDonjon\journal.log`).
 - La conversion assistée : V3.2-270 (avec LM Studio, dans une variante, ouvrir l'éditeur de briques d'une aptitude non jouable, « Proposer depuis le texte » : en moins d'une minute les cartes se remplissent, citations surlignées ; corriger une brique, Enregistrer : la règle devient jouable et `ai_proposals` garde la proposition `applied` avec `applied` ; recommencer et Rejeter : rien ne change. Essayer Second souffle, Rage et Inspiration bardique).
 
 ---
