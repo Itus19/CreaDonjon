@@ -3026,7 +3026,7 @@ async function jouerTourDesPnjSansSelles(
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
    * de dégâts radiants), dés et sauvegardes du serveur (règle 8). Rend les phrases du journal.
    */
-  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true, horsDuTourDeLaLanceuse: true });
   const coupsDeZoneAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
     const { zones: autour, pos, campDe } = await zonesAutourDe(pnj);
     if (!pos || autour.length === 0) return [];
