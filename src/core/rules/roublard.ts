@@ -51,8 +51,10 @@ function moitie(amount: FormulaNode): FormulaNode {
  * branche reste) ; ratée : la moitié des dégâts. Neutralisé, la règle ne joue pas.
  * Rend la branche à enchaîner.
  */
-export function brancheAvecDerobade(effect: SauvegardeNode, passed: boolean, porteur: { evasion?: Esquive; conditions: readonly string[] }): EffectNode[] {
+export function brancheAvecDerobade(effect: SauvegardeNode, passed: boolean, porteur: { evasion?: Esquive; conditions: readonly string[]; reussiteSansDegats?: boolean }): EffectNode[] {
   const branche = (passed ? effect.on_pass : effect.on_fail) ?? [];
+  // V4-247 (Cercle de pouvoir) : réussie, la sauvegarde pour moitié n'inflige rien ; l'échec reste entier.
+  if (passed && porteur.reussiteSansDegats) return branche.filter((e) => e.action !== "deal_damage");
   if (!derobadeSApplique(effect, caracteristiquesDEsquive(porteur.evasion)) || estNeutralise(porteur.conditions)) return branche;
   if (passed) return branche.filter((e) => e.action !== "deal_damage");
   return branche.map((e) => (e.action === "deal_damage" ? { ...e, amount: moitie(e.amount) } : e));
@@ -106,7 +108,10 @@ export function degatsAvecDerobade(p: {
   ability?: string;
   evasion: Esquive;
   conditions: readonly string[];
+  /** V4-247 (Cercle de pouvoir) : une réussite pour moitié n'inflige rien, dans la situation que l'appelant a vérifiée. */
+  reussiteSansDegats?: boolean;
 }): number {
+  if (p.reussie && p.moitieSurReussite && p.reussiteSansDegats) return 0;
   const caracs = caracteristiquesDEsquive(p.evasion);
   const sApplique = p.ability !== undefined ? caracs.includes(p.ability) : p.dex === true && caracs.includes("dex");
   if (!sApplique || !p.moitieSurReussite || estNeutralise(p.conditions)) return p.reussie ? (p.moitieSurReussite ? Math.floor(p.degats / 2) : 0) : p.degats;

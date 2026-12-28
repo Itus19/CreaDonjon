@@ -5,7 +5,7 @@ import type { FormulaNode } from "../formula/ast";
 import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
 import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
-import { zFormulaNode } from "../schemas/rule-blocks/primitives";
+import { zFormulaNode, zModifierCondition, type ModifierCondition } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { caseBruleeAuPoint, enFeuAuPoint, type CaseBrulee, type Quadrillage } from "./toileQuiBrule";
 import { TAILLES, type Taille } from "./tailles";
@@ -125,6 +125,8 @@ export interface ModificateurDeZone {
   target: string;
   op: "add" | "set" | "min" | "max" | "advantage" | "disadvantage";
   value?: number;
+  /** V4-247 (Cercle de pouvoir) : ne joue que dans cette situation (contre la magie), lue au jet. */
+  if?: ModifierCondition;
 }
 
 export interface PeriodiqueFige {
@@ -200,13 +202,13 @@ export const zZoneFigee = z.object({
   level: z.number().int().min(0).max(9).optional(),
   flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
   modifiers: z
-    .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
+    .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() }))
     .max(20)
     .optional(),
   source_modifiers: z
     .object({
       within_m: z.number().positive().max(30),
-      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() })).min(1).max(20),
+      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() })).min(1).max(20),
     })
     .optional(),
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
@@ -264,7 +266,7 @@ export function figerZone(
     if (target === null || target.includes("{choice:")) return [];
     if (m.op !== "add" && m.op !== "set" && m.op !== "min" && m.op !== "max" && m.op !== "advantage" && m.op !== "disadvantage") return [];
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
-    return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
+    return [{ target, op: m.op, ...(value !== undefined ? { value } : {}), ...(m.if ? { if: m.if } : {}) }];
   };
   const modifiers = (zone.modifiers ?? []).flatMap(figer);
   const duLanceur = (zone.source_modifiers?.modifiers ?? []).flatMap(figer);
