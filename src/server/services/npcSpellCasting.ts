@@ -85,6 +85,7 @@ export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: n
   // V4-120 : par l'exécuteur unique, comme tout sort ; la cible n'a pas besoin de nombres pour un soin.
   const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -112,6 +113,7 @@ export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id:
   if (m.genre !== "heal" || !m.effets || !spellSummary(m.effets).healFull) return null;
   const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -142,6 +144,7 @@ export function lancerUnSortPaye(p: { m: MecaniqueSort; niveau: number; modIncan
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -364,6 +367,7 @@ export function resoudreSortDePnj(p: {
   }
   const joue = charge
     ? runEffectList({
+      parUnSort: true,
         effects: charge.effects,
         durableEffects: charge.durable_effects,
         actorId: lanceurId,
@@ -481,6 +485,7 @@ function eclatsDuSortDePnj(p: {
     actors[c.id] = { conditions: [], features: [], numbers: { [`save.${carac}`]: c.bonusSauvegarde(carac) }, ...(issue ? { saveOutcomes: { [carac]: issue } } : {}) };
   }
   const joue = runEffectList({
+    parUnSort: true,
     effects: [{ ...p.eclats, who: "target" }],
     durableEffects: [],
     actorId: p.lanceurId,

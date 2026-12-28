@@ -977,7 +977,8 @@
           "grant_advantage": "The roll has Advantage",
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
-          "convert_damage": "Change the hit's damage type"
+          "convert_damage": "Change the hit's damage type",
+          "reservoir_takes": "Take the damage on its magical ward"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
@@ -1461,6 +1462,7 @@
         "modeForme": {"overlay": "physical scores of the shape", "replace": "all scores of the shape"},
         "invoquer": "Summons “{creature}”",
         "regagner": "Regains {ressource}",
+        "remplirReservoir": "Fills a magical ward that takes damage in its place",
         "tout": "all uses",
         "sansEmplacement": "without a spell slot",
         "effetQuiDure": "lasting effect",
@@ -4447,6 +4449,7 @@
       "regainEmplacement": "a level {niveau}+ slot",
       "capacites": "Abilities",
       "surLaScene": "On the scene",
+      "reservoir": "Magical ward: {points} points",
       "pastilles": "{restants, plural, one {# use left} other {# uses left}} of {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
