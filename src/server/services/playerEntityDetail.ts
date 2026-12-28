@@ -40,6 +40,7 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
 import { readNpcDisplayView, readNpcPsycheView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import { lireLesLoisConnues, type LoisDeLaVille } from "@/src/server/services/loisConnues";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
@@ -334,6 +335,8 @@ export async function getPlayerEntityDetail(
   npcView: NpcDisplayView | null;
   /** V3.2-63 : en partie solo, la psyché de ce PNJ que le personnage a découverte. */
   psycheView: PsycheDecouverte | null;
+  /** V4-47 : en partie solo, les lois de cette ville que le personnage connaît. */
+  lawsView: LoisDeLaVille | null;
 } | null> {
   const { worldId, entitySlug, userId, locale = "fr" } = params;
   const entity = await entityFor(supabase, worldId, entitySlug);
@@ -585,7 +588,11 @@ export async function getPlayerEntityDetail(
   // V3.2-63 : en solo seulement (la personne qui joue lit les blocs de psyché du MJ).
   const psycheView = solo ? await readNpcPsycheView(supabase, { campaignId: solo, entityId: entity.id, userId }) : null;
 
-  return { entity, blocks: blocksWithMapSource, relations, portraitLayout, wikiBackground, npcView, psycheView };
+  // V4-47 : le bloc « Ville » reste réservé au MJ ; seules les peines apprises partent.
+  const soloDuLieu = params.worldSlug && entity.entity_kind === "location" ? await soloCampaignFor(supabase, worldId) : null;
+  const lawsView = soloDuLieu ? await lireLesLoisConnues(supabase, { campaignId: soloDuLieu, entityId: entity.id, userId }) : null;
+
+  return { entity, blocks: blocksWithMapSource, relations, portraitLayout, wikiBackground, npcView, psycheView, lawsView };
 }
 
 /** Les fiches citées par les blocs de la page, et les clés de règle citées par ses textes. */

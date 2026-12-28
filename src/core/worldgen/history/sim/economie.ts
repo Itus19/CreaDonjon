@@ -4,6 +4,7 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-190 (specs/histoire-du-monde.md §5.5, lignes directrices du ticket) —
@@ -242,7 +243,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
       ouvert += t.ouvertureLien[d + v];
       possible += 1;
     }
-    t.revenus[i] = monde.productivite[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-40 : une terre usée rapporte moins.
+    t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }
@@ -264,7 +266,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * facteurDuVice(state, i);
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {

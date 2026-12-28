@@ -1,8 +1,15 @@
+import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
+import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
 import { eventId, idOf } from "./journal";
+import type { MondeSim } from "./monde";
+import type { WorldSimState } from "./etat";
+import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
+import { tracesDeLaVille } from "./reponses";
+import { marquesDeLaVille } from "./violences";
 import { natureAuRang } from "./nature";
 
 /**
@@ -32,6 +39,9 @@ function fleauxAPlat(fleaux: readonly (readonly [number, string, number])[]): nu
   }
   return out;
 }
+
+/** Un courant suivi par moins d'une personne sur vingt ne se voit pas. */
+const FOI_VISIBLE = 0.05;
 
 export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate: HistorySummary["climate"]): HistorySummary {
   const { state, monde, journal } = sim;
@@ -161,6 +171,10 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
         const i = indice.get(id);
         if (i !== undefined) refugies[i] += part;
       }
+    } else if (e.kind === "violence" && e.toSiteId !== null && e.year >= present - REFUGIES_ANS) {
+      // V4-50 : qui fuit un sac ou un massacre arrive aussi quelque part.
+      const i = indice.get(e.toSiteId);
+      if (i !== undefined) refugies[i] += e.fled;
     } else if (e.kind === "war" && (e.endYear === null || e.endYear >= present - 1)) {
       for (const id of [...e.attackers, ...e.defenders]) guerreDe.set(id, idOf(e));
     }
@@ -208,6 +222,36 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
+  // V4-36 : ce que les crises ont laissé à chaque ville qui vit.
+  const traces: NonNullable<HistorySummary["present"]>["traces"] = state.reponses && monde.siteIds.flatMap((siteId, i) => {
+    const ici = state.sites[i].founded ? tracesDeLaVille(state, i) : [];
+    return ici.length === 0 ? [] : [[siteId, ici.map((x) => [CLES_DE_TRACES.indexOf(x.key), x.since, CRISES.indexOf(x.crisis), x.borrowed ? 1 : 0])] as NonNullable<NonNullable<HistorySummary["present"]>["traces"]>[number]];
+  });
+
+  // V4-40 : les terres à bout des villes qui vivent.
+  const land: NonNullable<HistorySummary["present"]>["land"] = state.terres && monde.siteIds.flatMap((siteId, i) => {
+    const since = state.sites[i].founded ? state.terres!.cedee[i] : null;
+    return since === null ? [] : [[siteId, monde.nature[i], since] as [string, number, number]];
+  });
+
+  // V4-44 : qui monte sur chaque trône, et ce qui s'y passe.
+  const thrones: NonNullable<HistorySummary["present"]>["thrones"] = state.successions && state.states.flatMap((s, e) => {
+    const trone = state.successions!.trones[e];
+    if (!s.founded || s.mort !== null || !trone) return [];
+    const x = trone.trouble && trone.trouble.jusqua > present - 1 ? trone.trouble : null;
+    return [[s.id, trone.loi, trone.eligibles, x ? [x.genre, x.depuis, x.raison] : null] as NonNullable<NonNullable<HistorySummary["present"]>["thrones"]>[number]];
+  });
+
+  // V4-50 : les marques de la violence, sur les villes qui vivent.
+  const scars: NonNullable<HistorySummary["present"]>["scars"] = state.violences && monde.siteIds.flatMap((siteId, i) => {
+    const ici = state.sites[i].founded ? marquesDeLaVille(state, i) : [];
+    if (ici.length === 0) return [];
+    const marques = ici.map(([annee, forme, force, etat, peuple]) => [annee, forme, Math.max(1, Math.round(force * 10)), state.states[etat]?.id ?? null, monde.peupleIds[peuple] ?? null] as [number, number, number, string | null, string | null]);
+    return [[siteId, marques] as [string, typeof marques]];
+  });
+
+  const foi = state.religions && croyancesAuPresent(state, monde);
+
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
   const money = mon
@@ -241,5 +285,30 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
+}
+
+/** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
+function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNullable<HistorySummary["present"]>, "creeds" | "faiths"> {
+  const r = state.religions!;
+  const t = { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])) };
+  const rangs = new Map<number, number>();
+  const rang = (k: number) => {
+    if (!rangs.has(k)) rangs.set(k, rangs.size);
+    return rangs.get(k)!;
+  };
+  const faiths = monde.siteIds.flatMap((siteId, i) => {
+    const premier = state.sites[i].founded ? religionPremiere(r, i) : -1;
+    if (premier < 0) return [];
+    const part = (k: number) => r.parts[i * r.capacite + k];
+    const maitre = state.politique.maitre[i] ?? -1;
+    const autres = r.ids.map((_, k) => k).filter((k) => k !== premier && part(k) >= FOI_VISIBLE).sort((a, b) => part(b) - part(a) || a - b);
+    const ici = [premier, ...autres.slice(0, FOIS_MAX - 1)].map((k): [number, number, number] => {
+      const statut = k === premier ? "first" : maitre >= 0 && rapportDesFois(state, capitaleDe(state, t, maitre), maitre, k) === "persecution" ? "hidden" : "tolerated";
+      return [rang(k), Math.max(1, Math.round(part(k) * 10)), STATUTS_DE_FOI.indexOf(statut)];
+    });
+    return [[siteId, ici] as [string, typeof ici]];
+  });
+  const creeds = [...rangs.keys()].map((k): [string, string, string | null, number[]] => [r.ids[k], r.noms[k], r.racine[k] === k ? null : r.noms[r.racine[k]], r.ecarts[k]]);
+  return { creeds, faiths };
 }

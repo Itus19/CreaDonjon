@@ -359,6 +359,7 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "replace_mastery"; botte: "push" | "sap" | "slow" }
   /** V4-133 (Visée infaillible) : l'attaque ratée touche. */
   | { op: "force_hit" }
+  | { op: "force_miss" }
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet. */
   | { op: "impose_disadvantage" }
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage, un seul d20 compte. */
@@ -692,6 +693,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "reroll_weapon_dice" },
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
+  { op: "force_miss" },
   { op: "impose_disadvantage" },
   { op: "straight" },
   { op: "grant_advantage" },
@@ -739,6 +741,7 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
     case "redirect":
     case "reroll_weapon_dice":
     case "force_hit":
+    case "force_miss":
     case "impose_disadvantage":
     case "straight":
     case "grant_advantage":
@@ -1058,6 +1061,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "replace_mastery", botte: o.mastery };
     case "force_hit":
       return { ...base, op: "force_hit" };
+    case "force_miss":
+      return { ...base, op: "force_miss" };
     case "impose_disadvantage":
       return { ...base, op: "impose_disadvantage" };
     case "straight":
@@ -1249,6 +1254,7 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
       };
     case "spend_resource":
     case "grant_inspiration":
+    case "give_item":
     case "reveal":
     // V4-112 (C17, C20) : relever un mort, mettre fin à un effet, conservés tels quels (V4-63).
     case "raise_dead":
@@ -1587,6 +1593,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "replace_mastery", mastery: o.botte };
     case "force_hit":
       return { op: "force_hit" };
+    case "force_miss":
+      return { op: "force_miss" };
     case "impose_disadvantage":
       return { op: "impose_disadvantage" };
     case "straight":

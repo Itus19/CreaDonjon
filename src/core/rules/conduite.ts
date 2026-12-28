@@ -38,6 +38,12 @@ export const CONDUCT_ORDERS = [
    * son ennemie ; il va vers elle et l'attaque. Tirée à chaque tour ; personne à 18 m au début de son tour : fin.
    */
   "berserk",
+  /**
+   * V4-247 (Couronne du dément) : avant de bouger, une attaque au corps à corps contre une créature à son contact que
+   * la source désigne ; le moteur choisit pour elle (règle 8), parmi celles du camp opposé au sien (`choisies`). Tirée
+   * à chaque tour ; personne à désigner, il agit à sa guise.
+   */
+  "attack_chosen",
 ] as const;
 export type ConductOrder = (typeof CONDUCT_ORDERS)[number];
 
@@ -116,6 +122,8 @@ export function conduiteDuTour(brique: ConductBrick, rng: Rng, ctx: ContexteDuTi
 export interface ContexteDuTirage {
   aPortee: readonly string[];
   plusProches?: readonly string[];
+  /** V4-247 (Couronne du dément) : celles au contact que la source peut désigner (le camp opposé au sien), hors le porteur. */
+  choisies?: readonly string[];
 }
 
 function gesteDeLOrdre(order: ConductOrder, rng: Rng, ctx: ContexteDuTirage): GesteImpose {
@@ -123,6 +131,10 @@ function gesteDeLOrdre(order: ConductOrder, rng: Rng, ctx: ContexteDuTirage): Ge
     const proches = ctx.plusProches ?? [];
     const targetId = proches.length > 0 ? (proches[rng.nextInt(proches.length)] ?? null) : null;
     return { kind: "berserk", targetId, auContact: targetId !== null && ctx.aPortee.includes(targetId) };
+  }
+  if (order === "attack_chosen") {
+    const choisies = ctx.choisies ?? [];
+    return choisies.length > 0 ? { kind: "attack_random", targetId: choisies[rng.nextInt(choisies.length)] ?? null } : { kind: "free" };
   }
   if (order === "wander") return { kind: "wander", direction: DIRECTIONS[rng.nextInt(4)] ?? "north" };
   if (order === "attack_random") return { kind: "attack_random", targetId: ctx.aPortee.length > 0 ? (ctx.aPortee[rng.nextInt(ctx.aPortee.length)] ?? null) : null };
@@ -161,6 +173,7 @@ export const ORDRE_FR: Record<ConductOrder, string> = {
   free: "Agis à ta guise",
   serve: "Sers",
   berserk: "Fureur",
+  attack_chosen: "Frappe qui je te désigne",
 };
 
 const DIRECTION_FR: Record<Direction, string> = { north: "le nord", east: "l'est", south: "le sud", west: "l'ouest" };
@@ -185,6 +198,11 @@ export function faitDeConduite(p: { nom: string; sourceNom: string; conduite: Co
   if (g.kind === "berserk") {
     if (!g.targetId) return `${nom}, ${p.libelle ? `sous ${p.libelle}, ` : ""}ne trouve personne sur qui se jeter.`;
     return `${nom}, ${p.libelle ? `pris par ${p.libelle}, ` : ""}${g.auContact ? "frappe" : "fonce sur"} ${p.cibleNom ?? "la créature la plus proche"}${g.auContact ? ", la créature la plus proche" : ", la créature la plus proche ; son tour s'arrête au bout de son mouvement"}.`;
+  }
+  // V4-247 (Couronne du dément) : la cible que la source désigne.
+  if (conduite.order === "attack_chosen") {
+    const sous = p.libelle ? `sous ${p.libelle}, ` : "";
+    return g.kind === "attack_random" && g.targetId ? `${nom}, ${sous}attaque ${p.cibleNom ?? "une créature"}, que ${sourceNom} lui désigne.` : `${nom}, ${sous}n'a personne à frapper sur ordre et agit à sa guise.`;
   }
   if (g.kind === "serve") return `${nom}, sous l'emprise ${deNom(sourceNom)}${p.libelle ? ` (${p.libelle})` : ""}, se bat pour son camp.`;
   // Épicène : aucun pronom pour le porteur (règle d'écriture du projet) ; « de le mage » devient « du mage ».
@@ -243,7 +261,7 @@ function gesteDuTirage(g: TirageDeConduite["geste"]): GesteImpose {
 }
 
 /** V4-95 : un ordre fixé qui se tire quand même à chaque tour (sa cible change : la fureur du berserker). */
-const ORDRES_TIRES_A_CHAQUE_TOUR: ReadonlySet<ConductOrder> = new Set(["berserk"]);
+const ORDRES_TIRES_A_CHAQUE_TOUR: ReadonlySet<ConductOrder> = new Set(["berserk", "attack_chosen"]);
 
 /** Le tirage du tour qui commence, pour une table ; `null` pour un ordre fixé. */
 export function tirerALaBascule(brique: ConductBrick, stamp: string, rng: Rng, ctx: ContexteDuTirage): TirageDeConduite | null {
@@ -277,7 +295,7 @@ export function conduiteTenue(e: { conduct?: ConductBrick; tirage?: TirageDeCond
   if (!e.conduct.table) {
     const order = e.conduct.order;
     // Un ordre fixé n'a pas de dé : son geste ne dépend d'aucun tirage (« Erre » et « Frappe au hasard » vivent dans les tables).
-    return { order, roll: null, die: null, geste: order === "wander" ? { kind: "wander", direction: "north" } : order === "attack_random" ? { kind: "attack_random", targetId: null } : order === "berserk" ? { kind: "berserk", targetId: null, auContact: false } : { kind: order } };
+    return { order, roll: null, die: null, geste: order === "wander" ? { kind: "wander", direction: "north" } : order === "attack_random" ? { kind: "attack_random", targetId: null } : order === "berserk" ? { kind: "berserk", targetId: null, auContact: false } : order === "attack_chosen" ? { kind: "free" } : { kind: order } };
   }
   if (!e.tirage || e.tirage.stamp !== stamp) return null;
   return { order: e.tirage.order, roll: e.tirage.roll, die: e.tirage.die, geste: gesteDuTirage(e.tirage.geste) };
@@ -304,6 +322,8 @@ export function bandeauDeConduite(p: { libelle: string; conduite: ConduiteDuTour
     case "wander":
       return { titre, consigne: `Tu n'agis pas, et tu uses tout ton mouvement vers ${DIRECTION_FR[g.direction]}.` };
     case "attack_random":
+      // V4-247 (Couronne du dément) : la cible désignée par la source.
+      if (c.order === "attack_chosen") return { titre, consigne: `Avant de bouger, tu attaques au corps à corps ${p.cibleNom ?? "la créature désignée"}, que ${sourceNom} te désigne.` };
       return { titre, consigne: g.targetId ? `Tu ne bouges pas, et tu frappes au hasard une créature à ton contact : ${p.cibleNom ?? "une créature"}.` : "Personne n'est à ton contact : tu ne fais rien de ton tour." };
     case "berserk":
       return {
@@ -336,6 +356,7 @@ const GESTE_EN_BREF: Record<ConductOrder, string> = {
   free: "agit librement",
   serve: "se bat pour sa source",
   berserk: "attaque la créature la plus proche",
+  attack_chosen: "attaque qui sa source désigne",
 };
 
 /**

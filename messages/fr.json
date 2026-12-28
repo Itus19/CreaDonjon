@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -674,6 +676,7 @@
         "tailles": "Tailles au choix",
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
+        "ageAdulte": "Âge adulte, en années",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -973,6 +976,7 @@
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
           "force_hit": "L'attaque ratée touche",
+          "force_miss": "L'attaque qui touche rate",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "straight": "Le jet n'a ni Avantage ni Désavantage",
           "grant_advantage": "Le jet a l'Avantage",
@@ -984,6 +988,7 @@
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
+        "rateForceAide": "L'attaque qui touche rate, même un coup critique. Rien à régler.",
         "toucheForceeAide": "L'attaque ratée touche, sans devenir un coup critique. Rien à régler.",
         "desavantageImposeAide": "Un second d20 est lancé, le plus bas est gardé. Rien à régler.",
         "botteDeRemplacement": "Botte de remplacement",
@@ -1459,6 +1464,7 @@
         "indication": "Indication au narrateur",
         "depense": "Dépense {montant} {cle}",
         "inspiration": "Accorde l'Inspiration héroïque",
+        "donneObjet": "Fait apparaître l'objet « {objet} »",
         "lancerSort": "Lance le sort « {sort} »",
         "forme": "Prend la forme « {forme} »",
         "modeForme": {"overlay": "caractéristiques physiques de la forme", "replace": "toutes les caractéristiques de la forme"},
@@ -2670,10 +2676,7 @@
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
       "descriptionAuSol": "Au sol : {objets}.",
-      "aideClavier": "Les flèches du clavier te déplacent d'une case.",
-      "rapprocher": "Rapprocher",
-      "eloigner": "Éloigner",
-      "recentrer": "Recentrer sur la pièce"
+      "aideClavier": "Les flèches du clavier te déplacent d'une case."
     },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
@@ -3366,6 +3369,8 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "crosseForce": "Dégâts de force",
+    "crosseForceDetail": "Crosse des druides : ce coup du gourdin ou du bâton fait des dégâts de force",
     "botteEnPlus": {
       "push": "Poussée en plus",
       "topple": "Renversement en plus"
@@ -3682,6 +3687,9 @@
     }
   },
   "planCombat": {
+    "outil": {"zone": "Zone", "mur": "Mur", "deplacer": "Déplacer", "terrain": "Terrain", "pieges": "Pièges"},
+    "peinture": {"terrain": {"pinceaux": "Ce que tu peins", "consigne": "Touche ou glisse sur les cases ; deux doigts ou la molette zooment."}, "pieges": {"pinceaux": "Le piège à peindre", "consigne": "Touche une case pour la piéger, touche-la encore pour l'enlever."}, "peintes": "{n, plural, one {1 case peinte} other {# cases peintes}}", "effacees": "{n, plural, one {1 effacée} other {# effacées}}", "rien": "Rien de changé pour l'instant."},
+    "pose": {"titre": "Pose sur le plan", "annuler": "Annuler", "valider": "Valider", "surLePlan": "À toi de jouer sur le plan : touche, puis valide.", "depuisSoi": "La zone part de ton jeton.", "ajuster": "Touche ailleurs pour ajuster, ou valide.", "ajusterFin": "Touche ailleurs pour déplacer la fin, ou valide.", "ajusterBord": "Touche ailleurs pour changer le rayon, ou valide.", "ajusterMurQuiPousse": "Touche une créature prise pour changer le côté où elle est poussée, ou valide.", "coudesComplets": "{nom} : toute sa longueur est tracée. Valide, ou annule pour recommencer.", "arrivee": "Touche l'arrivée, à {m, number} m au plus.", "saut": "Touche là où {nom} atterrit.", "sauter": "Faire sauter : {nom}", "pris": "{n, plural, =0 {Personne n'est pris.} one {1 créature prise.} other {# créatures prises.}}", "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.", "refus": {"too_far": "Trop loin : hors du cercle de portée.", "occupied": "Occupé : choisis un espace libre.", "unseen": "Tu ne vois pas ce point.", "no_position": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord."}},
     "auras": {
       "legende": "Auras sur le plan",
       "protection": "Aura de protection · {nom} · {n} m"
@@ -3705,19 +3713,14 @@
     "viserLaCouche": "Viser la couche {c}",
     "defaireLaCouche": "Défaire la couche {c}",
     "panFaireTomber": "Faire tomber le pan {n}",
-    "pousseeConsigne": "{nom} : {n, plural, one {une créature est prise dedans} other {# créatures sont prises dedans}}. Touche une créature pour changer le côté où elle est poussée.",
-    "pousseeValider": "Valider le mur",
-    "murAnnuler": "Annuler la pose du mur",
     "ventDiriger": "Diriger : {nom}",
     "ventTourner": "Tourner le vent (action Bonus) : {nom}",
-    "ventAnnuler": "Annuler",
     "ventConsigne": "{nom} : touche le plan vers où souffle le vent.",
     "ventConsigneTourner": "{nom} : touche le plan vers où le vent souffle désormais (action Bonus).",
     "lanterneTourner": "Tourner la lanterne : {nom}",
     "lanterneConsigne": "{nom} : touche le plan là où éclairer avec la lanterne sourde.",
     "murErreur": "Le mur n'a pas pu être posé.",
     "murCoudes": "{nom} : {n, plural, =0 {} one {# coude posé, } other {# coudes posés, }}{reste} m restants. Touche le plan pour un autre coude.",
-    "murTerminer": "Terminer le mur",
     "murEtape": { "debut": "Touche le plan au début de {nom}.", "fin": "Touche le plan à la fin de {nom} (sa longueur s'arrête au maximum du sort).", "centre": "Touche le plan au centre de {nom}.", "bord": "Touche le plan sur le bord de {nom} (son rayon s'arrête au maximum du sort)." },
     "cache": "caché",
     "invisible": "invisible",
@@ -3742,11 +3745,8 @@
     "erreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
     "reserveTitre": "À poser",
     "poserAuCentre": "Poser {nom} au centre du plan",
-    "etapesTitre": "Ce que tu poses",
     "poser": { "point": "Poser le point", "aim": "Poser la direction" },
     "etape": { "point": "Touche le plan pour poser le point de la zone.", "aim": "Touche le plan pour poser la direction." },
-    "zonePosee": "Zone posée. Touche « Poser le point » ou « Poser la direction » pour la reprendre.",
-    "zoneDepuisSoi": "Elle part de ton jeton.",
     "manque": {
       "no_position": "Pose d'abord ton jeton sur le plan.",
       "no_point": "Pose le point de la zone.",
@@ -3754,23 +3754,11 @@
       "out_of_range": "Ce point est hors de portée."
     },
     "dedansTitre": "Dans la zone ({n})",
-    "personneDedans": "Personne n'est dans la zone.",
     "garderCible": "Garder {nom} dans la zone",
     "garderUneCible": "Garde au moins une cible, ou annule.",
-    "validerZone": "Valider la zone",
     "depuis": "Depuis :",
     "depuisMoi": "moi",
-    "annulerZone": "Annuler",
-    "pieges": {
-      "ouvrir": "Pièges",
-      "barre": "Peindre les cases d'un piège",
-      "consigne": "Clique des cases pour poser ou enlever",
-      "lequel": "Le piège à peindre"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles et abris",
-      "barre": "Peindre des obstacles",
-      "consigne": "Clique des cases pour poser",
       "outil": {
         "wall": "Mur · bloque, abri total",
         "troisQuarts": "Abri important · +5",
@@ -3783,10 +3771,7 @@
         "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
-      "termine": "Terminé",
-      "annuler": "Annuler",
       "legende": "Obstacles posés sur le plan",
-      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
       "sorte": {
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
@@ -4036,6 +4021,11 @@
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
     "familierForce": "de force",
+    "fouleeGroupe": "Action Bonus de la créature",
+    "fouleePrendre": "{nom} : se téléporter",
+    "fouleeCharmer": "Charmer {nom}",
+    "fouleeTenebres": "Ténèbres autour d'elle",
+    "fouleeErreur": "La téléportation de la créature n'a pas pu être jouée.",
     "compagnonActionCommune": "Action commune, par son action Bonus",
     "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
@@ -4169,6 +4159,14 @@
       "peuples": "Peuples",
       "metiers": "Métiers",
       "moeurs": "Mœurs",
+      "traces": "Lois et coutumes",
+      "ressources": "Ressources",
+      "terre": "Terre",
+      "trone": "Trône",
+      "foi": "Foi",
+      "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
+      "peines": "Peines",
+      "violence": "Violence",
       "cle": "Nom",
       "poids": "Poids",
       "ajouterPeuple": "Ajouter un peuple",
@@ -4357,17 +4355,6 @@
         "jeton": "{n, plural, one {# usage} other {# usages}} du jeton"
       },
       "teleportation": {
-        "consigne": "Touche le plan pour choisir l'arrivée, à {m} m au plus (cercle pointillé).",
-        "touche": "Aucun point choisi.",
-        "sansJeton": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord.",
-        "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.",
-        "refus": {
-          "too_far": "Trop loin : hors du cercle de portée.",
-          "occupied": "Occupé : choisis un espace libre.",
-          "unseen": "Tu ne vois pas ce point."
-        },
-        "valider": "Se téléporter ici",
-        "annuler": "Annuler",
         "choisir": "Choisir l'arrivée",
         "sansPlan": "Se téléporter sans plan"
       }
@@ -4815,7 +4802,9 @@
         "town_taken": "Ville prise",
         "ruin": "Ville ruinée",
         "treaty": "Traité",
-        "climate": "Climat"
+        "climate": "Climat",
+        "society": "Loi, coutume, savoir",
+        "faith": "Religion"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -5205,6 +5194,7 @@
       "politique": "politique",
       "climat": "climat et récoltes",
       "fondations": "fondations et ruines",
+      "croyances": "croyances",
       "personnes": "personnes"
     },
     "titre": "Chronologie",
@@ -5858,6 +5848,49 @@
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
     },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "perimee": "La graine ou les réglages ont changé : génère la carte.",
+      "reglages": {
+        "titre": "Régler la carte",
+        "hasard": "Au hasard",
+        "etendue": {
+          "titre": "Étendue du monde",
+          "aide": "La largeur de la carte : environ 2 500, 7 500 ou 12 500 km. Plus elle est petite, plus les villes sont proches.",
+          "petite": "Petite",
+          "moyenne": "Moyenne",
+          "grande": "Grande"
+        },
+        "terres": {
+          "titre": "Forme des terres",
+          "aide": "Il reste toujours quelques îles autour.",
+          "continent": "Un continent",
+          "continents": "Plusieurs continents",
+          "archipel": "Un archipel",
+          "ile": "Une grande île"
+        },
+        "etats": {
+          "titre": "Nombre d'États",
+          "aide": "Environ 4, 12 ou 25, selon la place.",
+          "peu": "Peu d'États",
+          "moyen": "Une douzaine d'États",
+          "beaucoup": "Beaucoup d'États"
+        }
+      },
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
+    },
     "monde": {
       "titre": "Le monde",
       "nom": "Nom de la partie",
@@ -5883,7 +5916,16 @@
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
       "copier": "Copier",
-      "copie": "Copiée"
+      "copie": "Copiée",
+      "peuples": {
+        "titre": "Les peuples de la carte",
+        "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
+        "tirer": "Tirer au sort",
+        "tousHumains": "Tous humains",
+        "option": "{espece}, {ans} ans",
+        "choisir": "Espèce du peuple {peuple}",
+        "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"
+      }
     },
     "temps": {
       "titre": "Le temps",

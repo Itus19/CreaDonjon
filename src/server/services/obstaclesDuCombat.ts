@@ -15,7 +15,7 @@ type TypedClient = SupabaseClient<Database>;
  *
  * Coût (QUOTAS) : une lecture de la colonne `obstacles` par attaque dont
  * l'attaquant et la cible sont posés, et par pas compté ; l'écriture, une par
- * « Terminé ». `combats` est déjà publié en temps réel : aucun canal neuf.
+ * « Valider ». `combats` est déjà publié en temps réel : aucun canal neuf.
  */
 
 /** Les cases peintes du combat ; une liste illisible (donnée abîmée) se lit vide, et se dit dans les journaux du serveur. */

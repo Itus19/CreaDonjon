@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { worldToExport } from "./toWorldExport";
 import { MONDE_ESSAI } from "./history/mondeEssai";
 import { simulateHistory } from "./history/simulate";
+import { villeDuResume } from "../schemas/blocks/historySummary";
 import { zWorldExport } from "../schemas/worldExport";
 import { validateBlockData } from "../schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "../timeline/worldTimeline";
@@ -23,7 +24,11 @@ describe("worldToExport", () => {
     const hornver = lieux.find((e) => e.name === "Hornver");
     const bloc = exp.blocks.find((b) => b.entityRef === hornver?.ref && b.blockType === "settlement");
     const site = MONDE_ESSAI.sites.find((s) => s.name === "Hornver");
-    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, wealth: chronicle.wealth["v-hornver"], peoples: [{ key: "c-grane", share: 1000 }], siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
+    // Les peuples du présent sont ceux que l'histoire a faits : la ville reste au sien, avec quelques arrivants d'ailleurs au plus.
+    const peuples = villeDuResume(chronicle.summary!.towns.find((t) => t[0] === "v-hornver")!).peoples;
+    expect(peuples[0]![0]).toBe("c-grane");
+    expect(peuples[0]![1]).toBeGreaterThanOrEqual(0.95);
+    expect(bloc).toMatchObject({ visibilityLevel: "gm", data: { ...site?.settlement, wealth: chronicle.wealth["v-hornver"], peoples: peuples.map(([key, share]) => ({ key, share: Math.round(share * 1_000) })), siteId: "v-hornver" }, display: { label: "Ville", layout: "key_values" } });
   });
 
   it("V3.2-190 — la richesse du présent d'une ville est celle que l'histoire a faite", () => {
