@@ -1,4 +1,4 @@
-# ☐ V4-32 — Les traits physiques suivent les peuples dans l'histoire du monde · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-32 — Les traits physiques suivent les peuples dans l'histoire du monde · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,19 @@ Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](.
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur Anteau, deux régions éloignées ont des répartitions nettement différentes, et une ville fondée par une migration ressemble à son peuple d'origine (test sur la graine).
-- [ ] La même graine donne les mêmes répartitions.
-- [ ] Le temps de la simulation à 2 000 ans, avant et après, dans le compte rendu.
+- [x] Sur Anteau, deux régions éloignées ont des répartitions nettement différentes, et une ville fondée par une migration ressemble à son peuple d'origine (test sur la graine).
+- [x] La même graine donne les mêmes répartitions.
+- [x] Le temps de la simulation à 2 000 ans, avant et après, dans le compte rendu.
 
 **Dépend de.** V4-31.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+- **La spécification** : `specs/histoire-du-monde.md` §15, écrite avec le code.
+- **Ce que la simulation suit** : non pas les traits, mais de quels peuples descendent les gens de chaque ville (`sim/lignees.ts`). Ces lignées voyagent avec les colons, les migrants et les réfugiés. À la différence des peuples, elles ne s'assimilent pas : une ville qui ne se dit plus que d'un peuple garde le visage des autres.
+- **La répartition d'un peuple** tient à la graine du monde, à son nom, au climat de son pays et à son espèce quand son nom la dit. Celle d'une ville est la somme de ses lignées.
+- **Le résumé du monde** garde les lignées dès 3 %, et la graine : la copie d'un monde garde les mêmes visages. Aucune migration SQL.
+- **Au tirage**, une personne prend les traits de la ville où elle a sa place, pas de celle où on la rencontre.
+- **Les mondes déjà créés** gardent les répartitions de V4-31.
+- **Mesuré sur Anteau à 2 000 ans** : écart de 0,013 entre villes reliées, de 0,22 entre deux villes au hasard. L'histoire passe de 1,95 s à 1,99 s, sans changer un seul événement. Résumé : + 18 Ko.
+- **Les tests** portent sur un monde de quarante villes écrit pour eux : la carte d'Anteau n'est pas dans le dépôt. Sur Anteau, c'est l'aperçu qui mesure.
+- **Reste à brancher** : l'espèce que V4-41 donne à chaque peuple (PR 534, pas encore sur master). `repartitionDuPeuple` la prend déjà en option.
