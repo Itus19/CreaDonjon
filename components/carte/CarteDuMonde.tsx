@@ -23,7 +23,21 @@ const BOUTON =
  * `calques` (V3.2-143) : le groupe, le brouillard, la météo, le jour et la
  * nuit, tirés de la scène déjà chargée. Les changer redessine seulement.
  */
-export default function CarteDuMonde({ view, calques, className = "" }: { view: MapView; calques?: Calques; className?: string }) {
+export default function CarteDuMonde({
+  view,
+  calques,
+  etiquette,
+  fixe = false,
+  className = "",
+}: {
+  view: MapView;
+  calques?: Calques;
+  /** Ce que dit l'image, quand compter les villes n'a pas de sens. */
+  etiquette?: string;
+  /** Un simple aperçu : ni zoom ni déplacement, la page défile par-dessus (V4-245). */
+  fixe?: boolean;
+  className?: string;
+}) {
   const boite = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
   const camera = useRef<Camera | null>(null);
@@ -158,28 +172,30 @@ export default function CarteDuMonde({ view, calques, className = "" }: { view: 
     <div ref={boite} className={`relative h-full min-h-64 w-full overflow-hidden rounded-lg ${className}`}>
       <canvas
         ref={toile}
-        className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        className={`absolute inset-0 h-full w-full ${fixe ? "pointer-events-none" : "cursor-grab touch-none active:cursor-grabbing"}`}
         role="img"
-        aria-label={`Carte du monde : ${view.sites.length} ville${view.sites.length > 1 ? "s" : ""} connue${view.sites.length > 1 ? "s" : ""}`}
+        aria-label={etiquette ?? `Carte du monde : ${view.sites.length} ville${view.sites.length > 1 ? "s" : ""} connue${view.sites.length > 1 ? "s" : ""}`}
         onPointerDown={appui}
         onPointerMove={mouvement}
         onPointerUp={relache}
         onPointerCancel={relache}
       />
-      <div className="absolute right-2 top-2 flex flex-col gap-1">
-        <button type="button" className={BOUTON} onClick={() => zoomCentre(1.5)} aria-label="Rapprocher">
-          +
-        </button>
-        <button type="button" className={BOUTON} onClick={() => zoomCentre(1 / 1.5)} aria-label="Éloigner">
-          −
-        </button>
-        <button type="button" className={BOUTON} onClick={recentrer} aria-label="Recentrer sur ce qui est connu">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-            <circle cx="8" cy="8" r="4.5" />
-            <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
-          </svg>
-        </button>
-      </div>
+      {!fixe && (
+        <div className="absolute right-2 top-2 flex flex-col gap-1">
+          <button type="button" className={BOUTON} onClick={() => zoomCentre(1.5)} aria-label="Rapprocher">
+            +
+          </button>
+          <button type="button" className={BOUTON} onClick={() => zoomCentre(1 / 1.5)} aria-label="Éloigner">
+            −
+          </button>
+          <button type="button" className={BOUTON} onClick={recentrer} aria-label="Recentrer sur ce qui est connu">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <circle cx="8" cy="8" r="4.5" />
+              <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

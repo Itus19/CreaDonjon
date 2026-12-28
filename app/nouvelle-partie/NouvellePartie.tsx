@@ -16,11 +16,13 @@ import PeuplesDeLaCarte from "@/components/solo/nouvellePartie/PeuplesDeLaCarte"
 import { chargerLesEspeces } from "@/lib/histoire/especes";
 import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
 import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
+import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
+import { useCarteNeuve } from "@/lib/monde/useCarteNeuve";
 import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
 import { calendrierDeLaPartie, type TempsDeLaPartie } from "@/lib/solo/nouvellePartie";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "@/src/core/worldgen/azgaar/bornes";
 
-type Source = "vierge" | "monde" | "carte";
+type Source = "neuf" | "vierge" | "monde" | "carte";
 
 const CHAMP = "rounded-md border border-edge bg-transparent px-2.5 py-1.5 text-sm text-ink outline-none";
 
@@ -71,6 +73,9 @@ export default function NouvellePartie({
   const [erreur, setErreur] = useState<string | null>(null);
   // V3.2-197 : l'histoire de la carte se calcule dans un Web Worker ; la frise se dessine siècle par siècle.
   const histoire = useCalculDeLHistoire();
+  // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine affichée.
+  const { carte: neuve, generer: genererLaCarteNeuve, annuler: annulerLaCarteNeuve } = useCarteNeuve();
+  const [nomPropose, setNomPropose] = useState(nom);
 
   const valeurs: ValeursReglagesPartie = {
     recit: mergeRecit(DEFAULT_TABLE_SETTINGS.recit, patch.recit),
@@ -85,8 +90,28 @@ export default function NouvellePartie({
   };
   const graineNombre = Number(graine);
   const graineValable = isGameSeed(graineNombre);
-  const pret =
-    nom.trim() !== "" && graineValable && (source === "vierge" ? rulesetId !== "" : source === "monde" ? mondeId !== "" : carte !== null);
+  /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine affichée. */
+  const carteDuMonde =
+    source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuve.graine === graineNombre ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
+  const pret = nom.trim() !== "" && graineValable && (source === "vierge" ? rulesetId !== "" : source === "monde" ? mondeId !== "" : carteDuMonde !== null);
+
+  /** Le nom de la carte devient celui de la partie, sauf si la personne en a écrit un. */
+  function proposerUnNom(propose: string) {
+    setNom((avant) => (avant === nomPropose ? propose.slice(0, 100) : avant));
+    setNomPropose(propose.slice(0, 100));
+  }
+
+  async function genererLeMonde(g: number) {
+    setErreur(null);
+    const apercu = await genererLaCarteNeuve(g);
+    if (apercu) proposerUnNom(apercu.nom);
+  }
+
+  function choisirLaSource(cle: Source) {
+    setSource(cle);
+    if (cle !== "neuf") annulerLaCarteNeuve();
+    else if (graineValable && !(neuve.phase === "prete" && neuve.graine === graineNombre)) void genererLeMonde(graineNombre);
+  }
 
   function changer(p: CampaignTableSettingsPatch) {
     setPatch((avant) => ({ ...avant, ...p, ...(p.recit || avant.recit ? { recit: { ...avant.recit, ...p.recit } } : {}) }));
@@ -113,7 +138,7 @@ export default function NouvellePartie({
       const peuples = peuplesDeLaCarte(json);
       setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears, peuples, especes });
       setEspecesDesPeuples(choixDOffice(peuples));
-      if (nom === t("monde.nomParDefaut")) setNom(summary.name);
+      proposerUnNom(summary.name);
     } catch (e) {
       console.error("Carte Azgaar illisible", e);
       setErreur(t("monde.carteErreur"));
@@ -134,10 +159,12 @@ export default function NouvellePartie({
     setOccupe(true);
     setErreur(null);
     try {
-      if (source === "carte" && carte) {
-        const { especesChoisies } = await import("@/src/core/worldgen/azgaar/peuples");
-        const especes = especesChoisies(especesDesPeuples, carte.especes);
-        const calcule = await histoire.lancer({ json: carte.json, years: ageMonde, ...(especes ? { especes } : {}) });
+      if (carteDuMonde) {
+        const { choixDOffice, especesChoisies, peuplesDeLaCarte } = await import("@/src/core/worldgen/azgaar/peuples");
+        // V4-41 : les peuples d'une carte importée suivent le choix de l'écran ; ceux d'un monde neuf, leur nom, comme un import qu'on ne retouche pas.
+        const importee = source === "carte" ? carte : null;
+        const especes = especesChoisies(importee ? especesDesPeuples : choixDOffice(peuplesDeLaCarte(carteDuMonde.json)), importee ? importee.especes : await chargerLesEspeces());
+        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}) });
         // Annulé : rien n'est écrit, l'écran reste tel quel.
         if (!calcule) return;
         const { data } = calcule;
@@ -153,7 +180,7 @@ export default function NouvellePartie({
           return;
         }
         // V3.2-184 : le calendrier choisi, sa date du jour à l'année de la carte.
-        const calendrier = calendrierDeLaPartie({ ...temps, annee: carte.presentYear }, graineNombre);
+        const calendrier = calendrierDeLaPartie({ ...temps, annee: carteDuMonde.presentYear }, graineNombre);
         const c = await fetch(`/api/worlds/${corps.world.slug}/calendar`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(calendrier) });
         if (!c.ok) console.error("Calendrier de la nouvelle partie non écrit", c.status);
         if (Object.keys(patch).length > 0) {
@@ -176,7 +203,7 @@ export default function NouvellePartie({
 
   const choixSource = (cle: Source, titre: string, aide: string, desactive = false) => (
     <label className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${source === cle ? "border-accent bg-accent/10" : "border-edge"} ${desactive ? "opacity-50" : "cursor-pointer"}`}>
-      <input type="radio" name="source" checked={source === cle} disabled={desactive} onChange={() => setSource(cle)} className="mt-1" />
+      <input type="radio" name="source" checked={source === cle} disabled={desactive} onChange={() => choisirLaSource(cle)} className="mt-1" />
       <span className="flex flex-col">
         <span className="text-ink">{titre}</span>
         <span className="text-xs text-ink-muted">{aide}</span>
@@ -192,6 +219,22 @@ export default function NouvellePartie({
       </label>
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("monde.depart")}>
         <span className="text-xs text-ink-muted">{t("monde.depart")}</span>
+        {choixSource("neuf", t("neuf.titre"), t("neuf.aide"))}
+        {source === "neuf" && (
+          <MondeNeuf
+            carte={neuve}
+            graine={graineValable ? graineNombre : null}
+            occupe={occupe}
+            onGenerer={() => void genererLeMonde(graineNombre)}
+            onAutre={() => {
+              const g = drawGameSeed();
+              setGraine(String(g));
+              void genererLeMonde(g);
+            }}
+            onAnnuler={annulerLaCarteNeuve}
+            onImporter={() => choisirLaSource("carte")}
+          />
+        )}
         {choixSource("vierge", t("monde.vierge"), t("monde.viergeAide"))}
         {choixSource("monde", t("monde.mien"), mondes.length > 0 ? t("monde.mienAide") : t("monde.aucunMonde"), mondes.length === 0)}
         {source === "monde" && (
@@ -265,18 +308,18 @@ export default function NouvellePartie({
           <>
             {sectionMonde}
             <SectionTemps
-              source={source}
+              source={source === "neuf" ? "carte" : source}
               temps={temps}
               onChange={setTemps}
               graine={graineValable ? graineNombre : null}
-              anneeCarte={carte?.presentYear ?? null}
+              anneeCarte={carteDuMonde?.presentYear ?? null}
               ageMonde={ageMonde}
               onAgeMonde={(age) => {
                 // V3.2-197 : un autre âge du monde arrête le calcul en cours (rien n'est écrit).
                 histoire.annuler();
                 setAgeMonde(age);
               }}
-              ageMinimum={carte?.minYears ?? null}
+              ageMinimum={carteDuMonde?.minYears ?? null}
               ageBornes={{ min: WORLD_AGE_MIN, max: WORLD_AGE_MAX }}
             />
           </>

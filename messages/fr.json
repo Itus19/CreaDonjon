@@ -200,6 +200,8 @@
     "sortLance": "Sort lancé, sans dégâts à montrer.",
     "chercherTitre": "Qui cherchez-vous ?",
     "chercherPersonne": "Personne en particulier",
+    "charmeTitre": "Sous ton charme",
+    "charmeParToi": "Charmé par toi : {nom}",
     "revelee": "{nom} est trouvé, il n'est plus Caché.",
     "briseurTitre": "Briseur de hordes · une fois par tour",
     "proieTitre": "Proie supérieure",
@@ -6053,6 +6055,23 @@
       "commencer": "Commencer la partie",
       "enCours": "La partie commence…",
       "attente": "L'IA écrit la scène d'ouverture, cela peut prendre un moment."
+    },
+    "neuf": {
+      "titre": "Un monde neuf (conseillé)",
+      "aide": "Une carte tirée de la graine, puis son histoire. Rien à importer.",
+      "attente": "Les terres se dessinent… Quelques secondes, un peu plus sur un petit appareil.",
+      "attenteCourte": "Génération de la carte en cours.",
+      "echec": "La carte n'a pas pu être générée. Réessaie, ou importe un fichier de carte.",
+      "rien": "Aucune carte pour l'instant.",
+      "autreGraine": "La graine a changé : génère sa carte.",
+      "sansDessin": "La carte est prête, sans dessin.",
+      "dessin": "Les terres du monde {nom}",
+      "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "generer": "Générer la carte",
+      "autre": "En tirer une autre",
+      "reessayer": "Réessayer",
+      "annuler": "Annuler",
+      "importer": "Importer un fichier"
     },
     "monde": {
       "titre": "Le monde",
