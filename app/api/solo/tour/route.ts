@@ -378,7 +378,10 @@ export async function POST(request: NextRequest) {
   if (conversation?.kind === "sujets") return NextResponse.json({ error: conversation.message, conversation: conversation.conversation }, { status: 409 });
   marque("conversation");
 
-  if (conversation) {
+  if (conversation?.kind === "tour") {
+    // « Du travail » : rien à classer, les suites du tour disent ce que la personne confie.
+    choice = { kind: "free" };
+  } else if (conversation) {
     if (conversation.hesite) {
       sujet = conversation.echange.cle;
       hesitation = conversation.hesite;

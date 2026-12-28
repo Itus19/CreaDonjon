@@ -82,10 +82,12 @@ describe("ce qui se dit d'une entité", () => {
 
 describe("les sujets fixes", () => {
   it("quatre valent toujours ou presque ; le commerce, la rumeur, la famille seulement s'il y a de quoi dire", () => {
-    expect(sujetsFixesDe(qui(), fixes, monde())).toEqual(["self", "place", "news", "job"]);
+    expect(sujetsFixesDe(qui(), fixes, monde())).toEqual(["self", "place", "news", "job", "quest"]);
     const plein = { ...fixes, offres: ["soupe", "bière"], proches: [{ id: "kin:bran:sibling:0", label: "membre de la fratrie de Bran" }] };
     const q = qui({ present: present({ sait: [{ knowerId: "bran", facet: "rumour:d1", claim: "par ouï-dire : a sauvé le pont.", isTrue: true, source: "rumour", toldById: null }] }) });
-    expect(sujetsFixesDe(q, plein, monde())).toEqual(["self", "place", "news", "job", "trade", "me", "family"]);
+    expect(sujetsFixesDe(q, plein, monde())).toEqual(["self", "place", "news", "job", "trade", "me", "family", "quest"]);
+    // V4-24 : on ne demande pas du travail à qui ne veut rien avoir à faire avec le personnage.
+    expect(sujetsFixesDe(qui({ present: { ...present(), ressenti: { friendship_hostility: -80, trust_distrust: -80 } } }), fixes, monde())).not.toContain("quest");
     expect(sur("me", monde(), q, plein).etapes[0]).toMatchObject({ dit: "Voici le bruit qui court : a sauvé le pont.", effet: { genre: "reputation", deedId: "d1" } });
     expect(sur("family", monde(), q, plein).etapes[0]).toMatchObject({ couche: "ouverte", dit: "J'ai ma famille ici : membre de la fratrie de Bran.", proche: { id: "kin:bran:sibling:0" } });
   });

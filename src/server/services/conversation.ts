@@ -96,6 +96,8 @@ type TypedClient = SupabaseClient<Database>;
 
 export type ConversationPreparee =
   | { kind: "sujets"; message: string; conversation: ConversationVue }
+  /** Un sujet choisi dans la liste qui se joue comme un tour ordinaire (« Du travail », « Le commerce » sans carte). */
+  | { kind: "tour" }
   | { kind: "echange"; echange: EchangeDuTour; /** Ce qu'elle dit en hésitant ; `null` : elle a déjà décidé. */ hesite: string | null };
 
 interface QuiParle {
@@ -301,9 +303,12 @@ export async function preparerLaConversation(
   }
 
   const cle = cles[0]!;
+  // Demander du travail joue le tour : `quetesDuTour` (V4-24) offre une quête, refuse, ou n'a rien à confier.
+  const tourOrdinaire = p.sujet ? ({ kind: "tour" } as const) : null;
+  if (cle === "quest") return tourOrdinaire;
   const savoir = await savoirSur(supabase, p, { scene, present, presents, entites, cle });
-  // Rien à la carte, aucun travail à offrir : la phrase garde le chemin qu'elle avait.
-  if ((cle === "trade" || cle === "quest") && savoir.etapes.length === 0) return null;
+  // Rien à la carte : la phrase garde le chemin qu'elle avait.
+  if (cle === "trade" && savoir.etapes.length === 0) return tourOrdinaire;
   const { decision } = juger({ scene, present, cle, savoir });
   return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" ? faitDeLaReplique({ nom: present.name, sorte: "hesiter", replique: repliqueDe({ graine: await readGameSeed(supabase, p.campaignId), present, scene, cle, sorte: "hesiter" }).texte }) : null };
 }

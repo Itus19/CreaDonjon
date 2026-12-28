@@ -44,5 +44,5 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 - **La route du tour** accepte `sujet: { npcId, cle }`. Sans clé, ou pour un sujet non reconnu, elle répond 409 avec la liste, et aucun tour ne passe. Une hésitation devient une demande d'Influence ordinaire qui se souvient du sujet ; « Sans jet » y renonce sans jouer de tour.
 - **Tests** : l'exemple de §B4.9 se joue de bout en bout, puis une seconde fois avec les mêmes réponses.
 - **Les choix du code** sont écrits en §B4.11.
-- **Le sujet « Du travail » reste vide** : l'offre sans modèle est celle de V4-24, qui n'est pas sur cette branche. D'ici là, demander du travail se joue comme un tour ordinaire.
+- **Le sujet « Du travail »** est branché sur V4-24 depuis le 28 décembre : il paraît auprès de toute personne qui n'est pas fermée au personnage, et le choisir joue un tour ordinaire, où les quêtes du tour offrent, refusent ou n'ont rien à confier.
 - **Reste pour la suite** : les répliques qui parlent comme la personne (V4-229), l'écran de la liste (V4-230). Avant V4-230, une phrase non reconnue montre les sujets dans le message sous le champ.
