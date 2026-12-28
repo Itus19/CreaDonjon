@@ -11,22 +11,25 @@ import IntentBar from "@/components/solo/IntentBar";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
+import ObjetsRares from "@/components/solo/ObjetsRares";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import LieuSansRecit from "@/components/solo/LieuSansRecit";
 import PastilleJet from "@/components/solo/PastilleJet";
+import QuestionTirage from "@/components/solo/QuestionTirage";
 import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
-import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseTirageSolo, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
 import { recollerFil } from "@/lib/solo/recollerFil";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
+import { useSurPhraseProposee } from "@/components/solo/phraseProposee";
 
 /**
  * V3-B2 — Les deux moitiés de l'écran solo : la scène, puis le tour.
@@ -165,9 +168,12 @@ export default function SoloScreen({
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   /** V4-64 (ADR 0151) : en combat, le compte du tour du personnage, relu avec le fil ; `null` hors combat. */
   const [tourDuPj, setTourDuPj] = useState<TurnBudget | null>(null);
+  const [reactionDuPjDepensee, setReactionDuPjDepensee] = useState<boolean | undefined>(undefined);
   /** V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, relu avec le fil. */
   /** V4-114 : la phrase qu'« Obéir » pose dans le champ (l'attaque de Confusion), lue par la barre comme une frappe. */
   const [texteAProposer, setTexteAProposer] = useState<{ id: number; texte: string } | null>(null);
+  const proposer = useCallback((texte: string) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte })), []);
+  useSurPhraseProposee(proposer);
   const [conduiteDuPj, setConduiteDuPj] = useState<ConduiteDuPjVue | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
@@ -212,8 +218,9 @@ export default function SoloScreen({
     // V4-64 : `pj` — en combat, le fil rend aussi le compte du tour du personnage (le bandeau du tour).
     const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres === null ? "" : `&apres=${apres}`}`);
     if (!res.ok) return null;
-    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; conduiteDuPj?: ConduiteDuPjVue | null };
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; reactionDuPjDepensee?: boolean; conduiteDuPj?: ConduiteDuPjVue | null };
     setTourDuPj(body.tourDuPj ?? null);
+    setReactionDuPjDepensee(body.reactionDuPjDepensee);
     setConduiteDuPj(body.conduiteDuPj ?? null);
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
@@ -300,6 +307,12 @@ export default function SoloScreen({
     setVigilant(null);
     setFaitsVigilant(reponse.faits);
     setPending(reponse.chained);
+    void apresGeste();
+  }
+
+  /** V4-197 (Chaos maîtrisé) : le dé gardé est joué, puis les PNJ qui attendaient ; la fiche relue ferme la carte. */
+  function apresTirage(reponse: ReponseTirageSolo) {
+    setFaitsVigilant(reponse.faits);
     void apresGeste();
   }
 
@@ -517,6 +530,12 @@ export default function SoloScreen({
               <QuestionVigilant campaignId={campaignId} question={vigilant} onRepondu={apresVigilant} />
             </div>
           )}
+          {/* V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix, lus dans l'état de jeu de la fiche. */}
+          {jauges?.tirageAuChoix && (
+            <div className="mt-2 flex flex-col items-stretch gap-2">
+              <QuestionTirage campaignId={campaignId} choix={jauges.tirageAuChoix} onRepondu={apresTirage} />
+            </div>
+          )}
           {faitsVigilant.length > 0 && (
             <div className="mt-2 flex flex-col gap-1 text-sm text-ink-muted" role="status">
               {faitsVigilant.map((fait, i) => (
@@ -537,7 +556,7 @@ export default function SoloScreen({
                 actions={data.catalog.actions}
                 onEncaisse={(tour) => void apresJet(tour)}
                 onRejoue={(reponse, recit) => void apresRejeu(reponse, recit)}
-                bloquee={vigilant !== null}
+                bloquee={vigilant !== null || jauges?.tirageAuChoix !== undefined}
               />
             </div>
           )}
@@ -576,6 +595,7 @@ export default function SoloScreen({
         {/* V4-64 (ADR 0151) : en combat, ce qui reste du tour et « Finir le tour ». */}
         <BandeauDuTour
           tour={pending !== null || mort ? null : tourDuPj}
+          reactionDepensee={reactionDuPjDepensee}
           vitesseMetres={donneesBarre.actor.vitesseMetres}
           occupe={tourEnCours || pending !== null}
           onFinir={() => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: t("bandeauTour.phraseFin") }))}
@@ -589,6 +609,11 @@ export default function SoloScreen({
         {/* V4-86 (esquisse A) : devant un marché, les denrées en gros, et ce qu'on sait des prix ailleurs. */}
         <Comptoir
           comptoir={pending !== null || mort ? undefined : donneesBarre.trade.comptoir}
+          occupe={tourEnCours}
+          onProposer={proposer}
+        />
+        <ObjetsRares
+          vue={pending !== null || mort ? undefined : donneesBarre.trade.objetsRares}
           occupe={tourEnCours}
           onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
         />

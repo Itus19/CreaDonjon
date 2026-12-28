@@ -1,3 +1,4 @@
+import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
 import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
 import { zIllusion, type Illusion } from "./illusion";
@@ -21,14 +22,18 @@ import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { BIOMES, type Biome } from "../worldgen/biomes";
 import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
-import { VENTES_SUIVIES_MAX, zMarchandage, zVentesRecentes, type Marchandage, type VentesRecentes } from "../economie/memoire";
-import { PRELEVEMENTS_SUIVIS_MAX, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
+import {
+  CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
+  type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+} from "../economie/memoire";
+import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
@@ -142,6 +147,14 @@ export const zConvoqueEnScene = z.object({
   compagnon: z.literal(true).optional(),
   /** V4-197 (Fureur bestiale) : le dé que la Marque du chasseur de son maître ajoute à sa première touche du tour. */
   marqueDuMaitre: z.object({ count: z.number().int().min(1).max(4), faces: z.number().int().min(1).max(20) }).optional(),
+  /** V4-197 (Asservissement) : les dés de plus de sa première touche du tour sur une créature sous un effet de son maître (préfixe de l'id). */
+  /** V4-197 (Convocation d'aberration) : la Régénération de sa forme, au début de son tour s'il a au moins 1 PV. */
+  regeneration: z.object({ nom: z.string().min(1).max(80), pv: z.number().int().min(1).max(100) }).optional(),
+  /** V4-197 (Convocation d'aberration) : l'aura de sa forme, au début de son tour s'il peut agir (sauvegarde ou dégâts). */
+  aura: z
+    .object({ nom: z.string().min(1).max(80), metres: z.number().min(0).max(30), ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), type: z.string().min(1).max(40) })
+    .optional(),
+  contreMarque: z.object({ effectPrefix: z.string().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), damageType: z.string().min(1).max(40) }).optional(),
   /** V4-197 (Charge de la bête des terres) : le coup à élan de sa frappe, lu dans son texte (`chargeDuTexte`). */
   charge: z.object({ minM: z.number().min(0).max(60), des: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(1).max(20) }), renverseJusqua: z.enum(TAILLES).nullable() }).optional(),
   /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
@@ -150,6 +163,8 @@ export const zConvoqueEnScene = z.object({
       z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
         z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+        /** V4-197 (Convocation de fée) : la Foulée féerique et son humeur. */
+        z.object({ kind: z.literal("foulee"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), portee: z.number().min(0).max(60), humeur: z.enum(HUMEURS_DE_FOULEE).nullable(), dc: z.number().int().nullable() }),
       ]),
     )
     .max(4)
@@ -205,6 +220,19 @@ export interface SceneState {
   marchandage?: Marchandage;
   /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
   prelevements?: PrelevementGarde[];
+  /** V4-99 : les pieds altérés déjà pris, par contrée ; ils mettent des années à revenir. Ne part pas à l'écran. Facultatif, sans changer `__v`. */
+  piedsAlteres?: PiedPris[];
+  /** V4-101 : les sites de fossiles connus, et ce qu'on en a sorti. Facultatif, sans changer `__v`. */
+  fossiles?: FossilesConnus[];
+  /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
+  connaisseurs?: ConnaisseurConnu[];
+  estimations?: EstimationTentee[];
+  /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
+  betes?: BetesDeLaScene;
+  /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
+  carcasses?: Carcasse[];
+  /** V4-77 : le pays où chaque personnage a commencé ; il en reconnaît les plantes communes. Facultatif, sans changer `__v`. */
+  terroir?: Record<string, Biome>;
   /**
    * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
    * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
@@ -686,6 +714,13 @@ export const zSceneState = z.object({
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
+  piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
+  fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
+  connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
+  estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
+  betes: zBetesDeLaScene.optional(),
+  carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
+  terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
   room: z
     .object({ locationId: z.string().min(1), name: z.string().min(1).max(80), description: z.string().max(600), anchored: z.boolean() })
     .nullable()
@@ -880,6 +915,7 @@ export const zSceneState = z.object({
           etat: z.enum(["combat", "fuite", "rendu"]),
           testes: z.array(z.string().min(1)).max(40),
           impitoyable: z.boolean().optional(),
+          proie: z.boolean().optional(),
         })
       ),
     })

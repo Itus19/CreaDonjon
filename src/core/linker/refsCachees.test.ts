@@ -58,6 +58,13 @@ describe("retirerCiblesCachees (AG-11)", () => {
     expect(JSON.stringify(quete)).toContain("visible");
   });
 
+  it("V4-76 : une trouvaille dont la page est cachée disparaît avec son nom ; une espèce inconnue, sans page, reste", () => {
+    const lieu = retirerCiblesCachees("place_finds", { entries: [{ page: cachee, name: "Mandragore" }, { page: vue, name: "Myrtille" }, { page: null, name: "Chapeau blanchâtre" }] }, visibles);
+    expect(lieu.entries.map((e) => e.name)).toEqual(["Myrtille", "Chapeau blanchâtre"]);
+    const espece = retirerCiblesCachees("species", { finds: [{ place: cachee, name: "La grotte secrète" }, { place: vue, name: "Le bois" }] }, visibles);
+    expect(espece.finds.map((f) => f.name)).toEqual(["Le bois"]);
+  });
+
   it("rend tel quel un bloc d'un autre type", () => {
     const data = { ref: cachee };
     expect(retirerCiblesCachees("statblock", data, visibles)).toBe(data);

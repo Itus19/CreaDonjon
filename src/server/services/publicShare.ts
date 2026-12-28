@@ -536,7 +536,7 @@ const getPublicEntityBySlug = cache(async function getPublicEntityBySlug(
 async function carteAuPrixDIci(supabase: SupabaseClient<Database>, lieu: { worldId: string; locationId: string }, data: Json): Promise<Json> {
   const carte = zPriceListBlockData.safeParse(data);
   if (!carte.success) return data;
-  const { offers } = await carteAuMarche(supabase, { ...lieu, offers: carte.data.offers });
+  const { offers } = await carteAuMarche(supabase, { ...lieu, carte: carte.data });
   return { ...carte.data, offers } as unknown as Json;
 }
 
@@ -579,7 +579,7 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // V4-196 : et pour la magie du lieu, qui dit quelles illusions sont des illusions.
   // V4-235 : et pour la mémoire des torts, qui dit qui a tué qui.
   // V4-240 : et pour une menace, qui dit où est sa source.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat"]);
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat", "species", "place_finds"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,

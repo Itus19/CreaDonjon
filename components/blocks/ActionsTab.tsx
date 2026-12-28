@@ -8,12 +8,13 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { formatFormulaNode } from "@/src/core/formula/format";
+import { chiffrerLeTexteDeFormule } from "@/src/core/formula/inspect";
 import { niveauDeMontee, resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
-import { itemLabel, itemRef } from "./inventoryItem";
+import { itemRef, nomDeLigne } from "./inventoryItem";
 import { munitionsDuSac } from "@/lib/ui/armeDuJet";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
-import { frappeDuMoine, frappeSansArtsMartiaux } from "@/src/core/rules/moine";
+import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
@@ -23,8 +24,8 @@ import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
 import Dropdown from "@/components/shared/Dropdown";
 import Egaliseur from "./Egaliseur";
-import { colonnesEgaliseur, type GesteColonne } from "@/lib/ui/egaliseur";
-import type { WeaponData } from "@/src/core/rules/srdMapping";
+import { colonnesEgaliseur, emplacementsPourUnSort, type GesteColonne } from "@/lib/ui/egaliseur";
+import { SPELL_MOD_REF, type WeaponData } from "@/src/core/rules/srdMapping";
 import ActivationsPanel, { type ActivationsPanelProps } from "./ActivationsPanel";
 import { rollBonus, type Modifier } from "@/src/core/rules/sheet";
 import { complementDes, plageCritique, sourcesDesTexte } from "@/lib/ui/valeursCalculees";
@@ -93,6 +94,7 @@ function PreparedSpellCard({
   spellSlots,
   spellSlotsUsed,
   spellAttackBonus,
+  spellMod,
   spellSaveDc,
   spellAbilityLabel,
   busy,
@@ -107,6 +109,8 @@ function PreparedSpellCard({
   spellSlots: Record<string, number>;
   spellSlotsUsed: Record<string, number>;
   spellAttackBonus: number;
+  /** V4-166 : le modificateur d'incantation, que les soins ajoutent à leurs dés. */
+  spellMod: number;
   spellSaveDc: number;
   spellAbilityLabel: string;
   busy: boolean;
@@ -135,11 +139,13 @@ function PreparedSpellCard({
   const resume = spellSummary(effectsData ?? undefined);
   const hasAttack = resume.genre === "attack";
   const hasSave = resume.save !== null;
-  const resolvedDamage = resume.formula
+  const formuleBrute = resume.formula
     ? scalingData
       ? resolveScaledFormulaText(scalingData, niveauDeMontee(scalingData, castLevel, niveauDuPersonnage), effectsData ?? undefined, resume.formula)
       : formatFormulaNode(resume.formula)
     : null;
+  // V4-166 : « 2d8 + {spell_mod} » (Soins) se lit et se prépare avec le nombre du lanceur, comme le serveur le joue.
+  const resolvedDamage = formuleBrute === null ? null : chiffrerLeTexteDeFormule(formuleBrute, { [SPELL_MOD_REF]: spellMod, spell_ability_mod: spellMod, "slot.level": castLevel });
 
   // V3.1-157 : même calcul que le serveur (`rollBonus`) pour l'attaque et les dégâts du sort.
   const sheetRolls = { rollModifiers: [...rollModifiers] };
@@ -167,7 +173,10 @@ function PreparedSpellCard({
     ...(classe.delaiMinutes !== undefined ? { delaiMinutes: classe.delaiMinutes } : {}),
     modificateurAttaque: spellAttackBonus,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
+    listes: findBlock<{ classes?: string[] }>(blocks, "spell_casting")?.classes ?? [],
+    parAction: (findBlock<{ casting_time?: { unit?: string } }>(blocks, "spell_casting")?.casting_time?.unit ?? "action") === "action",
     zone: zoneDuSort(blocks),
+    ...(typeDegats ? { typesDegats: [typeDegats] } : {}),
   });
 
   return (
@@ -274,6 +283,7 @@ export default function ActionsTab({
   spellSlots,
   spellSlotsUsed,
   spellAttackBonus,
+  spellMod,
   spellSaveDc,
   spellAbilityLabel,
   onCast,
@@ -328,6 +338,8 @@ export default function ActionsTab({
   spellSlots: Record<string, number>;
   spellSlotsUsed: Record<string, number>;
   spellAttackBonus: number;
+  /** V4-166 : le modificateur d'incantation, que les soins ajoutent à leurs dés. */
+  spellMod: number;
   spellSaveDc: number;
   spellAbilityLabel: string;
   onCast: (spellKey: string, slotLevel: number, sort: SortFiche) => void;
@@ -354,6 +366,7 @@ export default function ActionsTab({
   const leveledSpells = preparedSpells.filter((s) => s.level > 0);
   const preparedSpellKeys = preparedSpells.map((s) => (s.ref.kind === "rule" ? s.ref.key : null)).filter((k): k is string => k !== null);
   const spellBlocksByKey = useRuleEntryBlocks(worldSlug, preparedSpellKeys);
+  const emplacements = emplacementsPourUnSort({ total: spellSlots, depenses: spellSlotsUsed, pacte: pact, pacteDepenses: pactUsed });
   const groupes = colonnesEgaliseur({
     slots: Object.fromEntries(Object.entries(spellSlots).map(([niveau, total]) => [Number(niveau), total])),
     slotsUsed: spellSlotsUsed,
@@ -370,6 +383,12 @@ export default function ActionsTab({
     classKeys,
   });
 
+  const armesTenues = equippedWeapons.flatMap((item) => {
+    const ref = itemRef(item);
+    const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+    return weapon ? [weapon] : [];
+  });
+  const deDuMoine = mainsNues && artsMartiauxPermis(armesTenues) ? mainsNues.de : null;
   const legeres = equippedWeapons.filter((item) => {
     const ref = itemRef(item);
     return ref?.kind === "rule" && weaponByKey[ref.key]?.properties.includes("light") === true;
@@ -403,13 +422,13 @@ export default function ActionsTab({
             const ref = itemRef(item);
             const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
             const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
-            return { id: item.id, nom: chip?.found ? chip.name : itemLabel(item), distance: weapon?.isRanged ?? true };
+            return { id: item.id, nom: nomDeLigne(item, chip), distance: weapon?.isRanged ?? true };
           })}
           armesDuSac={inventaire.flatMap((item) => {
             const ref = itemRef(item);
             if (ref?.kind !== "rule" || !weaponByKey[ref.key]) return [];
             const chip = itemChips.get(refIdentity(ref));
-            return [{ id: item.id, nom: chip?.found ? chip.name : itemLabel(item), enMain: item.equipped === true, ...(item.bonded_to ? { lieeA: item.bonded_to } : {}) }];
+            return [{ id: item.id, nom: nomDeLigne(item, chip), enMain: item.equipped === true, ...(item.bonded_to ? { lieeA: item.bonded_to } : {}) }];
           })}
         />
       )}
@@ -474,10 +493,12 @@ export default function ActionsTab({
         const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
         // V4-137 : l'arme liée par le pacte porte la propriété `pact` et son type, comme le serveur la lit (même fonction).
         const lienDePacte = activations ? armeDePacteLiee(activations.effets, item.id) : null;
-        const armeTenue = weapon ? avecLePacte(weapon, lienDePacte) : null;
+        // V4-166 : sous Arts martiaux, une arme de Moine montre le dé et la Dextérité que le serveur joue (`armeDuPersonnage`).
+        const liee = weapon ? avecLePacte(weapon, lienDePacte) : null;
+        const armeTenue = liee && deDuMoine !== null ? sousArtsMartiaux(liee, deDuMoine) : liee;
         const arme = armeTenue
           ? {
-              ...armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }),
+              ...armeFiche({ itemId: item.id, nom: nomDeLigne(item, chip), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }),
               tir: { donnees: armeTenue, munitions: ref?.kind === "rule" ? munitionsDuSac(ref.key, armeTenue, inventaire) : null },
             }
           : null;
@@ -525,9 +546,10 @@ export default function ActionsTab({
                   worldSlug={worldSlug}
                   spell={spell}
                   blocks={spell.ref.kind === "rule" ? spellBlocksByKey[spell.ref.key] : undefined}
-                  spellSlots={spellSlots}
-                  spellSlotsUsed={spellSlotsUsed}
+                  spellSlots={emplacements.total}
+                  spellSlotsUsed={emplacements.depenses}
                   spellAttackBonus={spellAttackBonus}
+                  spellMod={spellMod}
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
                   busy={busy}
@@ -548,9 +570,10 @@ export default function ActionsTab({
                   worldSlug={worldSlug}
                   spell={spell}
                   blocks={spell.ref.kind === "rule" ? spellBlocksByKey[spell.ref.key] : undefined}
-                  spellSlots={spellSlots}
-                  spellSlotsUsed={spellSlotsUsed}
+                  spellSlots={emplacements.total}
+                  spellSlotsUsed={emplacements.depenses}
                   spellAttackBonus={spellAttackBonus}
+                  spellMod={spellMod}
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
                   busy={busy}

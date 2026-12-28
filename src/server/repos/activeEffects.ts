@@ -62,6 +62,23 @@ export async function listFeatureEffectsForBearers(
   return data;
 }
 
+/**
+ * V4-195 (Charmé à la table, hors combat) — les effets posés hors combat (sur une entité) dont la source est
+ * `sourceId` et qui portent l'état Charmé : une requête, filtrée sur la charge stockée.
+ */
+export async function listCharmesHorsCombatDeLaSource(supabase: TypedClient, params: { campaignId: string; sourceId: string }): Promise<ActiveEffectRow[]> {
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .select(ACTIVE_EFFECT_COLUMNS)
+    .eq("campaign_id", params.campaignId)
+    .eq("source_kind", "feature")
+    .not("entity_id", "is", null)
+    .contains("payload", { source: params.sourceId, conditions: ["charmed"] })
+    .order("created_at");
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export interface NewFeatureEffect {
   campaignId: string;
   bearer: { entityId: string } | { participantId: string };

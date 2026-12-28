@@ -142,7 +142,7 @@ Des consignes que le serveur donne au navigateur avec chaque page. Posées le 12
 
 | En-tête | Ce qu'il empêche |
 |---|---|
-| `X-Frame-Options: DENY` et `Content-Security-Policy: frame-ancestors 'none'` | Qu'un autre site affiche CreaDonjon dans un cadre invisible pour faire cliquer à l'insu de la personne (piège au clic). |
+| `X-Frame-Options: DENY` et `Content-Security-Policy: frame-ancestors 'none'` | Qu'un autre site affiche CreaDonjon dans un cadre invisible pour faire cliquer à l'insu de la personne (piège au clic). Seule exception, `/azgaar/` (ADR 0191) : l'app l'affiche dans ses propres pages, et l'en-tête du dossier l'isole d'elle. |
 | `X-Content-Type-Options: nosniff` | Que le navigateur « devine » qu'une image téléversée est un script et l'exécute. |
 | `Referrer-Policy: strict-origin-when-cross-origin` | Qu'un lien sortant emporte l'adresse complète de la page, avec un jeton d'invitation (`/rejoindre/…`) ou de partage (`/partage/…`). |
 | `Permissions-Policy: camera=(), microphone=(), geolocation=()` | Toute demande de caméra, de micro ou de position : l'app n'en a pas besoin. |

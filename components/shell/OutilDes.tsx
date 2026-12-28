@@ -196,6 +196,8 @@ export default function OutilDes({
   const [resultat, setResultat] = useState<ResultatLocal | null>(null);
   // V4-197 (esquisse A) : la cible choisie en pastilles sous la bande de la suite, pour la suite qu'elle vise.
   const [cibleDeLaSuite, setCibleDeLaSuite] = useState<{ pour: SuiteDeJet; id: string } | null>(null);
+  /** V4-197 (Foulée des fées) : la suite choisie parmi plusieurs, en pastilles sous la bande. */
+  const [optionDeLaSuite, setOptionDeLaSuite] = useState<{ pour: SuiteDeJet; id: string } | null>(null);
   /** V4-147 : les déplacements annoncés par le dernier jet, jusqu'à « Compris ». */
   const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null; entiteId: string | null; chargerJetons: (() => Promise<JetonPlan[] | null>) | null } | null>(null);
   /** V4-118 (H4, esquisse A) : la réserve de dégâts du dernier jet, à répartir avant « Infliger ». */
@@ -278,6 +280,13 @@ export default function OutilDes({
     return cibleDeLaSuite?.pour === suite ? cibleDeLaSuite.id : suite.cibles.parDefaut;
   }
 
+  /** V4-197 : l'option cochée sous la bande, sinon celle cochée d'avance. */
+  function optionDeSuite(suite: SuiteDeJet) {
+    if (!suite.options) return null;
+    const id = optionDeLaSuite?.pour === suite ? optionDeLaSuite.id : suite.options.parDefaut;
+    return suite.options.choix.find((o) => o.id === id) ?? suite.options.choix[0] ?? null;
+  }
+
   /** V3.1-38 (suite) : le geste proposé par le jet précédent (« Lancer les dégâts »), même cible. */
   async function lancerSuite(attendue?: SuiteDeJet, desSaisis?: readonly DeSaisiUi[]) {
     const suite = attendue ?? resultat?.suite;
@@ -302,7 +311,7 @@ export default function OutilDes({
     setErreur(null);
     try {
       const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-      const [sortie] = await Promise.all([suite.lancer({ ...(desSaisis ? { des: desSaisis } : {}), ...(attendue ? { pastilles: cochees } : {}), ...(cibleDeSuite(suite) ? { cible: cibleDeSuite(suite)! } : {}) }), attente]);
+      const [sortie] = await Promise.all([suite.lancer({ ...(desSaisis ? { des: desSaisis } : {}), ...(attendue ? { pastilles: cochees } : {}), ...(cibleDeSuite(suite) ? { cible: cibleDeSuite(suite)! } : {}), ...(optionDeSuite(suite) ? { option: optionDeSuite(suite)!.id } : {}) }), attente]);
       if (sortie === null) {
         setErreur(t("erreurJet"));
         return;
@@ -484,14 +493,15 @@ export default function OutilDes({
           />
         ))}
         <div
-          className={`flex h-14 items-center justify-between gap-0.5 rounded-lg border border-edge bg-panel-raised px-1 ${verrouille ? "opacity-60" : ""}`}
+          className={`flex h-14 items-center justify-between rounded-lg border border-edge bg-panel-raised px-0.5 ${verrouille ? "opacity-60" : ""}`}
           role="group"
           aria-label={t("modificateur")}
         >
           <Pastille libelle={t("modificateurMoins")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, -1))}>
             ▼
           </Pastille>
-          <span className="min-w-0 truncate text-center font-mech text-sm font-semibold text-ink">{formaterModificateur(modificateur)}</span>
+          {/* V4-166 : un bonus à deux chiffres (+14) se lit en entier, jamais coupé en « +… ». */}
+          <span className={`shrink-0 text-center font-mech font-semibold text-ink ${Math.abs(modificateur) > 9 ? "text-xs" : "text-sm"}`}>{formaterModificateur(modificateur)}</span>
           <Pastille libelle={t("modificateurPlus")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, 1))}>
             ▲
           </Pastille>
@@ -620,7 +630,7 @@ export default function OutilDes({
               disabled={enCours}
               className="h-9 w-full rounded-lg border border-accent bg-panel text-xs font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-ink disabled:opacity-60"
             >
-              {resultat.suite.libelle}
+              {optionDeSuite(resultat.suite)?.bouton ?? resultat.suite.libelle}
             </button>
             {resultat.suite.refus && (
               <button
@@ -633,8 +643,29 @@ export default function OutilDes({
               </button>
             )}
           </div>
+          {/* V4-197 (Foulée des fées) : l'effet choisi parmi plusieurs, en pastilles, un seul coché. */}
+          {resultat.suite.options && (
+            <div className="flex flex-wrap items-center gap-2" data-testid="options-de-la-suite">
+              {resultat.suite.options.choix.map((o) => {
+                const suite = resultat.suite!;
+                const on = optionDeSuite(suite)?.id === o.id;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={enCours}
+                    onClick={() => setOptionDeLaSuite({ pour: suite, id: o.id })}
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-edge-strong"}`}
+                  >
+                    {o.libelle}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {/* V4-197 (Coupe de vie, esquisse A) : la créature que vise la suite, en pastilles, une seule cochée. */}
-          {resultat.suite.cibles && resultat.suite.cibles.choix.length > 0 && (
+          {resultat.suite.cibles && resultat.suite.cibles.choix.length > 0 && (!resultat.suite.options || optionDeSuite(resultat.suite)?.vise === true) && (
             <div className="flex flex-wrap items-center gap-2" data-testid="cibles-de-la-suite">
               {resultat.suite.cibles.choix.map((c) => {
                 const suite = resultat.suite!;
@@ -743,11 +774,12 @@ export default function OutilDes({
       )}
 
       {/* V4-173 (esquisse 1A) : « Qui cherchez-vous ? », seulement pour Perception ou Survie pendant un combat. */}
+      {/* V4-195 (esquisse A) : la même rangée pour un test social, « Charmé par toi : <nom> ». */}
       {actif?.chercher && actif.chercher.cibles.length > 0 && (
-        <div role="group" aria-label={t("chercherTitre")} className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t("chercherTitre")}</span>
+        <div role="group" aria-label={actif.chercher.titre ?? t("chercherTitre")} className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{actif.chercher.titre ?? t("chercherTitre")}</span>
           <div className="flex flex-wrap gap-1">
-            {[{ id: null, label: t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
+            {[{ id: null, label: actif.chercher.personne ?? t("chercherPersonne") }, ...actif.chercher.cibles].map((c) => {
               const on = chercheeId === c.id;
               return (
                 <button

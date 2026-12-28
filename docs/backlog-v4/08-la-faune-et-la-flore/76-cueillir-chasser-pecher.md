@@ -1,4 +1,4 @@
-# ☐ V4-76 — Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-76 — Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,13 +20,23 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] « Je cueille des baies » en taïga l'été rend des baies de la taïga ; l'hiver, rien (test).
-- [ ] Au même endroit le même jour, deux recherches de la même famille trouvent les mêmes espèces ; la seconde rapporte moins (test).
-- [ ] Deux mondes de graines différentes donnent deux noms à la même espèce ; le même monde, toujours le même ; la page garde le rappel de la plante réelle (test).
-- [ ] Une réserve vide et un jet raté donnent la même phrase (test).
-- [ ] Les tests de V3.2-233 passent toujours, ou sont adaptés sans être affaiblis.
-- [ ] À l'écran : une page de plante apparaît dans le wiki de la partie après la première cueillette.
+- [x] « Je cueille des baies » en taïga l'été rend des baies de la taïga ; l'hiver, rien (test).
+- [x] Au même endroit le même jour, deux recherches de la même famille trouvent les mêmes espèces ; la seconde rapporte moins (test).
+- [x] Deux mondes de graines différentes donnent deux noms à la même espèce ; le même monde, toujours le même ; la page garde le rappel de la plante réelle (test).
+- [x] Une réserve vide et un jet raté donnent la même phrase (test).
+- [x] Les tests de V3.2-233 passent toujours, ou sont adaptés sans être affaiblis.
+- [x] À l'écran : une page de plante apparaît dans le wiki de la partie après la première cueillette.
 
 **Dépend de.** V4-75. V4-37 pour les noms du monde (sans lui : vrais noms).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+27 décembre 2026. Aucune migration.
+
+- **Le noyau**, tests d'abord : `src/core/nature/lexique.ts` lit ce que la phrase cherche ; `recolte.ts` donne le DD (celui du terrain, deux de moins ou de plus par cran de réserve), les espèces du jour (graine de la partie, contrée, jour, famille), les portions et la phrase du tour ; `nomDuMonde.ts` nomme une espèce dans une langue donnée.
+- **Le tour solo** (`src/server/services/recolte.ts`) : la récolte marche en route et hors voyage, dès qu'on est dehors et hors d'une ville. En pleine ville, un geste net répond qu'il faut sortir et ne prend pas de temps ; en mer, rien. Un jet raté et un lieu vide donnent la même phrase. L'eau garde sa règle.
+- **Le sac** : chaque trouvaille entre sous son nom, avec un champ `wild`. Une espèce inconnue n'entre que sous ses signes, sa clé rangée dans `inventory_item_secrets` ; elle ne passe pas par l'identification d'un objet, sans quoi un repos court la révélerait. On mange sur place ce qui manque à la journée, et le soir, à défaut de ration, les portions connues.
+- **Le wiki** (esquisse A) : la première cueillette d'une espèce reconnue fait naître sa page, avec un bloc « Espèce » ; la page du lieu gagne un bloc « Trouvailles » (`components/blocks/NatureViews.tsx`). Ces blocs ne sortent pas sur un lien de partage, et une ligne dont la page est cachée à la personne qui lit disparaît entière.
+- **Le catalogue** gagne trois champignons tropicaux et l'omble chevalier : une réserve non vide a toujours une espèce, au moins à une période de l'année (test).
+
+Attendent d'autres tickets : les noms du monde et leur réglage à l'écran (V4-37 : la fonction et le réglage `solo_nature_names` existent, il reste à donner une langue) ; reconnaître une plante, et la page d'une espèce d'abord inconnue (V4-77). Annuler un tour rend le sac et la réserve, pas ce que les pages ont appris (comme les cours connus, ADR 0186).
