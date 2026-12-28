@@ -9,7 +9,7 @@ import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticip
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { voitLePoint } from "@/src/server/services/combatPerception";
 import { noterLaTeleportSansPlan, noterLeDepart, teleporterSurLePlan } from "@/src/server/services/combatPositions";
-import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lireTeleport, signerTeleport, TELEPORT_JETON } from "@/src/server/services/jetonsDeDeplacement";
 import { getEntityRuntimeState, applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -49,7 +49,7 @@ export async function annonceDeTeleportation(
   }
   // V4-197 (Foulée des fées) : le départ se note dès l'annonce ; le jeton posé plus tard (même à la main) part d'ici.
   if (p.regle) await noterLeDepart(supabase, { campaignId: p.campaignId, combat, ligneId: moi.id, depuis: posDe(moi)!, regle: p.regle, callerIsGm: p.callerIsGm });
-  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit, ...(p.regle ? { regle: p.regle } : {}) }, engineSigningKeyFromEnv());
+  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit, ...(p.regle ? { regle: p.regle } : {}) }, cleDesJetons());
   return { ...annonce, pose: { jeton, participantId: moi.id, porteeM: p.porteeM } };
 }
 
@@ -72,7 +72,7 @@ export async function teleporterParLeJeton(
   supabase: TypedClient,
   p: { campaignId: string; entityId: string; jeton: string; destination: Point; fiche: CharacterActionContext; callerIsGm: boolean; userId: string; locale: Locale },
 ): Promise<{ ok: true } | { ok: false; reason: TeleportParJetonRefus }> {
-  const lu = lireTeleport(p.jeton, engineSigningKeyFromEnv());
+  const lu = lireTeleport(p.jeton, cleDesJetons());
   if (!lu || lu.entity !== p.entityId) return { ok: false, reason: "invalid_token" };
   const emis = Date.parse(lu.iat);
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);

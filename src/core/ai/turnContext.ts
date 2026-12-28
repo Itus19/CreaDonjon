@@ -243,7 +243,7 @@ export const LIGHTING_LABELS: Record<TurnContextInput["lighting"], string> = {
   dark: "obscurité",
 };
 
-const ZONE_LABELS: Record<TurnContextNpc["zone"], string> = {
+export const ZONE_LABELS: Record<TurnContextNpc["zone"], string> = {
   engaged: "au contact",
   near: "à portée",
   far: "au loin",

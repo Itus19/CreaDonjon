@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { modePoste, urlDuPortail } from "@/lib/poste/mode";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { EcranTitre } from "./EcranTitre";
 
@@ -11,7 +12,7 @@ export default async function LoginPage() {
   const { name, tagline, logoKey, logoUrl } = await getAppIdentity();
   return (
     <Suspense fallback={null}>
-      <EcranTitre name={name} tagline={tagline} logoKey={logoKey} logoUrl={logoUrl} />
+      <EcranTitre name={name} tagline={tagline} logoKey={logoKey} logoUrl={logoUrl} portail={modePoste() ? urlDuPortail() : null} />
     </Suspense>
   );
 }

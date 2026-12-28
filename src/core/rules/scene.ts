@@ -21,14 +21,18 @@ import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { BIOMES, type Biome } from "../worldgen/biomes";
 import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
-import { VENTES_SUIVIES_MAX, zMarchandage, zVentesRecentes, type Marchandage, type VentesRecentes } from "../economie/memoire";
-import { PRELEVEMENTS_SUIVIS_MAX, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
+import {
+  CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
+  type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+} from "../economie/memoire";
+import { CARCASSES_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zPiedPris, type BetesDeLaScene, type Carcasse, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
@@ -205,6 +209,17 @@ export interface SceneState {
   marchandage?: Marchandage;
   /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
   prelevements?: PrelevementGarde[];
+  /** V4-99 : les pieds altérés déjà pris, par contrée ; ils mettent des années à revenir. Ne part pas à l'écran. Facultatif, sans changer `__v`. */
+  piedsAlteres?: PiedPris[];
+  /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
+  connaisseurs?: ConnaisseurConnu[];
+  estimations?: EstimationTentee[];
+  /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
+  betes?: BetesDeLaScene;
+  /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
+  carcasses?: Carcasse[];
+  /** V4-77 : le pays où chaque personnage a commencé ; il en reconnaît les plantes communes. Facultatif, sans changer `__v`. */
+  terroir?: Record<string, Biome>;
   /**
    * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
    * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
@@ -686,6 +701,12 @@ export const zSceneState = z.object({
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
+  piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
+  connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
+  estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
+  betes: zBetesDeLaScene.optional(),
+  carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
+  terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
   room: z
     .object({ locationId: z.string().min(1), name: z.string().min(1).max(80), description: z.string().max(600), anchored: z.boolean() })
     .nullable()
@@ -880,6 +901,7 @@ export const zSceneState = z.object({
           etat: z.enum(["combat", "fuite", "rendu"]),
           testes: z.array(z.string().min(1)).max(40),
           impitoyable: z.boolean().optional(),
+          proie: z.boolean().optional(),
         })
       ),
     })

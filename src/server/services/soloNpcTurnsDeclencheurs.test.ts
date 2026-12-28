@@ -27,6 +27,9 @@ let idDuCombat = "c1";
 /** V4-184 : le round du combat lu, quand un test le fixe. */
 let roundDuCombat: number | null = null;
 let zone: "engaged" | "near" = "engaged";
+/** V4-78 : le gibier d'une traque, et les bêtes que la scène retient. */
+let proie = false;
+let betes: { contree: string; joursParAn: number; creatures: { entityId: string; espece: string }[] } | undefined;
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 /** V4-184 : les déclencheurs de moral déjà testés, et l'état de jeu du personnage (ses jets contre la mort). */
 let testes: string[] = ["half_hp", "outnumbered", "ally_down"];
@@ -47,7 +50,8 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     locationId: "cour",
     present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone })),
     time: { day: 1, hour: 12, minute: 0 },
-    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: modDeMoral, etat: "combat", testes }])) },
+    ...(betes ? { betes } : {}),
+    combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: modDeMoral, etat: "combat", testes, ...(proie ? { proie: true } : {}) }])) },
   }),
   putSceneState: async (_s: unknown, p: { state: unknown }) => {
     scenesEcrites.push(p.state as { hantises?: Record<string, unknown[]> });
@@ -547,6 +551,8 @@ beforeEach(() => {
   roundDuCombat = null;
   zone = "engaged";
   but = "vaincre";
+  proie = false;
+  betes = undefined;
   effetsEnBase = [];
   effetsPoses.length = 0;
   effetsRetires.length = 0;
@@ -1668,5 +1674,29 @@ describe("V4-224 — un compagnon maudit par un lycanthrope", () => {
     expect(inseres).toContainEqual(expect.objectContaining({ label: "l'écuyer (lycanthrope)", hp_current: 10, hp_max: 135, ac: 15, is_ally: false }));
     expect(ecrits).toContainEqual({ id: "p-ecuyer", patch: { position: null } });
     expect(ecrits).not.toContainEqual({ id: "p-ecuyer", patch: expect.objectContaining({ hpCurrent: 10 }) });
+  });
+});
+
+describe("V4-78 — les bêtes de la contrée au combat", () => {
+  const cerf = (pv: number): Ligne => ({ id: "p-cerf", entity_id: "pouding", label: "Cerf", is_ally: false, initiative: 10, display_order: 1, hp_current: pv, hp_max: 4, ac: 13, conditions: [], pos_x: null, pos_y: null });
+  const tour = async () => (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+  beforeEach(() => {
+    but = "survivre";
+    proie = true;
+    zone = "near";
+    betes = { contree: "s1", joursParAn: 365, creatures: [{ entityId: "pouding", espece: "deer" }] };
+  });
+
+  it("un gibier indemne détale à son tour au lieu de se battre", async () => {
+    lignes = [pj(), cerf(4)];
+    const faits = await tour();
+    expect(faits).toContain("Cerf prend peur");
+    expect(faits).not.toContain("attaque Ysolde");
+    expect(faits).not.toContain("À dépecer");
+  });
+
+  it("abattu, il laisse une carcasse", async () => {
+    lignes = [pj(), cerf(0)];
+    expect(await tour()).toContain("À dépecer sur place, une heure de travail : cerf.");
   });
 });

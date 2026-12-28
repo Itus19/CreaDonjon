@@ -66,7 +66,7 @@ vi.mock("@/src/server/services/combatPerception", () => ({ recomputeMasking: asy
 vi.mock("@/src/server/services/zonesALaTable", () => ({ zonesAuPas: async () => [] }));
 vi.mock("@/src/server/services/porteParLeVent", () => ({ emporterAvecLeMoine: async () => null }));
 vi.mock("@/src/server/services/combatAuras", () => ({ immunitesDesLignesAvecEtats: async () => ({}), vitesseDesAurasPour: async () => ({ depart: 0, arrivee: 0 }) }));
-vi.mock("@/src/server/services/engineSigning", () => ({ applySignedEngineChange: async () => undefined, engineSigningKeyFromEnv: () => "k", readCombatParticipantsSigned: async () => [] }));
+vi.mock("@/src/server/services/engineSigning", () => ({ applySignedEngineChange: async () => undefined, cleDesJetons: () => "k", readCombatParticipantsSigned: async () => [] }));
 vi.mock("@/src/server/services/jetonsDeDeplacement", () => ({ lirePlacement: () => null }));
 vi.mock("@/src/server/services/deplacementSolo", () => ({ facteurDesZonesPour: () => undefined }));
 vi.mock("@/src/server/services/lanterneAuPas", () => ({ lanterneSuitLePas: async () => null }));

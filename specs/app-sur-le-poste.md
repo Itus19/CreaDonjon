@@ -53,10 +53,12 @@
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Adresse et clé publique de la base | **Présentes.** Elles sont publiques par nature |
 | `SUPABASE_SERVICE_ROLE_KEY` | Trois fichiers seulement : `publicShare.ts` (liens de partage), `accountAuth.ts` (création de compte, mots de passe), `accountProvisioning.ts` (rattacher un compte à une invitation) | **Absente.** Ces trois fonctions restent au portail. Le poste y renvoie (ouvrir le portail dans le navigateur) ou le lui demande ; il ne les réimplémente pas |
-| `AI_SECRETS_KEY` | Chiffre en base les clés de fournisseur d'IA de chaque compte | **Absente.** Les clés d'IA d'un poste vivent sur la machine (V4-4 propose comment, l'auteur choisit). Un fournisseur local sans clé doit marcher sans rien |
-| `ENGINE_SIGNING_KEY` | Signe les changements que le moteur écrit pour un joueur qui cible un adversaire | **Absente.** Les joueurs passent par le portail, qui signe. Sans clé, la personne qui mène écrit directement (`docs/CLE-MOTEUR.md`) : V4-4 vérifie que le solo et la table menée depuis un poste n'en ont pas besoin |
+| `AI_SECRETS_KEY` | Chiffre en base les clés de fournisseur d'IA de chaque compte | **Absente.** Les clés d'IA d'un poste vivent sur la machine, dans un fichier chiffré avec une clé propre à l'ordinateur (choix de l'auteur, ADR 0187). Un fournisseur local sans clé marche sans rien |
+| `ENGINE_SIGNING_KEY` | Signe les changements que le moteur écrit pour un joueur qui cible un adversaire | **Absente.** V4-4 a montré que le solo et la table menée en ont besoin dès qu'une réaction peut interrompre un jet. Le poste demande donc la signature au portail (`POST /api/moteur/signature`), qui ne signe que pour la personne qui administre le monde (ADR 0187) |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `AI_LOCAL_*` | Fournisseurs d'IA de l'environnement | **Absentes du paquet.** Sur un poste, le fournisseur est celui que la personne règle elle-même |
 | `MANUAL_TEST_PASSWORD`, `PERF_LOG` | Tests et mesures | **Absentes** |
+
+**Ce que l'installateur pose** (V4-5), en plus de l'adresse et de la clé publique de la base : `MODE_POSTE=1`, `POSTE_PORTAIL_URL` (l'adresse du portail), `AI_ALLOW_PRIVATE_ADDRESSES=1` (LM Studio, V4-3), et s'il le veut `POSTE_DOSSIER` (par défaut `%APPDATA%\CreaDonjon`).
 
 Vérification obligatoire de V4-5 : chercher dans le paquet construit les préfixes de ces valeurs et les noms de variables ; le résultat va dans le compte rendu.
 

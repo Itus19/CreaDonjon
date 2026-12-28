@@ -22,6 +22,8 @@ export default function FenetreDeDemande({
   note,
   refus,
   termine = false,
+  titreMasque = false,
+  sansPied = false,
   onPlusTard,
   children,
 }: {
@@ -33,6 +35,10 @@ export default function FenetreDeDemande({
   refus: string | null;
   /** La réponse est partie : le bouton devient « Fermer ». */
   termine?: boolean;
+  /** V4-202 : le contenu porte déjà son titre à l'œil ; celui-ci ne reste que pour les lecteurs d'écran. */
+  titreMasque?: boolean;
+  /** V4-202 : le contenu porte déjà « Plus tard ». Sans effet sur un refus ou une réponse partie : il faut pouvoir fermer. */
+  sansPied?: boolean;
   onPlusTard: () => void;
   children: ReactNode;
 }) {
@@ -42,7 +48,7 @@ export default function FenetreDeDemande({
   const idTitre = `fenetre-demande-${variante}`;
   const corps = (
     <>
-      <h2 id={idTitre} className="font-chrome text-base font-semibold text-ink">
+      <h2 id={idTitre} className={titreMasque && refus === null ? "sr-only" : "font-chrome text-base font-semibold text-ink"}>
         {titre}
       </h2>
       {refus !== null ? (
@@ -53,11 +59,13 @@ export default function FenetreDeDemande({
         children
       )}
       {note && refus === null && <p className="text-xs text-ink-muted">{note}</p>}
-      <div className="flex justify-end">
-        <button type="button" onClick={onPlusTard} className={PLUS_TARD}>
-          {refus !== null || termine ? t("fermer") : t("plusTard")}
-        </button>
-      </div>
+      {(!sansPied || refus !== null || termine) && (
+        <div className="flex justify-end">
+          <button type="button" onClick={onPlusTard} className={PLUS_TARD}>
+            {refus !== null || termine ? t("fermer") : t("plusTard")}
+          </button>
+        </div>
+      )}
     </>
   );
 

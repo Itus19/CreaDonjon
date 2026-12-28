@@ -145,6 +145,8 @@ export async function updateSession(request: NextRequest) {
     // personne qui vient justement de PERDRE l'acces a son compte, jamais
     // derriere le mur d'authentification.
     path.startsWith("/reinitialiser/") ||
+    // V4-4 (ADR 0187) : un poste s'y présente par l'en-tête `Authorization`, sans cookie ; la route vérifie elle-même.
+    path === "/api/moteur/signature" ||
     path.startsWith("/api/assets/") ||
     // V3.1-84 (ADR 0061) : le logo de l'application, que l'écran-titre montre
     // AVANT toute connexion. Lisible par tous par conception (RLS `anon`).
