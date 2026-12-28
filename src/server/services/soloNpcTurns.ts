@@ -3069,9 +3069,11 @@ async function jouerTourDesPnjSansSelles(
       }
       const issue = resoudreCoup(du.coup, total, serverRng);
       await toucher(pnj, issue.degats?.amount ?? 0, issue.conditions, issue.degats ? [issue.degats.damage_type] : []);
+      if (issue.degatsEnPlus) await toucher(pnj, issue.degatsEnPlus.amount, [], [issue.degatsEnPlus.damage_type]);
       const morceaux = [
         ...(du.coup.save ? [`sauvegarde de ${ABILITY_LABELS[du.coup.save.ability]} ${issue.sauvegarde === null ? "ratée d'office" : `${issue.sauvegarde} contre DD ${du.coup.save.dc}, ${issue.reussie ? "réussie" : "ratée"}`}`] : []),
         ...(issue.degats ? [`${issue.degats.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[issue.degats.damage_type] ?? issue.degats.damage_type}`] : []),
+        ...(issue.degatsEnPlus ? [`${issue.degatsEnPlus.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[issue.degatsEnPlus.damage_type] ?? issue.degatsEnPlus.damage_type}`] : []),
         ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
       ];
       if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);

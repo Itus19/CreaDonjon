@@ -201,7 +201,11 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     if (issue.degats) {
       effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
       if (estPj) surDesPj.push({ ligne, montant: issue.degats.amount, type: issue.degats.damage_type, quoi: du.zone.label });
-      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type] });
+      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type, ...(issue.degatsEnPlus ? [issue.degatsEnPlus.damage_type] : [])] });
+    }
+    if (issue.degatsEnPlus) {
+      effets.push({ action: "deal_damage", who, amount: issue.degatsEnPlus.amount, damage_type: issue.degatsEnPlus.damage_type });
+      if (estPj) surDesPj.push({ ligne, montant: issue.degatsEnPlus.amount, type: issue.degatsEnPlus.damage_type, quoi: du.zone.label });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     if (issue.rompConcentration && !rompues.some((l) => l.id === ligne.id)) rompues.push(ligne);
@@ -217,6 +221,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     if (repousseVers) pousses.push({ ligne, point: repousseVers });
     const suite = [
       issue.degats ? `${issue.degats.amount} dégâts (${issue.degats.damage_type})` : null,
+      issue.degatsEnPlus ? `${issue.degatsEnPlus.amount} dégâts (${issue.degatsEnPlus.damage_type})` : null,
       issue.conditions.length > 0 ? issue.conditions.join(", ") : null,
       repousseVers ? `repoussé de ${String(du.coup.push!.metres).replace(".", ",")} m ${du.zone.zone.aimed ? LE_LONG_DE_LA_LIGNE : "loin de la zone"}` : null,
     ]
