@@ -3,6 +3,8 @@ import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
 import { ecartsDesMoeurs } from "../moeurs";
 import { admetUneFormeDure, ADMISE, RANG_DE_FORME } from "../../../servitude";
+import { aSaFoire } from "../foires";
+import { passagesDe } from "../passages";
 import type { CranDuTrafic } from "../crans";
 import { traficDuLien } from "../mesures";
 import { divergenceDesReponses } from "../reponses";
@@ -476,6 +478,29 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     mesure: (p) => {
       const toutes = p.sim.state.societe?.villes.flat() ?? [];
       return par(toutes.filter((x) => p.sim.state.presentYear - x[2] > 200).length, toutes.length);
+    },
+  },
+
+  // — Les passages (V4-215, §13.3 et §13.9) —
+  {
+    cle: "villes_a_foire",
+    libelle: "Villes vivantes qui ont leur foire, au présent",
+    min: 0.03,
+    max: 0.1,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const vivantes = sim.state.sites.flatMap((s, i) => (s.founded ? [i] : []));
+      return par(vivantes.filter((i) => aSaFoire(sim.state, i)).length, vivantes.length);
+    },
+  },
+  {
+    cle: "pelerinages_vers_une_religion_eteinte",
+    libelle: "Pèlerinages vers une religion éteinte, au présent",
+    invariant: true,
+    max: 0,
+    mesure: ({ sim, world }) => {
+      const morts = new Set(sim.state.religions?.ids.filter((_, k) => sim.state.religions!.mort[k] !== null));
+      return par(passagesDe(world, sim.monde, sim.state).filter((p) => p.religionId !== undefined && morts.has(p.religionId)).length, 1);
     },
   },
 

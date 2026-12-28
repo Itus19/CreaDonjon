@@ -43,6 +43,7 @@ import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/service
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { feuxEteintsParLesZones } from "@/src/core/rules/flammesEteintes";
 import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { applySignedEngineChange, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -584,6 +585,13 @@ export async function zonesALaBascule(
     // D11 : l'effet de chaque tour du porteur.
     // V4-90 : plusieurs effets au même moment : l'ordre des effets simultanés (soins d'abord, puis le plus ancien, par défaut).
     // V4-183 (choix A) : pour un personnage, la préférence posée d'avance (lue seulement quand deux effets tombent ensemble).
+    // V4-195 (Tempête de neige) : au début de son tour, dans une zone qui éteint les flammes, l'effet En feu tombe avant de brûler.
+    const eteints = m.moment === "turn_start" ? feuxEteintsParLesZones(scene.effets, cle, scene.zones, ligne.pos_x !== null && ligne.pos_y !== null ? { x: Number(ligne.pos_x), y: Number(ligne.pos_y) } : null) : null;
+    if (eteints) {
+      for (const id of eteints.instanceIds) await deleteFeatureEffect(supabase, id);
+      scene.effets = scene.effets.filter((e) => !eteints.instanceIds.includes(e.instanceId));
+      phrases.push(`${ligne.label} : ${eteints.zone} éteint ses flammes.`);
+    }
     const duMoment = periodiquesDuMoment(scene.effets, cle, m.moment);
     // V4-185 : pour un monstre, celle que le MJ a posée sur sa ligne.
     const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);

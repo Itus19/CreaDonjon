@@ -68,6 +68,8 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
@@ -254,7 +256,7 @@ export async function faireVivreLesIntrigues(
   const regimeParsed = city.regime ? zRegimeBlockData.safeParse(city.regime.data) : null;
   // V3.2-35 — d'abord les événements de la semaine passés loin du personnage (ou la semaine qui vient de passer) : leurs effets sur le régime pèsent sur ce qui suit.
   const semaines = rattraperLaVille({
-    city: villeDEvenements(settlement),
+    city: villeDEvenements(settlement, repereDeLaVille(calendar, settlement)),
     settlement,
     regime: regimeParsed?.success ? regimeParsed.data : null,
     lastWeek,
@@ -295,7 +297,7 @@ export async function faireVivreLesIntrigues(
   // V4-238 : les crimes des semaines rattrapées laissent leurs torts (victime et auteur : des habitants tirés à graine fixe).
   const semainesRattrapees = semainesDuRattrapage(lastWeek, toWeek);
   const regimeDeBase = regime ?? initialRegime(settlement);
-  const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
+  const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement, repereDeLaVille(calendar, settlement)), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
   // V4-238 : la famille de chacun, calculée, jamais stockée ; ses proches n'ont de page qu'en entrant en jeu.
   const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
   let famille = familleDeLaVille(entreeFamille);
@@ -441,7 +443,7 @@ export async function faireVivreLesIntrigues(
     ...faitsDesMenaces(out.menaces, menacesLues, { ...ici, toWeek }),
     ...enCours.filter((i) => i.siteId === city.cityId).flatMap((i) => faitDeLIntrigue(i, i.wrongId ? chaineDesTorts(out.wrongs, i.wrongId) : [], { ...ici, playerId: player }) ?? []),
   ];
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux });
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux, annee: repereDeLaVille(calendar, settlement) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -473,7 +475,7 @@ function nouvelleDIci(e: CityEvent, city: { cityId: string; cityName: string }):
  */
 async function faireVoyagerLesNouvelles(
   supabase: TypedClient,
-  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locaux: FaitProche[] }
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locaux: FaitProche[]; annee: RepereDeLAnnee }
 ): Promise<SceneState> {
   const jour = p.scene.time.day;
   const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
@@ -505,7 +507,7 @@ async function faireVoyagerLesNouvelles(
   return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues] }) };
 }
 
-async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState }) {
+async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState; annee: RepereDeLAnnee }) {
   const [villes, regimes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "settlement"), listBlocksOfTypeForWorld(supabase, p.worldId, "regime")]);
   const sources = villes
     .flatMap((b) => {
@@ -518,7 +520,7 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
   const annoncees = new Set((p.scene.nouvellesSues ?? []).filter((n) => n.dites.includes(p.cityId)).map((n) => n.id));
-  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
+  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, annee: p.annee, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
 }
 
 /**

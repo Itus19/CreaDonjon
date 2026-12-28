@@ -372,12 +372,12 @@ Un **calendrier des passages**, recalculé par `passagesDe(monde, instantané, a
 | Foire | La ville a une foire (voir plus bas) | Une semaine fixe, tirée une fois par la graine de la ville, au printemps ou à l'automne | Tous ses liens ouverts | ×2 |
 | Pèlerinage | La ville est le centre d'une religion vivante, ou un lieu marqué (V4-42) | Deux semaines fixes, graine de la religion | Les liens des chemins les plus courts depuis les villes de cette foi, à trois liens au plus | ×1,5 |
 | Transhumance | Région d'élevage (prairie, savane, montagne) | Une semaine au printemps, une à l'automne | Les liens entre plaine et hauteur de la région | ×1,3 |
-| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
+| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3, ou richesse sous 0,7 fois la moyenne) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
 | Réfugiés | Une famine, une guerre ou une épidémie en cours dans la ville | Tant que le fléau dure | Vers les voisines les plus attirantes (`attraitDe`) | ×1,5 |
 
 Un passage ne fait monter un lien que d'un cran au plus. Les présents de la ville changent pendant le passage (marchands étrangers, pèlerins, saltimbanques, tire-laine) ; un groupe croisé se matérialise à graine fixe, avec le peuple et la religion de sa ville d'origine.
 
-**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199).
+**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2 fois la moyenne des villes vivantes ; un seuil fixe en donnait à quatre villes sur dix, réglé sur Anteau par V4-215) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Chaque ville est regardée tous les cinq ans, chacune son année. Une ville au front (occupée, ou un lien fermé) garde sa foire mais ne la tient pas tant que dure la guerre. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199), compté tous les vingt-cinq ans.
 
 ### 13.4 Les bandes et les compagnies (V4-216)
 
@@ -1259,11 +1259,27 @@ La répartition d'une ville est la somme de celles de ses lignées, au prorata. 
 - **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
 - **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
 
-### 30.5 Hors champ
+### 30.5 L'air de famille (V4-33, 28 décembre)
 
-Ni sélection, ni mutation, ni généalogie. Les enfants de parents connus sont V4-33, ceux de deux espèces V4-34.
+Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec les mêmes poids pour tous :
 
-### 30.6 Mesures et budget
+| Part | D'où vient le trait |
+|---|---|
+| 80 % | d'un des deux parents, tiré à pile ou face |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé) |
+| 8 % | de la répartition du lieu : un aïeul qui ressort |
+
+Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.
+
+- **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
+- **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+
+### 30.6 Hors champ
+
+Ni sélection, ni mutation. Les enfants de deux espèces sont V4-34.
+
+### 30.7 Mesures et budget
 
 Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
 

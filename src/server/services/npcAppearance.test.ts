@@ -14,18 +14,25 @@ let blocs: Bloc[] = [];
 let brouillon: { apparence: string | null; errors: string[] } | Error;
 const entreesIa: unknown[] = [];
 const crees: { entityId: string; label: string; visibilityLevel: string; data: unknown }[] = [];
+const montres: string[] = [];
 const deplaces: { id: string; displayOrder: number }[] = [];
 const propositions: { kind: string; status: string; payload: unknown }[] = [];
 let admin = true;
 let presents: { entityId: string; room?: string | null }[] = [];
 let peuples: { key: string; share: number }[] = [];
+let famille: { source_entity_id: string; target_entity_id: string; relation_type: string; visibility_level: string }[] = [];
+let decouvertes = new Map<string, string>();
 let attaches: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
 
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksForEntity: async (_s: unknown, entityId: string) => blocs.filter((b) => b.entity_id === entityId),
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)),
 }));
-vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async (_s: unknown, id: string) => ({ id, name: "Aubergiste, d'âge mûr" }) }));
+vi.mock("@/src/server/repos/entities", () => ({
+  getEntityById: async (_s: unknown, id: string) => ({ id, name: "Aubergiste, d'âge mûr" }),
+  listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "mere" ? "Anselma" : id })),
+}));
+vi.mock("@/src/server/repos/entityDiscoveries", () => ({ listDiscoveriesForUser: async () => decouvertes }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ present: presents, life: { cityId: "ville", settlement: { peoples: peuples } } }) }));
 vi.mock("@/src/core/rules/scenePresence", () => ({ presentsIci: (scene: { present: unknown[] }) => scene.present }));
 vi.mock("@/src/server/repos/aiProposals", () => ({
@@ -47,6 +54,10 @@ vi.mock("@/src/server/services/blocks", () => ({
     blocs = [...blocs, { id: `cree-${crees.length}`, entity_id: p.entityId, block_type: p.blockType, display: { label: p.label }, data: p.data, display_order: 99000, version: 1 }];
     return { ok: true };
   },
+  updateBlockContent: async (_s: unknown, p: { id: string; visibilityLevel: string }) => {
+    montres.push(`${p.id}:${p.visibilityLevel}`);
+    return { ok: true };
+  },
   reorderBlock: async (_s: unknown, p: { id: string; displayOrder: number }) => {
     deplaces.push({ id: p.id, displayOrder: p.displayOrder });
     return { ok: true };
@@ -56,6 +67,7 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
 vi.mock("@/src/server/repos/relations", () => ({
+  listFamilyRelationsForWorld: async () => famille,
   listRelationsOfTypesFromSources: async () => attaches,
   listPartOfRelationsForWorld: async () => [{ source_entity_id: "auberge", target_entity_id: "autre-ville" }],
 }));
@@ -66,7 +78,7 @@ const { ModeleOccupeError } = await import("@/src/server/ai/fileLocale");
 const supabase = {} as SupabaseClient<Database>;
 const provider = {} as AiProvider;
 const PORTRAIT = "Une femme d'une cinquantaine d'années, petite et large d'épaules. ".repeat(4);
-const base = { world: { id: "w", slug: "monde" }, campaignId: "c", sessionEventId: "ev", entityId: "pnj", callerId: "u", locale: "fr" as const };
+const base = { world: { id: "w", slug: "monde" }, campaignId: "c", sessionEventId: "ev", entityId: "pnj", actorEntityId: "pj", callerId: "u", locale: "fr" as const };
 
 const texte = (id: string, entity: string, label: string, ordre: number, paragraphes: { level: string; v: string }[]): Bloc => ({
   id,
@@ -86,11 +98,14 @@ beforeEach(() => {
   entreesIa.length = 0;
   crees.length = 0;
   deplaces.length = 0;
+  montres.length = 0;
   propositions.length = 0;
   admin = true;
   presents = [];
   peuples = [];
   attaches = [];
+  famille = [];
+  decouvertes = new Map();
 });
 
 describe("ensureNpcAppearance — V3.2-54", () => {
@@ -168,8 +183,36 @@ describe("ensureNpcAppearance — V3.2-54", () => {
   });
 });
 
+describe("l'air de famille — V4-33", () => {
+  const lien = (parent: string, visibility_level = "public") => ({ source_entity_id: parent, target_entity_id: "pnj", relation_type: "parent_of", visibility_level });
+  const ressemblances = async () => {
+    entreesIa.length = 0;
+    blocs = [encadre("pnj", [{ label: "Yeux", value: "verts" }]), encadre("mere", [{ label: "Yeux", value: "verts" }]), texte("pj-d", "pj", "Description", 0, [{ level: "public", v: "Des yeux verts, un manteau noir." }])];
+    await ensureNpcAppearance(supabase, provider, base);
+    return (entreesIa[0] as { ressemblances?: string[] }).ressemblances;
+  };
+
+  it("se dit d'un parent déjà rencontré, ou du personnage joué d'après sa description", async () => {
+    famille = [lien("mere")];
+    decouvertes = new Map([["mere", "known"]]);
+    expect(await ressemblances()).toEqual(["les yeux d'Anselma"]);
+    famille = [lien("pj")];
+    expect(await ressemblances()).toEqual(["les yeux de pj"]);
+  });
+
+  it("se tait pour un parent inconnu ou dont on a seulement entendu parler, et pour une filiation secrète", async () => {
+    famille = [lien("mere")];
+    expect(await ressemblances()).toBeUndefined();
+    decouvertes = new Map([["mere", "mentioned"]]);
+    expect(await ressemblances()).toBeUndefined();
+    decouvertes = new Map([["mere", "known"]]);
+    famille = [lien("mere", "gm")];
+    expect(await ressemblances()).toBeUndefined();
+  });
+});
+
 describe("poserLesTraits — V4-31", () => {
-  const poser = (entityId: string, blocks: Bloc[] = []) => poserLesTraits(supabase, { entityId, blocks: blocks as never, peuples: [], callerId: "u" });
+  const poser = (entityId: string, blocks: Bloc[] = []) => poserLesTraits(supabase, { entityId, blocks: blocks as never, heritage: { peuples: [] }, callerId: "u" });
 
   it("range les traits dans un encadré public, sans trace d'IA", async () => {
     expect(await poser("pnj")).toEqual({ ok: true });
@@ -225,6 +268,15 @@ describe("preparerLesPresents — V4-31", () => {
     attaches = [{ source_entity_id: "voyageuse", target_entity_id: "auberge", relation_type: "works_at" }];
     await preparer();
     expect(teint()).not.toBe("écailles");
+  });
+
+  it("les traits d'une figure de l'histoire, au MJ, se montrent quand on la rencontre ; pas un encadré retouché (V4-33)", async () => {
+    presents = [{ entityId: "figure" }, { entityId: "retouchee" }];
+    const auMj = (id: string, version: number) => ({ ...encadre(id, [{ label: "Yeux", value: "verts" }]), visibility_level: "gm", version });
+    blocs = [auMj("figure", 1), auMj("retouchee", 2)];
+    await preparer();
+    expect(montres).toEqual(["traits-figure:public"]);
+    expect(crees).toHaveLength(0);
   });
 
   it("réservé au MJ du monde", async () => {

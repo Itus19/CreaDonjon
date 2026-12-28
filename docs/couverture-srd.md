@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 226 | 18 | 95 | 339 | 67 % |
+| Sorts | 228 | 16 | 95 | 339 | 67 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 770 | 257 | 463 | 1490 | 52 % |
+| **Ensemble** | 772 | 255 | 463 | 1490 | 52 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 31 |
+| `other` (Autre) | 29 |
 
 ## Règles concernées, par brique
 
@@ -406,11 +406,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 31
+### `other` (Autre) — 29
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
-- Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
 - Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
@@ -429,7 +428,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
 - Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
-- Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
@@ -445,11 +443,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 15
+### Sorts non jouables, niveaux 0 à 3 — 13
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Clignotement (`blink`), partielle
-- niveau 2 : Apaisement des émotions (`calm-emotions`), partielle
 - niveau 2 : Flamme éternelle (`continual-flame`), partielle
 - niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 3 : Lumière du jour (`daylight`), partielle
@@ -460,7 +457,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Lumière (`light`), partielle
 - niveau 3 : Tempête de neige (`sleet-storm`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
-- niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
 ## Par classe et par niveau
@@ -493,7 +489,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 82 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 83 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -514,7 +510,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 82 jouable(s) sur 116
 |---:|---:|---:|---:|
 | 0 | 9 | 10 | 90 % |
 | 1 | 20 | 20 | 100 % |
-| 2 | 19 | 20 | 95 % |
+| 2 | 20 | 20 | 100 % |
 | 3 | 14 | 15 | 93 % |
 | 4 | 4 | 9 | 44 % |
 | 5 | 7 | 16 | 44 % |
@@ -525,7 +521,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 82 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 69 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -546,8 +542,8 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 69 jouable(s) sur 107
 |---:|---:|---:|---:|
 | 0 | 6 | 7 | 86 % |
 | 1 | 15 | 15 | 100 % |
-| 2 | 15 | 17 | 88 % |
-| 3 | 15 | 19 | 79 % |
+| 2 | 16 | 17 | 94 % |
+| 3 | 16 | 19 | 84 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
 | 6 | 4 | 10 | 40 % |

@@ -187,8 +187,9 @@ describe("les courants (V4-52)", () => {
   });
 
   it("le résumé dit ce que chaque ville pratique, et l'histoire continue après le présent", () => {
-    const sim = runSimulation(mondeCroyant(3), { years: 600 });
-    const present = presentDeLaSimulation(sim);
+    const monde = mondeCroyant(3);
+    const sim = runSimulation(monde, { years: 600 });
+    const present = presentDeLaSimulation(sim, monde);
     expect(present.faiths!.length).toBeGreaterThan(600);
     for (const [, fois] of present.faiths!) {
       expect(fois[0][2]).toBe(STATUTS_DE_FOI.indexOf("first"));

@@ -520,6 +520,20 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "detail",
       };
     }
+    // V4-215 — une foire naît ou se tait.
+    if (event.kind === "fair_founded" || event.kind === "fair_lost") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const nait = event.kind === "fair_founded";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: nait ? `La première foire ${de(ville)}` : `La foire ${de(ville)} ne se tient plus`,
+        summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
+        visibility,
+        scope: "detail",
+      };
+    }
     if (event.kind === "faith") {
       return {
         id: `history:${idOf(event)}`,

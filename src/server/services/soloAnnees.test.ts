@@ -21,6 +21,11 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => DEFAULT_CALENDAR }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => monde.graine }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listPcEntityIdsForWorld: async () => ["defunt", "autre-pj"] }));
+vi.mock("@/src/server/services/traitsDeFamille", () => ({
+  poserLesTraitsDeFamille: async (_s: unknown, p: { ids: string[]; traits: string[] }) => {
+    for (const id of p.ids) ecrits.push(`traits:${id}:${p.traits.join(",")}`);
+  },
+}));
 vi.mock("@/src/server/repos/entities", () => ({
   listEntitiesByIds: async () => [],
   listEntitiesByKinds: async (_s: unknown, worldId: string, kinds: string[]) => {

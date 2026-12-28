@@ -10,8 +10,8 @@ import { deriveSeed } from "./seed";
  * Cinq traits se transmettent (`TRAITS_TRANSMIS`). Ils se tirent dans une
  * RÉPARTITION, celle du peuple de la personne : tant de cheveux noirs, tant
  * de roux. Une ville tire d'abord le peuple, d'après ceux dont ses gens
- * descendent (V4-32, `history/sim/lignees.ts`). V4-33 fera tirer un enfant
- * dans ses parents.
+ * descendent (V4-32, `history/sim/lignees.ts`). Un enfant dont les parents
+ * sont connus tire d'abord dans leurs traits (V4-33).
  *
  * Les trois autres (coiffure, signe, allure) sont propres à la personne.
  *
@@ -194,6 +194,45 @@ export interface PersonneATirer {
   texte: string;
   /** Les répartitions possibles et leur part : une par peuple de la ville. */
   peuples: readonly { repartition: Repartition; part: number }[];
+  /** V4-33 — ce que ses parents connus lui transmettent (`traitsATransmettre`) ; un seul : l'autre compte comme la répartition du lieu. */
+  parents?: readonly TraitsPhysiques[];
+  /** Tire ce que la personne était avant que l'âge blanchisse ses cheveux : ce qu'elle a transmis. */
+  avantLAge?: true;
+}
+
+/**
+ * V4-33 — L'hérédité, en trois poids, les mêmes pour tous les traits : le plus
+ * souvent celui d'un parent, parfois une valeur voisine, rarement un tirage
+ * dans la répartition du lieu (un aïeul qui ressort). Ni dominance ni gène
+ * caché : c'est un air de famille, pas de la génétique.
+ */
+const HEREDITE = { parent: 80, voisine: 12, lieu: 8 } as const;
+
+/** Les couleurs proches ; pour les autres traits, la voisine est celle d'avant ou d'après dans la liste. */
+const VOISINES: { hair_color: Partial<Record<ValeurDe<"hair_color">, ValeurDe<"hair_color">[]>>; eyes: Record<ValeurDe<"eyes">, ValeurDe<"eyes">[]> } = {
+  hair_color: { black: ["brown"], brown: ["black", "chestnut"], chestnut: ["brown", "blond"], blond: ["chestnut"], red: ["chestnut", "blond"] },
+  eyes: { brown: ["black", "hazel"], black: ["brown"], hazel: ["brown", "green"], grey: ["blue"], green: ["hazel", "blue"], blue: ["grey", "green"], amber: ["hazel"] },
+};
+/** Les teints humains se suivent ; ceux d'autres espèces n'ont pas de voisin. */
+const TEINTS_HUMAINS = 6;
+
+function voisinesDe(trait: TraitTransmis, valeur: string): string[] {
+  if (trait === "hair_color" || trait === "eyes") return (VOISINES[trait] as Record<string, string[]>)[valeur] ?? [];
+  const liste: string[] = valeursDe(trait);
+  const i = liste.indexOf(valeur);
+  const fin = trait === "skin" ? TEINTS_HUMAINS : liste.length;
+  return i < 0 || i >= fin ? [] : [i - 1, i + 1].filter((j) => j >= 0 && j < fin).map((j) => liste[j]!);
+}
+
+/** Le trait que les parents transmettent ; `null` : il se tire dans la répartition du lieu. */
+function herite(rng: SeededRng, trait: TraitTransmis, parents: readonly TraitsPhysiques[]): string | null {
+  // Deux parents au plus ; celui qu'on ne connaît pas compte comme le lieu.
+  const parent = parents[rng.nextInt(2)];
+  const valeur = parent?.[trait];
+  const sort = rng.nextInt(HEREDITE.parent + HEREDITE.voisine + HEREDITE.lieu);
+  if (!valeur || sort >= HEREDITE.parent + HEREDITE.voisine) return null;
+  const voisines = sort < HEREDITE.parent ? [] : voisinesDe(trait, valeur);
+  return voisines.length > 0 ? voisines[rng.nextInt(voisines.length)]! : valeur;
 }
 
 function tirer(rng: SeededRng, poids: readonly number[]): number {
@@ -217,16 +256,108 @@ export function tirerLesTraits(personne: PersonneATirer): TraitsPhysiques {
   const metier = METIERS.find((m) => m.motif.test(dit));
   const duPeuple = personne.peuples.length > 0 ? personne.peuples[tirer(rng("peuple"), personne.peuples.map((p) => p.part))]!.repartition : COMMUNE;
 
+  const grandAge = !personne.avantLAge && GRAND_AGE.test(personne.texte);
+  const estTransmis = (trait: Trait): trait is TraitTransmis => (TRAITS_TRANSMIS as readonly Trait[]).includes(trait);
   const poidsDe = (trait: Trait): number[] => {
     const valeurs = valeursDe(trait);
     if (trait === "sign" || trait === "bearing") return valeurs.map((v) => (metier?.[trait] === v ? 6 : 1));
     if (trait === "hair_style") return valeurs.map(() => 1);
-    if (trait === "hair_color" && GRAND_AGE.test(personne.texte)) return [...CHEVEUX_DE_L_AGE];
+    if (trait === "hair_color" && grandAge) return [...CHEVEUX_DE_L_AGE];
     const poids = espece?.change[trait] ?? duPeuple[trait];
     return trait === "build" && metier?.build ? poids.map((p, i) => p * metier.build![i]!) : poids;
   };
   const tus = (trait: Trait) => DEJA_DIT[trait].test(dit) || (espece?.sansCheveux && (trait === "hair_color" || trait === "hair_style"));
-  return Object.fromEntries(TRAITS.filter((t) => !tus(t)).map((t) => [t, valeursDe(t)[tirer(rng(t), poidsDe(t))]!])) as TraitsPhysiques;
+  const valeurDe = (t: Trait): string => {
+    const recu = personne.parents?.length && estTransmis(t) && !(t === "hair_color" && grandAge) ? herite(rng(`parents-${t}`), t, personne.parents) : null;
+    return recu ?? valeursDe(t)[tirer(rng(t), poidsDe(t))]!;
+  };
+  return Object.fromEntries(TRAITS.filter((t) => !tus(t)).map((t) => [t, valeurDe(t)])) as TraitsPhysiques;
+}
+
+/** Les mots qui nomment une couleur, dans un texte sans accents ni majuscules. */
+const COULEURS: { hair_color: Record<ValeurDe<"hair_color">, RegExp>; eyes: Record<ValeurDe<"eyes">, RegExp> } = {
+  hair_color: {
+    black: /\b(noire?s?|jais|ebene|corbeau)\b/,
+    brown: /\b(brune?s?|chocolat)\b/,
+    chestnut: /\b(chatains?)\b/,
+    blond: /\b(blonde?s?|dores?|dorees?|paille)\b/,
+    red: /\b(roux|rousse?s?|cuivree?s?|auburn|flamboyante?s?)\b/,
+    grey: /\b(grise?s?|cendree?s?)\b/,
+    white: /\b(blancs?|blanches?|neige)\b/,
+    salt_and_pepper: /\b(poivre)\b/,
+  },
+  eyes: {
+    brown: /\b(brune?s?|marrons?)\b/,
+    black: /\b(noire?s?|jais)\b/,
+    hazel: /\bnoisettes?\b/,
+    grey: /\b(grise?s?|acier)\b/,
+    green: /\b(verte?s?|emeraude)\b/,
+    blue: /\b(bleue?s?|azur)\b/,
+    amber: /\b(ambre\w*|dores?)\b/,
+  },
+};
+const SUJETS = { hair_color: /\b(?:cheveux|chevelure|tresses|tignasse|meches|criniere)\b([^.;:!?]{0,50})/g, eyes: /\b(?:yeux|iris|prunelles)\b([^.;:!?]{0,40})/g } as const;
+const AUTRE_SUJET = /\b(cheveux|chevelure|yeux|regard|iris|prunelles|barbe|sourcils|peau|teint|robe|tunique|manteau|chemise|cape|tablier|foulard|ruban|cuir|laine|encadre\w*)\b/;
+
+/**
+ * Les couleurs de cheveux et d'yeux qu'un texte nomme. On ne lit que les mots
+ * qui suivent « cheveux » ou « yeux », jusqu'au sujet suivant : un manteau
+ * noir n'est pas une chevelure.
+ */
+export function couleursDites<T extends "hair_color" | "eyes">(trait: T, texte: string): ValeurDe<T>[] {
+  const motifs = Object.entries(COULEURS[trait]) as [ValeurDe<T>, RegExp][];
+  return [...sansAccent(texte).matchAll(SUJETS[trait])].flatMap((m) => {
+    const suite = m[1]!.split(AUTRE_SUJET)[0]!;
+    return motifs.filter(([, motif]) => motif.test(suite)).map(([cle]) => cle);
+  });
+}
+
+const DE_L_AGE: readonly string[] = ["grey", "white", "salt_and_pepper"];
+
+/**
+ * V4-33 — Ce qu'une personne transmet : ce qu'elle était avant que l'âge ne
+ * blanchisse ses cheveux. Sa page l'emporte (l'encadré, puis une couleur que
+ * ses textes nomment : le personnage joué n'a souvent qu'une description) ; le
+ * reste est son propre tirage, le même que si on la rencontrait.
+ */
+export function traitsATransmettre(personne: PersonneATirer, encadre: TraitsPhysiques): TraitsPhysiques {
+  const tires = tirerLesTraits({ ...personne, avantLAge: true });
+  const [cheveux, yeux] = [couleursDites("hair_color", personne.texte)[0], couleursDites("eyes", personne.texte)[0]];
+  const tout: TraitsPhysiques = { ...tires, ...(cheveux ? { hair_color: cheveux } : {}), ...(yeux ? { eyes: yeux } : {}), ...encadre };
+  if (tout.hair_color && DE_L_AGE.includes(tout.hair_color)) {
+    if (tires.hair_color && !DE_L_AGE.includes(tires.hair_color)) tout.hair_color = tires.hair_color;
+    else delete tout.hair_color;
+  }
+  return Object.fromEntries(TRAITS_TRANSMIS.filter((t) => tout[t]).map((t) => [t, tout[t]])) as TraitsPhysiques;
+}
+
+/** Une génération, en années : ce qui sépare deux membres d'une lignée. */
+const GENERATION = 28;
+
+/**
+ * V4-33 — Une maison de l'histoire, de sa souche à sa `generation`-ième :
+ * chaque membre tire ses traits du précédent. On s'y marie entre cousins et
+ * cousines, l'autre parent a donc le même air : c'est ce qui rend une dynastie
+ * reconnaissable, avec les mêmes poids que pour tout le monde.
+ */
+export function traitsDeLaMaison(graine: number, maison: string, generation: number, peuples: PersonneATirer["peuples"]): TraitsPhysiques {
+  let membre: TraitsPhysiques | null = null;
+  for (let g = 0; g <= generation; g++) membre = tirerLesTraits({ id: `${graine}:maison:${maison}:${g}`, texte: "", peuples, ...(membre ? { parents: [membre, membre] } : {}) });
+  return membre!;
+}
+
+/** Combien de générations séparent deux naissances d'une même maison. */
+export const generationsEntre = (aine: number, cadet: number): number => Math.max(0, Math.round((cadet - aine) / GENERATION));
+
+const COMME: Record<TraitTransmis, string> = { eyes: "les yeux", hair_color: "les cheveux", skin: "le teint", stature: "la taille", build: "la carrure" };
+/** Ce qui frappe d'abord dans un air de famille ; un trait ordinaire ne se remarque pas. */
+const REMARQUABLES: readonly TraitTransmis[] = ["eyes", "hair_color", "stature", "build", "skin"];
+const ORDINAIRES: readonly string[] = ["average"];
+
+/** V4-33 — L'air de famille, comme un fait : « les yeux et les cheveux de Mabelle ». `null` : rien de commun qui se remarque. */
+export function airDeFamille(enfant: TraitsPhysiques, parent: TraitsPhysiques, nom: string): string | null {
+  const communs = REMARQUABLES.filter((t) => enfant[t] !== undefined && enfant[t] === parent[t] && !ORDINAIRES.includes(enfant[t]!)).slice(0, 2);
+  return communs.length > 0 ? `${communs.map((t) => COMME[t]).join(" et ")} ${/^[aeiouyàâéèêëîïôûœæ]/i.test(nom) ? "d'" : "de "}${nom}` : null;
 }
 
 /* ---------- Ce qui ne se voit pas ---------- */

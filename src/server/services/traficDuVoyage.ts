@@ -2,11 +2,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TITRE_DE_LA_ROUTE, texteDeLaRoute } from "@/src/core/voyage/phrases";
 import type { Relais } from "@/src/core/voyage/relais";
-import type { TronconDeVoyage } from "@/src/core/voyage/etat";
+import type { PassageDuTroncon, TronconDeVoyage } from "@/src/core/voyage/etat";
 import { cranDuTrafic } from "@/src/core/worldgen/history/sim/crans";
 import { decompresserInstantane, depuisInstantane } from "@/src/core/worldgen/history/sim/instantane";
 import { traficDuLien } from "@/src/core/worldgen/history/sim/mesures";
-import { indexerMonde } from "@/src/core/worldgen/history/sim/monde";
+import { indexerMonde, type MondeSim } from "@/src/core/worldgen/history/sim/monde";
+import type { WorldSimState } from "@/src/core/worldgen/history/sim/etat";
+import { passagesDe, passagesDuLien, traficAvecPassages, type Passage } from "@/src/core/worldgen/history/sim/passages";
+import { religionPremiere } from "@/src/core/worldgen/history/sim/religions";
+import type { AbstractWorld } from "@/src/core/worldgen/world";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { insertImportedBlocks } from "@/src/server/repos/worldExport";
@@ -17,6 +21,10 @@ type TypedClient = SupabaseClient<Database>;
 
 /** Un chemin de l'autre genre que celui que l'histoire a compté (un sentier à côté de la route) ne porte qu'un quart du passage. */
 const PART_DU_CHEMIN_SECONDAIRE = 0.25;
+/** V4-215 — ce que la scène garde des passages d'un tronçon : assez pour les raconter, pas toute l'histoire. */
+const PASSAGES_PAR_TRONCON = 12;
+const ORIGINES_PAR_PASSAGE = 3;
+const PEUPLES_PAR_VILLE = 3;
 
 /**
  * V4-214 — Le passage et la garde de chaque tronçon, relus de l'instantané de
@@ -28,19 +36,57 @@ export async function traficDesTroncons(map: GeneratedWorldBlockData, troncons: 
   try {
     const state = depuisInstantane(await decompresserInstantane(map.simulation));
     const monde = indexerMonde(map.world);
+    const calendrier = passagesDe(map.world, monde, state);
+    const dire = gensDuMonde(map.world, monde, state);
     return troncons.map((t) => {
       if (t.trafic) return t;
       const lu = traficDuLien(state, monde, t.from, t.to);
       if (!lu) return t;
       const principal = map.world.links.find((l) => (l.a === t.from && l.b === t.to) || (l.a === t.to && l.b === t.from));
       const part = principal && principal.kind !== t.kind ? PART_DU_CHEMIN_SECONDAIRE : 1;
-      return { ...t, trafic: { cran: part === 1 ? lu.cran : cranDuTrafic(lu.trafic * part), garde: Math.min(1, Math.max(0, lu.garde)) } };
+      const ici = { ...lu, trafic: lu.trafic * part, cran: part === 1 ? lu.cran : cranDuTrafic(lu.trafic * part) };
+      // V4-215 : ceux qui passent là dans l'année, avec le trafic de leur semaine ; en mer, on ne croise pas les gens à pied.
+      const passages = t.kind === "sea" ? [] : passagesDuLien(calendrier, t.from, t.to).slice(0, PASSAGES_PAR_TRONCON).map((p) => dire(p, t, traficAvecPassages(ici, [p.facteur]).cran));
+      return { ...t, trafic: { cran: ici.cran, garde: Math.min(1, Math.max(0, lu.garde)) }, ...(passages.length > 0 ? { passages } : {}) };
     });
   } catch (e) {
     // Un instantané illisible : le voyage se fait comme dans un monde sans histoire.
     console.error("Voyage : le trafic des routes n'a pas pu être relu", e);
     return [...troncons];
   }
+}
+
+/** V4-215 — un passage du calendrier tel que le tronçon le garde : des noms à la place des identifiants, et les gens de ses villes de départ. */
+function gensDuMonde(world: AbstractWorld, monde: MondeSim, state: WorldSimState) {
+  const noms = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+  const cultures = new Map(world.cultures.map((c) => [c.id, c.name]));
+  const religions = state.religions;
+  const foiDe = (k: number) => (religions && k >= 0 ? (religions.noms[k] ?? null) : null);
+  const nbPeuples = monde.peupleIds.length;
+  const origine = (id: string) => {
+    const i = monde.siteIds.indexOf(id);
+    const peuples = monde.peupleIds
+      .map((peuple, k) => ({ nom: cultures.get(peuple) ?? peuple, part: state.population.parts[i * nbPeuples + k] ?? 0 }))
+      .filter((x) => x.part > 0)
+      .sort((a, b) => b.part - a.part)
+      .slice(0, PEUPLES_PAR_VILLE);
+    return { nom: noms.get(id) ?? id, foi: religions ? foiDe(religionPremiere(religions, i)) : null, peuples };
+  };
+  return (p: Passage, t: TronconDeVoyage, cran: PassageDuTroncon["cran"]): PassageDuTroncon => {
+    const surLeLien = p.liens.filter((l) => (l.de === t.from && l.vers === t.to) || (l.de === t.to && l.vers === t.from));
+    const foi = p.religionId ? foiDe(religions?.ids.indexOf(p.religionId) ?? -1) : null;
+    return {
+      genre: p.genre,
+      semaines: p.semaines,
+      villeId: p.ville,
+      ville: noms.get(p.ville) ?? p.ville,
+      vers: noms.get(surLeLien[0].vers) ?? surLeLien[0].vers,
+      cran,
+      ...(foi ? { foi } : {}),
+      ...(p.fleau ? { fleau: p.fleau } : {}),
+      origines: [...new Set(surLeLien.flatMap((l) => l.origines))].slice(0, ORIGINES_PAR_PASSAGE).map(origine),
+    };
+  };
 }
 
 /** La page d'une route telle que le personnage la découvre : une phrase sur son passage, qui ne se met pas à jour toute seule. */

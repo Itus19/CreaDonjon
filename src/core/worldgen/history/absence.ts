@@ -271,7 +271,7 @@ export function presentApres(world: AbstractWorld, state: WorldSimState, events:
   finishCatastrophes(copie, monde, emit);
   finishRecoltes(copie, monde, emit);
   finishGuerres(copie, emit);
-  return presentDeLaSimulation({ state, monde, journal: [...events, ...enCours] }, state.year);
+  return presentDeLaSimulation({ state, monde, journal: [...events, ...enCours] }, world, state.year);
 }
 
 /**

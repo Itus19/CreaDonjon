@@ -1,6 +1,7 @@
 import { tirage } from "./couches";
 import type { TravailEconomie } from "./economie";
 import { pairKey, type RoutesSim, type WorldSimState } from "./etat";
+import { foiresInitiales, stepFoires } from "./foires";
 import { eventId, type Cause } from "./journal";
 import { trafic } from "./mesures";
 import type { TravailMigrations } from "./migrations";
@@ -53,6 +54,7 @@ export function routesInitiales(state: WorldSimState, monde: MondeSim): RoutesSi
     usage: Array.from({ length: n }, (_, l) => (auPresent && monde.liens.route[l] === 1 ? SEUIL_ROUTE_DE_LA_CARTE : auPresent ? SEUIL_SENTIER : 0)),
     genre: Array.from({ length: n }, (_, l) => (auPresent && monde.liens.route[l] === 1 ? ROUTE : SENTIER)),
     depuis: new Array<number>(n).fill(depuis),
+    ...foiresInitiales(state),
   };
 }
 
@@ -98,6 +100,8 @@ export function stepRoutes(
     }
     evoluer(state, r, year, graine, monde, l, avantLePresent, fenetre, emit);
   }
+  // V4-215 : les foires, sur le même trafic.
+  stepFoires(state, year, monde, eco, migrations, emit);
 }
 
 /** Un lien au bord de changer de genre, ou dans les dernières années avant le présent. */

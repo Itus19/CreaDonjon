@@ -20,6 +20,7 @@ import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
+import { foiresInitiales } from "./foires";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
@@ -478,6 +479,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.population.lignees ??= ligneesInitiales(state.population);
   // V4-214 : de même pour les chemins, qui repartent alors de la carte.
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
+  // V4-215 : et pour les foires.
+  if (state.routes.foireDepuis?.length !== monde.siteIds.length) Object.assign(state.routes, foiresInitiales(state));
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.

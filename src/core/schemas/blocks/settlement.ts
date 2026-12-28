@@ -7,6 +7,7 @@ import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
 import { zMores } from "../../worldgen/moeurs";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zLangue } from "../../worldgen/langue";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
@@ -114,6 +115,15 @@ export const zSettlementHistoryPresent = z.object({
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
   memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
+  /**
+   * V4-215 : ceux qui viennent ici à date fixe (la foire, le pèlerinage) ou
+   * tant qu'un fléau dure (les réfugiés). Facultatif : absents d'une histoire
+   * plus ancienne, où la foire reste un tirage de la semaine.
+   */
+  passages: z
+    .array(z.object({ genre: z.enum(GENRES_DE_PASSAGE), weeks: z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(), from: z.string().min(1).max(200).nullable() }))
+    .max(40)
+    .optional(),
   /**
    * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
    * maisons closes et combats, et la loi de l'État sur chacun des quatre

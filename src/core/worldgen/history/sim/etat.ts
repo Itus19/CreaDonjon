@@ -407,6 +407,10 @@ export interface RoutesSim {
   genre: number[];
   /** L'année du dernier changement de genre : jamais deux en vingt ans. */
   depuis: number[];
+  /** V4-215 — par ville : l'année où sa foire est née (`null` : elle n'en a pas). Absent d'un instantané écrit avant. */
+  foireDepuis?: (number | null)[];
+  /** V4-215 — les années de suite où la condition contredit l'état de la foire : à vingt, elle naît ou finit. */
+  foireSerie?: number[];
 }
 
 /**

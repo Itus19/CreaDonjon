@@ -3,10 +3,11 @@ import { dayOfYearNumber } from "../calendar/navigation";
 import type { CalendarConfig } from "../calendar/types";
 import { sceneCalendarDate, type GameTime } from "../rules/scene";
 import type { RoomsBlockData } from "../schemas/blocks/rooms";
-import type { Climate } from "./climate";
+import { DEFAULT_WORLD_CLIMATE, type Climate } from "./climate";
 import { exposureHere, perceivedCues, type Exposure, type WeatherCue } from "./perceived";
 import { yearPhase } from "./season";
 import { weatherAt, type Weather } from "./weather";
+import { REPERE_DE_REPLI, type RepereDeLAnnee } from "../worldgen/passages";
 
 /**
  * ME-5 — La météo d'une scène à une heure donnée : la colle entre l'horloge
@@ -51,6 +52,18 @@ export function scenePhase(day: number, calendar: CalendarConfig, latitude: numb
     latitude,
     midwinterDay: midwinterDayOf(calendar),
   });
+}
+
+/** V4-215 — la même position, en repère que la scène garde pour savoir quelle semaine de l'année est ce jour, sans relire le calendrier. */
+export function repereDeLAnnee(calendar: CalendarConfig, latitude: number): RepereDeLAnnee {
+  const phase = scenePhase(0, calendar, latitude);
+  const longueur = yearLength(calendar);
+  return phase === null ? REPERE_DE_REPLI : { longueur, decalage: phase * longueur };
+}
+
+/** Le même, à la latitude de la ville (celle du monde par défaut, sans climat connu). */
+export function repereDeLaVille(calendar: CalendarConfig, settlement: { climate?: { latitude?: number } } | null | undefined): RepereDeLAnnee {
+  return repereDeLAnnee(calendar, settlement?.climate?.latitude ?? DEFAULT_WORLD_CLIMATE.latitude);
 }
 
 export function weatherForScene(ctx: WeatherContext, time: GameTime, roomName: string | null): SceneWeather {
