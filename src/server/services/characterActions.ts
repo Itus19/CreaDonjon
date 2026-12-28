@@ -130,6 +130,7 @@ import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffect
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
 import { sansLesReservoirs } from "@/src/core/rules/reservoir";
+import { valeursAuRepos } from "@/src/core/rules/valeursAuRepos";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
@@ -1773,7 +1774,8 @@ export async function takeLongRest(
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
     // V4-197 (Égide arcanique) : un réservoir tombe au repos long ; son porteur devra le recréer.
-    resources: sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)),
+    // V4-197 (Présage) : puis les dés notés au repos, tirés à neuf.
+    resources: valeursAuRepos(ctx.sheet.resources, sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)), serverRng),
     pact_slots_used: 0,
     // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
     ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),

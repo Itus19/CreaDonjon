@@ -96,7 +96,7 @@ import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAG
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
-import { emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
+import { emplacementRenduSous, emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
 import { emplacementGardePour, maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 
@@ -1202,7 +1202,7 @@ async function jouerLActivation(
   // V4-167 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
   let emplacementsRendus: { niveau: number; rendus: number }[] = [];
   for (const e of plan.plan.effects) {
-    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? niveauDEmplacementRendu(e.key) : null;
+    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? (niveauDEmplacementRendu(e.key) ?? emplacementRenduSous(e.key, niveauDeLaSuite, slotPatch.spell_slots_used ?? state.spell_slots_used)) : null;
     if (niveauRendu === null || e.action !== "restore_resource") continue;
     const base = slotPatch.spell_slots_used ?? state.spell_slots_used;
     const deja = base[String(niveauRendu)] ?? 0;
@@ -1211,7 +1211,7 @@ async function jouerLActivation(
     emplacementsRendus = [...emplacementsRendus, { niveau: niveauRendu, rendus }];
   }
   for (const e of plan.plan.effects) {
-    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null) continue;
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null || e.key.startsWith("spell_slot.below:")) continue;
     const deja = usesApres[e.key] ?? 0;
     // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
     const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;

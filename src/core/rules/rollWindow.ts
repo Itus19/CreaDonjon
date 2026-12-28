@@ -581,6 +581,15 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: op.value, dice: [] });
           break;
         }
+        case "replace_natural": {
+          // V4-197 (Présage) : le d20 remplacé par le dé noté (entre 1 et 20) ; un dé absent (0) ne change rien.
+          if (roll.natural === null) break;
+          const value = Math.trunc(evaluate(op.value, a.numbers, rng, "roll").value);
+          if (value < 1 || value > 20) break;
+          roll = { ...roll, total: roll.total - roll.natural + value, natural: value };
+          steps.push({ actorId: a.actorId, op: op.op, value, dice: [] });
+          break;
+        }
         case "floor_natural": {
           // Jamais plus bas : appliqué à un dé déjà relancé plus haut (Chance), il le laisse tel quel.
           if (roll.natural === null || roll.natural >= op.value) break;
