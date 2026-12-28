@@ -15,6 +15,7 @@ import { planPopulation, stepPopulation, travailPopulation, type TravailPopulati
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
+import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -73,6 +74,7 @@ interface Context {
   travailConvergence: TravailConvergence;
   travailReligions: TravailReligions;
   travailMoeurs: TravailMoeurs;
+  travailNature: TravailNature;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -116,6 +118,9 @@ const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: tr
 
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
 
+// V4-79 : la nature, après la population (la faim et les gens de l'année sont connus) ; elle réagit, elle ne tire aucun dé.
+const nature: Step = (state, year, { monde, travailNature: t, emit }) => stepNature(state, year, monde, t, emit);
+
 const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
   stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
 
@@ -129,7 +134,7 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, convergence };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, nature, economie, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -181,6 +186,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -221,6 +227,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
   if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
+  if (actives.has("nature")) finishNature(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
   // V4-223 : les ruines et les exodes reliés au fléau qui les a causés, une fois tous les fléaux écrits.
@@ -251,6 +258,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
+    travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
@@ -339,6 +347,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
+  state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);
