@@ -3,6 +3,7 @@ import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
+import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
 import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
@@ -13,6 +14,7 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35. V4-36 : ce
  * que ses crises lui ont laissé, une ligne par trace, avec son origine. V4-40 :
  * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
+ * V4-50 : la violence de la ville en un mot, ses formes marquées et leur cause, puis ce qui l'a marquée.
  * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
@@ -35,6 +37,8 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
   const traces = data.history_present?.traces ?? [];
   const loi = loiDeLaVille(data);
+  const violence = violenceDeLaVille(data, null, loi);
+  const marques = data.history_present?.scars ?? [];
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -66,6 +70,27 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
               </li>
             ))}
             <li className="text-ink-soft">{phraseDeLaGarde(loi)}</li>
+          </ul>
+        </dd>
+      </div>
+      <div className="contents">
+        <dt className={libelle}>{t("violence")}</dt>
+        <dd>
+          <ul className="space-y-0.5">
+            <li className="text-ink">
+              {motDeLaViolence(violence)}
+              {formesMarquees(violence).map((f) => (
+                <span key={f} className="text-ink-muted">
+                  {" "}
+                  · {[nomCourtDeLaForme(f), ...violence.formes[f].causes.slice(0, 1)].join(" : ")}
+                </span>
+              ))}
+            </li>
+            {marques.map((m) => (
+              <li key={`${m.form}-${m.year}`} className="text-ink">
+                {marqueEnMots(m)}
+              </li>
+            ))}
           </ul>
         </dd>
       </div>
