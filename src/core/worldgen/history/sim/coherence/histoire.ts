@@ -51,6 +51,9 @@ function villesDeLaCarte(p: Passage): number[] {
   return p.sim.monde.siteIds.flatMap((id, i) => (carte.has(id) ? [i] : []));
 }
 
+/** V4-217 — la part de consommateurs de chaque ville habitée. */
+const consommateursDesVilles = (sim: Passage["sim"]): number[] => (sim.state.vice?.consommateurs ?? []).filter((_, i) => sim.state.sites[i].founded);
+
 const budget = (couches: readonly Couche[], max: number | null, cle: string, libelle: string): Verification => ({
   cle,
   libelle,
@@ -313,6 +316,30 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les drogues et le vice (V4-217, §13.9) —
+  {
+    cle: "consommateurs_de_drogue",
+    libelle: "Part médiane de la population qui consomme une drogue",
+    min: 0.02,
+    max: 0.06,
+    pourcent: true,
+    mesure: (p) => {
+      const parts = consommateursDesVilles(p.sim).sort((a, b) => a - b);
+      return par(parts[Math.floor(parts.length / 2)] ?? 0, 1);
+    },
+  },
+  {
+    cle: "villes_droguees",
+    libelle: "Villes où plus de 15 % consomment",
+    min: 0.02,
+    max: 0.08,
+    pourcent: true,
+    mesure: (p) => {
+      const parts = consommateursDesVilles(p.sim);
+      return par(parts.filter((c) => c > 0.15).length, parts.length);
+    },
+  },
+
   // — Les mœurs (V4-35, §14.6) —
   {
     cle: "moeurs_des_villes_reliees",
@@ -332,9 +359,10 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
+  budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
   budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
-  budget(["climat", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
 ];

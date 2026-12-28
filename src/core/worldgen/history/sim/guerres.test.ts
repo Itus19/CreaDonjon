@@ -43,6 +43,14 @@ describe("la force et la déclaration (pur)", () => {
     expect(hostile.cause).toBe("hostilite");
   });
 
+  it("V4-103 : la denrée altérée du voisin pousse à la guerre, et en est la cause quand rien ne pèse plus", () => {
+    const base = { forceA: 50, forceB: 50, rancune: 0, disette: false, relation: 0, expansionnisme: 1 };
+    const convoite = chanceDeGuerre({ ...base, convoitise: true });
+    expect(convoite.chance).toBeGreaterThan(chanceDeGuerre(base).chance);
+    expect(convoite.cause).toBe("convoitise");
+    expect(chanceDeGuerre({ ...base, rancune: 4, convoitise: true }).cause).toBe("rancune");
+  });
+
   it("un camp demande la paix las, ruiné, ou après huit ans", () => {
     expect(demandeLaPaix(0.2, 0.8, 1, 2)).toBe(false);
     expect(demandeLaPaix(0.9, 0.8, 1, 2)).toBe(true);

@@ -12,7 +12,7 @@ import { runEffectList } from "@/src/core/rules/effectList";
 import type { EffectNode, ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { ORDRE_FR } from "@/src/core/rules/conduite";
-import { cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
+import { cleDeFicheDuSort, cleDUsage, incantationDuPnj, moyenneFormule, sortAReconnaitre, type IncantationPnj, type SortJouable, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import { issueSiCombattue, spellSummary, type SpellGenre } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
@@ -85,6 +85,7 @@ export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: n
   // V4-120 : par l'exécuteur unique, comme tout sort ; la cible n'a pas besoin de nombres pour un soin.
   const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -112,6 +113,7 @@ export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id:
   if (m.genre !== "heal" || !m.effets || !spellSummary(m.effets).healFull) return null;
   const charge = chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau });
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -142,6 +144,7 @@ export function lancerUnSortPaye(p: { m: MecaniqueSort; niveau: number; modIncan
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const joue = runEffectList({
+    parUnSort: true,
     effects: charge.effects,
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
@@ -171,13 +174,14 @@ export async function chargerSortsDesPnj(
 ): Promise<Map<string, MecaniqueSort>> {
   const out = new Map<string, MecaniqueSort>();
   const keys = [...new Set(params.incantations.flatMap((i) => i.sorts.map((s) => s.key)))];
+  const fiches = keys.map(cleDeFicheDuSort);
   if (keys.length === 0) return out;
   const campaign = await getCampaignById(supabase, params.campaignId);
   const rulesetId = campaign ? await getWorldDefaultRulesetId(supabase, campaign.world_id) : null;
   if (!rulesetId) return out;
-  const [resolus, noms] = await Promise.all([resolveEntryBlocksInRulesetBatch(supabase, rulesetId, keys), resolveRuleNames(supabase, rulesetId, params.locale, keys)]);
+  const [resolus, noms] = await Promise.all([resolveEntryBlocksInRulesetBatch(supabase, rulesetId, fiches), resolveRuleNames(supabase, rulesetId, params.locale, fiches)]);
   for (const key of keys) {
-    const blocs = resolus.get(key);
+    const blocs = resolus.get(cleDeFicheDuSort(key));
     const casting = zSpellCastingBlockData.safeParse(blocs?.blocksByType.get("spell_casting"));
     if (!casting.success) continue;
     const effets = zEffectsBlockData.safeParse(blocs?.blocksByType.get("effects"));
@@ -186,7 +190,7 @@ export async function chargerSortsDesPnj(
     const caracteristique = resume.save ? caracteristiqueDe(resume.save.ability) : null;
     out.set(key, {
       key,
-      nom: noms.get(key) ?? blocs?.name ?? key,
+      nom: noms.get(cleDeFicheDuSort(key)) ?? blocs?.name ?? key,
       niveau: casting.data.level,
       genre: resume.genre,
       sauvegarde: caracteristique ? { caracteristique, surReussite: resume.save?.half ? "half" : "none" } : null,
@@ -364,6 +368,7 @@ export function resoudreSortDePnj(p: {
   }
   const joue = charge
     ? runEffectList({
+      parUnSort: true,
         effects: charge.effects,
         durableEffects: charge.durable_effects,
         actorId: lanceurId,
@@ -481,6 +486,7 @@ function eclatsDuSortDePnj(p: {
     actors[c.id] = { conditions: [], features: [], numbers: { [`save.${carac}`]: c.bonusSauvegarde(carac) }, ...(issue ? { saveOutcomes: { [carac]: issue } } : {}) };
   }
   const joue = runEffectList({
+    parUnSort: true,
     effects: [{ ...p.eclats, who: "target" }],
     durableEffects: [],
     actorId: p.lanceurId,

@@ -38,6 +38,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
+import { signesDesConsommateurs } from "@/src/server/services/consommateurs";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
@@ -67,6 +68,7 @@ import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
+import { natureDuRecit } from "@/src/server/services/natureDuRecit";
 import { ligneDeRoute } from "@/src/core/voyage/recit";
 import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
@@ -1044,7 +1046,9 @@ export async function buildSoloTurnContext(
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
   const retour = scene?.retourEnVille && scene.life?.cityId === scene.retourEnVille.cityId && scene.life.locationId === scene.locationId ? [{ name: scene.retourEnVille.nom, text: scene.retourEnVille.secret }] : [];
   const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene)];
-  const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])];
+  // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose.
+  const signes = scene ? await signesDesConsommateurs(supabase, { worldId: params.worldId, scene }) : new Map<string, string>();
+  const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
@@ -1073,6 +1077,9 @@ export async function buildSoloTurnContext(
       : null;
   const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase, ...(rueDit.peutSurnommer ? { nicknameOffer: true } : {}) } : joueurSurvie;
 
+  // V4-81 : ce qui pousse et vit là, seulement dehors et loin des rues.
+  const nature = scene && weatherCtx ? await natureDuRecit(supabase, { ...params, scene, contexte: weatherCtx, motsDuLieu: [locationEntity?.name ?? "", pieceCourante(scene) ?? ""].join(" ") }) : [];
+
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",
     player: joueur,
@@ -1092,6 +1099,7 @@ export async function buildSoloTurnContext(
     // V3.2-59 : la date du monde, lue sur le calendrier déjà chargé pour la météo (aucune lecture de plus). La saison est dans la ligne météo.
     dateLabel: scene && weatherCtx ? sceneDateLabel(scene.time.day, weatherCtx.calendar) : null,
     weather: scene && weatherCtx ? describeWeatherForAi(weatherForScene(weatherCtx, scene.time, pieceCourante(scene))) : null,
+    ...(nature.length > 0 ? { nature } : {}),
     ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,

@@ -49,6 +49,7 @@ import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
+import { cleDeLaLigne } from "@/lib/ui/voletDeCombat";
 import { selleDuVolet } from "@/lib/ui/selleDuVolet";
 import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 import { useLienDePerception } from "./useLienDePerception";
@@ -155,9 +156,9 @@ export default function EcranDeCombatJoueuse({
   const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
-  const effets = zonesEtEffetsJoueuse({ zones, participants, auras: combat.auras ?? [] });
   // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.
   const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
+  const effets = zonesEtEffetsJoueuse({ zones, participants, auras: combat.auras ?? [], savoir });
   // V4-138 (esquisse 3A) : le lien de la Perception transférée, relu quand le round ou le tour change.
   const lienDePerception = useLienDePerception(entityId, campaignId, perceptionTransferee && combat.status === "running", combat.round, combat.turnIndex);
   const bandeauPerception = texteBandeauPerception(lienDePerception, (label) => tj("perceptionTransferee", { label }));
@@ -245,7 +246,7 @@ export default function EcranDeCombatJoueuse({
         <VoletDeCombat
           worldSlug={worldSlug}
           campaignId={campaignId}
-          cible={{ kind: "pj", entityId, entityName }}
+          cible={{ kind: "pj", entityId, entityName, ligne: cleDeLaLigne({ pv: moi.hp?.current ?? null, pvTemporaires: moi.hp?.temp ?? 0, etats: moi.conditions }) }}
           estMj={false}
           etatsDisponibles={etatsDisponibles}
           tour={{
@@ -261,7 +262,7 @@ export default function EcranDeCombatJoueuse({
               ? { onFinir: () => void finirMonTour(moi.id), finDeLaJoueuse: { demandee: combat.finDeTour?.demandee === true || finEnvoyee === cleDuTour(combat) } }
               : {}),
           }}
-          allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
+          allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id && !p.spellObject).map((p) => ({ id: p.id, label: p.label }))}
           apresGeste={onRelire}
           selle={combat.status === "running" ? selleDuVolet(participants.map((p) => ({ id: p.id, label: p.label, conditions: p.conditions, hpCurrent: p.hp?.current ?? null, objetDeSort: p.spellObject === true })), moi.id) : null}
         />
@@ -359,7 +360,8 @@ export default function EcranDeCombatJoueuse({
           </div>
           {ficheOuverte && !voletEnOnglet && (
             <FeuilleDuBas titre={t("maFicheTitre")} titreVisible onFermer={() => setFicheOuverte(false)}>
-              <div className="h-[70dvh]">{volet}</div>
+              {/* V4-166 : une hauteur minimale, pas fixe ; à 70 % d'un petit téléphone, les capsules du haut écrasaient les onglets à zéro. */}
+              <div className="min-h-[70dvh]">{volet}</div>
             </FeuilleDuBas>
           )}
         </>

@@ -13,6 +13,8 @@ import type {
   ClassProgressionBlockData,
   ConditionEffectsBlockData,
   CurrencySystemBlockData,
+  DependenceBlockData,
+  SubstanceBlockData,
   CustomTableBlockData,
   DescriptionBlockData,
   LegendaryActionsBlockData,
@@ -754,6 +756,66 @@ function ForcedSaveFailures({ data }: { data: ForcedSaveFailuresBlockData }) {
   );
 }
 
+const DEGRES: Record<SubstanceBlockData["degree"], string> = { none: "aucune", mild: "légère", moderate: "moyenne", severe: "sévère" };
+
+/** V4-218 — une dose : la dépendance qu'elle peut installer, et ce qui souffre du manque. Son effet se lit dans la description. */
+function SubstanceView({ data }: { data: SubstanceBlockData }) {
+  return (
+    <ul className="flex flex-col gap-1 text-sm text-ink">
+      <li>
+        Dépendance {DEGRES[data.degree]}
+        {data.dc ? ` (DD ${data.dc})` : ""}
+        {data.withdrawal_ability && data.degree === "mild" ? ` ; en manque, désavantage aux tests de ${abilityLabel(data.withdrawal_ability)}` : ""}
+      </li>
+      {data.poison && <li>Une dose expose aussi à un poison.</li>}
+      {data.lot && <li>Un lot en gros donne {data.lot.doses} doses.</li>}
+    </ul>
+  );
+}
+
+/** V4-218 — la table des degrés de dépendance du ruleset. */
+function DependenceView({ data }: { data: DependenceBlockData }) {
+  const degres = ["mild", "moderate", "severe"] as const;
+  const lignes: { nom: string; valeur: (d: DependenceBlockData["degrees"]["mild"]) => string }[] = [
+    { nom: `DD (${abilityLabel(data.save)})`, valeur: (d) => String(d.dc) },
+    { nom: `Première sauvegarde, sur ${data.window_days} jours`, valeur: (d) => `${d.first_save_at}ᵉ prise` },
+    { nom: "Jours avant le manque", valeur: (d) => String(d.delay_days) },
+    { nom: "Effet du manque", valeur: (d) => (d.withdrawal.kind === "disadvantage" ? "désavantage aux tests d’une caractéristique" : `Épuisement ${d.withdrawal.levels}${d.withdrawal.resists_rest ? ", qu’aucun repos ne retire" : ""}`) },
+    { nom: "Réussites d’affilée pour guérir", valeur: (d) => String(d.successes) },
+  ];
+  return (
+    <div className="flex flex-col gap-1.5 overflow-x-auto text-sm text-ink">
+      <table className="w-full text-left">
+        <thead>
+          <tr className="text-xs text-ink-muted">
+            <th className="py-1 pr-3 font-medium">Degré</th>
+            {degres.map((d) => (
+              <th key={d} className="py-1 pr-3 font-medium">
+                {DEGRES[d]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={l.nom} className="odd:bg-panel-sunken/60">
+              <th className="py-1 pr-3 font-normal text-ink-soft">{l.nom}</th>
+              {degres.map((d) => (
+                <td key={d} className="py-1 pr-3">
+                  {l.valeur(data.degrees[d])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-xs text-ink-muted">
+        Chaque prise de trop : DD +{data.dc_per_dose}. Chaque jour sans prise : DD −{data.dc_per_day}, jusqu’à la base. Soins : Médecine DD {data.care_dc}.
+      </p>
+    </div>
+  );
+}
+
 /**
  * V3.1-218 (ADR 0102) — le système monétaire de la fiche « Pièces de
  * monnaie » : chaque pièce, sa valeur en pièces de cuivre et son rôle, puis
@@ -1399,6 +1461,8 @@ export function renderBlockData(
   if (blockType === "forced_save_failures") return <ForcedSaveFailures data={data as ForcedSaveFailuresBlockData} />;
   if (blockType === "modifiers") return <Modifiers data={data as ModifiersBlockData} />;
   if (blockType === "triggers") return <Triggers data={data as TriggersBlockData} />;
+  if (blockType === "substance") return <SubstanceView data={data as SubstanceBlockData} />;
+  if (blockType === "dependence") return <DependenceView data={data as DependenceBlockData} />;
   if (blockType === "currency_system") return <CurrencySystemView data={data as CurrencySystemBlockData} />;
   return null;
 }

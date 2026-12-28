@@ -273,6 +273,8 @@ export interface SheetResource {
   recharge_amount?: RuleResource["recharge_amount"];
   /** V4-111 (brique A5) : le jet de la dernière charge (l'objet détruit ou devenu ordinaire). */
   last_charge?: RuleResource["last_charge"];
+  /** V4-197 (Présage) : le dé tiré et noté à chaque Repos long. */
+  rest_value?: RuleResource["rest_value"];
   /** Clé de la fiche (ou de l'objet) qui la déclare. */
   source: string;
 }
@@ -1730,6 +1732,7 @@ function computeResources(p: {
           ...(r.regain ? { regain: r.regain } : {}),
           ...(r.recharge_amount ? { recharge_amount: r.recharge_amount } : {}),
           ...(r.last_charge ? { last_charge: r.last_charge } : {}),
+          ...(r.rest_value ? { rest_value: r.rest_value } : {}),
           source: src.key,
         });
       else if (max === existing.max) {

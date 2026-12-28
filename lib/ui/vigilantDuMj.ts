@@ -1,5 +1,5 @@
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
-import { CLE_DEMANDE_VIGILANT, CLE_OFFRE_VIGILANT, fenetreVigilantOuverte, partenairesVigilant, type LigneVigilant } from "@/src/core/rules/vigilant";
+import { CLE_DEMANDE_VIGILANT, CLE_OFFRE_VIGILANT, fenetreVigilantOuverte, offreAMontrer, partenairesVigilant, type LigneVigilant } from "@/src/core/rules/vigilant";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import type { VueVigilant } from "@/src/server/services/vigilantTable";
 
@@ -20,8 +20,10 @@ export function vigilantDesLignes(lignes: readonly CombatParticipantRow[], comba
     const demandeur = once[CLE_DEMANDE_VIGILANT] ? lignes.find((l) => l.id === once[CLE_DEMANDE_VIGILANT]) : undefined;
     const vues: VueVigilant[] = [];
     if (demandeur) vues.push({ demande: { allieId: ligne.id, de: { id: demandeur.id, label: demandeur.label, initiative: demandeur.initiative }, monInitiative: ligne.initiative } });
-    if (once[CLE_OFFRE_VIGILANT]) {
-      const partenaires = partenairesVigilant(lignes.map(enLigneVigilant), ligne.id).map((p) => ({ ...p, pnj: false }));
+    // V4-166 : sans personne avec qui échanger, l'offre ne se montre pas.
+    const lues = lignes.map(enLigneVigilant);
+    if (once[CLE_OFFRE_VIGILANT] && offreAMontrer(lues, ligne.id)) {
+      const partenaires = partenairesVigilant(lues, ligne.id).map((p) => ({ ...p, pnj: false }));
       vues.push({ offre: { ligneId: ligne.id, monInitiative: ligne.initiative, attente: null, partenaires } });
     }
     return vues.map((vue) => ({ ligne, vue }));

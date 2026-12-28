@@ -35,6 +35,8 @@ export interface ReglageDuCran {
   narrations: number;
   /** Combien de présents sont décrits. */
   presents: number;
+  /** V4-81 — combien de détails de nature, dehors (`natureARaconter`). */
+  nature: number;
   /** Vrai : la description, le tempérament et ce qu'on a remarqué de chaque présent ; faux : qui il est, en quelques mots. */
   presentsDetailles: boolean;
 }
@@ -48,6 +50,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     sections: new Set(),
     narrations: 0,
     presents: 5,
+    nature: 1,
     presentsDetailles: false,
   },
   moyen: {
@@ -58,6 +61,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     sections: new Set<SectionDuCran>(["description-du-lieu", "plan", "ailleurs", "la-rue", "actions-precedentes"]),
     narrations: 1,
     presents: 8,
+    nature: 2,
     presentsDetailles: true,
   },
   grand: {
@@ -68,6 +72,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     sections: new Set<SectionDuCran>(["description-du-lieu", "plan", "ailleurs", "la-rue", "actions-precedentes", "pieces", "quetes", "wiki"]),
     narrations: 4,
     presents: 12,
+    nature: 3,
     presentsDetailles: true,
   },
 };
