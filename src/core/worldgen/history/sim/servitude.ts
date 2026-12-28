@@ -7,7 +7,7 @@ import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
 import { idOf, type Cause, type SimEvent } from "./journal";
-import { misere } from "./mesures";
+import { misere } from "./garde";
 import type { MondeSim } from "./monde";
 import { melangerReligions } from "./religions";
 import { oter } from "./reponses";

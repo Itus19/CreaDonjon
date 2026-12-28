@@ -46,6 +46,8 @@ export interface CastPerson {
   age?: number;
   /** V4-221 — Ce que le manque pèse sur elle, de 0 à 100 (`worldgen/condition.ts`). Absent : inconnu, donc personne dans le besoin. */
   pression?: number;
+  /** V4-49 — Elle cache une liaison qui lui coûterait cher (`worldgen/intimeEnVille.ts`). Absent : rien de connu. */
+  amourCache?: boolean;
   /** V4-39 — L'institution de la ville dont elle est (`worldgen/societeEnVille.ts`). Absent : aucune, ou inconnue. */
   institution?: CleDInstitution;
 }
@@ -204,6 +206,8 @@ function meets(
     }
     case "in_need":
       return (person.pression ?? 0) >= DANS_LE_BESOIN;
+    case "hidden_love":
+      return person.amourCache === true;
     case "institution":
       return person.institution !== undefined && condition.in.includes(person.institution);
     case "kin": {

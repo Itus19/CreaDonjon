@@ -95,6 +95,12 @@ export interface ContexteFamilial {
   nobles?: ReadonlySet<string>;
   /** Les mariages d'alliance entre maisons (§16.3), dans les deux sens : ils valent un conjoint écrit. */
   unions?: ReadonlyMap<string, string>;
+  /**
+   * V4-49 — ce que les usages de la ville font de cette personne (identifiant
+   * stable, âge) : seule, en couple sans noces, mariée ou veuve. Absent ou
+   * `null` : la ville n'a pas d'usages connus, une union simple se tire.
+   */
+  situation?: (cle: string, age: number) => "single" | "couple" | "married" | "widowed" | null;
 }
 
 /** Le nombre moyen d'enfants d'un couple, selon la taille de la ville (point de départ, à régler). */
@@ -217,10 +223,13 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     const jet = u(100);
     const ageConjoint = Math.max(AGE_ADULTE, age + u(17) - 8);
     const vieConjoint = vie();
-    const spouse = jet < pMarie ? proche("spouse", 0, ageConjoint, ageConjoint < vieConjoint) : null;
+    const situation = ctx.situation?.(key, age) ?? null;
+    const marie = situation === null ? jet < pMarie : situation === "married" || situation === "widowed";
+    const spouse = marie ? proche("spouse", 0, ageConjoint, situation === null ? ageConjoint < vieConjoint : situation === "married") : null;
 
     let nEnfants = binom(6, Math.min(1, m / 6));
-    if (!spouse) nEnfants = Math.floor(nEnfants / 2);
+    // Un couple sans noces a autant d'enfants qu'un autre ; son partenaire n'est pas un conjoint.
+    if (!spouse && situation !== "couple") nEnfants = Math.floor(nEnfants / 2);
     const fertile = age >= AGE_ADULTE + 1 ? Math.min(6, Math.floor((Math.min(age, 50) - AGE_ADULTE) / 2) + 1) : 0;
     nEnfants = Math.min(nEnfants, fertile);
     const plafondEnfants = Math.min(age, spouse?.age ?? age) - ECART_PARENT_ENFANT_MIN;

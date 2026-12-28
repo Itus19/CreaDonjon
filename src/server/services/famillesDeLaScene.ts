@@ -43,6 +43,7 @@ export async function prochesDontParler(
     relations: relations.map((r) => ({ from: r.source_entity_id, type: String(r.relation_type), to: r.target_entity_id })),
     relationsDesNotables: notables.relations,
     presents: p.presents,
+    ville: p.settlement,
   });
   return { proches, pages };
 }

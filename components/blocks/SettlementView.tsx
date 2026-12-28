@@ -2,6 +2,7 @@ import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
 import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
+import { phrasesDesUsages, usagesDeLIntime } from "@/src/core/worldgen/intime";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE } from "@/src/core/worldgen/puissances";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
@@ -24,6 +25,7 @@ import { politiquesDeLaVille, type SettlementBlockData, type SettlementShare } f
  * V4-87 : ce que son État, ou le MJ, règle du commerce, une ligne par denrée.
  * V4-42 : la puissance qui tient le pays, la place de la magie et la terre marquée, sur trois lignes ordinaires.
  * V4-219 : ce que la loi y fait de la servitude, les gens tenus et le marché, en mots.
+ * V4-49 : ses usages des couples et des unions, une phrase par ligne.
  * V4-39 : ce qui frappe dans ses classes, puis ses institutions, une ligne chacune, avec leur origine et leur poids en mots.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
@@ -55,6 +57,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
   const traces = data.history_present?.traces ?? [];
+  const usages = usagesDeLIntime(data.history_present);
   const loi = loiDeLaVille(data);
   const violence = violenceDeLaVille(data, null, loi);
   const commerce = politiquesDeLaVille(data);
@@ -155,6 +158,20 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
                     · {t(`foiStatuts.${f.status}`)}
                     {f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
+      {usages !== null && (
+        <div className="contents">
+          <dt className={libelle}>{t("unions")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {phrasesDesUsages(usages).map((u) => (
+                <li key={u} className="text-ink">
+                  {u}
                 </li>
               ))}
             </ul>

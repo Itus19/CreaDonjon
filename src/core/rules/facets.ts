@@ -29,7 +29,7 @@ import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
 // V3.2-147 : `magic` (il sait lancer des sorts), `spell_seen:<clé>` (vu, pas reconnu), `spell:<clé>` (reconnu), `npcSpells.ts`.
-const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|magic|nature|(?:law|edict):[a-z_]{1,32}|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap|taken):[A-Za-z0-9_-]{1,64})$/;
+const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|magic|nature|(?:law|edict|custom):[a-z_]{1,32}|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap|taken):[A-Za-z0-9_-]{1,64})$/;
 
 export function isFacetKey(value: string): boolean {
   // V3.2-63 : et les facettes de psyché (`pole:<clé>`, `aspiration:<id>`…, `psycheDecouverte.ts`).

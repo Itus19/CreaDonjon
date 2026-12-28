@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Intimates } from "./intime";
 import type { RegimeValues } from "./regime";
 import { EVENT_TYPES, eventsAt, eventsOfWeek, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "./events";
 
@@ -93,5 +94,21 @@ describe("les événements de la semaine", () => {
     };
     expect(count({ ...neutre, prosperity: 80 }, "foire")).toBeGreaterThan(count({ ...neutre, prosperity: -80 }, "foire"));
     expect(count(agite, "emeute")).toBeGreaterThan(count(paisible, "emeute"));
+  });
+});
+
+describe("l'intime dans les événements (V4-49)", () => {
+  const present = (intimates: Intimates | null): EventCity => ({ ...port, present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, mores: [0, 0, 0, 0, 0, 0], ...(intimates ? { intimates } : {}) } });
+  const compte = (city: EventCity, key: string) => uneAnnee(city, neutre).filter((e) => e.key === key).length;
+
+  it("un couple s'affiche là où l'on accueille, une liaison se découvre là où l'on réprouve", () => {
+    const [libre, stricte] = [present([8, 8, 8, 8]), present([-8, -8, -8, -8])];
+    expect(compte(libre, "couple_au_grand_jour")).toBeGreaterThan(compte(stricte, "couple_au_grand_jour"));
+    expect(compte(stricte, "liaison_decouverte")).toBeGreaterThan(compte(libre, "liaison_decouverte"));
+    expect(compte(libre, "union_punie")).toBe(0);
+  });
+
+  it("un monde sans usages connus n'en voit aucun", () => {
+    for (const key of ["couple_au_grand_jour", "liaison_decouverte", "union_punie"]) expect(compte(present(null), key)).toBe(0);
   });
 });

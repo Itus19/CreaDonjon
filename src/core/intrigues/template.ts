@@ -94,6 +94,8 @@ export const zRoleCondition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wronged"), bearer: zKey }),
   // V4-221 (specs/vie-du-monde.md §16.3) — Elle est dans le besoin : le manque la pousse à accepter ce qu'elle refuserait.
   z.object({ kind: z.literal("in_need") }),
+  // V4-49 (specs/histoire-du-monde.md §29) — Elle cache un amour que sa ville n'admet pas ; toujours une personne adulte.
+  z.object({ kind: z.literal("hidden_love") }),
   // V4-39 (specs/histoire-du-monde.md §27) — Elle est d'une de ces institutions de la ville.
   z.object({ kind: z.literal("institution"), in: z.array(z.enum(CLES_D_INSTITUTIONS as [CleDInstitution, ...CleDInstitution[]])).min(1) }),
   // V4-239 (specs/intrigues.md §18.1) — Les querelles de maisons : ce que la personne testée est pour le rôle cité.

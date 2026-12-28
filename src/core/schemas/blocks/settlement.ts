@@ -6,6 +6,7 @@ import { z } from "zod";
 import { zBandeDeVille } from "../../worldgen/bandes";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
+import { zIntimates } from "../../worldgen/intime";
 import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
 import { zMores } from "../../worldgen/moeurs";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
@@ -79,6 +80,8 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /** V4-49 : ses usages de l'intime, en dixièmes, dits en mots seulement (`usagesDeLIntime`). Facultatif, comme les mœurs. */
+  intimates: zIntimates.optional(),
   /**
    * V4-32 : de quels peuples descendent ses gens, et la graine qui donne à
    * chacun son visage (`repartitionsDeLaVille`). `climate` : celui de leur

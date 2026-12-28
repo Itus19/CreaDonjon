@@ -1,3 +1,4 @@
+import { INTIMATE_AXES, NB_INTIMES } from "../../intime";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES, CRISES, POIDS_DE_SUBIR, REPONSES, TRACES, TRACES_MAX, type CleDeTrace, type Crise, type EffetsDeTrace, type ReponsePossible, type TracePresente } from "../../reponses";
 import type { HistoryEvent } from "../simulate";
@@ -88,6 +89,8 @@ const STABILITE = Float64Array.from(CLES_DE_TRACES, (k) => TRACES[k].effets.stab
 const MOEURS = CLES_DE_TRACES.map((k) => MORES_AXES.map((axe) => TRACES[k].moeurs?.[axe] ?? 0));
 /** Les seuls axes que chaque trace pousse, et de combien. */
 const POUSSEES = MOEURS.map((m) => m.flatMap((v, a) => (v === 0 ? [] : [[a, PAS_DES_TRACES * POUSSEE * v] as const])));
+/** V4-49 — la même chose pour les usages de l'intime. */
+const POUSSEES_INTIMES = CLES_DE_TRACES.map((k) => INTIMATE_AXES.flatMap((axe, a) => (TRACES[k].intimes?.[axe] === undefined ? [] : [[a, PAS_DES_TRACES * POUSSEE * TRACES[k].intimes[axe]] as const])));
 const LOI = CLES_DE_TRACES.map((k) => TRACES[k].loi === true);
 /** Ce qu'on apprend et qui se perd : le reste est une loi, une coutume ou une foi. */
 const SAVOIR = CLES_DE_TRACES.map((k) => TRACES[k].famille === "inventer");
@@ -158,6 +161,8 @@ export interface Societe {
   stabilite: number;
   traces: readonly number[];
   vecu: number;
+  /** V4-49 — ses usages de l'intime (−1 à 1, dans l'ordre d'`INTIMATE_AXES`) ; absents sans les connaître. */
+  intimes?: readonly number[];
   /** V4-40 — sa terre, de −1 (ingrate) à 1 (grasse) ; 0 sans la connaître. */
   terre?: number;
   /** V4-42 — la place de la magie dans la ville, de 0 à 1 ; 0 sans la connaître. */
@@ -170,6 +175,7 @@ const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(m
 export function poidsDe(r: ReponsePossible, s: Societe): number {
   let f = 1;
   if (r.moeurs) for (let a = 0; a < NB_AXES; a++) f *= borner(1 + (r.moeurs[MORES_AXES[a]] ?? 0) * (s.moeurs[a] ?? 0), 0.1, 3);
+  if (r.intimes) for (let a = 0; a < NB_INTIMES; a++) f *= borner(1 + (r.intimes[INTIMATE_AXES[a]] ?? 0) * (s.intimes?.[a] ?? 0), 0.1, 3);
   f *= borner(1 + (r.richesse ?? 0) * s.richesse, 0.1, 3) * borner(1 + (r.stabilite ?? 0) * s.stabilite, 0.1, 3) * borner(1 + (r.terre ?? 0) * (s.terre ?? 0), 0.1, 3);
   // V4-42 : sans mages, personne ne guérit ni ne nourrit par la magie.
   if (r.magie !== undefined) f *= Math.min(3, r.magie * (s.magie ?? 0) ** 2);
@@ -256,6 +262,7 @@ function societeDe(state: WorldSimState, monde: MondeSim, i: number, crise: numb
   const e = state.politique.maitre[i] ?? -1;
   return {
     moeurs: state.moeurs ? state.moeurs.villes.slice(i * NB_AXES, (i + 1) * NB_AXES) : [],
+    ...(state.moeurs?.intimes ? { intimes: state.moeurs.intimes.slice(i * NB_INTIMES, (i + 1) * NB_INTIMES) } : {}),
     richesse: borner(state.economie.richesse[i] - 1, -1, 1),
     // Une ville libre se gouverne comme elle peut : ni ferme ni en morceaux.
     stabilite: e < 0 ? 0 : 2 * state.states[e].stabilite - 1,
@@ -474,6 +481,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
   const n = monde.siteIds.length;
   const p = state.population;
   const m = state.moeurs?.villes;
+  const intimes = state.moeurs?.intimes;
   for (let i = 0; i < n; i++) {
     const liste = r.traces[i];
     if (liste.length === 0) continue;
@@ -485,6 +493,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
       x[1] -= SAVOIR[x[0]] ? usure * oubli : usure;
       if (x[1] < OUBLI) oublie = true;
       if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
+      if (intimes) for (const [a, v] of POUSSEES_INTIMES[x[0]]) intimes[i * NB_INTIMES + a] = borner(intimes[i * NB_INTIMES + a] + v * x[1], -1, 1);
     }
     if (oublie) r.traces[i] = liste.filter((x) => x[1] >= OUBLI);
     relireFacteurs(r, i);
