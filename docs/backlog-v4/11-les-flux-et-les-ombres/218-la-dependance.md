@@ -1,4 +1,4 @@
-# ☐ V4-218 — La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-218 — La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -47,10 +47,17 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Trois prises rapprochées d'une substance forte installent une dépendance ; une seule non (test, chiffres des données).
-- [ ] Sans prise après le délai, le manque impose ses effets ; le sevrage réussi les retire (test).
-- [ ] Un PNJ et le personnage dépendants de la même substance suivent la même règle (test).
+- [x] Trois prises rapprochées d'une substance forte installent une dépendance ; une seule non (test, chiffres des données).
+- [x] Sans prise après le délai, le manque impose ses effets ; le sevrage réussi les retire (test).
+- [x] Un PNJ et le personnage dépendants de la même substance suivent la même règle (test).
 
 **Dépend de.** V4-217, V4-94 (fait). Avec V4-221.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026). Sans migration. Les décisions sont dans `specs/vie-du-monde.md` §16.6.
+- La règle : `src/core/rules/dependance.ts` (prise, tolérance, manque, sevrage, soins), branchée sur les afflictions (`afflictions.ts`, famille `dependance`). Aucun chiffre dans le code : deux blocs de règles neufs, `substance` et `dependence`, sur des types de fiche qui existaient (`item`, `rule`). Aucune brique d'effet neuve.
+- En jeu : prendre une dose par la phrase, en acheter une à une fumerie ou à qui revend, entamer un lot, mâcher une plante cueillie ; le jet de l'aube, le Repos long, les soins (un jour de repos, et les trois sorts qui soignent, qui agissent maintenant aussi sur les poisons et la peur en solo) ; l'onglet « Substance » du MJ ; la fiche dit la dépendance ou le manque.
+- Les PNJ : `dependancePnj.ts` rejoue leurs jours avec les mêmes fonctions ; le récit reçoit les signes.
+- L'import personnel lit les familles `Substances` et `Dependence`.
+- **Reste à l'auteur** : valider les effets, les prix et la table proposés, puis les importer dans son ruleset. Sans ces fiches, rien ne se joue.
+- **Laissé à V4-221** : la pression d'une personne en manque, la dose comme monnaie d'échange, et garder l'état d'un PNJ que le personnage a changé (la spec y demande l'accord de l'auteur avant toute migration).
+- Non fait : un verre d'alcool servi à table ne compte pas comme une prise (seule une dose qu'on porte compte). Pas joué dans un navigateur.

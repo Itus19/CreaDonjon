@@ -1,4 +1,5 @@
 import "server-only";
+import { niveauDEmplacementDansLaPhrase } from "@/src/core/rules/emplacementsOfferts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -96,6 +97,8 @@ export async function aptitudeParLaPhraseSolo(
       ...(parts ? { partage: { parts } } : {}),
       // V4-197 (Bastion de loi) : une quantité à choisir se dit (« avec 3 points ») ; rien de dit, la plus petite.
       ...(choisie.activation.amount ? { amount: quantiteDansLaPhrase(p.text) ?? 1 } : {}),
+      // V4-197 (Égide arcanique) : l'emplacement au choix se dit (« de niveau 3 ») ; rien de dit, le plus bas qui reste.
+      ...(choisie.activation.cost.any_slot && niveauDEmplacementDansLaPhrase(p.text) !== null ? { emplacement: niveauDEmplacementDansLaPhrase(p.text)! } : {}),
       ...(place && place !== "aucune" && place.destination ? { destination: place.destination } : {}),
     });
   let r = place === "aucune" ? null : await jouer();
