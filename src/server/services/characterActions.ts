@@ -133,6 +133,7 @@ import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spell
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
+import { sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { niveauDeMontee } from "@/src/core/rules/scaling";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
@@ -823,14 +824,14 @@ export async function rollWeaponDamage(
     attribution: { entityId: ctx.entityId, kind: "damage" },
     detail: {
       who: ctx.entityName,
-      what: `Degats — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
+      what: `Dégâts — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
       trace: damage.trace,
       damageType: weapon.damageType,
       critical: params.critical,
     },
   });
 
-  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${tenue.label}`, dice: des.aPart, critical: params.critical });
+  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Dégâts — ${tenue.label}`, dice: des.aPart, critical: params.critical });
 
   return { weaponLabel: tenue.label, damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
 }
@@ -978,6 +979,8 @@ export async function castSpell(
     damageType?: string;
     /** V4-114 : la variante choisie au lancer quand ce n'est pas une énergie (l'ordre d'Injonction). */
     variant?: string;
+    /** V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type, si une aptitude du lanceur le permet pour ce sort (sinon ignoré). */
+    convertirEn?: string;
     /**
      * V4-129 : le lancer gratuit d'une aptitude (`grantedSpells[].freeCast`). `auto` (défaut) : pris quand
      * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage) ;
@@ -1090,7 +1093,9 @@ export async function castSpell(
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
   // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
-  const verbal = casting?.success ? casting.data.components.includes("V") : false;
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante verbale ni somatique.
+  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null };
+  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposantesVS(ctx.sheet.features, sortVu) : false;
   if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
     return { error: "mouth_not_free" };
   }
@@ -1123,7 +1128,7 @@ export async function castSpell(
   // V4-120 : ce que l'exécuteur a résolu pour les cibles que l'appelant a passées (le solo).
   let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
-    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
+    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
     // V4-195 (Malédiction) : lancé à un emplacement assez haut, chaque effet de concentration du sort s'en passe.
     const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
     const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));
@@ -1137,7 +1142,10 @@ export async function castSpell(
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
     const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
-    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: niveauDeMontee(scalingData as unknown as ScalingBlockData | undefined, params.slotLevel, ctx.sheet.prerequisiteFacts.level), damageType: transmute ?? null }) : null;
+    // V4-197 (Sorts psychiques) : tous ses dégâts dans le type demandé, seulement si une aptitude le permet pour ce sort.
+    const inflige = effectsData !== undefined && JSON.stringify(effectsData).includes('"deal_damage"');
+    const conversion = params.convertirEn && typesDeConversion(ctx.sheet.features, { ...sortVu, inflige }).includes(params.convertirEn) ? params.convertirEn : null;
+    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: niveauDeMontee(scalingData as unknown as ScalingBlockData | undefined, params.slotLevel, ctx.sheet.prerequisiteFacts.level), damageType: transmute ?? null, convertirEn: conversion }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
     if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
@@ -1172,7 +1180,7 @@ export async function castSpell(
           return autre.total;
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-        const damageType = info.damageType ?? transmute ?? summary.damageType;
+        const damageType = info.damageType ?? conversion ?? transmute ?? summary.damageType;
         const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", spellKey: params.spellKey, ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);

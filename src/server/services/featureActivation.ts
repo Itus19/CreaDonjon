@@ -1,3 +1,5 @@
+import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
+import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import "server-only";
 import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
@@ -50,6 +52,7 @@ import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { jouerOuRendre, valeursDAvant, type Paiement } from "@/src/server/services/paiementDActivation";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
 import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
@@ -231,7 +234,14 @@ function savedAbilities(effects: readonly EffectNode[]): string[] {
   ];
 }
 
-export async function activateFeature(
+type ParamsDActivation = Parameters<typeof jouerLActivation>[1];
+
+/** V4-166 : l'activation, et ce qu'elle a coûté rendu si une écriture échoue avant tout effet (`jouerOuRendre`). */
+export async function activateFeature(supabase: TypedClient, params: ParamsDActivation): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
+  return jouerOuRendre((paiement) => jouerLActivation(supabase, params, paiement));
+}
+
+async function jouerLActivation(
   supabase: TypedClient,
   params: {
     entityId: string;
@@ -324,7 +334,8 @@ export async function activateFeature(
      * avec ce dé, sans coût ni limite ; une face que le serveur n'a pas tirée est refusée. L'appelant passe `skipBudget`.
      */
     tirageGarde?: number;
-  }
+  },
+  paiement: Paiement,
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { ok: false, reason: "not_found" };
@@ -363,6 +374,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-197 (Maléfice occulte) : un sort (ou une règle hors de la fiche) se joue avec les retouches que les aptitudes déclarent vers lui.
+  if (!possede) block = retoucherHorsDeLaFiche(ctx.sheet.features, params.ruleKey, block);
   // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
   if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
@@ -472,8 +485,11 @@ export async function activateFeature(
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
   // Un sort de réaction joué par sa fenêtre (`skipBudget`) le lance aussi : la réaction, déjà comptée par la fenêtre, est perdue.
   const echecGestuel = params.spell && !params.enchainee && !sansComposantes ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
-  const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
-  if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
+  const lanceDuSort = echecGestuel > 0 ? zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data : undefined;
+  const composantesDuSort = lanceDuSort?.components ?? [];
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante somatique.
+  const sansGeste = lanceDuSort !== undefined && sansComposantesVS(ctx.sheet.features, { classLists: lanceDuSort.classes ?? [], school: lanceDuSort.school ?? null });
+  if (echecGestuel > 0 && !sansGeste && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
     const perdu = params.skipBudget ? null : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
     return {
       ok: true,
@@ -1177,15 +1193,20 @@ export async function activateFeature(
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
   const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
   if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+    const paye = { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres };
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
-      patch: { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
+      patch: paye,
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
       actorUserId: params.callerId,
+    });
+    const avant = valeursDAvant(state, paye);
+    paiement.paye(async () => {
+      await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: avant, note: `${note} : échec, ce qui a été dépensé est rendu`, sessionId, actor: "player", actorUserId: params.callerId });
     });
   }
 
@@ -1233,6 +1254,7 @@ export async function activateFeature(
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
 
+  if (outcome.changes.length > 0) paiement.joue();
   // V4-193 (Protection contre le poison) : l'état que la carte fait cesser (« la cible n'est plus Empoisonnée »), par le
   // même chemin que les Restaurations à la table (V4-175) : l'effet qui le porte tombe avec lui, sinon l'état seul.
   const finsDEffets = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "end_effect" }> => e.action === "end_effect");
@@ -1493,6 +1515,8 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-166 : l'effet qui dure est posé, le paiement est acquis.
+  if (plan.plan.applied.length > 0) paiement.joue();
   // V4-197 (Rage du prédateur : Aigle) : un effet étiqueté `disengaged` posé sur soi vaut Se désengager ce tour-ci.
   if (plan.plan.applied.some((a) => a.bearer === params.entityId && a.tags?.includes("disengaged"))) {
     await poserRepli(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });

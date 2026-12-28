@@ -159,8 +159,12 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
     const ruine = state.population.ruinee[c];
     const maitre = state.states[state.politique.maitre[c]];
     if (!state.sites[c].founded && ruine !== null) because.push(eventId("ruin", ruine, monde.siteIds[c]));
-    // Un État déjà là au départ n'a pas d'acte de naissance au journal : rien à nommer.
-    else if (maitre !== undefined && maitre.naissance !== null && maitre.naissance > state.startYear && maitre.capitalSiteId === monde.siteIds[c]) because.push(eventId("state_birth", maitre.naissance, maitre.id));
+    // Seulement si elle l'a perdue à cette naissance ; un royaume qui reprend son ancienne capitale la soulève, et `relierLesCauses` retrouve ce soulèvement.
+    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c] && state.politique.maitres[c].at(-1)?.[0] === maitre.naissance) {
+      // Un État né avec sa ville (une colonie, le premier an) n'a pas d'entrée à lui : la fondation de sa capitale le dit.
+      const fondation = state.population.refondee?.[c] ? "refounding" : "founding";
+      because.push(state.population.fondeeEn[c] === maitre.naissance ? eventId(fondation, maitre.naissance, monde.siteIds[c]) : eventId("state_birth", maitre.naissance, maitre.id));
+    }
   }
   return { kind: "capitale_perdue", because };
 }

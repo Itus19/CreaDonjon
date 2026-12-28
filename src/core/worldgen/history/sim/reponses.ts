@@ -6,7 +6,7 @@ import type { WorldSimState } from "./etat";
 import { idOf, type Cause, type SimEvent } from "./journal";
 import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
-import { melangerReligions } from "./religions";
+import { melangerReligions, schismesDeLAnDernier } from "./religions";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -360,9 +360,8 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
   }
 
   // 1. Les crises que l'année a closes, dans l'ordre du journal ; ce que la couche écrit elle-même n'en est pas une.
-  const fin = journal.length;
-  for (let q = t.debutDuJournal; q < fin; q++) {
-    const evenement = journal[q];
+  // V4-52 : un courant naît en fin d'année, après cette couche ; on y répond l'année suivante.
+  for (const evenement of [...journal.slice(t.debutDuJournal), ...schismesDeLAnDernier(state, year, monde)]) {
     if (evenement.kind === "exodus") parLExode(state, evenement, year, graine, monde, t);
     const epreuve = epreuveDe(evenement);
     if (epreuve === null) continue;

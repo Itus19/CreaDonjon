@@ -1,3 +1,4 @@
+import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
 import { languesDuMonde } from "../langue";
@@ -136,8 +137,10 @@ export type HistoryEvent =
   | { kind: "independence"; year: number; siteId: string; fromStateId: string }
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
-  /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /** V3.2-199, V4-52 — un courant naît dans une religion : son motif, ses écarts (`ECARTS`), l'État où il naît (`null` : une ville libre) et les vingt premières villes qui le suivent. */
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; motive: MotifDeCourant; ways: string[]; stateId: string | null; siteIds: string[] }
+  /** V4-52 — la suite d'un courant : il s'éteint, rentre dans sa mère, ou devient une religion à part. */
+  | { kind: "faith"; year: number; form: "extinct" | "reunion" | "own_faith"; religionId: string; name: string; parentId: string; parentName: string }
   /**
    * V4-36 — ce qu'une société fait d'une crise : la trace (`TRACES`) qu'elle laisse, les villes où elle s'installe (les vingt premières, la capitale
    * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
@@ -184,7 +187,11 @@ export type HistoryEvent =
   /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
-  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string };
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
+  | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
+  /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
+  | { kind: "vice_policy"; year: number; stateId: string; trade: number; from: number; to: number };
 
 export interface Chronicle {
   startYear: number;
@@ -273,6 +280,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 27,
   state_religion: 28,
   schism: 29,
+  faith: 29.5,
   debt: 30,
   debasement: 31,
   bankruptcy: 32,
@@ -282,9 +290,11 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   land_ruined: 36,
   succession: 37,
   violence: 38,
-  servile_revolt: 39,
-  abolition: 40,
-  servitude_restored: 41,
+  drug_crisis: 39,
+  vice_policy: 40,
+  servile_revolt: 41,
+  abolition: 42,
+  servitude_restored: 43,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

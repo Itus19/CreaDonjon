@@ -5,6 +5,7 @@ import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
+import { direLesEcarts, type MotifDeCourant } from "../courants";
 import type { RoleDeFigure } from "./figures";
 import { APRES_LA_CRISE, TRACES } from "../reponses";
 
@@ -44,6 +45,10 @@ function a(name: string): string {
 function ordinal(n: number): string {
   return n === 1 ? "1er" : `${n}e`;
 }
+
+/** V4-217 — ce que fait un État d'un commerce de l'ombre, dans l'ordre de `STATUTS_LEGAUX`, et ces commerces. */
+const DECRET_FR = ["laisse libres", "taxe", "encadre", "prend en régie", "interdit"];
+const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "les combats de fosse"];
 
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
@@ -393,6 +398,30 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.kind === "debt" ? "detail" : "major",
       };
     }
+    // V4-217 — les drogues et les commerces du vice.
+    if (event.kind === "drug_crisis") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `Crise de la drogue ${a(nameOf(event.stateId))}`,
+        summary: `${villes.length > 1 ? "Les villes touchées" : "La ville touchée"} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}. ${event.endYear === null ? "Elle dure encore." : `Elle finit en ${event.endYear}.`}`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "vice_policy") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `${capitalize(nameOf(event.stateId))} ${event.from === event.to ? "soigne les victimes de la drogue" : `${DECRET_FR[event.to]} ${COMMERCE_FR[event.trade]}`}`,
+        summary: "",
+        visibility,
+        scope: "notable",
+      };
+    }
     if (event.kind === "debasement") {
       return {
         id: `history:${idOf(event)}`,
@@ -415,12 +444,12 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "notable",
       };
     }
-    // V3.2-199 — les religions : un genre de frise propre demandera une esquisse ; en attendant, « Autre ».
+    // V3.2-199, V4-52 — les religions, dans leur genre.
     if (event.kind === "state_religion") {
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
+        kind: "faith",
         title: `${capitalize(nameOf(event.stateId))} passe ${a(event.religionName)}`,
         summary: `Sa capitale quitte ${event.fromReligionName}.`,
         visibility,
@@ -432,11 +461,30 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
-        title: `Schisme : le ${event.name} se sépare ${de(event.parentName)}`,
-        summary: villes.length > 0 ? `Les villes ${de(nameOf(event.stateId))} le suivent : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
+        kind: "faith",
+        title: `Le ${event.name} se sépare ${de(event.parentName)}`,
+        summary: [
+          `${NAISSANCE_DU_COURANT[event.motive]}${event.stateId === null ? "" : `, chez ${nameOf(event.stateId)}`}.`,
+          villes.length > 0 ? `${villes.length === 1 ? "Une ville le suit" : "Des villes le suivent"} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
+          event.ways.length > 0 ? `${capitalize(direLesEcarts(event.ways))}.` : "",
+        ].filter((x) => x !== "").join(" "),
         visibility,
         scope: "major",
+      };
+    }
+    if (event.kind === "faith") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "faith",
+        title: { extinct: `Fin du ${event.name}`, reunion: `Le ${event.name} rentre dans sa religion mère`, own_faith: `Le ${event.name} devient une religion à part` }[event.form],
+        summary: {
+          extinct: `Plus personne ne suit ce courant né ${de(event.parentName)}.`,
+          reunion: `Ses fidèles reviennent ${a(event.parentName)}.`,
+          own_faith: `Ses fidèles ne se réclament plus ${de(event.parentName)}.`,
+        }[event.form],
+        visibility,
+        scope: event.form === "own_faith" ? "major" : "detail",
       };
     }
     // V4-36 — ce qu'une société a fait d'une crise : la loi, la coutume ou le savoir qu'elle en garde.
@@ -628,6 +676,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
   return [...chronicle.events.map(toEntryAvecNote), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
 }
 
+/** V4-52 — d'où vient un courant, en une phrase. */
+const NAISSANCE_DU_COURANT: Readonly<Record<MotifDeCourant, string>> = {
+  guerre: "Une longue guerre entre fidèles",
+  chute: "La chute d'un royaume",
+  pouvoir: "Un pouvoir qui veut son propre clergé",
+  peuple: "Un peuple conquis qui garde ses prières",
+  crise: "Un malheur dont on cherche le sens",
+  exode: "Des gens partis avec leurs dieux",
+  moeurs: "Une cour qui ne vit plus comme les autres",
+};
+
 /** V3.2-200 — la phrase qui nomme une figure dans l'entrée de son événement, en tournure épicène. */
 export function phraseDeFigure(role: RoleDeFigure, name: string, vaincu = false): string {
   switch (role) {
@@ -641,6 +700,8 @@ export function phraseDeFigure(role: RoleDeFigure, name: string, vaincu = false)
       return `${name} s'y illustre.`;
     case "guide":
       return `Les gens partis suivaient ${name}.`;
+    case "prophete":
+      return `On y écoutait prêcher ${name}.`;
   }
 }
 

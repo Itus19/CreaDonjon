@@ -59,9 +59,10 @@ export const seMange = (uses: readonly PlantUse[]) => uses.includes("edible") &&
 /**
  * Toutes les espèces qu'on peut trouver là, ce jour-là, dans cette famille.
  * `chasse` (V4-80) : le gros gibier compte aussi, celui que des gens du métier
- * rapportent ; seul, on le traque (V4-78).
+ * rapportent ; seul, on le traque (V4-78). `paysage` (V4-81) : aussi les
+ * plantes qui se voient sans rien donner à prendre.
  */
-export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, famille: ReserveFamily, options: { chasse?: true } = {}): EspecePossible[] {
+export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, famille: ReserveFamily, options: { chasse?: true; paysage?: true } = {}): EspecePossible[] {
   const climat = climatDeNature(c.climat);
   // On ne pêche que là où il y a de l'eau : un poisson de rivière n'attend pas que la carte dessine le ruisseau.
   const reliefIci = (r: (typeof NATURE_RELIEFS)[number]) => c.relief.includes(r) || (famille === "fish" && r === "river");
@@ -72,7 +73,7 @@ export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, fami
   const lire = (voulues: readonly Period[]): EspecePossible[] => [
     ...PLANTS.flatMap((p): EspecePossible[] => {
       const w = p.wild;
-      if (!w || w.family !== famille || w.parts.length === 0 || !w.biomes.includes(c.biome) || !convient(w) || !aLaPeriode(w.periods, voulues)) return [];
+      if (!w || w.family !== famille || (w.parts.length === 0 && !options.paysage) || !w.biomes.includes(c.biome) || !convient(w) || !aLaPeriode(w.periods, voulues)) return [];
       return [{ key: p.key, kind: "plant", family: famille, name: p.name, signs: w.signs, rarity: w.rarity, uses: w.uses, edible: seMange(w.uses), weight: POIDS[w.rarity] }];
     }),
     ...ANIMALS.flatMap((a): EspecePossible[] => {

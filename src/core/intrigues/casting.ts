@@ -1,3 +1,4 @@
+import { estDeCesArchetypes } from "../worldgen/archetypes";
 import { SeededRng } from "../dice/rng";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import { DANS_LE_BESOIN } from "../worldgen/condition";
@@ -162,7 +163,7 @@ function meets(
     case "motive":
       return person.motive !== null && condition.in.includes(person.motive);
     case "archetype":
-      return person.archetype !== null && condition.in.includes(person.archetype);
+      return estDeCesArchetypes(person.archetype, condition.in);
     case "pole":
       return inBounds(person.poles[condition.key] ?? 0, condition.min, condition.max);
     case "relation": {

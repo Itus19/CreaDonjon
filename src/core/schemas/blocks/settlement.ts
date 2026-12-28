@@ -1,6 +1,7 @@
 import { zServitudePresente } from "../../worldgen/servitude";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
+import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { zMores } from "../../worldgen/moeurs";
 import { zLangue } from "../../worldgen/langue";
@@ -85,10 +86,19 @@ export const zSettlementHistoryPresent = z.object({
   scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
   /** V4-219 : ce que la loi de son État fait de la servitude, les gens qui y sont tenus, d'où ils viennent, et si l'on en vend. */
   bondage: zServitudePresente.optional(),
+  /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
+  faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
   /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
   memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
+  /**
+   * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
+   * maisons closes et combats, et la loi de l'État sur chacun des quatre
+   * commerces (rangs de `STATUTS_LEGAUX`). Facultatif : absent d'une histoire
+   * plus ancienne.
+   */
+  vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

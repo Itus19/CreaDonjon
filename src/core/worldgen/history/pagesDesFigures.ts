@@ -27,6 +27,7 @@ export const ARCHETYPE_DE_FIGURE: Readonly<Record<FigureDuResume["role"], string
   fondateur: "figure_fondateur",
   heros: "figure_heros",
   guide: "figure_guide",
+  prophete: "figure_prophete",
 };
 
 /** Le rôle dit sans genre (écriture inclusive du projet : tournure épicène d'abord). */
@@ -36,6 +37,7 @@ const ROLE: Readonly<Record<FigureDuResume["role"], string>> = {
   fondateur: "Fondation",
   heros: "Figure d'un fléau",
   guide: "À la tête d'un exode",
+  prophete: "À l'origine d'un courant religieux",
 };
 
 const GENRE: Readonly<Record<FigureDuResume["genre"], string>> = { f: "Féminin", m: "Masculin", n: "Neutre" };
@@ -87,6 +89,7 @@ const SON_ROLE: Readonly<Record<FigureDuResume["role"], string>> = {
   fondateur: "Cette figure en est à l'origine.",
   heros: "Cette figure s'y illustre.",
   guide: "Les gens partis suivent cette figure.",
+  prophete: "On vient écouter prêcher cette figure.",
 };
 
 /**

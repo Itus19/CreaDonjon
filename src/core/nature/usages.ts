@@ -58,6 +58,8 @@ export function denreeDeLaRecolte(species: string, family: ReserveFamily): Famil
   if (family === "wood") return "timber";
   if (family === "fish") return "fish";
   if (family === "small_game" || family === "big_game" || family === "predators") return "meat";
+  // V4-217 : une plante qui ne sert qu'à l'esprit suit le cours des drogues, donc la loi du pays.
+  if (uses.length === 1 && uses[0] === "drug") return "drugs";
   return estUnSimple(uses, family) ? "remedies" : "produce";
 }
 

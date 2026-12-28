@@ -1,3 +1,4 @@
+import { foisDuResume } from "./present";
 import { SeededRng } from "../../dice/rng";
 import type { HistorySummary, ResumeEfface, ResumeRecit } from "../../schemas/blocks/historySummary";
 import type { TextBlockData } from "../../schemas/blocks/text";
@@ -98,7 +99,7 @@ function nomsDe({ world, resume }: MondeDesRecits): Noms {
 
 /** « le Royaume de… », « la Marche de… », « l'Empire de… » ; un autre nom reste tel quel. */
 function leNom(name: string): string {
-  if (/^(Royaume|Duché|Comté|Rite|Culte|Clan) /.test(name)) return `le ${name}`;
+  if (/^(Royaume|Duché|Comté|Rite|Culte|Clan|Chemin|Nouveau rite|Vieux rite) /.test(name)) return `le ${name}`;
   if (/^(Cité|Marche|République|Principauté) /.test(name)) return `la ${name}`;
   if (/^(Empire|Église|Ordre|Union) /.test(name)) return `l'${name}`;
   return name;
@@ -123,7 +124,7 @@ const cites = (factId: string) => factId.split(/[:+>]/).slice(2);
 
 const SUJET_DU_GENRE: Readonly<Record<string, SujetDeRecit>> = {
   war_end: "guerre", town_taken: "guerre", uprising: "guerre", tax_revolt: "guerre", servile_revolt: "guerre",
-  schism: "foi", state_religion: "foi",
+  schism: "foi", state_religion: "foi", faith: "foi",
   epidemic: "fleau", famine: "fleau", drought: "fleau", flood: "fleau", storm: "fleau", earthquake: "fleau", locusts: "fleau", eruption: "fleau", fire: "fleau", exodus: "fleau", ruin: "fleau",
   state_birth: "royaume", abolition: "royaume", servitude_restored: "royaume", state_fall: "royaume", treaty: "royaume", capital_moved: "royaume", refounding: "royaume", independence: "royaume", rallying: "royaume",
 };
@@ -149,7 +150,7 @@ export function recitsDeLaVille({ world, resume }: MondeDesRecits, siteId: strin
     const sujet = SUJET_DU_GENRE[genreDe(id)];
     const year = anneeDe(id);
     if (!sujet) return;
-    const sujets = [...cites(id), ...(fait ? [...fait[1], ...fait[2], ...(fait[5] ? [fait[5]] : []), ...(fait[6] ? [fait[6][0]] : [])] : [])];
+    const sujets = [...cites(id), ...(fait ? [...fait[1], ...fait[2], ...(fait[5] ? [fait[5]] : []), ...(fait[6]?.[0] ? [fait[6][0]] : [])] : [])];
     const artefact = artefacts.find((a) => (a.figureId !== null && (a.figureId === `figure:${id}` || a.figureId === legende?.figureId)) || (genreDe(id) === "state_fall" && a.stateId === cites(id)[0] && a.genre === "couronne")) ?? null;
     const recit: Recit = { id, sujet, year, dIci: false, fait, legende, efface: null, lieu: lieux.get(id) ?? null, artefact };
     out.push(recit);
@@ -210,6 +211,10 @@ export function campDe(m: MondeDesRecits, fait: ResumeRecit, qui: { siteId: stri
   const site = m.world.sites.find((s) => s.id === qui.siteId);
   if (!site) return null;
   if (schisme) {
+    // V4-52 : ce que la ville suit aujourd'hui, sinon la religion de la carte.
+    const foi = foisDuResume(m.resume, qui.siteId)[0]?.id;
+    if (foi !== undefined && un.includes(foi)) return { camp: 1, id: foi };
+    if (foi !== undefined && deux.includes(foi)) return { camp: 2, id: foi };
     if (site.religionId && un.includes(site.religionId)) return { camp: 1, id: site.religionId };
     if (site.religionId && deux.includes(site.religionId)) return { camp: 2, id: site.religionId };
     return site.stateId === schisme[0] ? { camp: 1, id: un[0]! } : null;
@@ -374,7 +379,7 @@ export function veriteDe(m: MondeDesRecits, r: Recit): string {
   }
   if (!r.fait) return `An ${r.year} : ${faitEnMots(r.id, noms)}.`;
   const [factId, un, deux, issue, morts, villeId, schisme] = r.fait;
-  if (schisme) return `An ${r.year} : ${leNom(schisme[1])} se sépare ${deNom(schisme[2])}, porté par ${leNom(noms.etat(schisme[0]))}.`;
+  if (schisme) return `An ${r.year} : ${leNom(schisme[1])} se sépare ${deNom(schisme[2])}${schisme[0] === null ? "" : `, chez ${leNom(noms.etat(schisme[0]))}`}.`;
   const [a, b] = [un, deux].map((ids) => liste(ids.map((id) => leNom(noms.etat(id)))));
   if (genreDe(factId) === "town_taken") return `An ${r.year} : ${a} assiège et prend ${noms.ville(villeId ?? "")}, que tenait ${b}.`;
   const fin = issue === 0 ? "Paix blanche." : `Victoire ${issue === 1 ? "de l'attaque" : "de la défense"}.`;
