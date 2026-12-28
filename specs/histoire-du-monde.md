@@ -117,7 +117,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 ### 5.6 La politique et la guerre
 
 - **La stabilité** d'un État monte avec la paix, la prospérité, une succession sans heurt, l'unité de peuple ; elle baisse avec la famine, la défaite, l'épidémie, le trésor vide, les villes d'un autre peuple, l'éloignement de la capitale.
-- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte). Une alliance entraîne l'allié.
+- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte), convoitise d'une denrée altérée que le voisin tient et que l'attaquant n'a pas (cause `convoitise`, avec la ville, V4-103). Une alliance entraîne l'allié.
 - **La guerre se joue année par année** : chaque camp lève une armée selon sa population et son trésor ; les pertes, la lassitude et le pillage des villes frontalières s'accumulent ; un siège peut prendre une ville. La paix se signe quand un camp s'épuise.
 - **La paix a des effets** : villes cédées (frontières qui bougent), tribut, vassalité, rancune durable chez le perdant. La défaite rend l'usurpation plus probable (couche 3 existante).
 - **Les révoltes et sécessions** : une région lointaine, d'un autre peuple, dans un État instable, peut se soulever. Une révolte réussie fonde un nouvel État (nom tiré du peuple de la région).

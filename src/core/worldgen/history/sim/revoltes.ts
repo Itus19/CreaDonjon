@@ -152,7 +152,10 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
     const ruine = state.population.ruinee[c];
     const maitre = state.states[state.politique.maitre[c]];
     if (!state.sites[c].founded && ruine !== null) because.push(eventId("ruin", ruine, monde.siteIds[c]));
-    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c]) because.push(eventId("state_birth", maitre.naissance, maitre.id));
+    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c]) {
+      // Un État né avec sa ville (une colonie, le premier an) n'a pas d'entrée à lui : la fondation de sa capitale le dit.
+      because.push(state.population.fondeeEn[c] === maitre.naissance ? eventId("founding", maitre.naissance, monde.siteIds[c]) : eventId("state_birth", maitre.naissance, maitre.id));
+    }
   }
   return { kind: "capitale_perdue", because };
 }

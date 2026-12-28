@@ -39,6 +39,17 @@ Les plantes cultivées du catalogue de la nature (`specs/faune-et-flore.md` §3.
 
 Une ville dont les champs, la forêt ou la mine touchent une terre à forte empreinte magique (`specs/faune-et-flore.md` §3.8) produit une **denrée nommée altérée** : un vin, un grain, un fer, un bois à part. Tirée à graine fixe par monde, une par ville au plus, peu de villes par monde. Elle suit les calculs d'une denrée nommée ; sa propriété vient de la même table que les plantes altérées, avec les chiffres des règles. Dans l'histoire, elle enrichit la ville et attire les convoitises : une cause de guerres, de monopoles (§6) et de contrebande.
 
+**Telles qu'elles sont codées (V4-103).** Règles de construction, à relire par la rédaction.
+
+- **Où** : les villes des sources naturelles d'empreinte **forte** seulement, là depuis toujours, pour que l'histoire et le présent lisent la même liste. Quatre sur cinq en ont une, si elles produisent déjà la famille (3 sur 4 ou plus). Zéro à cinq villes par monde.
+- **Quoi** : un catalogue fermé (`src/core/economie/denreesAlterees.ts`), six natures : vin, blé, herbes, bois, fer, laine. Pour le vin et le blé, la teinte de la terre choisit la propriété ; les matières gardent leur usage en mieux. Une nature que le monde n'a pas encore passe avant.
+- **L'abondance** : 1 chez elle, moins ce que la route en use : abondante sur place, ordinaire à cinq jours, rare à dix, introuvable plus loin, où les cours n'en parlent pas.
+- **Les prix (maison)** : 200 po le lot de vin ou de blé, soit dix portions ; 25 po la portion à l'auberge ; 50 po le lot de matière, ce qu'il remplace dans un ouvrage.
+- **S'en servir** : un lot s'ouvre en dix portions, et une portion a les effets d'un pied altéré de même propriété. Un lot de matière se nomme dans l'ouvrage, comme un pied.
+- **Dans l'histoire** : la ville qui en produit est plus productive (+ 0,5), donc plus riche. Un État qui n'en a pas déclare plus volontiers la guerre au voisin qui en tient une (× 1,8) ; si rien ne pèse plus lourd, c'est la cause au journal (`convoitise`, avec la ville).
+- **En jeu** : l'auberge de la ville en sert (une semaine sur deux là où elle est ordinaire) ; près d'un tiers des rumeurs de prix, à portée des nouvelles, disent d'où elle vient.
+- Le monopole et la contrebande sur ces denrées viennent avec V4-87 et V4-88.
+
 ### 3.3 La famille « drogues » (Fable, 21 décembre, V4-213)
 
 Demande de l'auteur du 20 décembre. La liste des substances est `docs/economie/substances.md` ; l'histoire et les prix n'en connaissent qu'une famille, `drugs`.

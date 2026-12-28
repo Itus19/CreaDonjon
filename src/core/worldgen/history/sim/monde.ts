@@ -1,3 +1,4 @@
+import { denreesAlterees } from "../../../economie/alterees";
 import type { Biome } from "../../biomes";
 import type { AbstractWorld } from "../../world";
 
@@ -89,6 +90,8 @@ export interface MondeSim {
   popCarte: Float64Array;
   /** Ce que la ville récolte une année ordinaire (bouches-années), et la population qu'elle peut nourrir. */
   capacite: Float64Array;
+  /** V4-103 — 1 : la ville produit une denrée altérée par la magie. */
+  alteree: Uint8Array;
   /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte et le fleuve. */
   productivite: Float64Array;
 }
@@ -117,6 +120,8 @@ export const PRODUCTIVITE_DU_BIOME: Readonly<Record<Biome, number>> = {
 /** La côte et le fleuve ajoutent chacun 0,1. */
 const BONUS_COTE = 0.1;
 const BONUS_FLEUVE = 0.1;
+/** V4-103 — une denrée que personne d'autre n'a : la ville en vit moitié mieux. */
+const BONUS_ALTEREE = 0.5;
 
 /** Les identifiants des villes et des emplacements libres, triés : l'indice d'une ville est son rang (spec §12.2). */
 export function siteIdsOf(world: AbstractWorld): string[] {
@@ -145,6 +150,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const horsCarte = new Uint8Array(n);
   const peuple = new Int32Array(n);
   const productivite = new Float64Array(n);
+  const alteree = new Uint8Array(n);
+  for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
@@ -166,7 +173,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     const cultureId = site?.cultureId ?? libre?.cultureId ?? null;
     peuple[i] = cultureId === null ? peupleIds.length : (peupleIndice.get(cultureId) ?? peupleIds.length);
     regionOfSite.push(site?.regionId ?? libre?.regionId ?? id);
-    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i];
+    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i] + BONUS_ALTEREE * alteree[i];
   });
 
   const regionIds = [...new Set(regionOfSite)].sort();
@@ -224,6 +231,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     menaceVolcan,
     popCarte,
     capacite,
+    alteree,
     productivite,
   };
 }

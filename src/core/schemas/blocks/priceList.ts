@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
 import { RESERVE_FAMILIES } from "../../nature/familles";
 import { CURRENCY_ORDER } from "../../rules/currency";
 
@@ -48,7 +49,7 @@ export const zPriceListOffer = z.object({
    */
   local: z.literal(true).optional(),
   /** V4-80 : une chose de la nature ou des champs, vendue à la portion ; elle entre dans le sac sous son nom (`inventory.wild`). */
-  wild: z.object({ family: z.enum(RESERVE_FAMILIES), species: z.string().min(1).max(80), edible: z.boolean(), /** V4-77 : ce qu'on peut en faire, écrit sur la ligne du sac. */ uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional() }).optional(),
+  wild: z.object({ family: z.enum(RESERVE_FAMILIES), species: z.string().min(1).max(80), edible: z.boolean(), /** V4-77 : ce qu'on peut en faire, écrit sur la ligne du sac. */ uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional(), /** V4-103 : la propriété d'une denrée altérée par la magie. */ altered: z.enum(CLES_D_ALTERATION).optional() }).optional(),
 });
 export type PriceListOffer = z.infer<typeof zPriceListOffer>;
 
