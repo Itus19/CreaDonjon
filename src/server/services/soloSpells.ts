@@ -101,7 +101,7 @@ import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
-import { expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { expirerApresGeste, expirerLesEffetsDeLaSource } from "@/src/server/services/effectExpiry";
 import { repousseParDecharge } from "@/src/core/rules/occultiste";
 import { pousser } from "@/src/server/services/soloBottes";
 import { SORT_D_IDENTIFICATION } from "@/src/core/rules/identification";
@@ -1598,6 +1598,12 @@ export async function castSoloSpell(
     const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : []), ...(spell.genre === "save" ? (["forced_save"] as const) : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+    // V4-247 (Duel forcé) : viser d'un sort un autre ennemi fait tomber ce que le personnage a posé sur un autre.
+    const visees = [...new Set(effects.flatMap((e) => ("who" in e && typeof e.who === "string" && e.who.startsWith("participant:") ? [e.who] : [])))];
+    // Sa concentration : ce sort-ci, ou celle qu'il tenait avant (l'état de jeu déjà lu pour le sort).
+    const concentre = cast.concentration?.current !== undefined || Boolean(zRuntimeState.safeParse(runtimeBefore).data?.concentration);
+    const liens = await expirerLesEffetsDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, gestes: ["spell_cast"], cibles: visees, concentre });
+    for (const t of liens) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé donne ses PV temporaires à l'allié nommé, sinon au clerc.
   if (params.campaignId && cast.lists?.includes("cleric") && slotLevel === 0) {

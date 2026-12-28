@@ -10,6 +10,7 @@ import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
 import { passageDuPortail } from "./portail";
+import { bornerALaLaisse, horsDeLaLaisse } from "./laisse";
 import { CIBLE_REUSSITE_SANS_DEGATS, faitsDeSauvegarde, reussiteSansDegatsEnSituation } from "./situation";
 import { degatsAvecDerobade } from "./roublard";
 import { effectsForSaveOutcome } from "./saveRequest";
@@ -303,5 +304,46 @@ describe("V4-247 — une zone garde la situation de ses modificateurs", () => {
     const figee = figerZone({ area: { shape: "emanation", size: 9, origin: "self" }, anchor: "bearer", affects: "allies", self: true, aura: true, modifiers: [{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }] }, {});
     expect(figee.modifiers).toEqual([{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }]);
     expect(reussiteSansDegatsEnSituation(figee.modifiers ?? [], faitsDeSauvegarde({ sort: true }))).toBe(true);
+  });
+});
+
+describe("V4-247 — Duel forcé : les fins par l'autre créature", () => {
+  const duel: DurableEffect = {
+    id: "duel-force", label: { fr: "Duel forcé" }, conditions: [], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: true, token: null,
+    ends_on: [
+      { event: "attack_hit", subject: "source", other: "not_bearer" },
+      { event: "spell_cast", subject: "source", other: "not_bearer" },
+      { event: "damage_taken", subject: "bearer", by: "source_side", other: "not_source" },
+    ],
+  };
+  const e = instantiateDurableEffect(duel, { bearer: "participant:ogre", source: "pj", activationId: "duel-force", round: 1, currentTurn: "pj" });
+  const tombe = (ev: Parameters<typeof expireEffects>[1]) => expireEffects([e], ev).expired.length === 1;
+  it("la source attaque un autre ennemi : le sort cesse ; la cible même, non", () => {
+    expect(tombe({ kind: "game_event", event: "attack_hit", subject: "pj", autre: ["participant:gob", "gob"] })).toBe(true);
+    expect(tombe({ kind: "game_event", event: "attack_hit", subject: "pj", autre: ["participant:ogre"] })).toBe(false);
+    expect(tombe({ kind: "game_event", event: "attack_hit", subject: "pj" })).toBe(false);
+    expect(tombe({ kind: "game_event", event: "spell_cast", subject: "pj", autre: ["participant:gob"] })).toBe(true);
+  });
+  it("un allié de la source blesse la cible : le sort cesse ; la source elle-même ou un ennemi, non", () => {
+    expect(tombe({ kind: "game_event", event: "damage_taken", subject: "participant:ogre", by: ["pj", "participant:loup"], autre: ["participant:loup"] })).toBe(true);
+    expect(tombe({ kind: "game_event", event: "damage_taken", subject: "participant:ogre", by: ["pj", "participant:loup"], autre: ["participant:pj", "pj"] })).toBe(false);
+    expect(tombe({ kind: "game_event", event: "damage_taken", subject: "participant:ogre", by: ["participant:gob"], autre: ["participant:gob"] })).toBe(false);
+  });
+});
+
+describe("V4-247 — Duel forcé : la laisse de 9 m", () => {
+  const lanceur = { x: 0, y: 0 };
+  it("un pas qui reste dans la laisse passe tel quel", () => {
+    expect(bornerALaLaisse({ x: 3, y: 0 }, { x: 8, y: 0 }, lanceur, 9)).toEqual({ x: 8, y: 0 });
+    expect(horsDeLaLaisse({ x: 3, y: 0 }, { x: 8, y: 0 }, lanceur, 9)).toBe(false);
+  });
+  it("un pas qui s'éloigne au-delà s'arrête au bout de la laisse", () => {
+    const p = bornerALaLaisse({ x: 3, y: 0 }, { x: 15, y: 0 }, lanceur, 9);
+    expect(p.x).toBeCloseTo(9, 5);
+    expect(horsDeLaLaisse({ x: 3, y: 0 }, { x: 15, y: 0 }, lanceur, 9)).toBe(true);
+  });
+  it("déjà au-delà (poussée), il peut revenir, pas s'éloigner davantage", () => {
+    expect(bornerALaLaisse({ x: 12, y: 0 }, { x: 10, y: 0 }, lanceur, 9)).toEqual({ x: 10, y: 0 });
+    expect(bornerALaLaisse({ x: 12, y: 0 }, { x: 14, y: 0 }, lanceur, 9).x).toBeCloseTo(12, 5);
   });
 });

@@ -41,6 +41,7 @@ import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
+import { bornerALaLaisse, horsDeLaLaisse, MARQUE_EN_LAISSE } from "@/src/core/rules/laisse";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
@@ -1382,6 +1383,18 @@ async function jouerTourDesPnjSansSelles(
   const surLePlanPnj = (p: CombatParticipantRow) => plan !== null && at[p.id] !== undefined && at[pj.id] !== undefined;
   /** V4-119 : les armes du ruleset et leurs bottes, lues une fois, seulement si un PNJ qui a le trait Maîtrise des armes frappe. */
   let armesDuRuleset: ArmeAvecBotte[] | undefined;
+  /**
+   * V4-247 (Duel forcé) — les lignes en laisse (la marque `en_laisse`) : la ligne de leur source et la longueur de la laisse.
+   * Lues une fois avant le tour des PNJ (`lireLesLaisses`), seulement si une ligne porte la marque.
+   */
+  let laisses = new Map<string, { ancreId: string; rayon: number; nom: string }>();
+  /** Le pas volontaire de cette ligne, borné par sa laisse ; `null` s'il tient tel quel (ou sans laisse). */
+  const bornerLePas = (id: string, de: Point, vers: Point): Point | null => {
+    const l = laisses.get(id);
+    const ancre = l ? at[l.ancreId] : undefined;
+    if (!l || !ancre || !horsDeLaLaisse(de, vers, ancre, l.rayon)) return null;
+    return bornerALaLaisse(de, vers, ancre, l.rayon);
+  };
   /** V4-179 : le pas d'un PNJ vers sa cible (`moveToward`), arrêté avant un mur qui bloque le passage (Mur de force, de pierre). */
   // V4-181 : le Mur de vent n'arrête que certains : ses états (Forme gazeuse), et (`passant`) le familier qui vole, de taille P ou moins.
   const allerVers = (plan0: NonNullable<typeof plan>, places: Record<string, Point>, id: string, cibleId: string, metres: number, passant?: Passant, terrain?: TerrainDuPlan, teleporte = false) => {
@@ -1402,9 +1415,13 @@ async function jouerTourDesPnjSansSelles(
     // Un téléport ne bute pas sur une barrière par type : il la franchit sur une sauvegarde (`franchirParTeleport`).
     const qui: Passant = { ...passant, etats: ligne ? etatsDe(ligne).map(cleDEtat) : [], type: brut && !teleporte ? typeDeCreatureSrd(brut) : null };
     const arret = m && de && zonesDuCombat.length > 0 ? arretAvantLeMur(zonesDuCombat, de, m.point, qui) : null;
-    if (!m || !arret) return m;
+    const pas = m && arret ? { ...m, point: arret.point, metres: arret.metres } : m;
+    // V4-247 (Duel forcé) : en laisse, son pas volontaire s'arrête à la longueur de la laisse.
+    const borne = pas && de ? bornerLePas(id, de, pas.point) : null;
+    if (!pas || (!arret && !borne)) return m;
+    const point = borne ?? pas.point;
     const cible = places[cibleId];
-    return { point: arret.point, metres: arret.metres, contact: cible !== undefined && distance(arret.point, cible) <= CONTACT_METRES + 1e-9 };
+    return { point, metres: borne && de ? Math.min(pas.metres, distance(de, point)) : pas.metres, contact: cible !== undefined && distance(point, cible) <= CONTACT_METRES + 1e-9 };
   };
   /** V4-184 : après son pas à pied (`pas`, ou sur place), le saut d'un téléport de `porteeM` vers la place libre vue la plus proche de la cible. */
   const sauterVers = (pas: { point: Point; metres: number } | null | undefined, pnj: CombatParticipantRow, cible: CombatParticipantRow, porteeM: number) => {
@@ -5292,6 +5309,18 @@ async function jouerTourDesPnjSansSelles(
     } else present = present.map((x) => (x.entityId === pnj.entity_id ? { ...x, zone: "engaged" } : x));
   };
 
+  // V4-247 (Duel forcé) : les laisses du combat, lues seulement si une ligne en porte la marque (les effets du combat, lecture partagée).
+  if (lignes.some((l) => etatsDe(l).includes(MARQUE_EN_LAISSE))) {
+    effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+    const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcIdsDesZones) === cle || `participant:${l.id}` === cle);
+    laisses = new Map(
+      effetsDuCombatLus.flatMap((e) => {
+        const porteur = e.laisse !== undefined ? ligneDe(e.bearer) : undefined;
+        const source = e.laisse !== undefined ? ligneDe(e.source) : undefined;
+        return porteur && source && e.laisse !== undefined ? [[porteur.id, { ancreId: source.id, rayon: e.laisse, nom: e.label }] as const] : [];
+      }),
+    );
+  }
   for (const pnj of suite) {
     // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
     if (montureControlee(clesDEtats(pnj))) continue;
@@ -6043,7 +6072,9 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
       } else {
         const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse, terrain);
-        if (pas && pas.metres > 0) await deplacer(pnj, pas.point);
+        // V4-247 (Duel forcé) : en laisse, il ne va pas chercher son arme plus loin que la laisse.
+        const borne = pas && at[pnj.id] ? bornerLePas(pnj.id, at[pnj.id]!, pas.point) : null;
+        if (pas && pas.metres > 0) await deplacer(pnj, borne ?? pas.point);
         if (pas?.reached) {
           vitesse = Math.max(0, vitesse - pas.metres);
           solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
@@ -6125,6 +6156,12 @@ async function jouerTourDesPnjSansSelles(
     }
     // V4-78 : une proie levée au bout d'une traque ne se bat pas.
     if (esprit?.proie && !motifDeFuite && !sousEmprise) motifDeFuite = "prend peur";
+    // V4-247 (Duel forcé) : en laisse, il ne peut pas s'éloigner volontairement de sa source : il reste au combat.
+    const laisse = motifDeFuite ? laisses.get(pnj.id) : undefined;
+    if (motifDeFuite && laisse) {
+      faits.push(`${pnj.label} ${motifDeFuite}, mais ne peut pas s'éloigner de ${lignes.find((l) => l.id === laisse.ancreId)?.label ?? "son adversaire"} (${laisse.nom}) : il reste et se bat.`);
+      motifDeFuite = null;
+    }
     // La fuite : son moral a lâché (ADR 0122), ou l'ordre « Fuis » (V4-114).
     if (motifDeFuite) {
       // V4-184 : l'horriflamme fuit par la Foulée éthérée (son action, un téléport : ni prise ni attaque d'opportunité).
@@ -7230,7 +7267,8 @@ async function jouerTourDesPnjSansSelles(
       } else {
         // Un tireur à découvert gagne d'abord un abri.
         const a = seekCover(plan!, at, pnj.id, cible.id, vitesse, terrain);
-        if (a) {
+        // V4-247 (Duel forcé) : en laisse, l'abri trop loin de sa source ne se prend pas.
+        if (a && !(at[pnj.id] && bornerLePas(pnj.id, at[pnj.id]!, a.point))) {
           vers = a.point;
           avant = ` se met à l'abri (${COVER_LABEL_FR[a.level]}, ${metresFr(a.metres)}) et`;
         }
