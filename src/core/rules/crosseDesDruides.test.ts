@@ -1,6 +1,6 @@
 import { instantiateDurableEffect } from "./durableEffects";
 import { describe, expect, it } from "vitest";
-import { sousLaCrosse } from "./crosseDesDruides";
+import { choisitLaForce, frappeSousLaCrosse, sousLaCrosse } from "./crosseDesDruides";
 import { weaponAttackAbility } from "./action";
 import { evaluate } from "../formula/evaluate";
 import { parseFormula } from "../formula";
@@ -62,3 +62,17 @@ describe("V4-195 — Crosse des druides : les dégâts de force au choix", () =>
   });
 });
 
+
+describe("Crosse des druides : la force à chaque coup (V4-195)", () => {
+  const crosse = { count: 1, faces: 8 };
+  it("seul un gourdin ou un bâton sous le sort peut frapper en force", () => {
+    expect(frappeSousLaCrosse("club", crosse)).toBe(true);
+    expect(frappeSousLaCrosse("dagger", crosse)).toBe(false);
+    expect(frappeSousLaCrosse("club", undefined)).toBe(false);
+  });
+  it("la phrase choisit la force", () => {
+    expect(choisitLaForce("je frappe le loup de mon bâton, en dégâts de force")).toBe(true);
+    expect(choisitLaForce("je frappe de toutes mes forces")).toBe(false);
+    expect(choisitLaForce("je le frappe")).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { initialRegime, regimeAt } from "./regime";
-import { delaiDeRumeur, distanceEnSauts, phraseDeRumeur, rattraperLaVille, rumeursDue, tranchesARattraper, voyageJusqua } from "./cityWeeks";
+import { delaiDeRumeur, distanceEnSauts, rattraperLaVille, rumeursDue, tranchesARattraper, voyageJusqua } from "./cityWeeks";
 
 const capitale: SettlementBlockData = { __v: 1, seed: 77, population: 60_000, zone: "capitale", wealth: "correcte", biome: "temperate_deciduous_forest", peoples: [], trades: [] };
 
@@ -92,11 +92,53 @@ describe("les nouvelles qui voyagent", () => {
     expect(rumeursDue({ sources, hereId: "port", edges, fromWeek: trouvee!.week, toWeek: trouvee!.week })).toEqual([]);
   });
 
+  describe("V4-46 : par les routes de la carte", () => {
+    const sources = [
+      { cityId: "capitale", name: "Valombre", settlement: capitale, regime: null },
+      { cityId: "village", name: "Brume", settlement: { ...capitale, seed: 5 }, regime: null },
+    ];
+    const jusquA = (heures: Record<string, number | null>, annoncees?: ReadonlySet<string>) =>
+      Array.from({ length: 1_500 }, (_, i) => rumeursDue({ sources, hereId: "port", edges, fromWeek: i, toWeek: i + 1, delais: { cityId: "port", week: 0, heures }, ...(annoncees ? { annoncees } : {}) })).flat();
+
+    it("aucune nouvelle n'est connue avant son délai de route ; d'une ville que rien ne relie, aucune", () => {
+      const heures = 24 * 20;
+      const r = jusquA({ capitale: heures, village: null });
+      expect(r.length).toBeGreaterThan(5);
+      expect(r.every((x) => x.cityId === "capitale")).toBe(true);
+      const datees = r.filter((x) => x.day !== undefined);
+      expect(datees.length).toBeGreaterThan(5);
+      for (const x of datees) expect((x.week + 1) * 7 * 24 - x.day! * 24).toBeGreaterThanOrEqual(heures);
+    });
+
+    it("une nouvelle déformée est corrigée ensuite, une seule fois ; une nouvelle fidèle ne l'est pas", () => {
+      const r = jusquA({ capitale: 24 * 12, village: 24 * 12 });
+      const rang = new Map(r.map((x, i) => [x.id, i]));
+      expect(rang.size).toBe(r.length);
+      const corrections = r.filter((x) => x.id.startsWith("correction-"));
+      expect(corrections.length).toBeGreaterThan(3);
+      for (const c of corrections) {
+        const premiere = r[rang.get(c.id.replace("correction-", "rumeur-"))!]!;
+        expect(premiere.week).toBeLessThan(c.week);
+        expect(premiere.key).toBeUndefined();
+      }
+      const fideles = r.filter((x) => x.id.startsWith("rumeur-") && x.key);
+      expect(fideles.length).toBeGreaterThan(corrections.length);
+      for (const f of fideles) expect(rang.has(f.id.replace("rumeur-", "correction-"))).toBe(false);
+    });
+
+    it("ce que le personnage avait annoncé est confirmé, jamais contredit", () => {
+      const avant = jusquA({ capitale: 24 * 12, village: null });
+      const id = avant.find((x) => x.id.startsWith("correction-"))!.id.replace("correction-", "");
+      const apres = jusquA({ capitale: 24 * 12, village: null }, new Set([id])).filter((x) => x.id.endsWith(id));
+      expect(apres).toHaveLength(1);
+      expect(apres[0]!.phrase).toContain("confirment");
+    });
+  });
+
   it("une foire ne voyage pas jusqu'à l'autre bout du royaume, une émeute si", () => {
     expect(voyageJusqua("foire", 2)).toBe(true);
     expect(voyageJusqua("foire", 4)).toBe(false);
     expect(voyageJusqua("emeute", 4)).toBe(true);
     expect(voyageJusqua("mariage_notable", 1)).toBe(false);
-    expect(phraseDeRumeur("Valombre", "emeute")).toContain("Valombre");
   });
 });

@@ -120,6 +120,8 @@ export interface ActiveDurableEffect {
   finAuDelaDe?: number;
   /** V4-197 (Rage du prédateur) : il tombe quand l'effet de cet id que porte le même porteur prend fin (`ends_with`). */
   finitAvec?: string;
+  /** V4-247 (Couronne du dément) : il tombe quand sa source ne porte plus aucun effet de cet id (`ends_with_source`). */
+  finitAvecLaSource?: string;
   /** V4-195 (Crosse des druides) : les armes auxquelles l'effet se lie à la pose (`held_weapon`) ; lu à la pose seulement, jamais stocké. */
   armesTenues?: string[];
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
@@ -362,6 +364,7 @@ export function instantiateDurableEffect(
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
     ...(def.ends_with ? { finitAvec: def.ends_with } : {}),
+    ...(def.ends_with_source ? { finitAvecLaSource: def.ends_with_source } : {}),
     ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
@@ -591,7 +594,13 @@ export function expireEffects(effects: readonly ActiveDurableEffect[], ev: Expir
   }
   // V4-197 (Rage du prédateur) : ce qui tombe avec un effet fini du même porteur (`ends_with`), sans cascade plus loin.
   const finis = new Set(expired.map((x) => `${x.effect.bearer}|${x.effect.effectId}`));
-  const avec = kept.filter((e) => e.finitAvec !== undefined && finis.has(`${e.bearer}|${e.finitAvec}`));
+  // V4-247 (Couronne du dément) : ce qui tombe quand sa source ne porte plus l'effet qui le tient (posé deux fois : le second tient).
+  const encorePorte = (bearer: string, effectId: string) => kept.some((k) => k.bearer === bearer && k.effectId === effectId);
+  const avec = kept.filter(
+    (e) =>
+      (e.finitAvec !== undefined && finis.has(`${e.bearer}|${e.finitAvec}`)) ||
+      (e.finitAvecLaSource !== undefined && finis.has(`${e.source}|${e.finitAvecLaSource}`) && !encorePorte(e.source, e.finitAvecLaSource)),
+  );
   if (avec.length === 0) return { kept, expired };
   return { kept: kept.filter((e) => !avec.includes(e)), expired: [...expired, ...avec.map((effect) => ({ effect, reason: "ended" as const }))] };
 }
@@ -793,6 +802,8 @@ export const zStoredEffectPayload = z.object({
   finAuDelaDe: z.number().positive().max(1000).optional(),
   /** V4-197 : absent des lignes antérieures. */
   finitAvec: z.string().min(1).max(60).optional(),
+  /** V4-247 : absent des lignes antérieures. */
+  finitAvecLaSource: z.string().min(1).max(60).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
@@ -865,6 +876,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
       ...(e.finitAvec ? { finitAvec: e.finitAvec } : {}),
+      ...(e.finitAvecLaSource ? { finitAvecLaSource: e.finitAvecLaSource } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),

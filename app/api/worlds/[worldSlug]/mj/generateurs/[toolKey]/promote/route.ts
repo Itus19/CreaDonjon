@@ -79,7 +79,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (tool.promote.priceListSectionKey) {
     const pricedSlots = parsed.data.sections[tool.promote.priceListSectionKey]?.pricedSlots ?? [];
     const data = buildPriceList({ wealth: null, seed: null, lodging: null, menuSlots: pricedSlots, familleDe: (label, group) => familleDuPlat(label, group, LEXIQUE_DES_PLATS_FR) });
-    if (data.offers.length > 0) priceList = { label: "Carte et tarifs", data };
+    // V4-80 : une carte tirée ici suit le pays et la saison, comme celle que tire le solo.
+    if (data.offers.length > 0) priceList = { label: "Carte et tarifs", data: { ...data, follow_country: true } };
   }
 
   const structuredSectionKeys = new Set(
