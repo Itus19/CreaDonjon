@@ -566,6 +566,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         tier: chosen.npcCheck.tier,
         callerId: params.userId,
         campaignId: params.campaignId,
+        pcEntityId: params.playerEntityId,
         ...(chosen.npcCheck.onPc ? { onPc: { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: firstContext.playerName ?? "le personnage" } } : {}),
       });
     } catch (erreur) {

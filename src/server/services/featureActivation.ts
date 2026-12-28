@@ -1,8 +1,11 @@
+import { bonusDePorteeDeLEcole, ecolesDuSort, porteeAllongee } from "@/src/core/rules/porteeDeLEcole";
 import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
-import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { tropGrandPourEtreDeplace } from "@/src/core/rules/deplacementForce";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
@@ -55,7 +58,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { jouerOuRendre, valeursDAvant, type Paiement } from "@/src/server/services/paiementDActivation";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { CLE_DE_DE_VIE, deDeVieADepenser, desDeVieApresDepense } from "@/src/core/rules/pacteDeLaLame";
 import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -75,7 +78,7 @@ import { zonesDissipeesDansLeRayon } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
-import { TAILLES } from "@/src/core/rules/tailles";
+import { TAILLES, tailleDe } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
 import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
@@ -96,7 +99,7 @@ import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAG
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
-import { emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
+import { emplacementRenduSous, emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
 import { emplacementGardePour, maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 
@@ -434,6 +437,8 @@ async function jouerLActivation(
   let activation = found;
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (pas d'échec gestuel). */
   let sansComposantes = false;
+  /** V4-197 (Créatures fantasmagoriques) : la version Illusion convoque une créature à la moitié de ses points de vie. */
+  let moitieDesPvConvoques = false;
   if (params.spell?.castOption) {
     const ref = params.spell.castOption;
     const option = ctx.sheet.features
@@ -449,6 +454,7 @@ async function jouerLActivation(
     if (option.only_spells && !option.only_spells.includes(params.ruleKey)) return { ok: false, reason: "unknown_cast_option" };
     if (option.replaces_slot && params.spell.slotLevel !== (found.cost.slot?.level ?? 0)) return { ok: false, reason: "unknown_cast_option" };
     sansComposantes = option.no_components === true;
+    moitieDesPvConvoques = option.summon_hp === "half";
     const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
@@ -606,7 +612,10 @@ async function jouerLActivation(
   }
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur (sans emplacement) d'au moins 3 m porte plus loin.
   const porteeDeBase = activation.targets.range?.value;
-  const portee = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  const porteeDuMineur = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  // V4-197 (Illusions améliorées) : un sort de l'école que la fiche allonge porte plus loin (3 m ou plus).
+  const ecoleDuSort = params.spell ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.school ?? null) : null;
+  const portee = porteeDuMineur !== undefined ? porteeAllongee(porteeDuMineur, bonusDePorteeDeLEcole(ctx.sheet.features, ecoleDuSort, params.ruleKey)) : porteeDuMineur;
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
@@ -795,6 +804,14 @@ async function jouerLActivation(
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
+  // V4-197 (Réalité chimérique) : « pendant que le sort est en cours » — le sort à concentration en cours, d'un niveau 1 ou
+  // plus, et ses écoles (`concentration.school.<école>`, 1 ou 0) ; lu seulement quand la condition le demande (une lecture).
+  if (JSON.stringify(activation.requires ?? null).includes('"concentration.school.')) {
+    const tenu = state.concentration?.spell_key ? await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, state.concentration.spell_key) : null;
+    const lance = zSpellCastingBlockData.safeParse(tenu?.blocksByType.get("spell_casting")).data;
+    const ecoles = lance && lance.level > 0 ? ecolesDuSort(sheet.features, state.concentration?.spell_key, lance.school) : [];
+    for (const m of JSON.stringify(activation.requires).matchAll(/"concentration\.school\.([a-z]+)"/g)) actorNumbers[`concentration.school.${m[1]}`] = ecoles.includes(m[1]!) ? 1 : 0;
+  }
   // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
   for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.(left|max)"/g)) {
     const r = sheet.resources.find((x) => x.key === m[1]);
@@ -830,6 +847,12 @@ async function jouerLActivation(
           .map((e) => e.bearer),
       )
     : new Set<string>();
+  // V4-247 (Trait ensorcelé) : une activation réservée à la cible qui porte une marque (`requires` sur `target`) lit les
+  // marques des cibles. Coût (QUOTAS) : une lecture des effets du combat, seulement pour une telle activation.
+  const marquesDesCibles =
+    combatId !== null && cibles.length > 0 && JSON.stringify(activation.requires ?? null).includes('"who":"target"')
+      ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm })
+      : null;
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -868,6 +891,9 @@ async function jouerLActivation(
       saveDice,
       ...(issueDuConduit ? { saveOutcomes: Object.fromEntries(abilities.flatMap((a) => [[a, issueDuConduit], [a.toUpperCase(), issueDuConduit]])) } : {}),
       ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
+      ...(marquesDesCibles
+        ? { marks: marquesDesCibles.filter((e) => e.bearer === porteurDeLaLigne(p, pcEntityIds)).map((e) => ({ effect: e.effectId, source: e.source })) }
+        : {}),
     };
   }
   const sceneCtx: TriggerContext = { actors, ...(tablesGardees ? { tableChoices: tablesGardees } : {}) };
@@ -1002,6 +1028,28 @@ async function jouerLActivation(
       if (arme === null) return { ok: false, reason: "weapon_not_held" };
       if (arme !== undefined) effet.item = `item:${arme}`;
     }
+  }
+  // V4-247 (Liane avide : « Agrippée si elle est de taille G ou moins ») : un effet borné en taille (`bearer_max_size`) ne
+  // prend pas sur une créature plus grande, lue sur sa fiche (inconnue, il prend). Coût : une lecture des fiches, seulement pour lui.
+  const tropGrands: string[] = [];
+  const bornes = new Map(block.durable_effects.flatMap((d) => (d.bearer_max_size ? [[d.id, d.bearer_max_size] as const] : [])));
+  if (bornes.size > 0 && plan.plan.applied.some((a) => bornes.has(a.effectId))) {
+    const entiteDe = (bearer: string) => (bearer.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === bearer)?.entity_id ?? null) : bearer);
+    const visees = [...new Set(plan.plan.applied.filter((a) => bornes.has(a.effectId)).flatMap((a) => entiteDe(a.bearer) ?? []))];
+    const tailles = new Map(
+      (await listBlocksByTypeForEntities(supabase, visees, "statblock")).map((b) => {
+        const fiche = zStatblockBlockData.safeParse(b.data);
+        return [b.entity_id, tailleDe(fiche.success ? fiche.data.size : null)] as const;
+      }),
+    );
+    const gardes = plan.plan.applied.filter((a) => {
+      const max = bornes.get(a.effectId);
+      const entite = entiteDe(a.bearer);
+      if (!max || !entite || !tropGrandPourEtreDeplace(tailles.get(entite) ?? null, max)) return true;
+      tropGrands.push(`${participants.find((l) => `participant:${l.id}` === a.bearer || l.entity_id === a.bearer)?.label ?? "La cible"} : trop grande taille, ${a.label} ne prend pas.`);
+      return false;
+    });
+    plan.plan.applied.splice(0, plan.plan.applied.length, ...gardes);
   }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
@@ -1188,7 +1236,9 @@ async function jouerLActivation(
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
-  const desDeVieApres = deDeVieDepense ? { hit_dice: { ...ctx.hitDiceTotals, ...state.hit_dice, [deDeVieDepense.cle]: ({ ...ctx.hitDiceTotals, ...state.hit_dice }[deDeVieDepense.cle] ?? 1) - 1 } } : {};
+  // V4-247 (Vigueur arcanique) : autant de dés que le montant du coût, les plus gros d'abord.
+  const nombreDeDesDeVie = plan.plan.spend.filter((x) => x.key === CLE_DE_DE_VIE).reduce((t, x) => t + x.amount, 0);
+  const desDeVieApres = deDeVieDepense ? { hit_dice: desDeVieApresDepense({ ...ctx.hitDiceTotals, ...state.hit_dice }, nombreDeDesDeVie) } : {};
   let regain = false;
   // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
   let pactePatch: { pact_slots_used?: number } = {};
@@ -1202,7 +1252,7 @@ async function jouerLActivation(
   // V4-167 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
   let emplacementsRendus: { niveau: number; rendus: number }[] = [];
   for (const e of plan.plan.effects) {
-    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? niveauDEmplacementRendu(e.key) : null;
+    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? (niveauDEmplacementRendu(e.key) ?? emplacementRenduSous(e.key, niveauDeLaSuite, slotPatch.spell_slots_used ?? state.spell_slots_used)) : null;
     if (niveauRendu === null || e.action !== "restore_resource") continue;
     const base = slotPatch.spell_slots_used ?? state.spell_slots_used;
     const deja = base[String(niveauRendu)] ?? 0;
@@ -1211,7 +1261,7 @@ async function jouerLActivation(
     emplacementsRendus = [...emplacementsRendus, { niveau: niveauRendu, rendus }];
   }
   for (const e of plan.plan.effects) {
-    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null) continue;
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null || e.key.startsWith("spell_slot.below:")) continue;
     const deja = usesApres[e.key] ?? 0;
     // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
     const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;
@@ -1282,6 +1332,8 @@ async function jouerLActivation(
           e.action !== "teleport" &&
           // V4-193 : la fin d'un effet se joue plus bas (`finDEffetsSolo`).
           e.action !== "end_effect" &&
+          // V4-247 : les objets donnés s'écrivent dans le sac, plus bas.
+          e.action !== "give_item" &&
           // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
           !(e.action === "move" && "forced" in e)
       ),
@@ -1346,7 +1398,12 @@ async function jouerLActivation(
   }
 
   // V4-113 (brique C11) : pousser ou attirer (Technique de la Paume), sur le plan du combat, sans attaque d'opportunité.
-  const forces = plan.plan.effects.flatMap((e) => (e.action === "move" && "forced" in e ? [{ who: e.who, forced: e.forced }] : []));
+  // V4-247 (Liane avide : « tirée vers la liane ») : `from: "spell_object"`, l'objet que le sort a posé sur le plan.
+  const forces = plan.plan.effects.flatMap((e) =>
+    e.action === "move" && "forced" in e
+      ? [{ who: e.who, forced: e.forced.from === "spell_object" && objetDuSort ? { ...e.forced, from: `participant:${objetDuSort.id}` } : e.forced }]
+      : [],
+  );
   if (forces.length > 0) {
     const combatF = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
     const enCours = combatF && combatF.status === "running" ? combatF : null;
@@ -1505,6 +1562,37 @@ async function jouerLActivation(
   // V4-197 (Bénédiction du dieu de la guerre : « prend fin si vous le relancez ») : le sort lancé sans concentration aussi.
   const uniques = new Set([...block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id), ...(params.spell?.sansConcentration ? plan.plan.applied.map((e) => e.effectId) : [])]);
   const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
+  // V4-247 (Liane avide) : au plus `per_source_max` porteurs de l'effet pour cette source ; les plus anciens tombent.
+  const plafondsParSource = new Map(
+    block.durable_effects.flatMap((d) => {
+      if (!d.per_source_max) return [];
+      try {
+        return [[d.id, Math.max(1, evaluate(d.per_source_max, actorNumbers, serverRng, "roll").value)] as const];
+      } catch (err) {
+        console.error("V4-247 : plafond par source illisible", params.ruleKey, d.id, err);
+        return [];
+      }
+    }),
+  );
+  const plafonnes = plan.plan.applied.filter((e) => plafondsParSource.has(e.effectId));
+  if (plafonnes.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    for (const [effectId, plafond] of plafondsParSource) {
+      const nouveaux = plafonnes.filter((e) => e.effectId === effectId);
+      if (nouveaux.length === 0) continue;
+      const porteursNouveaux = new Set(nouveaux.map((e) => e.bearer));
+      const existants = duCombat.filter((row) => {
+        const payload = row.payload as { effectId?: unknown; source?: unknown } | null;
+        const porteur = row.entity_id ?? (row.combat_participant_id ? `participant:${row.combat_participant_id}` : "");
+        return row.source_key === params.ruleKey && payload?.effectId === effectId && payload.source === params.entityId && !porteursNouveaux.has(porteur);
+      });
+      // Par le chemin des fins d'effet : les états qu'il tenait (Agrippé) tombent avec lui.
+      const finis = aRetirerSousLePlafond(existants.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux.length, plafond);
+      if (finis.length > 0) {
+        await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: finis }], callerId: params.callerId, callerIsGm: params.callerIsGm, combatId: combatRow.id, participants, ownEntityId: params.entityId });
+      }
+    }
+  }
   if (aRetirer.length > 0 && combatRow) {
     const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
     const nouveaux = new Set(aRetirer.map((e) => `${e.effectId}|${e.bearer}`));
@@ -1569,6 +1657,27 @@ async function jouerLActivation(
   if (finAvec) {
     const dons = plan.plan.effects.flatMap((e) => (e.action === "temp_hp" ? [{ who: e.who, amount: e.amount }] : []));
     await lierLesPvTemporaires(supabase, { campaignId: params.campaignId, entityId: params.entityId, effetId: finAvec, dons, participants, pcIds: pcEntityIds });
+  }
+  // V4-247 (Chaudron bouillonnant de Tasha) : relancée, la règle reprend ce qu'elle avait fait apparaître dans les sacs
+  // des personnages ; puis les objets qu'elle donne (`give_item`) entrent dans le sac de leur porteur, marqués d'elle.
+  // Coût : une lecture et une écriture du sac par personnage, seulement pour une activation qui le demande.
+  const phrasesObjets: string[] = [];
+  if (activation.clears_conjured) {
+    for (const entityId of pcEntityIds) {
+      const repris = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: sac.items.filter((i) => i.conjured_by !== params.ruleKey) }) });
+      if (repris && "error" in repris) console.error("V4-247 : objets de la règle non repris", { entityId, raison: repris.error });
+    }
+  }
+  for (const e of plan.plan.effects) {
+    if (e.action !== "give_item") continue;
+    const entityId = e.who.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === e.who)?.entity_id ?? null) : e.who;
+    const ecrit = entityId
+      ? await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: [...sac.items, { id: `objet-${crypto.randomUUID()}`, ref: { kind: "rule" as const, key: e.item }, qty: 1, conjured_by: params.ruleKey }] }) })
+      : null;
+    if (!ecrit || "error" in ecrit) {
+      console.error("V4-247 : objet donné non écrit", { who: e.who, item: e.item, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+      phrasesObjets.push("L'objet n'a pas pu entrer dans le sac : le MJ l'ajoute.");
+    } else phrasesObjets.push(`${entityId === params.entityId ? ctx.entityName : (participants.find((l) => l.entity_id === entityId)?.label ?? "La cible")} reçoit l'objet.`);
   }
   // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
   for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
@@ -1645,6 +1754,7 @@ async function jouerLActivation(
     phrasesFormes = await playFormsAndSummons(supabase, {
       campaignId: params.campaignId, combat: combatRow, participants, effects: plan.plan.effects, casterEntityId: params.entityId,
       ruleKey: params.ruleKey, callerIsGm: params.callerIsGm, worldId: campaign.worldId, locale: params.locale,
+      ...(moitieDesPvConvoques ? { moitieDesPv: true } : {}),
       ...(sheet.compagnon ? { compagnon: { creatures: sheet.compagnon.creatures, pvGardes: state.companion_hp ?? null } } : {}),
     });
   }
@@ -1820,7 +1930,7 @@ async function jouerLActivation(
     ok: true,
     targets,
     ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
-    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...phrasesObjets, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

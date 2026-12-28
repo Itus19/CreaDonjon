@@ -143,11 +143,11 @@ export default function EcranDeBataille({
               lumiere={combat.lighting}
               deplacables={() => true}
               onDeplacer={onDeplacer}
-              {...(pieges.peinture ? {} : peindre)}
+              onObstacles={pieges.outil ? undefined : peindre.onObstacles}
               obstacles={peindre.obstacles}
               pieges={pieges.pieges}
-              onPieges={peindre.peinture ? undefined : pieges.onPieges}
-              peintureDePiege={pieges.peinture}
+              onPieges={peindre.outil ? undefined : pieges.onPieges}
+              outil={pieges.outil ?? peindre.outil}
               retirable
               zonesDurables={zones}
               onMur={gesteDeMur(campaignId, combat.id)}
