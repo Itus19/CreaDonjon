@@ -1,8 +1,10 @@
 import "server-only";
+import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { feuDuPjSurLesToiles } from "@/src/server/services/toileEnFeu";
+import { estUnRemede, soignerParLeSort } from "@/src/server/services/remedesDesSorts";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -1305,7 +1307,7 @@ export async function castSoloSpell(
       if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
       if (e.action === "end_effect") {
         facts.push(
-          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng })),
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),
         );
       }
     }
@@ -1419,7 +1421,7 @@ export async function castSoloSpell(
       if (e.action === "end_effect" && params.campaignId) {
         const visee = nommees.find((c) => c.id === e.who) ?? null;
         facts.push(
-          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng })),
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),
         );
       }
     }
@@ -1642,6 +1644,8 @@ export async function castSoloSpell(
         callerIsGm: true,
         locale: params.locale,
         skipBudget: true,
+        // V4-197 (Égide arcanique) : la suite lit le niveau de l'emplacement du sort.
+        apresUnSort: { niveau: slotLevel },
       });
       if (r.ok && r.changes.length > 0) facts.push(`${suite.label} : ${r.changes.join(" ")}`.trim());
     }
@@ -1681,6 +1685,7 @@ export async function castSoloSpell(
         locale: params.locale,
         skipBudget: true,
         ...(destination ? { destination } : {}),
+        apresUnSort: { niveau: slotLevel },
       });
       facts.push(r.ok ? `${nommee.label} : ${r.changes.join(" ")}`.trim() : `${nommee.label} : sans effet (${r.reason === "no_teleport" ? "aucune téléportation à prolonger" : r.reason}).`);
       // V4-197 (Magie envoûtante) : la suite téléporte (la foulée offerte) ; l'option qui suit cette téléportation, si la phrase la nomme.
@@ -1690,6 +1695,16 @@ export async function castSoloSpell(
         const o = await activateFeature(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, ruleKey: option.ruleKey, activationId: option.activationId, variantId: null, targetParticipantIds: [], callerId: params.callerId, callerIsGm: true, locale: params.locale, skipBudget: true });
         if (o.ok) facts.push(`${option.label} : ${o.changes.join(" ")}`.trim());
       }
+    }
+  }
+  // V4-218 : un sort qui soigne agit aussi sur ce que les afflictions tiennent (sevrage, poison, peur).
+  if (params.campaignId && estUnRemede(spell.key)) {
+    const cible = !target || target.id === `entity:${ctx.entityId}` ? ctx.entityId : target.id;
+    try {
+      facts.push(...(await soignerParLeSort(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, cible, sort: spell.key })));
+    } catch (e) {
+      // Le sort est joué et payé ; l'affliction, elle, n'a pas bougé.
+      console.error("V4-218 : affliction non soignée par un sort", spell.key, e);
     }
   }
   // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.
@@ -1946,6 +1961,7 @@ async function eclatsDuSortSolo(
   const lanceur = actors[p.ctx.entityId];
   actors[p.ctx.entityId] = lanceur ? { ...lanceur, numbers: { ...lanceur.numbers, ...nombresDuLanceur } } : { conditions: [], features: [], numbers: nombresDuLanceur };
   const joue = runEffectList({
+    parUnSort: true,
     effects: [{ ...p.eclats.effet, who: "target" }],
     durableEffects: [],
     actorId: p.ctx.entityId,

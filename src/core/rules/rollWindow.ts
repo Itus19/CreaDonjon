@@ -60,6 +60,8 @@ export interface PendingRoll {
     ajouts?: { damageType: string; amount: number }[];
     /** V4-197 (Frappes élémentaires) : la somme convertie dans ce type (`convert_damage`) ; les dégâts sans type ajoutés ensuite y vont. */
     converti?: string;
+    /** V4-197 (Égide projetée) : le réservoir d'un acteur qui prend ces dégâts à la place de la cible (`reservoir_takes`). */
+    prisPar?: { who: string; key: string };
   } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
@@ -661,6 +663,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           if (!roll.damage) break;
           const ajouts = ajouterAuType(roll.damage.ajouts ?? [], op.damage_type, roll.damage.base);
           roll = withDamageTotal({ ...roll, damageType: op.damage_type, damage: { ...roll.damage, base: 0, ajouts, converti: op.damage_type } });
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "reservoir_takes": {
+          // V4-197 (Égide projetée) : rien ne change au jet ; l'application des dégâts lit le réservoir, après les défenses.
+          if (!roll.damage) break;
+          roll = { ...roll, damage: { ...roll.damage, prisPar: { who: a.actorId, key: `reservoir:${op.key}` } } };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
