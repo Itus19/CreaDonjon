@@ -17,10 +17,10 @@ import type { Maniere, Ton } from "@/src/core/rules/repliques";
 /** La façon de parler écrite sur la fiche est un texte libre : ces racines disent sa manière, la première trouvée l'emporte. */
 export const MOTS_DES_MANIERES_FR: readonly (readonly [Maniere, readonly string[]])[] = [
   ["hesitant", ["hesit", "cherchant ses mots", "chevrot", "silences", "timide", "begai", "balbuti", "humble", "craintif", "essouffle"]],
-  ["bavard", ["volubile", "bavard", "digression", "enjoleur", "foire", "coupant la parole", "theatral", "trop fort", "exuberan", "intarissable"]],
+  ["bavard", ["volubile", "bavard", "digression", "enjoleur", "foire", "coupant la parole", "theatral", "trop fort", "exuberan", "intarissable", "sonore", "image"]],
   ["pose", ["poli", "precis", "solennel", "pose", "recherche", "distant", "doux", "soutenu", "elegant", "pieuse", "courtois", "mesure"]],
   ["bref", ["sec", "bref", "bourru", "las", "voix basse", "du bout des levres", "droit au fait", "sans detour", "court", "froid", "laconique", "taciturne"]],
-  ["familier", ["familier", "chaleureux", "simple", "tout a trac", "vif", "argot", "direct", "populaire", "enjoue"]],
+  ["familier", ["familier", "chaleureux", "simple", "tout a trac", "vif", "argot", "direct", "franc", "marchandeur", "populaire", "enjoue"]],
 ];
 
 /** Ce qui introduit la réplique dans le fait : « Bran refuse : « … » ». */

@@ -119,5 +119,8 @@ export const VIE_DITE_FR: Readonly<Record<string, string>> = {
   malfrat: "Je me débrouille.",
   // V4-217 : jamais ce qu'il vend.
   revendeur: "Je rends service aux gens.",
+  saltimbanque: "Je fais rire et pleurer, de place en place.",
+  mercenaire: "Je loue mon épée à qui la paie.",
+  refugie: "J'ai tout laissé derrière moi, et je cherche où recommencer.",
   noble: "Je vis de mes terres et de mon nom.",
 };

@@ -10,6 +10,9 @@ import { offreDeLArgent } from "@/src/core/worldgen/condition";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { apaiseeParLeSort, attitudeApaisee } from "@/src/core/rules/apaisement";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { offreFaceAuManque } from "@/src/server/services/conditionDesGens";
@@ -58,13 +61,19 @@ export async function influenceALaPose(
   ]);
   const axe = (attitudes[0]?.axes as Record<string, unknown> | undefined)?.friendship_hostility;
   let camp: "ennemi" | "allie" | null = null;
+  let ligneDuPnj: string | null = null;
   if (scene?.activeCombatId) {
     const lignes = await listCombatParticipants(supabase, scene.activeCombatId);
     const pnj = lignes.find((l) => l.entity_id === p.npcId);
     const pj = lignes.find((l) => l.entity_id === p.pcEntityId);
     if (pnj && pj) camp = pnj.is_ally === pj.is_ally ? "allie" : "ennemi";
+    ligneDuPnj = pnj?.id ?? null;
   }
-  const attitude = attitudeDnd({ amitie: amitieDansLaScene(scene, p.npcId, typeof axe === "number" ? axe : null), camp });
+  // V4-195 (Apaisement des émotions, l'indifférence) : apaisée, une créature hostile se lit Indifférente.
+  // Coût (QUOTAS) : une lecture des effets qu'elle porte (sa fiche, sa ligne en combat).
+  const effetsDuPnj = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [p.npcId], participantIds: ligneDuPnj ? [ligneDuPnj] : [] });
+  const apaisee = apaiseeParLeSort(effetsDuPnj.flatMap((r) => effectFromRow(r, r.entity_id ?? `participant:${r.combat_participant_id}`) ?? []));
+  const attitude = attitudeApaisee(attitudeDnd({ amitie: amitieDansLaScene(scene, p.npcId, typeof axe === "number" ? axe : null), camp }), apaisee);
   const esprit = scene?.combatMinds?.esprits[p.npcId];
   const demande = p.surUnSujet ? "renseigner" : lireDemande(p.text, DEMANDES_FR);
   // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu.
