@@ -288,6 +288,11 @@ function jouer(state: WorldSimState, w: GuerreSim, year: number, graine: number,
     mortsB = expedition(state, tp.capitale[b]);
   }
 
+  if (w.pertes) {
+    w.pertes[0] += mortsA;
+    w.pertes[1] += mortsB;
+  }
+
   // Le siège : le camp qui mène prend une ville de l'autre (il reprend d'abord les siennes), la moins peuplée d'abord, la capitale en dernier.
   if (Math.abs(w.score) > SIEGE_SEUIL) {
     const L = w.score > 0 ? a : b;
@@ -512,7 +517,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   }
   // V4-223 : la paix a pour cause la guerre qu'elle clôt (même identifiant que l'événement de guerre, imposée ou non).
   emit(
-    { kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal },
+    { kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal, ...(w.pertes ? { deaths: [Math.round(w.pertes[0]), Math.round(w.pertes[1])] as [number, number] } : {}) },
     { kind: "guerre", because: [guerreId] },
   );
 }
@@ -528,6 +533,7 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
     finImposee: options.fin,
     score: 0,
     lassitude: [0, 0],
+    pertes: [0, 0],
     villesAuDebut: [villesDe(state, a), villesDe(state, b)],
     occupees: [],
     prisesEn: [],

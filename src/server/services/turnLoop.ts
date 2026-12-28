@@ -1903,10 +1903,8 @@ async function applyResolvedTurn(
           perceptionPassive: ctx.sheet.passives.perception.value,
           locationId: scene.locationId,
         });
-        if (surgie.creatures.length > 0) {
-          faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
-          embuscade = surgie.combat;
-        }
+        faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
+        if (surgie.creatures.length > 0) embuscade = surgie.combat;
       } catch (e) {
         console.error("Lieu d'aventure non ouvert à l'arrivée", e);
       }

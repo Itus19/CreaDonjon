@@ -14,6 +14,7 @@ import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScen
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
+import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
@@ -247,8 +248,11 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   };
 
   // V4-43 — « y a-t-il des ruines par ici ? » : ce qu'on raconte d'un lieu des environs. N'écrit ni la scène, ni le sac.
+  // V4-45 — « connais-tu une vieille légende ? » : d'abord ce qu'un présent a une raison de raconter. Une seule chaîne : les deux écrivent la carte du monde.
   const chaineLieux = async (): Promise<SortieChaine> => {
     try {
+      const histoire = await raconterUneHistoire(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      if (histoire.facts.length > 0) return histoire;
       return await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
     } catch (erreur) {
       console.error("Histoires des environs impossibles à raconter", erreur);

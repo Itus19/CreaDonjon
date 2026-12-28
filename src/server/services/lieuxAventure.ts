@@ -6,7 +6,7 @@ import { SeededRng } from "@/src/core/dice/rng";
 import { quelquUnIci } from "@/src/core/economie/comptoir";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
-import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
@@ -24,7 +24,7 @@ import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { insertImportedBlocks } from "@/src/server/repos/worldExport";
-import { updateBlockContent } from "@/src/server/services/blocks";
+import { retenirSurLaCarte } from "@/src/server/services/carteDuMonde";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { faireSurgirLaRencontre, type RencontreSurgie } from "@/src/server/services/embuscade";
@@ -33,6 +33,7 @@ import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDis
 import { applyTrade } from "@/src/server/services/inventoryActions";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { fichesDeLaPartie } from "@/src/server/services/menaces";
+import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 
 type TypedClient = SupabaseClient<Database>;
@@ -63,27 +64,20 @@ const bloc = (p: { entityId: string; type: string; label: string; data: unknown;
 
 const pageConnue = (map: GeneratedWorldBlockData, lieu: LieuDAventure): string | null => map.placePages?.find((x) => x.placeId === lieu.id)?.entity.id ?? null;
 
-/** La carte retient la page du lieu (et, pour une ville morte, sa page de ruine). Deux relectures au plus si un autre geste l'a changée. */
-async function retenirLaPage(supabase: TypedClient, p: { carte: Carte; lieu: LieuDAventure; entityId: string; userId: string }): Promise<boolean> {
+/** La carte retient la page du lieu (et, pour une ville morte, sa page de ruine). */
+function retenirLaPage(supabase: TypedClient, p: { carte: Carte; lieu: LieuDAventure; entityId: string; userId: string }): Promise<boolean> {
   const entity = { kind: "entity" as const, id: p.entityId };
-  let courant = p.carte.block;
-  for (let essai = 0; essai < 3; essai++) {
-    const base = essai === 0 ? p.carte.map : zGeneratedWorldBlockData.parse(courant.data);
-    if (pageConnue(base, p.lieu)) return true;
-    const ruine = p.lieu.ruinSiteId;
-    const next: GeneratedWorldBlockData = {
-      ...base,
-      placePages: [...(base.placePages ?? []), { placeId: p.lieu.id, entity }],
-      ...(ruine !== null && !base.ruinPages?.some((r) => r.siteId === ruine) ? { ruinPages: [...(base.ruinPages ?? []), { siteId: ruine, entity }] } : {}),
-    };
-    const ecrit = await updateBlockContent(supabase, { id: courant.id, expectedVersion: courant.version, display: courant.display, data: next, visibilityLevel: courant.visibility_level, visibilityScopeId: courant.visibility_scope_id, changedBy: p.userId });
-    if (ecrit.ok) return true;
-    if (ecrit.reason !== "conflict") return false;
-    const [relu] = await listBlocksByTypeForEntities(supabase, [p.carte.timelineId], "generated_world");
-    if (!relu) return false;
-    courant = relu;
-  }
-  return false;
+  const ruine = p.lieu.ruinSiteId;
+  return retenirSurLaCarte(supabase, {
+    carte: p.carte,
+    userId: p.userId,
+    deja: (map) => pageConnue(map, p.lieu) !== null,
+    changer: (map) => ({
+      ...map,
+      placePages: [...(map.placePages ?? []), { placeId: p.lieu.id, entity }],
+      ...(ruine !== null && !map.ruinPages?.some((r) => r.siteId === ruine) ? { ruinPages: [...(map.ruinPages ?? []), { siteId: ruine, entity }] } : {}),
+    }),
+  });
 }
 
 /** Le nom de la ville d'où l'on va au lieu. */
@@ -119,6 +113,13 @@ async function faireNaitreLeLieu(supabase: TypedClient, p: { worldId: string; us
   return entityId;
 }
 
+/** Le personnage entend parler d'un lieu : sa page naît la première fois, et entre dans ce qu'il connaît. */
+export async function faireConnaitreLeLieu(supabase: TypedClient, p: { worldId: string; campaignId: string; userId: string; carte: Carte; lieu: LieuDAventure }): Promise<void> {
+  if (pageConnue(p.carte.map, p.lieu) || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) return;
+  const page = await faireNaitreLeLieu(supabase, p);
+  if (page) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "mentioned" });
+}
+
 /**
  * Un lieu des environs dont on parle dans cette ville : celui que la phrase
  * nomme, sinon le plus proche dont le personnage ne sait rien, sinon l'un de
@@ -145,10 +146,7 @@ async function raconterUnLieu(
   // Sans question, une rumeur n'apporte que du neuf.
   const lieu = proches.find((x) => x.lieu.id === nomme?.siteId)?.lieu ?? neufs[0]?.lieu ?? (p.texte === null ? undefined : proches[connu]!.lieu);
   if (!lieu) return null;
-  if (!pageConnue(carte.map, lieu) && (await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) {
-    const page = await faireNaitreLeLieu(supabase, { worldId: p.worldId, userId: p.userId, carte, lieu });
-    if (page) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "mentioned" });
-  }
+  await faireConnaitreLeLieu(supabase, { ...p, carte, lieu });
   const dit = ceQuOnEnDit(lieu, contenuDuLieu(lieu, carte.map.world, resume), { world: carte.map.world, resume, ville: villeDuLieu(carte.map, lieu) });
   return { phrase: `On raconte : ${dit.texte}`, id: lieu.id };
 }
@@ -218,12 +216,15 @@ export async function entrerDansLeLieu(
     bloc({ ...commun, type: "inventory", label: "Ce qui y est caché", data: blocDesRestes(contenu, artefacts), ordre: 7, visibilite: "gm" }),
     ...(piege ? [bloc({ ...commun, type: "traps", label: "Pièges", data: piege, ordre: 8, visibilite: "gm" })] : []),
   ]);
-  if (contenu.occupant === "personne") return RIEN;
+  // V4-45 — ce qui reste sur place tranche entre les versions du fait qui a vidé le lieu.
+  const preuve = await preuveDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte, lieu });
+  const vide: RencontreSurgie = { ...RIEN, faits: preuve };
+  if (contenu.occupant === "personne") return vide;
 
   const fiches = contenu.occupant === "brigands" ? [] : creaturesDuLieu(contenu.occupant, p.pcLevel, await fichesDeLaPartie(supabase, p.campaignId));
-  if (contenu.occupant !== "brigands" && fiches.length === 0) return RIEN;
+  if (contenu.occupant !== "brigands" && fiches.length === 0) return vide;
   const biome = carte.map.world.sites.find((s) => s.id === lieu.anchorSiteId)?.settlement.biome;
-  return faireSurgirLaRencontre(supabase, {
+  const surgie = await faireSurgirLaRencontre(supabase, {
     ...p,
     genre: contenu.occupant === "brigands" ? "brigands" : "menace",
     lieu: fiches.map((c) => ({ key: c.key, xp: c.xp, nom: c.name })),
@@ -232,6 +233,7 @@ export async function entrerDansLeLieu(
     seed: deriveSeed(carte.map.world.seed, "occupants", lieu.id),
     attaque: true,
   });
+  return { ...surgie, faits: [...preuve, ...surgie.faits] };
 }
 
 /**
