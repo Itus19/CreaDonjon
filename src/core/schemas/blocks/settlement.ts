@@ -1,3 +1,4 @@
+import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
@@ -82,6 +83,8 @@ export const zSettlementHistoryPresent = z.object({
   land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
   /** V4-44 : le trône dont elle dépend : sa loi, qui peut régner, la régence ou la crise en cours. */
   throne: zTrone.optional(),
+  /** V4-87 : ce que son État règle du commerce. */
+  edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
   scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
   /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
@@ -117,6 +120,11 @@ export const zSettlementBlockData = z.object({
   townFeatures: zSettlementTownFeatures.optional(),
   /** V4-40 : ce que donnent son sol et ses bois. Absent d'une ville écrite à la main ou importée avant : rien n'en dépend alors. */
   resources: zRessources.optional(),
+  /**
+   * V4-87 : les politiques de prix posées à la main par le MJ. Présente, même vide, cette liste remplace
+   * celle de l'État dans cette ville ; absente, la ville suit son État.
+   */
+  policies: zPolitiquesDuLieu.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**
@@ -128,3 +136,8 @@ export const zSettlementBlockData = z.object({
   history_present: zSettlementHistoryPresent.optional(),
 });
 export type SettlementBlockData = z.infer<typeof zSettlementBlockData>;
+
+/** V4-87 — les politiques de prix de la ville : celles du MJ si la page en porte, sinon celles de son État ; et la loi sur les drogues (V4-217). */
+export function politiquesDeLaVille(ville: Pick<SettlementBlockData, "policies" | "history_present">): readonly PolitiqueDuLieu[] {
+  return avecLaLoiDesDrogues(ville.policies ?? ville.history_present?.edicts ?? [], ville.history_present?.vice?.laws);
+}

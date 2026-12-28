@@ -6,7 +6,10 @@ import { avancerLAffaire, demandeLaLoi, quitterLaVille, reponseALaGarde, repondr
 import { totalValueCp } from "@/src/core/rules/currency";
 import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
+import { phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
+import { politiquesDeLaVille } from "@/src/core/schemas/blocks/settlement";
 import { DELITS, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
+import { apprendreLesEdits } from "@/src/server/services/comptoir";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { changeCurrency, readInventorySnapshot } from "@/src/server/services/inventoryActions";
@@ -28,10 +31,10 @@ interface QuiEtOu {
 }
 
 /** La ville où la scène se tient et sa loi ; `null` en route, ou dans un lieu sans ville à fiche. */
-function villeDeLaLoi(scene: SceneState): { cityId: string; loi: LoiDeLaVille; seed: number } | null {
+function villeDeLaLoi(scene: SceneState): { cityId: string; loi: LoiDeLaVille; politiques: readonly PolitiqueDuLieu[]; seed: number } | null {
   const life = scene.life;
   if (!life?.cityId || life.locationId !== scene.locationId) return null;
-  return { cityId: life.cityId, loi: loiDeLaVille(life.settlement, regimeDeLaVie(life)), seed: life.settlement.seed };
+  return { cityId: life.cityId, loi: loiDeLaVille(life.settlement, regimeDeLaVie(life)), politiques: politiquesDeLaVille(life.settlement), seed: life.settlement.seed };
 }
 
 async function apprendre(supabase: TypedClient, p: QuiEtOu, cityId: string, delits: readonly Delit[]): Promise<Delit[]> {
@@ -109,6 +112,9 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
   if (demandeLaLoi(p.texte)) {
     const nouveaux = await apprendre(supabase, p, ici.cityId, DELITS);
     if (nouveaux.length > 0) faits.push(`On explique au personnage la loi d'ici. ${phraseDesPeines(ici.loi.peines)}`);
+    // V4-87 : la loi dit aussi ce que l'État règle du commerce.
+    const edits = await apprendreLesEdits(supabase, { campaignId: p.campaignId, cityId: ici.cityId, politiques: ici.politiques, sourceEventId: p.sessionEventId });
+    if (edits.length > 0) faits.push(`On lui dit aussi ce que l'État règle du commerce. ${edits.map(phraseDeLEdit).join(" ")}`);
   }
   return { scene, faits };
 }

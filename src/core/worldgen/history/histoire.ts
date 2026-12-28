@@ -7,7 +7,8 @@ import { phraseDesMoeurs } from "../moeurs";
 import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
 import { marqueEnMots } from "../violenceEnVille";
-import { marquesDuResume, tracesDuResume, troneDuResume } from "./present";
+import { phraseDeLEdit } from "../../economie/politiques";
+import { editsDuResume, marquesDuResume, tracesDuResume, troneDuResume } from "./present";
 
 /**
  * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
@@ -136,6 +137,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       // V4-44 : comment on y monte sur le trône, et ce qui s'y passe.
       const trone = e.endYear === null ? troneDuResume(resume, e.stateId) : null;
       if (trone) lignes.push({ year: resume.presentYear, text: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter((x) => x !== null).join(" ") });
+      // V4-87 : ce qu'il règle du commerce.
+      if (e.endYear === null) for (const p of editsDuResume(resume, e.stateId)) lignes.push({ year: resume.presentYear, text: phraseDeLEdit(p) });
       // V4-36 : ses lois, celles que sa capitale tient.
       const lois = siege === undefined ? [] : (tracesDuResume(resume, siege) ?? []).filter((x) => TRACES[x.key].loi);
       if (lois.length > 0) lignes.push({ year: resume.presentYear, text: `Ses lois : ${lois.map((x) => `${TRACES[x.key].nom.toLowerCase()} (${origineDeLaTrace(x)})`).join(", ")}.` });

@@ -104,6 +104,10 @@ describe("suivreLaJustice — V4-47", () => {
     const { faits } = await suivre(scene(DURES), "Je demande à l'aubergiste quelles sont les lois ici.");
     expect(faits[0]).toContain("On y met au cachot pour");
     expect(revele.mock.calls[0]![1].facets).toHaveLength(7);
+    // V4-87 : et ce que l'État règle du commerce, quand il règle quelque chose.
+    const reglee = scene(DURES);
+    reglee.life!.settlement = { ...reglee.life!.settlement, policies: [{ policy: "monopoly", family: "salt" }] };
+    expect((await suivre(reglee, "Quelles sont les lois ici ?")).faits[1]).toContain("Monopole du sel : une seule maison");
     revele.mockResolvedValueOnce({ revealed: [] });
     expect((await suivre(scene(DURES), "Quelles sont les lois ici ?")).faits).toEqual([]);
   });

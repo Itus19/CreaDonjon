@@ -1,3 +1,4 @@
+import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
@@ -54,6 +55,11 @@ const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
+
+/** V4-87 — chaque politique répond à une sorte de crise (`choisirLaPolitique`). */
+const POURQUOI_CET_EDIT: Readonly<Record<Politique, string>> = {
+  price_cap: "Le pain manque", ban: "Le grain va au pain d'abord", requisition: "La guerre vide les caisses", tax: "Le trésor doit de l'argent", licensed: "Le trésor doit de l'argent", monopoly: "Le trésor doit de l'argent", state_run: "Le trésor doit de l'argent",
+};
 
 /** « 1 240 » : un nombre de gens, avec l'espace des milliers. */
 const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
@@ -432,6 +438,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "Pour payer ses dettes, l'État met moins de métal dans ses pièces ; les prix montent.",
         visibility,
         scope: "notable",
+      };
+    }
+    // V4-87 — un édit sur le commerce d'une famille de denrées.
+    if (event.kind === "edict") {
+      const nom = nomDeLEdit(event);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.outcome === "issued" ? `${nom} : édit ${de(nameOf(event.stateId))}` : `${nom} : fin de l'édit ${de(nameOf(event.stateId))}`,
+        summary: event.outcome === "issued" ? `${POURQUOI_CET_EDIT[event.policy]} : ${effetDeLaPolitique(event.policy)}.` : "Le commerce redevient libre.",
+        visibility,
+        scope: event.outcome === "issued" ? "notable" : "detail",
       };
     }
     if (event.kind === "tax_revolt") {

@@ -13,7 +13,7 @@ import { priceCp } from "@/src/core/rules/priceList";
  * de montagne et Gué-Salé reste un marais, avec une auberge dans chacune. On
  * vérifie le prix d'ici et ce qui se lit.
  */
-const base = { lisible: true, version: 1, tetes: 0, cartes: 0, relations: 0, calendriers: 0, partie: null as unknown };
+const base = { lisible: true, version: 1, tetes: 0, cartes: 0, relations: 0, calendriers: 0, partie: null as unknown, ville: null as object | null };
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/blocks", () => ({
@@ -21,7 +21,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     base.tetes += 1;
     return base.lisible ? { id: "carte", version: base.version } : null;
   },
-  listBlocksByTypeForEntities: async () => [],
+  listBlocksByTypeForEntities: async () => (base.ville ? [{ entity_id: "page-v-hornver", data: base.ville }] : []),
   getBlockById: async () => {
     base.cartes += 1;
     const sites = MONDE_ESSAI.sites.map((s) => (s.id === "v-hornver" ? { ...s, settlement: { ...s.settlement, climate: { elevation_m: 2_600 } } } : s));
@@ -70,7 +70,7 @@ function scene(siteId: string | null, extra: { jour?: number; heure?: number; lo
 describe("carteAuMarche", () => {
   beforeEach(() => {
     vi.resetModules();
-    Object.assign(base, { lisible: true, version: 1, tetes: 0, cartes: 0, relations: 0, calendriers: 0, partie: null });
+    Object.assign(base, { lisible: true, version: 1, tetes: 0, cartes: 0, relations: 0, calendriers: 0, partie: null, ville: null });
   });
   const charger = async () => (await import("./marche")).carteAuMarche;
   const prix = (offers: readonly PriceListOffer[]) => Object.fromEntries(offers.map((o) => [o.id, priceCp(o.price)]));
@@ -91,6 +91,14 @@ describe("carteAuMarche", () => {
     const enJeu = await carteAuMarche(supabase, { worldId: "m", carte: aLaMain(CARTE), locationId: "auberge", scene: scene("v-hornver") });
     expect(base.relations).toBe(0);
     expect(enJeu).toEqual(await carteAuMarche(supabase, { worldId: "m", carte: aLaMain(CARTE), locationId: "auberge-a" }));
+  });
+
+  it("V4-87 : le MJ interdit le poisson sur la page de la ville : la carte de l'auberge n'en a plus", async () => {
+    const carteAuMarche = await charger();
+    base.ville = { ...MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")!.settlement, policies: [{ policy: "ban", family: "fish" }] };
+    const { offers, ecarts } = await carteAuMarche(supabase, { worldId: "m", carte: aLaMain(CARTE), locationId: "auberge-a" });
+    expect(offers.map((o) => o.id)).not.toContain("mains-1");
+    expect(ecarts).toContainEqual({ famille: "fish", raison: "interdit", absente: true });
   });
 
   it("ne relit la carte du monde que si sa version a changé", async () => {
