@@ -109,8 +109,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       }
       if (v.ruinedYear !== null) lignes.push({ year: v.ruinedYear, text: "La ville est désertée." });
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
-      // V4-37 : ses noms d'avant, dans la langue de qui la tenait.
-      for (const [site, annee, nom] of resume.oldNames ?? []) if (site === v.siteId && !annees.has(annee)) lignes.push({ year: annee, text: `Jusque-là, la ville s'appelait ${nom}.` });
+      // V4-37 : ses noms d'avant, dans la langue de qui la tenait, sauf si la frise dit déjà ce changement (un autre fait de la même année ne le dit pas).
+      for (const [site, annee, nom] of resume.oldNames ?? []) if (site === v.siteId && !lignes.some((l) => l.year === annee && l.text.startsWith(`${nom} devient `))) lignes.push({ year: annee, text: `Jusque-là, la ville s'appelait ${nom}.` });
       // V4-50 : les violences qui l'ont marquée, sobrement, si la frise ne les dit pas déjà.
       for (const m of marquesDuResume(resume, v.siteId)) if (!annees.has(m.year)) lignes.push({ year: m.year, text: `${marqueEnMots(m)}.` });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
