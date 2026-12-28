@@ -49,7 +49,7 @@ export const zSimSnapshot = z.object({
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
       /** V4-214 — absentes d'un instantané écrit avant : les chemins repartent de la carte. */
-      routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()) }).optional(),
+      routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()), foireDepuis: z.array(z.number().int().nullable()).optional(), foireSerie: z.array(z.number().int()).optional() }).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */

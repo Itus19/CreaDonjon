@@ -2,14 +2,17 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { axesHerites, fusionnerHeritage, heritiersPossibles, relationDHeritage, type LienDHeritage } from "@/src/core/rules/heritage";
+import { TRAITS_TRANSMIS } from "@/src/core/worldgen/traits";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { listBlocksByTypeForEntities, listBlocksForEntity } from "@/src/server/repos/blocks";
 import { getEntityById } from "@/src/server/repos/entities";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listAllAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { insertRelation, listRelationsForEntity } from "@/src/server/repos/relations";
 import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
+import { airsDeFamille, poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 
 type TypedClient = SupabaseClient<Database>;
@@ -42,7 +45,8 @@ export async function listerHeritiers(supabase: TypedClient, params: { campaignI
  *
  * Coût : une fois par héritage. Les deux inventaires, une écriture de
  * chacun, les attitudes envers le défunt (une lecture, puis un souvenir par
- * PNJ qui avait un avis), une découverte.
+ * PNJ qui avait un avis), une découverte. Pour un enfant, ses traits de
+ * famille : une dizaine de lectures, une écriture (V4-33).
  */
 export async function recevoirHeritage(
   supabase: TypedClient,
@@ -66,6 +70,14 @@ export async function recevoirHeritage(
     faits.push(`Le personnage est ${LIEN_LIBELLE[params.lien]} de ${nom}.`);
   } else {
     faits.push(`Le personnage hérite de ${nom}.`);
+  }
+
+  // V4-33 : l'enfant du personnage lui ressemble, là où la page qu'a écrite la personne qui joue ne dit rien.
+  if (params.lien === "enfant") {
+    const scene = await getSceneState(supabase, params.campaignId);
+    await poserLesTraitsDeFamille(supabase, { worldId: params.worldId, scene, ids: [params.heritierId], traits: TRAITS_TRANSMIS, callerId: params.userId });
+    const airs = await airsDeFamille(supabase, { worldId: params.worldId, entityId: params.heritierId, connus: async () => new Set([params.defuntId]) });
+    faits.push(...airs.map((air) => `Le personnage a ${air}.`));
   }
 
   const objets = await transmettreLesBiens(supabase, params);

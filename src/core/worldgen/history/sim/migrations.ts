@@ -2,6 +2,7 @@ import { etatsEnGuerre, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { facteurDAttrait } from "./foires";
 import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
 import { accueillirReligion, partirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 import { effetDe } from "./reponses";
@@ -109,6 +110,8 @@ export interface TravailMigrations {
   /** V4-214 — les gens passés cette année par chaque demi-lien (`monde.debutLiens`), pour le trafic des routes. */
   passages: Float64Array;
   partsArrivees: Float64Array;
+  /** V4-32 — les lignées arrivées, comme les parts. */
+  ligneesArrivees: Float64Array;
   /** Par région de départ et par cause : les personnes parties en exode, et leurs villes d'arrivée. */
   exode: Float64Array;
   exodeVers: number[][];
@@ -140,6 +143,7 @@ export function travailMigrations(
     arrivees: new Float64Array(n),
     passages: new Float64Array(monde.debutLiens[n]),
     partsArrivees: new Float64Array(n * nbParts),
+    ligneesArrivees: new Float64Array(n * nbParts),
     exode: new Float64Array(cles),
     exodeVers: Array.from({ length: cles }, () => []),
     depart: { part: 0, cause: null },
@@ -175,13 +179,14 @@ export function migrer(
   const p = state.population;
   const K = p.nbParts;
   const n = monde.siteIds.length;
-  const { arrivees, partsArrivees, depart, difficile, accueil, poids, passages } = travail;
+  const lignees = p.lignees;
+  const { arrivees, partsArrivees, ligneesArrivees, depart, difficile, accueil, poids, passages } = travail;
   passages.fill(0);
   etatsEnGuerre(state, year, travail.enGuerre);
   for (let j = 0; j < n; j++) {
     difficile[j] =
       state.sites[j].founded && enDifficulte(state, j, travail.enGuerre) ? 1 : 0;
-    accueil[j] = facteurDAccueil(state, j) * effetDe(state, j, "accueil");
+    accueil[j] = facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j);
   }
   const lente = (year - state.startYear) % PAS_LENT === 0;
   const echange = lente ? ECHANGE * PAS_LENT : 0;
@@ -238,6 +243,7 @@ export function migrer(
       passages[monde.debutLiens[i] + v] = venus;
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
+      if (lignees !== undefined) for (let k = 0; k < K; k++) ligneesArrivees[j * K + k] += lignees[i * K + k] * venus;
       accueillirReligion(state, travail.religions, j, venus);
       accueillirMoeurs(state, travail.moeurs, j, i, venus);
       const fuyards = (fuite * poids[v]) / total;
@@ -262,13 +268,17 @@ export function migrer(
         (p.parts[j * K + k] * p.pop[j] + partsArrivees[j * K + k]) / total;
       partsArrivees[j * K + k] = 0;
     }
+    for (let k = 0; lignees !== undefined && k < K; k++) {
+      lignees[j * K + k] = (lignees[j * K + k] * p.pop[j] + ligneesArrivees[j * K + k]) / total;
+      ligneesArrivees[j * K + k] = 0;
+    }
     appliquerArriveesReligion(state, travail.religions, j, p.pop[j], venus);
     appliquerArriveesMoeurs(state, travail.moeurs, j, p.pop[j], venus);
     p.pop[j] = total;
     arrivees[j] = 0;
   }
 
-  // 3. L'assimilation lente vers le peuple majoritaire.
+  // 3. L'assimilation lente vers le peuple majoritaire (jamais les lignées : on change de peuple, pas de visage).
   for (let i = 0; lente && i < n; i++) {
     if (!state.sites[i].founded) continue;
     let majorite = 0;
@@ -303,6 +313,13 @@ export function migrer(
   }
 }
 
+/** V4-215 — ce qu'une voisine a d'attirant, vue de la ville `i` : les poids de `migrer`, pour un seul lien. 0 si elles ne sont pas voisines. */
+export function attraitDuLien(state: WorldSimState, monde: MondeSim, i: number, j: number, enGuerre: ReadonlySet<string>): number {
+  const v = monde.voisins[i].indexOf(j);
+  if (v < 0 || !state.sites[j].founded) return 0;
+  return attraitDe(state.population.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][v]) * facteurDAccueil(state, j) * facteurDAttrait(state, j);
+}
+
 /**
  * V4-214 — les gens qui passent en un an d'une ville à une voisine (le demi-lien
  * `v` de la ville `i`), relus de l'état : les départs et les échanges ordinaires
@@ -316,7 +333,7 @@ export function passagesDuDemiLien(state: WorldSimState, year: number, monde: Mo
   const poidsDe = (w: number): number => {
     const j = monde.voisins[i][w];
     if (!state.sites[j].founded) return 0;
-    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil");
+    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j);
   };
   let total = 0;
   for (let w = 0; w < monde.voisins[i].length; w++) total += poidsDe(w);

@@ -105,7 +105,7 @@ describe("les édits au présent", () => {
     const e = state.states.findIndex((s) => s.founded && s.mort === null);
     const id = state.states[e]!.id;
     state.edits!.enVigueur = state.edits!.enVigueur.map((_, k) => (k === e ? [{ politique: "tax", famille: "drink", depuis: 290, cause: "dette", calme: 0 }] : []));
-    const present = presentDeLaSimulation({ ...sim, state });
+    const present = presentDeLaSimulation({ ...sim, state }, MONDE_ESSAI);
     const resume = simulateHistory(MONDE_ESSAI, { years: 100 }).summary!;
     const ville = resume.towns.find((t) => t[2][t[2].length - 1]?.[1] === id)![0];
     expect(presentDe(ville, { ...resume, present })?.politiques).toEqual([{ policy: "tax", family: "drink", since: 290 }]);

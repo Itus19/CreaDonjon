@@ -8,15 +8,16 @@ import type { TraitsLus } from "../worldgen/traits";
 const enListe = (mots: readonly string[]): string => (mots.length < 2 ? mots.join("") : `${mots.slice(0, -1).join(", ")} et ${mots.at(-1)}`);
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function portraitDeSecours({ mots, worn }: { mots: TraitsLus["mots"]; worn: readonly string[] }): string {
+export function portraitDeSecours({ mots, worn, ressemblances = [] }: { mots: TraitsLus["mots"]; worn: readonly string[]; ressemblances?: readonly string[] }): string {
   const allure = [mots.stature, mots.build, mots.skin].filter((m): m is string => Boolean(m));
   const cheveux = [mots.hair_color, mots.hair_style].filter(Boolean).join(", ");
   const visage = [...(cheveux ? [`cheveux ${cheveux}`] : []), ...(mots.eyes ? [`yeux ${mots.eyes}`] : [])];
   const phrases = [
     ...(allure.length > 0 ? [majuscule(allure.join(", "))] : []),
     ...(visage.length > 0 ? [majuscule(visage.join(" ; "))] : []),
-    ...(mots.sign ? [`On remarque ${mots.sign}`] : []),
+    ...(mots.ancestry || mots.sign ? [`On remarque ${enListe([mots.ancestry, mots.sign].filter((m): m is string => Boolean(m)))}`] : []),
     ...(mots.bearing ? [`Une personne qui ${mots.bearing}`] : []),
+    ...(ressemblances.length > 0 ? [`On lui reconnaît ${enListe(ressemblances)}`] : []),
     ...(worn.length > 0 ? [`À la vue de tous : ${enListe(worn)}`] : []),
   ];
   // Une page qui dit déjà tout, sans rien porter de visible : une phrase vraie plutôt qu'un bloc vide.

@@ -181,7 +181,7 @@ export async function promoteSketch(
   // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,
   // mêlé à la graine du monde de la partie (V3.2-90), lue seulement dans ce cas.
   const ownSeed = seed ?? deriveSeed(await readGameSeed(supabase, params.campaignId), sketch.id);
-  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : undefined;
+  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : sketch.archetype;
   const sheet = await giveNpcSheet(supabase, {
     worldId: params.worldId,
     entityId: promoted.entity.id,

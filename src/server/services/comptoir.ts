@@ -34,6 +34,7 @@ import { createBlockWithData, updateBlockContent } from "@/src/server/services/b
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { substancesDuMonde } from "@/src/server/services/reglesDesSubstances";
@@ -72,8 +73,8 @@ function politiquesDIci(marches: MarchesGardes, scene: SceneState, siteId: strin
   return avecLaLoiDesDrogues(politiquesPoseesIci(scene) ?? present?.politiques ?? [], present?.vice?.statuts);
 }
 
-/** V4-87 — le commerce du monde, où la ville de la scène suit ce que le MJ y a posé. */
-const commerceVuDIci = (marches: MarchesGardes, scene: SceneState, siteId: string): CommerceDuMonde => commerceSousPolitiques(marches.commerce, siteId, politiquesPoseesIci(scene));
+/** V4-87 — le commerce du monde, où la ville de la scène suit ce que le MJ y a posé, avec ceux qui y passent (V4-215). */
+const commerceVuDIci = (marches: MarchesGardes, scene: SceneState, siteId: string): CommerceDuMonde => commerceSousPolitiques(commerceDeLaScene(marches.commerce, scene, siteId), siteId, politiquesPoseesIci(scene));
 
 export interface CommerceDIci {
   offers: TradeOfferEntry[];

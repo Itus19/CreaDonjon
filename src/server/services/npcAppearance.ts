@@ -1,9 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { zInfoboxBlockData, infoboxValueText } from "@/src/core/schemas/blocks/infobox";
-import { deriveSeed } from "@/src/core/worldgen/seed";
-import { TRAITS_LABEL, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, type PersonneATirer } from "@/src/core/worldgen/traits";
+import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { TRAITS_LABEL, encadreDesTraits, lireLesTraits, signeCache, tirerLesTraits, type PersonneATirer } from "@/src/core/worldgen/traits";
 import { ModeleOccupeError } from "@/src/server/ai/fileLocale";
 import { APPEARANCE_LABEL, HIDDEN_LABEL, blockLabel, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
 import { portraitDeSecours } from "@/src/core/ai/portraitDeSecours";
@@ -17,8 +16,10 @@ import { draftNpcPortrait } from "@/src/server/ai/npcPortrait";
 import { listBlocksByTypesForEntities, listBlocksForEntity, type BlockRow } from "@/src/server/repos/blocks";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getEntityById } from "@/src/server/repos/entities";
+import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
+import { airsDeFamille, estLEncadre, heritagesDesGens, toutCeQuiEstEcrit } from "@/src/server/services/traitsDeFamille";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
-import { createBlockWithData, reorderBlock } from "@/src/server/services/blocks";
+import { createBlockWithData, reorderBlock, updateBlockContent } from "@/src/server/services/blocks";
 import { nameInventoryItems } from "@/src/server/services/facetDiscoveries";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { Locale } from "@/src/i18n/request";
@@ -42,18 +43,7 @@ function visibleDescription(blocks: readonly BlockRow[]): string | undefined {
   return excerptFromSegments(visible) ?? undefined;
 }
 
-/** Tout ce que la page dit d'une personne, réservé au MJ compris : le tirage s'en sert pour TAIRE un trait déjà dit, jamais pour le recopier. */
-function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): string {
-  const textes = blocks.flatMap((b) => {
-    if (b.block_type === "text") return zTextBlockData.safeParse(b.data).data?.segments.map(segmentPlainText) ?? [];
-    if (b.block_type === "infobox") return zInfoboxBlockData.safeParse(b.data).data?.entries.map((e) => infoboxValueText(e.value)) ?? [];
-    return [];
-  });
-  return [name, ...textes].join("\n");
-}
-
 const estDuTexte = (label: string) => (b: BlockRow) => b.block_type === "text" && blockLabel(b) === label;
-const estLEncadre = (b: BlockRow) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL;
 
 /** Les objets portés à la vue de tous, par leur nom. Un objet caché n'en est jamais. */
 async function portesEnVue(supabase: TypedClient, params: { world: { id: string; slug: string }; locale: Locale; blocks: readonly BlockRow[] }): Promise<string[]> {
@@ -73,13 +63,13 @@ async function portesEnVue(supabase: TypedClient, params: { world: { id: string;
  */
 export async function poserLesTraits(
   supabase: TypedClient,
-  params: { entityId: string; blocks: readonly BlockRow[]; peuples: PersonneATirer["peuples"]; callerId: string }
+  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "especes">; callerId: string }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const entity = await getEntityById(supabase, params.entityId);
   if (!entity) return { ok: false, reason: "not_found" };
   const texte = toutCeQuiEstEcrit(entity.name, params.blocks);
   const commun = { entityId: params.entityId, visibilityScopeId: null, createdBy: params.callerId };
-  const encadre = encadreDesTraits(tirerLesTraits({ id: params.entityId, texte, peuples: params.peuples }));
+  const encadre = encadreDesTraits(tirerLesTraits({ id: params.entityId, texte, ...params.heritage }));
   const pose = await createBlockWithData(supabase, { ...commun, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", data: encadre });
   if (!pose.ok) return { ok: false, reason: "forbidden" };
 
@@ -108,13 +98,14 @@ export type EnsureNpcAppearanceOutcome = { ok: true; created: boolean } | { ok: 
  * Règle 9 : le paragraphe de l'IA est tracé par une ligne `ai_proposals`
  * (appliquée d'office, ADR 0114) ; un portrait refusé aussi, avec ses raisons.
  *
- * Coût : une lecture des blocs, un appel d'IA (deux au plus), une résolution
- * des noms d'objets, une création de bloc.
+ * Coût : une lecture des blocs, une des relations de famille (trois de plus si
+ * un parent est connu), un appel d'IA (deux au plus), une résolution des noms
+ * d'objets, une création de bloc.
  */
 export async function ensureNpcAppearance(
   supabase: TypedClient,
   provider: AiProvider | null,
-  params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; entityId: string; callerId: string; locale: Locale }
+  params: { world: { id: string; slug: string }; campaignId: string; sessionEventId: string | null; entityId: string; actorEntityId: string; callerId: string; locale: Locale }
 ): Promise<EnsureNpcAppearanceOutcome> {
   const blocks = await listBlocksForEntity(supabase, params.entityId);
   if (blocks.some(estDuTexte(APPEARANCE_LABEL))) return { ok: true, created: false };
@@ -124,11 +115,21 @@ export async function ensureNpcAppearance(
   const { mots } = lireLesTraits(zInfoboxBlockData.safeParse(blocks.find(estLEncadre)?.data).data?.entries ?? []);
   const worn = await portesEnVue(supabase, { world: params.world, locale: params.locale, blocks });
   const description = visibleDescription(blocks);
+  // V4-33 — l'air de famille, avec un parent que le personnage connaît : lui-même, ou une personne déjà rencontrée.
+  const ressemblances = await airsDeFamille(supabase, {
+    worldId: params.world.id,
+    entityId: params.entityId,
+    blocks,
+    connus: async () => {
+      const rencontres = await listDiscoveriesForUser(supabase, params.campaignId, params.callerId);
+      return new Set([params.actorEntityId, ...[...rencontres].filter(([, niveau]) => niveau !== "mentioned").map(([id]) => id)]);
+    },
+  });
 
   let ecrit: { apparence: string | null; errors: string[] } | null = null;
   if (provider) {
     try {
-      const input: NpcPortraitInput = { label: entity.name, mots, worn, ...(description ? { description } : {}) };
+      const input: NpcPortraitInput = { label: entity.name, mots, worn, ...(description ? { description } : {}), ...(ressemblances.length > 0 ? { ressemblances } : {}) };
       ecrit = await draftNpcPortrait(supabase, provider, { userId: params.callerId, campaignId: params.campaignId, input });
     } catch (erreur) {
       if (erreur instanceof ModeleOccupeError) return { ok: false, reason: "modele_occupe" };
@@ -136,7 +137,7 @@ export async function ensureNpcAppearance(
       ecrit = { apparence: null, errors: ["appel impossible"] };
     }
   }
-  const apparence = ecrit?.apparence ?? portraitDeSecours({ mots, worn });
+  const apparence = ecrit?.apparence ?? portraitDeSecours({ mots, worn, ressemblances });
 
   const created = await createBlockWithData(supabase, {
     entityId: params.entityId,
@@ -210,14 +211,15 @@ export async function preparerLesPresents(
   const sansPortrait = ids.filter((id) => !deLui(id).some((b) => b.block_type === "character" || estDuTexte(APPEARANCE_LABEL)(b)));
   const sansTraits = sansPortrait.filter((id) => !deLui(id).some(estLEncadre)).slice(0, TRAITS_PAR_TOUR);
 
-  const graine = deriveSeed(0, params.worldId);
-  const declares = scene.life?.settlement.peoples ?? [];
-  // Une ville sans peuple déclaré est son propre peuple : on s'y ressemble quand même.
-  const parts = declares.length > 0 ? declares : scene.life ? [{ key: scene.life.cityId ?? params.worldId, share: 1 }] : [];
-  const peuples = parts.map((p) => ({ repartition: repartitionDuPeuple(graine, p.key), part: p.share }));
+  const heritages = await heritagesDesGens(supabase, { worldId: params.worldId, scene, ids: sansTraits });
+  // V4-33 — une figure de l'histoire naît avec ses traits au MJ : on la rencontre, ils se voient. Un encadré que quelqu'un a retouché (version > 1) garde sa visibilité.
+  for (const bloc of sansPortrait.flatMap((id) => deLui(id).filter((b) => estLEncadre(b) && b.visibility_level === "gm" && b.version === 1))) {
+    const montre = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data: bloc.data, visibilityLevel: "public", visibilityScopeId: null, changedBy: params.callerId });
+    if (!montre.ok) console.warn(`Traits de ${bloc.entity_id} laissés au MJ (${montre.reason})`);
+  }
   const traces = new Set(sansPortrait.filter((id) => deLui(id).some(estLEncadre)));
   for (const entityId of sansTraits) {
-    const pose = await poserLesTraits(supabase, { entityId, blocks: deLui(entityId), peuples, callerId: params.callerId });
+    const pose = await poserLesTraits(supabase, { entityId, blocks: deLui(entityId), heritage: heritages.get(entityId) ?? { peuples: [] }, callerId: params.callerId });
     if (pose.ok) traces.add(entityId);
     else console.warn(`Pas de traits pour ${entityId} (${pose.reason})`);
   }

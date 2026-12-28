@@ -33,7 +33,8 @@ import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
+import { addSketch, advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
+import { PREFIXE_DU_PASSAGE } from "@/src/core/voyage/passages";
 import { dureeExplicite, minutesDuGeste, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
 import { ancrerLaPieceEsquissee, appliquerLeDeplacement, lireLeDeplacementDuTour, type LectureDuDeplacement } from "@/src/server/services/deplacementDuTour";
 import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
@@ -1937,6 +1938,15 @@ async function applyResolvedTurn(
         scene = { ...scene, room: apres };
         await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
       }
+    }
+    // V4-215 — les gens croisés entrent dans la scène de la route ; ceux du tour d'avant restent derrière.
+    if (route && route.minutes !== null && scene && (route.groupe || scene.sketches.some((s) => s.id.startsWith(PREFIXE_DU_PASSAGE)))) {
+      const sceneDeRoute = scene;
+      scene = (route.groupe?.gens ?? []).reduce<typeof scene>(
+        (s, g) => addSketch(s, { id: g.id, name: g.titre, trueName: g.nom, trait: g.trait, archetype: g.archetype, zone: "near", timesSpoken: 0, locationId: s.locationId }),
+        { ...sceneDeRoute, sketches: sceneDeRoute.sketches.filter((s) => !s.id.startsWith(PREFIXE_DU_PASSAGE)) }
+      );
+      await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     }
     // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;
     // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).

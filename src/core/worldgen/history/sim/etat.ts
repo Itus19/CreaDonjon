@@ -39,6 +39,8 @@ export interface PopulationSim {
   pop: number[];
   nbParts: number;
   parts: number[];
+  /** V4-32 (`lignees.ts`) — de quels peuples descendent les gens de la ville : la forme des parts, sans l'assimilation. Absentes d'un instantané écrit avant. */
+  lignees?: number[];
   /** Année de fondation (ou de refondation) ; `null` : jamais fondée. */
   fondeeEn: (number | null)[];
   /** V4-232 — `fondeeEn` est une refondation : le journal l'écrit sous un autre genre, et une colonie doit citer le bon. Absent d'un instantané écrit avant. */
@@ -399,6 +401,10 @@ export interface RoutesSim {
   genre: number[];
   /** L'année du dernier changement de genre : jamais deux en vingt ans. */
   depuis: number[];
+  /** V4-215 — par ville : l'année où sa foire est née (`null` : elle n'en a pas). Absent d'un instantané écrit avant. */
+  foireDepuis?: (number | null)[];
+  /** V4-215 — les années de suite où la condition contredit l'état de la foire : à vingt, elle naît ou finit. */
+  foireSerie?: number[];
 }
 
 /**

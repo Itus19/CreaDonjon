@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zPronouns } from "../../rules/pronouns";
+import { ASCENDANCES_MAX } from "../../worldgen/especes";
 import { zBlockReference } from "./reference";
 import { zAbilityScores } from "./abilities";
 import { zGameDate } from "../calendar";
@@ -55,6 +56,8 @@ export const zCharacterBlockData = z.preprocess(
     .object({
       __v: z.literal(1),
       species: zBlockReference.nullable(),
+      /** V4-34 : l'autre espèce d'une personne qui en a deux dans sa famille. Pour la page et le portrait ; aucun effet de règle, `species` seule compte. */
+      ancestries: z.array(zBlockReference).max(ASCENDANCES_MAX).optional(),
       background: zBlockReference.nullable(),
       classes: z.array(zClassLevel),
       abilities: z.object({

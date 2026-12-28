@@ -372,12 +372,12 @@ Un **calendrier des passages**, recalculé par `passagesDe(monde, instantané, a
 | Foire | La ville a une foire (voir plus bas) | Une semaine fixe, tirée une fois par la graine de la ville, au printemps ou à l'automne | Tous ses liens ouverts | ×2 |
 | Pèlerinage | La ville est le centre d'une religion vivante, ou un lieu marqué (V4-42) | Deux semaines fixes, graine de la religion | Les liens des chemins les plus courts depuis les villes de cette foi, à trois liens au plus | ×1,5 |
 | Transhumance | Région d'élevage (prairie, savane, montagne) | Une semaine au printemps, une à l'automne | Les liens entre plaine et hauteur de la région | ×1,3 |
-| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
+| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3, ou richesse sous 0,7 fois la moyenne) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
 | Réfugiés | Une famine, une guerre ou une épidémie en cours dans la ville | Tant que le fléau dure | Vers les voisines les plus attirantes (`attraitDe`) | ×1,5 |
 
 Un passage ne fait monter un lien que d'un cran au plus. Les présents de la ville changent pendant le passage (marchands étrangers, pèlerins, saltimbanques, tire-laine) ; un groupe croisé se matérialise à graine fixe, avec le peuple et la religion de sa ville d'origine.
 
-**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199).
+**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2 fois la moyenne des villes vivantes ; un seuil fixe en donnait à quatre villes sur dix, réglé sur Anteau par V4-215) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Chaque ville est regardée tous les cinq ans, chacune son année. Une ville au front (occupée, ou un lien fermé) garde sa foire mais ne la tient pas tant que dure la guerre. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199), compté tous les vingt-cinq ans.
 
 ### 13.4 Les bandes et les compagnies (V4-216)
 
@@ -1172,3 +1172,69 @@ Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guer
 Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
 
 Le banc de cohérence (cinq graines d'Anteau) garde toutes ses fourchettes du §12.8, avec et sans les édits. Les couches qui dépassaient déjà leur temps dans le conteneur le dépassent encore, au même niveau (4,8 s pour toute l'histoire, dans les deux cas) : V4-233 attend la mesure sur le portable.
+
+## 30. Le physique des peuples (V4-32, 28 décembre)
+
+Une ville née d'une migration ressemble à ceux qui l'ont peuplée. Code : `sim/lignees.ts` (ce qui voyage), `src/core/worldgen/traits.ts` (les répartitions et le tirage, V4-31).
+
+### 30.1 Les traits retenus
+
+Les cinq qui se transmettent : stature, carrure, teint, couleur des cheveux, couleur des yeux. La coiffure, le signe particulier et l'allure sont propres à chaque personne. Aucun trait n'a d'effet en jeu.
+
+### 30.2 La répartition de départ d'un peuple
+
+Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répartition commune, que quatre choses déplacent :
+
+- **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
+- **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
+- **son espèce**, quand son nom la dit ;
+- **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
+
+### 30.3 Ce qui voyage : les lignées
+
+La simulation ne suit pas les traits, mais **de quels peuples descendent les gens** de chaque ville : une part par peuple, somme 1. Ces lignées suivent les mêmes voyages que les parts de peuples (§5.4) : colons, échanges, exodes, villes désertées, 10 % de gens du pays dans une colonie.
+
+**Une lignée ne s'assimile pas.** C'est la seule différence avec les parts de peuples. Une ville peut ne plus se dire que d'un peuple et garder le visage des autres. La carte ne dit rien des lignées : la convergence (§6) n'y touche pas.
+
+La répartition d'une ville est la somme de celles de ses lignées, au prorata. Une personne tire d'abord sa lignée, puis ses cinq traits dans celle-là : on naît d'un peuple, pas d'une moyenne.
+
+### 30.4 Ce que le jeu en garde
+
+- **Le résumé** (`present.ancestry`, facultatif) : la graine, le climat du pays de chaque peuple, et par ville ses lignées en pour cent, dès 3 %. Le bloc Ville reçoit les siennes (`history_present.ancestry`), avec la graine : la copie d'un monde garde les mêmes visages.
+- **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
+- **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
+
+### 30.5 L'air de famille (V4-33, 28 décembre)
+
+Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec les mêmes poids pour tous :
+
+| Part | D'où vient le trait |
+|---|---|
+| 80 % | d'un des deux parents, tiré à pile ou face |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé) |
+| 8 % | de la répartition du lieu : un aïeul qui ressort |
+
+Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.
+
+- **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
+- **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+
+### 30.6 De deux espèces (V4-34, 28 décembre)
+
+Pas d'espèce intermédiaire : l'enfant a les règles d'un de ses parents, tiré à graine fixe, et l'espèce de l'autre comme ascendance (`character.ancestries`), sans effet de jeu. Son physique mêle les deux : chaque trait vient de l'un ou de l'autre, et l'autre espèce laisse une marque visible (oreilles, canines, amorces de cornes). Une population mêlée reste comptée par peuple. Code : `especes.ts`.
+
+### 30.7 Hors champ
+
+Ni sélection, ni mutation.
+
+### 30.8 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
+
+| Villes | Écart moyen |
+|---|---|
+| reliées par une route | 0,013 |
+| deux villes au hasard | 0,22 (0,41 pour une paire sur dix) |
+
+La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'histoire entière passe de 1,95 s à 1,99 s sur la même machine ; ses événements ne changent pas, un par un. Le résumé gagne 18 Ko, l'instantané compressé 11 Ko (de 96 à 107). `npm run apercu:histoire` affiche ces écarts.

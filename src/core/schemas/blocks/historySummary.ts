@@ -3,6 +3,7 @@ import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
 import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
@@ -110,6 +111,20 @@ export const zPresentRegion = z.tuple([zId, z.number(), z.union([z.literal(0), z
  */
 export const zPresentGuerre = z.tuple([z.array(zId).max(200), z.array(zId).max(200), z.array(zId).max(500)]);
 
+/**
+ * V4-215 (§13.3) — ceux qui viennent dans une ville : `[genre (rang dans
+ * GENRES_DE_PASSAGE), ville où ils arrivent, semaines de l'année ou null tant
+ * que le fléau dure, la ville fuie ou la foi suivie (nom) ou null]`. Seulement
+ * ce que la ville voit : foire, pèlerinage, réfugiés. Le reste du calendrier
+ * se recalcule de l'instantané.
+ */
+export const zPresentPassage = z.tuple([
+  z.number().int().min(0).max(GENRES_DE_PASSAGE.length - 1),
+  zId,
+  z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(),
+  z.string().min(1).max(200).nullable(),
+]);
+
 export const zHistoryPresent = z.object({
   towns: z.array(zPresentVille).max(5_000),
   states: z.array(zPresentEtat).max(2_000),
@@ -122,6 +137,21 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /** V4-215 — absent d'un résumé écrit avant ce ticket. */
+  passages: z.array(zPresentPassage).max(10_000).optional(),
+  /**
+   * V4-32 (specs/histoire-du-monde.md §30) — de quels peuples descendent les
+   * gens : la graine du monde, ses peuples (`[peuple, climat de son pays en °C
+   * ou null]`), et par ville ses lignées à plat (rang du peuple, pour cent,
+   * rang, pour cent…), dès 3 %. Absent d'un résumé écrit avant.
+   */
+  ancestry: z
+    .object({
+      seed: z.number().int().min(0).max(0xffffffff),
+      peoples: z.array(z.tuple([zId, z.number().int().min(-100).max(100).nullable()])).max(500),
+      towns: z.array(z.tuple([zId, z.array(z.number().int().min(0).max(500)).max(80)])).max(5_000),
+    })
+    .optional(),
   /**
    * V4-36 (spec §15) — ce que les crises ont laissé à chaque ville, la trace la plus vive d'abord : `[rang de la trace, année, rang de la crise, 1 si
    * elle vient d'ailleurs]`. Une ville sans trace n'y est pas. Absent d'un résumé écrit avant ce ticket.

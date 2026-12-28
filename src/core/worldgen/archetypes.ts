@@ -231,6 +231,28 @@ export const ARCHETYPES_DE_DEPART: readonly LifeArchetype[] = [
     absence_days_per_10: 0,
   },
   {
+    // V4-215 — les gens de passage : ceux que la foire amène, ceux qu'un fléau chasse.
+    key: "saltimbanque",
+    label: "Saltimbanque",
+    routine: [
+      { where: "market", from: 10, to: 18, days: tous, chance: 0.9 },
+      { where: "tavern", from: 19, to: 24, days: tous, chance: 0.8 },
+    ],
+    jitter_minutes: 30,
+    absence_days_per_10: 0,
+  },
+  {
+    key: "refugie",
+    label: "Réfugié·e",
+    routine: [
+      { where: "temple", from: 7, to: 12, days: tous, chance: 0.6 },
+      { where: "market", from: 12, to: 17, days: tous, chance: 0.6 },
+      { where: "tavern", from: 17, to: 21, days: tous, chance: 0.4 },
+    ],
+    jitter_minutes: 45,
+    absence_days_per_10: 0,
+  },
+  {
     key: "malfrat",
     label: "Malfrat",
     routine: [

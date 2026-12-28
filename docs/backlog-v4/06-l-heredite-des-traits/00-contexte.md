@@ -21,6 +21,6 @@ Enfants de deux espèces (V4-34, choix de l'auteur) : pas d'espèce intermédiai
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-32](32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde |
-| [V4-33](33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues |
-| [V4-34](34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux |
+| [V4-32](32-les-traits-suivent-les-peuples.md) | ☑ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde |
+| [V4-33](33-les-enfants-ressemblent-a-leurs-parents.md) | ☑ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues |
+| [V4-34](34-les-enfants-de-deux-especes.md) | ☑ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux |

@@ -1,5 +1,6 @@
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
+import type { RepereDeLAnnee } from "./passages";
 import { deriveSeed } from "./seed";
 import { delaiConnu, etapesDesHeures, phraseDeLaCorrection, phraseDeLaNouvelle, versionDeLaNouvelle, type DelaisDeNouvelles } from "./nouvelles";
 import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
@@ -229,7 +230,7 @@ function autreVille(sources: readonly SourceDeRumeur[], src: SourceDeRumeur, eve
  * différer du détail qu'on apprendra sur place), assez portés pour venir
  * jusqu'ici, et pas cachés.
  */
-export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string> }): Rumeur[] {
+export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; annee?: RepereDeLAnnee; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string> }): Rumeur[] {
   const from = Math.max(params.fromWeek, params.toWeek - RUMEURS_MAX_SEMAINES);
   if (from >= params.toWeek) return [];
   const out: Rumeur[] = [];
@@ -238,7 +239,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
     const chemin = cheminDesNouvelles(params, src.cityId);
     if (chemin === null) continue;
     const { sauts, delai } = chemin;
-    const city: EventCity = villeDEvenements(src.settlement);
+    const city: EventCity = villeDEvenements(src.settlement, params.annee);
     const base = src.regime ?? initialRegime(src.settlement);
     for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
       // V4-46 : la nouvelle de cette semaine-là, et les corrections de celles des semaines d'avant.

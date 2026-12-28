@@ -1,5 +1,6 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
 import { guerresDUneAnnee, type WorldSimState } from "./etat";
+import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { facteurDuVice } from "./vice";
@@ -102,6 +103,8 @@ export interface TravailEconomie {
   affamees: Int32Array;
   malades: Int32Array;
   revenus: Float64Array;
+  /** V4-215 — la richesse moyenne des villes vivantes, cette année : une ville de foire se compare à elle. */
+  richesseMoyenne: number;
 }
 
 export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailEconomie {
@@ -135,6 +138,7 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
     affamees: new Int32Array(S),
     malades: new Int32Array(S),
     revenus: new Float64Array(n),
+    richesseMoyenne: 1,
   };
 }
 
@@ -234,6 +238,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   const indice = state.recoltes.indice;
   const perte = state.catastrophes.perteRichesse;
 
+  const foires = state.routes?.foireDepuis;
+
   // 1. Le revenu par tête de chaque ville, et son ouverture au commerce.
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
@@ -250,6 +256,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     }
     // V4-40 : une terre usée rapporte moins.
     t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-215 : la foire rapporte.
+    if (foires !== undefined && foires[i] !== null) t.revenus[i] *= REVENU_DE_FOIRE;
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }
@@ -268,6 +276,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   t.villes.fill(0);
   t.affamees.fill(0);
   t.malades.fill(0);
+  let somme = 0;
+  let vivantes = 0;
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
@@ -282,6 +292,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     // V4-232 : un État en guerre dépense ses surplus à son armée ; ses villes ne s'enrichissent pas tant qu'elle dure.
     const vise = e >= 0 && t.enGuerre[e] === 1 ? Math.min(revenu, eco.richesse[i]) : revenu;
     eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * vise) * (1 - perte[i]);
+    somme += eco.richesse[i];
+    vivantes += 1;
     if (e < 0) continue;
     t.pop[e] += p.pop[i];
     t.riche[e] += eco.richesse[i] * p.pop[i];
@@ -289,6 +301,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     if (state.recoltes.famineDebut[i] !== null) t.affamees[e] += 1;
     if (state.catastrophes.maladeJusqua[i] !== null) t.malades[e] += 1;
   }
+
+  t.richesseMoyenne = vivantes > 0 ? somme / vivantes : 1;
 
   // 4. Le trésor, la stabilité, et les âges d'or et les crises de chaque État.
   for (let e = 0; e < S; e++) {
