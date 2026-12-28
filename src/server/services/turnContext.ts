@@ -1,8 +1,8 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
@@ -47,6 +47,8 @@ import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets } from "@/src/core/intrigues/contact";
 import { manqueDesIntrigues } from "@/src/core/intrigues/manque";
+import { usagesDeLIntime } from "@/src/core/worldgen/intime";
+import { fichesIntimes } from "@/src/server/services/intime";
 import { aisanceApparente } from "@/src/core/worldgen/condition";
 import { BLOCS_DE_CONDITION, fichesDeCondition } from "@/src/server/services/conditionDesGens";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
@@ -291,9 +293,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[] }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[]; blocsIntimes: { entity_id: string; block_type: string; data: unknown }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), blocsDeCondition: [] };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), blocsDeCondition: [], blocsIntimes: [] };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -397,7 +399,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames, ages: ageById, blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)) };
+  return { npcs, secrets, trueNames, ages: ageById, blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
 }
 
 /**
@@ -964,7 +966,7 @@ export async function buildSoloTurnContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), blocsDeCondition: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), blocsDeCondition: [], blocsIntimes: [] }),
     listQuestsForWorld(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -1027,7 +1029,17 @@ export async function buildSoloTurnContext(
         idsEnManque(humeurs),
       )
     : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
+  // V4-49 : les usages de l'intime du lieu, et les présents adultes qu'ils gênent ; les unions du wiki ne se lisent que dans une ville qui en a.
+  const usagesIntimes = usagesDeLIntime(scene?.life?.settlement.history_present) !== null;
+  const unions = usagesIntimes ? await listUnionsOf(supabase, { worldId: params.worldId, entityIds: realNpcs.map((n) => n.id) }) : [];
+  const intime = usagesIntimes
+    ? secretDeLIntime(
+        scene,
+        await scenesIntimes(),
+        fichesIntimes(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsIntimes, unions, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
+      )
+    : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);

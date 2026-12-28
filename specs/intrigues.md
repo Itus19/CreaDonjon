@@ -371,7 +371,7 @@ Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la r
 |---|---|
 | Les maisons régnantes du passé (`lineages.ts`), leurs usurpations et exils | Les familles de **toute** personne au présent, notables ou non |
 | Les règles de succession par peuple (V4-44) | Les querelles qui en naissent à hauteur de personne ; sans V4-44, l'aînesse |
-| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes |
+| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes. V4-49 est fait : le foyer calculé suit `situationIntimeDe` (`specs/histoire-du-monde.md` §29.4), le gabarit `secret_d_amour` et sa condition `hidden_love` |
 | L'hérédité des traits (V4-33) | Rien : l'air de famille la suit quand elle est faite |
 | Le bloc de généalogie et les relations écrites à la main | Rien ne les contredit : le wiki l'emporte toujours |
 
@@ -552,7 +552,7 @@ Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize a
 | `l_appel_de_la_bande` (V4-221) | `wealth`, `conquest`, `equipment`, `comfort` ; malfrat, pilier de bar, joueur, mercenaire ou marchand ambulant | qui pense à partir (`tempted_by_band`, adulte), un proche facultatif | la tournée offerte (taverne) · la promesse · la nuit du départ (logis) | la personne part (`fled`) et `crime` +3 / la confiance retombe, `cohesion` +2 |
 | `la_mainmise` (V4-39) | `wealth`, `reputation`, `duty`, `faith` ; membre d'une guilde marchande, d'un ordre ou du tribunal | qui tient tête (membre du conseil, des corps de métiers, d'une école, d'une maison de secours ou d'une confrérie), un témoin facultatif | la visite (logis) · la pression · le jour du vote (taverne) | la cible plie, `corruption` +4 / la ville se resserre, `cohesion` +4 |
 
-**Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur trente-neuf ont ainsi une issue qui tue.
+**Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur quarante ont ainsi une issue qui tue.
 - `enlevement_contre_rancon` rend la victime à ses deux issues (effet `release`) ; `disparition`, déjouée, la rend aussi.
 - `lynchage` : l'instigateur est le meneur, puisque c'est contre lui que les proches portent la mort ; la première voix de la foule est un complice facultatif.
 - `corruption_d_un_juge`, déjouée : le déshonneur est subi par le juge, contre qui l'a acheté. `evasion_d_un_prisonnier` : la trahison est subie par le geôlier.

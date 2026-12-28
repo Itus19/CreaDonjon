@@ -152,6 +152,7 @@ import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/s
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
+import { suivreLIntime } from "@/src/server/services/intime";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
@@ -1885,6 +1886,16 @@ async function applyResolvedTurn(
     } catch (e) {
       // Le tour passe d'abord : l'affaire, si elle existe, suivra son cours au prochain.
       console.error("Loi du lieu non appliquée", e);
+    }
+    // V4-49 — les usages du lieu que le personnage demande, et sa demande en mariage : le moteur répond, le récit le dit.
+    if (params.choiceKind !== null) {
+      try {
+        const faits = await suivreLIntime(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, scene, texte: params.text });
+        faitsDeLaJustice.push(...faits);
+      } catch (e) {
+        // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
+        console.error("Intime du lieu non suivi", e);
+      }
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     // V4-196 — une mimique touchée se révèle : elle prend corps, ouvre le combat et tient le personnage Agrippé.

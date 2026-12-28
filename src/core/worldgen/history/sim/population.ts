@@ -3,10 +3,11 @@ import { retenirFleau, saisonsFaites, type PopulationSim, type WorldSimState } f
 import { eventId, type Cause } from "./journal";
 import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
+import { facteurDesNaissances } from "../../intime";
 import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
 import { fonderLignees, melangerLignees } from "./lignees";
-import { melangerMoeurs } from "./moeurs";
+import { AXE_CHOIX, AXE_PLAISIR, intimeDe, melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 import { effetDe, heriterDesTraces } from "./reponses";
 import { plafondMarque, terreInterdite } from "./puissances";
@@ -145,7 +146,7 @@ export function vivreUneSaison(state: WorldSimState, year: number, i: number, mo
   const p = state.population;
   const rec = state.recoltes;
   const rythme = naissancesDeLaVille(state, monde, i);
-  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * rythme * effetDe(state, i, "croissance"));
+  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * rythme * effetDe(state, i, "croissance") * facteurDesNaissances(intimeDe(state, i, AXE_CHOIX), intimeDe(state, i, AXE_PLAISIR)));
   partagerLesNaissances(state, monde, i, p.pop[i], pop, rythme);
   const debut = rec.famineDebut[i];
   const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]) * effetDe(state, i, "faim"), 0.25);

@@ -7,6 +7,7 @@ import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
+import type { Intimates } from "../intime";
 import type { Mores } from "../moeurs";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
@@ -44,6 +45,8 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-49 — ses usages de l'intime ; `null` pour une histoire plus ancienne. */
+  intimes: Intimates | null;
   /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
   passages: PassageDeVille[] | null;
   /** V4-216 — les bandes qui tiennent une de ses routes ; `null` pour une histoire plus ancienne. */
@@ -189,6 +192,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    intimes: present.intimates?.find((t) => t[0] === siteId)?.[1] ?? null,
     passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
     bandes: present.bands ? bandesDeLaVille(siteId, present.bands) : null,
     lignees: ligneesDe(siteId, present.ancestry),
@@ -273,6 +277,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.intimes ? { intimates: present.intimes } : {}),
     ...(present.passages ? { passages: present.passages } : {}),
     ...(present.bandes ? { bands: present.bandes } : {}),
     ...(present.lignees ? { ancestry: present.lignees } : {}),

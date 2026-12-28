@@ -2,6 +2,7 @@ import { clamp } from "../psyche/apply";
 import type { DeedKind } from "../reputation/natures";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import { INTIMATE_AXES, type IntimateAxis } from "./intime";
 import { MORES_AXES, type MoresAxis } from "./moeurs";
 import { effectiveEquilibrium, initialRegime, type RegimeValues } from "./regime";
 import type { CleDeTrace } from "./reponses";
@@ -21,7 +22,7 @@ import { deriveSeed } from "./seed";
  */
 
 /** L'ordre des clés est celui de l'affichage. Elles servent aussi de facettes découvertes (`law:theft`). */
-export const DELITS = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak"] as const;
+export const DELITS = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
 export type Delit = (typeof DELITS)[number];
 
 /** De la plus légère à la plus lourde. */
@@ -55,6 +56,10 @@ interface DelitDef {
   amendeCp: number;
   /** La peine la plus légère possible : on tolère une rixe ou un sort, pas un vol ni un meurtre. */
   plancher: Peine;
+  /** V4-49 — les usages de l'intime qui pèsent dessus. */
+  intimes?: Partial<Record<IntimateAxis, number>>;
+  /** La peine la plus lourde possible, pour un délit qu'on ne paie jamais de sa vie. */
+  plafond?: Peine;
 }
 
 const DEFS: Record<Delit, DelitDef> = {
@@ -67,6 +72,8 @@ const DEFS: Record<Delit, DelitDef> = {
   sacrilege: { nom: "Sacrilège", avecArticle: "le sacrilège", base: -0.15, moeurs: { piety: 0.9, freedom: -0.25 }, traces: { inquisition: 0.35, religious_peace: 0.2, lost_faith: -0.3 }, amendeCp: 1_500, plancher: "tolerated" },
   public_magic: { nom: "Magie en pleine rue", avecArticle: "la magie en pleine rue", base: -0.75, moeurs: { novelty: -0.6, piety: 0.35, freedom: -0.25 }, traces: { inquisition: 0.35, scapegoats: 0.25 }, amendeCp: 500, plancher: "tolerated" },
   jailbreak: { nom: "Évasion", avecArticle: "l'évasion", base: 0.2, moeurs: { freedom: -0.45 }, amendeCp: 2_500, plancher: "fine" },
+  // V4-49 : un usage se blâme avant de se punir ; seule une société qui réprime en fait un délit.
+  forbidden_union: { nom: "Union hors de l'usage", avecArticle: "les unions hors de l'usage", base: -0.75, moeurs: { freedom: -0.35, piety: 0.25 }, intimes: { acceptance: -0.45, couple: -0.25, pleasure: -0.35 }, traces: { inquisition: 0.25, chaste_orders: 0.15, imposed_unions: 0.2, free_unions: -0.4 }, amendeCp: 1_000, plancher: "tolerated", plafond: "banishment" },
 };
 
 export const nomDuDelit = (d: Delit): string => DEFS[d].nom;
@@ -107,6 +114,8 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
   const jour = regime ?? equilibre;
   const mores = ville.history_present?.mores;
   const axe = (a: MoresAxis): number => (mores ? mores[MORES_AXES.indexOf(a)] / 10 : 0);
+  const intimates = ville.history_present?.intimates;
+  const usage = (a: IntimateAxis): number => (intimates ? intimates[INTIMATE_AXES.indexOf(a)]! / 10 : 0);
   const traces = new Set((ville.history_present?.traces ?? []).map((t) => t.key));
   const deTraces = (poids: Partial<Record<CleDeTrace, number>> | undefined): number =>
     Object.entries(poids ?? {}).reduce((s, [cle, p]) => s + (traces.has(cle as CleDeTrace) ? p : 0), 0);
@@ -121,8 +130,9 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
     const def = DEFS[d];
     const rng = new SeededRng(deriveSeed(ville.seed, "loi", d));
     const ecart = ((rng.nextInt(2_001) - 1_000) / 1_000) * ECART_LOCAL;
-    const score = def.base + Object.entries(def.moeurs).reduce((s, [a, p]) => s + p * axe(a as MoresAxis), 0) + deTraces(def.traces) + rigueur + ecart;
-    const peine = peineDe(score, sansGeole || ferme);
+    const score = def.base + Object.entries(def.moeurs).reduce((s, [a, p]) => s + p * axe(a as MoresAxis), 0) + Object.entries(def.intimes ?? {}).reduce((s, [a, p]) => s + p * usage(a as IntimateAxis), 0) + deTraces(def.traces) + rigueur + ecart;
+    const brute = peineDe(score, sansGeole || ferme);
+    const peine = def.plafond !== undefined && rangDePeine(brute) > rangDePeine(def.plafond) ? def.plafond : brute;
     peines[d] = rangDePeine(peine) < rangDePeine(def.plancher) ? (def.plancher === "jail" && sansGeole ? "banishment" : def.plancher) : peine;
     // En pièces d'or entières : une amende se dit et se paie d'un geste.
     amendesCp[d] = Math.max(100, Math.round((def.amendeCp * RICHESSE[ville.wealth] * (1 + clamp(score, -0.5, 1))) / 100) * 100);

@@ -3,6 +3,7 @@ import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary";
 import type { TextBlockData } from "../../schemas/blocks/text";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
+import { phrasesDesUsages, usagesDeLIntime, usagesMarquants } from "../intime";
 import { phraseDesMoeurs } from "../moeurs";
 import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
@@ -116,6 +117,10 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       for (const m of marquesDuResume(resume, v.siteId)) if (!annees.has(m.year)) lignes.push({ year: m.year, text: `${marqueEnMots(m)}.` });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
       if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
+      // V4-49 : ce que l'on y admet des unions, quand cela frappe.
+      const usages = usagesDeLIntime({ intimates: resume.present?.intimates?.find((t) => t[0] === v.siteId)?.[1], mores: resume.present?.mores?.towns.find((t) => t[0] === v.siteId)?.[1], traces: tracesDuResume(resume, v.siteId) ?? [] });
+      const marquants = usages === null ? [] : phrasesDesUsages(usages, usagesMarquants(usages));
+      if (marquants.length > 0) lignes.push({ year: resume.presentYear, text: marquants.join(" ") });
       // V4-36 : ce qu'elle garde de ses crises.
       for (const x of tracesDuResume(resume, v.siteId) ?? []) lignes.push({ year: resume.presentYear, text: `${TRACES[x.key].nom} (${origineDeLaTrace(x)}).` });
     }

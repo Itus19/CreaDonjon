@@ -70,6 +70,15 @@ export function gendersFromPronounSets(sets: readonly string[]): AttractionGende
   return ATTRACTION_GENDERS.filter((g) => out.has(g));
 }
 
+/** Vers qui, rapporté au genre de la personne. */
+export type Penchant = "other" | "same" | "any" | "none";
+
+/** Le penchant tiré, avant de savoir le genre de la personne : ce qui permet d'en juger sans le deviner. */
+export function drawPenchant(seed: number, axis: "sexual" | "romantic"): Penchant {
+  const roll = new SeededRng(deriveSeed(seed, "orientation", axis)).nextInt(100);
+  return roll < 74 ? "other" : roll < 84 ? "same" : roll < 97 ? "any" : "none";
+}
+
 /**
  * Le tirage à graine fixe d'une attirance non précisée, d'après le genre de
  * la personne : surtout vers l'autre genre binaire, parfois vers le même,
@@ -80,11 +89,8 @@ export function drawAttraction(ownGenders: readonly AttractionGender[], seed: nu
   if (ownGenders.length !== 1 || ownGenders[0] === "n") return null;
   const own = ownGenders[0];
   const other: AttractionGender = own === "f" ? "m" : "f";
-  const roll = new SeededRng(deriveSeed(seed, "orientation", axis)).nextInt(100);
-  if (roll < 74) return [other];
-  if (roll < 84) return [own];
-  if (roll < 97) return ["f", "m", "n"];
-  return [];
+  const byPenchant: Record<Penchant, AttractionGender[]> = { other: [other], same: [own], any: ["f", "m", "n"], none: [] };
+  return byPenchant[drawPenchant(seed, axis)];
 }
 
 /** L'attirance retenue : celle de la fiche si elle est précisée, sinon le tirage. */
@@ -158,4 +164,17 @@ export function attractionsOf(entityId: string, orientation: Orientation | null 
   const own = gendersFromPronounSets(ownPronounSets);
   const seed = deriveSeed(0, entityId);
   return { sexual: effectiveAttraction(orientation, "sexual", own, seed), romantic: effectiveAttraction(orientation, "romantic", own, seed) };
+}
+
+/** V4-49 — les deux penchants d'une personne : ceux de sa fiche, sinon le même tirage que `attractionsOf`. */
+export function penchantsOf(entityId: string, orientation: Orientation | null | undefined, ownPronounSets: readonly string[]): { sexual: Penchant; romantic: Penchant } {
+  const own = gendersFromPronounSets(ownPronounSets);
+  const de = (axis: "sexual" | "romantic"): Penchant => {
+    const set = orientation?.[axis].genders;
+    if (!set) return drawPenchant(deriveSeed(0, entityId), axis);
+    if (set.length === 0) return "none";
+    const same = set.some((g) => own.includes(g));
+    return !same ? "other" : set.some((g) => !own.includes(g)) ? "any" : "same";
+  };
+  return { sexual: de("sexual"), romantic: de("romantic") };
 }

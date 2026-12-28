@@ -336,6 +336,53 @@ async function journalParticipant(
 }
 
 /**
+ * V4-247 (Duel forcé) — le personnage attaque ces créatures, ou les vise d'un sort : les effets qu'il a posés sur une
+ * autre et qui finissent ainsi (`other: "not_bearer"`, « si vous attaquez un autre ennemi ») tombent. Un événement par
+ * cible, chacune sous ses clés (`participant:<id>`, l'entité). Coût (QUOTAS) : son état de jeu (une ligne) ; rien de plus
+ * s'il ne se concentre pas, sinon les effets du combat, par `expireFeatureEffects`.
+ */
+export async function expirerLesEffetsDeLaSource(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    callerIsGm?: boolean;
+    entityId: string;
+    gestes: readonly TriggerEvent[];
+    /** Les clés des créatures visées (`participant:<id>`, `entity:<id>`). */
+    cibles: readonly string[];
+    combatId?: string | null;
+    participants?: readonly CombatParticipantRow[];
+    /** Se concentre-t-il ? Dit par l'appelant qui le sait déjà (l'état de jeu lu pour le sort) ; absent, lu ici. */
+    concentre?: boolean;
+  },
+): Promise<ExpiredEffect[]> {
+  const visees = [...new Set(params.cibles)].filter((c) => c !== params.entityId && c !== `entity:${params.entityId}`);
+  if (visees.length === 0 || params.gestes.length === 0) return [];
+  const concentre = params.concentre ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).concentration !== null;
+  if (!concentre) return [];
+  // Les lignes du combat (le MJ les lit ; une joueuse passe les siennes, lues par une demande signée).
+  const combatId = params.combatId !== undefined ? params.combatId : ((await getActiveCombatForCampaign(supabase, params.campaignId))?.id ?? null);
+  const lignes = params.participants ?? (combatId && params.callerIsGm !== false ? await listCombatParticipants(supabase, combatId) : []);
+  // « Un autre ennemi » : une ligne alliée (un compagnon soigné, un familier) ne compte pas.
+  const cibles = visees.filter((c) => lignes.find((l) => `participant:${l.id}` === c)?.is_ally !== true);
+  if (cibles.length === 0) return [];
+  const formes = (cle: string): string[] => {
+    const ligne = cle.startsWith("participant:") ? lignes.find((l) => `participant:${l.id}` === cle) : undefined;
+    return [cle, ...(cle.startsWith("entity:") ? [cle.slice("entity:".length)] : []), ...(ligne?.entity_id ? [ligne.entity_id] : [])];
+  };
+  return expireFeatureEffects(supabase, {
+    campaignId: params.campaignId,
+    events: params.gestes.flatMap((event) => cibles.map((c) => ({ kind: "game_event" as const, event, subject: params.entityId, autre: formes(c) }))),
+    callerId: params.callerId,
+    ...(params.callerIsGm !== undefined ? { callerIsGm: params.callerIsGm } : {}),
+    combatId,
+    ...(lignes.length > 0 ? { participants: lignes } : {}),
+    ownEntityId: params.entityId,
+  });
+}
+
+/**
  * V4-133 (Fusion avec l'ombre) — le personnage vient d'attaquer ou de lancer
  * un sort : ses effets qui finissent sur ce geste tombent. Rien n'est lu ni
  * écrit s'il n'en porte aucun (`effetsQuiFinissentAuGeste`, sur les effets

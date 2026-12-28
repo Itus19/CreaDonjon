@@ -50,6 +50,8 @@ export interface CastPerson {
   pression?: number;
   /** V4-221 — Le manque et son caractère la poussent vers une bande qui tient une route de la ville (V4-216). */
   tenteeParUneBande?: true;
+  /** V4-49 — Elle cache une liaison qui lui coûterait cher (`worldgen/intimeEnVille.ts`). Absent : rien de connu. */
+  amourCache?: boolean;
   /** V4-39 — L'institution de la ville dont elle est (`worldgen/societeEnVille.ts`). Absent : aucune, ou inconnue. */
   institution?: CleDInstitution;
 }
@@ -210,6 +212,8 @@ function meets(
       return (person.pression ?? 0) >= DANS_LE_BESOIN;
     case "tempted_by_band":
       return person.tenteeParUneBande === true;
+    case "hidden_love":
+      return person.amourCache === true;
     case "institution":
       return person.institution !== undefined && condition.in.includes(person.institution);
     case "kin": {

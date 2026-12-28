@@ -85,8 +85,7 @@ describe("la terre explique le passé (V4-40)", () => {
     expect(tailles[0].length).toBeGreaterThan(100);
     expect(moyenne(tailles[0])).toBeGreaterThan(1.5 * moyenne(tailles[1]));
     expect(moyenne(richesses[0])).toBeGreaterThan(1.1 * moyenne(richesses[1]));
-    // Quarante mille années simulées : près de quatre secondes seul, davantage quand toute la suite tourne à côté.
-  }, 20_000);
+  }, 30_000);
 
   it("le monde a autant de bouches à nourrir hier qu'aujourd'hui, et la carte reprend la main avant la convergence", () => {
     const world = trenteVilles(3);

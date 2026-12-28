@@ -170,7 +170,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
-import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { expirerLesEffetsDeLaSource, expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -674,10 +674,18 @@ export async function applyResolvedEffects(
   // V4-114 : chaque coup dit son auteur et son camp (ses alliés au combat), pour les fins « du camp de la source » (Suggestion).
   const coups = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0);
   const blesses = [...new Map(coups.map((e) => { const by = e.by ?? params.actor?.entityId; return [`${e.who}|${by ?? ""}`, { who: e.who, by }] as const; })).values()];
+  const ligneDeLAuteur = (auteur: string) => participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+  // V4-247 : le camp des PJ compte leurs lignes (qui ne sont pas marquées alliées) avec leurs alliés.
+  const equipe = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pcEntityIds.has(p.entity_id));
   const campDe = (auteur: string): string[] => {
-    const ligne = participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+    const ligne = ligneDeLAuteur(auteur);
     if (!ligne) return [auteur];
-    return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+    return participants.filter((p) => equipe(p) === equipe(ligne)).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+  };
+  /** V4-247 (Duel forcé) : l'auteur d'un coup sous toutes ses clés, pour les fins « un allié de la source blesse le porteur ». */
+  const formesDe = (auteur: string): string[] => {
+    const ligne = ligneDeLAuteur(auteur);
+    return ligne ? [`participant:${ligne.id}`, ...(ligne.entity_id ? [ligne.entity_id] : [])] : [auteur];
   };
   // V4-197 (Voile psychique) : l'auteur des dégâts (`damage_dealt`) et celui qui impose une sauvegarde à une autre créature
   // (`forced_save`) font aussi tomber leurs effets qui finissent ainsi ; une lecture des effets seulement s'il y a l'un ou l'autre.
@@ -690,7 +698,7 @@ export async function applyResolvedEffects(
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })), ...evenementsDeLAuteur],
+        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by), autre: formesDe(by) } : {}) })), ...evenementsDeLAuteur],
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,
@@ -2736,7 +2744,8 @@ export async function resolveTargetedRoll(
     })() : false;
     if (action.kind === "weapon" && action.knockOut && !assommer) fait("Assommer : seulement d'un coup au corps à corps ; les dégâts s'appliquent normalement.");
     const premierCoup = effects.length;
-    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
+    // V4-247 (Duel forcé) : le coup d'une créature du combat dit son auteur (un allié du lanceur qui blesse la cible).
+    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}), ...(actorParticipant ? { by: `participant:${actorParticipant.id}` } : {}) });
     degatsAPart(extras, critique);
     // V4-247 (Armure d'Agathys) : le PJ touché au corps à corps par un monstre, tant qu'il a des PV temporaires, lui rend
     // des dégâts. Coût (QUOTAS) : une lecture des effets du PJ, seulement pour ce coup-là (MJ qui lance pour un monstre).
@@ -3498,6 +3507,9 @@ export async function resolveTargetedRoll(
     if (ctx) {
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", "forced_save"], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
       for (const t of tombes) fait(`${t.label} : l'effet prend fin.`);
+      // V4-247 (Duel forcé) : viser d'un sort un autre ennemi fait tomber ce que le lanceur a posé sur un autre.
+      const liens = await expirerLesEffetsDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, gestes: ["spell_cast"], cibles: [`participant:${target.id}`], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+      for (const t of liens) fait(`${t.label} : l'effet prend fin.`);
     }
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
@@ -3591,6 +3603,18 @@ export async function resolveTargetedRoll(
     const auContact = input.kind === "attack" && armeDuJet !== null && !armeDuJet.properties.includes("ranged");
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, melee: auContact, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+    // V4-247 (Duel forcé) : attaquer ou viser d'un sort un autre ennemi fait tomber ce que le personnage a posé sur un autre.
+    const liens = await expirerLesEffetsDeLaSource(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      callerIsGm: !joueur,
+      entityId: ctx.entityId,
+      gestes: gestes.filter((g) => g !== "forced_save"),
+      cibles: [`participant:${target.id}`],
+      combatId: combat.id,
+      ...(participantsSignes ? { participants: participantsSignes } : {}),
+    });
+    for (const t of liens) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-133 (Entrechats dimensionnels) : un sort lancé à la table ne paie pas l'action Magie au compte du tour ; il la date,
   // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.

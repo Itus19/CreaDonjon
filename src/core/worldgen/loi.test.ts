@@ -11,7 +11,7 @@ const DURES: Mores = [-8, -9, -5, 8, 2, 3];
 /** Novatrice, éprise de liberté, accueillante, peu dévote. */
 const LIBRES: Mores = [8, 9, 6, -8, 0, 0];
 
-function ville(p: { mores?: Mores; traces?: CleDeTrace[]; population?: number; seed?: number; wealth?: SettlementBlockData["wealth"] } = {}): SettlementBlockData {
+function ville(p: { mores?: Mores; intimates?: [number, number, number, number]; traces?: CleDeTrace[]; population?: number; seed?: number; wealth?: SettlementBlockData["wealth"] } = {}): SettlementBlockData {
   return zSettlementBlockData.parse({
     __v: 1,
     seed: p.seed ?? 7,
@@ -26,6 +26,7 @@ function ville(p: { mores?: Mores; traces?: CleDeTrace[]; population?: number; s
       war: null,
       refugees: 0,
       mores: p.mores ?? NEUTRES,
+      ...(p.intimates ? { intimates: p.intimates } : {}),
       traces: (p.traces ?? []).map((key) => ({ key, since: 800, crisis: "revolt", borrowed: false })),
     },
   });
@@ -102,6 +103,17 @@ describe("loiDeLaVille — V4-47", () => {
   });
 });
 
+describe("les unions hors de l'usage (V4-49)", () => {
+  it("ne se punissent que là où l'on réprime, jamais de mort", () => {
+    const peine = (intimates: [number, number, number, number], mores: Mores) => loiDeLaVille(ville({ mores, intimates })).peines.forbidden_union;
+    expect(peine([-10, -10, -10, -10], DURES)).not.toBe("tolerated");
+    expect(peine([-10, -10, -10, -10], [-10, -10, -10, 10, 10, 10])).toMatch(/jail|banishment|fine/);
+    expect(peine([8, 8, 8, 8], [8, 9, 6, -8, 0, 0])).toBe("tolerated");
+    // Une histoire plus ancienne n'en fait pas un délit.
+    expect(loiDeLaVille(ville({ mores: [0, 0, 0, 0, 0, 0] })).peines.forbidden_union).toBe("tolerated");
+  });
+});
+
 describe("dire la loi", () => {
   it("groupe les délits de même peine, du plus lourd au plus léger", () => {
     expect(phraseDesPeines({ theft: "jail", murder: "death", jailbreak: "jail", public_magic: "tolerated" })).toBe(
@@ -126,6 +138,6 @@ describe("les délits et ce qu'on en sait", () => {
 
   it("chaque délit a une facette valide, relue dans l'ordre", () => {
     for (const d of DELITS) expect(isFacetKey(facetteDeLoi(d)), d).toBe(true);
-    expect(loisConnues(["law:fraud", "ac", "law:murder", "law:inconnu"])).toEqual(["murder", "fraud"]);
+    expect(loisConnues(["law:fraud", "custom:acceptance", "ac", "law:murder", "law:inconnu"])).toEqual(["murder", "fraud"]);
   });
 });

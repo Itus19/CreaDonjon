@@ -10,6 +10,7 @@ import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../worldgen/bandes";
 import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
 import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
+import { zIntimates } from "../../worldgen/intime";
 import { zMores } from "../../worldgen/moeurs";
 import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
 import { TEINTES } from "../../nature/teintes";
@@ -157,6 +158,8 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /** V4-49 : les usages de l'intime des villes qui vivent, en dixièmes. Facultatif, comme les mœurs. */
+  intimates: z.array(z.tuple([zId, zIntimates])).max(5_000).optional(),
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
   /** V4-216 — absent d'un résumé écrit avant ce ticket. */

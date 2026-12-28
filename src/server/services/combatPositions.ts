@@ -39,7 +39,8 @@ import { serverRng } from "@/src/server/services/rng";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zonesALaTable";
 import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
-import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { horsDeLaLaisse, MARQUE_EN_LAISSE } from "@/src/core/rules/laisse";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, FACTEUR_DU_PAS_PRUDENT, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
@@ -71,7 +72,7 @@ export type MoveResult =
     }
   | {
       ok: false;
-      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up" | /** V4-179 : le pas d'une joueuse traverse un mur qui bloque le passage. */ "wall";
+      reason: "not_found" | "ended" | "no_character" | "not_yours" | "refused" | /** V4-107 : l'objet de sort irait plus loin que son pas. */ "too_far" | /** V4-182 */ "no_fly" | /** V4-247 (Duel forcé) : le pas sortirait de la laisse (`portee`, ses mètres). */ "leashed" | "jump_too_far" | "void" | "jump_blocked" | "no_run_up" | /** V4-179 : le pas d'une joueuse traverse un mur qui bloque le passage. */ "wall";
       /** V4-182 : la portée du saut refusé, en mètres. */
       portee?: number;
     };
@@ -255,6 +256,21 @@ export async function moveParticipant(
       // V4-186 : le Mur de vent arrête son pas en vol s'il est de taille P ou moins (la taille de sa fiche, lue pour le vol).
       const taille = ficheLue ? ficheLue.sheet.size.value : null;
       if (murQuiBloqueLePas(scene.zones, before, params.position, passantDe(etats, { vole: autrement === "vol", taille }))) return { ok: false, reason: "wall" };
+    }
+    // V4-247 (Duel forcé) : en laisse, son pas ne l'éloigne pas volontairement de sa source au-delà de la laisse.
+    // Lu seulement quand sa ligne porte la marque (les lignes et les effets du combat).
+    if (!objetDeSort && before && combat.status === "running" && Array.isArray(etats) && etats.includes(MARQUE_EN_LAISSE)) {
+      const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+      const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
+      const moi = lignes.find((l) => l.id === row.id);
+      const porteur = moi ? porteurDeLaLigne(moi, pcIds) : null;
+      for (const e of effets) {
+        if (e.laisse === undefined || e.bearer !== porteur) continue;
+        const source = lignes.find((l) => porteurDeLaLigne(l, pcIds) === e.source || `participant:${l.id}` === e.source);
+        const ancre = source && source.pos_x !== null && source.pos_y !== null ? { x: Number(source.pos_x), y: Number(source.pos_y) } : null;
+        if (ancre && horsDeLaLaisse(before, params.position, ancre, e.laisse)) return { ok: false, reason: "leashed", portee: e.laisse };
+      }
     }
     const r = await setOwnPosition(supabase, { participantId: row.id, x: params.position.x, y: params.position.y });
     if (!r) return { ok: false, reason: "refused" };
