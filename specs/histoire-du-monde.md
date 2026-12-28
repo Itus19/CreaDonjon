@@ -1028,6 +1028,8 @@ Un peuple qui n'est pas celui de la cour garde mieux ses prières : ×0,4, et 65
 
 Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fidèles), **rentrer dans sa mère** (vieux, petit, sans trône et sans rien qui les oppose) ou **devenir une religion à part** (trois siècles, un trône, un quart de sa famille).
 
+**Des guerres qui ne se rouvrent plus sans fin.** Depuis la dette (§18), un État au trésor sous −1 déclarait la guerre, puis demandait aussitôt la paix, chaque année. Il n'en déclare plus, et même une rancune tenace laisse passer cinq ans après une paix. Sur Anteau, les guerres reprises dans les trois ans passent de 1 408 à 1.
+
 ### 25.5 En jeu
 
 - **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.

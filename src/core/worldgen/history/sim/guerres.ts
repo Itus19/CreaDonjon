@@ -60,6 +60,8 @@ const GUERRES_MAX = 2;
 /** Dix ans sans guerre après une paix entre les deux mêmes États, sauf rancune de poids 3. */
 const TREVE = 10;
 const RANCUNE_TENACE = 3;
+/** V4-52 — même une rancune tenace laisse passer ces années : on ne lève pas une armée au lendemain d'une paix. */
+const TREVE_MINIMALE = 5;
 /** Un vassal ne se lève pas contre son suzerain tant que la stabilité du suzerain dépasse 0,4. */
 const SUZERAIN_FORT = 0.4;
 /** L'aléa d'une année de guerre. */
@@ -709,8 +711,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
-      // V4-50 : même la rancune d'un sac ne rouvre pas la guerre l'année où l'on signe.
-      if (paix === year) continue;
+      if (paix !== null && year - paix < TREVE_MINIMALE) continue;
       if (paix !== null && year - paix < treveEntre(state, monde, tp.capitale[a], tp.capitale[b]) && Math.max(ra, rb) < RANCUNE_TENACE) continue;
       // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
       // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.
@@ -732,6 +733,9 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
       let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
       let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
+      // V4-52 : un trésor si creux qu'il ferait demander la paix aussitôt ne paie pas une armée ; depuis la dette (V4-48), ces guerres d'un an se rouvraient sans fin.
+      if (state.economie.tresor[a] < PAIX_TRESOR) cab = 0;
+      if (state.economie.tresor[b] < PAIX_TRESOR) cba = 0;
       if (year >= tp.convergence) {
         if (u >= (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
         cab *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, a, b);
