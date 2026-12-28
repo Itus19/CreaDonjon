@@ -117,6 +117,33 @@ Choix de l'auteur (9 décembre 2026) : toute plante et toute bête peut avoir un
 
 Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fire`, `cold`, `storm`, `life`, `death`, `mind`, `shadow`, `light`. Une source naturelle tire la sienne ; un fait d'histoire la donne (une guerre de feu laisse `fire`).
 
+*Règles de construction de V4-98 (27 décembre 2026), écrites d'après ces choix ; à relire par Fable. Elles vivent ici plutôt qu'au §12 de l'histoire : l'empreinte lit l'histoire, elle n'y entre pas.* Code : `src/core/nature/empreinte.ts`.
+
+Une **contrée** est le pays d'une ville de la carte, comme pour la réserve (§4). Une marque a une **force** de 0 à 3 : faible dès 0,5, nette dès 1,5, forte dès 2,5. La plus forte donne le niveau et la teinte ; les marques ne s'ajoutent pas.
+
+| Ce qui marque | Force au plus haut | Rythme |
+|---|---|---|
+| source naturelle | 2, ou 3 pour une sur trois | toujours là |
+| guerre de mages | 2,2 | d'un coup |
+| catastrophe magique | 3 | d'un coup |
+| puissance installée | 3 | un degré par trente ans |
+| lieu maudit ou sacré | 2,4 | un degré par cinquante ans |
+| artefact resté en place | 1,2 | un degré par siècle |
+
+- **S'effacer** : la cause partie, la marque perd un degré par siècle. Une guerre de mages est nette, faible au bout d'un siècle, nulle avant trois.
+- **Déborder** : une voisine par la terre, à cent kilomètres au plus, en reçoit quatre dixièmes.
+- **Les sources** : une pour soixante contrées, de une à huit par monde, jamais deux voisines, et une forte pour vingt contrées au plus. Le tirage préfère les volcans, les montagnes, les marais, les glaces et les grandes forêts, loin des villes de plus de 10 000 âmes ; la teinte suit le biome et le relief.
+- **Les faits** : les artefacts de l'histoire (V3.2-199) comptent déjà. Les guerres de mages, les catastrophes magiques, les puissances et les lieux marqués attendent V4-42, qui les ajoutera dans `faitsMagiques` ; leurs règles sont écrites et testées.
+- **Mesures** sur Anteau (681 villes, 2 000 ans, cinq graines) : une à trois contrées fortes, cinq à sept nettes, une quarantaine faibles, donc plus de neuf sur dix sans magie. Un calcul prend 0,5 ms ; la simulation annuelle n'en fait aucun.
+
+**L'apprendre en jeu** (`src/core/nature/terreMarquee.ts`). Rien ne dit d'office qu'une terre est marquée :
+
+- **un signe vu** : une heure de cueillette montre celui d'une terre forte, ou d'une terre nette avec 15 en Survie ; une traque de quatre heures montre les deux. Un signe par teinte, sans la nommer ;
+- **un test d'Arcanes** (« je sonde la magie de ces terres ») : DD 10, 15 ou 20 pour une marque forte, nette ou faible. Il donne le niveau, la teinte et l'origine. Un test par contrée et par jour. Sous 20, une terre sans magie répond comme un échec ;
+- **quelqu'un du pays** (« je demande si ces bois sont maudits ») : tout le monde connaît les signes d'une terre nette ou forte ; une personne du métier (prêtre, druide, mage, érudit) nomme l'empreinte, même faible.
+
+La page du lieu le garde en tête de ses « Trouvailles », avec sa date et qui l'a dit : un souvenir, pas l'empreinte du jour. Une simple rumeur n'efface pas une lecture complète.
+
 **Les plantes altérées.** Dans une contrée marquée, une cueillette a une petite chance, selon le niveau, de trouver un pied altéré de l'espèce tirée. Sa propriété se décide en deux temps, à graine fixe (monde, espèce) :
 
 1. **Le cas courant : ce que la plante fait déjà, en mieux.** Comestible : elle nourrit plus. Médicinale : le remède est d'un cran plus fort. Toxique : le poison d'un cran plus fort. Bois : plus dur. Fibre : plus solide. Teinture : une couleur qui ne passe pas.
@@ -127,6 +154,7 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 - **En ville**, un geste net (« je cueille des baies ») répond qu'il faut sortir, sans prendre de temps ; une phrase qui nomme la nature (« dans la campagne ») suffit à sortir. En mer, rien. L'eau garde la règle du terrain (V4-76).
 - **Reconnaître** (V4-77) : Intelligence (Nature), DD 10, 15 ou 20 pour une plante commune, peu commune ou rare ; DD 10 avec le matériel d'herboriste (SRD). D'office pour une bête, une espèce déjà connue, et une plante commune du pays d'origine du personnage. Sinon la plante reste « inconnue », avec ses signes ; manquée de cinq ou plus, elle est prise pour son sosie, sans que rien le dise. La goûter, l'étudier (une réponse par jour) ou la montrer à une personne du métier donne son nom.
 - **S'en servir** (V4-77) : manger (nourriture ; une plante toxique est le poison d'ingestion « sang d'assassin » du SRD, avec l'Avantage pour une simple bouchée), vendre (prix des herbes en gros, multiplié par la rareté, au cours de la ville), et fabriquer avec les règles existantes : les simples paient les matières du matériel d'herboriste, les toxiques celles du matériel d'empoisonneur. Aucun de ces chiffres ne vit dans le catalogue.
+- **À la table et à l'étal** (V4-80) : une auberge sert et un marché vend ce que le pays donne cette semaine. La réserve « rare » monte le prix, « rien » retire l'offre ; l'économie (`specs/economie-des-denrees.md` §4) garde le plus fort des deux facteurs, sans les multiplier.
 - **La traque du gros gibier** réutilise le moteur : Survie pour trouver la piste, Discrétion pour approcher, puis une attaque qui ouvre un combat contre la fiche du SRD (ADR 0121). La carcasse donne des kilos de viande et une peau. Détail (V4-78) : quatre heures par tentative ; manquée, une proie détale, un prédateur ou un gibier qui charge fait face ; une heure pour dépecer 50 kg au plus, selon la place du sac ; la viande et le poisson se gâtent après trois jours ; la peau vaut la moitié du prix des fourrures en gros, à son poids.
 - **Le wiki de la partie** : la page d'une plante ou d'une bête naît à la découverte, avec ce que le personnage en sait ; la page d'un lieu liste ce qu'il y a déjà trouvé.
 

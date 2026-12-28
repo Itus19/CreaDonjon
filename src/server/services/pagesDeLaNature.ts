@@ -3,10 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { PLANTS } from "@/src/core/nature/catalogue";
 import type { TrouvailleVue } from "@/src/core/nature/recolte";
+import { apprendreDeLaTerre } from "@/src/core/nature/terreMarquee";
 import type { SceneState } from "@/src/core/rules/scene";
 import {
   DEFAULT_PLACE_FINDS_BLOCK_DATA, corrigerUneTrouvaille, nommerUneTrouvaille, noterDesTrouvailles, noterUnLieu, oublierUnLieu, zPlaceFindsBlockData, zSpeciesBlockData,
-  type PlaceFind, type PlaceFindsBlockData, type SpeciesBlockData,
+  type PlaceFind, type PlaceFindsBlockData, type PlaceMagic, type SpeciesBlockData,
 } from "@/src/core/schemas/blocks/nature";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -136,4 +137,29 @@ export async function apprendreUneEspece(
   if (page) return reecrire(supabase, page.bloc, data, p.userId);
   const [neuf] = await listBlocksByTypeForEntities(supabase, [id], "species");
   if (neuf) await reecrire(supabase, neuf, data, p.userId);
+}
+
+/**
+ * V4-98 — ce que le personnage vient d'apprendre de la magie d'ici, sur la
+ * page du lieu. Rend `false` si la page en savait déjà autant : ce signe-là
+ * n'est plus une nouvelle. Une lecture, et une ou deux écritures.
+ */
+export async function noterLaMagieDuLieu(supabase: TypedClient, p: { userId: string; locationId: string; magie: PlaceMagic }): Promise<boolean> {
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [p.locationId], "place_finds");
+  if (!bloc) {
+    const cree = await createBlockWithData(supabase, {
+      entityId: p.locationId, blockType: "place_finds", label: "Trouvailles", visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId, data: { ...DEFAULT_PLACE_FINDS_BLOCK_DATA, magic: p.magie } as unknown as Json,
+    });
+    if (!cree.ok) console.error("Magie du lieu non notée", p.locationId);
+    return true;
+  }
+  const avant = zPlaceFindsBlockData.safeParse(bloc.data);
+  if (!avant.success) {
+    console.error("Trouvailles du lieu illisibles, laissées telles quelles", p.locationId, avant.error.issues.slice(0, 3));
+    return true;
+  }
+  const magic = apprendreDeLaTerre(avant.data.magic, p.magie);
+  if (!magic) return false;
+  await reecrire(supabase, bloc, { ...avant.data, magic }, p.userId);
+  return true;
 }
