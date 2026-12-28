@@ -979,7 +979,8 @@
           "grant_advantage": "Le jet a l'Avantage",
           "reduce_damage": "Réduire les dégâts",
           "weapon_attack": "Attaque en retour contre l'auteur du jet",
-          "convert_damage": "Changer le type des dégâts du coup"
+          "convert_damage": "Changer le type des dégâts du coup",
+          "reservoir_takes": "Prendre les dégâts sur sa garde magique"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
@@ -1463,6 +1464,7 @@
         "modeForme": {"overlay": "caractéristiques physiques de la forme", "replace": "toutes les caractéristiques de la forme"},
         "invoquer": "Invoque « {creature} »",
         "regagner": "Regagne {ressource}",
+        "remplirReservoir": "Remplit une garde magique qui prend les dégâts à sa place",
         "tout": "toutes les utilisations",
         "sansEmplacement": "sans emplacement",
         "effetQuiDure": "effet qui dure",
@@ -4483,6 +4485,7 @@
       "regainEmplacement": "un emplacement niv. {niveau}+",
       "capacites": "Capacités",
       "surLaScene": "Sur la scène",
+      "reservoir": "Garde magique : {points} points",
       "pastilles": "{restants, plural, one {# utilisation restante} other {# utilisations restantes}} sur {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {
@@ -6400,6 +6403,7 @@
     "onglets": {
       "poison": "Poison",
       "contagion": "Contagion",
+      "substance": "Substance",
       "peur": "Peur",
       "stress": "Grand stress",
       "soigner": "Soigner",
@@ -6410,6 +6414,8 @@
     "aSonInsu": "À son insu",
     "aSonInsuAide": "Sa fiche dira « Un mal inconnu » ; vous voyez le vrai nom.",
     "dosePartielle": "Dose partielle (Avantage au jet)",
+    "substance": "Substance prise",
+    "substanceAide": "Une dose : son effet, et la dépendance qu'elle peut installer, d'après les règles de ce monde.",
     "parPropagation": "Par propagation (jet de propagation de la règle)",
     "source": "Ce qui effraie",
     "sourceStress": "Ce qui ébranle",
@@ -6452,6 +6458,7 @@
     "unJourPasseAide": "Avance l'horloge de la scène d'un jour : jets de 24 heures, aube, minuit, incubations.",
     "reussites": "{n}/{total} réussites",
     "dormante": "en incubation",
+    "prisesRecentes": "prises récentes, sans dépendance",
     "epuisement": "Épuisement {n}",
     "enCombat": "en combat",
     "chargement": "Chargement…",

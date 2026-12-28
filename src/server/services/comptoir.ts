@@ -2,16 +2,18 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import {
-  PREFIXE_DE_LOT, comptoirOuvert, contactPresent, coursDuComptoir, lotsAVendre, offresAuNoir, politiquesPoseesIci, quelquUnIci, reventeIci, vendSousLeManteau, type AuNoirVue, type ComptoirVue,
+  PREFIXE_DE_LOT, comptoirOuvert, contactPresent, coursDuComptoir, facteurDeLaScene, lotsAVendre, offresAuNoir, politiquesPoseesIci, quelquUnIci, reventeIci, vendSousLeManteau, type AuNoirVue, type ComptoirVue,
 } from "@/src/core/economie/comptoir";
 import {
-  DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
+  DD_DU_MARCHANDAGE, chargeDesBetes, coursDe, coursDeLaVille, demandeLesPrix, denreeEnGros, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
 } from "@/src/core/economie/negoce";
 import { commerceSousPolitiques, type CommerceDuMonde } from "@/src/core/economie/prix";
 import { avecLaLoiDesDrogues, facetteDEdit, phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
 import { presentDe } from "@/src/core/worldgen/history/present";
 import { denreeAlteree, valeurDeLaPortionCp } from "@/src/core/economie/denreesAlterees";
 import type { FamilleDeDenree } from "@/src/core/economie/familles";
+import { dosesAVendre } from "@/src/core/economie/doses";
+import { normaliser } from "@/src/core/nature/lexique";
 import { estUnePeau, valeurDeLaPeau } from "@/src/core/nature/traque";
 import { denreeDeLaRecolte, valeurDUnPied, valeurDeLEspece } from "@/src/core/nature/usages";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
@@ -39,6 +41,7 @@ import { discoverEntity } from "@/src/server/services/discoveries";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { substancesDuMonde } from "@/src/server/services/reglesDesSubstances";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -137,7 +140,10 @@ export async function commerceDIci(
   });
   if (!scene || !siteId || !tenu || !marches || !commerce) return { offers: [], items, comptoir: null };
 
-  const mots = (cle: string) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle) });
+  const doses = manteau ? await dosesDIci(supabase, { worldId: p.worldId, scene, commerce, siteId }) : [];
+  // « De l'opium », sans dire combien, c'est une dose quand on en vend : le lot en gros se demande par son nom.
+  const enDoses = new Set(doses.flatMap((d) => d.terms.map((t) => normaliser(t))));
+  const mots = (cle: string) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle).filter((t) => !enDoses.has(normaliser(t).replace(/^(?:de la |de l'|du |des |la |le |les |l')/, ""))) });
   const auJour = lotsAVendre({
     scene,
     commerce,
@@ -151,15 +157,18 @@ export async function commerceDIci(
   // Une drogue interdite que quelqu'un revend déjà ici n'est pas vendue deux fois.
   const interditesDites = new Set(auJour.filter((o) => o.noir).map((o) => o.lot!.cle));
   const auNoir = contact ? offresAuNoir({ scene, commerce, siteId, contact, dejaDites, mots }).filter((o) => !o.lot || !interditesDites.has(o.lot.cle)) : [];
-  const offers = [...auJour, ...auNoir];
+  const offers = [...doses, ...auJour, ...auNoir];
   const cours = new Map(coursDuComptoir({ commerce, siteId, ouvert, manteau }).map((c) => [c.denree.cle, c]));
   const connus = await listBlocksOfTypeForWorld(supabase, p.worldId, "known_prices");
   const comptoir: ComptoirVue = {
     ville: marches.world.sites.find((s) => s.id === siteId)?.name ?? "",
-    lots: auJour.map((o) => {
+    lots: [
+      ...doses.map((d) => ({ id: d.id, label: d.label, poidsLb: null, priceCp: d.priceCp, niveau: "ordinaire" as const, raison: null, phrase: `J'achète ${d.label.replace(" : ", " de ").toLowerCase()}.` })),
+      ...auJour.map((o) => {
       const c = cours.get(o.lot!.cle)!;
       return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
-    }),
+      }),
+    ],
     manque: [...cours.values()].filter((c) => c.niveau === "penurie").map((c) => LOTS_FR[c.denree.cle].denree),
     regles: politiquesDIci(marches, scene, siteId).map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })),
     ventes: items.flatMap((i) =>
@@ -174,6 +183,17 @@ export async function commerceDIci(
     phraseNoir: contact ? null : aRevoir ? phraseRevoirLeContactFr(aRevoir.nom) : PHRASE_CHERCHER_LE_NOIR_FR,
   };
   return { offers, items, comptoir };
+}
+
+/** V4-218 : les doses vendues ici, au cours local des drogues. Les règles du monde sont en mémoire. */
+async function dosesDIci(supabase: TypedClient, p: { worldId: string; scene: SceneState; commerce: MarchesGardes["commerce"]; siteId: string }): Promise<TradeOfferEntry[]> {
+  const connues = [...(await substancesDuMonde(supabase, p.worldId)).values()].flatMap((s) => (s.prixCp === null ? [] : [{ substance: s.bloc.substance, nom: s.nom, prixCp: s.prixCp }]));
+  const opium = denreeEnGros("opium");
+  const cours = opium && connues.length > 0 ? coursDe(p.commerce, p.siteId, opium) : null;
+  if (!opium || !cours) return [];
+  const doses = dosesAVendre({ connues, siteId: p.siteId, jour: p.scene.time.day, facteur: (priceCp(cours.prix) / priceCp(opium.prix)) * facteurDeLaScene(p.scene, "achat") });
+  // V4-88 : une dose interdite court le même risque qu'un lot interdit.
+  return cours.politique === "ban" ? doses.map((d) => ({ ...d, noir: true as const })) : doses;
 }
 
 /** V4-88 — ce que l'écran montre chez une personne du milieu. */
@@ -206,10 +226,12 @@ export async function lotsPourLeRecit(supabase: TypedClient, p: { worldId: strin
   const lots = lotsAVendre({ scene: p.scene, commerce, siteId, ouvert, manteau, mots, raison: () => null });
   const auNoir = contact ? offresAuNoir({ scene: p.scene, commerce, siteId, contact, dejaDites: new Set(), mots }).slice(0, LOTS_RACONTES_MAX) : [];
   const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire" || !ouvert).slice(0, LOTS_RACONTES_MAX);
+  const doses = manteau ? await dosesDIci(supabase, { worldId: p.worldId, scene: p.scene, commerce, siteId }) : [];
   const regles = politiquesDIci(marches, p.scene, siteId);
   return [
     ...(notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : []),
     ...(contact && auNoir.length > 0 ? [`${contact.nom} vend sous le manteau, à voix basse : ${auNoir.map((o) => `${o.label.toLowerCase()} ${formatCpFr(o.priceCp)}`).join(", ")}`] : []),
+    ...(doses.length > 0 ? [`${doses.map((d) => `${d.label.toLowerCase()} ${formatCpFr(d.priceCp)}`).join(", ")}`] : []),
     ...(regles.length > 0 ? [`Ce que l'État règle du commerce ici : ${regles.map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })).join(" ")}`] : []),
   ];
 }

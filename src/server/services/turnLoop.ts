@@ -14,7 +14,7 @@ import { druideSolo } from "@/src/server/services/druideSolo";
 import { pacteDeLaLameSolo } from "@/src/server/services/armeDePacte";
 import { familierDuPacteSolo, perceptionTransfereeSolo } from "@/src/server/services/familierDuPacte";
 import { pageDesNomsSolo } from "@/src/server/services/pageDesNoms";
-import { afflictionsSolo } from "@/src/server/services/afflictionsSolo";
+import { afflictionsSolo, type AfflictionJouee } from "@/src/server/services/afflictionsSolo";
 import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
@@ -123,7 +123,8 @@ import { compagnonDuTour } from "@/src/server/services/soloCompagnon";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { chargeEnRoute } from "@/src/server/services/comptoir";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { convalescenceFaite, minuteDeJeu } from "@/src/core/rules/afflictions";
+import { convalescenceFaite, minuteDeJeu, MINUTES_PAR_JOUR } from "@/src/core/rules/afflictions";
+import { prendreUneSubstanceSolo, soignerSesSevrages } from "@/src/server/services/substances";
 import { premiereTournure } from "@/src/core/rules/actionsCommunes";
 import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
@@ -858,10 +859,13 @@ async function applyResolvedTurn(
       : await lumiereSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, scene: sceneBefore });
   const lumiereEnCombat = lumiere?.geste ? { geste: lumiere.geste, fait: lumiere.fait, aide: null } : null;
   // V4-94 : enduire une arme, boire une dose, recueillir le poison d'une créature ; hors combat, le fait seul.
+  let substancePrise: AfflictionJouee | null = null;
   const poison =
     ordre || lutte || rage || source || druide || moineLibre || clerc || paladin || rodeur || pacte || familierPacte || perception || pageDesNoms || vent || lumiere || params.choiceKind !== "free"
       ? null
-      : await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) });
+      : // V4-218 : une substance d'abord (« je fume de l'opium ») ; « je bois la dose » de poison reste à V4-94.
+        ((substancePrise = await prendreUneSubstanceSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) })) ??
+        (await afflictionsSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) })));
   const poisonEnCombat = poison?.geste ? { geste: poison.geste, fait: poison.fait, aide: null } : null;
   // V4-132 : lancer ou poser un objet par la phrase (fiole d'acide, chausse-trappes), en combat ; le poison est à V4-94, plus haut.
   const objetJete =
@@ -2199,8 +2203,8 @@ async function applyResolvedTurn(
     // V4-77 — goûter, manger, étudier ou montrer une plante du sac ; sinon, un objet inconnu.
     const quiAgit = { ctx, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId };
     // V4-99 — un pied altéré d'abord : l'employer, l'étudier, le montrer.
-    const pied = scene && !recolte?.heure && dangersDuTour?.contexte ? await gesteSurUnPiedSolo(supabase, { ...quiAgit, scene, calendrier: dangersDuTour.contexte.calendar }) : null;
-    const plante = pied ?? (scene && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ...quiAgit, scene }) : null);
+    const pied = scene && !substancePrise && !recolte?.heure && dangersDuTour?.contexte ? await gesteSurUnPiedSolo(supabase, { ...quiAgit, scene, calendrier: dangersDuTour.contexte.calendar }) : null;
+    const plante = pied ?? (scene && !substancePrise && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ...quiAgit, scene }) : null);
     faitDIdentification = plante?.join(" ") ?? await identificationDuTourSolo(supabase, {
       worldId: ctx.worldId,
       entityId: params.entityId,
@@ -2244,6 +2248,13 @@ async function applyResolvedTurn(
     }
     // La convalescence : trois jours de repos écrits par la personne (la durée vient de sa phrase), puis le jet de la règle.
     const reposDit = sommeil !== null || pause !== null || premiereTournure(params.text, AFFLICTIONS_FR, ["convalescence"]) !== null;
+    if (sceneBefore && reposDit && minuteDeJeu(scene.time) - minuteDeJeu(sceneBefore.time) >= MINUTES_PAR_JOUR) {
+      try {
+        faitsDesAfflictions.push(...(await soignerSesSevrages(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId })));
+      } catch (e) {
+        console.error("Soins d'un sevrage impossibles", e);
+      }
+    }
     if (sceneBefore && reposDit && convalescenceFaite(minuteDeJeu(scene.time) - minuteDeJeu(sceneBefore.time))) {
       try {
         faitsDesAfflictions.push(...(await convalescenceEnBase(supabase, { campaignId: params.campaignId, callerId: params.callerId, porteurs: [params.entityId] })));

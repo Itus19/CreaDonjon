@@ -61,7 +61,7 @@ export default function Comptoir({ comptoir, occupe, onProposer }: { comptoir: C
                       {l.label}
                       {l.raison && <span className="ml-1.5 text-xs text-ink-muted">{l.raison}</span>}
                     </span>
-                    <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{t("poids", { kg: kg(l.poidsLb) })}</span>
+                    {l.poidsLb !== null && <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{t("poids", { kg: kg(l.poidsLb) })}</span>}
                     <span className={`min-w-24 shrink-0 whitespace-nowrap text-right font-mech ${couleurDuPrix(l.niveau)}`}>{formatCpFr(l.priceCp)}</span>
                   </button>
                 </li>
