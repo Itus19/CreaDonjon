@@ -15,6 +15,7 @@ import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import type { FormulaNode } from "../formula/ast";
 import { zDurableEffect, zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
+import { zInventoryItem } from "../schemas/blocks/inventory";
 import { zEffect, type EffectNode, type TriggerContext } from "./triggers";
 
 // V4-247 — les briques des sorts personnels du Manuel, sur des données inventées.
@@ -212,5 +213,17 @@ describe("V4-247 — la prise bornée en taille et en nombre par source (Liane a
     const agrippee = { id: "agrippee", label: { fr: "Agrippée" }, conditions: ["grappled"], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: false, ends_on: [], token: null, bearer_max_size: "large", per_source_max: { op: "ref", name: "token.max" }, ends_with_source: "liane" };
     expect(zDurableEffect.safeParse(agrippee).success).toBe(true);
     expect(zDurableEffect.safeParse({ ...agrippee, bearer_max_size: "immense" }).success).toBe(false);
+  });
+});
+
+describe("V4-247 — un objet qui apparaît dans le sac (Chaudron bouillonnant de Tasha)", () => {
+  it("l'effet `give_item` se valide, et la ligne du sac garde la règle qui l'a fait apparaître", () => {
+    expect(zEffect.safeParse({ action: "give_item", who: "self", item: "potion-of-healing" }).success).toBe(true);
+    expect(zEffect.safeParse({ action: "give_item", who: "self" }).success).toBe(false);
+    expect(zInventoryItem.safeParse({ id: "o1", ref: { kind: "rule", key: "potion-of-healing" }, qty: 1, conjured_by: "chaudron-bouillonnant-de-tasha" }).success).toBe(true);
+  });
+  it("l'activation qui reprend ce que sa règle a fait apparaître se valide", () => {
+    const bloc = { activations: [{ id: "c", label: { fr: "C" }, cost: { action: "magic", resources: [] }, targets: { kind: "self" }, clears_conjured: true, effects: [{ action: "give_item", who: "self", item: "potion-of-healing" }], variants: null }], durable_effects: [] };
+    expect(zActivationBlockData.safeParse(bloc).success).toBe(true);
   });
 });

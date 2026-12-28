@@ -1254,6 +1254,7 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
       };
     case "spend_resource":
     case "grant_inspiration":
+    case "give_item":
     case "reveal":
     // V4-112 (C17, C20) : relever un mort, mettre fin à un effet, conservés tels quels (V4-63).
     case "raise_dead":

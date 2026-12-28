@@ -581,6 +581,11 @@ export const zActivation = z.object({
    */
   token_only: z.literal(true).optional(),
   /**
+   * V4-247 (Chaudron bouillonnant de Tasha : « les potions non bues disparaissent si vous relancez le sort ») : jouée,
+   * l'activation reprend des sacs des personnages de la partie les objets que sa règle avait fait apparaître (`give_item`).
+   */
+  clears_conjured: z.literal(true).optional(),
+  /**
    * V4-197 (Bastion de loi : « dépenser un ou plusieurs de ces dés ») : jouée par un jeton, elle en dépense tant d'usages
    * d'un coup, et n'est offerte que s'il en reste assez ; absent : un usage.
    */

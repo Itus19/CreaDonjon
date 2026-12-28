@@ -1332,6 +1332,8 @@ async function jouerLActivation(
           e.action !== "teleport" &&
           // V4-193 : la fin d'un effet se joue plus bas (`finDEffetsSolo`).
           e.action !== "end_effect" &&
+          // V4-247 : les objets donnés s'écrivent dans le sac, plus bas.
+          e.action !== "give_item" &&
           // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
           !(e.action === "move" && "forced" in e)
       ),
@@ -1656,6 +1658,27 @@ async function jouerLActivation(
     const dons = plan.plan.effects.flatMap((e) => (e.action === "temp_hp" ? [{ who: e.who, amount: e.amount }] : []));
     await lierLesPvTemporaires(supabase, { campaignId: params.campaignId, entityId: params.entityId, effetId: finAvec, dons, participants, pcIds: pcEntityIds });
   }
+  // V4-247 (Chaudron bouillonnant de Tasha) : relancée, la règle reprend ce qu'elle avait fait apparaître dans les sacs
+  // des personnages ; puis les objets qu'elle donne (`give_item`) entrent dans le sac de leur porteur, marqués d'elle.
+  // Coût : une lecture et une écriture du sac par personnage, seulement pour une activation qui le demande.
+  const phrasesObjets: string[] = [];
+  if (activation.clears_conjured) {
+    for (const entityId of pcEntityIds) {
+      const repris = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: sac.items.filter((i) => i.conjured_by !== params.ruleKey) }) });
+      if (repris && "error" in repris) console.error("V4-247 : objets de la règle non repris", { entityId, raison: repris.error });
+    }
+  }
+  for (const e of plan.plan.effects) {
+    if (e.action !== "give_item") continue;
+    const entityId = e.who.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === e.who)?.entity_id ?? null) : e.who;
+    const ecrit = entityId
+      ? await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: [...sac.items, { id: `objet-${crypto.randomUUID()}`, ref: { kind: "rule" as const, key: e.item }, qty: 1, conjured_by: params.ruleKey }] }) })
+      : null;
+    if (!ecrit || "error" in ecrit) {
+      console.error("V4-247 : objet donné non écrit", { who: e.who, item: e.item, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+      phrasesObjets.push("L'objet n'a pas pu entrer dans le sac : le MJ l'ajoute.");
+    } else phrasesObjets.push(`${entityId === params.entityId ? ctx.entityName : (participants.find((l) => l.entity_id === entityId)?.label ?? "La cible")} reçoit l'objet.`);
+  }
   // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
   for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
     const ajout = lignesFabriquees.filter((x) => x.entityId === entityId).map((x) => x.ligne);
@@ -1907,7 +1930,7 @@ async function jouerLActivation(
     ok: true,
     targets,
     ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
-    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...phrasesObjets, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
