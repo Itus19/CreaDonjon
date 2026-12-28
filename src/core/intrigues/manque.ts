@@ -1,4 +1,4 @@
-import { conditionDe, graineDeLaCondition, pression } from "../worldgen/condition";
+import { bandeQuiRecrute, conditionDe, estAdulte, graineDeLaCondition, pente, pression } from "../worldgen/condition";
 import { cacheUnAmour, maturiteParDefaut, situationIntimeDe } from "../worldgen/intimeEnVille";
 import { penchantsOf } from "../psyche/orientation";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -6,6 +6,7 @@ import type { CastPerson } from "./casting";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { personStatesOf } from "./catchUp";
 import type { IntrigueState } from "./progress";
+import type { RoleCondition } from "./template";
 
 /**
  * V4-221 (specs/vie-du-monde.md §16) — le lien entre les intrigues et la
@@ -20,8 +21,8 @@ export interface Manque {
 }
 
 /** Les rôles qui demandent telle condition, par gabarit. */
-const rolesQui = (kind: "in_need" | "hidden_love") => new Map(INTRIGUE_TEMPLATES.map((t) => [t.key, t.roles.filter((r) => r.conditions.some((c) => c.kind === kind)).map((r) => r.key)]));
-const ROLES_DU_BESOIN = rolesQui("in_need");
+const rolesQui = (...kinds: RoleCondition["kind"][]) => new Map(INTRIGUE_TEMPLATES.map((t) => [t.key, t.roles.filter((r) => r.conditions.some((c) => kinds.includes(c.kind))).map((r) => r.key)]));
+const ROLES_DU_BESOIN = rolesQui("in_need", "tempted_by_band");
 const ROLES_DE_L_AMOUR_CACHE = rolesQui("hidden_love");
 
 /**
@@ -53,11 +54,14 @@ function amourCacheDe(p: CastPerson, ville: SettlementBlockData, villeId: string
   return p.siteId === villeId && cacheUnAmour(s);
 }
 
-/** Le vivier d'une ville, chacun avec la pression de son manque. Les gens d'ailleurs et le personnage n'en ont pas : on ne sait rien de leur ville. */
+/** Le vivier d'une ville, chacun avec la pression de son manque, et qui une bande des environs tenterait. Les gens d'ailleurs et le personnage n'en ont pas : on ne sait rien de leur ville. */
 export function avecLeManque(gens: readonly CastPerson[], ville: SettlementBlockData, villeId: string, manque: ReadonlyMap<string, Manque>): CastPerson[] {
-  return gens.map((p) =>
-    p.isPlayer || p.siteId !== villeId
-      ? p
-      : { ...p, pression: pression(conditionDe({ seed: graineDeLaCondition(ville, p.id), archetype: p.archetype, ...(p.age === undefined ? {} : { age: p.age }), ...manque.get(p.id) }, ville)), ...(amourCacheDe(p, ville, villeId, manque.get(p.id)) ? { amourCache: true } : {}) },
-  );
+  const recrute = bandeQuiRecrute(ville) !== null;
+  return gens.map((p) => {
+    if (p.isPlayer || p.siteId !== villeId) return p;
+    const personne = { seed: graineDeLaCondition(ville, p.id), archetype: p.archetype, ...(p.age === undefined ? {} : { age: p.age }), ...manque.get(p.id) };
+    const condition = conditionDe(personne, ville);
+    const tentee = recrute && pente(condition, { poles: p.poles, valeurs: p.valeurs ?? {}, lignes: p.lignes ?? [] }, "join_gang", !estAdulte(personne));
+    return { ...p, pression: pression(condition), ...(tentee ? { tenteeParUneBande: true as const } : {}), ...(amourCacheDe(p, ville, villeId, manque.get(p.id)) ? { amourCache: true } : {}) };
+  });
 }

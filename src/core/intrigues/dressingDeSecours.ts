@@ -58,6 +58,7 @@ const NOMS: Readonly<Record<string, readonly string[]>> = {
   enfant_cache_qui_se_revele: ["Le sang qu'on ne connaissait pas", "Une chaise de plus à table", "Le portrait ressemblant"],
   desherite_qui_revient: ["La branche coupée", "Le retour par la grande porte", "Ce qu'on avait écarté"],
   besogne_du_manque: ["Le ventre vide", "Une besogne de nuit", "Ce qu'on fait par besoin"],
+  l_appel_de_la_bande: ["Une place autour du feu", "Ceux de la route", "Le sac déjà prêt"],
   secret_d_amour: ["Ce que la ville ne doit pas savoir", "Le prix du silence gardé", "Deux ombres au même balcon"],
   la_mainmise: ["Rien sans leur accord", "Les portes qui se ferment", "Une ville dans une main"],
   otage_ou_pupille: ["L'enfant de la paix", "Une chambre bien gardée", "La promesse de le rendre"],

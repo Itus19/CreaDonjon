@@ -3,6 +3,8 @@ import { deriveSeed } from "../worldgen/seed";
 import { LIENS_DITS_FR, MENSONGES_FR, VIE_DITE_FR } from "@/src/i18n/conversationFr";
 import { entiteDuSujet, feintDIgnorer, type CleDeSujet, type Etape, type SavoirDuSujet, type SujetFixe } from "./conversation";
 import { CARREFOURS, lieuHabituel, momentDuJour, ouLaTrouver, rumeursConnues, type PresentQuiParle, type VieDeLAbsent } from "./parolesDuTour";
+import { dispositionEnvers } from "../psyche/disposition";
+import { confierait } from "./quetesDuTour";
 import { fauxTemoignage } from "./versionsFausses";
 
 /**
@@ -312,16 +314,21 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
     case "family":
       return f.proches.map((k, i): Etape => ({ rang: rangDe(k.id), couche: i === 0 ? "ouverte" : "reservee", sorte: i === 0 ? "renseigner" : "se_confier", dit: `J'ai ma famille ici : ${k.label}.`, nomme: [], proche: k }));
     case "quest":
-      // L'offre d'une quête sans modèle est V4-24 : le sujet se branchera sur elle.
+      // Aucune réponse de conversation : demander du travail joue le tour, et `quetesDuTour` (V4-24) offre, refuse ou n'a rien.
       return [];
   }
 }
 
-/** Les sujets fixes qui valent pour cette personne : les quatre de toujours, et ceux qui ont quelque chose à dire. */
+/**
+ * Les sujets fixes qui valent pour cette personne : les trois de toujours, ceux
+ * qui ont quelque chose à dire, et « Du travail » auprès de qui pourrait en
+ * confier. Ce qu'elle a vraiment à offrir ne se lit pas dans la liste (règle 5).
+ */
 export function sujetsFixesDe(qui: QuiRepond, f: FaitsDesSujetsFixes, m: MondeDuSavoir): SujetFixe[] {
   const toujours: SujetFixe[] = ["self", "place", "news"];
   const selon: SujetFixe[] = ["job", "trade", "me", "family"];
-  return [...toujours, ...selon.filter((c) => etapesFixes(qui, c, f, m).length > 0)];
+  const travail: SujetFixe[] = confierait(dispositionEnvers(qui.present.ressenti), true) ? ["quest"] : [];
+  return [...toujours, ...selon.filter((c) => etapesFixes(qui, c, f, m).length > 0), ...travail];
 }
 
 export function savoirDuSujet(p: { qui: QuiRepond; cle: CleDeSujet; page: PageDuSujet | null; fixes: FaitsDesSujetsFixes; monde: MondeDuSavoir }): SavoirDuSujet {

@@ -459,7 +459,7 @@ Une seule règle pour le personnage et pour les PNJ : `src/core/rules/dependance
 - **Le personnage** est jugé au train de vie qu'il a vécu ; sans train de vie connu, il passe pour quelqu'un d'ordinaire. Ses vêtements et sa monture ne comptent pas encore.
 - **La dépendance** (V4-218) pèse 25 de plus quand la dose manque, pour les personnes que le personnage a devant lui : l'offre d'argent et le récit en tiennent compte. Les intrigues et les vols, tirés pour toute la ville, l'ignorent.
 - **Les classes et les institutions** (V4-39, `specs/histoire-du-monde.md` §27) : la classe d'une personne suit son métier et son aisance ; qui est d'une guilde ou d'un ordre n'est jamais dans la misère, sauf par une intrigue.
-- **En attente** : bandes (V4-216).
+- **Rejoindre une bande** (V4-216) n'existe que là où l'histoire en connaît une sur une route de la ville ; le récit la nomme par son chef. Les intrigues en tirent un gabarit, `l_appel_de_la_bande` : la personne tentée part (`fled`) si personne ne la retient. L'effectif de la bande n'en change pas.
 
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 

@@ -19,7 +19,7 @@ import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi"
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
-import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
+import { bandeQuiRecrute, conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
 import type { InstitutionPresente } from "../worldgen/societe";
 import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
 import { maturiteParDefaut, phraseDeLaSituation, phraseDeLIntime, situationAuSecret, situationIntimeDe, type PersonneIntime } from "../worldgen/intimeEnVille";
@@ -455,7 +455,7 @@ export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (Fic
       text: [
         // V4-39 : sa classe, quand c'est celle qu'on tient à l'écart.
         classeDeLaPersonne(personneDeSociete(x.personne, life.settlement), x.condition.aisance) === "outcasts" ? "Cette personne est de celles qu'on tient à l'écart." : "",
-        phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence),
+        phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence, bandeQuiRecrute(life.settlement)),
       ]
         .filter((t) => t !== "")
         .join(" "),

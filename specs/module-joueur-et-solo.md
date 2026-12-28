@@ -213,7 +213,7 @@ Un échange est un tour court : il s'annule comme un tour.
 | Ce lieu | `place` | toujours |
 | Les nouvelles | `news` | toujours |
 | Le commerce | `trade` | le lieu a une carte ou le PNJ vend quelque chose |
-| Du travail | `quest` | le PNJ porte une quête ou une intrigue à offrir (V4-24) |
+| Du travail | `quest` | le PNJ n'est pas fermé au personnage ; ce qu'il a vraiment à offrir ne se lit pas dans la liste |
 | Ce qu'on dit de moi | `me` | le PNJ a entendu au moins une rumeur sur le personnage (ADR 0136) |
 | Une entité | `ent-<id>` | le personnage la connaît de nom (`entity_discoveries`) **et** elle entre dans les cercles du PNJ |
 
@@ -350,7 +350,7 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 - **Plusieurs présents et personne de nommé** : la phrase se joue comme un tour ordinaire, le moteur ne choisit pas à la place de la personne qui joue.
 - **Une question sans sujet connu** (« je demande à Bran s'il a peur du noir ») va au récit quand un modèle est joignable ; sans modèle, la liste s'affiche. Un sujet nommé que le personnage ne connaît pas (« des nouvelles de la guilde », « au sujet du trésor ») et « je parle à Bran » montrent toujours la liste.
 - **Demander où est un habitant sans nom** (« le garde ») garde le chemin de V4-22.
-- **« Du travail » et « Le commerce » sans rien à offrir** ne sont pas des sujets : la phrase se joue comme un tour ordinaire.
+- **« Du travail »** n'est pas un échange : choisi ou tapé, il se joue comme un tour ordinaire, et les quêtes du tour (V4-24) répondent par une offre, un refus ou rien à confier. **« Le commerce » sans carte** n'est pas un sujet : la phrase se joue de même.
 
 ### B4.12 Les répliques (V4-229)
 

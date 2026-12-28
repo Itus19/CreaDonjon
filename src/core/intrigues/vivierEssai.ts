@@ -109,7 +109,7 @@ export const VIVIER_DES_GABARITS: CastPool = {
     p("spolie_garin", "artisan", "ability"),
     p("oblige_wim", "garde", "duty"),
     // V4-221 : la seule personne d'Hornver dans le besoin.
-    p("demunie_rena", "journalier", "comfort", { pression: 75 }),
+    p("demunie_rena", "journalier", "comfort", { pression: 75, tenteeParUneBande: true }),
     // V4-49 : la seule qui cache un amour.
     p("amante_ysolde", "artisan", "love", { amourCache: true }),
     // V4-39 : les seules personnes d'Hornver qui soient d'une institution.

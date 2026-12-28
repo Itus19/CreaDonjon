@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import fr from "@/messages/fr.json";
+import { aQuiParle, demandeDuTravail } from "@/src/core/rules/quetesDuTour";
+import { SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
@@ -190,7 +193,7 @@ describe("la liste des sujets", () => {
     uneAffaire();
     blocs.push(bloc(MABELLE, "text", { secret: "Elle a volé la caisse." }));
     const r = await sujetsDe(BRAN);
-    expect(r.conversation.sujets.map((s) => s.libelle)).toEqual(["Qui es-tu", "Ton métier", "Ce lieu", "Les nouvelles", "Le commerce", "Mabelle"]);
+    expect(r.conversation.sujets.map((s) => s.libelle)).toEqual(["Qui es-tu", "Ton métier", "Ce lieu", "Les nouvelles", "Le commerce", "Du travail", "Mabelle"]);
     expect(r.conversation.sujets.every((s) => Object.keys(s).sort().join() === "cle,etat,libelle")).toBe(true);
     const envoye = JSON.stringify(r);
     for (const tu of ["Corvin", "caisse", "trappe", "gardee", "reservee", "couche", "patience", "pouvoir"]) expect(envoye).not.toContain(tu);
@@ -227,6 +230,16 @@ describe("la phrase tapée", () => {
   it("une phrase qui ne parle à personne ne lit rien", async () => {
     expect(await preparer("Je m'assieds près du feu.")).toBeNull();
     expect(lectures).toEqual([]);
+  });
+
+  it("« Du travail » choisi dans la liste joue le tour, sans rien lire de plus ; tapé, la phrase garde son chemin (V4-24)", async () => {
+    expect((await sujetsDe(BRAN)).conversation.sujets).toContainEqual({ cle: "quest", libelle: "Du travail", etat: "neuf" });
+    expect(await preparer("Je parle à L'aubergiste : Du travail.", { npcId: BRAN, cle: "quest" })).toEqual({ kind: "tour" });
+    expect(await preparer("Je demande à l'aubergiste s'il a du travail")).toBeNull();
+    // La phrase que l'écran envoie est bien celle que les quêtes du tour reconnaissent.
+    const phrase = fr.solo.conversation.phrases.neuf.replace("{nom}", "L'aubergiste").replace("{sujet}", SUJETS_FIXES_FR.quest);
+    expect(demandeDuTravail(phrase)).toBe(true);
+    expect(aQuiParle(phrase, [{ id: "autre", name: "Mabelle" }, { id: BRAN, name: "L'aubergiste" }])).toBe(BRAN);
   });
 
   it("une question ouverte va au modèle s'il y en a un ; sinon la liste. Un sujet non reconnu : la liste, toujours", async () => {
