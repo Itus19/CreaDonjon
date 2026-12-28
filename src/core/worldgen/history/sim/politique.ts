@@ -1,6 +1,6 @@
 import * as Co from "./couches";
 import type { PopulationSim, WorldSimState } from "./etat";
-import type { Cause } from "./journal";
+import type { Cause, FacteurDInstabilite } from "./journal";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -275,8 +275,8 @@ export function cibleDeStabilite(termes: {
   /** V4-35 — l'écart moyen des mœurs à celles de la capitale (0 à 1), et le goût moyen de la liberté (−1 à 1). */
   ecartMoeurs?: number;
   liberte?: number;
-}): { cible: number; cause: string | null } {
-  const negatifs: Array<[string, number]> = [
+}): { cible: number; cause: FacteurDInstabilite | null } {
+  const negatifs: Array<[FacteurDInstabilite, number]> = [
     ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
     ["famine", 0.15 * termes.famine],
     ["epidemie", 0.1 * termes.malades],
@@ -288,7 +288,7 @@ export function cibleDeStabilite(termes: {
     ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
   ];
   const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
-  let cause: string | null = null;
+  let cause: FacteurDInstabilite | null = null;
   let pire = 0;
   for (const [nom, poids] of negatifs) {
     if (poids > pire) {
@@ -347,8 +347,12 @@ function voisinages(state: WorldSimState, monde: MondeSim, t: TravailPolitique):
   t.carteChangee = false;
 }
 
-/** Fait naître l'État `e` à sa capitale (qui doit être vivante) ; il prend aussi les villes libres de la carte qui sont à lui. */
-export function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, raison: "colonie" | "secession", emit: Emit): void {
+/**
+ * Fait naître l'État `e` à sa capitale (qui doit être vivante) ; il prend aussi
+ * les villes libres de la carte qui sont à lui. `cause` : celle de la naissance
+ * au journal ; `null` pour une colonie, que la fondation de sa capitale dit déjà.
+ */
+export function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, cause: Cause | null, emit: Emit): void {
   const etat = state.states[e];
   const c = t.capitale[e];
   etat.founded = true;
@@ -359,8 +363,8 @@ export function naitre(state: WorldSimState, e: number, year: number, monde: Mon
   for (let i = 0; i < monde.siteIds.length; i++) {
     if (state.sites[i].founded && state.politique.maitre[i] < 0 && state.sites[i].stateId === etat.id) changerDeMaitre(state, i, e, year, t);
   }
-  if (raison === "secession") {
-    emit({ kind: "state_birth", year, stateId: etat.id, capitalSiteId: etat.capitalSiteId, fromStateId: ancien >= 0 ? state.states[ancien].id : null });
+  if (cause !== null) {
+    emit({ kind: "state_birth", year, stateId: etat.id, capitalSiteId: etat.capitalSiteId, fromStateId: ancien >= 0 ? state.states[ancien].id : null }, cause);
   }
 }
 
@@ -415,8 +419,8 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
   // ou dont la date prévue est venue (sa capitale existait déjà, tenue par un autre ou libre).
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
-    if (etat.founded && etat.naissance === null && etat.mort === null) naitre(state, e, year, monde, t, "colonie", emit);
-    else if (!etat.founded && pol.naissancePrevue[e] === year && t.capitale[e] >= 0 && state.sites[t.capitale[e]].founded) naitre(state, e, year, monde, t, "secession", emit);
+    if (etat.founded && etat.naissance === null && etat.mort === null) naitre(state, e, year, monde, t, null, emit);
+    else if (!etat.founded && pol.naissancePrevue[e] === year && t.capitale[e] >= 0 && state.sites[t.capitale[e]].founded) naitre(state, e, year, monde, t, { kind: "limite", because: [] }, emit);
   }
 
   // 2. Les villes fondées ou désertées : une ville neuve va à l'État de la carte qui la tient au présent s'il vit,

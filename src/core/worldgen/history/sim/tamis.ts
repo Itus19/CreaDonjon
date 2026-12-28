@@ -191,7 +191,7 @@ function annees(event: HistoryEvent, presentYear: number): number {
 }
 
 /** Une cause écartée, résumée en quelques mots : « après trois ans de sécheresse ». */
-function resumeDeCause(cause: SimEvent, presentYear: number): string {
+function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): string {
   const n = annees(cause, presentYear);
   switch (cause.kind) {
     case "drought":
@@ -219,9 +219,20 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
     case "war":
       return n > 1 ? `pendant une guerre de ${ans(n)}` : "pendant une guerre";
     case "war_end":
+      // V4-231 : une guerre ou un soulèvement naît d'une rancune ; une chute ou une sécession suit la défaite elle-même.
+      if (event.cause?.kind !== "rancune") return `après la guerre perdue de ${cause.year}`;
       return `en souvenir de la paix de ${cause.year}`;
     case "town_taken":
+      if (event.cause?.kind === "instabilite") return `après les conquêtes de ${cause.year}`;
       return `depuis la perte d'une ville en ${cause.year}`;
+    case "ruin":
+      return `après l'abandon d'une ville en ${cause.year}`;
+    case "state_birth":
+      return `depuis la naissance d'un royaume en ${cause.year}`;
+    case "state_fall":
+      return `après la chute d'un royaume en ${cause.year}`;
+    case "schism":
+      return `depuis le schisme de ${cause.year}`;
     case "founding":
     case "refounding":
       return "essaimée d'une ville plus ancienne";
@@ -251,7 +262,7 @@ export function notesDeCause(journal: readonly SimEvent[], gardes: readonly numb
     if (cause === undefined || !("because" in cause)) continue;
     const ecartee = cause.because.map((id) => indiceDe.get(id)).find((k): k is number => k !== undefined && !garde.has(k));
     if (ecartee === undefined) continue;
-    notes[idOf(journal[i])] = resumeDeCause(journal[ecartee], presentYear);
+    notes[idOf(journal[i])] = resumeDeCause(journal[i], journal[ecartee], presentYear);
   }
   return notes;
 }

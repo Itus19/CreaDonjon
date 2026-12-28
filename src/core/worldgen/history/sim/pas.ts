@@ -284,6 +284,11 @@ function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCaus
     },
     etatDe: (id) => state.sites[indice.get(id) ?? -1]?.stateId ?? null,
     villesDe: (r) => villes.get(r) ?? [],
+    tenait: (etat, id, annee) => {
+      let maitre = -1;
+      for (const [y, m] of state.politique.maitres[indice.get(id) ?? -1] ?? []) if (y <= annee) maitre = m;
+      return state.states[maitre]?.id === etat;
+    },
   };
 }
 
