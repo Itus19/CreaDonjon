@@ -3,9 +3,9 @@ import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { deriveSeed } from "../../seed";
 import { ADMISE, admetUneFormeDure, FORMES_DE_SERVITUDE, interditTout, INTERDITE, RANG_DE_FORME, TOLEREE } from "../../servitude";
 import { grandMonde } from "../grandMondeEssai";
-import type { WorldSimState } from "./etat";
+import type { BandeSim, WorldSimState } from "./etat";
 import { depuisInstantane, versInstantane } from "./instantane";
-import { idOf, type SimEvent } from "./journal";
+import { eventId, idOf, type SimEvent } from "./journal";
 import { avancerDesAnnees, runSimulation, type Simulation } from "./pas";
 import { poser } from "./reponses";
 import { chanceDeRevolteServile, facteurDeServitude, loiDeDepart, marcheDe, marcheOuvert, stepServitude, travailServitude } from "./servitude";
@@ -141,6 +141,42 @@ describe("la couche de la servitude (V4-219)", () => {
     const { state } = vivre(sim, [cession], nue(TOUT_INTERDIT));
     expect(state.servitude!.asservis.every((a) => a === 0)).toBe(true);
     expect(state.population.pop).toEqual(sim.state.population.pop);
+  });
+
+  describe("les bandes enlèvent des gens (V4-216)", () => {
+    const vit = sim.state.sites.map((x) => x.founded);
+    const origine = sim.monde.voisins.findIndex((v, i) => vit[i] && v.some((j, k) => vit[j] && sim.monde.voisinsMer[i]![k] === 0));
+    const liens = sim.monde.voisins[origine]!.filter((j, k) => vit[j] && sim.monde.voisinsMer[origine]![k] === 0).slice(0, 4);
+    const bande = (genre: BandeSim["genre"], effectif = 40): BandeSim => ({ id: "b", genre, naissance: 595, cause: "ruine", because: [], origine, etat: null, liens, effectif, effectifMax: effectif, butin: 0, graine: 1, sansContrat: 0, chefs: 0 });
+    /** Une année lente, sans autre prise que celle des bandes. */
+    const avec = (loi: number[], bandes: BandeSim[]) => vivre(sim, [], (s) => {
+      nue(loi)(s);
+      s.politique.maitre[prise] = maitre[prise]!;
+      s.politique.maitre = s.politique.maitre.map((m) => (m < 0 ? gagnant : m));
+      s.servitude!.source.fill(null);
+      s.year = Math.ceil(s.year / 5) * 5;
+      s.bandes = bandes;
+    }).state;
+    const source = eventId("band", 595, sim.monde.siteIds[origine]!);
+    const vendues = (s: WorldSimState) => s.servitude!.source.flatMap((x, i) => (x === source ? [i] : []));
+
+    it("elles les vendent dans une seule ville de leur territoire, qui sait d'où ils viennent ; personne n'est créé ni perdu", () => {
+      const temoin = avec(ESCLAVAGISTE, []);
+      const etat = avec(ESCLAVAGISTE, [bande("brigands")]);
+      const [marche, ...autres] = vendues(etat);
+      expect(autres).toEqual([]);
+      expect([origine, ...liens]).toContain(marche);
+      expect(etat.servitude!.asservis[marche!]).toBeGreaterThan(temoin.servitude!.asservis[marche!]!);
+      expect(total(etat)).toBeCloseTo(total(temoin), 3);
+      // Une bande immense ne vide pas une ville : elle prend sur les routes.
+      const immense = avec(ESCLAVAGISTE, [bande("brigands", 1_000_000)]);
+      for (const i of [origine, ...liens]) expect(immense.population.pop[i]).toBeGreaterThan(0.98 * temoin.population.pop[i]!);
+    });
+
+    it("ni des mercenaires ni des contrebandiers n'enlèvent personne, ni une bande qui n'a personne à qui vendre", () => {
+      for (const genre of ["mercenaires", "contrebandiers"] as const) expect(vendues(avec(ESCLAVAGISTE, [bande(genre)]))).toEqual([]);
+      expect(avec(TOUT_INTERDIT, [bande("brigands")]).population.pop).toEqual(avec(TOUT_INTERDIT, []).population.pop);
+    });
   });
 
   it("une abolition vide les fers en dix ans, coûte de la stabilité, et une guerre gagnée à crédit peut la défaire", () => {

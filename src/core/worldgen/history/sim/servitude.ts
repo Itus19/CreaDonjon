@@ -6,11 +6,12 @@ import { deriveSeed } from "../../seed";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
-import { idOf, type Cause, type SimEvent } from "./journal";
+import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { misere } from "./garde";
 import type { MondeSim } from "./monde";
 import { melangerReligions } from "./religions";
 import { oter } from "./reponses";
+import { pille } from "./territoires";
 
 /** Copiés ici, comme dans `reponses.ts` : lus des centaines de milliers de fois par histoire. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -59,6 +60,12 @@ export interface ServitudeSim {
 const PART_EMMENEE = 0.05;
 /** Les pillards d'une ville voisine en prennent tant par an, à pleine force. */
 const PART_DES_RAIDS = 0.005;
+/**
+ * Les gens qu'une bande enlève par an et par membre (V4-216), et la part d'une
+ * ville qu'elle ne dépasse pas : elle prend sur les routes, pas dans les murs.
+ */
+const CAPTIFS_PAR_TETE = 0.1;
+const PART_DES_BANDES_MAX = 0.002;
 /**
  * La dette et la peine, par an et chacune, à misère pleine, là où la loi les
  * admet, et moitié moins là où elle ferme les yeux. Le point de départ de la spec était de 0,001 : sur Anteau, les fuites
@@ -390,7 +397,10 @@ export function stepServitude(state: WorldSimState, year: number, graine: number
       const e = journal[q];
       if (e.kind === "town_taken") prise(state, s, year, monde, t, e);
     }
-    if (lente) circuler(state, s, year, monde, t);
+    if (lente) {
+      enlever(state, s, year, monde);
+      circuler(state, s, year, monde, t);
+    }
   }
   if (lente) peser(state, s, t);
 }
@@ -460,6 +470,33 @@ function forceDuPillage(state: WorldSimState, i: number): number {
   const traces = state.reponses?.traces[i];
   if (traces !== undefined) for (let q = 0; q < traces.length; q++) if (traces[q][0] === PILLAGE) return traces[q][1];
   return 0;
+}
+
+/**
+ * V4-216 — Les bandes enlèvent des gens autour des villes de leur territoire et
+ * les vendent à la plus peuplée de celles où l'on en achète, au grand jour ou en
+ * cachette. Personne à qui les vendre : elles se contentent du passage.
+ */
+function enlever(state: WorldSimState, s: ServitudeSim, year: number, monde: MondeSim): void {
+  const pop = state.population.pop;
+  for (const b of state.bandes ?? []) {
+    // Les contrebandiers font passer des marchandises : ils n'enlèvent personne.
+    if (!pille(b) || b.genre === "contrebandiers") continue;
+    const villes = [b.origine, ...b.liens].filter((i) => state.sites[i].founded);
+    let marche = -1;
+    for (const i of villes) if ((acheteuse(state, s, i) || marcheDe(state, monde, i) !== "none") && (marche < 0 || pop[i] > pop[marche])) marche = i;
+    if (marche < 0 || villes.length < 2) continue;
+    const parVille = (PAS_LENT * CAPTIFS_PAR_TETE * b.effectif) / (villes.length - 1);
+    let origine = -1;
+    for (const i of villes) {
+      if (i === marche) continue;
+      emmener(state, s, i, marche, Math.min(parVille, PAS_LENT * PART_DES_BANDES_MAX * pop[i]), "tous", false);
+      origine = state.politique.maitre[i];
+    }
+    // Une prise récente se dit plutôt que ce filet de gens.
+    if (s.source[marche] === null || year - (s.sourceEn[marche] ?? year) > MEMOIRE_D_UNE_PRISE) dater(s, marche, year, "raid", eventId("band", b.naissance, monde.siteIds[b.origine]), origine);
+    else s.entreeEn[marche] = year;
+  }
 }
 
 /** Les raids d'une ville de pillards, les fuites vers les pays qui interdisent, les ventes d'une ville-marché. */
