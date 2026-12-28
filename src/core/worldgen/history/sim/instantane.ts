@@ -47,7 +47,7 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
-      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
+      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),
 });

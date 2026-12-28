@@ -69,6 +69,9 @@ export const zInterestNorm = z.object({
 });
 export type InterestNorm = z.infer<typeof zInterestNorm>;
 
+/** Les semaines de chocs gardées : une année de jeu et de la marge, tout calendrier compris. */
+export const SHOCK_WEEKS = 80;
+
 export const zRegimeBlockData = z.object({
   __v: z.literal(1),
   equilibrium: zValues.default(NEUTRAL()),
@@ -86,6 +89,13 @@ export const zRegimeBlockData = z.object({
     .max(INTEREST_KEYS.length)
     .refine((n) => new Set(n.map((x) => x.key)).size === n.length, "Une norme apparaît deux fois")
     .default([]),
+  /**
+   * V4-220 (specs/histoire-du-monde.md §13.8) — les chocs reçus depuis un peu
+   * plus d'un an, sur les deux agrégats qui remontent à l'histoire : des faits
+   * datés (la semaine), que le pas annuel additionne. Facultatif, donc sans
+   * changement de version.
+   */
+  shocks: z.array(z.object({ week: z.number().int(), aggregate: z.enum(["prosperity", "stability"]), delta: z.number().finite() })).max(2 * SHOCK_WEEKS).optional(),
 });
 export type RegimeBlockData = z.infer<typeof zRegimeBlockData>;
 
@@ -145,7 +155,17 @@ export function regimeAt(r: RegimeBlockData, week: number): RegimeValues {
  */
 export function applyRegimeEffect(r: RegimeBlockData, week: number, aggregate: RegimeAggregate, delta: number): RegimeBlockData {
   const today = regimeAt(r, week);
-  return { ...r, current: { ...today, [aggregate]: applyDelta(today[aggregate], delta) }, asOfWeek: week };
+  const next = { ...r, current: { ...today, [aggregate]: applyDelta(today[aggregate], delta) }, asOfWeek: week };
+  return aggregate === "prosperity" || aggregate === "stability" ? { ...next, shocks: withShock(r.shocks ?? [], week, aggregate, delta) } : next;
+}
+
+type Shock = NonNullable<RegimeBlockData["shocks"]>[number];
+
+/** V4-220 — le choc rejoint ceux de sa semaine ; les plus vieux que `SHOCK_WEEKS` s'oublient. */
+function withShock(shocks: readonly Shock[], week: number, aggregate: Shock["aggregate"], delta: number): Shock[] {
+  const same = shocks.find((s) => s.week === week && s.aggregate === aggregate);
+  const next = same ? shocks.map((s) => (s === same ? { ...s, delta: s.delta + delta } : s)) : [...shocks, { week, aggregate, delta }];
+  return next.filter((s) => s.week > week - SHOCK_WEEKS).slice(-2 * SHOCK_WEEKS);
 }
 
 /** Les deux à quatre métiers les plus présents de la ville deviennent ses groupes d'intérêt, satisfaits à 0. */
@@ -179,7 +199,7 @@ export function initialRegime(settlement: SettlementBlockData): RegimeBlockData 
     corruption: clamp(Math.round(-20 + 30 * size) + noise(), -100, 100),
   };
   const h = settlement.history_present;
-  if (h) heritageDeLHistoire(equilibrium, h, settlement.population);
+  if (h) ajouterLHeritage(equilibrium, h, settlement.population);
   return { __v: 1, equilibrium, current: { ...equilibrium }, asOfWeek: null, interestGroups: deriveInterestGroups(settlement.trades), norms: [] };
 }
 
@@ -206,7 +226,7 @@ const MOEURS_DU_REGIME: ReadonlyArray<readonly [RegimeAggregate, MoresAxis, numb
  * (la cohésion se tend), V4-35 : ses mœurs. Une famine ou une épidémie finie récemment pèse à
  * moitié. Les chiffres vivent ici, jamais dans un prompt (règle 8).
  */
-function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, population: number): void {
+function ajouterLHeritage(eq: RegimeValues, h: SettlementHistoryPresent, population: number): void {
   const add = (a: RegimeAggregate, d: number) => {
     eq[a] = clamp(Math.round(eq[a] + d), -100, 100);
   };
@@ -229,4 +249,35 @@ function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, popu
   }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
+}
+
+/** V4-220 — ce que le présent de l'histoire ajoute, seul, à l'équilibre d'une ville : zéro partout sans histoire. */
+export function heritageDeLHistoire(present: SettlementHistoryPresent | undefined, population: number): RegimeValues {
+  const out = NEUTRAL();
+  if (present) ajouterLHeritage(out, present, population);
+  return out;
+}
+
+type VilleEtHistoire = Pick<SettlementBlockData, "history_present" | "population">;
+
+/**
+ * V4-220 (specs/histoire-du-monde.md §13.8) — l'héritage vivant : ce que
+ * l'équilibre d'une ville gagne ou perd quand son présent change. Une famine
+ * finie rend la prospérité qu'elle avait prise, sans rien garder de plus.
+ */
+export function ecartDHeritage(avant: VilleEtHistoire, apres: VilleEtHistoire): RegimeValues {
+  const a = heritageDeLHistoire(avant.history_present, avant.population);
+  const b = heritageDeLHistoire(apres.history_present, apres.population);
+  const out = NEUTRAL();
+  for (const k of REGIME_AGGREGATES) out[k] = b[k] - a[k];
+  return out;
+}
+
+/** Le régime d'une ville dont le présent vient de changer ; `null` quand son équilibre ne bouge pas. Un réglage du MJ reste sous l'écart. */
+export function suivreLHistoire(r: RegimeBlockData, avant: VilleEtHistoire, apres: VilleEtHistoire): RegimeBlockData | null {
+  const ecart = ecartDHeritage(avant, apres);
+  if (REGIME_AGGREGATES.every((k) => ecart[k] === 0)) return null;
+  const equilibrium = { ...r.equilibrium };
+  for (const k of REGIME_AGGREGATES) equilibrium[k] = clamp(equilibrium[k] + ecart[k], -100, 100) || 0;
+  return { ...r, equilibrium };
 }

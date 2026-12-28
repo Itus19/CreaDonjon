@@ -438,6 +438,14 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Le passage** : au début du pas annuel, avant le climat, une étape `faits` applique les faits en attente, triés par identifiant, puis les retire dans la même écriture que l'instantané. Toutes les couches de l'année réagissent donc à l'état déjà changé. Le rattrapage d'une ville n'applique que ses faits locaux (réserves, richesse, captifs, fléau). Chaque fait appliqué entre au journal avec la cause `personnage` (ou `vie_du_monde` pour un choc de régime venu d'un événement de la ville), et `because` vers ce qu'il déclenche.
 - **Deux garanties**, chacune avec son test : sans fait en attente, le pas est le même qu'avant, au chiffre près ; les mêmes faits sur le même instantané donnent le même monde.
 
+**Ce que V4-220 a fixé en codant.**
+
+- **Une fois, par l'année.** Un fait porte son année et seul le pas de cette année l'applique : l'instantané connaît sa dernière année simulée, donc rien ne repasse, même quand la liste s'écrit ailleurs. Le rattrapage note la part déjà comptée (`rattrapage.faits`), le pas annuel ne fait que le reste.
+- **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
+- **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
+- **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
+- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
+
 ### 13.9 Cibles de réglage et budget
 
 Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de cohérence (V4-223) :

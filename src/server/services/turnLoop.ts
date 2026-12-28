@@ -157,6 +157,7 @@ import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { releverLesCoups } from "@/src/server/services/hautsFaits";
+import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
@@ -1143,6 +1144,7 @@ async function applyResolvedTurn(
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
+  let faitsQuiPesent: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : interaction ? [interaction.fait] : reveil ? [reveil.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
@@ -1415,6 +1417,15 @@ async function applyResolvedTurn(
           // Le tour du joueur passe d'abord : les intrigues rattraperont au prochain passage de semaine.
           console.error("Rattrapage des intrigues interrompu", e);
         }
+      }
+      // V4-220 — ce que le tour change au monde (de l'argent, des greniers brûlés, une maladie portée) attend le pas annuel de l'histoire.
+      try {
+        const notes = await noterLesFaitsDuTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, scene, jourDuTour: heureAvant.day, phrase: params.text, detail: record.detail, effets: ctx.activeEffects ?? [] });
+        scene = notes.scene;
+        faitsQuiPesent = notes.phrases;
+      } catch (e) {
+        // Le tour du joueur passe d'abord : l'histoire ne saura pas ce fait.
+        console.error("Faits du tour non notés", e);
       }
       // V3.2-196 — un jour a passé : si l'année du calendrier a changé, le monde vit l'année qui vient de finir, une seule fois.
       if (scene.time.day !== heureAvant.day) {
@@ -2061,7 +2072,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...faitsQuiPesent, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

@@ -223,6 +223,8 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return "essaimée d'une ville plus ancienne";
     case "economic_era":
       return cause.tone === "crise" ? "après une crise" : "au sortir d'un âge d'or";
+    case "played_fact":
+      return cause.fact === "reserves_detruites" ? "après la destruction de greniers" : `à la suite des événements de ${cause.year}`;
     default:
       return `à la suite des événements de ${cause.year}`;
   }

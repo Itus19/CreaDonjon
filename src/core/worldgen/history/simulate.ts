@@ -5,6 +5,7 @@ import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
+import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
@@ -120,7 +121,12 @@ export type HistoryEvent =
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
   /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] };
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /**
+   * V4-220 (spec §13.8) — un fait de la partie que l'histoire a pris en compte
+   * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
+   */
+  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null };
 
 export interface Chronicle {
   startYear: number;
@@ -207,6 +213,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 25,
   state_religion: 26,
   schism: 27,
+  played_fact: 28,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

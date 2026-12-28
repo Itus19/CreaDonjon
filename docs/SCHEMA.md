@@ -1675,6 +1675,12 @@ scene_states
 
 **`state` n'est pas éclaté en colonnes.** Aucune requête ne filtre sur l'heure de jeu ni sur l'éclairage, et les éclater imposerait une migration à chaque champ ajouté au moteur. La forme est garantie par Zod à la lecture comme à l'écriture — une colonne `jsonb` ne garantit rien par elle-même.
 
+**Les faits qui pèsent (V4-220).** Ce qui s'est passé en jeu et que l'histoire du monde vivra au pas de son année (`zFaitQuiPese`, `specs/histoire-du-monde.md` §13.8), sans table ni colonne nouvelle :
+- `state.faitsQuiPesent` (facultatif, deux cents au plus) : l'argent, les réserves détruites, le fléau porté, avec leur année ; ceux d'avant l'année précédente s'effacent. Jamais envoyé à l'écran. Un fait pèse environ 150 octets, une partie en garde rarement plus de vingt.
+- bloc `regime`, clé `shocks` (facultative) : les chocs de prospérité et de stabilité des quatre-vingts dernières semaines, `{ week, aggregate, delta }`.
+- bloc `generated_world`, instantané, clé `rattrapage.faits` (facultative) : la part des faits qu'un rattrapage a déjà comptée cette année.
+- les morts et les hauts faits se lisent dans `pc_deeds` et sur les fiches (`death`), au pas annuel.
+
 **Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
 
 **RLS** alignée sur la campagne, sans règle parallèle : `app.is_world_member(app.campaign_world_id(...))` en lecture, `app.is_world_admin(...)` en écriture — le même idiome que `campaign_characters` et `campaign_members`.

@@ -127,7 +127,9 @@ export interface EpidemieSim {
   malades: number;
   /** Les morts, en personnes. */
   morts: number;
-  cause: "densite" | "famine" | "guerre";
+  cause: "densite" | "famine" | "guerre" | "personnage" | "vie_du_monde";
+  /** V4-220 — le fait de la partie qui l'a apportée (`fleau_porte`). */
+  fait?: string;
 }
 
 /**
@@ -337,6 +339,8 @@ export interface WorldSimState {
 export interface RattrapageSim {
   faitJusqua: number[];
   frappes: Array<[string, number, number]>;
+  /** V4-220 — les faits de la partie déjà comptés cette année, `[identifiant, force comptée]` : le pas annuel ne fait que le reste. */
+  faits?: Array<[string, number]>;
 }
 
 /** Les saisons de l'année `year` déjà faites par le rattrapage pour la ville `i` (0 à 4). */

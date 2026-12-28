@@ -13,6 +13,7 @@ import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey
 import type { CalendarConfig, GameDate } from "../calendar/types";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
+import { zFaitsQuiPesent, type FaitQuiPese } from "../worldgen/history/sim/faits";
 import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
@@ -469,6 +470,13 @@ export interface SceneState {
    * changer `__v`.
    */
   fils?: FilsDeLaScene;
+  /**
+   * V4-220 — ce qui s'est passé en jeu et que l'histoire du monde n'a pas
+   * encore vécu (greniers brûlés, argent déplacé, fléau porté). Le pas annuel
+   * et le rattrapage de la ville les lisent ; chacun sait par son année ce qui
+   * est déjà compté. Secret du MJ, jamais envoyé au client.
+   */
+  faitsQuiPesent?: FaitQuiPese[];
   /** V3.2-38 — les villes dont le personnage connaît déjà de nom les personnalités publiques. */
   publicFiguresCities?: string[];
   /**
@@ -867,6 +875,7 @@ export const zSceneState = z.object({
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   fils: zFilsDeLaScene.optional(),
+  faitsQuiPesent: zFaitsQuiPesent.optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),

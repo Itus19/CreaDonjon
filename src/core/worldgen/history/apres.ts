@@ -116,6 +116,8 @@ export function successionsApres(p: {
   depuisJour: number;
   /** Les noms de maison déjà pris dans le monde : une maison neuve n'en reprend aucun. */
   maisons: readonly string[];
+  /** V4-220 — les États dont le souverain est mort en jeu, et l'année : leur règne finit alors, quoi que dise le tirage. */
+  morts?: ReadonlyMap<string, number>;
 }): { regnes: Record<string, Regne>; successions: Succession[]; entrees: TimelineEntry[] } {
   const regnes: Record<string, Regne> = { ...p.regnes };
   const successions: Succession[] = [];
@@ -127,11 +129,14 @@ export function successionsApres(p: {
     let regne = regnes[etat.id];
     if (!regne) continue;
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence-regnes", p.depuisJour, etat.id));
+    const mort = p.morts?.get(etat.id);
     for (let debut = 0; debut < p.mois; debut += 12) {
       const duree = Math.min(12, p.mois - debut);
       const chance = 1 - Math.pow(1 - 1 / FIN_DE_REGNE, duree / 12);
-      if (rng.nextInt(1_000_000) >= chance * 1_000_000) continue;
-      const year = p.depuisAnnee + Math.floor((debut + rng.nextInt(duree)) / 12);
+      const enJeu = mort !== undefined && (p.depuisAnnee + Math.floor(debut / 12) === mort || (debut === 0 && mort < p.depuisAnnee));
+      if (rng.nextInt(1_000_000) >= chance * 1_000_000 && !enJeu) continue;
+      const tiree = p.depuisAnnee + Math.floor((debut + rng.nextInt(duree)) / 12);
+      const year = enJeu ? mort : tiree;
       let houseId = regne.houseId;
       let nomMaison = regne.houseName;
       const usurpation = rng.nextInt(USURPATION) === 0;

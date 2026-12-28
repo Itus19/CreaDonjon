@@ -3,12 +3,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { DEFAULT_CALENDAR } from "@/src/core/calendar/defaultCalendar";
 import { yearLength } from "@/src/core/calendar/sortKey";
+import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
+import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { initialRegime, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites, phraseDeNouvelle, type SceneLife } from "@/src/core/rules/sceneLife";
 import { buildTurnContext, type TurnContextInput } from "@/src/core/ai/turnContext";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 import { simulateHistory } from "@/src/core/worldgen/history/simulate";
-import { compresserInstantane, decompresserInstantane } from "@/src/core/worldgen/history/sim/instantane";
+import { compresserInstantane, decompresserInstantane, depuisInstantane, versInstantane } from "@/src/core/worldgen/history/sim/instantane";
 
 /**
  * V3.2-201 (PR 2) — la ville où le personnage arrive rattrape ses saisons, et
@@ -151,5 +154,33 @@ describe("rattraperLaVilleDeLaScene (V3.2-201)", () => {
   it("hors de la ville du retour, le secret du MJ s'efface", async () => {
     const ailleurs = { ...scene(HIVER), locationId: "route", retourEnVille: { cityId: "page-hornver", nom: "Hornver", secret: "x" } };
     expect((await arriver(ailleurs)).retourEnVille).toBeUndefined();
+  });
+});
+
+describe("ce que la partie a changé dans la ville (V4-220)", () => {
+  const histoire = () => (base.get("gen")!.data as { history: HistorySummary }).history;
+  const page = () => base.get("ville")!.data as SettlementBlockData;
+
+  it("un fléau porté frappe au rattrapage : le présent du monde, la page de la ville et son régime le savent", async () => {
+    // Un présent sans maladie, pour voir celle du personnage naître.
+    const g = base.get("gen")!;
+    const etat = depuisInstantane(await decompresserInstantane(simulation));
+    etat.catastrophes.maladeJusqua = etat.catastrophes.maladeJusqua.map(() => null);
+    etat.catastrophes.immuniseJusqua = etat.catastrophes.immuniseJusqua.map(() => null);
+    const present = { ...chronique.summary!.present!, towns: chronique.summary!.present!.towns.filter((t) => t[0] !== SITE) };
+    base.set("gen", { ...g, data: { ...(g.data as object), history: { ...chronique.summary!, present }, simulation: await compresserInstantane(versInstantane(etat)) } });
+    const ville = { ...MONDE_ESSAI.sites[0]!.settlement, siteId: SITE };
+    const bloc = (id: string, block_type: string, data: unknown): Bloc => ({ ...g, id, entity_id: "page-hornver", block_type, version: 1, data });
+    const regime = initialRegime(ville);
+    base.set("ville", bloc("ville", "settlement", ville));
+    base.set("regime", bloc("regime", "regime", regime));
+
+    const fait = { id: `fleau_porte:354:${SITE}`, genre: "fleau_porte" as const, annee: 354, saison: 0, ville: SITE, force: 0.2, source: "personnage" as const };
+    const apres = await arriver(scene(HIVER, { faitsQuiPesent: [fait] }));
+    expect(histoire().present!.towns.find((t) => t[0] === SITE)?.[2]?.[0]).toBe(354);
+    expect(page().history_present?.epidemic?.since).toBe(354);
+    expect(page().population).toBe(ville.population);
+    expect(apres.life?.settlement.history_present).toEqual(page().history_present);
+    expect((base.get("regime")!.data as RegimeBlockData).equilibrium).not.toEqual(regime.equilibrium);
   });
 });

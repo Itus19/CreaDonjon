@@ -1,4 +1,5 @@
 import type { HistoryEvent } from "../simulate";
+import type { GenreDeFait } from "./faits";
 
 /**
  * V3.2-186 — Le journal de la simulation : chaque événement daté, avec son
@@ -29,7 +30,9 @@ export type Cause =
    * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
    * l'oppression, le surpeuplement, une catastrophe, ou le déclin sans fléau.
    */
-  | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] };
+  | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] }
+  /** V4-220 (spec §13.8) — un fait de la partie : le personnage, ou la vie d'une ville qu'il a vue ; `because` : le fait (`genre:année:sujet`). */
+  | { kind: "personnage" | "vie_du_monde"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -86,6 +89,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.stateId);
     case "schism":
       return eventId(event.kind, event.year, event.religionId);
+    case "played_fact":
+      return event.factId;
   }
 }
 
@@ -94,6 +99,17 @@ export function idOf(event: HistoryEvent): string {
  * (`tamis.ts`) n'en laisse aucune dépasser 30 % de la frise.
  */
 export type Famille = "climat" | "catastrophes" | "population" | "economie" | "politique" | "fondations" | "regnes";
+
+const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
+  mort_de_notable: "regnes",
+  reserves_detruites: "catastrophes",
+  richesse_deplacee: "economie",
+  bande_touchee: "politique",
+  captifs_liberes: "population",
+  choc_de_regime: "economie",
+  fleau_porte: "catastrophes",
+  haut_fait: "politique",
+};
 
 export function familleOf(event: HistoryEvent): Famille {
   switch (event.kind) {
@@ -135,6 +151,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "state_religion":
     case "schism":
       return "politique";
+    case "played_fact":
+      return FAMILLE_D_UN_FAIT[event.fact];
   }
 }
 
@@ -205,6 +223,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [event.stateId], villes: [] };
     case "schism":
       return { etats: [event.stateId], villes: event.siteIds };
+    case "played_fact":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteId === null ? [] : [event.siteId] };
   }
 }
 
@@ -264,6 +284,8 @@ function rompt(event: HistoryEvent): boolean {
  */
 export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): number {
   if (event.kind === "war" && event.imposed) return IMPORTANCE_MAX;
+  // V4-220 — un fait de la partie : ce qu'il a changé, jamais assez pour être su partout (`IMPORTANCE_PUBLIQUE`).
+  if (event.kind === "played_fact") return event.fact === "haut_fait" ? 6 : Math.round((2 + 4 * Math.min(1, Math.abs(event.force))) * 100) / 100;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);
@@ -274,6 +296,17 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   const duree = Math.min(2, dureeDe(event, ctx?.presentYear) / 5);
   const rupture = rompt(event) ? 2 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture) * 100) / 100);
+}
+
+/**
+ * V4-220 — les faits de la partie qui ont leur entrée de frise : des greniers
+ * détruits, la mort d'un notable, un haut fait. Un souverain mort a déjà
+ * l'avènement qui le suit, un fléau porté a son épidémie ; l'argent et les
+ * chocs de régime restent au journal.
+ */
+export function seRaconte(event: HistoryEvent): boolean {
+  if (event.kind !== "played_fact") return false;
+  return event.fact === "reserves_detruites" || (event.title !== null && (event.fact === "haut_fait" || (event.fact === "mort_de_notable" && event.rank !== "souverain")));
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */

@@ -100,4 +100,13 @@ describe("successionsApres", () => {
       expect(rulerNameOfTitle(e!.title)).toBe(s.nouveau);
     }
   });
+
+  it("un souverain mort en jeu cède la place cette année-là, sans changer le tirage des autres États (V4-220)", () => {
+    const calme = Array.from({ length: 50 }, (_, i) => i + 1).find((graine) => successionsApres({ ...base, graine, mois: 12 }).successions.length === 0)!;
+    const r = successionsApres({ ...base, graine: calme, mois: 12, morts: new Map([["s1", 1000]]) });
+    expect(r.successions).toHaveLength(1);
+    expect(r.entrees[0]!.date.year).toBe(1000);
+    expect(r.regnes.s1!.ordinal).toBe(regnes.s1!.ordinal + 1);
+    expect(r.regnes.s2).toEqual(regnes.s2);
+  });
 });
