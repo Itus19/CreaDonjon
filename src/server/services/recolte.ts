@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { ditLaNature, gesteDeRecolte, viseeDeRecolte, type Visee } from "@/src/core/nature/lexique";
 import type { PiedPris, PrelevementGarde } from "@/src/core/nature/memoire";
 import { nomsDeLEspece } from "@/src/core/nature/nomDuMonde";
@@ -12,10 +13,7 @@ import { phraseDeRecolte, recolter, terrainDeLaContree, type TrouvailleVue } fro
 import { contreeDuSite, dateDeNature, noterUnPrelevement, pressionDeLaContree, prisesDuJour, type Contree } from "@/src/core/nature/reserve";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
-import { yearLength } from "@/src/core/calendar/sortKey";
-import type { CalendarConfig } from "@/src/core/calendar/types";
 import { chercherUnPied, noterUnPied } from "@/src/core/nature/alterations";
-import { empreinteMagique, faitsMagiques, type Empreinte } from "@/src/core/nature/empreinte";
 import { apportDeCueillette } from "@/src/core/voyage/cueillette";
 import { TERRAIN_RULES, type TravelTerrain } from "@/src/core/voyage/terrain";
 import { exposureHere } from "@/src/core/weather/perceived";
@@ -75,13 +73,6 @@ export interface PaysDuTour {
   graineDuMonde: number;
   /** V4-99 : la carte du monde gardée en mémoire ; `null` sans carte, donc sans magie. */
   marches: MarchesGardes | null;
-}
-
-/** V4-98 — ce que la magie a laissé dans cette contrée, ce jour-là. Pur calcul, d'après la carte gardée en mémoire. */
-export function empreinteDuJour(marches: MarchesGardes, contree: string, jour: number, calendrier: CalendarConfig): Empreinte {
-  const longueur = yearLength(calendrier);
-  const annee = marches.world.presentYear + (longueur > 0 ? Math.floor((jour - 1) / longueur) : 0);
-  return empreinteMagique(marches.world, faitsMagiques(marches.world.seed, marches.history), contree, annee);
 }
 
 /** La ville de la carte dont dépend l'endroit : la plus proche en route, sinon celle de la scène ou d'un lieu parent. */

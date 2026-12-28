@@ -30,12 +30,15 @@ export interface ObjetAEstimer {
   consommable: boolean;
   /** Le prix de l'arme ou de l'armure sous la magie : il s'ajoute (SRD). */
   prixDeBaseCp?: number;
+  /** V4-100 : ce qu'une bête laisse. Pas de rareté : sa valeur vient de sa fiche. */
+  reste?: { valeurCp: number; dd: number };
   /** Un parchemin de sort : le double de ce qu'il coûte à écrire (SRD). */
   niveauDuSort?: number;
 }
 
 /** L'estimation des règles ; `null` : la fiche ne dit pas de rareté lisible, personne n'en sait rien. */
 export function estimationDe(o: ObjetAEstimer): Estimation | null {
+  if (o.reste) return o.reste.valeurCp;
   if (o.niveauDuSort !== undefined) {
     const ligne = FABRICATION_SRD.parchemin.parNiveau[o.niveauDuSort];
     return ligne ? ligne.cp * 2 : null;
@@ -51,7 +54,8 @@ export function estimationDe(o: ObjetAEstimer): Estimation | null {
 const DD_D_ESTIMATION: Record<Rarete | "artifact", number> = { common: 10, uncommon: 13, rare: 16, very_rare: 19, legendary: 22, artifact: 25 };
 
 /** Le DD d'Arcanes ou d'Histoire pour estimer soi-même ; `null` sans rareté lisible. */
-export function ddDeLEstimation(o: Pick<ObjetAEstimer, "rarete" | "niveauDuSort">): number | null {
+export function ddDeLEstimation(o: Pick<ObjetAEstimer, "rarete" | "niveauDuSort" | "reste">): number | null {
+  if (o.reste) return o.reste.dd;
   if (o.niveauDuSort !== undefined) return 10 + o.niveauDuSort;
   const rarete = lireRarete(o.rarete);
   return rarete === null || rarete === "variable" ? null : DD_D_ESTIMATION[rarete];
@@ -66,7 +70,8 @@ export function dejaEstime(estimations: readonly EstimationTentee[] | undefined,
 // ——— Les goûts ———
 
 /** À quels goûts parle un objet. Une pièce légendaire a une histoire : elle vaut une relique. */
-export function goutsDeLObjet(o: Pick<ObjetAEstimer, "rarete" | "categorie">): Gout[] {
+export function goutsDeLObjet(o: Pick<ObjetAEstimer, "rarete" | "categorie" | "reste">): Gout[] {
+  if (o.reste) return ["fossils"];
   const categorie = lireCategorieMagique(o.categorie);
   const rarete = lireRarete(o.rarete);
   const gouts: Gout[] = [categorie === "weapon" || categorie === "armor" ? "arms" : "curiosities"];

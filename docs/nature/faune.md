@@ -261,6 +261,6 @@ De 0 (rien) à 4 (foisonnant), avant la saison, la météo, l'année et la press
 
 ## 5. À relire par l'auteur
 
-1. La table des bêtes altérées (§1) : en particulier, faut-il que les formes géantes ne vivent **que** dans les terres marquées, ou seulement qu'elles y soient plus nombreuses ? Proposé : plus nombreuses, et rares ailleurs.
+1. La table des bêtes altérées (§1) : en particulier, faut-il que les formes géantes ne vivent **que** dans les terres marquées, ou seulement qu'elles y soient plus nombreuses ? Proposé : plus nombreuses, et rares ailleurs. C'est ce que V4-100 a codé (une rencontre de bêtes sur vingt dans un pays ordinaire).
 2. Les fiches modèles du gros gibier (§3) : simples, mais un phoque avec la fiche d'un sanglier peut te gêner.
 3. La table d'abondance (§4) : c'est elle qui fera dire au jeu « ici, le gibier foisonne ».

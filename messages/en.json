@@ -2233,6 +2233,7 @@
         "iron_thorn": "As hard as metal: one portion stands in for the materials of a weapon, points or needles.",
         "mother_vine": "Closes wounds at once, 4d4 + 4 hit points, at the cost of one Exhaustion level."
       },
+      "restes": { "hide": "Remains of an altered beast (a hide); connoisseurs buy these", "bone": "Remains of an altered beast (a bone); connoisseurs buy these", "organ": "Remains of an altered beast (an organ); connoisseurs buy these" },
       "sertASac": "Good for: {usages}",
       "frais": "keeps three days",
       "gouter": "Taste",

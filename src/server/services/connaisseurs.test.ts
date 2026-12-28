@@ -103,6 +103,17 @@ describe("ce que vaut ici un objet magique", () => {
     expect(su.vue!.objets[0]!.estimation).toBe(4_000 * PO);
   });
 
+  it("V4-100 : le reste d'une bête altérée se vend à qui aime les restes, une misère ailleurs ; sa valeur ne se devine pas", async () => {
+    const PEAU = { id: "i-peau", label: "Peau givrée de loup arctique", qty: 1, remains: { kind: "hide", species: "winter-wolf" } } as unknown as InventoryItem;
+    const ailleurs = await lire(enVille(), [PEAU]);
+    expect(ailleurs.vue!.objets[0]!.estimation).toBe("a_chercher");
+    expect(JSON.stringify(ailleurs)).not.toContain("3500");
+    expect(ailleurs.items[0]!.resaleCp).toBeLessThanOrEqual(530);
+    const chez = await lire(avec(enVille(), [quelquun(0, { gout: "fossils" })]), [PEAU]);
+    expect(chez.vue!.objets[0]!.estimation).toBe(35 * PO);
+    expect(chez.items[0]!.resaleCp).toBe(31 * PO);
+  });
+
   it("deux connaisseurs au goût proche font monter l'offre", async () => {
     const seul = (await lire(avec(enVille(), [quelquun(0)]))).items[0]!;
     const dispute = await lire(avec(enVille(), [quelquun(0), quelquun(1)], [quelquun(0)]));

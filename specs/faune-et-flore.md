@@ -185,6 +185,16 @@ Une portion remplace 50 po de matières au plus, et seulement si la phrase la no
 
 **Les bêtes altérées.** Même mécanisme, et le SRD a déjà les fiches : les formes géantes et sanguinaires sont les formes altérées des bêtes ordinaires (loup → loup sanguinaire, sanglier → sanglier géant, araignée → araignée géante ; table dans `docs/nature/faune.md`). Elles vivent surtout dans les terres marquées. Aucun chiffre n'est inventé. Les traits tirés (une résistance, un souffle) attendent les fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe qui valent cher et servent d'ingrédient.
 
+*Règles de construction de V4-100 (28 décembre 2026), à relire par Fable.* Code : `src/core/nature/betesAlterees.ts` ; la table, les restes et les signes sont dans `data/nature/betes-alterees.json`.
+
+- **La part** : sur cent rencontres de bêtes, 5 sont altérées dans un pays ordinaire, 15 sous une empreinte faible, 35 sous une nette, 65 sous une forte. Le tirage choisit d'abord entre altérée et ordinaire, puis l'espèce, parmi celles que le budget de la rencontre permet.
+- **Où** : une forme altérée garde ses biomes. Quand la teinte de la terre a sa propre forme (`winter-wolf` sous `cold`, `worg` sous `shadow`), cette forme remplace les autres partout où vit l'espèce ordinaire. Une terre marquée enhardit même les formes paisibles (lézard géant, mille-pattes).
+- **La traque** suit la même part. Qui piste un loup peut trouver au bout ce que la magie en a fait, si le combat reste dans son budget élevé ; qui nomme une forme altérée ne la trouve que les jours où la terre en envoie. Sinon, la réponse est celle d'une piste ratée.
+- **Le signe** : un fait du tour dit ce qui distingue la bête, d'après la teinte (du givre sur l'échine, une ombre trop longue). C'est aussi un indice sur la terre.
+- **Les restes** : chaque forme laisse une peau, un os ou un organe, pris en premier au dépeçage. Sa valeur vient de sa fiche : 5 pa par point d'expérience, soit 10 po pour un loup sanguinaire, 145 po pour un singe géant. Personne ne l'affiche : Arcanes ou Histoire DD 13, ou un connaisseur au goût des restes de bêtes (`specs/economie-des-denrees.md` §6.1).
+- **L'ingrédient** : nommé dans la phrase, un reste tient lieu de matières à hauteur de sa valeur, pour un ouvrage de son métier (la peau au cuir et au tissu, l'os au bois, au bijou et à la forge, l'organe à l'alchimie, aux herbes et aux poisons) ou pour tout objet magique.
+- **La réserve** : la mort d'une forme sans famille propre (loup arctique, worg, ours-hibou) pèse sur celle de l'espèce dont elle vient.
+
 **Les denrées altérées** : `specs/economie-des-denrees.md` §3.2.
 
 **Dans l'histoire du monde.** Une terre à forte empreinte attire (mages, cueilleurs, convoitises) ou repousse (terre gâtée) : ce sont des causes pour les autres couches, pas des dés.

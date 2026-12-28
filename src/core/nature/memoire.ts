@@ -43,6 +43,8 @@ export const zCarcasse = z.object({
   jour: z.number().int().nonnegative(),
   kg: z.number().min(0),
   peau: z.boolean(),
+  /** V4-100 : une bête altérée ; ce que cherchent les connaisseurs est encore dessus. */
+  restes: z.literal(true).optional(),
 });
 export type Carcasse = z.infer<typeof zCarcasse>;
 export const CARCASSES_MAX = 12;
