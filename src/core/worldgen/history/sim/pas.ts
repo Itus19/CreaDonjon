@@ -21,6 +21,7 @@ import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { foiresInitiales } from "./foires";
+import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
@@ -174,6 +175,10 @@ const vice: Step = (state, year, { world, monde, travailEconomie, travailPolitiq
   if (avecEconomie) stepVice(state, year, world.seed, monde, travailEconomie, travailPolitique, emit);
 };
 
+// V4-216 : les bandes, sur le trafic et la garde de l'année ; avant la politique, qui met ses tableaux à la taille d'un État né d'une bande.
+const bandes: Step = (state, year, { world, monde, travailEconomie: eco, travailPopulation: t, travailPolitique: tp, travailGuerres: tg, emit }) =>
+  stepBandes(state, year, graineDeLAnnee(world.seed, "bandes", year), { monde, eco, migrations: t.migrations, tp, tg, emit });
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -211,7 +216,7 @@ const violences: Step = (state, year, { world, monde, travailViolences: t, trava
 // V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
 const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, courants, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, bandes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, courants, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -267,6 +272,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("routes")) state.routes = routesInitiales(state, monde);
+  if (actives.has("bandes")) state.bandes = bandesInitiales();
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
   if (actives.has("terres")) state.terres = terresInitiales(monde);
   if (actives.has("violences")) state.violences = violencesInitiales(monde);
@@ -323,6 +329,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
   if (actives.has("vice")) finishVice(state, monde, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
+  if (actives.has("bandes")) finishBandes(state, monde, ctx.emit);
   // V4-223 : les ruines et les exodes reliés au fléau qui les a causés, une fois tous les fléaux écrits.
   relierLesCauses(journal, carteDesCauses(monde, state));
   return { startYear, stepped: state.presentYear - startYear, state, journal, monde, ...(instantane ? { instantane, journalAuPresent } : {}) };
@@ -462,6 +469,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
   // V4-215 : et pour les foires.
   if (state.routes.foireDepuis?.length !== monde.siteIds.length) Object.assign(state.routes, foiresInitiales(state));
+  // V4-216 : et pour les bandes, qui naissent au fil des années jouées.
+  state.bandes ??= bandesInitiales();
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.

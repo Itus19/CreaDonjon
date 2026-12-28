@@ -55,6 +55,8 @@ export type Cause =
   | { kind: "personnage" | "vie_du_monde"; because: string[] }
   /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
   | { kind: "ruine"; because: string[] }
+  /** V4-216 — ce qui jette des gens sur les routes : la paix qui licencie, une route riche et mal gardée ; et la bande qui fonde un État. */
+  | { kind: "licenciement" | "route_mal_gardee" | "bande"; because: string[] }
   /**
    * V4-231 — un État qui vacille (une sécession, un soulèvement, un
    * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était
@@ -170,6 +172,7 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.siteId}:${event.power}`);
     case "fair_founded":
     case "fair_lost":
+    case "band":
     case "magic_disaster":
       return eventId(event.kind, event.year, event.siteId);
     case "debt":
@@ -247,6 +250,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "rallying":
     case "independence":
     case "uprising":
+    case "band":
       return "politique";
     case "founding":
     case "refounding":
@@ -371,6 +375,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "fair_founded":
     case "fair_lost":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
+    case "band":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId, ...event.linkedSiteIds] };
     case "played_fact":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteId === null ? [] : [event.siteId] };
     case "faith":
@@ -460,6 +466,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   }
   // V4-215 — une foire est l'affaire de sa ville : un peu plus dans une cité.
   if (event.kind === "fair_founded" || event.kind === "fair_lost") return ctx?.estCapitale(event.siteId) ? 2 : ctx?.estCite(event.siteId) ? 1.5 : 1;
+  // V4-216 — une bande compte par son plus grand effectif et par sa fin : un repris de justice de plus ne vaut pas une guerre, un seigneur né de la route, si.
+  if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);
@@ -610,6 +618,7 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
   const parVille = new Map<string, SimEvent[]>();
   const parRegion = new Map<string, SimEvent[]>();
   const parEtat = new Map<string, SimEvent[]>();
+  const paixParEtat = new Map<string, SimEvent[]>();
   const ajouter = (m: Map<string, SimEvent[]>, cle: string, e: SimEvent) => {
     const liste = m.get(cle);
     if (liste === undefined) m.set(cle, [e]);
@@ -627,6 +636,8 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
       }
     } else if (e.kind === "war") {
       for (const s of [...e.attackers, ...e.defenders]) ajouter(parEtat, s, e);
+    } else if (e.kind === "war_end") {
+      for (const s of [...e.attackers, ...e.defenders]) ajouter(paixParEtat, s, e);
     } else if (GENRES_DE_CATASTROPHE.has(e.kind)) {
       for (const id of sujetsDe(e).villes) ajouter(parVille, id, e);
     }
@@ -697,6 +708,12 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
     // V4-215 — une foire que la guerre a fait taire : la dernière de son État.
     if (e.kind === "fair_lost" && e.cause?.kind === "guerre") {
       journal[k] = { ...e, cause: causeDe("guerre", e.year, e.siteId, "") };
+      continue;
+    }
+    // V4-216 — une bande née de la faim ou de la paix : la famine de sa ville, la dernière paix de son État.
+    if (e.kind === "band" && (e.cause?.kind === "famine" || e.cause?.kind === "licenciement") && e.cause.because.length === 0) {
+      const because = e.cause.kind === "famine" ? dernier(parVille.get(e.siteId), e.year, estFamine) : dernier(e.stateId === null ? [] : paixParEtat.get(e.stateId), e.year, () => true);
+      journal[k] = { ...e, cause: { ...e.cause, because } };
       continue;
     }
     if (e.cause !== undefined) continue;

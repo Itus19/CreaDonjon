@@ -1696,6 +1696,12 @@ scene_states
 - `state.life.annee` et `state.voyage.annee` : où tombe l'année au lieu (`longueur`, `decalage`), lu une fois du calendrier.
 - `state.voyage.troncons[].passages` : ceux qui passent sur ce tronçon, figés pour le trajet ; `state.sketches[].archetype` : le métier d'une personne croisée.
 
+**Les bandes (V4-216).** Ajouts facultatifs, sans table ni colonne :
+- bloc `generated_world`, instantané, clé `bandes` : les bandes vivantes (soixante-quatre au plus), leur effectif, leur territoire, leur butin et leur graine. Le chef et le repaire n'y sont jamais : ils se recalculent.
+- bloc `generated_world`, `history.present.bands`, et bloc `settlement`, `history_present.bands` : les bandes dont une ville entend parler.
+- `state.voyage.troncons[].bande` : celle qui tient ce tronçon, figée pour le trajet (`null` : aucune ; absent : histoire plus ancienne).
+- `state.bandeCroisee` : les gens d'une bande que l'on affronte, jusqu'à la fin du combat ; `state.chefsDeBande` : la page des douze derniers chefs croisés. Jamais envoyés à l'écran.
+
 **Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
 
 **RLS** alignée sur la campagne, sans règle parallèle : `app.is_world_member(app.campaign_world_id(...))` en lecture, `app.is_world_admin(...)` en écriture — le même idiome que `campaign_characters` et `campaign_members`.

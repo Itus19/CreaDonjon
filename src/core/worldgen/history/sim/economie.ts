@@ -3,6 +3,7 @@ import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { effetDe } from "./reponses";
@@ -221,6 +222,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
     }
   }
+  // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.
+  presserLesLiens(state, monde, t.volume, t.ouvertureLien);
 }
 
 /**

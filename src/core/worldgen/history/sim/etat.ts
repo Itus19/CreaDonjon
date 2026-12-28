@@ -1,5 +1,6 @@
 import type { EditsSim } from "./edits";
 import type { AbstractWorld } from "../../world";
+import type { CauseDeBande, GenreDeBande } from "../../bandes";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
@@ -370,6 +371,8 @@ export interface WorldSimState {
   moeurs?: MoeursSim;
   /** V4-214 — ce que le trafic laisse sur les liens de terre ; absent d'un instantané écrit avant. */
   routes?: RoutesSim;
+  /** V4-216 — les bandes vivantes ; absentes d'un instantané écrit avant, ou quand la couche est coupée. */
+  bandes?: BandeSim[];
   /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
   reponses?: ReponsesSim;
   /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
@@ -388,6 +391,29 @@ export interface WorldSimState {
   vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
+}
+
+/** V4-216 — une bande vivante : des nombres et une graine, d'où sortent le chef, le repaire et les membres. */
+export interface BandeSim {
+  /** `bande:année:ville d'origine`. */
+  id: string;
+  genre: GenreDeBande;
+  naissance: number;
+  cause: CauseDeBande;
+  because: string[];
+  /** Sa ville d'origine (indice), et l'État qui la tenait à sa naissance. */
+  origine: number;
+  etat: string | null;
+  /** Son territoire : quatre liens au plus, tous depuis sa ville d'origine (les voisines, par indice). */
+  liens: number[];
+  effectif: number;
+  effectifMax: number;
+  butin: number;
+  graine: number;
+  /** Années de suite qu'une compagnie passe sans contrat. */
+  sansContrat: number;
+  /** Les chefs que le personnage a tués : un autre prend la suite, au même repaire. */
+  chefs: number;
 }
 
 /**
