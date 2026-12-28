@@ -8000,7 +8000,7 @@ async function zonesDeFinDeTourSolo(
     const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
     if (!combat || combat.status !== "running" || !partie) return [];
     const creatures = lignes.filter((l) => p.ids.includes(l.id));
-    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId });
+    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId, zonesPortees: true });
   } catch (err) {
     console.error("V4-179 : zones de fin de tour en solo impossibles", p.combatId, err);
     return [];
