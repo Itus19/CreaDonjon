@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PREFERENCES_D_ORDRE } from "../rules/effetsSimultanes";
+import { CLE_DE_SUJET } from "../rules/conversation";
 import { zDateDeMort } from "../rules/relever";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
@@ -124,7 +125,8 @@ const zPendingRequestBase = z.object({
   /** V4-189 : l'attaque vise la chose que nomme la phrase (« je frappe la porte ») ; ses dégâts vont à la chose. */
   object_hit: z.boolean().optional(),
   /** V4-183 : un test d'Influence (la créature, la demande lue) ; raté, la même demande de la même manière attendra 24 heures. */
-  influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
+    // V4-228 : `sujet`, ce qu'on cherche à lui faire dire ; la réponse se joue avec les suites du jet.
+  influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable(), sujet: z.string().regex(CLE_DE_SUJET).optional() }).optional(),
   /** V4-86 : ce jet est un marchandage ; sa marge fixe les prix du jour dans le lieu. */
   marchandage: z.literal(true).optional(),
 });

@@ -5,6 +5,7 @@ import type { CompagnonDuPj } from "./compagnonPrimitif";
 import { SKILLS, type Skill } from "./abilities";
 import { TAILLES } from "./tailles";
 import { DEMANDES, type InfluenceRatee } from "./influence";
+import { CONVERSATIONS_GARDEES, ETAPES_GARDEES, type ConversationEnCours } from "./conversation";
 import { z } from "zod";
 import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
@@ -276,6 +277,8 @@ export interface SceneState {
   aideRecue?: string[];
   /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
   influencesRatees?: InfluenceRatee[];
+  /** V4-228 : les conversations par sujets, la dernière à la fin (`conversation.ts`) : la patience de chacun et ce qui a déjà été dit. Facultative. */
+  conversations?: ConversationEnCours[];
   /**
    * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
    * par ligne de combat : leur maître, les noms qui les désignent dans une
@@ -700,6 +703,18 @@ export const zSceneState = z.object({
   influencesRatees: z
     .array(z.object({ cible: z.string().min(1), demande: z.enum(DEMANDES).nullable(), skill: z.enum(SKILLS as unknown as [Skill, ...Skill[]]), jusqua: zGameTime }))
     .max(20)
+    .optional(),
+  conversations: z
+    .array(
+      z.object({
+        avec: z.string().min(1).max(80),
+        echanges: z.number().int().min(0),
+        derniere: zGameTime,
+        dites: z.array(z.object({ cle: z.string().min(1).max(60), etape: z.number().int().min(0), menti: z.literal(true).optional() })).max(ETAPES_GARDEES),
+        abordes: z.array(z.string().min(1).max(60)).max(ETAPES_GARDEES).optional(),
+      })
+    )
+    .max(CONVERSATIONS_GARDEES)
     .optional(),
   convoques: z.array(zConvoqueEnScene).max(12).optional(),
   actionsPreparees: z
