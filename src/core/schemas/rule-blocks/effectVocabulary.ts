@@ -522,6 +522,11 @@ export const zZoneBrick = z
      */
     spare_chosen: z.boolean().optional(),
     /**
+     * V4-247 (Cordon de flèches) : la zone a ce nombre de tirs (figé à la pose : l'emplacement) ; chaque coup qui
+     * frappe en use un ; à zéro, plus aucun coup ne part.
+     */
+    ammo: zFormulaNode.optional(),
+    /**
      * V4-149 (Nimbe sacré) : la zone est l'aura de son porteur. Elle s'éteint quand
      * il est Neutralisé, comme l'Aura de protection ; sans plan, une créature que le
      * MJ dit dans son aura (« Dans l'aura de… ») y est.

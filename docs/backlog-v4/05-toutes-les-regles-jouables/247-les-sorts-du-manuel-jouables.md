@@ -90,3 +90,8 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - Le modificateur `bonus_attack.ranged` (sur l'effet qui dure du sort, qui tient par la Concentration) donne `rangedBonusAttacks` sur la fiche : l'action épuisée, une attaque d'arme à distance se paie par l'action Bonus, qui en ouvre ce nombre (`attaquesOuvertesParLeBonus`, `turnBudget.ts`), comme le Maître télékinétique pour une seule. En solo (`turnLoop`, `turnBudgetWrite`) et à la table (`targetedRoll`).
 - Le tour du lancement, l'action Bonus part dans le sort : ses deux tirs se paient par l'action Attaque si elle reste.
+
+### Lot 8 — Cordon de flèches (28 décembre)
+
+- Une zone porte `ammo` : son nombre de tirs, figé à la pose (l'emplacement). Chaque coup qui part en use un ; à zéro, plus aucun coup ne part (`coupArme`, `zones.ts`). Les tirs usés s'écrivent dans l'effet comme une zone refermée (`ecrireLesTirs`, `zonesALaTable.ts`), à la table et en solo ; la fin de round solo passe désormais la scène lue, pour cette écriture.
+- Cordon de flèches : les munitions posées comme un objet de sort au contact, une émanation de 9 m qui épargne les créatures désignées (`spare_chosen`), 4 tirs plus 2 par niveau au-delà du 2e. Ses tirs épuisés, l'effet reste affiché jusqu'à sa fin (8 heures) mais ne frappe plus.
