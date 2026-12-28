@@ -260,6 +260,25 @@ export interface EconomieSim {
   ereDisette: number[];
 }
 
+/** V4-48 — la monnaie et la dette, par État (`monnaie.ts`). */
+export interface MonnaieSim {
+  /** Le métal des pièces : 1, bon ; 0,5, moitié moins. */
+  titre: number[];
+  /** Le niveau des prix : 1, l'ordinaire ; il rejoint `1 / titre`. */
+  prix: number[];
+  /** L'année où la dette en cours a commencé, et la ville qui a prêté (−1 : personne). */
+  detteEn: (number | null)[];
+  creanciere: number[];
+  /** L'année où la dernière altération a commencé. */
+  altereeEn: (number | null)[];
+  /** Après un défaut, plus personne ne prête avant cette année. */
+  creditFermeJusqua: (number | null)[];
+  /** La dernière prise de pouvoir d'une créancière : l'identifiant de l'événement. */
+  priseDuPouvoir: (string | null)[];
+  /** La dernière révolte fiscale. */
+  revolteEn: (number | null)[];
+}
+
 /** V3.2-191 (deuxième partie) — une guerre en cours, jouée année par année. */
 export interface GuerreSim {
   /** Les chefs des deux camps (indices d'États) : l'attaquant, puis le défenseur. */
@@ -273,6 +292,8 @@ export interface GuerreSim {
   /** Positif : l'attaquant mène. */
   score: number;
   lassitude: [number, number];
+  /** V4-45 — les morts de chaque camp depuis le début ; absent d'une guerre ouverte avant ce ticket (instantané). */
+  pertes?: [number, number];
   /** Les villes de chaque chef au début de la guerre. */
   villesAuDebut: [number, number];
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
@@ -334,6 +355,8 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
+  monnaie?: MonnaieSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
 }
@@ -623,6 +646,18 @@ export function ajouterEtat(state: WorldSimState, def: { id: string; name: strin
   eco.ereSerie.push(0);
   eco.ereGuerre.push(0);
   eco.ereDisette.push(0);
+  // V4-48 : un État neuf frappe une bonne monnaie, sans dette.
+  const mon = state.monnaie;
+  if (mon) {
+    mon.titre.push(1);
+    mon.prix.push(1);
+    mon.detteEn.push(null);
+    mon.creanciere.push(-1);
+    mon.altereeEn.push(null);
+    mon.creditFermeJusqua.push(null);
+    mon.priseDuPouvoir.push(null);
+    mon.revolteEn.push(null);
+  }
   const pol = state.politique;
   for (const ligne of pol.relation) ligne.push(0);
   pol.relation.push(new Array<number>(e + 1).fill(0));

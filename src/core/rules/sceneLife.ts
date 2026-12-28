@@ -397,9 +397,14 @@ export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] |
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
+  return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
+}
+
+/** Les gens attachés au lieu de la scène aujourd'hui, avec leur peuple et leur archétype (V4-45) ; vide sans vie du lieu. */
+export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.archetype ?? null;
+  if (!life || life.locationId !== scene.locationId) return [];
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
 }
 
 /**

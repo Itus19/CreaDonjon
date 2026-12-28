@@ -269,7 +269,12 @@ function causeDeLaConversion(state: WorldSimState, s: StateSim, k: number, carte
   const r = state.religions!;
   // La religion d'État se lit une fois l'an : un déplacement de la convergence, écrit après elle, se voit l'année suivante.
   const cour = s.capitales.length > 1 ? s.capitales[s.capitales.length - 1][0] : -Infinity;
-  if (cour >= year - 1) return { kind: "cour_deplacee", because: [eventId("capital_moved", cour, s.id)] };
+  if (cour >= year - 1) {
+    // V4-48 : la cour a pu suivre une ville créancière, dont l'événement nomme aussi la ville.
+    const creanciere = eventId("capital_moved", cour, `${s.id}:${s.capitales[s.capitales.length - 1][1]}`);
+    const prise = state.monnaie?.priseDuPouvoir[state.states.indexOf(s)] === creanciere;
+    return { kind: "cour_deplacee", because: [prise ? creanciere : eventId("capital_moved", cour, s.id)] };
+  }
   if (year > t.convergence && k === carte) return { kind: "limite", because: [] };
   const ne = r.naissance[k];
   return { kind: "conversion", because: ne === null ? [] : [eventId("schism", ne, r.ids[k])] };

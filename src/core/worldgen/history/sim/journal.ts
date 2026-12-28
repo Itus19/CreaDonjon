@@ -50,6 +50,13 @@ export type Cause =
    * (`cour_deplacee`), une foi venue des villes voisines et des arrivants
    * (`conversion` ; `because` : le schisme dont elle est née).
    */
+  /**
+   * V4-48 — la monnaie : un trésor vidé par un tribut (`tribut` : la paix qui l'impose,
+   * reliée après coup), une altération, un défaut ou une créancière au pouvoir nés
+   * d'une dette (`dette` : l'emprunt), une crise ou une révolte nées de pièces
+   * rognées (`alteration` : l'année où l'État a commencé).
+   */
+  | { kind: "tribut" | "dette" | "alteration"; because: string[] }
   | { kind: "conquete" | "capitale_perdue" | "chute" | "cour_deplacee" | "conversion"; because: string[] };
 
 /** V4-231 — les termes négatifs de la stabilité (`cibleDeStabilite`, spec §5.6). */
@@ -84,6 +91,8 @@ export function idOf(event: HistoryEvent): string {
     case "uprising":
       return eventId(event.kind, event.year, `${event.fromStateId}>${event.toStateId}:${event.siteIds[0] ?? ""}`);
     case "capital_moved":
+      // V4-48 : la même année, une guerre peut encore déplacer une capitale que la créancière vient de prendre.
+      return eventId(event.kind, event.year, event.byLender ? `${event.stateId}:${event.toSiteId}` : event.stateId);
     case "state_fall":
       return eventId(event.kind, event.year, event.stateId);
     case "ruler_death":
@@ -112,6 +121,11 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.stateId);
     case "schism":
       return eventId(event.kind, event.year, event.religionId);
+    case "debt":
+    case "debasement":
+    case "bankruptcy":
+    case "tax_revolt":
+      return eventId(event.kind, event.year, event.stateId);
   }
 }
 
@@ -140,6 +154,10 @@ export function familleOf(event: HistoryEvent): Famille {
     case "war":
       return "politique";
     case "economic_era":
+    case "debt":
+    case "debasement":
+    case "bankruptcy":
+    case "tax_revolt":
       return "economie";
     case "state_birth":
     case "war_end":
@@ -203,7 +221,13 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "state_fall":
     case "ruler_death":
     case "economic_era":
+    case "debasement":
       return { etats: [event.stateId], villes: [] };
+    case "debt":
+    case "bankruptcy":
+      return { etats: [event.stateId], villes: event.lenderSiteId === null ? [] : [event.lenderSiteId] };
+    case "tax_revolt":
+      return { etats: [event.stateId], villes: [event.siteId] };
     case "state_birth":
       return { etats: event.fromStateId === null ? [event.stateId] : [event.stateId, event.fromStateId], villes: [event.capitalSiteId] };
     case "treaty":
@@ -536,8 +560,9 @@ function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerr
         return defaite();
       case "pauvrete":
       case "dette":
-        // Une crise, sinon le tribut d'une guerre perdue, sinon une famine.
+        // La dette elle-même (V4-48), une crise, sinon le tribut d'une guerre perdue, sinon une famine.
         return premier(
+          () => (facteur === "dette" ? avant(k, (e) => e.kind === "debt" && e.stateId === etat) : []),
           () => avant(k, (e) => e.kind === "economic_era" && e.tone === "crise" && e.stateId === etat),
           defaite,
           () => fleau("famine", etat, annee),
@@ -564,6 +589,19 @@ function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerr
     } else if (cause.kind === "annexion" && e.kind === "state_fall") {
       const paix = avant(k, (p) => p.kind === "war_end" && p.year === cause.depuis && p.vassal && (p.winner === "attackers" ? p.attackers : p.defenders)[0] === cause.suzerainId);
       journal[k] = { ...e, cause: { ...cause, because: paix } };
+    } else if (e.kind === "debt" || (e.kind === "debasement" && cause.kind !== "dette")) {
+      // V4-48 : ce qui a vidé le trésor. Un tribut vient de la dernière guerre perdue.
+      const because =
+        cause.kind === "tribut"
+          ? avant(k, (p) => aPerdu(p, e.stateId))
+          : cause.kind === "guerre"
+            ? guerreDe(e.stateId, e.year)
+            : cause.kind === "famine"
+              ? fleau("famine", e.stateId, e.year)
+              : cause.kind === "epidemie"
+                ? fleau("epidemic", e.stateId, e.year)
+                : [];
+      journal[k] = { ...e, cause: { ...cause, because } };
     } else if (cause.kind === "guerre" && e.kind === "schism") {
       journal[k] = { ...e, cause: { ...cause, because: guerreDe(e.stateId, e.year) } };
     }

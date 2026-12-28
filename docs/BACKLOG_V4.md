@@ -217,12 +217,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☐ | Opus | sans | Les espèces ne vivent pas le même temps | — |
 | [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
-| [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
+| [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
 | [V4-44](backlog-v4/07-un-monde-neuf-a-chaque-partie/44-les-regles-de-succession.md) | ☐ | Opus | sans | Les règles de succession et de famille | — |
-| [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
+| [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☑ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
 | [V4-46](backlog-v4/07-un-monde-neuf-a-chaque-partie/46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes | — |
 | [V4-47](backlog-v4/07-un-monde-neuf-a-chaque-partie/47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime | — |
-| [V4-48](backlog-v4/07-un-monde-neuf-a-chaque-partie/48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette | — |
+| [V4-48](backlog-v4/07-un-monde-neuf-a-chaque-partie/48-la-monnaie-et-la-dette.md) | ☑ | Opus | sans | La monnaie et la dette | — |
 | [V4-49](backlog-v4/07-un-monde-neuf-a-chaque-partie/49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes | — |
 | [V4-50](backlog-v4/07-un-monde-neuf-a-chaque-partie/50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue | — |
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |

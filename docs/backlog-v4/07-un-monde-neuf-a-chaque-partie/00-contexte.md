@@ -38,7 +38,7 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-45](45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version |
 | [V4-46](46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes |
 | [V4-47](47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime |
-| [V4-48](48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette |
+| [V4-48](48-la-monnaie-et-la-dette.md) | ☑ | Opus | sans | La monnaie et la dette |
 | [V4-49](49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes |
 | [V4-50](50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue |
 | [V4-51](51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités |
