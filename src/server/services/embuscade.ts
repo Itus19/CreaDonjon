@@ -82,13 +82,15 @@ export async function faireSurgirLaRencontre(
     pays?: { betes: readonly Creature[]; /** V4-100 : combien la magie a marqué la contrée. */ terre?: NiveauDEmpreinte; contree: string; joursParAn: number };
     /** V4-240 : la menace dont les créatures surgissent (genre `menace`) ; la scène la garde jusqu'à la fin du combat. */
     menace?: { blockId: string; aLaSource: boolean; creatures: readonly Creature[] };
+    /** V4-43 : les créatures qui occupent un lieu d'aventure (genre `menace`, sans menace à faire reculer). */
+    lieu?: readonly Creature[];
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
   const budget = await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : {}) });
+  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
   // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
   if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 

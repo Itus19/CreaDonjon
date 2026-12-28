@@ -3,6 +3,7 @@ import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
+import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
@@ -283,6 +284,9 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakSiteIds: [...s.etendueMaxVilles],
     }));
   const artefacts = artefactsOf(figures, pastStates);
+  const resume = resumeDeLHistoire(sim, world, climate);
+  // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
+  const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
   return {
     startYear: sim.startYear,
     presentYear,
@@ -293,7 +297,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

@@ -139,6 +139,7 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { posOf } from "@/src/server/services/zonesLecture";
 import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
+import { entrerDansLeLieu } from "@/src/server/services/lieuxAventure";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
@@ -1888,6 +1889,27 @@ async function applyResolvedTurn(
       }
     } catch (e) {
       console.error("Source d'une menace non défendue", e);
+    }
+    // V4-43 — un lieu d'aventure : la première fois, ce qu'on y voit et ce qui y est caché naissent, et ce qui l'occupe se défend.
+    if (!embuscade) {
+      try {
+        const surgie = await entrerDansLeLieu(supabase, {
+          worldId: ctx.worldId,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          pcEntityId: params.entityId,
+          locale: params.locale,
+          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+          perceptionPassive: ctx.sheet.passives.perception.value,
+          locationId: scene.locationId,
+        });
+        if (surgie.creatures.length > 0) {
+          faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
+          embuscade = surgie.combat;
+        }
+      } catch (e) {
+        console.error("Lieu d'aventure non ouvert à l'arrivée", e);
+      }
     }
   }
 
