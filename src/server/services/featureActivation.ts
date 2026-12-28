@@ -63,7 +63,7 @@ import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { auFeuDeLaZone, auFeuDesCibles, brulent, CASE_DE_TOILE } from "@/src/core/rules/toileQuiBrule";
 import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
-import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, cleDesJetons, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { ONCE_ATTAQUE_OFFERTE } from "@/src/core/rules/attaqueOfferte";
 import { zonesDissipeesDansLeRayon } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
@@ -944,7 +944,7 @@ export async function activateFeature(
   /** V4-147 : la portée signée d'une téléportation sans point choisi, pour « Choisir sur le plan » (jeton sur le plan seulement). */
   const poseSignee = (combat: CombatRow | null, ligne: CombatParticipantRow | undefined, porteeM: number, decrit: boolean) =>
     combat && combat.status === "running" && ligne && posDe(ligne)
-      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, engineSigningKeyFromEnv()), participantId: ligne.id, porteeM } }
+      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, cleDesJetons()), participantId: ligne.id, porteeM } }
       : {};
   /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
   const effetsDeTeleport: ResolvedEffect[] = [];

@@ -20,15 +20,18 @@ import { z } from "zod";
  */
 
 /**
- * V4-225 — Le cran du récit. `aucun` : « sans récit », aucun appel d'IA ne part
- * (ni récit, ni classement, ni portrait), le fil montre les faits du moteur.
- * `recit` : le récit d'aujourd'hui. V4-17 y ajoutera `petit`, `moyen`, `grand`
- * (le cran `recit` y deviendra l'un d'eux). Le jeu est le même à tous les crans
- * (ADR 0148, point 1) : le cran ne change que ce qui est raconté.
+ * V4-17, V4-225 — Le cran du récit (ADR 0148) : combien l'IA raconte, selon la
+ * machine. `aucun` : « sans récit », aucun appel d'IA ne part (ni récit, ni
+ * classement, ni portrait), le fil montre les faits du moteur. `petit`, `moyen`,
+ * `grand` : l'IA conte, plus ou moins longuement et avec plus ou moins de
+ * matière (`src/core/ai/cransDuRecit.ts`). Le jeu est le même à tous les crans :
+ * le cran ne change que ce qui est raconté.
  */
-export const RECIT_CRANS = ["aucun", "recit"] as const;
+export const RECIT_CRANS = ["aucun", "petit", "moyen", "grand"] as const;
 export type RecitCran = (typeof RECIT_CRANS)[number];
-export const DEFAULT_RECIT_CRAN: RecitCran = "recit";
+/** Les crans où l'IA raconte. */
+export type CranConte = Exclude<RecitCran, "aucun">;
+export const DEFAULT_RECIT_CRAN: RecitCran = "grand";
 
 export const RECIT_PERSONNES = ["tu", "vous", "il"] as const;
 export type RecitPersonne = (typeof RECIT_PERSONNES)[number];
@@ -57,6 +60,13 @@ export type MatureContent = keyof typeof MATURE_CONTENTS;
 export interface RecitSettings {
   /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. */
   cran: RecitCran;
+  /**
+   * V4-17 — au cran `grand` seulement, l'ancien récit structuré, qui propose
+   * aussi au moteur (quêtes, rumeurs, rendez-vous…). Une transition : il
+   * disparaît quand le moteur aura repris ces familles (V4-21 à V4-24). Aux
+   * autres crans il est sans effet (`iaPropose`).
+   */
+  ia_propose: boolean;
   personne: RecitPersonne;
   /** Le ton général, en texte libre. */
   registre: string;
@@ -85,6 +95,7 @@ export const REGISTRE_PAR_DEFAUT =
 
 export const DEFAULT_RECIT: RecitSettings = {
   cran: DEFAULT_RECIT_CRAN,
+  ia_propose: true,
   personne: "tu",
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
@@ -102,6 +113,7 @@ export const DEFAULT_RECIT: RecitSettings = {
 export const zRecitPatch = z
   .object({
     cran: z.enum(RECIT_CRANS).optional(),
+    ia_propose: z.boolean().optional(),
     personne: z.enum(RECIT_PERSONNES).optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
@@ -123,7 +135,9 @@ const lireStyle = (v: unknown): string => (typeof v === "string" ? v.slice(0, ST
 /**
  * LECTURE : champ par champ, une valeur illisible retombe sur le défaut
  * (contenus coupés, ton romancé). Une partie d'avant V3.2-174 n'a pas de ton :
- * elle lit « romancé », et son style des scènes intimes est gardé.
+ * elle lit « romancé », et son style des scènes intimes est gardé. Une partie
+ * d'avant V4-17 porte le cran `recit`, ou aucun : elle lit `grand`, où l'IA
+ * propose encore, c'est-à-dire exactement le récit qu'elle avait.
  */
 export function parseRecit(raw: unknown): RecitSettings {
   const source = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -131,6 +145,7 @@ export function parseRecit(raw: unknown): RecitSettings {
   const cran = z.enum(RECIT_CRANS).safeParse(source.cran);
   return {
     cran: cran.success ? cran.data : DEFAULT_RECIT_CRAN,
+    ia_propose: source.ia_propose !== false,
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
@@ -149,6 +164,7 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
   if (!patch) return current;
   return {
     cran: patch.cran ?? current.cran,
+    ia_propose: patch.ia_propose ?? current.ia_propose,
     personne: patch.personne ?? current.personne,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
@@ -166,4 +182,9 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
 /** V4-225 — Vrai quand la partie se joue sans récit : aucun appel d'IA ne doit partir. */
 export function sansRecit(recit: Pick<RecitSettings, "cran">): boolean {
   return recit.cran === "aucun";
+}
+
+/** V4-17 — Vrai quand le tour passe encore par l'ancien récit structuré ; sinon l'IA conte en texte simple. */
+export function iaPropose(recit: Pick<RecitSettings, "cran" | "ia_propose">): boolean {
+  return recit.cran === "grand" && recit.ia_propose;
 }

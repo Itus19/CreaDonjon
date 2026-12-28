@@ -198,6 +198,10 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return n > 1 ? `après ${ans(n)} de sécheresse` : "après une sécheresse";
     case "famine":
       return n > 1 ? `après ${ans(n)} de famine` : "après une famine";
+    case "game_collapse":
+      return "après l'effondrement du gibier";
+    case "wolf_winter":
+      return "après un hiver des loups";
     case "epidemic":
       return "après une épidémie";
     case "eruption":

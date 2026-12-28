@@ -1,6 +1,7 @@
 import type { SimEvent } from "../journal";
 import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
+import { ecartsDesMoeurs } from "../moeurs";
 import type { Mesure, Passage, Verification } from "./banc";
 
 /**
@@ -306,6 +307,18 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les mœurs (V4-35, §14.6) —
+  {
+    cle: "moeurs_des_villes_reliees",
+    libelle: "Écart de mœurs entre villes reliées, en part de l'écart entre villes d'États différents",
+    max: 0.7,
+    pourcent: true,
+    mesure: (p) => {
+      const { proche, loin } = ecartsDesMoeurs(p.sim);
+      return par(proche, loin);
+    },
+  },
+
   // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
   budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
   budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
@@ -314,5 +327,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
-  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
+  budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "nature", "economie", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
 ];

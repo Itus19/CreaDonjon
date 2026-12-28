@@ -13,7 +13,7 @@ import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { metresFr } from "@/src/server/services/deplacementForceSolo";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
-import { engineSigningKeyFromEnv } from "@/src/server/services/engineSigning";
+import { cleDesJetons } from "@/src/server/services/engineSigning";
 import { signerPlacement, signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
 import { placeDeLaPousseeLibre } from "@/src/core/rules/teleportation";
 
@@ -110,7 +110,7 @@ export async function jouerDeplacementsForces(
       // espace libre vérifié ; décrit, car la créature ne choisit pas en voyant) ; « Placer les jetons » garde la place par défaut.
       const libre =
         e.forced.free_direction && p.combat && at[cible.id]
-          ? { pose: { jeton: signerTeleport({ combatId: p.combat.id, participantId: cible.id, entityId: p.acteurEntityId, porteeM: e.forced.metres, decrit: true }, engineSigningKeyFromEnv()), participantId: cible.id, porteeM: e.forced.metres } }
+          ? { pose: { jeton: signerTeleport({ combatId: p.combat.id, participantId: cible.id, entityId: p.acteurEntityId, porteeM: e.forced.metres, decrit: true }, cleDesJetons()), participantId: cible.id, porteeM: e.forced.metres } }
           : null;
       // V4-147 : la table annonce, sans rien écrire ; la place calculée (s'il y a un plan) est signée pour « Placer les jetons ».
       const annonce: AnnonceDeDeplacement = {
@@ -120,7 +120,7 @@ export async function jouerDeplacementsForces(
         sens,
         source: source.label,
         ...(r?.arrete ? { note: "un obstacle l'arrête" } : {}),
-        ...(r && r.metres > 0 && p.combat ? { placement: signerPlacement({ combatId: p.combat.id, participantId: cible.id, point: r.point }, engineSigningKeyFromEnv()) } : {}),
+        ...(r && r.metres > 0 && p.combat ? { placement: signerPlacement({ combatId: p.combat.id, participantId: cible.id, point: r.point }, cleDesJetons()) } : {}),
         ...(libre
           ? { ...libre, ...(r && r.metres === 0 ? { metres: e.forced.metres } : {}), note: r && r.metres === 0 ? "un obstacle bloque ce sens : une autre direction, au choix" : `${r?.arrete ? "un obstacle l'arrête ; " : ""}ou ailleurs, dans la direction choisie` }
           : {}),

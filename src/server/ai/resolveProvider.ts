@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { modePoste } from "@/lib/poste/mode";
 import { verifierUrlFournisseur } from "@/src/core/ai/providerUrl";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
 import { choixEmbedding } from "@/src/core/ai/embeddingChoice";
@@ -9,6 +10,7 @@ import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { listAiProvidersWithChoice } from "@/src/server/repos/aiProviders";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { OpenAiCompatibleProvider } from "./adapters/openAiCompatible";
+import { lireCleDuPoste } from "./clesDuPoste";
 import { dechiffrerSecret } from "./secrets";
 import type { AiProvider } from "./provider";
 
@@ -54,6 +56,25 @@ function depuisEnv(): AiProvider | null {
 }
 
 /**
+ * La clé d'API d'un fournisseur : `{}` s'il n'en demande pas, `null` si une clé
+ * est posée mais illisible ici. On n'appelle alors pas « sans clé », ce qui
+ * donnerait un 401 incompréhensible.
+ *
+ * Sur un poste (V4-4, ADR 0187), seule compte la clé rangée sur la machine ;
+ * celle de la base est chiffrée avec le secret du portail, donc illisible.
+ */
+async function cleDuFournisseur(ligne: { id: string; secret: string | null }): Promise<{ valeur?: string } | null> {
+  if (modePoste()) {
+    const locale = await lireCleDuPoste(ligne.id);
+    if (locale.etat === "lue") return { valeur: locale.cle };
+    return locale.etat === "absente" && ligne.secret === null ? {} : null;
+  }
+  if (ligne.secret === null) return {};
+  const valeur = dechiffrerSecret(ligne.secret);
+  return valeur === null ? null : { valeur };
+}
+
+/**
  * Rend `null` plutôt que de jeter : un appel d'IA est toujours best-effort
  * (`specs/cible-locale-et-ia.md` §4). Une adresse devenue invalide, un secret
  * indéchiffrable, et c'est comme s'il n'y avait pas de fournisseur.
@@ -79,12 +100,10 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
   // qui appellera l'adresse.
   if (!verifierUrlFournisseur(ligne.base_url, { adressesPriveesAutorisees: adressesPriveesAutorisees() }).ok) return null;
 
-  const cle = ligne.secret === null ? undefined : (dechiffrerSecret(ligne.secret) ?? undefined);
-  // Un secret posé mais indéchiffrable (clé de chiffrement changée) : on
-  // n'appelle pas « sans clé », ce qui donnerait un 401 incompréhensible.
-  if (ligne.secret !== null && cle === undefined) return null;
+  const cle = await cleDuFournisseur(ligne);
+  if (cle === null) return null;
 
-  return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle });
+  return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle.valeur });
 }
 
 /**
@@ -136,7 +155,7 @@ export async function resolveEmbeddingProviderForUser(supabase: TypedClient, use
   const ligne = effectif ? providers.find((p) => p.id === effectif.providerId) : undefined;
   if (!effectif || !ligne) return depuisEnvEmbedding();
   if (!verifierUrlFournisseur(ligne.base_url, { adressesPriveesAutorisees: adressesPriveesAutorisees() }).ok) return null;
-  const cle = ligne.secret === null ? undefined : (dechiffrerSecret(ligne.secret) ?? undefined);
-  if (ligne.secret !== null && cle === undefined) return null;
-  return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle });
+  const cle = await cleDuFournisseur(ligne);
+  if (cle === null) return null;
+  return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle.valeur });
 }

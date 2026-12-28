@@ -92,7 +92,7 @@ import { proposerReactionsALaTable, suspendrePourContresort } from "@/src/server
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
   applySignedEngineChange,
-  engineSigningKeyFromEnv,
+  cleDesJetons,
   readCombatEffectsForEngine,
   readCombatParticipantsSigned,
   signDamageToken,
@@ -1348,7 +1348,7 @@ export async function resolveTargetedRoll(
   // V3.1-107 : des dégâts au nom d'un joueur ne viennent que d'une attaque qui a touché (jeton signé), une seule fois.
   let jetonDegats: JetonDegats | null = null;
   if (joueur && input.kind === "damage") {
-    jetonDegats = input.damageToken ? verifyDamageToken(input.damageToken, engineSigningKeyFromEnv()) : null;
+    jetonDegats = input.damageToken ? verifyDamageToken(input.damageToken, cleDesJetons()) : null;
     const memeAttaque =
       jetonDegats !== null &&
       jetonDegats.actor === (input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId) &&
@@ -2327,7 +2327,7 @@ export async function resolveTargetedRoll(
           ? {
               token: signDamageToken(
                 { actorEntityId: input.actor.kind === "character" ? input.actor.entityId : input.actor.participantId, action, targetId: target.id, critical: attack.isCritical, ...(edge !== undefined ? { edge } : {}), ...(vingtNaturel(attack) ? { natural20: true } : {}), ...(panVise ? { pan: panVise.rang } : {}) },
-                engineSigningKeyFromEnv()
+                cleDesJetons()
               ),
             }
           : {}),

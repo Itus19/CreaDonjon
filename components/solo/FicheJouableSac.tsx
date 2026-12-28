@@ -1,5 +1,6 @@
 "use client";
 
+import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
@@ -115,6 +116,7 @@ export default function FicheJouableSac({
   lumieres,
   identification,
   rangement,
+  onPhrase,
 }: {
   worldSlug: string;
   /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort » ; V4-196 : ses modificateurs (contenance). */
@@ -131,6 +133,8 @@ export default function FicheJouableSac({
   identification?: { occupe: boolean; onGeste: (itemId: string, geste: GesteDIdentification) => Promise<string> };
   /** V4-196 (esquisse A) : ranger dans un Sac sans fond et en sortir ; absent, aucun bouton. */
   rangement?: RangementDuSac;
+  /** V4-77 : écrit une phrase dans le champ du tour (goûter, étudier une plante) ; absent, aucun bouton. */
+  onPhrase?: (phrase: string) => void;
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
@@ -264,6 +268,7 @@ export default function FicheJouableSac({
                 )}
                 {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
+                <PlanteDuSac item={item} onPhrase={onPhrase} />
                 {(estNonIdentifie(item) || item.curse_known) && (
                   <PastilleObjetInconnu
                     inconnu={estNonIdentifie(item)}

@@ -5,7 +5,7 @@ import { archetypeCalcule, graineCalculee } from "../rules/sceneLife";
 import { villeDeLaScene, type SceneState } from "../rules/scene";
 import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
-import type { NiveauDAbondance } from "./familles";
+import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
 import type { CommerceDuMonde } from "./prix";
 import {
   REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
@@ -22,6 +22,7 @@ const MARCHANDS: ReadonlySet<string> = new Set(["marchand_etabli", "marchand_amb
 /** Un marché de plein air tient de l'aube au soir ; chez une personne qui fait commerce, l'heure ne compte pas. */
 const OUVERTURE = 6;
 const FERMETURE = 20;
+export const marcheOuvertA = (heure: number): boolean => heure >= OUVERTURE && heure < FERMETURE;
 
 /** L'endroit où les ventes pèsent sur les prix : toute la ville, ou le lieu seul hors de la carte. */
 export function marcheDeLaScene(scene: SceneState): string {
@@ -32,7 +33,7 @@ export function marcheDeLaScene(scene: SceneState): string {
 export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
   if (scene.activeCombatId) return false;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  if (life?.placeType === "market" && scene.time.hour >= OUVERTURE && scene.time.hour < FERMETURE) return true;
+  if (life?.placeType === "market" && marcheOuvertA(scene.time.hour)) return true;
   const metiers = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
   if (presentsIci(scene).some((p) => MARCHANDS.has(archetypes.get(p.entityId) ?? metiers.get(p.entityId) ?? ""))) return true;
   return esquissesIci(scene).some((s) => {
@@ -81,7 +82,7 @@ export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; s
  * carte. Chaque vente récente de la même chose dans la même ville pèse.
  */
 export function reventeIci(p: {
-  objet: { ruleKey: string | null; prixCp: number | null; lot: string | null };
+  objet: { ruleKey: string | null; prixCp: number | null; lot: string | null; /** V4-77 : la denrée d'une plante cueillie, qui n'a pas de fiche de règle. */ famille?: FamilleDeDenree };
   scene: SceneState | null;
   commerce: CommerceDuMonde | null;
   siteId: string | null;
@@ -102,7 +103,7 @@ export function reventeIci(p: {
     return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
   }
   if (objet.prixCp === null) return { resaleCp: null };
-  const famille = objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null;
+  const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
   const cote = famille && p.commerce && p.siteId ? (p.commerce.marche(p.siteId)?.[famille].facteur ?? 1) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {

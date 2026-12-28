@@ -4,6 +4,7 @@ import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
+import { ecartDesMoeurs, liberteDe } from "./moeurs";
 import { debutDeLaConvergence } from "./population";
 
 /**
@@ -41,6 +42,10 @@ const RALLIEMENT = 0.02;
 const STABILITE_BASSE = 0.15;
 /** Une défaite pèse sur la stabilité pendant dix ans. */
 const DEFAITE_DUREE = 10;
+
+/** V4-35 — des mœurs divisées pèsent sur la stabilité (−0,3 à l'écart le plus grand) ; des gens qui obéissent la tiennent (±0,05). */
+const MOEURS_DIVISEES = 0.3;
+const OBEISSANCE = 0.05;
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
@@ -185,6 +190,9 @@ export interface TravailPolitique {
   malades: Int32Array;
   autres: Float64Array;
   loin: Int32Array;
+  /** V4-35 — par État, pondérés par la population : l'écart des mœurs de ses villes à celles de la capitale, et leur goût de la liberté. */
+  ecartMoeurs: Float64Array;
+  liberte: Float64Array;
   paires: Map<string, [number, number]>;
   /**
    * V3.2-192 — la fenêtre de convergence (`Infinity` quand la couche est
@@ -222,6 +230,8 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     malades: new Int32Array(S),
     autres: new Float64Array(S),
     loin: new Int32Array(S),
+    ecartMoeurs: new Float64Array(S),
+    liberte: new Float64Array(S),
     paires,
     convergence: Infinity,
     stricte: Infinity,
@@ -262,6 +272,9 @@ export function cibleDeStabilite(termes: {
   autrePeuple: number;
   loin: number;
   usurpation: boolean;
+  /** V4-35 — l'écart moyen des mœurs à celles de la capitale (0 à 1), et le goût moyen de la liberté (−1 à 1). */
+  ecartMoeurs?: number;
+  liberte?: number;
 }): { cible: number; cause: string | null } {
   const negatifs: Array<[string, number]> = [
     ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
@@ -272,8 +285,9 @@ export function cibleDeStabilite(termes: {
     ["peuples", 0.2 * termes.autrePeuple],
     ["eloignement", 0.1 * termes.loin],
     ["usurpation", termes.usurpation ? 0.1 : 0],
+    ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
   ];
-  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
+  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
   let cause: string | null = null;
   let pire = 0;
   for (const [nom, poids] of negatifs) {
@@ -385,6 +399,8 @@ export function assurerTaillePolitique(state: WorldSimState, monde: MondeSim, t:
   t.malades = new Int32Array(S);
   t.autres = new Float64Array(S);
   t.loin = new Int32Array(S);
+  t.ecartMoeurs = new Float64Array(S);
+  t.liberte = new Float64Array(S);
   t.carteChangee = true;
 }
 
@@ -460,6 +476,8 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
   t.malades.fill(0);
   t.autres.fill(0);
   t.loin.fill(0);
+  t.ecartMoeurs.fill(0);
+  t.liberte.fill(0);
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
     if (!etat.founded) continue;
@@ -483,6 +501,10 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       t.autres[e] += p.pop[i] * (1 - p.parts[i * K + monde.peuple[c]]);
       const d = t.liens[e][i] ?? -1;
       if (d < 0 || d > LIENS_LOIN) t.loin[e] += 1;
+      if (state.moeurs) {
+        t.ecartMoeurs[e] += p.pop[i] * ecartDesMoeurs(state.moeurs, i, c);
+        t.liberte[e] += p.pop[i] * liberteDe(state, i);
+      }
     }
   }
   for (let e = 0; e < S; e++) {
@@ -500,6 +522,8 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       autrePeuple: t.autres[e] / Math.max(1, t.pop[e]),
       loin: t.loin[e] / t.villes[e],
       usurpation: false,
+      ecartMoeurs: t.ecartMoeurs[e] / Math.max(1, t.pop[e]),
+      liberte: t.liberte[e] / Math.max(1, t.pop[e]),
     });
     // V3.2-192 : dans la fenêtre de convergence, la cible d'un État hors carte baisse de 0,02 par an (cumulé).
     const malus = etat.passe && year >= t.convergence ? CONVERGENCE_MALUS * (year - t.convergence + 1) : 0;

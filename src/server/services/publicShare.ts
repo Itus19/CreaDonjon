@@ -3,6 +3,9 @@ import { isWikiHiddenKind } from "@/src/core/entities/systemKinds";
 import { cache } from "react";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { modePoste } from "@/lib/poste/mode";
+import { cleServiceDisponible } from "@/lib/supabase/cleService";
+import { createClient } from "@/lib/supabase/server";
 import { createShareLinkServiceClient } from "@/lib/supabase/service";
 import { filterBlocks, filterSegments, type VisibilityLevel } from "@/src/core/visibility";
 import { applyInlineImageVisibility, inlineImageIdsIn } from "@/src/core/images/inlineImage";
@@ -80,6 +83,17 @@ function createAnonClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
+}
+
+/**
+ * Qui lit le wiki public. Le portail : la clé service, pour des visiteurs sans
+ * session. Un poste (V4-4, ADR 0187) n'a pas cette clé, et n'y sert que le MJ
+ * sur SON monde (aperçu, Publication) : la lecture passe par sa session, sous
+ * sa RLS, et les mêmes filtres « visiteur anonyme » s'appliquent ensuite. Les
+ * liens de partage eux-mêmes s'ouvrent sur le portail (`proxy.ts`).
+ */
+async function lecteurDuWikiPublic(): Promise<SupabaseClient<Database>> {
+  return modePoste() ? createClient() : createShareLinkServiceClient();
 }
 
 export interface ResolvedShareLink {
@@ -183,7 +197,7 @@ export async function verifyShareLinkPassword(token: string, password: string): 
  * venu directement d'un visiteur sans validation prealable.
  */
 export async function listPublicEntities(worldId: string): Promise<EntitySummary[]> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const entities = await listEntitiesForWorld(supabase, worldId);
   // V3.1-41 : une page partagée du cahier n'est jamais du wiki public (ADR 0037).
   return entities.filter((e) => e.is_public && !isWikiHiddenKind(e.entity_kind));
@@ -206,7 +220,7 @@ export async function listPublicEntities(worldId: string): Promise<EntitySummary
  * planter.
  */
 async function getPublicEntityTreeUncached(worldId: string): Promise<EntityTreeGroup[]> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const [allEntities, partOfEdges, playerCharacterIds, kindOrder, journalGroup] = await Promise.all([
     listEntitiesForWorld(supabase, worldId),
     listPartOfRelationsForWorld(supabase, worldId),
@@ -239,7 +253,7 @@ export const getPublicEntityTree = cache(getPublicEntityTreeUncached);
 
 /** Slug de l'entree du Livre de sessions la plus recente, publique uniquement (retour utilisateur : la page d'accueil du wiki public s'ouvre dessus) — `null` tant qu'aucune entree publique n'existe. */
 export async function getLatestPublicSessionJournalSlug(worldId: string): Promise<string | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   return getLatestSessionJournalSlug(supabase, worldId, { publicOnly: true });
 }
 
@@ -251,7 +265,7 @@ export async function getLatestPublicSessionJournalSlug(worldId: string): Promis
  * alors sur le nom du monde).
  */
 export async function getPublicCampaignName(worldId: string): Promise<string | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const campaigns = await listCampaignsForWorld(supabase, worldId);
   return campaigns[0]?.name ?? null;
 }
@@ -262,7 +276,7 @@ export async function getPublicCampaignName(worldId: string): Promise<string | n
  * la campagne), jamais stocke tant qu'il n'est pas personnalise.
  */
 export async function getPublicWikiWelcomeMessage(worldId: string): Promise<string | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const world = await getWorldById(supabase, worldId);
   return world?.wiki_welcome_message ?? null;
 }
@@ -504,7 +518,7 @@ const getPublicEntityBySlug = cache(async function getPublicEntityBySlug(
   worldId: string,
   entitySlug: string
 ): Promise<EntitySummary | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const entity = await getEntityBySlug(supabase, worldId, entitySlug);
   // `null` aussi bien pour "n'existe pas" que pour "masquee" : la distinction
   // ne doit jamais remonter, et la faire ici evite que chaque appelant ait a
@@ -522,7 +536,7 @@ const getPublicEntityBySlug = cache(async function getPublicEntityBySlug(
 async function carteAuPrixDIci(supabase: SupabaseClient<Database>, lieu: { worldId: string; locationId: string }, data: Json): Promise<Json> {
   const carte = zPriceListBlockData.safeParse(data);
   if (!carte.success) return data;
-  const { offers } = await carteAuMarche(supabase, { ...lieu, offers: carte.data.offers });
+  const { offers } = await carteAuMarche(supabase, { ...lieu, carte: carte.data });
   return { ...carte.data, offers } as unknown as Json;
 }
 
@@ -537,7 +551,7 @@ async function carteAuPrixDIci(supabase: SupabaseClient<Database>, lieu: { world
 export async function carteDuLieuPourLecteur(appelant: SupabaseClient<Database>, locationId: string, data: Json): Promise<Json> {
   const lieu = await getEntityById(appelant, locationId);
   if (!lieu) return data;
-  const lecteur = process.env.SUPABASE_SERVICE_ROLE_KEY ? createShareLinkServiceClient() : appelant;
+  const lecteur = cleServiceDisponible() ? createShareLinkServiceClient() : appelant;
   return carteAuPrixDIci(lecteur, { worldId: lieu.world_id, locationId: lieu.id }, data);
 }
 
@@ -549,7 +563,7 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   const entity = await getPublicEntityBySlug(worldId, entitySlug);
   if (!entity) return [];
 
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const rows = await listBlocksForEntity(supabase, entity.id);
   // V3.1-189 : les images posees dans le texte, lues sur les blocs BRUTS —
   // il faut savoir qu'une image vit dans un paragraphe meme quand ce
@@ -565,7 +579,7 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // V4-196 : et pour la magie du lieu, qui dit quelles illusions sont des illusions.
   // V4-235 : et pour la mémoire des torts, qui dit qui a tué qui.
   // V4-240 : et pour une menace, qui dit où est sa source.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat"]);
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat", "species", "place_finds"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,
@@ -611,7 +625,7 @@ export const getPublicWikiBackground = cache(async function getPublicWikiBackgro
   );
   if (!backgroundBlock) return null;
 
-  const meta = await getBackgroundMetaForBlock(createShareLinkServiceClient(), backgroundBlock.id);
+  const meta = await getBackgroundMetaForBlock(await lecteurDuWikiPublic(), backgroundBlock.id);
   if (!meta) return null;
 
   const data = backgroundBlock.data as unknown as ImageBlockData;
@@ -640,7 +654,7 @@ export async function getPublicEntityDetail(
   }
   | null
 > {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
 
   // V2.1-20 lot 5 — demarre AVANT tout le reste, et ce n'est pas un detail de
   // style : `warmRuleChain` est lui-meme une chaine de lectures sequentielles
@@ -959,7 +973,7 @@ export async function getPublicEntityDetail(
  * jamais de distinction qui revelerait l'existence d'un bloc cache.
  */
 export async function getPublicBlockImageAssetId(blockId: string): Promise<string | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const block = await getBlockById(supabase, blockId);
   if (!block) return null;
 
@@ -1010,7 +1024,7 @@ export async function getPublicBlockImageSignedUrl(blockId: string): Promise<str
   // `visibility_level` de l'asset ne decrit pas qui a le droit de voir l'image
   // d'un bloc public — c'est le bloc qui le dit, comme partout ailleurs dans
   // ce fichier.
-  return getSignedAssetUrl(createShareLinkServiceClient(), assetId);
+  return getSignedAssetUrl(await lecteurDuWikiPublic(), assetId);
 }
 
 /**
@@ -1027,7 +1041,7 @@ export const getPublicWorldWikiBackground = cache(async function getPublicWorldW
   worldId: string,
   worldAssetImageBase: string
 ): Promise<WikiBackground | null> {
-  const raw = await getWorldWikiBackground(createShareLinkServiceClient(), worldId);
+  const raw = await getWorldWikiBackground(await lecteurDuWikiPublic(), worldId);
   const setting = parseWorldWikiBackground(raw);
   if (raw !== null && setting === null) console.error("Fond par défaut du wiki illisible, ignoré", worldId);
   return worldWikiBackgroundView(setting, setting?.source === "world_asset" ? `${worldAssetImageBase}?v=${setting.assetId}` : null);
@@ -1040,7 +1054,7 @@ export const getPublicWorldWikiBackground = cache(async function getPublicWorldW
  * pas dans le monde). `null` si le monde n'a pas de copie pour fond.
  */
 export async function getPublicWorldWikiBackgroundSignedUrl(worldId: string): Promise<string | null> {
-  const supabase = createShareLinkServiceClient();
+  const supabase = await lecteurDuWikiPublic();
   const setting = parseWorldWikiBackground(await getWorldWikiBackground(supabase, worldId));
   if (setting?.source !== "world_asset") return null;
   return getSignedAssetUrl(supabase, setting.assetId);
