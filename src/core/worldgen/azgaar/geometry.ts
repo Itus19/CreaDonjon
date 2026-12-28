@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BIOMES } from "../biomes";
 import { CELL_WATER, COORD_SCALE, type MapGeometryBlockData } from "../../schemas/blocks/mapGeometry";
 import type { AbstractWorld } from "../world";
+import { kmParUniteDeCarte } from "./import";
 
 /**
  * V3.2-141 (ADR 0133) — la géométrie d'une carte Azgaar, pour la dessiner
@@ -17,7 +18,7 @@ const zPoint = z.tuple([z.number(), z.number()]);
 
 const zGeometryInput = z.object({
   info: z.object({ width: z.number().positive(), height: z.number().positive() }),
-  settings: z.object({ distanceScale: z.number().positive() }),
+  settings: z.object({ distanceScale: z.number().positive(), distanceUnit: z.string().optional() }),
   pack: z.object({
     cells: z
       .array(
@@ -99,7 +100,7 @@ export function azgaarToMapGeometry(json: unknown, world: AbstractWorld): MapGeo
     __v: 1,
     width: info.width,
     height: info.height,
-    kmPerUnit: settings.distanceScale,
+    kmPerUnit: kmParUniteDeCarte(settings),
     vertices: pack.vertices.flatMap((v) => [q(v.p[0]), q(v.p[1])]),
     cells,
     rivers,

@@ -7,7 +7,7 @@ import { sitesWithinKm } from "../worldgen/reveal";
 import type { AbstractWorld } from "../worldgen/world";
 import type { OfferPrice } from "../schemas/blocks/priceList";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import type { CommerceDuMonde, DenreeAuMarche } from "./prix";
+import { facteurEnBonneMonnaie, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
 import { VENTES_SUIVIES_MAX, type Marchandage, type SensDuMarchandage, type VentesRecentes } from "./memoire";
 
 /**
@@ -221,7 +221,7 @@ export function rumeurDePrix(p: {
       const r: RumeurDePrix = { siteId, denree: la.denree.cle, niveau: la.niveau, jour, km };
       toutes.push(r);
       const chezNous = ici.get(la.denree.cle);
-      if (chezNous && chezNous.niveau !== "penurie" && chezNous.facteur < la.facteur * REPRISE_EN_GROS) bonnes.push(r);
+      if (chezNous && chezNous.niveau !== "penurie" && facteurEnBonneMonnaie(chezNous) < facteurEnBonneMonnaie(la) * REPRISE_EN_GROS) bonnes.push(r);
     }
   }
   const choix = bonnes.length > 0 ? bonnes : toutes;

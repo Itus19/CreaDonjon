@@ -3,7 +3,9 @@ import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
-import { toHistoryEvent } from "./sim/journal";
+import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
+import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
+import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
@@ -101,11 +103,13 @@ export type HistoryEvent =
       siteIds: string[];
       tribute: boolean;
       vassal: boolean;
+      /** V4-45 — les morts des attaquants et des défenseurs (les deux chefs) ; absents d'une guerre ouverte avant ce ticket. */
+      deaths?: [number, number];
     }
   /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
   /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
-  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
+  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string; /** V4-48 — la ville créancière de l'État en prend le pouvoir : rien n'est perdu. */ byLender?: true }
   /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`, `reglement`). */
   | { kind: "state_fall"; year: number; stateId: string; reason: string }
   /**
@@ -124,7 +128,15 @@ export type HistoryEvent =
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
   /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] };
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
+  | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
+  /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
+  | { kind: "debasement"; year: number; stateId: string }
+  /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
+  | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
+  /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string };
 
 export interface Chronicle {
   startYear: number;
@@ -213,6 +225,10 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 27,
   state_religion: 28,
   schism: 29,
+  debt: 30,
+  debasement: 31,
+  bankruptcy: 32,
+  tax_revolt: 33,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -270,7 +286,14 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakYear: s.etendueMaxAnnee,
       peakSiteIds: [...s.etendueMaxVilles],
     }));
-  const artefacts = artefactsOf(figures, pastStates);
+  const artefacts = artefactsOf(figures, pastStates, { seed: world.seed, annees: presentYear - sim.startYear, villes: world.sites.length });
+  const resume = resumeDeLHistoire(sim, world, climate);
+  // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
+  const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
+  // V4-45 — les faits que deux camps se racontent autrement (ceux de la frise, et ceux dont une légende est née), et les noms effacés.
+  const enLegende = new Set(legends.map((l) => l.factId));
+  const accounts = faitsDesDeuxCamps([...new Map([...kept, ...sim.journal.filter((e) => enLegende.has(idOf(e))).map(toHistoryEvent)].map((e) => [idOf(e), e])).values()], enLegende);
+  const erased = effacementsOf(world, { events: kept, lineages, places });
   return {
     startYear: sim.startYear,
     presentYear,
@@ -281,7 +304,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume), accounts, erased },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

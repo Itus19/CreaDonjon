@@ -31,7 +31,8 @@ export function gesteDeFenetre(r: ReponseChoisie, ligne: number | null): RollWin
   const strikes = CUNNING_STRIKES.filter((f) => r.choix.frappes?.includes(f));
   // La seconde cible du Croc-en-jambe, ou l'autre créature que la suite vise.
   const seconde = r.choix.seconde?.[0] ?? r.choix.cible?.[0];
-  return { action: "answer", index: ligne, use: true, ...(strikes.length > 0 ? { strikes } : {}), ...(seconde ? { second_target: seconde } : {}) };
+  const apres = r.choix.apres?.[0];
+  return { action: "answer", index: ligne, use: true, ...(strikes.length > 0 ? { strikes } : {}), ...(seconde ? { second_target: seconde } : {}), ...(apres ? { after: apres } : {}) };
 }
 
 export function corpsDOpportunite(r: ReponseChoisie): { frapper: boolean; tableDice?: readonly DeSaisiUi[] } {

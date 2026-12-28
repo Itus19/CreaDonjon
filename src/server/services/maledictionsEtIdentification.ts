@@ -177,7 +177,7 @@ export async function faitDeLaRevelation(supabase: TypedClient, p: { worldId: st
   const nature = cle && rulesetId ? (await naturesDesObjets(supabase, rulesetId, [cle], p.locale ?? "fr")).get(cle) : undefined;
   const malediction = cle ? maledictionReveleePar(cle, p.moyen) : false;
   const comment = p.moyen === "short_rest" ? "Après une heure passée à l'étudier" : p.moyen === "identify" ? "Le sort Identification le révèle" : p.moyen === "taste" ? "Une gorgée suffit" : "En s'en servant, on le reconnaît";
-  return { fait: `${comment} : c'est ${nature?.nom ?? "un objet magique"}.${malediction ? " Une malédiction y est attachée." : ""}`, malediction };
+  return { fait: `${comment} : c'est ${nature?.nom ?? (p.item.artefact ? "un objet ordinaire, sans aucune magie" : "un objet magique")}.${malediction ? " Une malédiction y est attachée." : ""}`, malediction };
 }
 
 /** Les malédictions d'objet que porte la fiche, toutes campagnes. */

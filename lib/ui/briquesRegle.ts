@@ -363,6 +363,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "impose_disadvantage" }
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage, un seul d20 compte. */
   | { op: "straight" }
+  /** V4-197 (Marée du chaos) : l'Avantage donné au jet, un second d20, le plus haut gardé. */
+  | { op: "grant_advantage" }
   /** V4-172 (Déviation d'assaut) : les dégâts diminuent de la formule, jamais sous 0. */
   | { op: "reduce_damage"; formule: string }
   /** V4-197 (Défense glorieuse) : une attaque en retour contre l'auteur du jet, si son attaque rate quand `siRate`. */
@@ -689,6 +691,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "force_hit" },
   { op: "impose_disadvantage" },
   { op: "straight" },
+  { op: "grant_advantage" },
   { op: "reduce_damage", formula: { op: "num", value: 1 } },
   { op: "weapon_attack", against: "roller" },
 ];
@@ -735,6 +738,7 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
     case "force_hit":
     case "impose_disadvantage":
     case "straight":
+    case "grant_advantage":
       return { ...base, op };
     case "replace_mastery":
       return { ...base, op, botte: "sap" };
@@ -1051,6 +1055,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "impose_disadvantage" };
     case "straight":
       return { ...base, op: "straight" };
+    case "grant_advantage":
+      return { ...base, op: "grant_advantage" };
     case "reduce_damage":
       return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
     case "weapon_attack":
@@ -1571,6 +1577,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "impose_disadvantage" };
     case "straight":
       return { op: "straight" };
+    case "grant_advantage":
+      return { op: "grant_advantage" };
     case "reduce_damage":
       return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
     case "weapon_attack":

@@ -31,6 +31,8 @@ import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
 import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireNaitreAlentour } from "@/src/server/services/lieuxAlentour";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
+import { chansonALArrivee } from "@/src/server/services/conteurs";
+import { histoireDeLieuALArrivee } from "@/src/server/services/lieuxAventure";
 import { rumeurDePrixALArrivee } from "@/src/server/services/comptoir";
 import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -326,6 +328,20 @@ export async function setScene(
       scene = await rumeurDePrixALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
     } catch (e) {
       console.error("Rumeur de prix à l'arrivée non lue", e);
+    }
+    // V4-43 — et l'on y raconte parfois l'histoire d'un lieu des environs.
+    try {
+      scene = await histoireDeLieuALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
+    } catch (e) {
+      console.error("Histoire d'un lieu à l'arrivée non lue", e);
+    }
+    // V4-45 — sinon, une chanson ou une veillée y dit un fait d'autrefois, dans la version du pays.
+    if (params.pcEntityId) {
+      try {
+        scene = await chansonALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.pcEntityId, scene });
+      } catch (e) {
+        console.error("Chanson à l'arrivée non chantée", e);
+      }
     }
   }
 

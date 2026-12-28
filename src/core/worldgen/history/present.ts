@@ -30,6 +30,8 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
+  monnaie: { prix: number; source: string } | null;
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -41,6 +43,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const touchee = present.towns.find((t) => t[0] === siteId);
   const maitre = ville?.masters[ville.masters.length - 1]?.[1] ?? null;
   const etat = maitre !== null ? present.states.find((s) => s[0] === maitre) : undefined;
+  const monnaie = maitre !== null ? present.money?.find((m) => m[0] === maitre) : undefined;
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
@@ -54,6 +57,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
   };
 }
 

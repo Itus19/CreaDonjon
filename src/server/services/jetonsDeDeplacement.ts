@@ -39,6 +39,8 @@ const zJetonTeleport = z
     entity: z.string().uuid(),
     range_m: z.number().positive().max(10000),
     described: z.boolean(),
+    /** V4-197 (Foulée des fées) : la règle qui téléporte (le sort, l'aptitude), notée avec la place de départ. */
+    rule: z.string().min(1).max(120).optional(),
     iat: z.string().datetime(),
   })
   .strict();
@@ -86,9 +88,9 @@ export function lirePlacement(token: string, key: EngineSigningKey, now: Date = 
   return lire(token, zJetonPlacement, key, now);
 }
 
-export function signerTeleport(p: { combatId: string; participantId: string; entityId: string; porteeM: number; decrit: boolean; now?: Date }, key: EngineSigningKey): string {
+export function signerTeleport(p: { combatId: string; participantId: string; entityId: string; porteeM: number; decrit: boolean; regle?: string; now?: Date }, key: EngineSigningKey): string {
   return signer(
-    zJetonTeleport.parse({ k: "teleport", combat: p.combatId, participant: p.participantId, entity: p.entityId, range_m: p.porteeM, described: p.decrit, iat: (p.now ?? new Date()).toISOString() }),
+    zJetonTeleport.parse({ k: "teleport", combat: p.combatId, participant: p.participantId, entity: p.entityId, range_m: p.porteeM, described: p.decrit, ...(p.regle ? { rule: p.regle } : {}), iat: (p.now ?? new Date()).toISOString() }),
     key,
   );
 }

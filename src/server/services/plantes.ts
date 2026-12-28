@@ -4,12 +4,12 @@ import type { Database, Json } from "@/src/types/database";
 import { SeededRng } from "@/src/core/dice/rng";
 import { PLANTS } from "@/src/core/nature/catalogue";
 import { MATERIEL_D_HERBORISTE, ddPourReconnaitre } from "@/src/core/nature/reconnaitre";
-import type { TrouvailleVue } from "@/src/core/nature/recolte";
+import { estUnPied, type TrouvailleVue } from "@/src/core/nature/recolte";
 import {
-  ajouterAuSac, connaitLesPlantes, gesteSurUnePlante, retirerDuSac, revelerDansLeSac, tirerLesFausses, vraiePlante, type SacEtSecrets, type SecretsDuSac, type VraiePlante,
+  ajouterAuSac, connaitLesPlantes, estUnPiedDuSac, gesteSurUnePlante, retirerDuSac, revelerDansLeSac, tirerLesFausses, vraiePlante, type SacEtSecrets, type SecretsDuSac, type VraiePlante,
 } from "@/src/core/nature/sac";
 import { matiereDuSac, poisonDeLaPlante, usagePourLOuvrage } from "@/src/core/nature/usages";
-import { exposerAuPoison, minuteDeJeu } from "@/src/core/rules/afflictions";
+import { exposerAuPoison, minuteDeJeu, type Poison } from "@/src/core/rules/afflictions";
 import { ligneNommeeDansLaPhrase, lireSecret } from "@/src/core/rules/identification";
 import { testAvecOutil } from "@/src/core/rules/outils";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -54,7 +54,7 @@ export interface QuiAgit extends QuiApprend {
   scene: Pick<SceneState, "time" | "locationId">;
 }
 
-async function secretsDuSac(supabase: TypedClient, entityId: string): Promise<SecretsDuSac> {
+export async function secretsDuSac(supabase: TypedClient, entityId: string): Promise<SecretsDuSac> {
   return new Map((await listItemSecrets(supabase, entityId)).flatMap((r) => {
     const s = lireSecret(r.secret);
     return s ? [[r.item_id, s] as const] : [];
@@ -98,7 +98,11 @@ const cetait = (v: Pick<VraiePlante, "label">, sosie: string | null) => (sosie ?
 /** Une plante toxique entre dans le corps : le poison des règles, ses dés, ses états. Rien pour une plante sans danger. */
 async function subirLaPlante(supabase: TypedClient, p: QuiAgit & { species: string; label: string; aPeine: boolean }): Promise<string[]> {
   const poison = poisonDeLaPlante(p.species, p.label);
-  if (!poison) return [];
+  return poison ? subirUnPoison(supabase, { ...p, poison }) : [];
+}
+
+export async function subirUnPoison(supabase: TypedClient, p: QuiAgit & { poison: Poison; aPeine: boolean }): Promise<string[]> {
+  const { poison } = p;
   const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
   const pj = porteurs.find((x) => x.cle === p.entityId);
   if (!pj) {
@@ -128,7 +132,7 @@ interface RepasDeTrouvailles {
 export function mangerLesTrouvailles(trouvailles: readonly TrouvailleVue[], mange: ReadonlyMap<string, number>, lieu: string, des: (faces: number) => number = de): RepasDeTrouvailles {
   let avale: RepasDeTrouvailles["avale"] = null;
   const restes = trouvailles.map((t): TrouvailleVue => {
-    const n = mange.get(t.key) ?? 0;
+    const n = estUnPied(t) ? 0 : (mange.get(t.key) ?? 0);
     const f = t.fausses;
     const prises = f ? tirerLesFausses(n, t.portions, f.portions, des) : 0;
     if (f && prises > 0) avale = { vraie: { ...f, place: lieu }, nom: t.nom, ligne: { qty: t.portions, wild: { family: t.family, known: true, species: t.key } } };
@@ -213,7 +217,7 @@ export async function plantesPourLOuvrage(supabase: TypedClient, p: QuiAgit & { 
         });
         let apres = sosies.reduce((s, { v }) => trierLesFausses(s, v.species, secrets), sac);
         for (const c of choisies.prises) {
-          const ligne = apres.inv.items.find((i) => i.wild?.known && i.wild.species === c.species);
+          const ligne = apres.inv.items.find((i) => i.wild?.known && !estUnPiedDuSac(i) && i.wild.species === c.species);
           if (!ligne || ligne.qty < c.portions) return null;
           apres = retirerDuSac(apres, ligne.id, c.portions, 0, secrets, nouvelId);
         }
@@ -252,7 +256,8 @@ export async function gensDIci(supabase: TypedClient, scene: SceneState, pj: str
  */
 export async function gesteDePlanteSolo(supabase: TypedClient, p: QuiAgit & { ctx: CharacterActionContext; scene: SceneState; texte: string }): Promise<string[] | null> {
   const lu = gesteSurUnePlante(p.texte, p.ctx.inventoryData?.items ?? [], ligneNommeeDansLaPhrase);
-  if (!lu || p.scene.activeCombatId) return null;
+  // V4-99 : un pied altéré se joue à part (`piedsAlteres.ts`).
+  if (!lu || lu.geste === "employer" || p.scene.activeCombatId) return null;
   const nom = p.ctx.entityName;
 
   if (lu.geste === "montrer") {
