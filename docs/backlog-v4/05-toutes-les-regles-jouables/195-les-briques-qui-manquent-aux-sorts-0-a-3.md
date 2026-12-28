@@ -221,3 +221,8 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 
 - **Crosse des druides** : « des dégâts de force ou les dégâts normaux de l'arme, à votre convenance » se choisit à chaque coup. À la table, l'outil d'attaque d'une personne qui connaît le sort offre la pastille « Dégâts de force » (forme §2.5, `shillelaghForce`) ; le serveur vérifie que l'arme frappe sous le sort (`frappeSousLaCrosse`). En solo, la phrase le dit (« en dégâts de force », `choisitLaForce`). La variante « Dégâts de force » au lancement reste, pour qui veut la force à tous les coups.
 - **Notes périmées** : Fou rire, Lenteur et Murmures dissonants n'avaient plus de lacune (jouées aux lots précédents) ; leurs entrées de couverture partent, comme celle de la Crosse des druides.
+
+## Fait, trente-deuxième lot : Malédiction et Terreur à la table (28 décembre)
+
+- **Malédiction** : à la table, un sort sans jet d'attaque (à sauvegarde, ou qui blesse d'office) du personnage ajoute les 1d8 nécrotiques à chaque cible qu'il blesse et qu'il a maudite, lancés par le serveur cible par cible (`desSurLaCibleDuSort` dans `featureActivation`). L'entrée de couverture part.
+- **Terreur** : à la table, un mur peint sur le plan (abri total) entre la créature effrayée et le lanceur la met hors de vue, et le JS se refait à la fin de son tour (`sansLesSourcesEnVue`, cases lues sur le combat déjà chargé, sans lecture de plus). L'entrée de couverture part.
