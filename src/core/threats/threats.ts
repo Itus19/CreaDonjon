@@ -5,6 +5,7 @@ import type { IntrigueState } from "../intrigues/progress";
 import type { IntrigueDensity } from "../intrigues/settings";
 import { ajouterAuBloc, wrongId, type Wrong, type WrongsBlockData } from "../intrigues/wrongs";
 import { artefactDuResume } from "../worldgen/history/artefacts";
+import { artefactsMagiques } from "../worldgen/history/natureDesArtefacts";
 import { villeDuResume, type HistorySummary } from "../schemas/blocks/historySummary";
 import type { RegimeAggregate, RegimeValues } from "../worldgen/regime";
 import { deriveSeed } from "../worldgen/seed";
@@ -152,6 +153,8 @@ export interface InstantaneDesMenaces {
   links: readonly { a: string; b: string; kind: string }[];
   /** Les identifiants des entrées de la chronique : les sièges (`history:town_taken:<année>:<ville>`) sont ses champs de bataille. */
   chronique: readonly string[];
+  /** V4-51 — la graine du monde : avec elle, seul un artefact qui porte une vraie magie maudit son lieu. */
+  seed?: number;
 }
 
 /** La ville menacée : sa page, et son lieu sur la carte s'il y en a un. */
@@ -188,7 +191,7 @@ export function causesDuCulte(ville: VilleMenacee, intrigues: readonly { id: str
  * Les causes réelles qu'une ville a autour d'elle, triées pour rester
  * déterministes. Vide : aucune menace n'y naîtra jamais. L'histoire simulée
  * ne connaît pas de massacre (aucun événement de ce genre) : un lieu maudit
- * naît donc d'un artefact.
+ * naît donc d'un artefact, s'il porte une vraie magie (V4-51).
  */
 export function causesDeMenace(instantane: InstantaneDesMenaces | null, ville: VilleMenacee, intrigues: Parameters<typeof causesDuCulte>[1]): CauseDeMenace[] {
   const out: CauseDeMenace[] = causesDuCulte(ville, intrigues);
@@ -220,7 +223,7 @@ export function causesDeMenace(instantane: InstantaneDesMenaces | null, ville: V
   for (const r of resume.ruins) {
     if (ruineAPortee(r)) out.push({ kind: "lair", source: { siteId: r[0], name: r[1], ruin: true }, cause: { kind: "ruin", id: `ruin:${r[4]}:${r[0]}`, year: r[4] } });
   }
-  for (const a of (resume.artefacts ?? []).map(artefactDuResume)) {
+  for (const a of instantane.seed === undefined ? (resume.artefacts ?? []).map(artefactDuResume) : artefactsMagiques(instantane.seed, resume)) {
     const ruine = ruines.get(a.siteId);
     if (!ici.has(a.siteId) && !(ruine && ruineAPortee(ruine))) continue;
     out.push({ kind: "cursed_place", source: source(a.siteId), cause: { kind: "artefact", id: a.id, year: a.year } });

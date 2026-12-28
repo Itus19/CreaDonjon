@@ -63,3 +63,39 @@ export async function lireAutreCible(
   const ecrite = lu.success ? lu.data.once[cleDe(p.windowId, p.index)] : undefined;
   return ecrite && p.liste.some((c) => c.id === ecrite) ? ecrite : premiere;
 }
+
+/**
+ * V4-197 (Échappatoire brumeuse) — l'option qui suit la téléportation de la suite d'une réaction (`after_teleport`),
+ * choisie dans la fenêtre : même voie que l'autre cible (clé `apres:<fenêtre>:<ligne>` du compte de tour de l'acteur),
+ * revérifiée contre la liste figée. Sans choix, aucune : l'option ne se joue pas d'office.
+ */
+const zChoixApres = z.object({ user_id: z.string().nullable(), participant_id: z.string().uuid().nullable().optional(), options_apres: z.array(z.object({ id: z.string(), nom: z.string() })).min(1) });
+const cleApres = (windowId: string, index: number) => `apres:${windowId}:${index}`;
+
+/** À la réponse « Utiliser » : l'option revérifiée contre la fenêtre, puis écrite. `false` si elle n'y est pas. Coût : une lecture, une écriture. */
+export async function poserOptionApres(supabase: TypedClient, p: { row: RollWindowRow; index: number; option: string }): Promise<boolean> {
+  const choix = zChoixApres.safeParse(Array.isArray(p.row.choices) ? p.row.choices[p.index] : undefined);
+  if (!choix.success || !choix.data.options_apres.some((o) => o.id === p.option)) return false;
+  if (!choix.data.participant_id || !p.row.combat_id) return false;
+  const callerIsGm = choix.data.user_id === null;
+  const ligne = await ligneDe(supabase, { campaignId: p.row.campaign_id, combatId: p.row.combat_id, participantId: choix.data.participant_id, callerIsGm });
+  if (!ligne) return false;
+  const lu = zTurnUsage.safeParse(ligne.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  const next = { ...usage, once: { ...usage.once, [cleApres(p.row.id, p.index)]: p.option } };
+  if (callerIsGm) await updateCombatParticipant(supabase, ligne.id, { turnUsage: next as unknown as Json });
+  else await applySignedEngineChange(supabase, { campaignId: p.row.campaign_id, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: next }] });
+  return true;
+}
+
+/** À la reprise : l'option écrite, si elle est dans la liste figée ; sinon `null`. Une lecture. */
+export async function lireOptionApres(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string | null; participantId: string | null; windowId: string; index: number; liste: readonly { id: string }[]; callerIsGm: boolean }
+): Promise<string | null> {
+  if (!p.combatId || !p.participantId) return null;
+  const ligne = await ligneDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, participantId: p.participantId, callerIsGm: p.callerIsGm });
+  const lu = zTurnUsage.safeParse(ligne?.turn_usage);
+  const ecrite = lu.success ? lu.data.once[cleApres(p.windowId, p.index)] : undefined;
+  return ecrite && p.liste.some((o) => o.id === ecrite) ? ecrite : null;
+}

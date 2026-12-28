@@ -536,7 +536,7 @@ const getPublicEntityBySlug = cache(async function getPublicEntityBySlug(
 async function carteAuPrixDIci(supabase: SupabaseClient<Database>, lieu: { worldId: string; locationId: string }, data: Json): Promise<Json> {
   const carte = zPriceListBlockData.safeParse(data);
   if (!carte.success) return data;
-  const { offers } = await carteAuMarche(supabase, { ...lieu, offers: carte.data.offers });
+  const { offers } = await carteAuMarche(supabase, { ...lieu, carte: carte.data });
   return { ...carte.data, offers } as unknown as Json;
 }
 

@@ -240,6 +240,9 @@ describe("Compagnon draconique : sans Concentration", () => {
     expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(true);
     expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: [] })).toBe(false);
     expect(sansConcentrationPermise({ spellKey: "fireball", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(false);
+    // V4-197 (Asservissement) : une aptitude qui nomme le sort par son modificateur.
+    expect(sansConcentrationPermise({ spellKey: "convocation-d-exemple", aptitudes: [], modifiers: [{ target: "spell_no_concentration.convocation-d-exemple", value: 1 }] })).toBe(true);
+    expect(sansConcentrationPermise({ spellKey: "fireball", aptitudes: [], modifiers: [{ target: "spell_no_concentration.convocation-d-exemple", value: 1 }] })).toBe(false);
   });
   it("la phrase le demande", () => {
     expect(sansConcentrationDemandee("je convoque un dragon sans concentration")).toBe(true);

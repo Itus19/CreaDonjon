@@ -819,8 +819,8 @@ describe("V4-195 — Couteau de glace : l'éclat explose autour de la cible", ()
     if ("error" in r) throw new Error(r.error);
     // Sauvegardes : 5 + 0 contre DD 13, ratées ; froid : 2d6 à 5 chacun.
     expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([
-      { action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" },
-      { action: "deal_damage", who: "participant:g2", amount: 10, damage_type: "cold" },
+      { action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold", from_spell: true },
+      { action: "deal_damage", who: "participant:g2", amount: 10, damage_type: "cold", from_spell: true },
     ]);
     expect(r.facts).toContain("Couteau de glace explose : Gobelin et Gobelin 2 — sauvegarde de Dextérité DD 13.");
     expect(r.facts).toContain("Gobelin 2 : sauvegarde ratée, 10 dégâts (froid).");
@@ -832,7 +832,7 @@ describe("V4-195 — Couteau de glace : l'éclat explose autour de la cible", ()
     const r = await lancerCouteau();
     if ("error" in r) throw new Error(r.error);
     expect(r.detail.verdict).toBe("miss");
-    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([{ action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" }]);
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([{ action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold", from_spell: true }]);
   });
 });
 

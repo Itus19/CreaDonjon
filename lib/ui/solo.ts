@@ -1,3 +1,4 @@
+import type { RuntimeState } from "@/src/core/schemas/runtimeState";
 import { DIE_TYPES, type DieType } from "@/src/core/dice/roll";
 import { lbToKg } from "@/src/core/rules/encumbrance";
 import { jaugeXp } from "@/src/core/rules/experience";
@@ -61,6 +62,8 @@ export interface JaugesBande {
   aTerre: boolean;
   /** Mort (trois échecs aux jets contre la mort) : en solo, la partie est terminée. */
   mort: boolean;
+  /** V4-197 (Chaos maîtrisé) : un double tirage attend qu'on garde l'un des deux dés ; absent, rien n'attend. */
+  tirageAuChoix?: NonNullable<RuntimeState["table_choice"]>;
 }
 
 export function jaugesBande(entree: {
@@ -75,6 +78,8 @@ export function jaugesBande(entree: {
   xp: number;
   /** Les jets contre la mort de l'état de jeu ; absents, on ne le dit pas à terre. */
   deathSaves?: { success: number; fail: number };
+  /** V4-197 : le double tirage en attente, lu dans l'état de jeu. */
+  tirageAuChoix?: RuntimeState["table_choice"];
 }): JaugesBande {
   const xp = jaugeXp(entree.level, entree.xp);
   return {
@@ -94,6 +99,7 @@ export function jaugesBande(entree: {
     xpDansNiveau: xp.dansNiveau,
     xpVersSuivant: xp.versSuivant,
     pctXp: Math.round(xp.pourcentage),
+    ...(entree.tirageAuChoix ? { tirageAuChoix: entree.tirageAuChoix } : {}),
   };
 }
 
@@ -119,7 +125,7 @@ const CLES_JAUGES: (keyof JaugesBande)[] = [
 
 export function jaugesEgales(a: JaugesBande | null, b: JaugesBande | null): boolean {
   if (a === null || b === null) return a === b;
-  return CLES_JAUGES.every((cle) => a[cle] === b[cle]);
+  return CLES_JAUGES.every((cle) => a[cle] === b[cle]) && JSON.stringify(a.tirageAuChoix ?? null) === JSON.stringify(b.tirageAuChoix ?? null);
 }
 
 /**
