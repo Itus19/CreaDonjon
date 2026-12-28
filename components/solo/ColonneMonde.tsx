@@ -10,6 +10,7 @@ import ListeRecents from "@/components/shell/ListeRecents";
 import { filtrerWiki } from "@/lib/ui/solo";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import PlayerRulesSidebar from "@/components/rules/PlayerRulesSidebar";
+import EtapesDeQuete from "@/components/solo/EtapesDeQuete";
 import { ZONE_LABELS } from "@/components/solo/ScenePanel";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { AvatarPresent, NomVu, libellePerception } from "@/components/solo/RondsPresents";
@@ -94,7 +95,7 @@ function OngletWiki({ worldSlug, groups }: { worldSlug: string; groups: WikiColu
   );
 }
 
-function OngletQuetes({ quests }: { quests: QuestColumnEntry[] }) {
+function OngletQuetes({ quests, campaignId }: { quests: QuestColumnEntry[]; campaignId?: string }) {
   if (quests.length === 0) {
     return <p className="text-sm text-ink-muted">Aucune quête en cours.</p>;
   }
@@ -111,13 +112,7 @@ function OngletQuetes({ quests }: { quests: QuestColumnEntry[] }) {
               </span>
             </div>
             {q.giverName && <span className="text-xs text-ink-muted">donnée par {q.giverName}</span>}
-            <ul className="mt-1 flex flex-col gap-0.5">
-              {q.objectives.map((o) => (
-                <li key={o.id} className={`text-sm ${o.done ? "text-ink-muted line-through" : "text-ink-soft"}`}>
-                  {o.done ? "✓" : "○"} {o.text}
-                </li>
-              ))}
-            </ul>
+            <EtapesDeQuete quete={q} {...(campaignId ? { campaignId } : {})} />
             {q.rewardText && <span className="mt-1 text-xs text-ink-muted">Récompense : {q.rewardText}</span>}
           </div>
         );
@@ -323,7 +318,8 @@ export default function ColonneMonde({
   const contenu = (
     <>
       {onglet === "wiki" && <OngletWiki worldSlug={worldSlug} groups={wiki} />}
-      {onglet === "quetes" && <OngletQuetes quests={quests} />}
+      {/* V4-24 : `entityId` ne vient que de l'écran solo ; à distance, c'est le ou la MJ qui coche. */}
+      {onglet === "quetes" && <OngletQuetes quests={quests} {...(entityId ? { campaignId } : {})} />}
       {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} auSol={auSol} entityId={entityId} />}
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}

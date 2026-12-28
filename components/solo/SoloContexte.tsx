@@ -81,6 +81,9 @@ interface SoloContexteValeur {
   /** V4-230 : aborde une personne présente depuis son visage, et ramène au Jeu ; `null` hors du Jeu solo, ou en combat. */
   parlerA: ((personne: { id: string; nom: string }) => void) | null;
   definirParlerA: (parler: ((personne: { id: string; nom: string }) => void) | null) => void;
+  /** V4-25 : l'IA classe-t-elle encore les phrases ? `null` : le réglage n'a pas bougé depuis la page. Posé par le volet Réglages, lu par la barre, sans recharger. */
+  iaClasse: boolean | null;
+  definirIaClasse: (classe: boolean) => void;
   /** V3.2-214 : le changement de scène à la main (outil du MJ), ouvert par le bouton du bandeau, montré par le Jeu. */
   sceneOuverte: boolean;
   basculerScene: (ouverte?: boolean) => void;
@@ -116,6 +119,8 @@ const SoloContexte = createContext<SoloContexteValeur>({
   definirConversation: () => {},
   parlerA: null,
   definirParlerA: () => {},
+  iaClasse: null,
+  definirIaClasse: () => {},
   sceneOuverte: false,
   basculerScene: () => {},
 });

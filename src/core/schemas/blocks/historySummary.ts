@@ -1,5 +1,15 @@
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES } from "../../economie/politiques";
+import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
+import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
+import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
+import { zLangue } from "../../worldgen/langue";
+import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
 import { zMores } from "../../worldgen/moeurs";
+import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
+import { TEINTES } from "../../nature/teintes";
+import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 
 /**
  * V3.2-193 (spec §7.2) — le résumé compact de l'histoire simulée, gardé dans
@@ -23,7 +33,7 @@ const zMaitre = z.tuple([zAnnee, zId.nullable()]);
  * pour peser moins (V3.2-193 : 110 Ko de fléaux sur 229 avec les noms, pour
  * Anteau à 2 000 ans). Un genre nouveau s'ajoute à la fin, jamais au milieu.
  */
-export const GENRES_DE_FLEAU = ["epidemic", "famine", "flood", "storm", "earthquake", "fire", "locusts", "eruption", "ruin"] as const;
+export const GENRES_DE_FLEAU = ["epidemic", "famine", "flood", "storm", "earthquake", "fire", "locusts", "eruption", "ruin", "land_ruined", "magic_disaster"] as const;
 
 /**
  * Une ville qui a existé : `[ville, fondation, maîtres successifs, population
@@ -113,11 +123,57 @@ export const zHistoryPresent = z.object({
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
   /**
+   * V4-36 (spec §15) — ce que les crises ont laissé à chaque ville, la trace la plus vive d'abord : `[rang de la trace, année, rang de la crise, 1 si
+   * elle vient d'ailleurs]`. Une ville sans trace n'y est pas. Absent d'un résumé écrit avant ce ticket.
+   */
+  traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
+  /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
+  land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
+  /**
+   * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
+   * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
+   */
+  thrones: z
+    .array(
+      z.tuple([
+        zId,
+        z.number().int().min(0).max(LOIS_DE_SUCCESSION.length - 1),
+        z.number().int().min(0).max(ELIGIBLES.length - 1),
+        z.tuple([z.union([z.literal(0), z.literal(1)]), zAnnee, z.number().int().min(-1).max(RAISONS_DE_CRISE.length - 1)]).nullable(),
+      ])
+    )
+    .max(2_000)
+    .optional(),
+  /**
+   * V4-50 (spec §24) — les violences dont une ville porte la marque, la plus vive d'abord : `[année, rang de la forme, force de 1 à 10, État qui l'a
+   * faite, peuple visé]`. Une ville sans marque n'y est pas.
+   */
+  scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
+  /**
+   * V4-52 (spec §25) — les courants encore suivis : `[identifiant, nom, sa famille (`null` : une religion mère), rangs de ses écarts]` ; et ce que
+   * pratique chaque ville, le premier d'abord : `[rang dans creeds, part en dixièmes, rang du statut]`. Absents d'un résumé écrit avant ce ticket.
+   */
+  creeds: z.array(z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200).nullable(), z.array(z.number().int().min(0).max(CLES_D_ECARTS.length - 1)).max(ECARTS_MAX)])).max(1_000).optional(),
+  faiths: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(999), z.number().int().min(1).max(10), z.number().int().min(0).max(STATUTS_DE_FOI.length - 1)])).max(FOIS_MAX)])).max(5_000).optional(),
+  /** V4-42 (spec §26) — les puissances en place : `[ville du siège, rang du genre, rang de la conduite, année, nom, les villes qu'elle tient]`. */
+  powers: z.array(z.tuple([zId, z.number().int().min(0).max(GENRES_DE_PUISSANCE.length - 1), z.number().int().min(0).max(CONDUITES.length - 1), zAnnee, z.string().min(1).max(120), z.array(zId).max(200)])).max(200).optional(),
+  /** V4-42 — la place de la magie dans les villes, en dixièmes ; une ville absente n'en a presque pas. */
+  magic: z.array(z.tuple([zId, z.number().int().min(1).max(10)])).max(5_000).optional(),
+  /** V4-42 — les terres marquées : `[ville ou ruine, 1 sacrée ou 0 maudite, année]`. */
+  hallows: z.array(z.tuple([zId, z.union([z.literal(0), z.literal(1)]), zAnnee])).max(5_000).optional(),
+  /** V4-42 — ce qui a marqué la magie des terres depuis trois siècles, pour l'empreinte : `[lieu, rang dans GENRES_DE_PRODIGE, début, fin ou null, rang de la teinte]`. */
+  prodigies: z.array(z.tuple([zId, z.number().int().min(0).max(3), zAnnee, zAnnee.nullable(), z.number().int().min(0).max(TEINTES.length - 1)])).max(5_000).optional(),
+  /**
    * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le
    * niveau de leurs prix (1 : l'ordinaire, non écrit), et l'événement où ils
    * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
    */
   money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
+   * V4-87 (spec §28) — les édits en vigueur : `[État, rang de la politique, rang de la famille de denrées, année]`.
+   * Absent quand aucun État n'en a, et d'un résumé écrit avant ce ticket.
+   */
+  edicts: z.array(z.tuple([zId, z.number().int().min(0).max(POLITIQUES.length - 1), z.number().int().min(0).max(FAMILLES_DE_DENREES.length - 1), zAnnee])).max(6_000).optional(),
   /**
    * V4-217 (spec §13.5) — par État, le statut de ses quatre commerces de
    * l'ombre (rangs de `STATUTS_LEGAUX`, dans l'ordre de
@@ -146,7 +202,7 @@ export type HistoryPresent = z.infer<typeof zHistoryPresent>;
  * `ROLES_DU_RESUME`), peuple, maison (identifiant, nom), État, ville,
  * naissance, mort (`null` : vivante au présent), événements (`idOf`), importance.
  */
-export const ROLES_DU_RESUME = ["general", "chef", "fondateur", "heros", "guide"] as const;
+export const ROLES_DU_RESUME = ["general", "chef", "fondateur", "heros", "guide", "prophete"] as const;
 export const zResumeFigure = z.tuple([
   z.string().min(1).max(200),
   z.number().int().min(0).max(2),
@@ -201,7 +257,7 @@ export type ResumeArtefact = z.infer<typeof zResumeArtefact>;
  * garde pas : il se redéduit, à graine fixe (`contenuDuLieu`).
  */
 export const zResumeLieu = z.tuple([
-  z.number().int().min(0).max(7),
+  z.number().int().min(0).max(8),
   z.string().min(1).max(200),
   zId,
   z.number().nonnegative(),
@@ -225,7 +281,7 @@ export const zResumeRecit = z.tuple([
   z.number().int().min(0).max(2),
   z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]).nullable(),
   zId.nullable(),
-  z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200)]).nullable(),
+  z.tuple([zId.nullable(), z.string().min(1).max(200), z.string().min(1).max(200)]).nullable(),
 ]);
 export type ResumeRecit = z.infer<typeof zResumeRecit>;
 
@@ -254,6 +310,12 @@ export const zHistorySummary = z.object({
   legends: z.array(zResumeLegende).max(500).optional(),
   /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */
   artefacts: z.array(zResumeArtefact).max(200).optional(),
+  /** V4-42 — les figures et les royaumes disparus qui pratiquaient la magie (leurs identifiants). Absent d'un résumé écrit avant : on le tire encore. */
+  mages: z.array(z.string().min(1).max(220)).max(2_000).optional(),
+  /** V4-37 (spec §16) — la langue de nommage de chaque peuple ; absente d'un résumé écrit avant ce ticket. */
+  tongues: z.array(z.tuple([zId, zLangue])).max(200).optional(),
+  /** V4-37 — les noms perdus des villes : `[ville, année où elle en change, ancien nom]`. */
+  oldNames: z.array(z.tuple([zId, zAnnee, z.string().min(1).max(120)])).max(10_000).optional(),
   /** V4-43 — les lieux d'aventure ; absents d'un résumé écrit avant ce ticket. */
   places: z.array(zResumeLieu).max(5_000).optional(),
   /** V4-45 — les faits dont chaque camp garde sa version ; absents d'un résumé écrit avant ce ticket. */

@@ -84,7 +84,7 @@ describe("soloNarrationToolSchema", () => {
 
 describe("V4-20 — le moteur lit le déplacement et la durée : six champs quittent le schéma", () => {
   it("l'outil n'offre plus move_to, walk_street, enter_room, leave_room, room_with ni elapsed", () => {
-    const tool = soloNarrationToolSchema(["mabelle"], ["loc-1"], { offerableQuestIds: ["q1"] }) as unknown as { properties: Record<string, unknown> };
+    const tool = soloNarrationToolSchema(["mabelle"], ["loc-1"]) as unknown as { properties: Record<string, unknown> };
     for (const champ of ["move_to", "walk_street", "enter_room", "leave_room", "room_with", "elapsed"]) expect(tool.properties[champ], champ).toBeUndefined();
   });
   it("un ancien champ envoyé quand même est refusé, comme tout champ inconnu (schéma strict)", () => {
@@ -111,61 +111,9 @@ describe("V4-22 — le moteur décide ce que disent les présents : six champs q
   });
 });
 
-describe("V3.2-116 — notice_quest", () => {
-  it("une annonce n'a pas de donneur, et jamais de somme", () => {
-    const annonce = { title: "Loups au moulin", objectives: [{ text: "Chasser les loups" }], stakes: "serieux" };
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: annonce }).success).toBe(true);
-    expect("notice_quest" in soloNarrationToolSchema([]).properties).toBe(true);
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: { ...annonce, stakes: "enorme" } }).success).toBe(false);
-    const parsed = soloNarrationSchema([]).safeParse({ narration: "x", notice_quest: { ...annonce, reward: 50 } });
-    expect(parsed.success && "reward" in (parsed.data.notice_quest ?? {})).toBe(false);
-  });
-});
-
-describe("V3.2-94 — new_quest et quest_offer", () => {
-  const quete = { giver_id: "mira", title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", item: "anneau" }], stakes: "modeste" };
-  it("accepte une quête confiée par un présent, ou une quête à confier de la liste", () => {
-    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: quete }).success).toBe(true);
-    expect(soloNarrationSchema(["mira"], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q1" } }).success).toBe(true);
-  });
-  it("rejette un donneur absent, un enjeu hors liste, une quête hors liste", () => {
-    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, giver_id: "inconnu" } }).success).toBe(false);
-    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, stakes: "enorme" } }).success).toBe(false);
-    expect(soloNarrationSchema(["mira"], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q2" } }).success).toBe(false);
-  });
-  it("l'outil n'offre new_quest qu'avec des présents, quest_offer qu'avec des quêtes à confier", () => {
-    expect("new_quest" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("new_quest" in soloNarrationToolSchema(["mira"]).properties).toBe(true);
-    expect("quest_offer" in soloNarrationToolSchema(["mira"]).properties).toBe(false);
-    expect("quest_offer" in soloNarrationToolSchema(["mira"], [], { offerableQuestIds: ["q1"] }).properties).toBe(true);
-  });
-});
-
-describe("V3.2-95 — quest_step, une étape ouverte par son repère", () => {
-  it("accepte un repère d'étape ouverte, rejette un repère inventé", () => {
-    expect(soloNarrationSchema([], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E1" } }).success).toBe(true);
-    expect(soloNarrationSchema([], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E9" } }).success).toBe(false);
-  });
-  it("sans étape ouverte, l'outil n'offre pas quest_step", () => {
-    expect("quest_step" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("quest_step" in soloNarrationToolSchema([], [], { questStepIds: ["E1"] }).properties).toBe(true);
-  });
-});
-
-describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", () => {
-  it("accepte un repère connu, refuse un repère inventé", () => {
-    expect(soloNarrationSchema([], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I1" } }).success).toBe(true);
-    expect(soloNarrationSchema([], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I4" } }).success).toBe(false);
-  });
-  it("sans intrigue touchée, l'outil n'offre pas intrigue_help", () => {
-    expect("intrigue_help" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("intrigue_help" in soloNarrationToolSchema([], [], { intrigueIds: ["I1"] }).properties).toBe(true);
-  });
-});
-
-describe("V4-23 — les gestes du personnage ne sont plus proposés par l'IA", () => {
-  it("ni ressenti, ni haut fait, ni surnom dans l'outil", () => {
-    const outil = JSON.stringify(soloNarrationToolSchema(["npc-1"], ["npc-1"]));
-    for (const champ of ["npc_feelings", "pc_deed", "pc_title"]) expect(outil).not.toContain(champ);
+describe("V4-24 — le récit ne propose plus rien sur les quêtes ni les intrigues", () => {
+  it.each(["new_quest", "quest_offer", "notice_quest", "quest_step", "intrigue_help"])("%s n'est ni offert au modèle, ni accepté", (champ) => {
+    expect(champ in soloNarrationToolSchema(["mira"], ["loc-1"]).properties).toBe(false);
+    expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", [champ]: { title: "Le trésor" } }).success).toBe(false);
   });
 });

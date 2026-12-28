@@ -51,6 +51,8 @@ const zItemCommon = z.object({
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */
   conjured: z.literal("pact").optional(),
+  /** V4-247 (Chaudron bouillonnant de Tasha) : la règle qui l'a fait apparaître (`give_item`) ; relancée, elle reprend ce qui reste. */
+  conjured_by: z.string().min(1).max(80).optional(),
   /**
    * V4-197 (brique `bond_weapon`) : l'arme est liée à cette entité par une aptitude (un rituel). Un fait de jeu qui
    * suit l'arme d'un sac à l'autre : le Désarmement ne la fait pas lâcher, la convocation (`summon_bonded`) la rend en main.

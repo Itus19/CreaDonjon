@@ -183,7 +183,7 @@ export async function creerLesPagesDesVilles(
       entityId: pageDeVille(k).id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
-      data: villeAuPresent(s, map.history) as unknown as Json,
+      data: villeAuPresent(s, map.history, map.world.cultures) as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,

@@ -15,7 +15,6 @@ let contextes: Record<string, unknown>[] = [];
 const espions = {
   insertSessionEvent: vi.fn(async () => ({ id: "evt-recit" })),
   recordSketch: vi.fn(async () => undefined),
-  demande: vi.fn(async () => undefined),
   avance: vi.fn(async () => null),
   revelerNomsDits: vi.fn(async () => undefined),
   revelerEsquisses: vi.fn(async () => undefined),
@@ -28,12 +27,11 @@ vi.mock("@/src/server/repos/sessions", async (reel) => ({ ...(await reel<object>
 vi.mock("@/src/server/services/turnContext", () => ({
   buildSoloTurnContext: async (_s: unknown, p: { conteuse?: string }) => {
     contextes.push(p);
-    return { text: "le contexte du tour", npcIds: [], knownEntityIds: [], recentNarrations: [], addressedNpcId: "esquisse-1", addressedIsQuestion: true, npcs: [{ id: "esquisse-1", name: "Une rousse", attitudeLabel: null, zone: "near" }], trueNames: [{ entityId: "e", trueName: "Mabelle" }], offerableQuestIds: [], questSteps: [], intrigueStates: [], menaceStates: [], cityId: null, intrigueTokens: [], wikiRooms: [], playerName: "Perrin" };
+    return { text: "le contexte du tour", npcIds: [], knownEntityIds: [], recentNarrations: [], addressedNpcId: "esquisse-1", addressedIsQuestion: true, npcs: [{ id: "esquisse-1", name: "Une rousse", attitudeLabel: null, zone: "near" }], trueNames: [{ entityId: "e", trueName: "Mabelle" }], wikiRooms: [], playerName: "Perrin" };
   },
 }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: vi.fn(), recordSketchSpeechAndMaybeAnchor: espions.recordSketch, revelerEsquissesNommees: espions.revelerEsquisses }));
 vi.mock("@/src/server/services/nomPourLaTable", () => ({ revelerNomsDits: espions.revelerNomsDits }));
-vi.mock("@/src/server/services/demandeApresRecit", () => ({ demanderDeLAideApresLeRecit: espions.demande }));
 vi.mock("@/src/server/services/narrationScene", () => ({ advanceSceneAfterNarration: espions.avance }));
 
 const { narrateSoloTurn } = await import("./soloNarration");
@@ -71,7 +69,7 @@ beforeEach(() => {
 
 /** Tout ce que le tour fait au jeu après le récit, sans le texte ni la durée. */
 function effets() {
-  return [espions.recordSketch, espions.demande, espions.avance].map((e) => (e.mock.calls as unknown[][]).map((appel) => appel.slice(1)));
+  return [espions.recordSketch, espions.avance].map((e) => (e.mock.calls as unknown[][]).map((appel) => appel.slice(1)));
 }
 
 describe("le récit en texte simple", () => {
@@ -93,7 +91,7 @@ describe("le récit en texte simple", () => {
       await narrateSoloTurn(supabase, provider, params);
       parCran.push(effets());
     }
-    expect(parCran[0]!.map((appels) => appels.length)).toEqual([1, 1, 1]);
+    expect(parCran[0]!.map((appels) => appels.length)).toEqual([1, 1]);
     expect(parCran[1]).toEqual(parCran[0]);
     expect(parCran[2]).toEqual(parCran[0]);
     const consignes = corps.map((c) => (c.messages as { content: string }[])[0]!.content);
@@ -127,12 +125,6 @@ describe("le récit en texte simple", () => {
     reponse = "<think>rien</think>";
     expect(await narrateSoloTurn(supabase, provider, params)).toMatchObject({ ok: false });
     expect(espions.insertSessionEvent).not.toHaveBeenCalled();
-  });
-
-  it("« raconter autrement » ne redemande pas d'aide", async () => {
-    recit = { cran: "petit" };
-    await narrateSoloTurn(supabase, provider, { ...params, npcCheckAllowed: false });
-    expect(espions.demande).not.toHaveBeenCalled();
   });
 
   it("le cran grand où l'IA propose garde l'ancien récit structuré, réglage lu à chaque tour", async () => {

@@ -1,6 +1,5 @@
 import type { ReserveARepartir } from "@/lib/ui/activationApi";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
-import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
 import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -284,93 +283,6 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   if (genre === "end_effect") return { genre: "spell_effect", niveau, geste: "dissiper" };
   if (genre === "detect") return { genre: "spell_effect", niveau, geste: "deceler" };
   return { genre: null, niveau };
-}
-
-/**
- * V4-129 — ce que le magicien Évocateur peut choisir au lancer de ce sort, à la table (esquisse A) :
- * la Surcharge (Évocateur 14 : sort de niveau 1 à 5 qui inflige des dégâts) et l'épargne du Façonneur de
- * sorts (Évocateur 6 : un sort d'évocation à sauvegarde). Le serveur revérifie tout (`castSpell`, `targetedRoll`).
- */
-export function choixDuMagicien(p: {
-  classes: readonly { class: { kind: string; key?: string }; level: number; subclass: { kind: string; key?: string } | null }[];
-  genre: GenreSort | null;
-  niveau: number;
-  ecole: string | undefined;
-}): { surcharge: boolean; epargne: boolean } {
-  const magicien = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "wizard");
-  const evocateur = magicien?.subclass?.kind === "rule" && magicien.subclass.key === "evoker";
-  const niveauMagicien = evocateur ? (magicien?.level ?? 0) : 0;
-  const degats = p.genre === "spell_attack" || p.genre === "spell_save";
-  return {
-    surcharge: niveauMagicien >= 14 && degats && p.niveau >= 1 && p.niveau <= 5,
-    epargne: niveauMagicien >= 6 && p.genre === "spell_save" && (p.ecole ?? "").toLowerCase() === "evocation",
-  };
-}
-
-/**
- * V4-171 (esquisse 2A) — l'Intervention divine se propose au lancer d'un sort du 1er au 5e niveau
- * pour un clerc de niveau 10 ou plus, et Souhait au niveau 20 (Intervention divine suprême). Le
- * serveur revérifie tout : sort de clerc, pas une réaction, usage restant (`interventionPermise`).
- */
-export function interventionDivineProposee(p: {
-  classes: readonly { class: { kind: string; key?: string }; level: number }[];
-  spellKey: string;
-  niveau: number;
-}): boolean {
-  const clerc = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "cleric")?.level ?? 0;
-  if (p.spellKey === "wish") return clerc >= 20;
-  return clerc >= 10 && p.niveau >= 1 && p.niveau <= 5;
-}
-
-/**
- * V4-130 (esquisses A et B) — ce que le barbare peut choisir à une attaque d'arme, d'après son
- * niveau : la Témérité (2), le Coup brutal (9 : Appuyé, Au jarret ; 13 : Stupéfiant, Déchirant ;
- * 17 : deux effets à la fois). Le serveur revérifie tout (première attaque, Force, Témérité prise).
- */
-export function choixDuBarbare(p: { classes: readonly { class: { kind: string; key?: string }; level: number }[] }): {
-  temerite: boolean;
-  coupBrutal: boolean;
-  effets: CoupBrutalUi[];
-  maxEffets: number;
-} {
-  const niveau = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "barbarian")?.level ?? 0;
-  const coupBrutal = niveau >= 9;
-  return {
-    temerite: niveau >= 2,
-    coupBrutal,
-    effets: !coupBrutal ? [] : niveau >= 13 ? ["forceful", "hamstring", "staggering", "sundering"] : ["forceful", "hamstring"],
-    maxEffets: !coupBrutal ? 0 : niveau >= 17 ? 2 : 1,
-  };
-}
-type CoupBrutalUi = (typeof COUPS_BRUTAUX)[number];
-
-/**
- * V4-172 (esquisses 1A et 2A) — ce que le moine choisit à la table, d'après ses niveaux : la frappe à mains
- * nues (Arts martiaux, niveau 1) et sa frappe d'action Bonus, le Déluge de coups (2), Étourdir (5), les
- * Techniques de la Paume (Credo de la Paume, 3) et la Paume vibratoire (17). Le serveur revérifie tout.
- */
-export function choixDuMoine(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): {
-  mainsNues: boolean;
-  deluge: boolean;
-  etourdir: boolean;
-  paume: boolean;
-  vibratoire: boolean;
-} {
-  const moine = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "monk");
-  const niveau = moine?.level ?? 0;
-  const paume = moine?.subclass?.kind === "rule" && moine.subclass.key === "warrior-of-the-open-hand";
-  return { mainsNues: niveau >= 1, deluge: niveau >= 2, etourdir: niveau >= 5, paume: paume && niveau >= 3, vibratoire: paume && niveau >= 17 };
-}
-
-/** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
-/** V4-195 (Coup au but) : le sort est connu (bloc de sorts de la fiche) : la pastille rejoint l'attaque d'arme. */
-export function connaitLeCoupAuBut(sorts: { known?: readonly { ref: { kind: string; key?: string } }[] } | null | undefined): boolean {
-  return (sorts?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === "true-strike");
-}
-
-export function armeSacreeOfferte(p: { classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[] }): boolean {
-  const paladin = p.classes.find((c) => c.class.kind === "rule" && c.class.key === "paladin");
-  return !!paladin && paladin.level >= 3 && paladin.subclass?.kind === "rule" && paladin.subclass.key === "oath-of-devotion";
 }
 
 /**

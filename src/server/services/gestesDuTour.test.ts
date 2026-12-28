@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { defaultRuntimeState } from "@/src/core/schemas/runtimeState";
+import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 
 /** V4-23 — Câblage des gestes : qui est là et voit, le jet du tour, les écritures liées au tour. La lecture de la phrase est testée dans `src/core/psyche/gestesDuTour.test.ts`. */
@@ -15,6 +16,9 @@ let souvenirs: { summary: string }[] = [];
 let avant: string[] = [];
 let lectures = 0;
 const ressentis: { propositions: { npcId: string; cause: string; weight: string }[]; presentIds: string[]; sessionId: string; sessionEventId: string }[] = [];
+let blocsIntrigue: { data: unknown }[] = [];
+let lecturesIntrigues = 0;
+const servies: { seed: number; sessionId: string }[] = [];
 const faits: { scene: Record<string, unknown>; faits: Record<string, unknown>[] }[] = [];
 
 vi.mock("server-only", () => ({}));
@@ -33,7 +37,15 @@ vi.mock("@/src/server/services/ressentiDuGeste", () => ({
     ressentis.push(p);
   },
 }));
-vi.mock("@/src/server/services/hautsFaits", () => ({
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksOfTypeForWorld: async () => (lecturesIntrigues++, blocsIntrigue) }));
+vi.mock("@/src/server/services/intrigues", () => ({
+  aiderIntrigue: async (_s: unknown, p: { seed: number; sessionId: string }) => {
+    servies.push({ seed: p.seed, sessionId: p.sessionId });
+    return true;
+  },
+}));
+vi.mock("@/src/server/services/hautsFaits", async (original) => ({
+  ...(await original<typeof import("@/src/server/services/hautsFaits")>()),
   ecrireHautsFaits: async (_s: unknown, scene: Record<string, unknown>, f: Record<string, unknown>[]) => {
     if (f.length > 0) faits.push({ scene, faits: f });
   },
@@ -43,11 +55,14 @@ const { retenirLesGestes } = await import("./gestesDuTour");
 const supabase = {} as SupabaseClient<Database>;
 const sceneAvec = (ids: string[], plus: Partial<SceneState> = {}): SceneState => ({ ...emptyScene("taverne"), present: [PJ, ...ids].map((entityId) => ({ entityId, zone: "near" as const })), ...plus });
 const jouer = (phrase: string, plus: Partial<Parameters<typeof retenirLesGestes>[1]> = {}) =>
-  retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM]), phrase, detail: {}, soins: [], ...plus });
+  retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM]), phrase, detail: {}, soins: [], ...plus }).then((r) => r.gestes);
 
 beforeEach(() => {
   admin = true;
   [etats, lignes, souvenirs, avant] = [[], [], [], []];
+  blocsIntrigue = [];
+  lecturesIntrigues = 0;
+  servies.length = 0;
   lectures = 0;
   ressentis.length = 0;
   faits.length = 0;
@@ -86,6 +101,12 @@ describe("retenirLesGestes — V4-23", () => {
     expect(faits[0]!.faits).toMatchObject([{ kind: "vol", victimId: BRAM, victimeTemoin: true }]);
   });
 
+  it("V4-47 : l'acte et le nombre de ses témoins reviennent à l'appelant, pour la loi du lieu", async () => {
+    const detail = { intent: { kind: "skill_check", action_id: "sleight_of_hand", target_id: `entity:${BRAM}` }, check: { verdict: "fail" } };
+    const r = await retenirLesGestes(supabase, { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: PJ, pcName: "Ash", scene: sceneAvec([BRAM, MIRA]), phrase: "je vole la bourse de Bram", detail, soins: [] });
+    expect(r.actes).toMatchObject([{ kind: "vol", temoins: 2 }]);
+  });
+
   it("un vol réussi : personne n'a rien vu", async () => {
     expect(await jouer("je vole la bourse de Bram", { detail: { intent: { kind: "skill_check", action_id: "sleight_of_hand", target_id: `entity:${BRAM}` }, check: { verdict: "success" } } })).toBe(0);
   });
@@ -102,5 +123,15 @@ describe("retenirLesGestes — V4-23", () => {
     await jouer("", { scene: sceneAvec([BRAM], { activeCombatId: "cb" }), soins: [{ who: "participant:l1", from: 0 }, { who: PJ, from: 2 }] });
     expect(ressentis[0]!.propositions).toMatchObject([{ npcId: BRAM, cause: "Tu lui as sauvé la vie." }]);
     expect(faits[0]!.faits).toMatchObject([{ kind: "sauvetage" }]);
+  });
+
+  it("V4-24 : nuire à la cible d'une intrigue touchée la sert ; un geste sans rapport ne lit aucune intrigue", async () => {
+    const gabarit = INTRIGUE_TEMPLATES.find((t) => t.roles.some((r) => r.kind === "target" || r.kind === "victim"))!;
+    const role = gabarit.roles.find((r) => r.kind === "target" || r.kind === "victim")!;
+    blocsIntrigue = [{ data: { __v: 1, templateKey: gabarit.key, siteId: "ville", roles: { [role.key]: BRAM }, seed: 7, status: "active", stage: 0, stageEndsWeek: 3, startedWeek: 1, endedWeek: null, questBlockId: "q" } }];
+    await jouer("je lui rends sa bourse");
+    expect([lecturesIntrigues, servies]).toEqual([0, []]);
+    await jouer("je menace Bram");
+    expect(servies).toEqual([{ seed: 7, sessionId: "s" }]);
   });
 });

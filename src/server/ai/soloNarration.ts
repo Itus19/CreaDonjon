@@ -20,7 +20,6 @@ import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
 import type { SceneView } from "@/lib/solo/types";
-import { loadSceneView } from "@/src/server/services/soloScene";
 import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -31,13 +30,7 @@ import type { RaisonSansNarration } from "@/src/core/ai/providerError";
 import { AiProviderError, type AiProvider } from "./provider";
 import { AiRateLimitError, runAiCompletion } from "./callAi";
 import type { WorldNoteAspect } from "@/src/core/ai/npcPortrait";
-import type { SoloNarrationQuestIds } from "@/src/core/ai/soloNarrationProposal";
-import type { AnnonceProposee, EtapeProposee, QuestStakes } from "@/src/core/rules/soloQuests";
-import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
-import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
-import { aiderIntrigue, contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
-import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresRecit";
 import type { MorceauDeRecit } from "@/src/core/ai/conteuse";
 import { iaPropose } from "@/src/core/campaigns/recit";
 import { conterLeTour, mesureDuRecit } from "./soloConteuse";
@@ -82,8 +75,6 @@ export interface SoloNarrationParams {
   facts: string[];
   changes: string[];
   hints: string[];
-  /** V3.2-52 — faux pour « raconter autrement » : un tour déjà joué ne relance jamais le dé d'un PNJ. */
-  npcCheckAllowed?: boolean;
   /** V3.2-100 — les PV max du personnage quand le tour vient de les calculer ; sans eux, le contexte dit les PV seuls. */
   playerHpMax?: number | null;
   /** V4-18 — reçoit le récit en texte simple à mesure qu'il s'écrit. L'ancien récit structuré, validé d'un bloc, ne l'appelle jamais. */
@@ -112,15 +103,6 @@ interface NarrationAttempt {
   npcReaction?: { npcId: string; text: string };
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
-  /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
-  newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
-  /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
-  questStep?: { token: string };
-  /** V3.2-112 — l'intrigue touchée que le récit montre servie, par son repère (`I1`) ; le moteur la fait avancer plus tôt. */
-  intrigueHelp?: { token: string };
-  questOffer?: { questBlockId: string };
-  /** V3.2-116 — une quête lue sur une annonce ; le moteur fixe la somme affichée. */
-  noticeQuest?: AnnonceProposee;
   invalidReason?: string;
   /** V4-17 — la durée de l'appel, pour conseiller un cran. */
   ms?: number;
@@ -137,8 +119,7 @@ async function attemptNarration(
   npcIds: string[],
   knownEntityIds: string[],
   userId: string,
-  campaignId: string,
-  quests: SoloNarrationQuestIds = {}
+  campaignId: string
 ): Promise<NarrationAttempt> {
   const debut = Date.now();
   const result = await runAiCompletion(
@@ -150,7 +131,7 @@ async function attemptNarration(
         { role: "system", content: systemPrompt },
         { role: "user", content: context },
       ],
-      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, quests) }],
+      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds) }],
       // V3.2-102 : en local, la réponse est contrainte par le schéma de l'outil ; un plafond contre une sortie qui s'emballe.
       structuredOutput: true,
       temperature: NARRATION_TEMPERATURE,
@@ -166,7 +147,7 @@ async function attemptNarration(
     return { ok: false, invalidReason: "aucun appel d'outil", inputTokens: result.inputTokens, outputTokens: result.outputTokens };
   }
 
-  const parsed = soloNarrationSchema(npcIds, knownEntityIds, quests).safeParse(call.input);
+  const parsed = soloNarrationSchema(npcIds, knownEntityIds).safeParse(call.input);
   if (!parsed.success) {
     const reason = parsed.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`).join(" ; ");
     return { ok: false, invalidReason: reason, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
@@ -179,14 +160,6 @@ async function attemptNarration(
     worldNote: parsed.data.world_note
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
-    newQuest: parsed.data.new_quest
-      ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: ENJEU_DUNE_QUETE_LIBRE }
-      : undefined,
-    questOffer: parsed.data.quest_offer ? { questBlockId: parsed.data.quest_offer.quest_id } : undefined,
-    questStep: parsed.data.quest_step ? { token: parsed.data.quest_step.step_id } : undefined,
-    intrigueHelp: parsed.data.intrigue_help ? { token: parsed.data.intrigue_help.intrigue_id } : undefined,
-    // V3.2-112 — une quête libre reste modeste : les enjeux sérieux et grands naissent des intrigues.
-    noticeQuest: parsed.data.notice_quest ? { ...parsed.data.notice_quest, stakes: ENJEU_DUNE_QUETE_LIBRE } : undefined,
     ms,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
@@ -274,18 +247,13 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   const systemPrompt = soloSystemPrompt(reglages.recit, TOOL_NAME);
 
   const { text: context, npcIds, knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token) };
   marque("contexte de narration");
-  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
+  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId);
   marque("première narration (IA et application)");
   if (!first.ok) return first;
 
   let chosen = first;
   const chosenNpcs = npcs;
-  // V3.2-95 : la table jeton → étape.
-  const chosenSteps = firstContext.questSteps;
-  // V3.2-112 : la table repère → intrigue.
-  const chosenIntrigues = firstContext.intrigueTokens;
   // V4-18 (ADR 0148, point 7) : en local, un seul essai ; un second doublerait une attente déjà longue.
   const secondEssaiPermis = !provider.capabilities().isLocal;
   if (secondEssaiPermis && addressedNpcId && addressedIsQuestion && first.npcReaction?.npcId !== addressedNpcId) {
@@ -295,10 +263,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     // garde celui où ce PNJ répond ; sinon le premier, déjà valide. Sans
     // question, le silence du PNJ est un choix légitime du narrateur : pas
     // de second essai (V3.2-17).
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId);
     if (second.ok && second.npcReaction?.npcId === addressedNpcId) chosen = second;
   } else if (secondEssaiPermis && recentNarrations.length > 0 && maxSimilarityToRecent(first.narration!, recentNarrations) > SIMILARITY_THRESHOLD) {
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId);
     if (second.ok) {
       const firstScore = maxSimilarityToRecent(first.narration!, recentNarrations);
       const secondScore = maxSimilarityToRecent(second.narration!, recentNarrations);
@@ -404,91 +372,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-94 — une tâche confiée dans le récit : le moteur valide et pose la carte de l'offre.
-  // Un tour déjà joué (« raconter autrement ») ne repropose rien. Best-effort.
-  if (params.npcCheckAllowed !== false && (chosen.newQuest || chosen.questOffer || chosen.noticeQuest)) {
-    try {
-      const offert = await offrirQuete(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        playerEntityId: params.playerEntityId,
-        offre: chosen.questOffer
-          ? { kind: "existante", blockId: chosen.questOffer.questBlockId }
-          : chosen.newQuest
-            ? { kind: "nouvelle", quete: chosen.newQuest }
-            : { kind: "annonce", quete: chosen.noticeQuest! },
-      });
-      if (!offert.ok) console.warn(`Quête proposée refusée par le moteur (${offert.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Offre de quête impossible", erreur);
-    }
-  }
-
-  // V3.2-112 — un PNJ du casting présent demande de l'aide, si la destinée le permet et qu'aucune quête n'a été proposée ce tour.
-  // Un tour déjà joué ne redemande rien. Best-effort : la narration ci-dessus est acquise ; le fait sert au tour suivant.
-  if (params.npcCheckAllowed !== false && !chosen.newQuest && !chosen.questOffer && !chosen.noticeQuest) {
-    await demanderDeLAideApresLeRecit(
-      supabase,
-      {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        playerEntityId: params.playerEntityId,
-        destiny: reglages.solo_destiny,
-      },
-      firstContext
-    );
-  }
-
-  // V3.2-112 — le récit montre le personnage servir une intrigue touchée : le moteur la fait avancer plus tôt.
-  // Un tour déjà joué ne la pousse pas deux fois. Best-effort.
-  const aidee = chosen.intrigueHelp ? chosenIntrigues.find((t) => t.token === chosen.intrigueHelp!.token) : undefined;
-  if (params.npcCheckAllowed !== false && aidee) {
-    try {
-      await aiderIntrigue(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.userId, seed: aidee.seed, sessionId: params.sessionId });
-    } catch (erreur) {
-      console.error("Intrigue impossible à faire avancer", erreur);
-    }
-  }
-
-  // V3.2-95 — le récit dit une étape accomplie : le moteur vérifie, coche, et remet la récompense à la réussite.
-  // Un tour déjà joué (« raconter autrement ») ne recoche rien : la récompense n'est remise qu'une fois. Best-effort.
-  const etape = chosen.questStep ? chosenSteps.find((e) => e.token === chosen.questStep!.token) : undefined;
-  let queteChangee = false;
-  if (params.npcCheckAllowed !== false && etape) {
-    try {
-      const cochee = await cocherEtapeDeQuete(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        callerId: params.userId,
-        playerEntityId: params.playerEntityId,
-        blockId: etape.blockId,
-        objectiveId: etape.objectiveId,
-      });
-      if (cochee.ok) {
-        queteChangee = true;
-        // V3.2-112 — une quête née d'une intrigue, réussie : l'intrigue est déjouée.
-        if (cochee.reussie) {
-          try {
-            await contrecarrerIntrigueDeQuete(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.userId, questBlockId: etape.blockId, sessionId: params.sessionId });
-          } catch (erreur) {
-            console.error("Intrigue liée à la quête impossible à déjouer", erreur);
-          }
-        }
-      } else console.warn(`Étape de quête refusée par le moteur (${cochee.raison})`);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Étape de quête impossible à cocher", erreur);
-    }
-  }
-
   // V3.2-31 — les allées et venues que cette narration a reçues sont dites. V4-20 : le temps
   // du tour et le déplacement ont été décidés par le moteur AVANT le récit (`playTurn`).
   let time: GameTime | null = null;
@@ -498,23 +381,12 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     // Ignoré volontairement : la narration ci-dessus est déjà acquise.
     console.error("Allées et venues non marquées dites après la narration", erreur);
   }
-  let scene: SceneView | null = null;
-  // V3.2-95 — une étape cochée change la colonne Quêtes : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5).
-  if (queteChangee) {
-    try {
-      scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
-    } catch (erreur) {
-      console.error("Relecture de la scène après une étape de quête impossible", erreur);
-    }
-  }
-
   return {
     ok: true,
     eventId: event.id,
     narration: chosen.narration,
     npcReaction: chosen.npcReaction,
     ...(time ? { time } : {}),
-    ...(scene ? { scene } : {}),
     // Le cout de CHAQUE essai (garde ou non) est deja dans `ai_usage_log`,
     // un appel = une ligne, sans exception (regle absolue 13) — ce qui est
     // rendu ici decrit seulement l'essai retenu, jamais un total a
@@ -525,8 +397,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
 }
 
 export type ReconstructTurnResult =
-  /** `npcCheckAllowed` : faux pour l'ouverture, où personne n'a encore rien tenté (aucun jet de PNJ, comme à sa première narration). */
-  | { ok: true; playerAction: string; facts: string[]; changes: string[]; hints: string[]; npcCheckAllowed?: boolean }
+  | { ok: true; playerAction: string; facts: string[]; changes: string[]; hints: string[] }
   | { ok: false; reason: string };
 
 /**
@@ -548,7 +419,7 @@ export async function reconstructTurnForNarration(supabase: TypedClient, session
   if (ouverture?.source === OPENING_SOURCE) {
     const faits = Array.isArray(ouverture.changes_text) ? ouverture.changes_text.filter((f): f is string => typeof f === "string") : [];
     const apresAbsence = (ouverture.opening as { after_absence?: unknown } | undefined)?.after_absence === true;
-    return { ok: true, playerAction: consigneDOuverture(apresAbsence), facts: faits, changes: [], hints: [], npcCheckAllowed: false };
+    return { ok: true, playerAction: consigneDOuverture(apresAbsence), facts: faits, changes: [], hints: [] };
   }
   if (!rollOrAction || (rollOrAction.kind !== "roll" && rollOrAction.kind !== "player_action")) {
     return { ok: false, reason: "tour introuvable ou pas un roll/player_action" };

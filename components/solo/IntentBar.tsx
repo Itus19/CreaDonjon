@@ -21,6 +21,9 @@ import { encaisserDepuisPastille, lireTourSolo, raconterTour } from "@/lib/ui/so
 
 const JET_CONTRE_LA_MORT = "Jet contre la mort";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
+import QuestionDuTest from "@/components/solo/QuestionDuTest";
+import { testsProbables } from "@/src/core/rules/testsProbables";
+import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
 
 /**
  * **La bulle à hauteur fixe** (esquisse validée par l'auteur le 25 novembre).
@@ -86,6 +89,9 @@ const KIND_LABELS: Record<MechanicalIntentKind, string> = {
   ability_check: "Test",
   saving_throw: "Sauvegarde",
 };
+
+/** Les familles de test qu'une réponse à « Quel test ? » peut porter (V4-25). */
+type TestAnnonce = Exclude<MechanicalIntentKind, "weapon_attack" | "cast_spell">;
 
 /** Les familles du menu « Arme ou action ». */
 const KIND_GROUPS: Record<MechanicalIntentKind, string> = {
@@ -195,6 +201,7 @@ export default function IntentBar({
   etatIa,
   choixModele,
   montrerIssue,
+  moteurDemande = false,
   suivreEnvoi,
   texteAEnvoyer,
   texteAProposer,
@@ -231,6 +238,8 @@ export default function IntentBar({
   suivreEnvoi?: (texte: string, genre: "tour" | "mj") => () => Promise<boolean>;
   /** V3.2-20 : réglage de partie — coupé, l'en-tête de la demande tait le DD (et la CA). */
   montrerIssue: boolean;
+  /** V4-25 : l'IA ne classe pas les phrases ; quand le lexique hésite, la barre propose deux ou trois tests. */
+  moteurDemande?: boolean;
   /**
    * V3.2-230 — une phrase toute prête (la ligne de voyage : « je reprends la
    * route »), jouée une fois par `id` comme une action libre, sans toucher au
@@ -275,6 +284,20 @@ export default function IntentBar({
   // V3.2-11 : ce qui se consomme sur place (une offre sans fiche de règle) peut aller sur l'ardoise, en campagne seulement.
   const canPutOnTab =
     campaignId !== null && trade?.direction === "buy" && tradeCatalog.offers.some((o) => o.id === trade.entryId && o.ruleKey === null && !o.lot && !o.wild);
+
+  /**
+   * V4-25 — la phrase que le lexique ne lit pas : la question se pose ici,
+   * avant tout envoi, et le tour part avec le test choisi. Rien pour une
+   * correction faite à la main, un échange, une question au MJ, un jet attendu.
+   */
+  const question = useMemo(
+    () =>
+      moteurDemande && !pending && !data.aTerre && !data.mort && !trade && overrideActionId === null && !looksLikeQuestion(text, GM_QUESTION_MARKERS_FR, SPEECH_STARTERS_FR)
+        ? testsProbables(text, data.catalog, TESTS_PROBABLES_FR)
+        : null,
+    [moteurDemande, pending, data.aTerre, data.mort, data.catalog, trade, overrideActionId, text]
+  );
+  const premierTestRef = useRef<HTMLButtonElement>(null);
 
   /**
    * Une correction porte sur LA phrase corrigee. Reecrire la phrase repart
@@ -438,7 +461,8 @@ export default function IntentBar({
     return arrive;
   }
 
-  async function play(onTab = false, phraseToutePrete?: string, sujet?: SujetChoisi) {
+  /** `reponse` (V4-25) : ce que la personne répond à « Quel test ? » ; ce n'est pas une correction, le moteur garde son palier. */
+  async function play(onTab = false, phraseToutePrete?: string, reponse?: IntentAction | "sans_jet", sujet?: SujetChoisi) {
     // À terre, le tour est un jet contre la mort : la phrase est facultative, le serveur l'ignore.
     const phrase = phraseToutePrete ?? (text.trim() || (data.aTerre ? JET_CONTRE_LA_MORT : ""));
     if (phrase.length === 0) return;
@@ -449,6 +473,10 @@ export default function IntentBar({
     try {
       const choice = data.aTerre || phraseToutePrete !== undefined
         ? { kind: "free" as const }
+        : reponse !== undefined
+        ? reponse === "sans_jet"
+          ? { kind: "free" as const }
+          : { kind: reponse.kind as TestAnnonce, actionId: reponse.id, targetId: chosenTargetId, advantage, dc: null }
         : trade
         ? { kind: "trade" as const, direction: trade.direction, entryId: trade.entryId, targetId: trade.target?.id ?? null, ...(onTab ? { onTab: true } : {}), ...(trade.qty ? { qty: trade.qty } : {}) }
         : chosenAction
@@ -468,7 +496,7 @@ export default function IntentBar({
       const res = await fetch("/api/solo/tour", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected: phraseToutePrete !== undefined ? false : corrected, choice, ...(sujet ? { sujet } : {}) }),
+        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected: phraseToutePrete !== undefined || reponse !== undefined ? false : corrected, choice, ...(sujet ? { sujet } : {}) }),
       });
       // Un `fetch` dont on ne teste pas `res.ok` est un bug
       // (docs/CHARTE-UI.md §5) : un echec silencieux laisserait l'ecran en
@@ -568,6 +596,11 @@ export default function IntentBar({
   function submit() {
     if (pending) void encash();
     else if (data.mort) return;
+    else if (question) {
+      // Rien ne part sans réponse : l'erreur d'un tour précédent s'efface devant la question, et le clavier y va.
+      setError(null);
+      requestAnimationFrame(() => premierTestRef.current?.focus());
+    }
     else if (data.aTerre || !cibleManquante) void play();
   }
 
@@ -642,7 +675,7 @@ export default function IntentBar({
   useEffect(() => {
     if (!texteAEnvoyer || dernierEnvoiExterne.current === texteAEnvoyer.id || busy) return;
     dernierEnvoiExterne.current = texteAEnvoyer.id;
-    void play(false, texteAEnvoyer.texte, texteAEnvoyer.sujet);
+    void play(false, texteAEnvoyer.texte, undefined, texteAEnvoyer.sujet);
     // `play` change à chaque rendu ; seul un nouvel envoi demandé doit le relancer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texteAEnvoyer]);
@@ -942,9 +975,19 @@ export default function IntentBar({
         <span aria-hidden="true" className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-ink-soft" />
         <span className="min-w-0 truncate">Le récit s&apos;écrit…</span>
       </span>
+    ) : question ? (
+      <QuestionDuTest
+        question={question}
+        premier={premierTestRef}
+        occupe={busy}
+        onTest={(test) => void play(false, undefined, test)}
+        onSansJet={() => void play(false, undefined, "sans_jet")}
+        onListe={() => setCorrecting(true)}
+      />
     ) : (
       etatIa
     );
+  const questionVisible = question !== null && error === null && !busy;
 
   return (
     // `px-4 py-3` et non le `p-6` des panneaux (charte §3) : cette barre reste
@@ -1016,7 +1059,7 @@ export default function IntentBar({
             <button
               type="button"
               className={isQuestion ? BTN_SECONDARY : BTN_PRIMARY}
-              onClick={() => void play()}
+              onClick={() => submit()}
               disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement || sortNonPrepare))}
               title={
                 data.aTerre
@@ -1036,9 +1079,10 @@ export default function IntentBar({
         )}
       </div>
 
-      <div className="flex h-6 min-w-0 items-center justify-between gap-3 text-xs">
+      {/* V4-25 : la question du test tient dans la même rangée ; sur téléphone elle passe à la ligne, sans le choix du modèle. */}
+      <div className={`flex min-w-0 items-center justify-between gap-3 text-xs ${questionVisible ? "min-h-6 md:h-6" : "h-6"}`}>
         {etat}
-        {choixModele}
+        {questionVisible ? <span className="max-md:hidden">{choixModele}</span> : choixModele}
       </div>
     </section>
   );

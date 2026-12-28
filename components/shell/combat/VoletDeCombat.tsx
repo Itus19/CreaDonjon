@@ -3,7 +3,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { epuisementDesEtats, etatsAvecEpuisement, sansMarqueDEpuisement } from "@/src/core/rules/epuisement";
-import ActionsMenu from "@/components/shared/ActionsMenu";
 import FicheJouableSolo, { type ContexteEnTete } from "@/components/solo/FicheJouableSolo";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES } from "@/lib/ui/commandesFiche";
@@ -28,7 +27,7 @@ import OrdreDesEffets from "./OrdreDesEffets";
 import LigneDeSelle from "./LigneDeSelle";
 import type { SelleDuVolet } from "@/lib/ui/selleDuVolet";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
-import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
+import RangeeDAction, { PASTILLE_DE_CHOIX, type BoutonDeRangee } from "@/components/shell/initiative/RangeeDAction";
 
 /**
  * V4-157 — Le volet de combat commun : la fiche façon solo, pour l'écran de
@@ -514,50 +513,28 @@ function EnTeteMonstre({ ligne, combatId, campaignId, estMj, etatsDisponibles, t
 }
 
 /**
- * V4-164 : une ligne d'action de base avec son petit « i » et son appui long.
- * Les actions de base n'ont pas de fiche de règle propre dans le ruleset : la
- * fiche courte montre la phrase de `messages/`. « Lancer » n'y est que pour
- * celles que la ligne sait jouer d'un geste (Esquiver, Foncer, Se désengager,
- * Se cacher) ; Aider et Se tenir prêt demandent un choix, qui reste sur la ligne.
- */
-function LigneActionDeBase({
-  regle,
-  onLancer,
-  lancerDesactive,
-  children,
-}: {
-  regle: ReglePourFiche;
-  onLancer: (() => void) | undefined;
-  lancerDesactive: boolean;
-  children: ReactNode;
-}) {
-  const [ouverte, setOuverte] = useState(false);
-  const appui = useAppuiLong(true, () => setOuverte(true));
-  return (
-    <li className="relative flex select-none flex-wrap items-start gap-2 border-b border-edge/40 pb-2 pr-11 last:border-b-0" {...appui}>
-      {children}
-      <BoutonInfo nom={regle.nom} onOuvrir={() => setOuverte(true)} />
-      {ouverte && <FicheCourte regle={regle} {...(onLancer ? { onLancer } : {})} lancerDesactive={lancerDesactive} onFermer={() => setOuverte(false)} />}
-    </li>
-  );
-}
-
-/**
  * Les actions de base, l'une sous l'autre, chacune avec sa phrase. Celles que
  * le code sait jouer (Esquiver, Foncer, Se désengager, Aider, Se cacher, Se
  * tenir prêt ; V4-90 : Étudier, Influencer, Utiliser) ont leur bouton, par
  * les routes du combat ; les autres n'affichent que leur phrase.
+ *
+ * V4-206 : chacune est une `RangeeDAction` ; « Verbe ▸ » déplie son choix, le
+ * résultat s'écrit sous la rangée jouée. V4-164 : le petit « i » et l'appui
+ * long ouvrent la fiche courte, avec la phrase de `messages/` (ces actions
+ * n'ont pas de fiche de règle) ; « Lancer » n'y est que pour celles qui se
+ * jouent d'un geste.
  */
 function ActionsDeBase(props: VoletDeCombatProps) {
   const { campaignId, tour, allies = [], apresGeste } = props;
   const t = useTranslations("voletCombat");
   const [occupe, setOccupe] = useState(false);
-  const [retour, setRetour] = useState<{ texte: string; erreur: boolean } | null>(null);
+  const [ouverte, setOuverte] = useState<string | null>(null);
+  const [retour, setRetour] = useState<{ cle: string; texte: string; erreur: boolean } | null>(null);
   // V4-90 : les options des menus (créatures, outils), lues à la première ouverture d'un menu, pour la créature affichée.
   const [options, setOptions] = useState<{ participantId: string; valeur: OptionsDesActions } | null>(null);
   const optionsDuTour = tour && options?.participantId === tour.participantId ? options.valeur : null;
 
-  async function chargerOptions() {
+  async function chargerOptions(cle: string) {
     if (!tour) return;
     const participantId = tour.participantId;
     try {
@@ -565,21 +542,22 @@ function ActionsDeBase(props: VoletDeCombatProps) {
       setOptions({ participantId, valeur: r.options });
     } catch (e) {
       console.error("Options des actions qui restent en échec", e);
-      setRetour({ texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
+      setRetour({ cle, texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
     }
   }
 
-  async function jouerRestante(action: ActionRestanteCorps) {
+  async function jouerRestante(cle: string, action: ActionRestanteCorps) {
     if (!tour) return;
     setOccupe(true);
     setRetour(null);
     try {
       const r = await jouerActionRestante(campaignId, tour.combatId, tour.participantId, action, t("restantes.erreur"));
-      setRetour({ texte: r.interdit ? t("actionInterdite", { nom: t("restantes.nomInteraction"), etat: r.interdit }) : r.over ? `${r.texte} ${t("restantes.horsBudget")}` : r.texte, erreur: r.interdit !== null });
+      setOuverte(null);
+      setRetour({ cle, texte: r.interdit ? t("actionInterdite", { nom: t("restantes.nomInteraction"), etat: r.interdit }) : r.over ? `${r.texte} ${t("restantes.horsBudget")}` : r.texte, erreur: r.interdit !== null });
       apresGeste?.();
     } catch (e) {
       console.error("Action qui reste en échec", e);
-      setRetour({ texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
+      setRetour({ cle, texte: e instanceof Error ? e.message : t("restantes.erreur"), erreur: true });
     } finally {
       setOccupe(false);
     }
@@ -593,11 +571,12 @@ function ActionsDeBase(props: VoletDeCombatProps) {
       const r = await jouerActionCommune(campaignId, tour.combatId, { participantId: tour.participantId, action, ...(allie ? { allyParticipantId: allie.id } : {}) }, t("erreurActionCommune"));
       const nom = t(`base.${action}.nom`);
       const res = resultatActionCommune(r);
-      setRetour({ texte: res.cle === "actionInterdite" ? t("actionInterdite", { nom, etat: res.etat ?? "" }) : res.cle === "actionHorsBudget" ? t("actionHorsBudget", { nom }) : t("actionJouee", { nom }), erreur: res.cle === "actionInterdite" });
+      setOuverte(null);
+      setRetour({ cle: action, texte: res.cle === "actionInterdite" ? t("actionInterdite", { nom, etat: res.etat ?? "" }) : res.cle === "actionHorsBudget" ? t("actionHorsBudget", { nom }) : t("actionJouee", { nom }), erreur: res.cle === "actionInterdite" });
       apresGeste?.();
     } catch (e) {
       console.error("Action commune en échec", e);
-      setRetour({ texte: e instanceof Error ? e.message : t("erreurActionCommune"), erreur: true });
+      setRetour({ cle: action, texte: e instanceof Error ? e.message : t("erreurActionCommune"), erreur: true });
     } finally {
       setOccupe(false);
     }
@@ -610,76 +589,58 @@ function ActionsDeBase(props: VoletDeCombatProps) {
     try {
       const r = await seCacher(campaignId, tour.combatId, tour.participantId, t("erreurCacher"));
       const cout = r.enBonus ? ` ${t("restantes.cacherEnBonus")}` : r.over ? ` ${t("restantes.horsBudget")}` : "";
-      setRetour({ texte: `${t("discretion", { total: r.total })}${cout}`, erreur: false });
+      setRetour({ cle: "hide", texte: `${t("discretion", { total: r.total })}${cout}`, erreur: false });
       apresGeste?.();
     } catch (e) {
       console.error("Se cacher en échec", e);
-      setRetour({ texte: e instanceof Error ? e.message : t("erreurCacher"), erreur: true });
+      setRetour({ cle: "hide", texte: e instanceof Error ? e.message : t("erreurCacher"), erreur: true });
     } finally {
       setOccupe(false);
     }
   }
 
+  function basculer(cle: string, lireLesOptions: boolean) {
+    if (ouverte !== cle && lireLesOptions && optionsDuTour === null) void chargerOptions(cle);
+    setOuverte((o) => (o === cle ? null : cle));
+  }
+
   return (
     <section className="mt-3 flex flex-col gap-2" aria-label={t("actionsDeBase")}>
       <h3 className="text-xs font-bold uppercase tracking-wide text-accent">{t("actionsDeBase")}</h3>
-      <ul className="flex flex-col gap-2">
-        {actionsDeBaseDuVolet({ enCombat: tour !== null }).map(({ cle, branche }) => (
-          <LigneActionDeBase
-            key={cle}
-            regle={{ worldSlug: props.worldSlug, nom: t(`base.${cle}.nom`), texte: t(`base.${cle}.texte`) }}
-            onLancer={tour && branche === "commune" ? () => void jouer(cle as ActionCommune) : tour && branche === "cacher" ? () => void cacher() : undefined}
-            lancerDesactive={occupe}
-          >
-            {/* V4-166 : une largeur plancher ; les contrôles larges (« Se tenir prêt… » ouvert) passent dessous au lieu d'écraser le nom. */}
-            <span className="flex min-w-36 flex-1 flex-col gap-0.5">
-              <b className="text-sm text-ink">{t(`base.${cle}.nom`)}</b>
-              <span className="text-xs leading-relaxed text-ink-muted">{t(`base.${cle}.texte`)}</span>
-            </span>
-            {tour && branche === "commune" && (
-              <button type="button" disabled={occupe} onClick={() => void jouer(cle as ActionCommune)} className={BOUTON_ACTION}>
-                {t(`base.${cle}.nom`)}
-              </button>
-            )}
-            {tour && branche === "aide" && (
-              <ActionsMenu
-                label={t("aider")}
-                aria-label={t("base.help.nom")}
-                triggerClassName={BOUTON_ACTION}
-                items={allies.map((a) => ({ label: t("aiderQui", { nom: a.label }), onSelect: () => void jouer("help", a) }))}
-              />
-            )}
-            {tour && branche === "cacher" && (
-              <button type="button" disabled={occupe} onClick={() => void cacher()} className={BOUTON_ACTION}>
-                {t("base.hide.nom")}
-              </button>
-            )}
-            {tour && (branche === "influencer" || branche === "etudier" || branche === "utiliser") && (
-              <ChoixDeLActionRestante
-                branche={branche}
-                nom={t(`base.${cle}.nom`)}
-                estMj={props.estMj}
-                occupe={occupe}
-                classeBouton={BOUTON_ACTION}
-                options={optionsDuTour}
-                onOuvrir={() => void chargerOptions()}
-                onJouer={(action) => void jouerRestante(action)}
-              />
-            )}
-            {tour && branche === "pret" && (
-              <SeTenirPret campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} nom={t("base.ready.nom")} taille="sm" classeBouton={BOUTON_ACTION} {...(apresGeste ? { onPrepare: apresGeste } : {})} />
-            )}
-          </LigneActionDeBase>
-        ))}
-        {tour && props.selle && (
-          <LigneDeSelle campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} selle={props.selle} estMj={props.estMj} classeBouton={BOUTON_ACTION} {...(apresGeste ? { apresGeste } : {})} />
-        )}
+      <ul className="flex flex-col gap-1.5">
+        {actionsDeBaseDuVolet({ enCombat: tour !== null }).map(({ cle, branche }) => {
+          const nom = t(`base.${cle}.nom`);
+          const texte = t(`base.${cle}.texte`);
+          const jeu = tour && branche === "commune" ? () => void jouer(cle as ActionCommune) : tour && branche === "cacher" ? () => void cacher() : undefined;
+          const fiche = { regle: { worldSlug: props.worldSlug, nom, texte }, onLancer: jeu, lancerDesactive: occupe };
+          if (tour && branche === "pret") {
+            return <SeTenirPret key={cle} campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} nom={nom} detail={texte} fiche={fiche} {...(apresGeste ? { onPrepare: apresGeste } : {})} />;
+          }
+          const aLire = branche === "influencer" || branche === "etudier" || branche === "utiliser";
+          const deplie = ouverte === cle;
+          const boutons: BoutonDeRangee[] = jeu
+            ? [{ libelle: nom, onClick: jeu, inactif: occupe }]
+            : tour && (branche === "aide" || aLire)
+              ? [{ libelle: <>{t(`verbe.${branche}`)} ▸</>, onClick: () => basculer(cle, aLire), inactif: occupe, deplie }]
+              : [];
+          return (
+            <RangeeDAction key={cle} nom={nom} detail={texte} detailEntier fiche={fiche} boutons={boutons} titreDuChoix={branche === "aide" ? t("aiderQui") : t("restantes.choix")} resultat={retour?.cle === cle ? { faits: [retour.texte], erreur: retour.erreur } : null}>
+              {deplie && branche === "aide" && (
+                <div className="flex flex-wrap gap-1.5">
+                  {allies.length === 0 && <p className="text-xs text-ink-muted">{t("personneAAider")}</p>}
+                  {allies.map((a) => (
+                    <button key={a.id} type="button" disabled={occupe} onClick={() => void jouer("help", a)} className={PASTILLE_DE_CHOIX}>
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {deplie && aLire && <ChoixDeLActionRestante branche={branche} estMj={props.estMj} occupe={occupe} options={optionsDuTour} onJouer={(action) => void jouerRestante(cle, action)} />}
+            </RangeeDAction>
+          );
+        })}
+        {tour && props.selle && <LigneDeSelle campaignId={campaignId} combatId={tour.combatId} participantId={tour.participantId} selle={props.selle} estMj={props.estMj} {...(apresGeste ? { apresGeste } : {})} />}
       </ul>
-      {retour && (
-        <p role={retour.erreur ? "alert" : "status"} className={`text-xs ${retour.erreur ? "text-danger" : "text-ink-muted"}`}>
-          {retour.texte}
-        </p>
-      )}
     </section>
   );
 }

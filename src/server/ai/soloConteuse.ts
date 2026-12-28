@@ -6,7 +6,6 @@ import type { CampaignTableSettings } from "@/src/core/campaigns/tableSettings";
 import { apercuDuRecit, consigneConteuse, morceauEntre, nettoyerRecit, type MorceauDeRecit } from "@/src/core/ai/conteuse";
 import { CRANS_DU_RECIT } from "@/src/core/ai/cransDuRecit";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
-import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresRecit";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import { recordSketchSpeechAndMaybeAnchor } from "@/src/server/services/sceneSketches";
 import { buildSoloTurnContext } from "@/src/server/services/turnContext";
@@ -121,23 +120,6 @@ export async function conterLeTour(
     } catch (erreur) {
       console.error("Mémorisation de l'échange avec l'esquisse impossible", erreur);
     }
-  }
-
-  // Un tour déjà joué (« raconter autrement ») ne redemande rien.
-  if (params.npcCheckAllowed !== false) {
-    await demanderDeLAideApresLeRecit(
-      supabase,
-      {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        playerEntityId: params.playerEntityId,
-        destiny: reglages.solo_destiny,
-      },
-      contexte
-    );
   }
 
   // V3.2-31 — les allées et venues données à ce récit sont dites.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { conversionDesPastilles, PREFIXE_CONVERSION, PREFIXE_TECHNIQUE, pastilleDuDelai, preReglageCible, techniquesPourLaFrappe, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
+import { conversionDesPastilles, PREFIXE_CONVERSION, pastilleDuDelai, preReglageCible, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 
 const textes: TextesJetCible = {
   libelle: (cle, cible) => `${cle} — ${cible}`,
@@ -271,23 +271,6 @@ describe("preReglageCible — prononcer un mot de pouvoir (V4-151, esquisse A)",
   });
 });
 
-describe("techniquesPourLaFrappe (V4-172, esquisse 2A)", () => {
-  const p = (x: string) => ({ id: `${PREFIXE_TECHNIQUE}${x}`, libelle: x });
-  const toutes = ["stunning", "addle", "push", "topple", "quivering"].map(p);
-  const ids = (l: { id: string }[]) => l.map((x) => x.id.slice(PREFIXE_TECHNIQUE.length));
-
-  it("la Paume ne suit qu'une frappe du Déluge, la Paume vibratoire qu'une frappe à mains nues", () => {
-    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "unarmed", monkStrike: "flurry" }))).toEqual(["stunning", "addle", "push", "topple", "quivering"]);
-    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "unarmed" }))).toEqual(["stunning", "quivering"]);
-    expect(ids(techniquesPourLaFrappe(toutes, { kind: "weapon", itemId: "baton" }))).toEqual(["stunning"]);
-  });
-
-  it("rien pour un sort ou sans pastilles", () => {
-    expect(techniquesPourLaFrappe(toutes, { kind: "spell", spellKey: "x", slotLevel: 0 } as never)).toEqual([]);
-    expect(techniquesPourLaFrappe(undefined, { kind: "weapon", itemId: "unarmed" })).toEqual([]);
-  });
-});
-
 describe("preReglageCible — l'abri du plan (V4-161)", () => {
   const posee = (id: string, label: string, x: number, y: number, allie: boolean) => ({ ...participant(id, label, allie), pos_x: x, pos_y: y }) as unknown as CombatParticipantRow;
   const sur = [posee("worg", "Worg", 0.75, 0.75, false), posee("leonie", "Léonie", 6.75, 0.75, true)];
@@ -316,7 +299,8 @@ describe("preReglageCible — l'abri du plan (V4-161)", () => {
 });
 
 describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)", () => {
-  const rodeur = { briseur: true, proieSuperieure: true, briseurTitre: "Briseur de hordes · une fois par tour", proieTitre: "Proie supérieure" };
+  const optionApres = { titre: "Briseur de hordes · une fois par tour", rayonM: 1.5 };
+  const optionsDesDegats = [{ pastille: { id: "proie:", libelle: "Proie supérieure" }, mainsNues: false, autourM: 9 }];
   const vue = [
     { id: "gob1", label: "Gobelin 1", side: "enemy", wound: null, hp: null, position: { x: 0, y: 0 } },
     { id: "gob2", label: "Gobelin 2", side: "enemy", wound: null, hp: null, position: { x: 1.5, y: 0 } },
@@ -326,7 +310,7 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
   ] as unknown as PlayerCombatParticipant[];
   const acteur = { kind: "character", entityId: "e" } as const;
   const arc = { kind: "weapon", itemId: "arc" } as const;
-  const rodeuse = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur, nomActeur: "Ilyane", action: arc, participants: [], joueur: vue, rodeur, ...extra });
+  const rodeuse = (extra: Partial<ParametresJetCible> = {}) => parametres({ acteur, nomActeur: "Ilyane", action: arc, participants: [], joueur: vue, optionApres, optionsDesDegats, ...extra });
   const touche = {
     ...reponseTouche("gob1"),
     chained: { kind: "damage", actor: acteur, action: arc, targetId: "gob1", critical: false, token: "jeton" },
@@ -352,7 +336,7 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
 
   it("sans l'option, rien n'est proposé", async () => {
     reponduPar(touche);
-    const sortie = await preReglageCible(rodeuse({ rodeur: undefined })).lancer?.("gob1", { avantage: "normal" });
+    const sortie = await preReglageCible(rodeuse({ optionApres: undefined })).lancer?.("gob1", { avantage: "normal" });
     expect(sortie?.ouvertures).toBeUndefined();
   });
 
@@ -376,6 +360,16 @@ describe("preReglageCible — rôdeur Chasseur (V4-173, esquisses 2A, 3A et 4A)"
     await sortie?.suite?.lancer({ pastilles: ["proie:hob"], des: [{ faces: 8, value: 6 }] });
     const [, init] = fetchSimule.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ kind: "damage", action: { proieSuperieure: "hob" }, tableDice: [{ faces: 8, value: 6 }] });
+  });
+
+  it("V4-211 : une option qui joue une activation part avec l'attaque, ou à part avec les dégâts", async () => {
+    const f = reponduPar(touche);
+    const maison = { pastille: { id: "opt:maison#saignee", libelle: "Saignée" }, mainsNues: false };
+    const sortie = await preReglageCible(rodeuse({ optionsDesDegats: [maison] })).lancer?.("gob1", { avantage: "normal", pastilles: ["opt:maison#elan"] });
+    expect(JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body).action).toMatchObject({ options: [{ rule: "maison", option: "elan" }] });
+    const g = reponduPar({ ...touche, verdict: null, chained: null });
+    await sortie?.suite?.lancer({ pastilles: ["opt:maison#saignee"] });
+    expect(JSON.parse((g.mock.calls[0] as unknown as [string, { body: string }])[1].body).action).toEqual({ ...arc, damageOptions: [{ rule: "maison", option: "saignee" }] });
   });
 
   it("Savoir du chasseur : une étiquette dans la liste des cibles de la joueuse", () => {

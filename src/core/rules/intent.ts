@@ -397,14 +397,27 @@ export function lectureSure(rawText: string, catalog: IntentCatalog): { kind: Me
   if (proposal.matched.verb === null) return lue;
 
   // Tous les verbes hors hypothèse : chacun doit désigner ce même test.
+  const lus = verbesHorsHypothese(text, catalog);
+  return lus.length > 0 && lus.every((v) => v.kind === lue.kind && v.actionId === lue.id) ? lue : null;
+}
+
+/** V4-25 — ce mot du texte est-il sous une hypothèse (« si je tentais… ») ? */
+export function estSousHypothese(text: string, start: number, catalog: IntentCatalog): boolean {
+  return isUnderHypothesis(text, hypothesisStarts(text, catalog), start);
+}
+
+function verbesHorsHypothese(text: string, catalog: IntentCatalog): IntentVerb[] {
   const markerStarts = hypothesisStarts(text, catalog);
   const verbs = indexedVerbs(catalog.verbs);
   const byId = new Map(verbs.map((v) => [v.id, v]));
-  const lus = detectEntityReferences(text, linkable(verbs)).filter((reference) => !isUnderHypothesis(text, markerStarts, reference.start));
-  if (lus.length === 0) return null;
-  for (const reference of lus) {
-    const verbe = reference.candidates.map((c) => byId.get(c.entityId)).find((v) => v !== undefined);
-    if (!verbe || verbe.kind !== lue.kind || verbe.actionId !== lue.id) return null;
-  }
-  return lue;
+  return detectEntityReferences(text, linkable(verbs))
+    .filter((reference) => !isUnderHypothesis(text, markerStarts, reference.start))
+    .flatMap((reference) => reference.candidates.flatMap((c) => byId.get(c.entityId) ?? []).slice(0, 1));
+}
+
+/** V4-25 — les tests que les verbes de la phrase désignent, chacun une fois, dans l'ordre du texte ; les attaques n'en sont pas. */
+export function testsNommes(text: string, catalog: IntentCatalog): { kind: MechanicalIntentKind; id: string }[] {
+  const vus = new Map<string, { kind: MechanicalIntentKind; id: string }>();
+  for (const v of verbesHorsHypothese(text, catalog)) if (v.actionId !== undefined) vus.set(`${v.kind}:${v.actionId}`, { kind: v.kind, id: v.actionId });
+  return [...vus.values()];
 }

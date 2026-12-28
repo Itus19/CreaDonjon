@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { invitationOuverte, modeCombat, monParticipant } from "@/lib/ui/combatJoueur";
 import type { ReperesFiche } from "@/lib/ui/ecranJoueuse";
-import InvitationInitiative from "./InvitationInitiative";
+import DemandeDInitiative from "@/components/shell/demandes/DemandeDInitiative";
 import EcranDeCombatJoueuse from "./EcranDeCombatJoueuse";
 import { useCombatJoueuse } from "./FournisseurCombatJoueuse";
 import { useReperesFiche } from "./useReperesFiche";
@@ -11,7 +11,7 @@ import { useReperesFiche } from "./useReperesFiche";
 /**
  * V3.1-38, refait par V4-163 — l'initiative et le combat côté joueuse, autour
  * de la fiche de Perso.
- * - jets demandés (`rolling`) et initiative vide : l'invitation au premier plan ;
+ * - jets demandés (`rolling`) et initiative vide : la demande, dans la fenêtre commune (V4-203) ;
  * - combat en cours (`running`) : l'écran de combat (plan, ordre du tour, volet
  *   de SA fiche) prend la place de la fiche de la page (`children`), qui revient
  *   avec la fin du combat ;
@@ -43,7 +43,7 @@ export default function CombatJoueur({
   children: React.ReactNode;
 }) {
   const partage = useCombatJoueuse();
-  // Garde la fenêtre ouverte pendant le résultat et le décompte, même si la vue dit déjà « initiative écrite ».
+  // Garde la demande montée tant que son résultat se lit, même si la vue dit déjà « initiative écrite ».
   const [enValidation, setEnValidation] = useState(false);
   const fermer = useCallback(() => setEnValidation(false), []);
   const ouvrir = useCallback(() => setEnValidation(true), []);
@@ -55,16 +55,12 @@ export default function CombatJoueur({
   const vue = partage?.vue;
   if (!vue || vue.kind !== "ok") return <Largeur>{children}</Largeur>;
 
-  const afficheInvitation = invitationOuverte(vue, entityId) || enValidation;
+  const attendue = invitationOuverte(vue, entityId);
   const enCombat = modeCombat(vue);
 
   return (
     <div className="flex flex-col gap-4">
-      {afficheInvitation && (
-        <Largeur>
-          <InvitationInitiative campaignId={campaignId} combatId={vue.combat.id} onValidation={ouvrir} onTermine={fermer} onEnvoyee={reliree} />
-        </Largeur>
-      )}
+      {(attendue || enValidation) && <DemandeDInitiative campaignId={campaignId} combatId={vue.combat.id} attendue={attendue} onValidation={ouvrir} onTermine={fermer} onEnvoyee={reliree} />}
       {enCombat ? (
         <EcranDeCombatJoueuse
           worldSlug={worldSlug}
@@ -86,7 +82,7 @@ export default function CombatJoueur({
   );
 }
 
-/** La fiche et l'invitation gardent la largeur de lecture de la page ; l'écran de combat prend toute la place. */
+/** La fiche garde la largeur de lecture de la page ; l'écran de combat prend toute la place. */
 function Largeur({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto w-full max-w-5xl">{children}</div>;
 }

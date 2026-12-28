@@ -1,7 +1,7 @@
 import type { useTranslations } from "next-intl";
 import type { ActionPrepareeKind, Declencheur } from "@/src/core/rules/actionPreparee";
 import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
-import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { regleQuiAttire, regleQuiRattrape, regleQuiVenge } from "@/src/core/rules/reactionsAuxEvenements";
 import { regleQuiSoigne } from "@/src/core/rules/soinDeFin";
 import type { FilItem, PendingRequest, QuestionVigilantSolo } from "@/lib/solo/types";
 import type { OptionDInitiativeVue, VueCombatJoueur } from "./combatJoueur";
@@ -238,14 +238,15 @@ export function demandesDeFenetre(f: FenetreReaction, moi: QuiReagit, t: Traduct
     if (autres.length > 0) {
       choix.push({ cle: "cible", libelle: t(ligne.autres_allies ? "choix.allieOrdonne" : "choix.autreCible"), options: paires(autres), defaut: [autres[0]!.id], max: 1, facultatif: false });
     }
-    const { total, outcome } = f.view;
+    // V4-197 (Échappatoire brumeuse) : ce qui suit la téléportation, ou rien.
+    if (ligne.options_apres?.length) choix.push({ cle: "apres", libelle: t("choix.apres"), options: paires(ligne.options_apres), defaut: [], max: 1, facultatif: true });
     return {
       ...BASE,
       id: idDeLigneDeFenetre(f.id, index),
       genre: "reaction",
       qui: ligne.actor_label,
       phrase: t("phrases.reactionAuJet", { regle: ligne.label, jet: f.label }),
-      jet: outcome ? t("phrases.totalIssue", { total, issue: outcome }) : t("phrases.total", { total }),
+      jet: jetDeLaFenetre(f, t),
       changeraitLIssue: ligne.changes_outcome === true,
       choix,
       reponses: [agir(t("verbes.utiliser"))],
@@ -253,6 +254,23 @@ export function demandesDeFenetre(f: FenetreReaction, moi: QuiReagit, t: Traduct
       renoncer: passer(t),
     };
   });
+}
+
+const jetDeLaFenetre = ({ view: { total, outcome } }: FenetreReaction, t: TraducteurDeDemande) => (outcome ? t("phrases.totalIssue", { total, issue: outcome }) : t("phrases.total", { total }));
+
+/** V4-203 : une fenêtre où le MJ n'a plus de ligne. Il voit qui on attend, et peut continuer sans attendre. */
+export function demandeDAttente(f: FenetreReaction, t: TraducteurDeDemande): VueDeDemande {
+  const attendus = f.choices.filter((_, index) => f.answers[String(index)] === undefined).map((c) => c.actor_label);
+  return {
+    ...BASE,
+    id: `fen:${f.id}:attente`,
+    genre: "reaction",
+    qui: null,
+    phrase: attendus.length > 0 ? t("phrases.fenetreAttente", { jet: f.label, noms: [...new Set(attendus)].join(", ") }) : f.label,
+    jet: jetDeLaFenetre(f, t),
+    reponses: [{ cle: REPONSE.continuer, libelle: t("verbes.continuer") }],
+    renoncer: plusTard(t),
+  };
 }
 
 export function demandeDOpportunite(o: OffreDuCombat, vue: VueDeLaDemande, t: TraducteurDeDemande): VueDeDemande {
@@ -273,6 +291,12 @@ export function demandeDOpportunite(o: OffreDuCombat, vue: VueDeLaDemande, t: Tr
 export interface ComplementDeReaction {
   danse?: PlacesDeDanse | null;
   soin?: ChoixDuSoin | null;
+}
+
+/** V4-203 : ce que l'offre demande de lire avant de s'afficher, ou rien. */
+export function complementALire(regle: string): "danse" | "soin" | null {
+  if (regleQuiSoigne(regle) !== null) return "soin";
+  return regle === "counterspell" || regleQuiAttire(regle) !== null || regleQuiRattrape(regle) !== null || regleQuiVenge(regle) !== null ? null : "danse";
 }
 
 /** Une réaction à un événement (V4-109) ; sans candidats lus, le soin de fin propose la créature d'origine. */
@@ -296,6 +320,9 @@ export function demandeDeReaction(r: ReactionDuCombat, vue: VueDeLaDemande, comp
   }
   if (regleQuiAttire(regle) !== null) return { ...commun, phrase: t("phrases.attirer", v), detail: t("details.attirer"), reponses: [agir(t("verbes.attirer"))] };
   if (regleQuiRattrape(regle) !== null) return { ...commun, phrase: t("phrases.rattraper", v), detail: t("details.rattraper"), reponses: [agir(t("verbes.relever"))] };
+
+  // V4-197 (Vengeance aveuglante) : relever la créature avant son jet contre la mort, puis l'éclat autour d'elle.
+  if (regleQuiVenge(regle) !== null) return { ...commun, phrase: t("phrases.venger", v), detail: t("details.venger"), reponses: [agir(t("verbes.relever"))] };
 
   const deplacement = estUnOrdreDeDeplacement(regle);
   if (danse) {
@@ -372,7 +399,7 @@ export function demandeDeChute(c: { id: string; label: string; metres: number; d
 type VigilantDeLaTable = NonNullable<Extract<VueCombatJoueur, { kind: "ok" }>["vigilant"]>;
 
 /** L'échange du don Vigilant à la table : la demande reçue d'abord, sinon ma propre offre, sinon rien. */
-export function demandeDeVigilant(v: VigilantDeLaTable, moi: string | null, t: TraducteurDeDemande): VueDeDemande | null {
+export function demandeDeVigilant(v: VigilantDeLaTable, moi: string | null, vue: VueDeLaDemande, t: TraducteurDeDemande): VueDeDemande | null {
   const { demande, offre } = v;
   if (demande) {
     return {
@@ -380,7 +407,7 @@ export function demandeDeVigilant(v: VigilantDeLaTable, moi: string | null, t: T
       id: `vig:demande:${demande.de.id}`,
       genre: "vigilant",
       qui: moi,
-      phrase: t("phrases.vigilantRecue", { nom: demande.de.label, moi: demande.monInitiative ?? "?", rang: demande.de.initiative ?? "?" }),
+      phrase: t("phrases.vigilantRecue", { vue, qui: moi ?? "", nom: demande.de.label, moi: demande.monInitiative ?? "?", rang: demande.de.initiative ?? "?" }),
       reponses: [{ cle: REPONSE.accepter, libelle: t("verbes.echanger") }],
       renoncer: passer(t),
     };
@@ -393,13 +420,13 @@ export function demandeDeVigilant(v: VigilantDeLaTable, moi: string | null, t: T
     id,
     genre: "vigilant",
     qui: moi,
-    phrase: phraseDeVigilant(offre.monInitiative, t),
-    reponses: offre.partenaires.map((p) => ({ cle: p.id, libelle: p.label, detail: p.pnj && !p.neutralise ? t("details.rangMj", { rang: p.initiative }) : String(p.initiative), refus: p.neutralise ? t("refus.neutralise") : null })),
+    phrase: phraseDeVigilant(offre.monInitiative, vue, moi ?? "", t),
+    reponses: offre.partenaires.map((p) => ({ cle: p.id, libelle: p.label, detail: vue === "joueuse" && p.pnj && !p.neutralise ? t("details.rangMj", { rang: p.initiative }) : String(p.initiative), refus: p.neutralise ? t("refus.neutralise") : null })),
     renoncer: passer(t),
   };
 }
 
-const phraseDeVigilant = (rang: number | null, t: TraducteurDeDemande) => (rang === null ? t("phrases.vigilantSansRang") : t("phrases.vigilant", { rang }));
+const phraseDeVigilant = (rang: number | null, vue: VueDeLaDemande, qui: string, t: TraducteurDeDemande) => (rang === null ? t("phrases.vigilantSansRang", { vue, qui }) : t("phrases.vigilant", { vue, qui, rang }));
 
 // ---------------------------------------------------------------- en solo, dans le fil
 
@@ -466,7 +493,7 @@ export function demandeDeVigilantSolo(q: QuestionVigilantSolo, t: TraducteurDeDe
     id: "vig:solo",
     genre: "vigilant",
     qui: null,
-    phrase: phraseDeVigilant(q.monInitiative, t),
+    phrase: phraseDeVigilant(q.monInitiative, "joueuse", "", t),
     reponses: q.partenaires.map((p) => ({ cle: p.id, libelle: p.label, detail: String(p.initiative), refus: p.neutralise ? t("refus.neutralise") : null })),
     renoncer: passer(t),
   };
@@ -482,9 +509,12 @@ export function demandeDeJet(d: PendingRequest, montrerIssue: boolean, t: Traduc
   const test = d.kind === "skill_check" || d.kind === "ability_check" || d.kind === "saving_throw";
   return {
     ...commun,
+    // V4-229 : ce que la personne dit en hésitant se lit avec la demande.
+    ...(d.influence?.replique ? { detail: d.influence.replique } : {}),
     jet: montrerIssue && d.dc !== null ? t(attaque ? "phrases.ca" : "phrases.dd", { dd: d.dc }) : null,
     reponses: [agir(t("verbes.lancer"))],
     // Le tour attend ce jet : on ne le remet pas, mais une phrase mal classée se joue sans dé (V3.2-24).
-    renoncer: test ? { cle: REPONSE.sansJet, libelle: t("mots.sansJet") } : null,
+    // V4-230 : devant quelqu'un qui hésite à répondre, on n'insiste pas, et cela ne coûte pas de tour.
+    renoncer: test ? { cle: REPONSE.sansJet, libelle: t(d.influence?.sujet !== undefined ? "mots.nePasInsister" : "mots.sansJet") } : null,
   };
 }

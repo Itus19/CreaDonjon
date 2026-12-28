@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import CarteDeDemande from "@/components/shared/demande/CarteDeDemande";
 import DieIcon from "@/components/shared/DieIcon";
 import Dropdown from "@/components/shared/Dropdown";
 import { POUR_FAIRE_PARLER } from "@/src/core/rules/conversation";
@@ -9,23 +10,24 @@ import type { IntentAction } from "@/src/core/rules/intent";
 import { CarreDe, useBruit } from "@/components/shared/DeAnime";
 import { DIE_SHAPES, type DieSides } from "@/src/core/dice/dieSides";
 import type { EncashedTurnOutcome, EncashedTurnResponse, NarrationTourResponse, PendingRequest, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
+import { demandeDeJet, REPONSE } from "@/lib/ui/demande";
 import { attenteMinimale, mouvementReduit } from "@/lib/ui/animationDe";
 import { deDeLaDemande, sortieJetDepuisTour } from "@/lib/ui/solo";
 import { deciderInspiration, encaisserDepuisPastille, rejouerDemande } from "@/lib/ui/soloApi";
 
 /**
  * V3.2-20 — le jet demandé, lancé depuis le récit (option C, choisie le
- * 25 novembre). Une pastille posée juste sous la phrase du joueur : un clic,
- * le dé défile, puis se fige sur le naturel tiré par le SERVEUR (règle 8 :
+ * 25 novembre). Depuis V4-204, la carte commune des demandes, posée juste sous
+ * la phrase du joueur : un clic, le dé défile, puis se fige sur le naturel tiré par le SERVEUR (règle 8 :
  * le scintillement est décoratif, `useBruit`). L'outil de dés ne s'ouvre plus
  * tout seul ; il reste derrière le bouton dé de la barre.
  *
- * Réglage coupé (`montrerIssue`, défaut), la pastille tait le DD et l'issue :
+ * Réglage coupé (`montrerIssue`, défaut), la carte tait le DD et l'issue :
  * c'est le récit qui dit si l'on a réussi. Le moteur, lui, calcule toujours
  * l'issue et la donne au narrateur.
  *
  * Le résultat reste affiché un instant (`PAUSE_RESULTAT_MS`) avant que la
- * carte du jet ne prenne le relais dans le fil : sinon la pastille
+ * carte du jet ne prenne le relais dans le fil : sinon la carte
  * disparaîtrait au moment précis où l'on veut lire son dé.
  *
  * Coût (docs/QUOTAS.md) : un appel par clic, le même que le bouton « Lancer »
@@ -36,11 +38,11 @@ import { deciderInspiration, encaisserDepuisPastille, rejouerDemande } from "@/l
  * la phrase sans dé ; le menu change de test, au même DD. Un appel chacun.
  *
  * V4-119 (esquisse B, choisie le 9 décembre) : quand le personnage a
- * l'Inspiration héroïque, le serveur s'arrête sur le d20 tombé ; la pastille le
- * montre avec « Relancer · Inspiration » et « Garder », et le tour attend. Un
+ * l'Inspiration héroïque, le serveur s'arrête sur le d20 tombé ; la carte le
+ * montre avec « Relancer » et « Passer », et le tour attend. Un
  * appel de plus, seulement ce jour-là : le serveur relance, jamais le client.
  * Un dé lancé depuis un bouton de la fiche ou l'outil de dés s'arrête de même :
- * la demande revient avec son offre, et c'est la pastille qui la montre.
+ * la demande revient avec son offre, et c'est la carte qui la montre.
  */
 
 const GROUPES: Partial<Record<IntentAction["kind"], string>> = {
@@ -57,8 +59,6 @@ type Etat =
   | { kind: "reactions" }
   | { kind: "inspiration"; naturel: number; total: number; decide: boolean }
   | { kind: "fait"; naturel: number | null; total: number; dc: number | null; verdict: "success" | "fail" | null };
-
-const PASTILLE = "inline-flex min-h-11 items-center gap-2 rounded-full border bg-panel-raised py-1 pl-1.5 pr-4 text-sm font-medium text-ink";
 
 export default function PastilleJet({
   demande,
@@ -86,6 +86,7 @@ export default function PastilleJet({
   bloquee?: boolean;
 }) {
   const t = useTranslations("solo.jet");
+  const tDemande = useTranslations("demande");
   // V4-119 : un dé déjà tombé qui attend sa décision (lancé depuis la fiche ou l'outil de dés, ou page rechargée).
   const [etat, setEtat] = useState<Etat>(() =>
     demande.inspiration_offer ? { kind: "inspiration", naturel: demande.inspiration_offer.natural, total: demande.inspiration_offer.total, decide: false } : { kind: "pret" }
@@ -133,7 +134,6 @@ export default function PastilleJet({
     if (kind === demande.kind && id === demande.action_id) return;
     void rejouer({ kind, actionId: id, targetId: demande.target_id, advantage: demande.advantage, dc: demande.dc });
   }
-  const seuil = montrerIssue && demande.dc !== null ? ` · ${attaque ? "CA" : "DD"} ${demande.dc}` : "";
 
   const reduitIci = () => mouvementReduit(typeof window === "undefined" ? undefined : window.matchMedia.bind(window));
 
@@ -194,72 +194,54 @@ export default function PastilleJet({
     }
   }
 
-  if (etat.kind === "inspiration") {
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <p className={`${PASTILLE} border-accent`} role="status">
-          <CarreDe faces={faces} valeur={etat.naturel} bruit={undefined} petit />
-          <span>
-            {demande.what} : {etat.total}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center gap-2 pl-1 text-xs" role="group" aria-label={t("inspirationOffre")}>
-          <button type="button" onClick={() => void decider(true)} disabled={etat.decide} className="rounded-full border border-accent px-3 py-1 text-accent transition-colors hover:bg-panel-raised disabled:opacity-50">
-            {t("relancerInspiration")}
-          </button>
-          <button type="button" onClick={() => void decider(false)} disabled={etat.decide} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
-            {t("garder")}
-          </button>
-          {etat.decide && <span className="text-ink-muted">{t("rejoue")}</span>}
-        </div>
-        {erreur && <p className="text-xs text-danger">{erreur}</p>}
-      </div>
-    );
-  }
+  const deTombe = etat.kind === "fait" || etat.kind === "inspiration" ? etat.naturel : null;
+  const issue = etat.kind === "fait" && montrerIssue ? etat.verdict : null;
+  const lignes = {
+    pret: deDeLaDemande(demande.die_max),
+    roule: t("roule"),
+    reactions: t("reactions"),
+    inspiration: null,
+    fait: etat.kind === "fait" ? resultat(etat) : null,
+  };
+  const carte = demandeDeJet(etat.kind === "inspiration" ? { ...demande, inspiration_offer: { natural: etat.naturel, total: etat.total } } : { ...demande, inspiration_offer: undefined }, montrerIssue, tDemande);
+  // Une fois lancé, plus rien à répondre : la carte garde sa place le temps que le dé se fige.
+  const ouverte = etat.kind === "pret" || etat.kind === "inspiration";
 
-  if (etat.kind === "fait") {
-    const issue =
-      !montrerIssue || etat.verdict === null ? "" : ` · ${t(attaque ? (etat.verdict === "success" ? "touche" : "rate") : etat.verdict === "success" ? "reussite" : "echecJet")}`;
-    const seuilFait = montrerIssue && etat.dc !== null ? ` · ${attaque ? "CA" : "DD"} ${etat.dc}` : "";
-    const bord = montrerIssue && etat.verdict === "success" ? "border-success" : montrerIssue && etat.verdict === "fail" ? "border-danger" : "border-accent";
-    return (
-      <p className={`${PASTILLE} ${bord} self-start`} role="status">
-        <CarreDe faces={faces} valeur={etat.naturel ?? undefined} bruit={undefined} petit />
-        <span>
-          {demande.what} : {etat.total}
-          {seuilFait}
-          {issue}
-        </span>
-      </p>
-    );
+  function resultat(fait: Extract<Etat, { kind: "fait" }>): string {
+    const seuil = montrerIssue && fait.dc !== null ? tDemande(attaque ? "phrases.ca" : "phrases.dd", { dd: fait.dc }) : null;
+    const mot = !montrerIssue || fait.verdict === null ? null : t(attaque ? (fait.verdict === "success" ? "touche" : "rate") : fait.verdict === "success" ? "reussite" : "echecJet");
+    return [tDemande("phrases.total", { total: fait.total }), seuil, mot].filter(Boolean).join(" · ");
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      {demande.influence?.replique && <p className="mb-1 text-sm text-ink">{demande.influence.replique}</p>}
-      <button type="button" onClick={() => void lancer()} disabled={etat.kind !== "pret" || rejoue || bloquee} aria-busy={etat.kind === "roule"} className={`${PASTILLE} border-accent transition-colors hover:bg-panel disabled:cursor-default`}>
-        {etat.kind === "pret" ? (
-          <span className="grid h-7 w-7 place-items-center text-accent">
-            <DieIcon sides={forme} className="h-5 w-5" />
-          </span>
-        ) : (
-          <CarreDe faces={faces} valeur={undefined} bruit={bruit[0]} petit />
-        )}
-        <span>
-          {etat.kind === "roule" ? t("roule") : etat.kind === "reactions" ? t("reactions") : t("lancer", { quoi: demande.what })}
-          {etat.kind === "pret" && seuil}
-        </span>
-      </button>
-      {test && etat.kind === "pret" && (
-        <div className="flex flex-wrap items-center gap-2 pl-1 text-xs">
-          <button type="button" onClick={() => void rejouer({ kind: "free", sansJet: true })} disabled={rejoue || bloquee} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
-            {t(hesite ? "nePasInsister" : "sansJet")}
-          </button>
+    <CarteDeDemande
+      key={carte.id}
+      forme="fil"
+      demande={ouverte ? carte : { ...carte, jet: etat.kind === "fait" ? null : carte.jet, reponses: [], renoncer: null }}
+      occupe={rejoue || bloquee || (etat.kind === "inspiration" && etat.decide)}
+      erreur={erreur}
+      onRepondre={({ cle }) => {
+        if (etat.kind === "inspiration") void decider(cle === REPONSE.agir);
+        else if (cle === REPONSE.sansJet) void rejouer({ kind: "free", sansJet: true });
+        else void lancer();
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-2 text-sm" role="status">
+          {etat.kind === "pret" ? (
+            <span className="grid h-7 w-7 place-items-center text-accent">
+              <DieIcon sides={forme} className="h-5 w-5" />
+            </span>
+          ) : (
+            <CarreDe faces={faces} valeur={deTombe ?? undefined} bruit={etat.kind === "roule" ? bruit[0] : undefined} petit />
+          )}
+          {lignes[etat.kind] && <span className={issue === "success" ? "font-semibold text-success" : issue === "fail" ? "font-semibold text-danger" : "text-ink-soft"}>{lignes[etat.kind]}</span>}
+        </p>
+        {test && etat.kind === "pret" && (
           <Dropdown aria-label={t("changer")} forme="pastille" className="min-w-0 max-w-[14rem]" value={`${demande.kind}:${demande.action_id}`} options={optionsTest} onChange={changer} />
-          {rejoue && <span className="text-ink-muted">{t("rejoue")}</span>}
-        </div>
-      )}
-      {erreur && <p className="text-xs text-danger">{erreur}</p>}
-    </div>
+        )}
+        {(rejoue || (etat.kind === "inspiration" && etat.decide)) && <span className="text-xs text-ink-muted">{t("rejoue")}</span>}
+      </div>
+    </CarteDeDemande>
   );
 }
