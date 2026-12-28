@@ -259,7 +259,10 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const apresUnSort = ctx.sheet.bonusAttackAfterSpell ? { apresUnSort: true } : {};
       // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour.
       const agile = ctx.sheet.agileStrikes && intent?.action_id === UNARMED_ACTION_ID ? { frappeAgile: true as const } : {};
-      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile };
+      // V4-247 (Vif carquois) : une arme à distance, l'action épuisée, tire ses attaques par l'action Bonus.
+      const aDistance = ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("ranged") === true;
+      const carquois = ctx.sheet.rangedBonusAttacks && aDistance ? { pendantLaConcentration: true as const, attaquesParBonus: ctx.sheet.rangedBonusAttacks } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile, ...carquois } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile, ...carquois };
     }
     case "cast_spell": {
       const c = spellCost(detail);
