@@ -41,6 +41,7 @@ import { apparitionDesZonesDeLObjet, zonesAuPas } from "@/src/server/services/zo
 import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { horsDeLaLaisse, MARQUE_EN_LAISSE } from "@/src/core/rules/laisse";
+import { passageDuPortail, portailsSousLePas } from "@/src/core/rules/portail";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, FACTEUR_DU_PAS_PRUDENT, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
@@ -444,6 +445,46 @@ export async function moveParticipant(
     };
   }
   const murFranchi = barriere ? null : murQuiArrete;
+  // V4-247 (Duel forcé) : le MJ déplace librement une créature en laisse ; le journal signale le pas qui sort de la laisse.
+  let horsLaisse: string | null = null;
+  if (callerIsGm && zones && before && params.position && Array.isArray(etats) && etats.includes(MARQUE_EN_LAISSE) && ligneBougee) {
+    const porteur = porteurDeLaLigne(ligneBougee, zones.pcIds);
+    for (const e of zones.scene.effets) {
+      if (e.laisse === undefined || e.bearer !== porteur) continue;
+      const source = zones.lignes.find((l) => porteurDeLaLigne(l, zones!.pcIds) === e.source || `participant:${l.id}` === e.source);
+      const ancre = source && source.pos_x !== null && source.pos_y !== null ? { x: Number(source.pos_x), y: Number(source.pos_y) } : null;
+      if (source && ancre && horsDeLaLaisse(before, params.position, ancre, e.laisse)) horsLaisse = `${e.label} : s'éloigne à plus de ${e.laisse} m de ${source.label}, ce que la règle interdit (sauf déplacement forcé)`;
+    }
+  }
+
+  // V4-247 (Portail arcanique) : un pas qui finit sur la case d'un portail sort par l'autre, dans l'espace libre le plus
+  // proche (toute créature, pas seulement le lanceur). Lu sur les lignes et les effets déjà lus avec les zones : rien de plus.
+  let parLePortail: string | null = null;
+  let sortieDuPortail: Point | null = null;
+  if (zones && params.position && before && !objetDeSort && combat.status === "running" && !barriere?.repoussee) {
+    const lies = new Set(zones.scene.effets.filter((e) => e.objetsLies && e.ruleKey).map((e) => `${e.bearer}|${e.ruleKey}`));
+    const lanceurDe = (l: CombatParticipantRow) => zones!.lignes.find((x) => x.id === l.summoned_by);
+    const objets = zones.lignes.flatMap((l) => {
+      const lanceur = estObjetDeSort(l) && l.rule_key && l.pos_x !== null && l.pos_y !== null ? lanceurDe(l) : undefined;
+      const groupe = lanceur ? `${porteurDeLaLigne(lanceur, zones!.pcIds)}|${l.rule_key}` : null;
+      return groupe && lies.has(groupe) ? [{ id: l.id, pos: { x: Number(l.pos_x), y: Number(l.pos_y) }, groupe }] : [];
+    });
+    const paire = objets.length > 0 ? portailsSousLePas(params.position, objets) : null;
+    if (paire) {
+      const autres = zones.lignes.flatMap((l) => (l.id !== params.participantId && !estObjetDeSort(l) && l.pos_x !== null && l.pos_y !== null ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }] : []));
+      const passage = passageDuPortail({ ici: params.position, portails: paire, autres });
+      if (passage.ok) {
+        const after = callerIsGm
+          ? await updateCombatParticipant(supabase, params.participantId, { position: passage.vers })
+          : await setOwnPosition(supabase, { participantId: params.participantId, x: passage.vers.x, y: passage.vers.y });
+        if (after) {
+          written = { before: written.before, after };
+          sortieDuPortail = passage.vers;
+          parLePortail = `Entre dans le portail et ressort par l'autre ${libellePosition(passage.vers)}`;
+        }
+      } else if (passage.raison === "pas_de_place") parLePortail = "Entre dans le portail, mais aucun espace libre n'attend de l'autre côté : il reste sur place";
+    }
+  }
 
   // V4-108 (D5) : entrer dans une zone qui agit (ou la traverser), ou l'emporter sur d'autres créatures.
   let frappes: string[] = [];
@@ -594,7 +635,7 @@ export async function moveParticipant(
     : autrement
       ? ` (${NOMS_D_ALLURE[autrement]})`
       : "";
-  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${barriere ? `. ${barriere.phrase}` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}${pieges.length > 0 ? `. ${pieges.join(" ")}` : ""}`;
+  const note = `${label} : ${libellePosition(before)} → ${libellePosition(params.position)}${maniere}${movement ? `, ${arrondi(movement.moved)} m sur ${movement.speed} m${movement.over ? " (dépassement)" : ""}` : ""}${opportunites.length > 0 ? `. ${opportunites.join(" ")}` : ""}${peur.length > 0 ? `. Effrayé : s'approche de ${peur.join(", ")}, ce que la règle interdit` : ""}${murFranchi ? `. Traverse ${murFranchi.label}, ce que le mur interdit` : ""}${barriere ? `. ${barriere.phrase}` : ""}${parLePortail ? `. ${parLePortail}` : ""}${horsLaisse ? `. ${horsLaisse}` : ""}${frappes.length > 0 ? `. ${frappes.join(" ; ")}` : ""}${emportee ? `. ${emportee}` : ""}${enSelle ? `. ${enSelle}` : ""}${pieges.length > 0 ? `. ${pieges.join(" ")}` : ""}`;
   await journalCombatEvent(supabase, combat, {
     target: "participant",
     targetId: params.participantId,
@@ -608,7 +649,7 @@ export async function moveParticipant(
   // V3.1-181 (ADR 0078) : un déplacement change qui voit qui (lumière, portée des sens).
   await recomputeMasking(supabase, { campaignId: params.campaignId, combat, callerIsGm, locale: params.locale });
 
-  return { ok: true, participantId: params.participantId, position: params.position, movement };
+  return { ok: true, participantId: params.participantId, position: sortieDuPortail ?? params.position, movement };
 }
 
 /**

@@ -773,6 +773,8 @@ export const zDurableEffect = z.object({
   ends_beyond_m: z.number().positive().max(1000).optional(),
   /** V4-247 (Duel forcé) : le porteur ne s'éloigne pas volontairement à plus de ces mètres de la source (`laisse.ts`). */
   leash_m: z.number().positive().max(1000).optional(),
+  /** V4-247 (Portail arcanique) : les deux objets que ce sort pose sont des portails liés ; qui entre dans l'un sort par l'autre. */
+  linked_objects: z.literal(true).optional(),
   /** V4-197 (Rage du prédateur) : l'effet tombe quand l'effet de cet id, porté par le même porteur, prend fin (la Rage). */
   ends_with: z.string().min(1).max(60).optional(),
   /**
