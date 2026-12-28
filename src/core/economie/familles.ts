@@ -30,6 +30,33 @@ export const FAMILLES_DE_DENREES = [
 ] as const;
 export type FamilleDeDenree = (typeof FAMILLES_DE_DENREES)[number];
 
+/** « de » + la famille, pour finir une phrase : « manque de sel », « regorge d'épices » ; puis avec l'article : « l'essentiel du sel ». */
+export const DE_LA_FAMILLE: Readonly<Record<FamilleDeDenree, readonly [string, string]>> = {
+  grain: ["de grain", "du grain"],
+  meat: ["de viande", "de la viande"],
+  fish: ["de poisson", "du poisson"],
+  produce: ["de fruits et de légumes", "des fruits et légumes"],
+  salt: ["de sel", "du sel"],
+  spices: ["d'épices", "des épices"],
+  drink: ["de boissons", "des boissons"],
+  timber: ["de bois", "du bois"],
+  stone: ["de pierre", "de la pierre"],
+  iron: ["de fer", "du fer"],
+  precious: ["de métaux précieux", "des métaux précieux"],
+  cloth: ["d'étoffes et de cuir", "des étoffes et du cuir"],
+  craft: ["d'ouvrages fins", "des ouvrages fins"],
+  luxury: ["de produits de luxe", "des produits de luxe"],
+  livestock: ["de bêtes", "des bêtes"],
+  remedies: ["de remèdes", "des remèdes"],
+  drugs: ["de drogues", "des drogues"],
+};
+
+/** La famille seule, pour une liste : « Sel », « Fruits et légumes ». */
+export function nomDeLaFamille(f: FamilleDeDenree): string {
+  const nom = DE_LA_FAMILLE[f][1].replace(/^(?:du |des |de la |de l')/, "");
+  return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+
 /** Les familles qui lisent les réserves de la nature (spec §3, `specs/faune-et-flore.md` §4). */
 export const FAMILLES_SAUVAGES: ReadonlySet<FamilleDeDenree> = new Set(["meat", "fish", "produce", "spices", "timber", "remedies"]);
 

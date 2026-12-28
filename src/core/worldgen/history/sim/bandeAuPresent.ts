@@ -1,8 +1,8 @@
 import { SeededRng } from "../../../dice/rng";
 import { REPAIRE_FR, REPAIRE_EN_RUINE_FR } from "../../../../i18n/bandesFr";
+import { languesDuMonde, type Langue } from "../../langue";
 import { deriveSeed } from "../../seed";
 import type { AbstractWorld } from "../../world";
-import { lieuxNommes } from "../nomsDePersonnes";
 import { nomDuChef, rangDuChef } from "./chefs";
 import type { CauseDeBande, GenreDeBande } from "../../bandes";
 import type { BandeSim, WorldSimState } from "./etat";
@@ -31,7 +31,7 @@ export interface BandeAuPresent {
 
 const SUCCESSEURS = 2;
 
-export function bandeAuPresent(world: AbstractWorld, monde: MondeSim, state: WorldSimState, b: BandeSim): BandeAuPresent {
+export function bandeAuPresent(world: AbstractWorld, monde: MondeSim, state: WorldSimState, b: BandeSim, langues: ReadonlyMap<string, Langue> = languesDuMonde(world)): BandeAuPresent {
   const lieux = [...world.sites, ...(world.freeSites ?? [])];
   const nom = (i: number) => lieux.find((s) => s.id === monde.siteIds[i])?.name ?? monde.siteIds[i];
   const cultureId = lieux.find((s) => s.id === monde.siteIds[b.origine])?.cultureId ?? null;
@@ -42,7 +42,7 @@ export function bandeAuPresent(world: AbstractWorld, monde: MondeSim, state: Wor
     cause: b.cause,
     graine: b.graine,
     effectif: b.effectif,
-    chefs: Array.from({ length: 1 + SUCCESSEURS }, (_, k) => nomDuChef(b.graine, rang + k, lieuxNommes(world), cultureId)),
+    chefs: Array.from({ length: 1 + SUCCESSEURS }, (_, k) => nomDuChef(b.graine, rang + k, cultureId === null ? null : langues.get(cultureId))),
     repaire: repaireDe(monde, state, b, nom),
     villeId: monde.siteIds[b.origine],
     ville: nom(b.origine),

@@ -28,6 +28,7 @@ const SECRETS = [
   "MODE_POSTE",
   "POSTE_PORTAIL_URL",
   "POSTE_DOSSIER",
+  "POSTE_CLE_MACHINE",
 ];
 const DOSSIER = ".next/static";
 

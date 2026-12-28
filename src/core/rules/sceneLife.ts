@@ -1,14 +1,26 @@
+import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
+import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
+import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
+import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
+import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
 import type { SceneState } from "./scene";
-import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData, type SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
-import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
+import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { RepereDeLAnnee } from "../worldgen/passages";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
+import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
+import { phraseDeLAffaire } from "../reputation/justice";
+import type { Langue } from "../worldgen/langue";
+import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
+import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
+import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
@@ -122,7 +134,7 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
-    name: occupantLabel(o),
+    name: occupantLabel(o, especeDe(o, life.settlement.history_present?.species)?.name),
     trait: occupantTrait(o),
   }));
   // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
@@ -220,11 +232,180 @@ export function amitieDansLaScene(scene: SceneState | null, personne: string, co
   return aGages || suit ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
 }
 
+/** V4-37 — la langue de la ville où l'on est, pour nommer une personne qu'on y croise ; rien en route, ni dans un monde plus ancien. */
+export function langueDuLieu(scene: SceneState | null): Langue | null {
+  return (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.tongue) || null;
+}
+
 /** V4-35 — les mœurs de la ville pour la narration, à part, réservées au MJ : le récit les montre par les gens. */
 export function secretDesMoeurs(scene: SceneState | null): { name: string; text: string }[] {
   const mores = scene === null ? undefined : moeursDuLieu(scene);
   const phrase = mores === undefined ? null : phraseDesMoeurs(mores);
   return phrase === null ? [] : [{ name: "Mœurs de la ville", text: `La ville est ${phrase}. Cela se voit à la conduite des gens d'ici ; montre-le par leurs gestes, sans l'expliquer.` }];
+}
+
+/** V4-44 — le trône dont la ville dépend, réservé au MJ : sa loi, et la régence ou la crise dont on parle. */
+export function secretDuTrone(scene: SceneState | null): { name: string; text: string }[] {
+  const trone = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.throne : undefined;
+  if (!trone) return [];
+  const trouble = phraseDuTrouble(trone);
+  return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
+}
+
+/**
+ * V4-47 — la loi de la ville, sa garde et l'affaire du personnage, réservées
+ * au MJ : ce que la garde fait, le moteur l'a décidé.
+ */
+export function secretDeLaLoi(scene: SceneState | null): { name: string; text: string }[] {
+  const life = scene?.life;
+  if (!scene || !life?.cityId || life.locationId !== scene.locationId) return [];
+  const loi = loiDeLaVille(life.settlement, regimeDeLaVie(life));
+  const affaire = phraseDeLAffaire(scene.justice?.[life.cityId]);
+  return [
+    { name: "La loi de la ville", text: `${phraseDesPeines(loi.peines)} ${phraseDeLaGarde(loi)} N'en parle que si l'on y vient ; la garde n'arrête et ne punit que quand un fait du tour le dit.` },
+    ...(affaire ? [{ name: "Le personnage et la loi", text: affaire }] : []),
+  ];
+}
+
+/** Au plus tant de nouvelles que l'on ignore ici, les plus fraîches. */
+const NOUVELLES_DITES_AU_MJ = 3;
+
+/** V4-46 — ce que le personnage a vu ailleurs et que la route n'a pas encore apporté ici : les présents ne peuvent pas le savoir. */
+export function secretDesNouvelles(scene: SceneState | null): { name: string; text: string }[] {
+  if (!scene?.life || scene.life.locationId !== scene.locationId) return [];
+  const enAvance = nouvellesEnAvance({ sues: scene.nouvellesSues, delais: scene.delaisDeNouvelles, cityId: scene.life.cityId ?? null, heure: scene.time.day * 24 + scene.time.hour });
+  return enAvance.slice(-NOUVELLES_DITES_AU_MJ).map((e) => ({ name: "Ce qu'on ignore ici", text: phraseDeLIgnorance(e) }));
+}
+
+/**
+ * V4-36 — ce que la ville garde de ses crises passées, réservé au MJ : quatre
+ * usages au plus, les plus vifs, sans ceux que la partie tient hors champ.
+ */
+export function secretDesTraces(scene: SceneState | null, themesDurs: boolean): { name: string; text: string }[] {
+  const traces: readonly TracePresente[] = (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.traces) || [];
+  const usages = usagesDesTraces(traces, themesDurs);
+  return usages.length === 0 ? [] : [{ name: "Lois et coutumes de la ville", text: `${usages.join(" ")} Ces usages se voient dans la vie des gens d'ici, sans qu'on les explique.` }];
+}
+
+/**
+ * V4-41 — qui, parmi les présents, a vu de ses yeux un fait de l'histoire de
+ * la ville : les gens calculés d'ici (personnel, habitués), et les PNJ du wiki
+ * qui y travaillent et dont l'âge est connu. Réservé au MJ.
+ */
+export function secretDesTemoins(scene: SceneState | null, annee: number | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present?.memory) return [];
+  return temoinsParmi(gensDIci(scene, life, present, pnj), present.memory, annee).map((t) => ({
+    name: t.name,
+    text: `Témoin, ${t.age} ans : a vu ici, de ses yeux, ${t.faits.map(([y, f]) => `${f} (an ${y})`).join(", ")}. En parle comme d'un souvenir, jamais comme d'une légende.`,
+  }));
+}
+
+/** Une personne présente qui vit ici : son âge, et sa graine quand elle est née d'un calcul (une fiche écrite à la main n'en a pas). */
+interface GensDIci {
+  name: string;
+  age: number;
+  seed: number | null;
+  people: string | null;
+}
+
+/** Les présents qui vivent ici : les gens calculés (personnel, habitués), et les PNJ du wiki qui y travaillent et dont l'âge est connu. */
+function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistoryPresent, pnj: readonly { entityId: string; name: string; age: number | null }[]): GensDIci[] {
+  const vus = visibles(scene);
+  const moment = { day: scene.time.day, hour: scene.time.hour };
+  const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
+  const calcules = gens
+    .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people }] : []));
+  // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
+  const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
+  const duWiki = pnj.flatMap((p) => {
+    if (!graines.has(p.entityId)) return [];
+    const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
+    if (o && (o.role === "lodger" || o.role === "passing")) return [];
+    const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
+    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null }];
+  });
+  return [...duWiki, ...calcules];
+}
+
+/** Au plus tant de présents dont le passé se dit en un tour, et tant de marques de la ville. */
+const PASSES_DITS = 2;
+const MARQUES_DITES = 2;
+
+/**
+ * V4-50 (specs/histoire-du-monde.md §24) — la violence du lieu, réservée au
+ * MJ : combien il y en a et d'où elle vient, ce qui a marqué la ville, et ce
+ * que deux présents en portent. Le moteur a décidé des faits ; les réglages de
+ * la partie disent seulement jusqu'où on les montre.
+ */
+export function secretDeLaViolence(scene: SceneState | null, annee: number | null, reglages: ReglagesDeViolence, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present) return [];
+  const regime = regimeDeLaVie(life);
+  const violence = violenceDeLaVille(life.settlement, regime, loiDeLaVille(life.settlement, regime), annee);
+  const marques = (present.scars ?? []).slice(0, MARQUES_DITES).map((m) => direLaMarque(m, reglages));
+  const passes = annee === null ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    if (g.seed === null) return [];
+    const adulte = especeDe({ people: g.people }, present.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+    const passe = passeViolent({ seed: g.seed, age: g.age, adulte, people: g.people }, life.settlement, violence, annee);
+    return passe === null ? [] : [{ name: g.name, text: `Son passé, que cette personne ne dit pas d'elle-même : ${direLePasse(passe, reglages)} Cela se devine à un geste, un silence ou une colère.` }];
+  });
+  return [
+    { name: "La violence dans la ville", text: `${phraseDeLaViolence(violence)} Montre-la par ce que les gens évitent ou tolèrent ; une agression n'a lieu que quand un fait du tour le dit.` },
+    ...(marques.length > 0 ? [{ name: "Ce qui a marqué la ville", text: `${marques.join(" ")} Les murs, les noms des rues et les vieilles rancunes le rappellent encore.` }] : []),
+    ...passes.slice(0, PASSES_DITS),
+  ];
+}
+
+/** Au plus tant de présents dont la foi se dit en un tour. */
+const FOIS_DITES = 3;
+
+/**
+ * V4-52 (specs/histoire-du-monde.md §25) — ce qu'on croit ici, réservé au MJ :
+ * les courants de la ville, ceux qui s'y cachent, et la foi de quelques
+ * présents. Une foi cachée ne se dit jamais d'elle-même.
+ */
+export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  const fois = present?.faiths ?? [];
+  if (!scene || !life || !present || fois.length === 0) return [];
+  const [premiere, ...autres] = fois;
+  const usages = direLesEcarts(premiere!.ways);
+  const lignes = [
+    `La foi la plus suivie : ${direLaFoi(premiere!)}${usages ? ` ; ${usages}` : ""}.`,
+    ...autres.map((f) => `${f.status === "hidden" ? "Pourchassé, on le pratique en cachette" : "Admis à côté"} : ${direLaFoi(f)}${f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}.`),
+  ];
+  // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.
+  const personnes = autres.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    const f = g.seed === null ? null : foiDeLaPersonne(g.seed, fois);
+    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
+  });
+  return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
+}
+
+/**
+ * V4-42 (specs/histoire-du-monde.md §26) — la puissance qui tient le pays, la
+ * place de la magie et la terre marquée, réservées au MJ : le récit les fait
+ * sentir, il ne les récite pas. Une magie ordinaire ne se dit pas.
+ */
+export function secretDesPuissances(scene: SceneState | null): { name: string; text: string }[] {
+  const present = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
+  if (!present) return [];
+  const out: { name: string; text: string }[] = [];
+  if (present.power) out.push({ name: "Ce qui tient le pays", text: `${direLaPuissance(present.power)}. ${present.power.seat ? "Son repaire est tout près" : "Son repaire est ailleurs dans la région"} ; les gens baissent la voix pour en parler, et chacun vit selon ses règles.` });
+  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.` });
+  if (present.hallow) out.push({ name: "Une terre marquée", text: `${direLaTerreMarquee(present.hallow)}. ${present.hallow.sacred ? "On y vient de loin, et l'on y parle bas." : "Les bêtes y sont nerveuses, et peu de gens y restent la nuit par choix."}` });
+  return out;
+}
+
+/** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */
+export function secretDeLaTerre(scene: SceneState | null): { name: string; text: string }[] {
+  const terre = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.land : undefined;
+  return terre === undefined ? [] : [{ name: "La terre autour de la ville", text: `${RUINES_DE_TERRE[terre.nature].usage} C'est ainsi depuis l'an ${terre.since} ; on le voit aux champs, au marché et aux conversations.` }];
 }
 
 /**
@@ -451,7 +632,8 @@ export function marquerDites(scene: SceneState): SceneState {
 }
 
 /** Une nouvelle en phrase, pour les faits établis du tour (« aubergiste, d'âge mûr arrive »). */
-export function phraseDeNouvelle(name: string, change: SceneNews["change"]): string {
-  if (change === "event") return name;
+/** V4-50 : `violenceCrue`, le réglage de la partie ; sans lui, la phrase reste sobre. */
+export function phraseDeNouvelle(name: string, change: SceneNews["change"], violenceCrue = false): string {
+  if (change === "event") return direLEvenement(name, violenceCrue);
   return change === "arrive" ? `${name} arrive près du personnage.` : `${name} s'en va.`;
 }

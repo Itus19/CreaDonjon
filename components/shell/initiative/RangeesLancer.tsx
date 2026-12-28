@@ -8,7 +8,7 @@ import { ciblesCocheesDOffice, classerSort, zoneDuSort, type Lancable } from "@/
 import { cleDeFicheDuSort } from "@/src/core/rules/npcSpells";
 import { lancerPourMonstre } from "@/lib/ui/monstreLancerApi";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import RangeeDAction, { BOUTON_DE_RANGEE } from "./RangeeDAction";
+import RangeeDAction, { BOUTON_DE_RANGEE, BOUTON_DE_VALIDATION } from "./RangeeDAction";
 
 /**
  * V4-127 (esquisse A, choix de l'auteur du 10 décembre 2026) — les sorts de l'incantation d'un monstre
@@ -151,7 +151,7 @@ export default function RangeesLancer({
                     type="button"
                     disabled={busy || cochees.size === 0}
                     onClick={() => void lancer(l)}
-                    className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+                    className={BOUTON_DE_VALIDATION}
                   >
                     {t("lancerSur", { n: cochees.size })}
                   </button>

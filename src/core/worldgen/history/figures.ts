@@ -1,7 +1,8 @@
 import { SeededRng } from "../../dice/rng";
+import type { Langue } from "../langue";
+import { ageAdulte, facteurDeVie, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
 import { deriveSeed } from "../seed";
-import { houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
-import { prenomDu } from "./nomsDePersonnes";
+import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
 import { graineDeBande, nomDuChef } from "./sim/chefs";
 import { idOf, type SimEvent } from "./sim/journal";
 import { ROLES_DU_RESUME, type ResumeFigure } from "../../schemas/blocks/historySummary";
@@ -64,6 +65,10 @@ export interface MondeDesFigures {
   /** Tous les États de l'histoire : `capitals` en `[année, ville]`, dans l'ordre ; `onMap` : un État de la carte, vivant au présent. */
   states: ReadonlyArray<{ id: string; cultureId: string | null; capitals: ReadonlyArray<readonly [number, string]>; onMap: boolean }>;
   lineages: Lineages;
+  /** V4-37 — la langue de chaque peuple, d'où sortent les noms. */
+  langues?: ReadonlyMap<string, Langue>;
+  /** V4-41 — l'espèce de chaque peuple qui en a une. */
+  especes?: ReadonlyMap<string, EspeceDePeuple>;
 }
 
 /** Un exode fait naître la personne qui le mène dès tant de partants. */
@@ -244,8 +249,15 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
           cultureId,
           perilleux: event.end === "detruite" || event.end === "personnage",
           house: null,
-          nom: nomDuChef(graineDeBande(monde.seed, event.year, event.bandId), 0, monde.sites, cultureId),
+          nom: nomDuChef(graineDeBande(monde.seed, event.year, event.bandId), 0, cultureId === null ? null : monde.langues?.get(cultureId)),
         });
+        break;
+      }
+      // V4-52 : un malheur, un exil ou une cour qui change : quelqu'un a prêché ; ailleurs, c'est le pouvoir ou la guerre qui a tranché.
+      case "schism": {
+        if (event.motive !== "crise" && event.motive !== "exode" && event.motive !== "moeurs") break;
+        const ville = event.siteIds[0] ?? null;
+        ajouter(event, { role: "prophete", stateId: event.stateId, siteId: ville, cultureId: cultureDe(ville), perilleux: false, house: null });
         break;
       }
       default:
@@ -259,6 +271,8 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
   for (const c of candidats) {
     const rng = new SeededRng(deriveSeed(monde.seed, "history:figures", c.eventId));
     const annee = c.event.year;
+    const espece = c.cultureId === null ? undefined : monde.especes?.get(c.cultureId);
+    const vie = facteurDeVie(espece);
     // Une carrière : une figure du même rôle et du même État, vivante, d'un seul événement, le reprend une fois sur trois.
     const reprise =
       c.stateId === null
@@ -268,8 +282,8 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
               f.role === c.role &&
               f.stateId === c.stateId &&
               f.events.length === 1 &&
-              annee - premiereAnnee(f) <= CARRIERE_ANS &&
-              annee - f.birthYear <= AGE_MAX_CARRIERE &&
+              annee - premiereAnnee(f) <= CARRIERE_ANS * vie &&
+              annee - f.birthYear <= AGE_MAX_CARRIERE * vie &&
               (f.deathYear === null || f.deathYear > annee),
           );
     if (reprise && rng.nextInt(3) === 0) {
@@ -278,17 +292,19 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
       reprise.importance = Math.max(reprise.importance, Math.round((c.event.importance + 1) * 100) / 100);
       continue;
     }
-    const birthYear = annee - (25 + rng.nextInt(26));
+    // V4-41 : les âges d'une vie de référence, étirés à la longueur de celle de son espèce.
+    const adulte = espece?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+    const birthYear = annee - Math.max(adulte, Math.round((25 + rng.nextInt(26)) * vie));
     const meurtALEvenement = c.perilleux && rng.nextInt(3) === 0;
-    const mort = meurtALEvenement ? annee : Math.max(annee, birthYear + 55 + rng.nextInt(26));
+    const mort = meurtALEvenement ? annee : Math.max(annee, birthYear + Math.round((55 + rng.nextInt(26)) * vie));
     const genre = genreDe(rng);
-    const prenom = prenomDu(rng, monde.sites, c.cultureId);
+    const prenom = prenomDu(rng, monde, c.cultureId);
     let house = c.house;
     if (house !== null && house.id === "") {
-      const name = houseName(rng);
+      const name = houseName(rng, c.cultureId === null ? null : monde.langues?.get(c.cultureId));
       house = { id: houseIdOf(name), name };
     }
-    const surname = house?.name ?? prenomDu(rng, monde.sites, c.cultureId);
+    const surname = house?.name ?? prenomDu(rng, monde, c.cultureId);
     let name = c.nom ?? `${prenom} ${surname}`;
     for (let n = 2; pris.has(name) && c.nom === undefined; n++) name = `${prenom} ${surname} ${n}`;
     pris.add(name);
@@ -357,6 +373,11 @@ function cultureDeRegion(monde: MondeDesFigures, regionId: string): string | nul
   return [...compte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
 }
 
+/** V4-37 — un nom dans la langue de son peuple ; sans langue, les syllabes des souverains. */
+function prenomDu(rng: SeededRng, monde: MondeDesFigures, cultureId: string | null): string {
+  return givenName(rng, cultureId === null ? null : monde.langues?.get(cultureId));
+}
+
 /** Le monde des figures d'après le monde abstrait et les États de la simulation. */
 export function mondeDesFigures(
   world: {
@@ -368,6 +389,8 @@ export function mondeDesFigures(
   },
   states: ReadonlyArray<{ id: string; cultureId: string | null; capitales: ReadonlyArray<readonly [number, string]>; passe: boolean }>,
   lineages: Lineages,
+  langues?: ReadonlyMap<string, Langue>,
+  especes?: ReadonlyMap<string, EspeceDePeuple>,
 ): MondeDesFigures {
   const surLaCarte = new Set(world.states.map((s) => s.id));
   return {
@@ -379,6 +402,8 @@ export function mondeDesFigures(
     ],
     states: states.map((s) => ({ id: s.id, cultureId: s.cultureId, capitals: s.capitales, onMap: !s.passe && surLaCarte.has(s.id) })),
     lineages,
+    ...(langues ? { langues } : {}),
+    ...(especes && especes.size > 0 ? { especes } : {}),
   };
 }
 

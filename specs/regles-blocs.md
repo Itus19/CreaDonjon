@@ -217,11 +217,19 @@ L'augmentation de caractéristique d'un don n'est pas un bloc : c'est un choix `
 
 Toute mécanique d'une aptitude de sous-classe vit sur sa fiche (`modifiers`, `choices`, `granted_spells`, `resources`, `activation`) ; la clé de ses choix reste `<sous-classe>.<aptitude>.<choix>`. Clés : celles de l'import SRD, sinon `<sous-classe>-<identifiant du nom>`. Une sous-classe écrite avant V4-57 se relit par `subclassFeaturesV1ToV2` si la table brute de l'import est là ; `scripts/convertir-sous-classes-v4-57.ts` réécrit les autres en base. La fiche minimale : `class` exige `class_progression`, `class_basics` et `subclass_slot` ; `subclass` exige `subclass_features`. Au 10 décembre, elle couvre les 12 classes et les 12 sous-classes du SRD 2024, et les 36 sous-classes personnelles.
 
+**L'option au jet (V4-211, ADR 0190).** Ce qu'une règle propose de cocher dans l'outil de dés, au moment du jet :
+
+| Bloc | Layout | Contenu |
+|---|---|---|
+| `roll_options` | `key_values` | `options`, vingt au plus : `id` (unique dans la fiche), `label` et `detail` localisés, `rolls` (`weapon_attack`, `unarmed_attack`, `after_weapon_attack`, `weapon_damage`, `unarmed_damage`, `spell_attack`, `spell_save`, `spell_effect`, `heal`, `spell_attack_missed`), `asks` : `{ kind: "gesture", gesture }` (liste fermée `ROLL_GESTURES`) ou `{ kind: "activation", activation }` (une activation de la même fiche). Conditions facultatives : `if_option` (une réponse aux choix de la fiche), `after` (un geste pris à l'attaque, aux dégâts seulement), `spell` (`min_level`, `max_level`, `schools`, `keys`), `other_creature_m` (une pastille par créature à cette distance de la cible) |
+
+Sur une fiche `feature` (aptitude, trait, don) ou `spell` (Coup au but). Données du SRD : `data/srd/roll-options-2024.json`.
+
 **La fiche d'espèce, de lignage et d'historique standard (V4-58, ADR 0156).** Une espèce garde `species_traits` ; un lignage est une entrée `species` qui nomme son espèce :
 
 | Bloc | Layout | Contenu |
 |---|---|---|
-| `species_traits` | `key_values` | `lineage_of` (facultatif, V4-58) : l'espèce d'une fiche de lignage, dont le personnage reçoit les traits, la taille et la vitesse ; `sizes` (`label`, `range`, et `size`, la taille lue par le moteur, sinon le libellé est lu), `speed`, `creature_type`, `lifespan`, `traits` (renvois vers des fiches `feature`) |
+| `species_traits` | `key_values` | `lineage_of` (facultatif, V4-58) : l'espèce d'une fiche de lignage, dont le personnage reçoit les traits, la taille et la vitesse ; `sizes` (`label`, `range`, et `size`, la taille lue par le moteur, sinon le libellé est lu), `speed`, `creature_type`, `lifespan`, `adult_age` (facultatif, V4-41 : l'âge adulte en années ; absent, un cinquième de la longévité), `traits` (renvois vers des fiches `feature`) |
 | `background` | `key_values` | la seule forme lue d'un historique : trois caractéristiques, un don, des compétences, un outil, l'équipement A et B ; ce que l'historique impose au don reste dans `choices.presets` |
 
 La taille devient la cible `size` (rang de `TAILLES`), posée par l'espèce, ou un choix `<espèce>.size` quand il y en a deux ; la vision dans le noir, `sense.darkvision` en `min` sur les traits. Une fiche de lignage porte ses sorts dans `granted_spells`, avec la caractéristique d'incantation dans son propre `choices`. La fiche minimale ne change pas : `species` exige `species_traits`, `background` exige `background`. Au 10 décembre, elle couvre les 33 fiches d'espèce et de lignage du SRD 2024 et l'espèce personnelle, les 4 historiques du SRD et les 12 personnels.

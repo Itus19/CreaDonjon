@@ -439,6 +439,7 @@ function SpeciesTraits({ data, worldSlug }: { data: ResolvedSpeciesTraitsBlockDa
     // Une espèce dit toujours si elle voit dans le noir ; un lignage seulement s'il change quelque chose.
     ...(data.darkvision_m ? [`Vision dans le noir ${data.darkvision_m} m`] : !estLignage && data.darkvision_m === null ? ["Pas de vision dans le noir"] : []),
     ...(data.lifespan ? [data.lifespan] : []),
+    ...(data.adult_age ? [`Âge adulte : ${data.adult_age} ans`] : []),
   ];
   const fourchettes = (data.sizes ?? []).filter((s) => s.range);
   return (

@@ -1,5 +1,6 @@
 import "server-only";
 import { auSolIci } from "@/src/core/rules/auSol";
+import { connaitreLesDelais } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { resumeDuVoyage } from "@/src/core/voyage/recit";
 import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
@@ -298,6 +299,12 @@ export async function setScene(
   }
   // V3.2-109 — en arrivant dans une ville, ses intrigues rattrapent les semaines passées loin d'elle.
   if (locationChanged) {
+    // V4-46 — d'abord le temps que les nouvelles mettent jusqu'ici : les rumeurs, la réputation et le récit en dépendent.
+    try {
+      scene = await connaitreLesDelais(supabase, { worldId: params.worldId, scene });
+    } catch (e) {
+      console.error("Délais des nouvelles non lus à l'arrivée", e);
+    }
     try {
       scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, playerEntityId: null, scene, arrival: true, sessionId: params.sessionId });
     } catch (e) {

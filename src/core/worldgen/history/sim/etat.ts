@@ -1,3 +1,4 @@
+import type { EditsSim } from "./edits";
 import type { AbstractWorld } from "../../world";
 import type { CauseDeBande, GenreDeBande } from "../../bandes";
 import { gauss, rngOf } from "./couches";
@@ -8,6 +9,11 @@ import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
+import type { ReponsesSim } from "./reponses";
+import type { SuccessionsSim } from "./trones";
+import type { TerresSim } from "./terres";
+import type { PuissancesSim } from "./puissances";
+import type { ViolencesSim } from "./violences";
 import type { ViceSim } from "./vice";
 
 /**
@@ -303,8 +309,8 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `commerce`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "commerce" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`, `commerce`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | null;
   /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
   convoitee?: string;
   because: string[];
@@ -365,8 +371,20 @@ export interface WorldSimState {
   routes?: RoutesSim;
   /** V4-216 — les bandes vivantes ; absentes d'un instantané écrit avant, ou quand la couche est coupée. */
   bandes?: BandeSim[];
+  /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
+  reponses?: ReponsesSim;
+  /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
+  terres?: TerresSim;
+  /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
+  successions?: SuccessionsSim;
+  /** V4-50 — ce que la violence a marqué, ville par ville (absent sans la couche, et d'un instantané écrit avant). */
+  violences?: ViolencesSim;
+  /** V4-42 — les puissances, la magie et les terres marquées (absentes sans la couche, et d'un instantané écrit avant). */
+  puissances?: PuissancesSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
+  /** V4-87 — les édits en vigueur, par État ; absents quand la couche est coupée. */
+  edits?: EditsSim;
   /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
   vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
@@ -712,6 +730,9 @@ export function ajouterEtat(state: WorldSimState, def: { id: string; name: strin
     mon.priseDuPouvoir.push(null);
     mon.revolteEn.push(null);
   }
+  // V4-87 : et n'a encore rien édicté.
+  state.edits?.enVigueur.push([]);
+  state.edits?.dernier.push(null);
   const pol = state.politique;
   for (const ligne of pol.relation) ligne.push(0);
   pol.relation.push(new Array<number>(e + 1).fill(0));
