@@ -5,6 +5,7 @@ import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { offrirLesDansesDeFinDeTour } from "@/src/server/services/deplacementExaltantTable";
 import { offrirLesBranchesAuDebutDuTour } from "@/src/server/services/branchesDeLArbreTable";
+import { offrirLesVengeancesAuDebutDuTour } from "@/src/server/services/vengeanceAveuglante";
 import { afflictionsAuDebutDuTour, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
@@ -249,6 +250,8 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
       const entrant = orderParticipants(participants)[combat.turn_index];
       const phrases = entrant ? await offrirLesBranchesAuDebutDuTour(supabase, { campaignId: combat.campaign_id, combat, lignes: participants, entrant, pcEntityIds, locale: "fr" }) : [];
+      // V4-197 (Vengeance aveuglante) : un personnage mourant commence son tour : qui peut le relever avant son jet.
+      if (entrant) phrases.push(...(await offrirLesVengeancesAuDebutDuTour(supabase, { campaignId: combat.campaign_id, combat, lignes: participants, entrant, pcEntityIds, locale: "fr" })));
       if (phrases.length > 0) {
         await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrases.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
         participants = await listCombatParticipants(supabase, combat.id);
