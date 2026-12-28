@@ -184,6 +184,8 @@ export interface SituationDuGeste {
 
 export interface GesteDuTour {
   cle: GesteDuPersonnage | "soin";
+  /** V4-24 — envers qui. Vide pour un geste sans destinataire. */
+  cibles: string[];
   ressentis: RessentiPropose[];
   hautFait: { kind: DeedKind; gravity: DeedGravity; victimId: string | null; victimLabel: string | null } | null;
   /** Bienveillant et redit à l'identique, il ne compte qu'une fois : au serveur de relire les souvenirs. */
@@ -237,7 +239,7 @@ export function gestesDuTour(s: SituationDuGeste): GesteDuTour[] {
     if (!p || soignes.has(p.id)) continue;
     soignes.add(p.id);
     const e: EffetDeGeste = soin.de <= 0 ? SOINS_CONSTATES_FR.releve : SOINS_CONSTATES_FR.soigne;
-    out.push({ cle: "soin", ressentis: ressentisDe(e, e.cause, [p]), hautFait: hautFaitDe(e, p), uneFois: false });
+    out.push({ cle: "soin", cibles: [p.id], ressentis: ressentisDe(e, e.cause, [p]), hautFait: hautFaitDe(e, p), uneFois: false });
   }
 
   for (const g of lireLesGestes(s.phrase)) {
@@ -247,7 +249,7 @@ export function gestesDuTour(s: SituationDuGeste): GesteDuTour[] {
     const cause = effet.cause.replace("{objet}", g.objet ?? OBJET_PAR_DEFAUT_FR[g.geste] ?? "");
     if (regle.sansCible) {
       const temoins = s.presents.filter((p) => p.fiche && p.eveille);
-      out.push({ cle: g.geste, ressentis: ressentisDe(effet, cause, temoins), hautFait: hautFaitDe(effet, null), uneFois: false });
+      out.push({ cle: g.geste, cibles: [], ressentis: ressentisDe(effet, cause, temoins), hautFait: hautFaitDe(effet, null), uneFois: false });
       continue;
     }
     const cibles = viser(g, s)
@@ -257,7 +259,7 @@ export function gestesDuTour(s: SituationDuGeste): GesteDuTour[] {
     if (cibles.length === 0) continue;
     const seul = cibles.length === 1 ? cibles[0]! : null;
     const retenu = regle.hautFaitSi === "combat" ? s.enCombat : regle.hautFaitSi === "entrave" ? cibles.some((p) => p.entrave) : true;
-    out.push({ cle: g.geste, ressentis: ressentisDe(effet, cause, cibles), hautFait: retenu ? hautFaitDe(effet, seul) : null, uneFois: regle.bienveillant === true });
+    out.push({ cle: g.geste, cibles: cibles.map((p) => p.id), ressentis: ressentisDe(effet, cause, cibles), hautFait: retenu ? hautFaitDe(effet, seul) : null, uneFois: regle.bienveillant === true });
   }
   // Le plafond du tour vaut pour l'ensemble (`RESSENTIS_PAR_TOUR`) ; les premiers dits passent d'abord.
   let reste = RESSENTIS_PAR_TOUR;

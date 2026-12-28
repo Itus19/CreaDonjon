@@ -32,8 +32,19 @@ vi.mock("@/src/server/services/intrigues", () => ({ ouvrirQuetesDIntrigue: () =>
 vi.mock("@/src/server/services/npcKnowledge", () => ({ observePcAtSight: () => etape("observation", 0)() }));
 vi.mock("@/src/server/services/reputation", () => ({ entendreParlerDuPersonnage: () => etape("rumeurs", 0)() }));
 vi.mock("@/src/server/services/comptoir", () => ({ negoceApresTour: () => etape("commerce", { facts: ["on parle du sel"], sceneARelire: false })() }));
-vi.mock("@/src/server/services/presentsDuTour", () => ({ presentsDuTour: () => etape("gestes", { faits: ["Mabelle essuie une chope"], sceneARelire: true })() }));
-const { notees, piegesVus } = vi.hoisted(() => ({ notees: [] as string[][], piegesVus: [] as { aBouge: boolean; detail?: unknown }[] }));
+vi.mock("@/src/server/services/presentsDuTour", () => ({
+  presentsDuTour: (_s: unknown, p: { seTaisent?: boolean }) => {
+    silences.push(p.seTaisent === true);
+    return etape("gestes", { faits: ["Mabelle essuie une chope"], sceneARelire: true })();
+  },
+}));
+vi.mock("@/src/server/services/quetesDuTour", () => ({
+  quetesDuTour: (_s: unknown, p: { offrir: boolean }) => {
+    offresPermises.push(p.offrir);
+    return etape("quetesDuTour", { faits: ["Mira confie une tâche"], sceneARelire: true, offre: p.offrir })();
+  },
+}));
+const { notees, piegesVus, silences, offresPermises } = vi.hoisted(() => ({ silences: [] as boolean[], offresPermises: [] as boolean[], notees: [] as string[][], piegesVus: [] as { aBouge: boolean; detail?: unknown }[] }));
 vi.mock("@/src/server/services/suitesAuJournal", () => ({
   noterLesSuites: async (_s: unknown, p: { faits: string[] }) => {
     if (echoue.has("journal")) throw new Error("échec simulé : journal");
@@ -90,6 +101,8 @@ beforeEach(() => {
   journal.length = 0;
   notees.length = 0;
   piegesVus.length = 0;
+  silences.length = 0;
+  offresPermises.length = 0;
   echoue = new Set();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -118,6 +131,20 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
     const p = params();
     await jouerApresTour(supabase, p);
     expect(p.result.record.facts).toContain("fait du tour");
+  });
+
+  it("V4-24 : les étapes et l'offre viennent après les suites qui changent les quêtes, avant les présents, et une offre leur ôte la parole", async () => {
+    await jouerApresTour(supabase, params());
+    // Une piste d'intrigue s'est ouverte ce tour : rien de plus n'est offert.
+    for (const nom of ["commerce", "quetesIntrigue", "indices"]) expect(debut("quetesDuTour"), nom).toBeGreaterThan(fin(nom));
+    expect(debut("gestes")).toBeGreaterThan(fin("quetesDuTour"));
+    expect([offresPermises, silences]).toEqual([[false], [false]]);
+    echoue = new Set(["quetesIntrigue"]);
+    await jouerApresTour(supabase, params());
+    await jouerApresTour(supabase, params({ negociation: { marge: 0 } }));
+    await jouerApresTour(supabase, params({ reponseQuete: { blockId: null, decision: "refuse" } }));
+    expect(offresPermises).toEqual([false, true, false, false]);
+    expect(silences).toEqual([false, true, false, false]);
   });
 
   it("la dissimulation finit avant que les PNJ observent", async () => {
@@ -163,7 +190,7 @@ describe("jouerApresTour — le résultat du tour", () => {
   it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, gestes", async () => {
     const p = params({ negociation: { marge: 0 } });
     await jouerApresTour(supabase, p);
-    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "Mabelle essuie une chope"]);
+    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "Mira confie une tâche", "Mabelle essuie une chope"]);
   });
 
   it("relit la scène une seule fois, à la fin", async () => {
@@ -190,7 +217,7 @@ describe("jouerApresTour — le résultat du tour", () => {
   it("V4-242 : les faits des suites sont gardés au journal, sans ceux du tour ni des présents, qui y sont déjà", async () => {
     const p = params();
     await jouerApresTour(supabase, p);
-    expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel"]]);
+    expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "Mira confie une tâche"]]);
     echoue = new Set(["journal"]);
     const q = params();
     await jouerApresTour(supabase, q);

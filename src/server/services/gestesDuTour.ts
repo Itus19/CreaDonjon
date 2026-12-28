@@ -3,15 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { gestesDuTour, jetDuTour, unGesteALire, type GesteDuTour, type SituationDuGeste, type TemoinDuGeste } from "@/src/core/psyche/gestesDuTour";
 import { SOUVENIR_ANNULE_PREFIXE } from "@/src/core/psyche/ressentiDuGeste";
+import { intrigueServie, peutServir } from "@/src/core/intrigues/contact";
 import type { SceneState } from "@/src/core/rules/scene";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
+import { listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { listCombatParticipants } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudeEvents } from "@/src/server/repos/psyche";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { getSessionEventById, listRecentEventsByKinds } from "@/src/server/repos/sessions";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
+import { aiderIntrigue } from "@/src/server/services/intrigues";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
 import { knownAsByTarget } from "@/src/server/services/turnContext";
@@ -137,7 +141,24 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
     },
     gestes.flatMap((g) => (g.hautFait ? [{ ...g.hautFait, victimeTemoin: true }] : []))
   );
+  await servirUneIntrigue(supabase, p, gestes);
   return gestes.length;
+}
+
+/**
+ * V4-24 — Aider qui mène une intrigue touchée, ou nuire à qui elle vise, la fait
+ * avancer plus tôt : le moteur le lit sur le geste et sa cible. Secret du MJ,
+ * rien n'en est dit. Coût : une lecture, seulement pour un geste qui peut servir.
+ */
+async function servirUneIntrigue(supabase: TypedClient, p: ParamsDesGestes, gestes: readonly GesteDuTour[]): Promise<void> {
+  if (!peutServir(gestes)) return;
+  try {
+    const intrigues = (await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue")).flatMap((b) => zIntrigueBlockData.safeParse(b.data).data ?? []);
+    const seed = intrigueServie(intrigues, gestes);
+    if (seed !== null) await aiderIntrigue(supabase, { worldId: p.worldId, campaignId: p.campaignId, callerId: p.callerId, seed, sessionId: await seanceDe(supabase, p.sessionEventId) });
+  } catch (erreur) {
+    console.error("Intrigue impossible à servir", erreur);
+  }
 }
 
 /** Rendre deux fois la même bourse ne rapproche pas deux fois : la même cause, déjà en mémoire et pas annulée. */

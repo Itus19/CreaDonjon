@@ -72,17 +72,6 @@ export interface TurnContextQuest {
   title: string;
   /** Les objectifs NON cochés seulement — ce qui reste à faire, pas l'historique. */
   openObjectives: string[];
-  /** V3.2-95 — les mêmes avec leur repère court (« E1 ») pour `quest_step` ; absent : la ligne garde sa forme d'avant. */
-  steps?: { token: string; text: string }[];
-}
-
-/** V3.2-94 — une quête écrite dans le wiki, pas commencée, dont le donneur est présent : il peut la confier. */
-export interface TurnContextOfferableQuest {
-  /** L'id du bloc `quest` : ce qui borne l'enum `quest_id` de `quest_offer`. */
-  id: string;
-  title: string;
-  giverName: string;
-  objectives: string[];
 }
 
 export interface TurnContextPlayer {
@@ -139,8 +128,6 @@ export interface TurnContextInput {
   lighting: "bright" | "dim" | "dark";
   npcs: TurnContextNpc[];
   quests: TurnContextQuest[];
-  /** V3.2-94 — les quêtes du wiki qu'un présent peut confier (`quest_offer`). Contenu du monde : encadré. */
-  offerableQuests?: TurnContextOfferableQuest[];
   /** `record.facts` de `TurnOutcome` (V3-B2) — déjà établis, déjà journalisés. */
   facts: string[];
   /** `changes` de `TurnOutcome`. */
@@ -288,12 +275,9 @@ export const PC_CONCEALED_INSTRUCTION =
 export const NPC_ROLE_INSTRUCTION =
   "Consigne : chaque PNJ agit selon ce que pnjs-presents dit de lui. Seul le personnel du lieu sert, encaisse ou loue une chambre. Un PNJ dont rien n'est dit n'est pas du personnel : n'invente pas son métier.";
 
-/**
- * V3.2-94 (ADR 0128) — une tâche confiée dans le récit devient une quête que
- * le moteur valide et chiffre. L'IA ne fixe jamais la récompense.
- */
+/** V4-24 (ADR 0148) — les quêtes naissent, avancent et finissent dans le moteur ; le récit n'en invente pas une que personne ne pourrait accepter. */
 export const QUEST_INSTRUCTION =
-  "Consigne sur les quêtes : quand un PNJ présent confie au personnage une vraie tâche (retrouver, livrer, escorter, enquêter), propose-la dans new_quest : son donneur, un titre court, une à cinq étapes concrètes et l'enjeu. Si c'est une quête de quetes-a-confier, utilise quest_offer avec son id au lieu de new_quest. Le PNJ ne cite jamais de somme ni de récompense chiffrée : le moteur la fixe et l'affiche. La quête attend ensuite la réponse du joueur : ne raconte pas qu'il l'a acceptée.";
+  "Consigne sur les quêtes : seuls les faits établis disent qu'une tâche est confiée, qu'une étape est accomplie ou qu'une récompense est remise. Raconte-les quand ils y sont. Sinon personne ne confie de tâche au personnage, et aucune de ses quêtes n'avance. Ne cite jamais de somme, et ne raconte pas qu'une tâche confiée est déjà acceptée.";
 
 /** V3.2-100 — sans elle, le récit disait le personnage « frais et dispos » à 2 PV. */
 /** V3.2-170 — la réaction de la rue vient du moteur ; la narration la montre parfois, sans la changer. */
@@ -307,10 +291,6 @@ export const PLAYER_STATE_INSTRUCTION =
 export const PC_INTIMACY_INSTRUCTION =
   "Consigne : la ligne Intimité du personnage joué teinte ce que la narration dit de son ressenti devant la nudité, le corps et le désir (trouble ou indifférence, gêne ou aisance). Elle ne lui prête jamais un acte, une parole ni un choix que la personne qui joue n'a pas écrits.";
 
-/** V3.2-95 — une étape cochée par le récit passe d'abord par le moteur. */
-export const QUEST_STEP_INSTRUCTION =
-  "Consigne sur les étapes : quand ta narration montre le personnage accomplir une étape de quetes-en-cours, donne son repère dans quest_step (une par tour). Le moteur vérifie (l'objet dans le sac, le PNJ mort, le lieu atteint) et peut refuser : ne raconte pas que la quête est terminée ni qu'une récompense est remise, le moteur le dira au tour suivant.";
-
 export function npcLine(npc: TurnContextNpc): string {
   const attitude = npc.attitudeLabel ?? "attitude inconnue";
   const note = npc.note ? `, ${npc.note}` : "";
@@ -322,7 +302,6 @@ export function npcLine(npc: TurnContextNpc): string {
 }
 
 export function questLine(quest: TurnContextQuest): string {
-  if (quest.steps && quest.steps.length > 0) return `- ${quest.title} : ${quest.steps.map((e) => `[${e.token}] ${e.text}`).join(" ; ")}`;
   if (quest.openObjectives.length === 0) return `- ${quest.title}`;
   return `- ${quest.title} : ${quest.openObjectives.join(" ; ")}`;
 }
@@ -399,14 +378,7 @@ export function buildTurnContext(input: TurnContextInput): string {
       ? "Consigne : personne d'autre n'est avec le personnage là où il se trouve. N'y fais apparaître personne, sauf si le joueur fait venir quelqu'un."
       : null,
     input.quests.length > 0 ? fenceUntrustedData("quetes-en-cours", input.quests.map(questLine).join("\n")) : null,
-    input.quests.some((q) => (q.steps?.length ?? 0) > 0) ? QUEST_STEP_INSTRUCTION : null,
-    (input.offerableQuests?.length ?? 0) > 0
-      ? fenceUntrustedData(
-          "quetes-a-confier",
-          (input.offerableQuests ?? []).map((q) => `- ${q.title} (id: ${q.id}), confiée par ${q.giverName}${q.objectives.length > 0 ? ` : ${q.objectives.join(" ; ")}` : ""}`).join("\n")
-        )
-      : null,
-    input.npcs.length > 0 ? QUEST_INSTRUCTION : null,
+    QUEST_INSTRUCTION,
     input.hints.length > 0 ? fenceUntrustedData("indices-de-narration", input.hints.join("\n")) : null,
     // V3.2-11 : ce que la personne a et doit, et ce que le lieu vend. La
     // consigne qui suit est une vraie instruction du système, hors balise.

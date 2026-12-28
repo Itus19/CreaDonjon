@@ -275,15 +275,15 @@ export async function apresLeCombatDeLaMenace(
 
 type OffreDeMenace = { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string };
 
-async function offrirEtNoter(supabase: TypedClient, p: OffreDeMenace, m: MenaceLue, offre: Parameters<typeof offrirQuete>[1]["offre"]): Promise<string | null> {
-  const res = await offrirQuete(supabase, { ...p, offre });
+async function offrirEtNoter(supabase: TypedClient, p: OffreDeMenace, m: MenaceLue, offre: Parameters<typeof offrirQuete>[1]["offre"], nomDuDonneur?: string): Promise<{ title: string; etapes: string[] } | null> {
+  const res = await offrirQuete(supabase, { ...p, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}) });
   if (!res.ok) {
     console.warn(`Offre de quête de menace refusée par le moteur (${res.raison})`);
     return null;
   }
   const releve = releveDuTour(supabase, p);
   await ecrireLEtat(supabase, { callerId: p.callerId, block: m.block, state: { ...m.state, questBlockId: res.blockId }, releve });
-  return res.title;
+  return { title: res.title, etapes: res.etapes };
 }
 
 /** Les indices d'une menace que le personnage vient de découvrir ouvrent une offre de quête, comme ceux d'une intrigue. */
@@ -296,33 +296,45 @@ export async function ouvrirQuetesDeMenace(supabase: TypedClient, p: OffreDeMena
     const m = menaces.find((x) => x.state.seed === clue.seed && x.state.status === "active" && !x.state.questBlockId);
     if (!m || faites.has(clue.seed)) continue;
     const [city] = await listEntitiesByIds(supabase, [m.state.siteId]);
-    const title = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDUnIndice(clue.text, city?.name ?? "la ville") });
-    if (!title) continue;
+    const posee = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDUnIndice(clue.text, city?.name ?? "la ville", clue.seed) });
+    if (!posee) continue;
     faites.add(clue.seed);
-    out.push({ title });
+    out.push({ title: posee.title });
   }
   return out;
 }
 
+type OffreLue = { donneur: string | null; title: string; etapes: string[] };
+
 /**
- * Un proche de victime présent demande de l'aide, ou la prime de la ville où
- * l'on se trouve se lit sur une affiche : une offre par tour au plus.
+ * Un proche de victime présent demande de l'aide : une offre par tour au plus.
  *
  * Coût : rien quand personne ne demande ; sinon une lecture, puis l'offre.
  */
 export async function demanderDeLAideContreUneMenace(
   supabase: TypedClient,
-  p: OffreDeMenace & { destiny: Destiny; menaces: readonly ThreatState[]; presents: readonly { id: string; name: string }[]; cityId: string | null }
-): Promise<boolean> {
+  p: OffreDeMenace & { destiny: Destiny; menaces: readonly ThreatState[]; presents: readonly { id: string; name: string }[] }
+): Promise<OffreLue | null> {
   const demandeur = demandeurPresent(p.menaces, p.presents, p.destiny);
-  const prime = demandeur ? null : primeOfferte(p.menaces, p.cityId);
-  const seed = demandeur?.seed ?? prime?.seed;
-  if (seed === undefined) return false;
-  const m = (await lireLesMenaces(supabase, p.worldId)).find((x) => x.state.seed === seed);
-  if (!m || m.state.status !== "active" || m.state.questBlockId) return false;
-  if (demandeur) return (await offrirEtNoter(supabase, p, m, { kind: "nouvelle", quete: queteDUnProche(demandeur.npcId, demandeur.npcName) })) !== null;
+  const m = demandeur ? await menaceSansQuete(supabase, p.worldId, demandeur.seed) : null;
+  if (!demandeur || !m) return null;
+  const posee = await offrirEtNoter(supabase, p, m, { kind: "nouvelle", quete: queteDUnProche(demandeur.npcId, demandeur.npcName, demandeur.seed) }, demandeur.npcName);
+  return posee && { donneur: demandeur.npcName, ...posee };
+}
+
+/** V4-24 — La prime de la ville où l'on se trouve, lue sur une affiche. Même coût. */
+export async function lireLaPrime(supabase: TypedClient, p: OffreDeMenace & { menaces: readonly ThreatState[]; cityId: string | null }): Promise<OffreLue | null> {
+  const prime = primeOfferte(p.menaces, p.cityId);
+  const m = prime ? await menaceSansQuete(supabase, p.worldId, prime.seed) : null;
+  if (!prime || !m) return null;
   const [city] = await listEntitiesByIds(supabase, [m.state.siteId]);
-  return (await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDeLaPrime(city?.name ?? "la ville") })) !== null;
+  const posee = await offrirEtNoter(supabase, p, m, { kind: "annonce", quete: queteDeLaPrime(city?.name ?? "la ville", prime.seed) });
+  return posee && { donneur: null, ...posee };
+}
+
+async function menaceSansQuete(supabase: TypedClient, worldId: string, seed: number): Promise<MenaceLue | null> {
+  const m = (await lireLesMenaces(supabase, worldId)).find((x) => x.state.seed === seed);
+  return m && m.state.status === "active" && !m.state.questBlockId ? m : null;
 }
 
 // ——— Les rencontres ———

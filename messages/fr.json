@@ -2655,7 +2655,8 @@
     "quetesAucuneEnCours": "Aucune quête en cours.",
     "quetesAucuneTerminee": "Aucune quête terminée.",
     "queteDonneePar": "donnée par {nom}",
-    "queteRecompense": "Récompense : {texte}"
+    "queteRecompense": "Récompense : {texte}",
+    "queteCocheImpossible": "Impossible de cocher cette étape."
   },
   "ecranTitre": {
     "menu": "‹ Menu",
