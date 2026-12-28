@@ -2149,6 +2149,12 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "questionDuTest": {
+      "titre": "Which check?",
+      "aide": "This can be played several ways: pick the check, or play without a roll.",
+      "choisir": "Pick a check",
+      "sansJet": "No roll"
+    },
     "nature": {
       "vide": "Nothing found here yet.",
       "plante": "Plant, {famille}",

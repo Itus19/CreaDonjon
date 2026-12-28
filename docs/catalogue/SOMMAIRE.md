@@ -139,7 +139,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (170 Ko, 26 sections)
+## Solo.dc.html (177 Ko, 26 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -149,7 +149,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
 | `fil` | Fil du mode solo | components/solo/Fil.tsx · components/solo/RecitEnCours.tsx (V4-18) | 9 |
 | `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119 | 7 |
-| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · V3.2-230 · V4-86 | 35 |
+| `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · QuestionDuTest.tsx · V3.2-230 · V4-86 · V4-25 | 42 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
 | `ailes` | Ailes d'ordinateur | SoloShell.tsx · BandeMonde.tsx · BandeFiche.tsx | 4 |
 | `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 4 |

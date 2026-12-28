@@ -2150,6 +2150,12 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "questionDuTest": {
+      "titre": "Quel test ?",
+      "aide": "La phrase peut se jouer de plusieurs façons : choisis le test, ou joue sans jet.",
+      "choisir": "Choisir un test",
+      "sansJet": "Sans jet"
+    },
     "nature": {
       "vide": "Rien trouvé ici pour l'instant.",
       "plante": "Plante, {famille}",

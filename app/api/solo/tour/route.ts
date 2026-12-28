@@ -26,7 +26,7 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-import { partieSansRecit, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { roleDeLIa, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
@@ -36,8 +36,9 @@ import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
-import { decideClassement } from "@/src/core/rules/classementDuTour";
+import { decideClassement, decideSansModele } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
+import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
 import type { NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -286,7 +287,8 @@ export async function POST(request: NextRequest) {
   // Le fournisseur du compte, résolu une seule fois pour le classement et la narration.
   // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
   const campaignId = parsed.data.campaignId;
-  const sansRecit = campaignId ? await partieSansRecit(supabase, campaignId) : false;
+  // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
+  const { sansRecit, propose } = campaignId ? await roleDeLIa(supabase, campaignId) : { sansRecit: false, propose: false };
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
     if (sansRecit) return null;
@@ -369,9 +371,13 @@ export async function POST(request: NextRequest) {
     // seule une phrase ambiguë part au modèle. Un sommeil n'a pas de jet (le
     // moteur applique le repos long) ; un test que la phrase désigne sans
     // doute prend le palier moyen, et la réussite automatique reste.
-    const decision = decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR });
+    const decision = propose
+      ? decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR })
+      : decideSansModele({ text: parsed.data.text, choice, lexique: TESTS_PROBABLES_FR });
     if (decision.kind === "test" && choice.kind !== "free") {
       choice = { ...choice, tier: decision.tier };
+    } else if (decision.kind === "oracle") {
+      choice = { kind: "free", oracle: decision.likelihood };
     } else if (decision.kind === "modele") {
       const p = await fournisseur();
       if (p) {

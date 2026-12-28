@@ -133,6 +133,7 @@ export default function SoloScreen({
   candidates,
   montrerIssue: montrerIssueInitial,
   sansRecit: sansRecitInitial = false,
+  iaClasse: iaClasseInitial = true,
   fichesConnues,
 }: {
   worldSlug: string;
@@ -146,6 +147,8 @@ export default function SoloScreen({
   montrerIssue: boolean;
   /** V4-225 : le cran « sans récit » de la partie, lu avec la page. Après un tour, c'est la réponse du serveur qui le dit. */
   sansRecit?: boolean;
+  /** V4-25 : l'IA classe encore les phrases ambiguës (rôle complet) ; sinon la barre pose la question du test. */
+  iaClasse?: boolean;
   /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
   fichesConnues?: FicheConnue[];
 }) {
@@ -153,7 +156,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene, iaClasse: iaClasseEnJeu } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -618,6 +621,7 @@ export default function SoloScreen({
           }}
           suivreEnvoi={suivreEnvoi}
           montrerIssue={montrerIssue}
+          moteurDemande={campaignId !== null && !(iaClasseEnJeu ?? iaClasseInitial)}
           etatIa={
             /* V3.2-3 : l'état du fournisseur, lu du dernier tour joué, avec sa raison (V3.1-223) :
                vert s'il a raconté, orange si le quota ou la limite est atteint, rouge pour un

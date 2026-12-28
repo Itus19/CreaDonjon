@@ -5,7 +5,7 @@ import { modePoste } from "@/lib/poste/mode";
 import { verifierUrlFournisseur } from "@/src/core/ai/providerUrl";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
 import { choixEmbedding } from "@/src/core/ai/embeddingChoice";
-import { sansRecit } from "@/src/core/campaigns/recit";
+import { iaPropose, sansRecit } from "@/src/core/campaigns/recit";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { listAiProvidersWithChoice } from "@/src/server/repos/aiProviders";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
@@ -112,8 +112,15 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
  * en solo). Une partie introuvable n'est pas « sans récit ».
  */
 export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
+  return (await roleDeLIa(supabase, campaignId)).sansRecit;
+}
+
+/** V4-25 — Ce que l'IA fait dans cette partie, en la même lecture : `propose` seulement quand elle classe et propose encore (ADR 0148). */
+export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<{ sansRecit: boolean; propose: boolean }> {
   const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
-  return raw !== undefined && sansRecit(parseTableSettings(raw).recit);
+  if (raw === undefined) return { sansRecit: false, propose: false };
+  const { recit } = parseTableSettings(raw);
+  return { sansRecit: sansRecit(recit), propose: iaPropose(recit) };
 }
 
 /**
