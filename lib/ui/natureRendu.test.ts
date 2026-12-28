@@ -7,6 +7,7 @@ import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { PERIODS, PLANT_USES } from "@/src/core/nature/catalogue";
 import { RESERVE_FAMILIES } from "@/src/core/nature/familles";
+import { ORIGINES_D_EMPREINTE, TEINTES } from "@/src/core/nature/teintes";
 import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import en from "@/messages/en.json";
 import messages from "@/messages/fr.json";
@@ -58,6 +59,24 @@ describe("V4-76 — les blocs « Espèce » et « Trouvailles »", () => {
       expect(Object.keys(solo.nature.familles).sort()).toEqual([...RESERVE_FAMILIES].sort());
       expect(Object.keys(solo.nature.usages).sort()).toEqual([...PLANT_USES, "hide"].sort()); // V4-78 : la peau d'une bête, vendue.
       expect(Object.keys(solo.nature.saisons).sort()).toEqual([...PERIODS].sort());
+    }
+  });
+});
+
+describe("V4-98 — la magie du lieu, en tête de ses trouvailles", () => {
+  const signe: NonNullable<PlaceFindsBlockData["magic"]> = { level: null, tint: null, origin: null, nearby: false, sign: "l'air crépite", how: "told", from: "Maro", day: 12, date: null };
+  it("des signes sans leur nom, puis l'empreinte entière une fois lue", () => {
+    const vu = avec(createElement(PlaceFindsView, { data: { __v: 1, magic: signe, entries: [] }, adresses: {} }));
+    for (const mot of ["Des signes de magie", "L&#x27;air crépite.", "jour 12, dit par Maro"]) expect(vu).toContain(mot);
+    expect(vu).not.toContain("Rien trouvé ici");
+    const lu = avec(createElement(PlaceFindsView, { data: { ...lieu, magic: { ...signe, level: "marked", tint: "storm", origin: "source", nearby: true, how: "arcana", from: null, date: "12 juillet" } }, adresses: {} }));
+    for (const mot of ["Terre marquée par la magie", "Empreinte nette, teinte : orage. Origine : une source naturelle, dans une contrée voisine.", "12 juillet, lu par un test d&#x27;Arcanes", "Myrtille"]) expect(lu).toContain(mot);
+  });
+
+  it("chaque teinte et chaque origine a son libellé, dans les deux langues", () => {
+    for (const { solo } of [messages, en]) {
+      expect(Object.keys(solo.nature.magie.teintes).sort()).toEqual([...TEINTES].sort());
+      expect(Object.keys(solo.nature.magie.origines).sort()).toEqual([...ORIGINES_D_EMPREINTE].sort());
     }
   });
 });

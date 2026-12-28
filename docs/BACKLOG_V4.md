@@ -236,7 +236,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-77](backlog-v4/08-la-faune-et-la-flore/77-reconnaitre-une-plante-et-s-en-servir.md) | ☑ | Opus | sans | Reconnaître une plante et s'en servir | — |
 | [V4-78](backlog-v4/08-la-faune-et-la-flore/78-les-betes-suivent-le-biome-et-la-reserve.md) | ☑ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier | — |
 | [V4-79](backlog-v4/08-la-faune-et-la-flore/79-la-nature-dans-l-histoire-du-monde.md) | ☑ | Opus | sans | La nature dans l'histoire du monde : gibier, prédateurs, hivers des loups (lignes directrices : Fable) | — |
-| [V4-80](backlog-v4/08-la-faune-et-la-flore/80-les-etals-suivent-la-saison-et-le-pays.md) | ☐ | Sonnet | sans | Les étals et les menus suivent la saison et le pays | — |
+| [V4-80](backlog-v4/08-la-faune-et-la-flore/80-les-etals-suivent-la-saison-et-le-pays.md) | ☑ | Sonnet | sans | Les étals et les menus suivent la saison et le pays | — |
 | [V4-81](backlog-v4/08-la-faune-et-la-flore/81-donner-la-nature-a-raconter.md) | ☐ | Opus | **avec** | Le moteur donne la nature à raconter | — |
 | [V4-82](backlog-v4/09-l-economie-des-denrees/82-concevoir-l-economie-des-denrees.md) | ☑ | Fable | sans | Concevoir l'économie des denrées : note, ADR et tickets | — |
 | [V4-83](backlog-v4/09-l-economie-des-denrees/83-les-familles-de-denrees.md) | ☑ | Fable | sans | Les familles de denrées : la famille de chaque objet, la production de chaque biome | — |
@@ -245,11 +245,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
 | [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
 | [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
-| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☐ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
+| [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☐ | Opus | sans | Les plantes altérées par la magie | — |
 | [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☐ | Opus | sans | Les bêtes altérées par la magie | — |
 | [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
-| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
+| [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☑ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
 | [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 | [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |
 | [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
