@@ -14,6 +14,10 @@ import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScen
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
+import { raconterUneHistoire } from "@/src/server/services/conteurs";
+import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
+import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
+import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
@@ -41,7 +45,8 @@ type TypedClient = SupabaseClient<Database>;
  *      hauts faits) ;
  *    - pièges (V4-96 : leur bloc, que seule cette chaîne écrit ; une fouille écrit les facettes de ce
  *      qu'elle remarque, cette chaîne celles d'un piège qui joue : jamais la même facette) ;
- *    - commerce (V4-86 : la scène pour un marchandage sans dé, et les blocs « Cours connus »).
+ *    - commerce (V4-86 : la scène pour un marchandage sans dé, et les blocs « Cours connus »), PUIS les
+ *      connaisseurs (V4-102 : la scène aussi, une page de PNJ à la rencontre).
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
@@ -73,6 +78,8 @@ export interface ParamsApresTour {
   negociation: { marge: number } | null;
   /** V4-86 : un marchandage que le pire jet réussissait (sans dé), ou déjà tenté ici aujourd'hui. */
   marchandage: "automatique" | "deja" | null;
+  /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
+  estimation?: EstimationSansDe | null;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
@@ -231,15 +238,47 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // V4-86 — le marchandage sans dé, les cours d'ici retenus devant un comptoir, les nouvelles de prix demandées.
   // Seule chaîne de cette phase à écrire la scène, et le bloc « Cours connus » n'est écrit que par elle.
   const chaineNegoce = async (): Promise<SortieChaine> => {
+    let sortie: SortieChaine = { facts: [], sceneARelire: false };
     try {
-      return await negoceApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text, detail: result.record.detail, marchandage: p.marchandage });
+      sortie = await negoceApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text, detail: result.record.detail, marchandage: p.marchandage });
     } catch (erreur) {
       console.error("Commerce du tour impossible à suivre", erreur);
+    }
+    // À terre, le personnage ne cherche personne.
+    if (p.aTerre) return sortie;
+    try {
+      const rares = await connaisseursApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, estimation: p.estimation ?? null });
+      return { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
+    } catch (erreur) {
+      console.error("Marché des connaisseurs impossible à suivre", erreur);
+      return sortie;
+    }
+  };
+
+  // V4-43 — « y a-t-il des ruines par ici ? » : ce qu'on raconte d'un lieu des environs. N'écrit ni la scène, ni le sac.
+  // V4-45 — « connais-tu une vieille légende ? » : d'abord ce qu'un présent a une raison de raconter. Une seule chaîne : les deux écrivent la carte du monde.
+  const chaineLieux = async (): Promise<SortieChaine> => {
+    try {
+      const histoire = await raconterUneHistoire(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      if (histoire.facts.length > 0) return histoire;
+      const lieu = await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      if (lieu.facts.length > 0) return lieu;
+      // V4-217 — « où trouver un tripot ? » : un lieu du vice de la ville, ouvert ou caché.
+      return await repondreSurLeVice(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+    } catch (erreur) {
+      console.error("Histoires des environs impossibles à raconter", erreur);
       return { facts: [], sceneARelire: false };
     }
   };
 
-  const [quetes, indices, , cache, , pieges, negoce] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges(), chaineNegoce()]);
+  const [quetes, indices, , cache, , pieges, negoce, lieux] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges(), chaineNegoce(), chaineLieux()]);
+  // V4-43 — prendre ce qu'on a trouvé dans un lieu d'aventure : après les quêtes et les indices, qui touchent au sac et aux facettes.
+  let prises: string[] = [];
+  try {
+    prises = await prendreCeQuOnATrouve(supabase, { world, campaignId, callerId, entityId, eventId, locale, text: p.text });
+  } catch (erreur) {
+    console.error("Trouvaille impossible à prendre", erreur);
+  }
   marque("quêtes, indices, CA, dissimulation, rumeurs (ensemble)");
 
   // ── Phase 2 ─────────────────────────────────────────────────────────────────
@@ -270,7 +309,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   marque("quêtes d'intrigue et découverte des présents (ensemble)");
 
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
-  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts];
+  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises];
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {
@@ -294,7 +333,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   marque("gestes des présents");
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || negoce.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || gensARelire || p.sceneARelire) {
+  if (quetes.sceneARelire || negoce.sceneARelire || lieux.sceneARelire || prises.length > 0 || pistesOuvertes.length > 0 || decouverts > 0 || gensARelire || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;

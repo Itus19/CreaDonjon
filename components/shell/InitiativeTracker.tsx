@@ -182,7 +182,7 @@ export default function InitiativeTracker({
   /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), sous la ligne de qui peut réagir. */
   const reactions = combat ? reactionsDuCombat(participants, combat) : [];
   /** V4-191 : les lignes à qui Vigilant parle (offre ou demande reçue), tant que la fenêtre de l'échange est ouverte. */
-  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter(aVigilant) : [];
+  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter((p) => aVigilant(p, participants)) : [];
   const vigilantUI = (p: CombatParticipantRow, nommer = false) =>
     combat ? <VigilantMj key={`vigilant:${p.id}`} campaignId={campaignId} combatId={combat.id} ligne={p} lignes={participants} onFait={relireApresOffre} nommer={nommer} /> : null;
   const relireApresOffre = () => {

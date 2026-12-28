@@ -1,4 +1,4 @@
-# ☐ V4-51 — Les artefacts deviennent des objets jouables, puissants ou seulement convoités · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-51 — Les artefacts deviennent des objets jouables, puissants ou seulement convoités · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,12 +18,19 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] L'artefact d'une figure qui pratiquait la magie est en moyenne plus puissant que celui d'un chef de guerre ordinaire, sur cent mondes (test).
-- [ ] Il existe des artefacts renommés sans aucune propriété, et des artefacts puissants peu connus (test).
-- [ ] Chaque propriété d'un artefact existe dans le ruleset de la partie (test).
-- [ ] Le personnage ne voit les propriétés qu'après les avoir découvertes ; avant, la page dit ce qu'on raconte.
-- [ ] Une histoire de 2000 ans donne plus d'artefacts qu'une histoire de 300 ans, sans dépasser le poids prévu du résumé (test).
+- [x] L'artefact d'une figure qui pratiquait la magie est en moyenne plus puissant que celui d'un chef de guerre ordinaire, sur cent mondes (test).
+- [x] Il existe des artefacts renommés sans aucune propriété, et des artefacts puissants peu connus (test).
+- [x] Chaque propriété d'un artefact existe dans le ruleset de la partie (test).
+- [x] Le personnage ne voit les propriétés qu'après les avoir découvertes ; avant, la page dit ce qu'on raconte.
+- [x] Une histoire de 2000 ans donne plus d'artefacts qu'une histoire de 300 ans, sans dépasser le poids prévu du résumé (test).
 
 **Dépend de.** V4-59 (objets magiques jouables) ; V4-42 pour la magie dans l'histoire ; V4-45 pour les versions ; se lie à V4-43 et V4-44.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §21, écrite par Opus et non par Fable.
+- **Les genres et le nombre** (`history/artefacts.ts`) : armure, bâton, livre, instrument et sceau s'ajoutent. Sur Anteau, 24 artefacts en 300 ans et 126 en 2 000 ans (≈ 11 ko, pour 16 ko prévus).
+- **Deux valeurs séparées** (`history/natureDesArtefacts.ts`) : la puissance d'un côté, la renommée de l'autre. Les propriétés sont des fiches d'objets magiques du ruleset de la partie, choisies par leur rareté.
+- **En partie** : un artefact pris dans un lieu d'aventure entre dans le sac sous son nom, non identifié même s'il est ordinaire ; sa page dit ce qu'on raconte, puis sa nature une fois découverte (repos court, Identification, usage).
+- **La convoitise** (`intrigues/convoitise.ts`) : le porter au vu de tous là où quelqu'un le réclame devient un tort, et les suites de V4-236 visent le personnage.
+- **Provisoire** : qui pratiquait la magie se tire d'après le rôle de la figure, en un seul endroit que V4-42 remplacera.
+- **Un artefact resté dans une ville vivante** a sa page, mais on ne le prend pas : seuls ceux des lieux d'aventure se trouvent.

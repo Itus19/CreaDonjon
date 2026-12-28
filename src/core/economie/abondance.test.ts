@@ -53,7 +53,7 @@ describe("les tables de production", () => {
     const prod = productionDuBiome("taiga");
     for (const f of FAMILLES_DE_DENREES) expect(prod[f]).toBeGreaterThanOrEqual(0);
     expect(prod.timber).toBe(4);
-    expect(prod.drugs).toBe(prod.remedies);
+    expect(prod.drugs).toBe(1);
   });
 
   it("corrige du relief : le sel et le poisson sur la côte, la pierre et le fer en montagne", () => {
