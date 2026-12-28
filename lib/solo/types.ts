@@ -268,6 +268,8 @@ export interface TurnOutcome {
   time: { day: number; hour: number; minute: number } | null;
   /** V3.2-19 — la scène après un déplacement proposé par la narration et appliqué par le moteur ; absente sinon. */
   scene?: SceneView;
+  /** V4-230 — la conversation après un échange de ce tour ; absente quand le tour n'en était pas un. */
+  conversation?: ConversationVue;
   /** V4-191 — la question de Vigilant, après le jet d'Initiative ; absente sinon. */
   vigilant?: QuestionVigilantSolo;
   /** V3.2-227 — la route a ouvert un combat ce tour (une embuscade) : au premier round, seuls ceux plus rapides que le personnage jouent avant lui. */
@@ -289,6 +291,24 @@ export interface TurnOutcome {
   sansNarration?: RaisonSansNarration;
   /** La phrase du fournisseur quand il a refusé l'appel (« 402 : You need a subscription… »), clés masquées. */
   sansNarrationDetail?: string;
+}
+
+/**
+ * V4-230 — la conversation par sujets telle que l'écran la montre : les sujets
+ * à choisir, et ce qui vient de se passer. Jamais la couche, l'issue ni la
+ * patience (règle 5, `specs/module-joueur-et-solo.md` §B4.10).
+ */
+export interface ConversationVue {
+  npc: { id: string; nom: string };
+  sujets: { cle: string; libelle: string; etat: "neuf" | "aborde" }[];
+  /** La personne vient d'être abordée : ce qu'elle dit pour saluer. */
+  salut?: string;
+  /** La liste s'est ouverte sans qu'un tour passe : personne abordée, ou phrase dont le sujet n'est pas reconnu. */
+  sansTour?: true;
+  /** Elle a pris congé : plus de sujets pour l'instant. */
+  conge?: true;
+  /** Les pages du wiki que la réponse a complétées ou fait connaître. */
+  appris?: { nom: string; slug: string }[];
 }
 
 /**

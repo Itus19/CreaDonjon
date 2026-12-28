@@ -2245,6 +2245,25 @@
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },
+    "conversation": {
+      "parler": "Parler",
+      "parlerA": "Parler à {nom}",
+      "avec": "Parler avec {nom}",
+      "prendreConge": "Prendre congé",
+      "fermer": "Fermer",
+      "conge": "{nom} a pris congé",
+      "congeSuite": "Il faudra laisser passer un moment avant de reprendre.",
+      "sansTour": "De quoi veux-tu parler ? Aucun tour n'est passé.",
+      "appris": "Noté au wiki :",
+      "neuf": "sujet neuf",
+      "aborde": "déjà abordé",
+      "insister": "Déjà abordé : choisir ce sujet encore, c'est insister.",
+      "phrases": {
+        "aborder": "Je parle à {nom}.",
+        "neuf": "Je parle à {nom} : {sujet}.",
+        "aborde": "J'insiste auprès de {nom} : {sujet}."
+      }
+    },
     "voyage": {
       "aria": "Voyage en cours",
       "vers": "Vers {destination} · {km} km · ~{jours, plural, one {# jour} other {# jours}} · {moyen}",
@@ -2422,6 +2441,7 @@
       "reglageTitre": "Afficher ou masquer le DD et l'issue des jets. Masqués, c'est le récit qui dit si tu as réussi.",
       "reglageEchec": "Le réglage n'a pas pu être changé.",
       "sansJet": "Sans jet",
+      "nePasInsister": "Ne pas insister",
       "changer": "Changer de test",
       "rejoue": "Un instant…",
       "relancerInspiration": "Relancer · Inspiration",

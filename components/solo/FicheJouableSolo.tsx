@@ -52,6 +52,7 @@ import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
+import type { ConversationVue } from "@/lib/solo/types";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -218,7 +219,7 @@ export default function FicheJouableSolo({
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
   // V3.1-36 : repliée (ordinateur), la fiche devient une bande de jauges ; sur téléphone, le Jeu relit les mêmes jauges.
-  const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, repereFil } = useSoloContexte();
+  const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, definirConversation, repereFil } = useSoloContexte();
 
   useEffect(() => {
     let cancelled = false;
@@ -560,6 +561,9 @@ export default function FicheJouableSolo({
         body: JSON.stringify({ entityId, campaignId, worldSlug, offrirInspiration: true }),
       });
       if (res.ok) {
+        // V4-230 : un jet d'Influence lancé d'ici fait aussi avancer la conversation.
+        const tour = (await res.json().catch(() => null)) as { conversation?: ConversationVue } | null;
+        if (tour?.conversation) definirConversation(tour.conversation);
         relireFil();
         await reloadRemote();
       }

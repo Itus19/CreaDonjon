@@ -16,6 +16,7 @@ import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
+import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
@@ -290,6 +291,11 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
       const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
+      // V4-230 : la liste des sujets repart avec la réponse du tour, sans seconde requête de l'écran (docs/QUOTAS.md).
+      if (gens.conversation) {
+        const suite = await suiteDeLaConversation(supabase, { worldId: world.id, campaignId, callerId, playerEntityId: entityId }, gens.conversation);
+        if (suite) result.conversation = suite;
+      }
     } catch (erreur) {
       console.error("Gestes des présents impossibles à tirer", erreur);
     }

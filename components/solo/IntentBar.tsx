@@ -12,7 +12,7 @@ import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type Tra
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { defaultSlotLevel, spellNeedsTarget, type SpellCost } from "@/src/core/rules/spellCast";
-import type { EncashedTurnResponse, IntentBarData, NarrationTourResponse, PendingRequest, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { ConversationVue, EncashedTurnResponse, IntentBarData, NarrationTourResponse, PendingRequest, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, SceneView, TurnOutcome } from "@/lib/solo/types";
 import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { ErreurLancer, type SortieJet } from "@/lib/ui/outilDes";
@@ -166,6 +166,19 @@ const LINE_HEIGHT_PX = 20;
 const FIELD_PADDING_PX = 16;
 const MAX_LINES = 3;
 
+/** V4-228 : le sujet choisi auprès d'une personne présente ; sans clé, la liste de ses sujets. */
+export interface SujetChoisi {
+  npcId: string;
+  cle: string | null;
+}
+
+/** Une phrase toute prête, jouée une fois par `id` ; V4-230 : avec le sujet choisi, la phrase ne sert plus qu'au journal. */
+export interface PhraseAJouer {
+  id: number;
+  texte: string;
+  sujet?: SujetChoisi;
+}
+
 export default function IntentBar({
   worldSlug,
   campaignId,
@@ -176,6 +189,7 @@ export default function IntentBar({
   onActed,
   onSceneMoved,
   onVigilant,
+  onConversation,
   onEnCours,
   onNarration,
   etatIa,
@@ -198,6 +212,8 @@ export default function IntentBar({
   onSceneMoved?: (scene: SceneView) => void;
   /** V4-191 : la question de Vigilant posée par ce tour (jet d'Initiative, embuscade) ; `SoloScreen.tsx` l'affiche. */
   onVigilant?: (question: QuestionVigilantSolo) => void;
+  /** V4-230 : la liste des sujets d'un présent, après un échange ou à la place d'un tour ; `SoloScreen.tsx` l'affiche. */
+  onConversation?: (conversation: ConversationVue) => void;
   /** V3.2-3 : un tour est en route — l'écran montre que quelque chose se passe pendant les 10 à 20 s du modèle local. */
   onEnCours?: (enCours: boolean) => void;
   /** V3.2-3 : le modèle a répondu (`null`), ou pourquoi il est resté muet (V3.1-223). Lu du DERNIER tour, jamais d'un sondage (docs/QUOTAS.md). */
@@ -220,7 +236,7 @@ export default function IntentBar({
    * route »), jouée une fois par `id` comme une action libre, sans toucher au
    * champ de saisie. Même chemin que l'envoi tapé, donc même gestion de réponse.
    */
-  texteAEnvoyer?: { id: number; texte: string } | null;
+  texteAEnvoyer?: PhraseAJouer | null;
   /** V4-114 : une phrase posée dans le champ, une fois par `id` (« Obéir » sous Confusion : l'attaque de la créature tirée). */
   texteAProposer?: { id: number; texte: string } | null;
 }) {
@@ -380,6 +396,7 @@ export default function IntentBar({
     if (outcome.scene) onSceneMoved?.(outcome.scene);
     onPendingChange(outcome.chained);
     if (outcome.vigilant) onVigilant?.(outcome.vigilant);
+    if (outcome.conversation) onConversation?.(outcome.conversation);
     if (outcome.chained === null) setDc("");
     onActed?.();
     if (outcome.record.eventId) void raconterApres(campaignId, outcome.record.eventId);
@@ -421,7 +438,7 @@ export default function IntentBar({
     return arrive;
   }
 
-  async function play(onTab = false, phraseToutePrete?: string) {
+  async function play(onTab = false, phraseToutePrete?: string, sujet?: SujetChoisi) {
     // À terre, le tour est un jet contre la mort : la phrase est facultative, le serveur l'ignore.
     const phrase = phraseToutePrete ?? (text.trim() || (data.aTerre ? JET_CONTRE_LA_MORT : ""));
     if (phrase.length === 0) return;
@@ -451,13 +468,18 @@ export default function IntentBar({
       const res = await fetch("/api/solo/tour", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected: phraseToutePrete !== undefined ? false : corrected, choice }),
+        body: JSON.stringify({ entityId, campaignId, worldSlug, text: phrase, corrected: phraseToutePrete !== undefined ? false : corrected, choice, ...(sujet ? { sujet } : {}) }),
       });
       // Un `fetch` dont on ne teste pas `res.ok` est un bug
       // (docs/CHARTE-UI.md §5) : un echec silencieux laisserait l'ecran en
       // attente d'un tour qui n'arrivera jamais.
       if (!res.ok) {
-        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        const payload = (await res.json().catch(() => null)) as { error?: string; conversation?: ConversationVue } | null;
+        // V4-230 : pas une erreur, une question en retour : de quoi parler ? Aucun tour n'est passé, la phrase reste au champ.
+        if (payload?.conversation) {
+          onConversation?.(payload.conversation);
+          return;
+        }
         const message = payload?.error ?? "Le tour n'a pas pu être joué.";
         if (res.status < 500 || !(await arriveQuandMeme(verifier))) setError(message);
         return;
@@ -482,6 +504,7 @@ export default function IntentBar({
         if (body.scene) onSceneMoved?.(body.scene);
         onPendingChange(null);
         if (body.vigilant) onVigilant?.(body.vigilant);
+        if (body.conversation) onConversation?.(body.conversation);
         setDc("");
       }
       onActed?.();
@@ -531,6 +554,7 @@ export default function IntentBar({
       if (outcome.scene) onSceneMoved?.(outcome.scene);
       onPendingChange(outcome.chained);
       if (outcome.vigilant) onVigilant?.(outcome.vigilant);
+      if (outcome.conversation) onConversation?.(outcome.conversation);
       if (outcome.chained === null) setDc("");
       onActed?.();
       await attendreLeRecit(recit);
@@ -618,7 +642,7 @@ export default function IntentBar({
   useEffect(() => {
     if (!texteAEnvoyer || dernierEnvoiExterne.current === texteAEnvoyer.id || busy) return;
     dernierEnvoiExterne.current = texteAEnvoyer.id;
-    void play(false, texteAEnvoyer.texte);
+    void play(false, texteAEnvoyer.texte, texteAEnvoyer.sujet);
     // `play` change à chaque rendu ; seul un nouvel envoi demandé doit le relancer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texteAEnvoyer]);
@@ -917,11 +941,6 @@ export default function IntentBar({
       <span className="flex min-w-0 items-center gap-1.5 text-ink-muted">
         <span aria-hidden="true" className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-ink-soft" />
         <span className="min-w-0 truncate">Le récit s&apos;écrit…</span>
-      </span>
-    ) : pending?.influence?.replique ? (
-      // V4-229 : la personne hésite ; ce qu'elle en dit se lit avec la demande de jet.
-      <span className="min-w-0 truncate text-ink-soft" title={pending.influence.replique}>
-        {pending.influence.replique}
       </span>
     ) : (
       etatIa

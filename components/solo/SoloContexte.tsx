@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { PendingRequest } from "@/lib/solo/types";
+import type { ConversationVue, PendingRequest } from "@/lib/solo/types";
 import type { GameTime } from "@/src/core/rules/scene";
 import type { JaugesBande } from "@/lib/ui/solo";
 
@@ -75,6 +75,12 @@ interface SoloContexteValeur {
   /** V4-212 : joue une phrase comme une action libre du fil (l'atelier : « Je fabrique… ») ; `null` hors du Jeu solo (le jeu à distance, l'écran de bataille). */
   envoyerAuJeu: ((phrase: string) => void) | null;
   definirEnvoiAuJeu: (envoi: ((phrase: string) => void) | null) => void;
+  /** V4-230 : la conversation montrée au-dessus de la barre ; ici parce qu'un jet lancé depuis la fiche la fait avancer aussi. */
+  conversation: ConversationVue | null;
+  definirConversation: (conversation: ConversationVue | null) => void;
+  /** V4-230 : aborde une personne présente depuis son visage, et ramène au Jeu ; `null` hors du Jeu solo, ou en combat. */
+  parlerA: ((personne: { id: string; nom: string }) => void) | null;
+  definirParlerA: (parler: ((personne: { id: string; nom: string }) => void) | null) => void;
   /** V3.2-214 : le changement de scène à la main (outil du MJ), ouvert par le bouton du bandeau, montré par le Jeu. */
   sceneOuverte: boolean;
   basculerScene: (ouverte?: boolean) => void;
@@ -106,6 +112,10 @@ const SoloContexte = createContext<SoloContexteValeur>({
   definirCombat: () => {},
   envoyerAuJeu: null,
   definirEnvoiAuJeu: () => {},
+  conversation: null,
+  definirConversation: () => {},
+  parlerA: null,
+  definirParlerA: () => {},
   sceneOuverte: false,
   basculerScene: () => {},
 });

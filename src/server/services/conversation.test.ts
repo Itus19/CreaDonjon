@@ -38,7 +38,7 @@ vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => 
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void (scene = zSceneState.parse(p.state) as SceneState) }));
 vi.mock("@/src/server/services/lesPresents", () => ({ quiPeutParler: () => presents.map((p) => p.id), lireLesPresents: async () => presents }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesForWorld: async () => [...noms].map(([id, e]) => ({ id, name: e.name, entity_kind: e.kind })) }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesForWorld: async () => [...noms].map(([id, e]) => ({ id, name: e.name, slug: `page-${e.name}`, entity_kind: e.kind })) }));
 vi.mock("@/src/server/repos/entityDiscoveries", () => ({ listDiscoveriesForUser: async () => new Map([...connus].map((id) => [id, "mentioned"])) }));
 vi.mock("@/src/server/repos/entityTrueNames", () => ({ listTrueNamesForEntities: async (_s: unknown, ids: string[]) => ids.flatMap((entityId) => (vraisNoms.has(entityId) ? [{ entityId, trueName: vraisNoms.get(entityId)!, trueAliases: [] }] : [])) }));
 vi.mock("@/src/server/repos/relations", () => ({ listAllRelationsForWorld: async () => relations, listNotablePagesForCity: async () => new Map() }));
@@ -73,7 +73,7 @@ vi.mock("@/src/server/services/psyche", () => ({ addAttitudeEvent: async (_s: un
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ sheet: { passives: { insight: { value: 13 } } } }) }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de20 - 1 } }));
 
-const { preparerLaConversation, jouerLEchange } = await import("./conversation");
+const { preparerLaConversation, jouerLEchange, suiteDeLaConversation } = await import("./conversation");
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", callerId: "u", playerEntityId: PJ };
 const personne = (id: string, name: string, extra: Partial<PresentQuiParle> = {}): PresentQuiParle => ({ id, name, archetype: "personnel_de_lieu", poles: [], motive: null, ressenti: {}, facade: null, objets: [], peutRecevoir: true, parle: null, parlerDejaEntendu: true, aUneFiche: true, confidences: [], sait: [], ...extra });
@@ -151,7 +151,7 @@ describe("l'exemple de la spécification (§B4.9)", () => {
       expect(connus.has(CORVIN)).toBe(false);
       dit.push((await jouer({ ...insister.echange, influence: "reussie" })).texte);
       expect(connus.has(CORVIN)).toBe(true);
-      expect((await sujetsDe(BRAN)).sujets).toContainEqual({ cle: `ent-${CORVIN}`, libelle: "Corvin", etat: "neuf" });
+      expect((await sujetsDe(BRAN)).conversation.sujets).toContainEqual({ cle: `ent-${CORVIN}`, libelle: "Corvin", etat: "neuf" });
 
       // 4. Corvin : Bran a quelque chose à protéger et dissimule ; il ment, et cela s'entend.
       const corvin = await dire("Corvin", { npcId: BRAN, cle: `ent-${CORVIN}` });
@@ -163,7 +163,7 @@ describe("l'exemple de la spécification (§B4.9)", () => {
       // 5. Un nom jamais entendu : la liste, sans tour, sans horloge ni patience.
       const avant = structuredClone(scene);
       const liste = await preparer("Je demande à Bran des nouvelles de la guilde des teinturiers");
-      expect(liste).toMatchObject({ kind: "sujets", npc: { id: BRAN, nom: "Bran" } });
+      expect(liste).toMatchObject({ kind: "sujets", conversation: { npc: { id: BRAN, nom: "Bran" } } });
       expect(scene).toEqual(avant);
       expect(scene.conversations![0]).toMatchObject({ avec: BRAN, echanges: 4 });
       return dit;
@@ -190,8 +190,8 @@ describe("la liste des sujets", () => {
     uneAffaire();
     blocs.push(bloc(MABELLE, "text", { secret: "Elle a volé la caisse." }));
     const r = await sujetsDe(BRAN);
-    expect(r.sujets.map((s) => s.libelle)).toEqual(["Qui es-tu", "Ton métier", "Ce lieu", "Les nouvelles", "Le commerce", "Mabelle"]);
-    expect(r.sujets.every((s) => Object.keys(s).sort().join() === "cle,etat,libelle")).toBe(true);
+    expect(r.conversation.sujets.map((s) => s.libelle)).toEqual(["Qui es-tu", "Ton métier", "Ce lieu", "Les nouvelles", "Le commerce", "Mabelle"]);
+    expect(r.conversation.sujets.every((s) => Object.keys(s).sort().join() === "cle,etat,libelle")).toBe(true);
     const envoye = JSON.stringify(r);
     for (const tu of ["Corvin", "caisse", "trappe", "gardee", "reservee", "couche", "patience", "pouvoir"]) expect(envoye).not.toContain(tu);
   });
@@ -199,14 +199,14 @@ describe("la liste des sujets", () => {
   it("un nom appris auprès de l'un devient un sujet auprès d'un autre", async () => {
     presents = [personne(BRAN, "Bran"), personne(ODON, "Odon", { archetype: "garde" })];
     relations.push(lien(ODON, "knows", LAVOIR));
-    expect((await sujetsDe(ODON)).sujets.map((s) => s.libelle)).not.toContain("Le Lavoir");
+    expect((await sujetsDe(ODON)).conversation.sujets.map((s) => s.libelle)).not.toContain("Le Lavoir");
     await dire("Je demande à Bran où est Mabelle");
-    expect((await sujetsDe(ODON)).sujets.map((s) => s.libelle)).toContain("Le Lavoir");
+    expect((await sujetsDe(ODON)).conversation.sujets.map((s) => s.libelle)).toContain("Le Lavoir");
   });
 
   it("un sujet abordé reste abordé, sans dire ce qui reste à apprendre", async () => {
     await dire("Mabelle", { npcId: BRAN, cle: `ent-${MABELLE}` });
-    expect((await sujetsDe(BRAN)).sujets.at(-1)).toEqual({ cle: `ent-${MABELLE}`, libelle: "Mabelle", etat: "aborde" });
+    expect((await sujetsDe(BRAN)).conversation.sujets.at(-1)).toEqual({ cle: `ent-${MABELLE}`, libelle: "Mabelle", etat: "aborde" });
   });
 
   it("une clé que le personnage ne connaît pas ne passe pas : la liste revient", async () => {
@@ -259,7 +259,7 @@ describe("la phrase tapée", () => {
     presents = [personne(BRAN, "Bran")];
     connus.add(LAVOIR);
     const r = await preparer("Je parle à Bran de Mabelle et du Lavoir");
-    expect(r).toMatchObject({ kind: "sujets", sujets: [{ libelle: "Mabelle" }, { libelle: "Le Lavoir" }] });
+    expect(r).toMatchObject({ kind: "sujets", conversation: { sujets: [{ libelle: "Mabelle" }, { libelle: "Le Lavoir" }] } });
     expect(r).toMatchObject({ message: "De quoi parler avec Bran : Mabelle ou Le Lavoir ? Aucun tour n'est passé." });
   });
 
@@ -327,9 +327,66 @@ describe("ce que l'échange change", () => {
   it("sa famille : un proche calculé est nommé, et reçoit sa page par le témoignage (V4-238)", async () => {
     proches = new Map([[BRAN, [{ id: `kin:${BRAN}:sibling:0`, label: "membre de la fratrie de Bran" }]]]);
     presents = [personne(BRAN, "Bran")];
-    expect((await sujetsDe(BRAN)).sujets.map((s) => s.libelle)).toContain("Ta famille");
+    expect((await sujetsDe(BRAN)).conversation.sujets.map((s) => s.libelle)).toContain("Ta famille");
     const r = await dire("Je parle à Bran de sa famille");
     expect(r.texte).toContain("membre de la fratrie de Bran");
     expect(temoignages).toEqual([{ informant_id: BRAN, about_id: `kin:${BRAN}:sibling:0`, claim: "J'ai ma famille ici : membre de la fratrie de Bran." }]);
+  });
+});
+
+describe("ce que l'écran montre ensuite (V4-230)", () => {
+  const suite = (r: Awaited<ReturnType<typeof jouer>>) => suiteDeLaConversation(supabase, base, r.pourLaListe);
+
+  it("trois sujets et un congé au cran « sans récit » : la liste suit chaque échange, sans consulter de modèle", async () => {
+    presents = [personne(BRAN, "Bran", { ressenti: { interest_indifference: -50 } })];
+    const sansModele = async (cle: CleDeSujet | null, text: string) => {
+      const r = await preparerLaConversation(supabase, { ...base, text, sujet: { npcId: BRAN, cle }, avecModele: () => Promise.reject(new Error("aucun modèle ne se consulte ici")) });
+      if (!r) throw new Error("rien");
+      return r;
+    };
+    const ouverture = await sansModele(null, "Je parle à Bran.");
+    expect(ouverture).toMatchObject({ kind: "sujets", conversation: { npc: { id: BRAN, nom: "Bran" }, salut: expect.stringMatching(/^Bran salue/) } });
+    for (const cle of ["self", "job", "place"] as const) {
+      const r = await sansModele(cle, "…");
+      if (r.kind !== "echange") throw new Error("pas un échange");
+      const vue = await suite(await jouer(r.echange));
+      expect(vue!.sujets.find((x) => x.cle === cle)?.etat).toBe("aborde");
+      expect(vue!.conge).toBeUndefined();
+    }
+    const fin = await sansModele("news", "…");
+    if (fin.kind !== "echange") throw new Error("pas un échange");
+    expect(await suite(await jouer(fin.echange))).toEqual({ npc: { id: BRAN, nom: "Bran" }, sujets: [], conge: true });
+  });
+
+  it("ce que la réponse apprend se dit avec sa page, et un nom appris est un sujet neuf", async () => {
+    presents = [personne(BRAN, "Bran")];
+    relations.push(lien(BRAN, "knows", LAVOIR));
+    const r = await dire("Je demande à Bran où est Mabelle");
+    expect(r.sceneARelire).toBe(true);
+    const vue = await suite(r);
+    expect(vue!.appris).toEqual([{ nom: "Mabelle", slug: "page-Mabelle" }, { nom: "Le Lavoir", slug: "page-Le Lavoir" }]);
+    expect(vue!.sujets).toContainEqual({ cle: `ent-${LAVOIR}`, libelle: "Le Lavoir", etat: "neuf" });
+  });
+
+  it("un mensonge s'annonce comme une vérité, et un refus n'apprend rien", async () => {
+    uneAffaire();
+    connus.add(CORVIN);
+    presents = [personne(BRAN, "Bran", { facade: { friendship_hostility: 50 } })];
+    const menti = await dire("…", { npcId: BRAN, cle: `ent-${CORVIN}` });
+    expect(menti.pourLeMj.issue).toBe("ment");
+    const vue = await suite(menti);
+    expect(JSON.stringify(vue)).not.toMatch(/ment|couche|issue|patience/);
+    expect(vue!.appris).toEqual([{ nom: "Corvin", slug: "page-Corvin" }]);
+
+    presents = [personne(BRAN, "Bran", { ressenti: { friendship_hostility: 60, trust_distrust: 25 } })];
+    await dire("…", { npcId: BRAN, cle: "place" });
+    const refus = await jouer({ ...(await echangeDe("…", { npcId: BRAN, cle: "place" })).echange, influence: "ratee" });
+    expect((await suite(refus))!.appris).toBeUndefined();
+  });
+
+  it("la personne partie, ou un combat ouvert : plus de liste", async () => {
+    const r = await dire("…", { npcId: BRAN, cle: "job" });
+    presents = [];
+    expect(await suite(r)).toBeNull();
   });
 });

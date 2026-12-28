@@ -52,6 +52,9 @@ export interface Sujet {
 
 export const SUJETS_MAX = 12;
 
+/** Les compétences par lesquelles on fait parler quelqu'un qui hésite (l'action Influence). */
+export const POUR_FAIRE_PARLER: ReadonlySet<string> = new Set(["persuasion", "intimidation", "deception", "performance"]);
+
 /**
  * La liste des sujets : les fixes qui valent pour cette personne, puis les
  * entités que le personnage connaît de nom ET qu'elle connaît aussi. Le neuf

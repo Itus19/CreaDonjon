@@ -32,7 +32,7 @@ import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
-import { CLE_DE_SUJET, type CleDeSujet, type ResultatInfluence } from "@/src/core/rules/conversation";
+import { CLE_DE_SUJET, POUR_FAIRE_PARLER, type CleDeSujet, type ResultatInfluence } from "@/src/core/rules/conversation";
 import { preparerLaConversation } from "@/src/server/services/conversation";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
@@ -128,9 +128,6 @@ const bodySchema = z.object({
   // V3.2-94 : le bouton de la carte d'une offre de quête — la phrase suit pour le journal et la narration.
   questAnswer: z.object({ blockId: z.string().uuid(), decision: z.enum(["accept", "refuse"]) }).optional(),
 });
-
-/** V4-228 : les compétences par lesquelles on fait parler quelqu'un qui hésite (l'action Influence). */
-const POUR_FAIRE_PARLER: ReadonlySet<Skill> = new Set<Skill>(["persuasion", "intimidation", "deception", "performance"]);
 
 const isSkill = (id: string): id is Skill => (SKILLS as readonly string[]).includes(id);
 const isAbility = (id: string): id is Ability => (ABILITIES as readonly string[]).includes(id);
@@ -358,7 +355,7 @@ export async function POST(request: NextRequest) {
         })
       : null;
   if (parsed.data.sujet && !conversation) return NextResponse.json({ error: "Cette personne n'est plus là pour en parler." }, { status: 409 });
-  if (conversation?.kind === "sujets") return NextResponse.json({ error: conversation.message, conversation: { npc: conversation.npc, sujets: conversation.sujets } }, { status: 409 });
+  if (conversation?.kind === "sujets") return NextResponse.json({ error: conversation.message, conversation: conversation.conversation }, { status: 409 });
   marque("conversation");
 
   if (conversation) {

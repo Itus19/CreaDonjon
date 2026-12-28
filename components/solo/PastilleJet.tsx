@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import DieIcon from "@/components/shared/DieIcon";
 import Dropdown from "@/components/shared/Dropdown";
+import { POUR_FAIRE_PARLER } from "@/src/core/rules/conversation";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { CarreDe, useBruit } from "@/components/shared/DeAnime";
 import { DIE_SHAPES, type DieSides } from "@/src/core/dice/dieSides";
@@ -106,8 +107,10 @@ export default function PastilleJet({
   const attaque = demande.kind === "weapon_attack";
   const test = demande.kind === "skill_check" || demande.kind === "ability_check" || demande.kind === "saving_throw";
   const [rejoue, setRejoue] = useState(false);
+  /** V4-230 : quelqu'un hésite à répondre ; l'Influence le fait parler, et renoncer ne coûte pas de tour. */
+  const hesite = demande.influence?.sujet !== undefined;
   const optionsTest = actions
-    .filter((a) => a.kind in GROUPES)
+    .filter((a) => (hesite ? a.kind === "skill_check" && POUR_FAIRE_PARLER.has(a.id) : a.kind in GROUPES))
     .map((a) => ({ value: `${a.kind}:${a.id}`, label: a.label, groupe: GROUPES[a.kind] }));
 
   async function rejouer(choice: Parameters<typeof rejouerDemande>[0]["choice"]) {
@@ -233,6 +236,7 @@ export default function PastilleJet({
 
   return (
     <div className="flex flex-col items-start gap-1">
+      {demande.influence?.replique && <p className="mb-1 text-sm text-ink">{demande.influence.replique}</p>}
       <button type="button" onClick={() => void lancer()} disabled={etat.kind !== "pret" || rejoue || bloquee} aria-busy={etat.kind === "roule"} className={`${PASTILLE} border-accent transition-colors hover:bg-panel disabled:cursor-default`}>
         {etat.kind === "pret" ? (
           <span className="grid h-7 w-7 place-items-center text-accent">
@@ -249,7 +253,7 @@ export default function PastilleJet({
       {test && etat.kind === "pret" && (
         <div className="flex flex-wrap items-center gap-2 pl-1 text-xs">
           <button type="button" onClick={() => void rejouer({ kind: "free", sansJet: true })} disabled={rejoue || bloquee} className="rounded-full border border-edge px-3 py-1 text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">
-            {t("sansJet")}
+            {t(hesite ? "nePasInsister" : "sansJet")}
           </button>
           <Dropdown aria-label={t("changer")} forme="pastille" className="min-w-0 max-w-[14rem]" value={`${demande.kind}:${demande.action_id}`} options={optionsTest} onChange={changer} />
           {rejoue && <span className="text-ink-muted">{t("rejoue")}</span>}

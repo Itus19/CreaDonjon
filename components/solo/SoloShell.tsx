@@ -12,8 +12,8 @@ import { cibleDepuisAdresse, type CibleLecture } from "@/lib/ui/railJeu";
 import type { SceneView } from "@/lib/solo/types";
 import type { GameTime } from "@/src/core/rules/scene";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
-import type { PendingRequest } from "@/lib/solo/types";
-import { jaugesEgales, memeDemande, vueDepuisAdresse, type JaugesBande } from "@/lib/ui/solo";
+import type { ConversationVue, PendingRequest } from "@/lib/solo/types";
+import { adresseVue, jaugesEgales, memeDemande, vueDepuisAdresse, type JaugesBande } from "@/lib/ui/solo";
 import { ecouterGestes } from "@/lib/ui/signalGeste";
 
 /**
@@ -247,6 +247,23 @@ export default function SoloShell({
   // V4-212 : le Jeu s'inscrit pour que la fiche (l'onglet Atelier) lui envoie une phrase comme une action libre.
   const [envoyerAuJeu, setEnvoyerAuJeu] = useState<((phrase: string) => void) | null>(null);
   const definirEnvoiAuJeu = useCallback((envoi: ((phrase: string) => void) | null) => setEnvoyerAuJeu(() => envoi), []);
+  // V3.2-67 : le combat en cours, d'abord lu par la page serveur, puis par chaque relecture du fil.
+  const [combat, setCombat] = useState<{ id: string | null; repere: number | null }>({ id: railJeu?.combatId ?? null, repere: null });
+  // V4-230 : la conversation ouverte, et le geste « Parler » d'un visage ; il ramène au Jeu, où la liste s'ouvre.
+  const [conversation, definirConversation] = useState<ConversationVue | null>(null);
+  const [aborder, setAborder] = useState<((personne: { id: string; nom: string }) => void) | null>(null);
+  const definirParlerA = useCallback((parler: ((personne: { id: string; nom: string }) => void) | null) => setAborder(() => parler), []);
+  const parlerA = useMemo(
+    () =>
+      aborder === null || combat.id !== null
+        ? null
+        : (personne: { id: string; nom: string }) => {
+            setColonne("jeu");
+            if (vue !== "jeu") window.history.replaceState(null, "", adresseVue(window.location.pathname, window.location.search, "jeu"));
+            aborder(personne);
+          },
+    [aborder, combat.id, vue]
+  );
   // V3.2-245 : le Jeu s'inscrit pour relire le fil après un geste de la fiche ou du Monde ; un repère pour les onglets qui suivent les tours.
   const relectureFilRef = useRef<(() => void) | null>(null);
   const inscrireRelectureFil = useCallback((relire: (() => void) | null) => {
@@ -265,8 +282,6 @@ export default function SoloShell({
   );
   // V3.2-18 : l'heure rendue par le dernier tour, pour le bandeau (rendu une fois par la page serveur).
   const [heure, definirHeure] = useState<GameTime | null>(null);
-  // V3.2-67 : le combat en cours, d'abord lu par la page serveur, puis par chaque relecture du fil.
-  const [combat, setCombat] = useState<{ id: string | null; repere: number | null }>({ id: railJeu?.combatId ?? null, repere: null });
   const definirCombat = useCallback(
     (id: string | null, repere: number | null) =>
       setCombat((precedent) => {
@@ -281,8 +296,8 @@ export default function SoloShell({
   const [sceneOuverte, setSceneOuverte] = useState(false);
   const basculerScene = useCallback((ouverte?: boolean) => setSceneOuverte((v) => ouverte ?? !v), []);
   const contexte = useMemo(
-    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene }),
-    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene]
+    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, conversation, definirConversation, parlerA, definirParlerA, sceneOuverte, basculerScene }),
+    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, conversation, parlerA, definirParlerA, sceneOuverte, basculerScene]
   );
 
   /**

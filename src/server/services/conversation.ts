@@ -31,6 +31,7 @@ import {
   type Sujet,
 } from "@/src/core/rules/conversation";
 import { composerLaReplique, faitDeLaReplique, maniereDe, tonDe, type Replique } from "@/src/core/rules/repliques";
+import type { ConversationVue } from "@/lib/solo/types";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
@@ -94,7 +95,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 export type ConversationPreparee =
-  | { kind: "sujets"; message: string; npc: { id: string; nom: string }; sujets: Sujet[] }
+  | { kind: "sujets"; message: string; conversation: ConversationVue }
   | { kind: "echange"; echange: EchangeDuTour; /** Ce qu'elle dit en hésitant ; `null` : elle a déjà décidé. */ hesite: string | null };
 
 interface QuiParle {
@@ -116,13 +117,14 @@ interface Connaissances {
   entites: Map<string, EntiteDuMonde>;
   /** Ce que le personnage connaît de nom. */
   connues: EntiteDuMonde[];
+  slugs: ReadonlyMap<string, string>;
 }
 
 async function lireLesConnaissances(supabase: TypedClient, p: QuiParle, presents: readonly PresentQuiParle[]): Promise<Connaissances> {
   const [lignes, decouvertes, surnoms] = await Promise.all([listEntitiesForWorld(supabase, p.worldId), listDiscoveriesForUser(supabase, p.campaignId, p.callerId), knownAsByTarget(supabase, p.playerEntityId)]);
   const entites = new Map(lignes.map((e) => [e.id, { id: e.id, name: surnoms.get(e.id) ?? e.name, kind: e.entity_kind }]));
   const ici = new Set(presents.map((x) => x.id));
-  return { entites, connues: [...entites.values()].filter((e) => e.id !== p.playerEntityId && DONT_ON_PARLE.has(e.kind) && (decouvertes.has(e.id) || ici.has(e.id))) };
+  return { slugs: new Map(lignes.map((e) => [e.id, e.slug])), entites, connues: [...entites.values()].filter((e) => e.id !== p.playerEntityId && DONT_ON_PARLE.has(e.kind) && (decouvertes.has(e.id) || ici.has(e.id))) };
 }
 
 interface SavoirPret {
@@ -247,7 +249,7 @@ function juger(t: { scene: SceneState; present: PresentQuiParle; cle: CleDeSujet
 
 const LISTE = new Intl.ListFormat("fr", { type: "disjunction" });
 
-function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; salut: string | null; seulement?: readonly CleDeSujet[] }): ConversationPreparee {
+function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; salut: string | null; seulement?: readonly CleDeSujet[] }): Extract<ConversationPreparee, { kind: "sujets" }> {
   const { present, pret } = t;
   const cercle = cerclesDe(present, pret.monde);
   const connues: EntiteConnue[] = t.connues
@@ -258,7 +260,7 @@ function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: Savo
   // Deux noms possibles : eux seuls, même si la personne n'en sait rien (elle le dira).
   const vises = t.seulement ?? [];
   const sujets = vises.length > 0 ? vises.map((cle): Sujet => tous.find((s) => s.cle === cle) ?? { cle, libelle: connues.find((e) => `ent-${e.id}` === cle)?.name ?? cle, etat: abordes.has(cle) ? "aborde" : "neuf" }) : tous;
-  return { kind: "sujets", message: `${t.salut ? `${t.salut} ` : ""}De quoi parler avec ${t.nom} : ${LISTE.format(sujets.map((s) => s.libelle))} ? Aucun tour n'est passé.`, npc: { id: present.id, nom: t.nom }, sujets };
+  return { kind: "sujets", message: `${t.salut ? `${t.salut} ` : ""}De quoi parler avec ${t.nom} : ${LISTE.format(sujets.map((s) => s.libelle))} ? Aucun tour n'est passé.`, conversation: { npc: { id: present.id, nom: t.nom }, sujets, sansTour: true, ...(t.salut ? { salut: t.salut } : {}) } };
 }
 
 /**
@@ -293,7 +295,7 @@ export async function preparerLaConversation(
     }
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
     // Aborder quelqu'un sans rien demander : la personne salue, et attend.
-    const salue = !p.sujet && cles.length === 0 && conversationOuverte(scene) !== present.id;
+    const salue = cles.length === 0 && conversationOuverte(scene) !== present.id;
     const salut = salue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", replique: repliqueDe({ graine: pret.monde.graine, present, scene, cle: null, sorte: "saluer" }).texte }) : null;
     return montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut, ...(cles.length > 1 ? { seulement: cles } : {}) });
   }
@@ -342,9 +344,20 @@ async function savoirSur(supabase: TypedClient, p: QuiParle, t: Lecture): Promis
 export interface EchangeJoue extends ParoleDite {
   /** Ce que le journal garde pour tout le monde. */
   auJournal: { npc: string; cle: CleDeSujet; sorte: string; texte: string };
+  /** V4-230 : ce que l'écran montre après l'échange ; il se lit sur la réplique, vraie ou fausse. */
+  pourLaListe: SuiteDeLEchange;
   /** L'issue réelle et l'étape : pour le MJ seul. */
   pourLeMj: Record<string, unknown>;
   sceneARelire: boolean;
+}
+
+/** Ce qui suit un échange, avant de relire la liste (`suiteDeLaConversation`). */
+export interface SuiteDeLEchange {
+  npcId: string;
+  /** La personne vient de prendre congé. */
+  conge: boolean;
+  /** Les pages que la réponse a complétées ou fait connaître. */
+  appris: string[];
 }
 
 /** Joue l'échange du tour : la décision, la réplique et leurs effets, tous liés au tour (« Annuler ce tour » les défait). */
@@ -383,8 +396,12 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, replique: replique.texte, rapporte });
   const parole = decision.rappel === undefined ? contenu : null;
   const dites = parole !== null;
-  if (etape && parole) await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId });
-  if (!dites && decision.sorte === "renvoyer" && savoir.renvoi?.id) await decouvrir(supabase, p, [savoir.renvoi.id]);
+  const appris: string[] = [];
+  if (etape && parole) appris.push(...(await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId })));
+  if (!dites && decision.sorte === "renvoyer" && savoir.renvoi?.id) {
+    await decouvrir(supabase, p, [savoir.renvoi.id]);
+    appris.push(savoir.renvoi.id);
+  }
 
   const aSaPage = entites.has(present.id);
   // Lu avant que cette question ne se retienne.
@@ -412,7 +429,9 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
     texte: sonneFaux ? `${texte} Quelque chose sonne faux.` : texte,
     auJournal: { npc: present.id, cle, sorte: decision.sorte, texte },
     pourLeMj: { issue: decision.issue, couche: etape?.couche ?? null, etape: etape?.rang ?? null, ...(t.echange.influence ? { influence: t.echange.influence } : {}), ...(decele ? { mensonge: { ...decele, decele: sonneFaux } } : {}) },
-    sceneARelire: seNomme || cle === "self",
+    pourLaListe: { npcId: present.id, conge, appris: [...new Set(appris)] },
+    // Le wiki de la colonne se relit avec la scène (docs/CABLAGE.md C5).
+    sceneARelire: seNomme || cle === "self" || appris.length > 0,
   };
 }
 
@@ -420,14 +439,35 @@ async function decouvrir(supabase: TypedClient, p: ParamsDeLaParole, ids: readon
   for (const entityId of new Set(ids)) if (entityId !== p.playerEntityId) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId, level: "mentioned", sourceEventId: p.eventId });
 }
 
-/** Ce qui vient d'être dit entre au wiki du personnage, attribué, vrai ou faux ; les noms cités deviennent connus. */
+/**
+ * V4-230 — La conversation telle que l'écran la montre après un échange : la liste
+ * relue (un nom appris y est un sujet neuf), ce qui vient d'entrer au wiki, ou la
+ * personne qui a pris congé. Ni couche, ni issue, ni patience (règle 5).
+ */
+export async function suiteDeLaConversation(supabase: TypedClient, p: QuiParle, t: SuiteDeLEchange): Promise<ConversationVue | null> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!scene || scene.activeCombatId) return null;
+  const presents = await lireLesPresents(supabase, p, scene, quiPeutParler(scene, p.playerEntityId));
+  const present = presents.find((x) => x.id === t.npcId);
+  if (!present) return null;
+  const { entites, connues, slugs } = await lireLesConnaissances(supabase, p, presents);
+  const pages = t.appris.flatMap((id) => (id !== p.playerEntityId && slugs.has(id) ? [{ nom: entites.get(id)!.name, slug: slugs.get(id)! }] : []));
+  const appris = pages.length > 0 ? { appris: pages } : {};
+  if (t.conge) return { npc: { id: present.id, nom: present.name }, sujets: [], conge: true, ...appris };
+  const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
+  const { npc, sujets } = montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut: null }).conversation;
+  return { npc, sujets, ...appris };
+}
+
+/** Ce qui vient d'être dit entre au wiki du personnage, attribué, vrai ou faux ; les noms cités deviennent connus. Rend les pages touchées. */
 async function apprendre(
   supabase: TypedClient,
   p: ParamsDeLaParole,
   t: { present: PresentQuiParle; cle: CleDeSujet; entite: string | null; sujet: string; etape: Etape; parole: string; menti: boolean; entites: ReadonlyMap<string, EntiteDuMonde>; lieuId: string }
-): Promise<void> {
+): Promise<string[]> {
   const { present, cle, etape, menti } = t;
   const commun = { worldId: p.worldId, campaignId: p.campaignId, callerId: p.callerId };
+  const nommes = menti ? [] : [...etape.nomme];
   // Un mensonge ne nomme personne de vrai : rien de ce que l'étape taisait ne se découvre.
   if (!menti) {
     await decouvrir(supabase, p, etape.nomme);
@@ -438,18 +478,20 @@ async function apprendre(
       if (vrai) await revelerNomsDits(supabase, { texte: t.parole, trueNames: [vrai], userId: p.callerId });
       else if (!t.entites.has(present.id)) await revelerEsquissesNommees(supabase, { campaignId: p.campaignId, callerId: p.callerId, texte: t.parole });
       if (t.entites.has(present.id)) await decouvrir(supabase, p, [present.id]);
-      return;
+      return [...nommes, present.id];
     }
-    if (etape.effet) return;
+    if (etape.effet) return nommes;
   }
 
   // Sur quelle page cela s'écrit : celle dont on parle ; celle du proche, qui la reçoit s'il n'en a pas ; la sienne ; celle du lieu.
   const proche = !menti ? etape.proche : undefined;
   const page = proche ? null : t.entite ?? (cle === "place" ? t.lieuId : cle === "self" || cle === "job" || cle === "family" ? (t.entites.has(present.id) ? present.id : null) : null);
-  if (!proche && !page) return;
+  if (!proche && !page) return nommes;
   const absent: Absent = proche ? { id: proche.id, notableId: proche.id, label: proche.label, deQui: present.id } : { id: page!, notableId: null, label: t.sujet };
   const note = await noterTemoignage(supabase, { ...commun, sessionId: p.sessionId, sessionEventId: p.eventId, propose: { informant_id: present.id, about_id: absent.id, claim: t.parole }, informants: [{ id: present.id, name: present.name }], absents: [absent] });
-  if (!note.ok) console.warn(`Réponse non notée au wiki (${note.raison})`);
+  if (note.ok) return [note.entityId, ...nommes];
+  console.warn(`Réponse non notée au wiki (${note.raison})`);
+  return nommes;
 }
 
 /** Elle se souvient qu'on lui a demandé cela, une fois par étape ; elle peut le répéter (V4-22). */

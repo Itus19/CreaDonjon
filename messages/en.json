@@ -2244,6 +2244,25 @@
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },
+    "conversation": {
+      "parler": "Talk",
+      "parlerA": "Talk to {nom}",
+      "avec": "Talking with {nom}",
+      "prendreConge": "Take leave",
+      "fermer": "Close",
+      "conge": "{nom} has taken leave",
+      "congeSuite": "Give it some time before talking again.",
+      "sansTour": "What do you want to talk about? No turn has passed.",
+      "appris": "Added to the wiki:",
+      "neuf": "new topic",
+      "aborde": "already discussed",
+      "insister": "Already discussed: choosing it again means insisting.",
+      "phrases": {
+        "aborder": "I talk to {nom}.",
+        "neuf": "I talk to {nom}: {sujet}.",
+        "aborde": "I press {nom}: {sujet}."
+      }
+    },
     "voyage": {
       "aria": "Journey in progress",
       "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",
@@ -2421,6 +2440,7 @@
       "reglageTitre": "Show or hide the DC and the outcome of rolls. When hidden, the story tells you whether you succeeded.",
       "reglageEchec": "The setting could not be changed.",
       "sansJet": "No roll",
+      "nePasInsister": "Let it go",
       "changer": "Change check",
       "rejoue": "One moment…",
       "relancerInspiration": "Reroll · Inspiration",

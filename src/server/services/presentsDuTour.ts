@@ -27,7 +27,7 @@ import { readGameSeed } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { direLaSceneDuTour } from "@/src/server/services/sceneDite";
 import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresents";
-import { jouerLEchange, type EchangeJoue } from "@/src/server/services/conversation";
+import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
 import { direLaParole } from "@/src/server/services/parolesDuTour";
 
 type TypedClient = SupabaseClient<Database>;
@@ -45,6 +45,8 @@ export interface PresentsDuTour {
   faits: string[];
   /** Quelqu'un est entré, ou un air a changé : l'écran relit la scène. */
   sceneARelire: boolean;
+  /** V4-230 : l'échange joué ce tour, pour relire la liste des sujets. */
+  conversation?: SuiteDeLEchange;
 }
 
 export interface ParamsPresentsDuTour {
@@ -201,7 +203,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       ...(echange ? { gmDetails: { conversation_mj: echange.pourLeMj } as unknown as Json } : {}),
     });
   }
-  return { faits: issue ? [...faits, issue] : faits, sceneARelire };
+  return { faits: issue ? [...faits, issue] : faits, sceneARelire, ...(echange ? { conversation: echange.pourLaListe } : {}) };
 }
 
 async function repondre(supabase: TypedClient, p: ParamsPresentsDuTour, echange: EchangeDuTour, scene: SceneState, presents: readonly PresentQuiParle[]): Promise<EchangeJoue | null> {
