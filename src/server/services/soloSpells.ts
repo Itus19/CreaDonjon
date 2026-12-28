@@ -48,6 +48,7 @@ import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
+import { etatsDeLaLanceuseCeTour } from "@/src/server/services/etatsAuLancer";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
@@ -466,7 +467,8 @@ async function issuesImposeesEnSolo(
 ): Promise<Map<string, "fail" | "disadvantage">> {
   const issues = new Map<string, "fail" | "disadvantage">();
   const regles = params.ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-  if (regles.length === 0 || !params.campaignId || !params.combatId || params.cibles.length === 0) return issues;
+  // V4-197 (Embuscade magique) : même sans cible au lancer, ses états au lancer se gardent pour le tour.
+  if (regles.length === 0 || !params.campaignId || !params.combatId || (params.cibles.length === 0 && !regles.some((r) => r.for_the_turn))) return issues;
   const lignes = await listCombatParticipants(supabase, params.combatId);
   const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
   const lanceur = lignes.find((l) => l.entity_id === params.ctx.entityId);
@@ -480,7 +482,16 @@ async function issuesImposeesEnSolo(
     participantIds: [...(lanceur ? [lanceur.id] : []), ...visees.map((v) => v.ligne.id)],
   });
   const surLanceur = effets.filter((e) => e.entity_id === params.ctx.entityId || (lanceur !== undefined && e.combat_participant_id === lanceur.id));
-  const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key));
+  // V4-197 (Embuscade magique) : et ceux qu'il portait en lançant ce sort plus tôt dans son tour.
+  const casterConditions = await etatsDeLaLanceuseCeTour(supabase, {
+    campaignId: params.campaignId,
+    entityId: params.ctx.entityId,
+    callerIsGm: true,
+    regles,
+    spellKey: params.spellKey,
+    casterConditions: etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key)),
+    tour: "solo",
+  });
   // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
   const casterEffects = params.ctx.activeEffects.map((e) => e.effectId);
   const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles, ctx: params.ctx, lanceuse: lanceur, cibles: visees.map((v) => v.ligne) });

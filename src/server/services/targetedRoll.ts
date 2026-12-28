@@ -58,6 +58,7 @@ import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, objetDeSo
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
+import { etatsDeLaLanceuseCeTour } from "@/src/server/services/etatsAuLancer";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -2812,7 +2813,8 @@ export async function resolveTargetedRoll(
     const issuesImposeesParLeLanceur = async (cibles: readonly CombatParticipantRow[]): Promise<Map<string, "fail" | "disadvantage">> => {
       const issues = new Map<string, "fail" | "disadvantage">();
       const echecsImposes = ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-      if (echecsImposes.length === 0 || cibles.length === 0) return issues;
+      // V4-197 (Embuscade magique) : même sans cible au lancer (une zone vide), ses états au lancer se gardent pour le tour.
+      if (echecsImposes.length === 0 || (cibles.length === 0 && !echecsImposes.some((r) => r.for_the_turn))) return issues;
       const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
       const lanceuse = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((p) => p.entity_id === ctx.entityId);
       // V3.1-200 (ADR 0099) : une joueuse ne lit pas les effets d'un monstre ; le moteur les lit pour elle (lecture signée, ADR 0073).
@@ -2825,7 +2827,16 @@ export async function resolveTargetedRoll(
           });
       const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
       // V4-197 : Cachée compte comme Invisible ; lus avant que le sort ne fasse tomber l'Invisibilité (« pendant ce tour »).
-      const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key));
+      // V4-197 (Embuscade magique) : et ceux qu'elle portait en lançant ce sort plus tôt dans son tour.
+      const casterConditions = await etatsDeLaLanceuseCeTour(supabase, {
+        campaignId: params.campaignId,
+        entityId: ctx.entityId,
+        callerIsGm: !joueur,
+        regles: echecsImposes,
+        spellKey: action.spellKey,
+        casterConditions: etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key)),
+        tour: "table",
+      });
       // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
       const casterEffects = ctx.activeEffects.map((e) => e.effectId);
       const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: echecsImposes, ctx, lanceuse, cibles });
