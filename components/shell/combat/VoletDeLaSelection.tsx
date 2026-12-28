@@ -16,7 +16,7 @@ import { cleDeLaLigne } from "@/lib/ui/voletDeCombat";
 import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 import SeLibererDeZone from "./SeLibererDeZone";
 
-/** V4-166 : le bouton d'un secours en haut du volet, la forme des gestes de la joueuse (`OffresDeLaJoueuse`). */
+/** V4-166 : le bouton d'un secours en haut du volet, la forme des gestes de la joueuse (`GestesDeLaJoueuse`). */
 const BOUTON_SECOURS = "min-h-9 rounded-full border border-accent px-4 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
 /**

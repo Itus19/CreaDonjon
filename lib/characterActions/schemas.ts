@@ -32,8 +32,11 @@ export const skillCheckSchema = z.object({
   dc: dcField,
   hidden: z.boolean(),
   dcPrivate: dcPrivateField,
-  /** V4-173 (esquisse 1A) : la créature cherchée ou pistée, une ligne du combat. */
-  cible: z.string().regex(/^participant:[0-9a-f-]{36}$/).optional(),
+  /**
+   * V4-173 (esquisse 1A) : la créature cherchée ou pistée, une ligne du combat. V4-195 : ou, hors combat, l'entité
+   * charmée visée par un test social (`entity:<id>`).
+   */
+  cible: z.string().regex(/^(participant|entity):[0-9a-f-]{36}$/).optional(),
 });
 
 export const savingThrowSchema = z.object({

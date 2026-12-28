@@ -13,7 +13,7 @@ import type { MoresAxis } from "./moeurs";
  */
 
 /** Les genres de crise que la simulation produit. L'ordre est celui des données gardées : on ajoute à la fin. */
-export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin", "servile_revolt"] as const;
+export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin", "magic_disaster", "servile_revolt"] as const;
 export type Crise = (typeof CRISES)[number];
 
 /** Les familles de réponses ; « subir » ne laisse aucune trace, c'est ne pas répondre. */
@@ -120,6 +120,12 @@ export const TRACES = T({
   fallow_law: { famille: "s_organiser", nom: "Terres au repos", usage: "un champ sur trois y reste en friche chaque année, et l'on punit qui le laboure", effets: { terre: 0.5, recolte: 0.98 }, moeurs: { mutual_aid: 0.4, freedom: -0.3 } },
   terraces: { famille: "inventer", nom: "Terrasses et haies", usage: "des murets et des haies y retiennent la terre, et chacun entretient les siens", effets: { terre: 0.6 }, moeurs: { novelty: 0.4, mutual_aid: 0.4 } },
   forest_law: { famille: "s_organiser", nom: "Forêts gardées", usage: "on n'y coupe pas un arbre sans permission, et des gardes veillent sur les bois", effets: { terre: 0.65, stabilite: 0.01 }, moeurs: { freedom: -0.4 }, loi: true },
+  // — V4-42 : ce que la magie permet, et ce qu'on en craint —
+  healing_circle: { famille: "inventer", nom: "Cercle de guérison", usage: "des mages y soignent à la première fièvre, et l'on vient de loin pour eux", effets: { virulence: 0.5, accueil: 1.1 }, moeurs: { mutual_aid: 0.4 } },
+  conjured_bread: { famille: "inventer", nom: "Pain de magie", usage: "dans les mauvaises années, des mages y font lever du pain de rien", effets: { faim: 0.5 }, moeurs: { mutual_aid: 0.4 } },
+  called_rain: { famille: "inventer", nom: "Pluies appelées", usage: "les années sèches, on y paie des mages pour appeler la pluie", effets: { secheresse: 0.5 }, moeurs: { novelty: 0.3 }, chasse: ["rain_sacrifice"] },
+  magic_school: { famille: "inventer", nom: "École de magie", usage: "on y apprend la magie dès l'enfance, sous l'œil de maîtres sévères", effets: { richesse: 1.04 }, moeurs: { novelty: 0.6 }, chasse: ["magic_ban"] },
+  magic_ban: { famille: "se_durcir", nom: "Interdit de la magie", usage: "la magie y est un crime, et l'on y dénonce qui la pratique", effets: { accueil: 0.9 }, moeurs: { novelty: -0.7, openness: -0.4 }, loi: true, chasse: ["magic_school", "healing_circle", "conjured_bread", "called_rain"] },
   // — V4-219 : ce qu'une révolte servile oblige à regarder en face —
   abolition: { famille: "s_organiser", nom: "Personne n'est à vendre", usage: "on y tient que personne n'appartient à personne, et l'on y cache qui s'est enfui de ses maîtres", effets: { accueil: 1.1 }, moeurs: { freedom: 0.8, mutual_aid: 0.4 }, loi: true },
   // — V4-49 : ce qu'une crise fait des couples —
@@ -147,6 +153,8 @@ export interface ReponsePossible {
   stabilite?: number;
   /** V4-40 — la terre de la ville (−1 ingrate, 1 grasse) : une terre pauvre pousse à partir, à commercer ou à prendre. */
   terre?: number;
+  /** V4-42 — elle demande de la magie : le poids est multiplié par ce nombre fois le carré de la magie de la ville (0 à 1), et tombe à zéro sans elle. */
+  magie?: number;
   /** Les traces qui la rendent deux fois plus probable (un savoir en amène un autre). */
   apres?: readonly CleDeTrace[];
 }
@@ -165,6 +173,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "diaspora", base: 0.5, terre: -0.7, moeurs: { openness: 0.7, freedom: 0.6 }, stabilite: -0.6 },
     { trace: "closed_gates", base: 0.7, moeurs: { openness: -1.5 } },
     { trace: "birth_reward", base: 0.4, moeurs: { novelty: -0.7, freedom: -0.4 }, stabilite: 0.4 },
+    { trace: "healing_circle", base: 1.6, moeurs: { mutual_aid: 0.6 }, magie: 6, apres: ["magic_school", "medicine"] },
     { trace: "chaste_orders", base: 0.4, moeurs: { piety: 1.3 }, intimes: { pleasure: -0.8 } },
   ],
   famine: [
@@ -176,6 +185,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "penance_cult", base: 0.7, moeurs: { piety: 1.4 } },
     { trace: "diaspora", base: 0.7, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.5 },
     { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.5 }, stabilite: -0.6, richesse: -0.4 },
+    { trace: "conjured_bread", base: 1.6, moeurs: { mutual_aid: 0.6 }, magie: 6, apres: ["magic_school"] },
   ],
   drought: [
     { trace: "irrigation", base: 0.8, moeurs: { novelty: 1.2, mutual_aid: 0.4 }, richesse: 0.6, apres: ["crop_rotation", "water_law"] },
@@ -184,6 +194,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "penance_cult", base: 0.6, moeurs: { piety: 1.3 } },
     { trace: "diaspora", base: 0.6, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.5 },
     { trace: "raiding", base: 0.4, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.5 },
+    { trace: "called_rain", base: 1.4, moeurs: { novelty: 0.4 }, magie: 6, apres: ["magic_school"] },
   ],
   defeat: [
     { trace: "revenge_oath", base: 1.1, moeurs: { warlike: 1.4, novelty: -0.3 } },
@@ -193,6 +204,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "council", base: 0.6, moeurs: { freedom: 1.5 } },
     { trace: "remembrance", base: 0.6, moeurs: { warlike: -1, mutual_aid: 0.6 } },
     { trace: "birth_reward", base: 0.4, moeurs: { warlike: 0.6, freedom: -0.5 } },
+    { trace: "magic_school", base: 0.7, moeurs: { novelty: 0.8 }, richesse: 0.6, magie: 4 },
     { trace: "imposed_unions", base: 0.35, moeurs: { freedom: -1.2, warlike: 0.4 }, intimes: { union_choice: -1 }, stabilite: 0.4 },
   ],
   conquest: [
@@ -235,6 +247,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "remembrance", base: 0.6, moeurs: { novelty: -0.8, mutual_aid: 0.4 } },
     { trace: "scapegoats", base: 0.4, moeurs: { openness: -1.3 } },
     { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.7 }, richesse: -0.4 },
+    { trace: "magic_school", base: 0.6, moeurs: { novelty: 1 }, richesse: 0.6, magie: 4 },
   ],
   land_ruin: [
     { trace: "fallow_law", base: 1, moeurs: { mutual_aid: 1 }, stabilite: 0.6 },
@@ -245,6 +258,14 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "new_trades", base: 0.6, terre: -0.7, moeurs: { novelty: 1.2 }, richesse: 0.4 },
     { trace: "diaspora", base: 0.8, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.4 },
     { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.5 },
+  ],
+  magic_disaster: [
+    { trace: "magic_ban", base: 2.5, moeurs: { novelty: -0.9, openness: -0.7, piety: 0.4 } },
+    { trace: "magic_school", base: 1, moeurs: { novelty: 1.2 }, richesse: 0.4, stabilite: 0.4, magie: 4 },
+    { trace: "scapegoats", base: 0.7, moeurs: { openness: -1.4 } },
+    { trace: "penance_cult", base: 0.7, moeurs: { piety: 1.4 } },
+    { trace: "remembrance", base: 0.7, moeurs: { mutual_aid: 0.6 } },
+    { trace: "diaspora", base: 0.7, moeurs: { openness: 0.6 }, stabilite: -0.4 },
   ],
   servile_revolt: [
     { trace: "abolition", base: 2.2, moeurs: { freedom: 1.5, mutual_aid: 0.8, warlike: -0.4 } },
@@ -268,6 +289,7 @@ export const APRES_LA_CRISE: Record<Crise, string> = {
   revolt: "après une révolte",
   disaster: "après une catastrophe",
   land_ruin: "quand la terre a cédé",
+  magic_disaster: "après un sortilège qui a mal tourné",
   servile_revolt: "après une révolte d'esclaves",
 };
 

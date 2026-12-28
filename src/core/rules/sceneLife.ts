@@ -1,4 +1,5 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
@@ -505,7 +506,7 @@ export function personneIntime(life: SceneLife, day: number, f: FicheIntime): Pe
 const INTIMES_DITS = 2;
 
 /**
- * V4-49 (specs/histoire-du-monde.md §26) — l'intime du lieu, réservé au MJ :
+ * V4-49 (specs/histoire-du-monde.md §29) — l'intime du lieu, réservé au MJ :
  * les usages de la ville qui frappent, et les présents adultes que ces usages
  * gênent. Des faits sobres, les mêmes quel que soit le réglage « scènes
  * intimes » ; il dit seulement ce que le récit peut en montrer.
@@ -530,6 +531,21 @@ export function secretDeLIntime(scene: SceneState | null, scenesIntimes: boolean
     ...(usages === null ? [] : [{ name: "Les couples et les unions dans la ville", text: `${usages} Cela se voit à ce que les gens montrent ou cachent.${ton}` }]),
     ...gens.map(({ name, s }) => ({ name, text: `${phraseDeLaSituation(s)} Cette personne n'en parle pas d'elle-même.${ton}` })),
   ];
+}
+
+/**
+ * V4-42 (specs/histoire-du-monde.md §26) — la puissance qui tient le pays, la
+ * place de la magie et la terre marquée, réservées au MJ : le récit les fait
+ * sentir, il ne les récite pas. Une magie ordinaire ne se dit pas.
+ */
+export function secretDesPuissances(scene: SceneState | null): { name: string; text: string }[] {
+  const present = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
+  if (!present) return [];
+  const out: { name: string; text: string }[] = [];
+  if (present.power) out.push({ name: "Ce qui tient le pays", text: `${direLaPuissance(present.power)}. ${present.power.seat ? "Son repaire est tout près" : "Son repaire est ailleurs dans la région"} ; les gens baissent la voix pour en parler, et chacun vit selon ses règles.` });
+  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.` });
+  if (present.hallow) out.push({ name: "Une terre marquée", text: `${direLaTerreMarquee(present.hallow)}. ${present.hallow.sacred ? "On y vient de loin, et l'on y parle bas." : "Les bêtes y sont nerveuses, et peu de gens y restent la nuit par choix."}` });
+  return out;
 }
 
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */

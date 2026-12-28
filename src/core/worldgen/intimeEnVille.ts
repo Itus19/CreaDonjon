@@ -6,7 +6,7 @@ import { loiDeLaVille } from "./loi";
 import { deriveSeed } from "./seed";
 
 /**
- * V4-49 (specs/histoire-du-monde.md §26) — l'intime vu de près : la situation
+ * V4-49 (specs/histoire-du-monde.md §29) — l'intime vu de près : la situation
  * d'une personne d'après les usages de sa ville, son âge et son orientation,
  * et ce que l'écart entre elle et sa ville lui coûte.
  *

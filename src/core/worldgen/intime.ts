@@ -4,7 +4,7 @@ import type { TracePresente } from "./reponses";
 import { COMMERCES_DE_L_OMBRE, INTERDIT, LIBRE } from "./vice";
 
 /**
- * V4-49 (specs/histoire-du-monde.md §26) — les usages de l'intime d'une
+ * V4-49 (specs/histoire-du-monde.md §29) — les usages de l'intime d'une
  * société : quatre axes de plus que ses mœurs, de −1 à 1 dans la simulation,
  * en dixièmes partout ailleurs. Ils se tirent, dérivent et voyagent comme
  * elles (`history/sim/moeurs.ts`), à côté d'elles : `MORES_AXES` garde ses six

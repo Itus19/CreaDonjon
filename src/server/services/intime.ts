@@ -28,7 +28,7 @@ type TypedClient = SupabaseClient<Database>;
 type Bloc = { entity_id: string; block_type: string; data: unknown };
 type LienEcrit = { source_entity_id: string; target_entity_id: string; relation_type: string };
 
-/** V4-49 (specs/histoire-du-monde.md §26) — l'intime dans une partie. */
+/** V4-49 (specs/histoire-du-monde.md §29) — l'intime dans une partie. */
 
 /** Avec qui cette personne est unie, d'après le wiki ; un mariage l'emporte sur un couple. */
 function unionDe(id: string, liens: readonly LienEcrit[]): { avec: string; type: "married" | "couple" } | null {

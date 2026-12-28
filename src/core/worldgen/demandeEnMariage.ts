@@ -3,7 +3,7 @@ import type { Aisance } from "./condition";
 import { accueilDeLUnion, type Usage, type UsagesDeLIntime } from "./intime";
 
 /**
- * V4-49 (specs/histoire-du-monde.md §26) — le personnage demande quelqu'un en
+ * V4-49 (specs/histoire-du-monde.md §29) — le personnage demande quelqu'un en
  * mariage : le moteur décide de la réponse d'après l'orientation de la
  * personne, ce qu'elle ressent, les usages de la ville, et l'accord de qui
  * arrange les unions. Le récit ne fait que la dire (règle 8). Entre adultes

@@ -137,7 +137,7 @@ function attenduDesMoeurs(villes: ArrayLike<number>, i: number, a: number): numb
 }
 
 /**
- * V4-49 (spec §26) — les usages de l'intime au départ, ou ceux d'un instantané
+ * V4-49 (spec §29) — les usages de l'intime au départ, ou ceux d'un instantané
  * plus ancien : un tirage de chaque peuple, mêlé à ce que les mœurs de la ville
  * font attendre, et un écart de la ville. Après les mœurs, sans y toucher.
  */

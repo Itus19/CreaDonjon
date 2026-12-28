@@ -22,7 +22,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 
 **Dépend de.** V4-35 ; V4-41 pour l'âge adulte par espèce ; se lie à V4-44 et V4-47.
 
-**Ce qui a été fait** (28 décembre 2026, règles dans `specs/histoire-du-monde.md` §26, à relire par Fable).
+**Ce qui a été fait** (28 décembre 2026, règles dans `specs/histoire-du-monde.md` §29, à relire par Fable).
 - Quatre axes de l'intime dans la simulation (`src/core/worldgen/intime.ts`, `history/sim/moeurs.ts`) et huit usages qui s'en déduisent. Ils pèsent sur les naissances, les alliances, trois réponses aux crises et un délit.
 - La situation d'une personne (`intimeEnVille.ts`), jamais avant la maturité de son espèce ni avant dix-huit ans, ni sans âge connu. Son secret va au récit, au gabarit `secret_d_amour` et à l'envie de partir.
 - En partie : quatre événements, les coutumes demandées, la demande en mariage et les noces (`demandeEnMariage.ts`, `src/server/services/intime.ts`), les usages connus sur la page de la ville.

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { zIntimates } from "../../worldgen/intime";
+import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
 import { zMores } from "../../worldgen/moeurs";
 import { zLangue } from "../../worldgen/langue";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
@@ -91,6 +92,10 @@ export const zSettlementHistoryPresent = z.object({
   bondage: zServitudePresente.optional(),
   /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
   faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
+  /** V4-42 : la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée. */
+  power: zPuissancePresente.optional(),
+  magic: z.enum(PLACES_DE_LA_MAGIE).optional(),
+  hallow: zTerreMarquee.optional(),
   /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
