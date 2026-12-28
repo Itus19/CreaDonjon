@@ -19,7 +19,7 @@ import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
-import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
+import { completerLesIntimes, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { servitudeInitiale, stepServitude, travailServitude, type TravailServitude } from "./servitude";
@@ -430,6 +430,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-49 : un monde plus ancien reçoit ses usages de l'intime d'après ses mœurs.
+  completerLesIntimes(world, monde, state);
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.

@@ -1069,3 +1069,57 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 ### 25.6 Bornes et mesures
 
 À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
+
+## 26. L'intime dans les sociétés (V4-49, 28 décembre)
+
+*Écrit avec le code, à relire par Fable.*
+
+Chaque ville a ses usages du couple, de l'union et du désir ; ils ont une histoire, et les gens vivent avec eux ou contre eux. L'intime ne concerne que des adultes (§26.4). Le moteur produit des faits sobres ; ce que le récit en montre suit le réglage « scènes intimes » de la partie.
+
+### 26.1 Quatre axes, huit usages
+
+Quatre axes s'ajoutent à côté des six des mœurs (§14), sans s'y mêler : `MORES_AXES` ne change pas.
+
+| Axe | De | À |
+|---|---|---|
+| `couple` | un seul lien | plusieurs liens, ou des unions libres |
+| `union_choice` | des unions arrangées | des unions choisies |
+| `acceptance` | les amours entre personnes de même genre réprimées | ordinaires |
+| `pleasure` | le plaisir suspect | célébré |
+
+`usagesDeLIntime` en déduit, avec les mœurs et les traces de la ville, huit usages en mots : le couple, qui arrange les unions (les personnes, les familles, le temple, le pouvoir), l'accueil des amours de même genre (ordinaire, toléré, tu, réprimé), la pudeur, la place du plaisir, la séparation, le statut des enfants nés hors union, le travail du sexe. Rien de cela n'est stocké (règle 16), et aucun nombre ne se montre.
+
+### 26.2 Dans la simulation
+
+- **Au départ** : 60 % d'un tirage du peuple, 40 % de ce que les mœurs de la ville font attendre, et un petit écart propre à la ville. Une société pieuse se méfie plutôt du plaisir, une société libre laisse plutôt choisir : un penchant, jamais une règle.
+- **Chaque année**, ils suivent les chemins des mœurs (voisinage, capitale, courants, inflexions, migrants au prorata), avec leurs propres tirages, et les mœurs les attirent de 0,2 % par an. La religion y pèse donc par la piété.
+- **Un instantané plus ancien** les reçoit au premier passage, d'après ses mœurs et ses peuples. Le présent d'une histoire déjà résumée n'en a pas : il ne dit rien, et rien ne se tire.
+
+| Ce qu'ils touchent | Comment |
+|---|---|
+| Naissances | ±4 % au plus : des unions arrangées se font plus tôt, un plaisir suspect en fait un peu moins |
+| Alliances entre trônes | ×0,7 à ×1,3 selon que les unions se choisissent ou s'arrangent |
+| Réponses aux crises (§15) | trois traces de plus : « Unions imposées », « Ordres chastes », « Unions libres » ; les unions libres chassent les deux autres, et inversement |
+| Loi (`vie-du-monde.md` §18) | un délit de plus, l'union hors de l'usage ; toléré presque partout, puni là où l'on réprime, jamais plus que le bannissement |
+
+### 26.3 Les unions admises et leurs suites
+
+`accueilDeLUnion` rend `wed` (on la célèbre), `together` (on vit ensemble, sans noces) ou `refused`. `suiteDUneLiaison` rend ce qui arrive quand une liaison se sait : rien, des bavardages, un scandale, ou la peine, si la loi de la ville en a une. La même liaison n'a donc pas la même suite partout.
+
+### 26.4 Une personne dans sa ville
+
+`situationIntimeDe` tire, à graine fixe, la situation d'une personne : seule, en couple, mariée, veuve ; une union qu'on lui a imposée ; une liaison cachée ; l'envie de partir. Elle suit son orientation, son âge, son métier et les usages de sa ville. Une union écrite au wiki l'emporte toujours.
+
+**Est adulte** qui a atteint la maturité de son espèce (§22) **et** dix-huit ans. En dessous, ou quand l'âge n'est pas connu, il n'y a aucun tirage, aucun secret, aucun rôle d'intrigue et aucune demande possible.
+
+Un écart qui coûterait cher devient un secret du MJ et ouvre le gabarit `secret_d_amour` (condition `hidden_love`, `specs/intrigues.md`). Qui a été pris pour ce secret le garde en devenant une page.
+
+### 26.5 En partie
+
+- **Le récit** reçoit, réservés au MJ, les quatre usages qui frappent le plus dans la ville et ce que cachent deux présents au plus. Réglage coupé : les mêmes faits, avec la consigne de les dire sobrement.
+- **Les événements** : noces, couple au grand jour, liaison découverte, union punie, à une fréquence que règlent les usages.
+- **Demander les coutumes** les apprend toutes. **Une demande en mariage** reçoit une réponse du moteur : l'orientation, ce que la personne ressent (34 d'amitié et d'attirance), les usages, puis un jet pour l'accord de qui arrange les unions, que l'aisance du personnage aide. Un oui écrit le lien au wiki ; les noces se célèbrent ensuite, si l'usage les admet. « Annuler ce tour » défait le lien.
+- **La page de la ville** ne montre à la personne qui joue que les usages appris (`custom:<usage>`, comme `law:<délit>`). Le bloc « Ville » les dit tous au MJ.
+- **La maison close** : l'usage `sex_work` dit ce que la ville en pense, et la loi des commerces de l'ombre (§13.5) l'emporte : interdite, elle l'est ; encadrée, taxée ou tenue par l'État, elle est reconnue.
+
+Limites connues : une personne dont l'âge n'est pas écrit écarte toute demande, et le vœu d'une société ne change pas l'orientation de qui y vit.

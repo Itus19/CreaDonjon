@@ -9,7 +9,7 @@ import { zSettlementBlockData, type SettlementBlockData, type SettlementHistoryP
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
-import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
+import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
@@ -18,6 +18,7 @@ import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
 import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition } from "../worldgen/condition";
+import { maturiteParDefaut, phraseDeLaSituation, phraseDeLIntime, situationAuSecret, situationIntimeDe, type PersonneIntime } from "../worldgen/intimeEnVille";
 import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
@@ -204,7 +205,7 @@ const HEURES_VUES_MAX = 2;
 
 /** La ville du lieu, pour les événements. */
 export function villeDe(life: SceneLife): EventCity {
-  return { seed: life.settlement.seed, population: life.settlement.population, zone: life.settlement.zone };
+  return villeDEvenements(life.settlement);
 }
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
@@ -469,6 +470,66 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
     return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
   });
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
+}
+
+/** V4-49 — ce qu'une fiche du wiki dit d'une personne pour juger de sa situation intime. */
+export interface FicheIntime {
+  entityId: string;
+  age: number | null;
+  archetype: string | null;
+  penchants: NonNullable<PersonneIntime["penchants"]>;
+  style: PersonneIntime["style"];
+  unionEcrite: "married" | "couple" | null;
+  amourCache?: boolean;
+}
+
+const maturiteDe = (people: string | null, life: SceneLife): number => especeDe({ people }, life.settlement.history_present?.species)?.adult ?? maturiteParDefaut(life.settlement);
+
+/** La personne d'une fiche, telle que l'intime la lit : une personne ancrée garde l'âge et la graine qu'elle avait avant d'avoir une page. */
+export function personneIntime(life: SceneLife, day: number, f: FicheIntime): PersonneIntime {
+  const place = attachesDuLieu(life, day).find((o) => o.entityId === f.entityId);
+  const seed = life.workers.find((w) => w.entityId === f.entityId)?.seed;
+  return {
+    seed: seed ?? graineDeLaCondition(life.settlement, f.entityId),
+    age: f.age ?? (place && seed !== undefined ? ageDeLOccupant(place, life.settlement.history_present?.species) : null),
+    adulte: maturiteDe(place?.people ?? null, life),
+    archetype: f.archetype ?? place?.archetype ?? null,
+    penchants: f.penchants,
+    style: f.style,
+    unionEcrite: f.unionEcrite,
+    ...(f.amourCache ? { amourCache: true } : {}),
+  };
+}
+
+/** Au plus tant de présents dont l'intime se dit en un tour. */
+const INTIMES_DITS = 2;
+
+/**
+ * V4-49 (specs/histoire-du-monde.md §26) — l'intime du lieu, réservé au MJ :
+ * les usages de la ville qui frappent, et les présents adultes que ces usages
+ * gênent. Des faits sobres, les mêmes quel que soit le réglage « scènes
+ * intimes » ; il dit seulement ce que le récit peut en montrer.
+ */
+export function secretDeLIntime(scene: SceneState | null, scenesIntimes: boolean, pnj: readonly (FicheIntime & { name: string })[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  if (!scene || !life || life.locationId !== scene.locationId) return [];
+  const usages = phraseDeLIntime(life.settlement);
+  const vus = visibles(scene);
+  const calcules = attachesDuLieu(life, scene.time.day)
+    .filter((o) => !o.entityId && vus.has(occupantId(o)))
+    .map((o) => ({ name: vus.get(occupantId(o)) || occupantLabel(o), personne: { seed: o.seed, age: ageDeLOccupant(o, life.settlement.history_present?.species), adulte: maturiteDe(o.people, life), archetype: o.archetype } }));
+  const gens = [...pnj.map((f) => ({ name: f.name, personne: personneIntime(life, scene.time.day, f) })), ...calcules]
+    .flatMap((g) => {
+      const s = situationIntimeDe(g.personne, life.settlement);
+      return s !== null && situationAuSecret(s) ? [{ name: g.name, s }] : [];
+    })
+    .sort((a, b) => Number(b.s.liaison !== null) - Number(a.s.liaison !== null))
+    .slice(0, INTIMES_DITS);
+  const ton = scenesIntimes ? "" : " À dire sobrement, sans rien montrer.";
+  return [
+    ...(usages === null ? [] : [{ name: "Les couples et les unions dans la ville", text: `${usages} Cela se voit à ce que les gens montrent ou cachent.${ton}` }]),
+    ...gens.map(({ name, s }) => ({ name, text: `${phraseDeLaSituation(s)} Cette personne n'en parle pas d'elle-même.${ton}` })),
+  ];
 }
 
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */

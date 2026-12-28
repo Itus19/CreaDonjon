@@ -221,5 +221,5 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |
 | `signes-distinctifs` | Signes distinctifs | entities/public/PublicDistinctiveMarks.tsx · V3.2-103 | 3 |
 | `pnj-decouvert` | Fiche et équipement d'un PNJ, selon les découvertes | entities/public/PublicNpcView.tsx · V3.2-51 (ADR 0118) | 3 |
-| `lois-connues` | Lois d'une ville, selon ce que le personnage en sait | entities/public/PublicLawsView.tsx · V4-47 | 2 |
+| `lois-connues` | Lois d'une ville, selon ce que le personnage en sait | entities/public/PublicLawsView.tsx · V4-47, V4-49 | 2 |
 | `chronologie` | Bloc Chronologie | blocks/TimelineBlockEditor.tsx · entities/timeline/AxeBande.tsx · lib/ui/axeBande.ts | 5 |

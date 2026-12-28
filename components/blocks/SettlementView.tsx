@@ -2,6 +2,7 @@ import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
 import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
+import { phrasesDesUsages, usagesDeLIntime } from "@/src/core/worldgen/intime";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
@@ -19,6 +20,7 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * V4-50 : la violence de la ville en un mot, ses formes marquées et leur cause, puis ce qui l'a marquée.
  * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
  * V4-219 : ce que la loi y fait de la servitude, les gens tenus et le marché, en mots.
+ * V4-49 : ses usages des couples et des unions, une phrase par ligne.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
@@ -41,6 +43,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
   const traces = data.history_present?.traces ?? [];
+  const usages = usagesDeLIntime(data.history_present);
   const loi = loiDeLaVille(data);
   const violence = violenceDeLaVille(data, null, loi);
   const fois = data.history_present?.faiths ?? [];
@@ -112,6 +115,20 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
                     · {t(`foiStatuts.${f.status}`)}
                     {f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
+      {usages !== null && (
+        <div className="contents">
+          <dt className={libelle}>{t("unions")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {phrasesDesUsages(usages).map((u) => (
+                <li key={u} className="text-ink">
+                  {u}
                 </li>
               ))}
             </ul>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IntimateAxis } from "./intime";
 import type { MoresAxis } from "./moeurs";
 
 /**
@@ -59,6 +60,8 @@ export interface TraceDef {
   effets: EffetsDeTrace;
   /** Où elle pousse les mœurs, en ±1 par axe. */
   moeurs?: Partial<Record<MoresAxis, number>>;
+  /** V4-49 — où elle pousse les usages de l'intime, en ±1 par axe. */
+  intimes?: Partial<Record<IntimateAxis, number>>;
   /** Une loi du royaume : la capitale l'impose à ses villes, et un conquérant l'apporte. */
   loi?: true;
   /** Une chose qu'on garde pour soi : elle ne passe pas aux voisines. */
@@ -119,6 +122,10 @@ export const TRACES = T({
   forest_law: { famille: "s_organiser", nom: "Forêts gardées", usage: "on n'y coupe pas un arbre sans permission, et des gardes veillent sur les bois", effets: { terre: 0.65, stabilite: 0.01 }, moeurs: { freedom: -0.4 }, loi: true },
   // — V4-219 : ce qu'une révolte servile oblige à regarder en face —
   abolition: { famille: "s_organiser", nom: "Personne n'est à vendre", usage: "on y tient que personne n'appartient à personne, et l'on y cache qui s'est enfui de ses maîtres", effets: { accueil: 1.1 }, moeurs: { freedom: 0.8, mutual_aid: 0.4 }, loi: true },
+  // — V4-49 : ce qu'une crise fait des couples —
+  imposed_unions: { famille: "s_organiser", nom: "Unions imposées", usage: "le pouvoir y marie les gens d'office pour repeupler, et refuser se paie", effets: { croissance: 1.08, stabilite: -0.01 }, moeurs: { freedom: -0.5 }, intimes: { union_choice: -1, couple: -0.4 }, loi: true, chasse: ["free_unions"] },
+  chaste_orders: { famille: "croire", nom: "Ordres chastes", usage: "des adultes y font vœu de chasteté et vivent en communauté, à l'écart des familles", effets: { croissance: 0.94 }, moeurs: { piety: 0.5 }, intimes: { pleasure: -1 }, chasse: ["free_unions"] },
+  free_unions: { famille: "s_organiser", nom: "Unions libres", usage: "on s'y unit et on s'y sépare sans demander à personne", effets: { stabilite: 0.01, accueil: 1.05 }, moeurs: { freedom: 0.4 }, intimes: { union_choice: 1, couple: 0.6, pleasure: 0.4 }, loi: true, chasse: ["imposed_unions", "chaste_orders"] },
 });
 export type CleDeTrace = keyof typeof TRACES;
 export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
@@ -134,6 +141,8 @@ export interface ReponsePossible {
   trace: CleDeTrace;
   base: number;
   moeurs?: Partial<Record<MoresAxis, number>>;
+  /** V4-49 — ses usages de l'intime, comme les mœurs. */
+  intimes?: Partial<Record<IntimateAxis, number>>;
   richesse?: number;
   stabilite?: number;
   /** V4-40 — la terre de la ville (−1 ingrate, 1 grasse) : une terre pauvre pousse à partir, à commercer ou à prendre. */
@@ -156,6 +165,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "diaspora", base: 0.5, terre: -0.7, moeurs: { openness: 0.7, freedom: 0.6 }, stabilite: -0.6 },
     { trace: "closed_gates", base: 0.7, moeurs: { openness: -1.5 } },
     { trace: "birth_reward", base: 0.4, moeurs: { novelty: -0.7, freedom: -0.4 }, stabilite: 0.4 },
+    { trace: "chaste_orders", base: 0.4, moeurs: { piety: 1.3 }, intimes: { pleasure: -0.8 } },
   ],
   famine: [
     { trace: "birth_law", base: 0.6, moeurs: { freedom: -1.4 }, stabilite: 0.6 },
@@ -183,6 +193,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "council", base: 0.6, moeurs: { freedom: 1.5 } },
     { trace: "remembrance", base: 0.6, moeurs: { warlike: -1, mutual_aid: 0.6 } },
     { trace: "birth_reward", base: 0.4, moeurs: { warlike: 0.6, freedom: -0.5 } },
+    { trace: "imposed_unions", base: 0.35, moeurs: { freedom: -1.2, warlike: 0.4 }, intimes: { union_choice: -1 }, stabilite: 0.4 },
   ],
   conquest: [
     { trace: "conqueror_ways", base: 1.4, moeurs: { openness: 1.1, novelty: 0.8 } },
@@ -205,6 +216,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "lost_faith", base: 0.4, moeurs: { piety: -1.5 } },
     { trace: "persecution", base: 0.5, moeurs: { openness: -1.4 }, stabilite: -0.4 },
     { trace: "new_cult", base: 0.6, moeurs: { novelty: 1.2 } },
+    { trace: "chaste_orders", base: 0.5, moeurs: { piety: 1.3 }, intimes: { pleasure: -0.8 } },
   ],
   revolt: [
     { trace: "charter", base: 0.9, moeurs: { freedom: 1.4 }, stabilite: 0.3 },
@@ -214,6 +226,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "standing_army", base: 0.5, moeurs: { warlike: 1 }, richesse: 0.6 },
     { trace: "scapegoats", base: 0.5, moeurs: { openness: -1.2, piety: 0.4 } },
     { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.8 }, stabilite: -0.5 },
+    { trace: "free_unions", base: 0.35, moeurs: { freedom: 1.2, novelty: 0.8 }, intimes: { union_choice: 0.8, couple: 0.6 } },
   ],
   disaster: [
     { trace: "sturdy_building", base: 0.8, moeurs: { novelty: 1.1 }, richesse: 0.7 },

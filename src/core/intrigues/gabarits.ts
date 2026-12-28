@@ -756,6 +756,26 @@ const RAW: IntrigueTemplateInput[] = [
       failure: [{ kind: "state", role: "demuni", state: "imprisoned" }],
     },
   },
+  {
+    // V4-49 : le secret n'existe que là où les usages refusent cet amour ; ailleurs, personne n'aurait rien à vendre.
+    key: "secret_d_amour",
+    label: "Le secret d'un amour",
+    summary: "Quelqu'un a surpris un amour que la ville n'admet pas, et fait payer son silence.",
+    roles: [
+      instigateur("Qui a tout vu", ["wealth", "conquest", "reputation"]),
+      { key: "amour_cache", kind: "victim", label: "Qui aime en secret", conditions: [{ kind: "hidden_love" }, { kind: "age", adult: true }] },
+      { key: "confident", kind: "ally", label: "Qui est dans la confidence", optional: true, playerEligible: true, conditions: [{ kind: "relation", types: ["friend_of", "knows", "sibling_of"], to: "amour_cache", direction: "any" }] },
+    ],
+    stages: [
+      { key: "surprise", label: "Le secret surpris", weeks: { min: 1, max: 2 }, clues: [{ key: "gant_oublie", label: "Un gant oublié là où il n'aurait jamais dû être", on: { place: "home", of: "amour_cache" }, difficulty: "medium" }] },
+      { key: "silence_paye", label: "Le silence payé", weeks: { min: 2, max: 4 }, clues: [{ key: "bijou_vendu", label: "Un bijou de famille vendu sans raison avouée", on: { role: "amour_cache" }, difficulty: "medium" }], effects: [{ kind: "attitude", from: "amour_cache", toward: "instigateur", fear: 20 }] },
+      { key: "eclat", label: "L'éclat", weeks: { min: 1, max: 2 }, clues: [{ key: "bagages_prets", label: "Des bagages prêts derrière une porte", on: { place: "home", of: "amour_cache" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "amour_cache", state: "fled" }],
+      failure: [{ kind: "attitude", from: "amour_cache", toward: "instigateur", affinity: -30, trust: -30 }],
+    },
+  },
 ];
 
 /** Les gabarits, validés au chargement : une erreur de saisie casse les tests, pas une partie. */

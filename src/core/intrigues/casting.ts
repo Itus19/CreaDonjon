@@ -45,6 +45,8 @@ export interface CastPerson {
   age?: number;
   /** V4-221 — Ce que le manque pèse sur elle, de 0 à 100 (`worldgen/condition.ts`). Absent : inconnu, donc personne dans le besoin. */
   pression?: number;
+  /** V4-49 — Elle cache une liaison qui lui coûterait cher (`worldgen/intimeEnVille.ts`). Absent : rien de connu. */
+  amourCache?: boolean;
 }
 
 /** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
@@ -201,6 +203,8 @@ function meets(
     }
     case "in_need":
       return (person.pression ?? 0) >= DANS_LE_BESOIN;
+    case "hidden_love":
+      return person.amourCache === true;
     case "kin": {
       const other = cast.get(condition.to);
       return other ? condition.degrees.some((d) => estParente(person, d, other, index)) : false;

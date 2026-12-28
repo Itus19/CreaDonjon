@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
+import { facteurDeLIntime } from "./intime";
 import { facteurDeViolence } from "./violenceEnVille";
 import type { RegimeAggregate, RegimeValues } from "./regime";
 import { deriveSeed } from "./seed";
@@ -93,6 +94,11 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "chatiment_public", label: "Châtiment public", scale: "hour", place: "market", base: 0.04, sensitivity: { grip: 2.5 }, hours: [10, 16], repression: true, phrase: "On châtie quelqu'un au pilori devant une foule partagée." },
   // N'arrive que là où la servitude est dans les usages.
   { key: "travail_force", label: "Travail forcé", scale: "hour", place: "street", base: 0.4, sensitivity: { grip: 0.8 }, hours: [6, 19], repression: true, phrase: "Une file de gens au travail forcé passe sous l'œil d'un contremaître." },
+  // V4-49 : l'intime se voit selon les usages de la ville (`facteurDeLIntime`). Entre adultes.
+  { key: "noces", label: "Noces", scale: "hour", place: "temple", base: 0.12, sensitivity: { prosperity: 0.5, stability: 0.3 }, hours: [10, 17], phrase: "Un cortège de noces entre au temple sous les fleurs et les quolibets." },
+  { key: "couple_au_grand_jour", label: "Couple au grand jour", scale: "hour", place: "market", base: 0.3, sensitivity: { cohesion: 0.4 }, hours: [9, 20], phrase: "Un couple s'embrasse entre deux étals ; personne ne se retourne." },
+  { key: "liaison_decouverte", label: "Liaison découverte", scale: "hour", place: "street", base: 0.1, sensitivity: { cohesion: -0.4 }, hours: [7, 21], incident: true, phrase: "On se presse devant une porte : une liaison vient de se savoir, et la rue prend parti." },
+  { key: "union_punie", label: "Union punie", scale: "hour", place: "street", base: 0.06, sensitivity: { grip: 1.5 }, hours: [6, 20], repression: true, phrase: "La garde emmène deux adultes que l'on accuse de s'aimer contre l'usage." },
   // — À la semaine —
   { key: "vendetta", label: "Vendetta", scale: "week", place: "street", base: 0.01, sensitivity: { cohesion: -1.5, crime: 0.8 }, incident: true, phrase: "Deux familles se rendent coup pour coup ; il y a eu un mort de plus.", effects: { cohesion: -5, stability: -3 } },
   { key: "enlevement", label: "Enlèvement", scale: "week", place: "street", base: 0.008, sensitivity: { crime: 1.5, grip: -0.5 }, incident: true, phrase: "Quelqu'un a disparu : on parle d'un enlèvement et d'une rançon.", effects: { crime: 3, stability: -3 } },
@@ -274,7 +280,7 @@ export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hou
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour) || (only && !only.has(type.key))) continue;
-    const perDay = type.base * thousands * regimeFactor(type, regime) * facteurDeViolence(type.key, city.present);
+    const perDay = type.base * thousands * regimeFactor(type, regime) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
     out.push(...draw(city, regime, type, perDay / windowLength(type), day, hour, "h"));
   }
   return out;
@@ -288,7 +294,7 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
-    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present);
+    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
     out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
   }
   return out;

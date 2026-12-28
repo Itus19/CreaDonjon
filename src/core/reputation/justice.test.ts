@@ -3,8 +3,8 @@ import type { LoiDeLaVille } from "../worldgen/loi";
 import { avancerLAffaire, chanceDeLaGarde, demandeLaLoi, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
 
 const LOI: LoiDeLaVille = {
-  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail" },
-  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500 },
+  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail", forbidden_union: "tolerated" },
+  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500, forbidden_union: 1_000 },
   zele: 0.6,
   corruption: 0.3,
   privilege: "none",

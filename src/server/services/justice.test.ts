@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { Mores } from "@/src/core/worldgen/moeurs";
+import { DELITS } from "@/src/core/worldgen/loi";
 import type { Affaire } from "@/src/core/reputation/justice";
 import type { ActeVu } from "./justice";
 
@@ -103,7 +104,7 @@ describe("suivreLaJustice — V4-47", () => {
   it("demander la loi l'apprend, une seule fois", async () => {
     const { faits } = await suivre(scene(DURES), "Je demande à l'aubergiste quelles sont les lois ici.");
     expect(faits[0]).toContain("On y met au cachot pour");
-    expect(revele.mock.calls[0]![1].facets).toHaveLength(7);
+    expect(revele.mock.calls[0]![1].facets).toHaveLength(DELITS.length);
     revele.mockResolvedValueOnce({ revealed: [] });
     expect((await suivre(scene(DURES), "Quelles sont les lois ici ?")).faits).toEqual([]);
   });

@@ -52,3 +52,23 @@ describe("avecLeManque", () => {
     expect(dans(affamee)).toBeGreaterThan(dans(ville));
   });
 });
+
+describe("l'amour caché (V4-49)", () => {
+  const stricte = zSettlementBlockData.parse({ ...ville, history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, mores: [0, 0, 0, 0, 0, 0], intimates: [-8, -8, -8, -8] } });
+  const beaucoup = (age?: number) => Array.from({ length: 200 }, (_, i) => ({ ...VIVIER_DES_GABARITS.people[21]!, id: `p${i}`, amourCache: undefined, ...(age === undefined ? {} : { age }) }));
+  const caches = (v: typeof ville, age?: number) => avecLeManque(beaucoup(age), v, VIVIER_DES_GABARITS.siteId, new Map()).filter((p) => p.amourCache).length;
+
+  it("n'existe que là où les usages refusent, et jamais sans un âge adulte connu", () => {
+    expect(caches(stricte, 35)).toBeGreaterThan(5);
+    expect(caches(ville, 35)).toBe(0);
+    expect(caches(stricte, 17)).toBe(0);
+    expect(caches(stricte)).toBe(0);
+  });
+
+  it("qui a été pris pour ce secret le garde en devenant une page", () => {
+    const { state } = nee("secret_d_amour");
+    const manque = manqueDesIntrigues([{ ...state, roles: { ...state.roles, amour_cache: "une-page" } }]);
+    expect(manque.get("une-page")).toEqual({ amourCache: true });
+    expect(avecLeManque([{ ...beaucoup(35)[0]!, id: "une-page" }], stricte, VIVIER_DES_GABARITS.siteId, manque)[0]!.amourCache).toBe(true);
+  });
+});

@@ -9,7 +9,7 @@ import { eventId, idOf } from "./journal";
 import type { MondeSim } from "./monde";
 import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
-import { moresAuRang } from "./moeurs";
+import { intimatesAuRang, moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
 import { marquesDeLaVille } from "./violences";
 import { natureAuRang } from "./nature";
@@ -224,6 +224,11 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
+  // V4-49 : et leurs usages de l'intime.
+  const intimes = m?.intimes;
+  const intimates: NonNullable<HistorySummary["present"]>["intimates"] =
+    intimes && monde.siteIds.flatMap((siteId, i) => (state.sites[i].founded ? [[siteId, intimatesAuRang(intimes, i)] as [string, ReturnType<typeof intimatesAuRang>]] : []));
+
   // V4-36 : ce que les crises ont laissé à chaque ville qui vit.
   const traces: NonNullable<HistorySummary["present"]>["traces"] = state.reponses && monde.siteIds.flatMap((siteId, i) => {
     const ici = state.sites[i].founded ? tracesDeLaVille(state, i) : [];
@@ -297,7 +302,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

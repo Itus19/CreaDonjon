@@ -1,4 +1,5 @@
 import { ELIGIBLES, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
+import { facteurDesAlliances } from "../../intime";
 import type { Mores } from "../../moeurs";
 import type { TronesDeLHistoire } from "../lineages";
 import type { HistoryEvent } from "../simulate";
@@ -6,7 +7,7 @@ import * as Co from "./couches";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause, type SimEvent } from "./journal";
 import { tomber, type TravailGuerres } from "./guerres";
-import { moresAuRang } from "./moeurs";
+import { AXE_CHOIX, intimeDe, moresAuRang } from "./moeurs";
 import type { MondeSim } from "./monde";
 import { changerDeMaitre, liensDepuis, type TravailPolitique } from "./politique";
 import { fonder } from "./revoltes";
@@ -196,7 +197,8 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
 
 /** Une succession sans histoire : la famille se lie parfois à une maison voisine et amie. */
 function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): void {
-  if (tirage(o.graine, e, 907) >= MARIAGE) return;
+  // V4-49 : là où l'on arrange les unions, la famille cherche plus volontiers une alliance.
+  if (tirage(o.graine, e, 907) >= MARIAGE * facteurDesAlliances(intimeDe(state, o.politique.capitale[e], AXE_CHOIX))) return;
   const S = state.states.length;
   const relation = state.politique.relation;
   let b = -1;

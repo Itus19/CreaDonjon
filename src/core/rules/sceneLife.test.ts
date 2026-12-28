@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaCondition, secretDeLaViolence, secretDesTemoins, type FicheDeCondition, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaCondition, secretDeLIntime, secretDeLaViolence, secretDesTemoins, type FicheDeCondition, type FicheIntime, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
 import { volerait } from "../worldgen/condition";
 import { attachedPeople } from "../worldgen/occupants";
@@ -404,5 +404,34 @@ describe("la condition matérielle des présents (V4-221)", () => {
   it("une personne à l'aise, dans une ville qui va bien, ne se remarque pas", () => {
     const dits = secretDeLaCondition(scene({ ...ville, wealth: "reputee" }), [ada({ archetype: "noble", ruinee: false })], "enough");
     expect(dits.map((d) => d.name)).not.toContain("Ada");
+  });
+});
+
+describe("l'intime du lieu (V4-49)", () => {
+  const present = { stability: null, famine: null, epidemic: null, refugees: 0, war: null };
+  const stricte: SettlementBlockData = { ...ville, history_present: { ...present, mores: [0, 0, 0, 0, 0, 0], intimates: [-8, -8, -8, -8] } };
+  const scene = (settlement: SettlementBlockData) =>
+    poserLaVie(enterScene(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), { entityId: "ada", zone: "near" }), { placeType: "inn", settlement, workers: [] });
+  const ada = (extra: Partial<FicheIntime> = {}) => ({ entityId: "ada", name: "Ada", age: 30, archetype: "artisan", penchants: { sexual: "same" as const, romantic: "same" as const }, style: null, unionEcrite: null, amourCache: true, ...extra });
+
+  it("dit les usages qui frappent, et ce que cache une personne qu'ils gênent", () => {
+    const dits = secretDeLIntime(scene(stricte), true, [ada()]);
+    expect(dits[0]!.name).toBe("Les couples et les unions dans la ville");
+    expect(dits.find((d) => d.name === "Ada")!.text).toContain("Cache une liaison");
+  });
+
+  it("réglage coupé, les mêmes faits se disent sobrement", () => {
+    const [franc, sobre] = [true, false].map((r) => secretDeLIntime(scene(stricte), r, [ada()]));
+    expect(sobre).toHaveLength(franc!.length);
+    expect(sobre!.every((d) => d.text.endsWith("À dire sobrement, sans rien montrer."))).toBe(true);
+  });
+
+  it("rien d'intime sur une personne mineure, ou dont l'âge n'est pas connu", () => {
+    for (const age of [12, 17, null]) expect(secretDeLIntime(scene(stricte), true, [ada({ age })]).some((d) => d.name === "Ada")).toBe(false);
+  });
+
+  it("un monde sans usages connus, ou un autre lieu, ne dit rien", () => {
+    expect(secretDeLIntime(scene({ ...ville, history_present: present }), true, [ada()])).toEqual([]);
+    expect(secretDeLIntime({ ...scene(stricte), locationId: "ailleurs" }, true, [ada()])).toEqual([]);
   });
 });

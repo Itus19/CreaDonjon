@@ -243,3 +243,21 @@ export async function listRelationsOfTypesFromSources(
   if (error) throw new Error(error.message);
   return data;
 }
+
+/**
+ * V4-49 — les unions écrites de ces entités (`married_to`, `partner_of`), dans
+ * les deux sens : ces liens sont symétriques et stockés une seule fois.
+ * Une seule lecture, quel que soit le nombre d'entités.
+ */
+export async function listUnionsOf(supabase: TypedClient, params: { worldId: string; entityIds: string[] }): Promise<{ source_entity_id: string; target_entity_id: string; relation_type: string }[]> {
+  if (params.entityIds.length === 0) return [];
+  const ids = params.entityIds.join(",");
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id, relation_type")
+    .eq("world_id", params.worldId)
+    .in("relation_type", ["married_to", "partner_of"])
+    .or(`source_entity_id.in.(${ids}),target_entity_id.in.(${ids})`);
+  if (error) throw new Error(error.message);
+  return data;
+}

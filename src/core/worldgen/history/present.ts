@@ -5,6 +5,7 @@ import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
+import type { Intimates } from "../intime";
 import type { Mores } from "../moeurs";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
@@ -38,6 +39,8 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-49 — ses usages de l'intime ; `null` pour une histoire plus ancienne. */
+  intimes: Intimates | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
   traces: TracePresente[] | null;
   /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
@@ -136,6 +139,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    intimes: present.intimates?.find((t) => t[0] === siteId)?.[1] ?? null,
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
@@ -202,6 +206,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.intimes ? { intimates: present.intimes } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),

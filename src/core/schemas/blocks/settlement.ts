@@ -3,6 +3,7 @@ import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
+import { zIntimates } from "../../worldgen/intime";
 import { zMores } from "../../worldgen/moeurs";
 import { zLangue } from "../../worldgen/langue";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
@@ -74,6 +75,8 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /** V4-49 : ses usages de l'intime, en dixièmes, dits en mots seulement (`usagesDeLIntime`). Facultatif, comme les mœurs. */
+  intimates: zIntimates.optional(),
   /** V4-37 : la langue du peuple le plus nombreux, pour nommer qui l'on y croise. */
   tongue: zLangue.optional(),
   /** V4-36 : ses lois, ses coutumes et ses savoirs nés des crises, le plus vif d'abord. Facultatif, comme les mœurs. */
