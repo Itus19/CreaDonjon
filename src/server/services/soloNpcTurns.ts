@@ -11,7 +11,7 @@ import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, briquesDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, modificateursDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -270,7 +270,7 @@ import type { Modifier } from "@/src/core/schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { cleDEtat, combinerTous, immunitesDEtat, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
-import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, reussiteSansDegatsEnSituation, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
@@ -2945,6 +2945,19 @@ async function jouerTourDesPnjSansSelles(
     if (metres === null || !pj.entity_id) return { zones: [], pos: null, campDe: () => null };
     const duPj = zonesAllumees(zonesDuPorteurADistance(avecZone, pj.entity_id), () => etatsActuels(pj), definitions);
     return { zones: duPj, pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
+  };
+  /**
+   * V4-247 (Cercle de pouvoir) — contre cette source magique, une sauvegarde réussie pour moitié n'inflige-t-elle rien
+   * à cette ligne ? Sa fiche (le personnage qui porte le sort), puis les zones où elle se tient (un allié dans
+   * l'émanation). Coût (QUOTAS) : la lecture partagée des effets du combat (`zonesAutourDe`), puis rien.
+   */
+  const reussiteSansDegatsDe = async (ligne: CombatParticipantRow, source: SourceDeSauvegarde): Promise<boolean> => {
+    const faits = faitsDeSauvegarde(source, etatsActuels(ligne), definitions);
+    if (ligne.id === pj.id && ficheDuPj && reussiteSansDegatsEnSituation(ficheDuPj.sheet.situationalModifiers, faits)) return true;
+    const autour = await zonesAutourDe(ligne);
+    if (!autour.pos || autour.zones.length === 0) return false;
+    const creature = { id: porteurDeLaLigne(ligne, pcIdsDesZones), team: campDeLaLigne(ligne, pcIdsDesZones), pos: autour.pos };
+    return modificateursDesZones(autour.zones, creature, autour.campDe).some((z) => reussiteSansDegatsEnSituation(z.modifiers, faits));
   };
   /**
    * V4-195 (Toile d'araignée) — le feu d'un PNJ sur les toiles du plan, ou l'extinction de ses feux au début de son
@@ -6777,10 +6790,13 @@ async function jouerTourDesPnjSansSelles(
                 const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
                 return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
               },
-              // V4-125 : Esquive totale du personnage.
-              ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
-              // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
-              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne, prises.cibles).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne, prises.cibles) } } : {}),
+              // V4-125 : Esquive totale du personnage ; V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+              // V4-247 (Cercle de pouvoir) : une réussite pour moitié qui n'inflige rien.
+              ...(await (async () => {
+                const evasion = ligne.id === pj.id ? (ficheDuPj?.sheet.evasionAbilities ?? []) : esquiveDuCompagnon(ligne, prises.cibles);
+                const sansDegats = mecanique.sauvegarde?.surReussite === "half" && (await reussiteSansDegatsDe(ligne, sourceDuSort));
+                return evasion.length > 0 || sansDegats ? { derobade: { conditions: etatsActuels(ligne), evasion, ...(sansDegats ? { reussiteSansDegats: true } : {}) } } : {};
+              })()),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
@@ -6920,7 +6936,7 @@ async function jouerTourDesPnjSansSelles(
               });
               const degatsSiRate = lance.degats.get(pj.id) ?? 0;
               const derobe = (ficheDuPj.sheet.evasionAbilities ?? []).includes(mecanique.sauvegarde!.caracteristique as Ability);
-              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj) });
+              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj), ...((await reussiteSansDegatsDe(pj, { sort: true })) ? { reussiteSansDegats: true } : {}) });
               if (fenetre.kind === "window") {
                 lance.degats.delete(pj.id);
                 pause = {

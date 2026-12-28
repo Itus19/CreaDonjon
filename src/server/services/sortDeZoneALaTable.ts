@@ -81,6 +81,8 @@ export async function jouerSortDeZoneALaTable(
     peutEcrireLesMonstres?: boolean;
     /** V4-197 (Esquive cavalière) : par ligne, les caractéristiques d'Esquive totale reçues d'une aura de PJ. */
     esquives?: ReadonlyMap<string, readonly string[]>;
+    /** V4-247 (Cercle de pouvoir) : les lignes qu'une réussite pour moitié n'atteint pas. */
+    sansDegats?: ReadonlySet<string>;
   }
 ): Promise<
   | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[]; /** V4-147 */ annonces: AnnonceDeDeplacement[]; /** V4-118 (H4) : la réserve de dégâts à répartir avant « Infliger » ; ses dégâts ne sont pas dans `effects`. */ reserve?: ReserveARepartir }
@@ -95,7 +97,7 @@ export async function jouerSortDeZoneALaTable(
   let protegees = new Set<string>(faconnees);
   const estPj = (c: CombatParticipantRow) => c.entity_id !== null && p.pcEntityIds.has(c.entity_id);
   const pjs = p.cibles.filter(estPj);
-  const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; legendaire?: number; esquive?: { conditions: string[]; evasion: readonly string[] } }[] = [];
+  const lues: { id: string; label: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; legendaire?: number; esquive?: { conditions: string[]; evasion: readonly string[] }; sansDegats?: true }[] = [];
   for (const c of p.cibles) {
     if (estPj(c)) continue;
     const lu = await lireSauvegarde(supabase, { cible: c, estPj: false, ability: p.ability, imposes: p.imposes, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale });
@@ -108,6 +110,7 @@ export async function jouerSortDeZoneALaTable(
       selonEtats: avecLImposee(lu.selonEtats, p.issuesImposees?.get(c.id)),
       ...(lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}),
       ...(esquive && esquive.length > 0 ? { esquive: { conditions: Array.isArray(c.conditions) ? c.conditions.filter((x): x is string => typeof x === "string") : [], evasion: esquive } } : {}),
+      ...(p.sansDegats?.has(c.id) ? { sansDegats: true as const } : {}),
     });
   }
 
@@ -123,6 +126,7 @@ export async function jouerSortDeZoneALaTable(
         conditions: l.esquive?.conditions ?? [],
         features: [],
         ...(l.esquive ? { evasion: l.esquive.evasion } : {}),
+        ...(l.sansDegats ? { reussiteSansDegats: true } : {}),
         numbers: { [`save.${p.ability}`]: l.bonus },
         ...(issue && issue !== "normal" ? { saveOutcomes: { [p.ability]: issue } } : {}),
         ...(l.legendaire !== undefined ? { legendaryResistance: l.legendaire } : {}),

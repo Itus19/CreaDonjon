@@ -250,7 +250,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-85](backlog-v4/09-l-economie-des-denrees/85-les-prix-suivent-la-rarete.md) | ☑ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout | — |
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
 | [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☑ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
-| [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
+| [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☑ | Opus | sans | Le marché noir et la contrebande | — |
 | [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |
 | [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☑ | Opus | sans | Les bêtes altérées par la magie | — |

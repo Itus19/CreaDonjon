@@ -10,6 +10,9 @@ import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
 import { passageDuPortail } from "./portail";
+import { CIBLE_REUSSITE_SANS_DEGATS, faitsDeSauvegarde, reussiteSansDegatsEnSituation } from "./situation";
+import { degatsAvecDerobade } from "./roublard";
+import { effectsForSaveOutcome } from "./saveRequest";
 import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, sansLesSoinsBloquesDe } from "./soinsBloques";
 import { applyEffects } from "./turn";
 import { emptyScene } from "./scene";
@@ -271,5 +274,34 @@ describe("V4-247 — les soins bloqués (Griffes du slaad)", () => {
     const libre = applyEffects({ scene: emptyScene("salle"), actors: { pj: acteur(sansLesSoinsBloquesDe([marque, "prone"], "slaad")) } }, [{ action: "heal", who: "pj", amount: 8 }]);
     expect(libre.state.actors.pj!.hp.current).toBe(13);
     expect(sansLesSoinsBloquesDe([marque, marqueDeSoinsBloques("autre")], "slaad")).toEqual([marqueDeSoinsBloques("autre")]);
+  });
+});
+
+describe("V4-247 — Cercle de pouvoir : une réussite contre la magie, aucun dégât", () => {
+  const mods = [{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: { op: "situation" as const, key: "save_vs_magic" as const } }];
+  it("joue contre un sort, pas contre un souffle", () => {
+    expect(reussiteSansDegatsEnSituation(mods, faitsDeSauvegarde({ sort: true }))).toBe(true);
+    expect(reussiteSansDegatsEnSituation(mods, faitsDeSauvegarde({}))).toBe(false);
+  });
+  it("des dégâts déjà lancés : rien sur une réussite, entiers sur un échec", () => {
+    const base = { degats: 20, moitieSurReussite: true, ability: "dex", evasion: [] as string[], conditions: [], reussiteSansDegats: true };
+    expect(degatsAvecDerobade({ ...base, reussie: true })).toBe(0);
+    expect(degatsAvecDerobade({ ...base, reussie: false })).toBe(20);
+    expect(degatsAvecDerobade({ ...base, reussie: true, moitieSurReussite: false })).toBe(0);
+    expect(degatsAvecDerobade({ ...base, reussie: true, reussiteSansDegats: false })).toBe(10);
+  });
+  it("la demande de sauvegarde de la table : la réussite garde ses états, sans dégâts", () => {
+    const effet = { on_success: { damage: 7, damage_type: "fire", conditions: [] }, on_fail: { damage: 14, damage_type: "fire", conditions: [] } };
+    expect(effectsForSaveOutcome(effet, true, "pj", { ability: "dex", evasion: [], conditions: [], reussiteSansDegats: true })).toEqual([]);
+    expect(effectsForSaveOutcome(effet, false, "pj", { ability: "dex", evasion: [], conditions: [], reussiteSansDegats: true })[0]).toMatchObject({ action: "deal_damage", amount: 14 });
+  });
+});
+
+describe("V4-247 — une zone garde la situation de ses modificateurs", () => {
+  it("figée, l'émanation du Cercle de pouvoir ne joue que contre la magie", () => {
+    const si = { op: "situation" as const, key: "save_vs_magic" as const };
+    const figee = figerZone({ area: { shape: "emanation", size: 9, origin: "self" }, anchor: "bearer", affects: "allies", self: true, aura: true, modifiers: [{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }] }, {});
+    expect(figee.modifiers).toEqual([{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }]);
+    expect(reussiteSansDegatsEnSituation(figee.modifiers ?? [], faitsDeSauvegarde({ sort: true }))).toBe(true);
   });
 });
