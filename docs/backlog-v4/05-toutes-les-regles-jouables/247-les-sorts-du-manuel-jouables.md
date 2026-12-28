@@ -126,3 +126,9 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - Une marque de plus, `dans_un_demi_plan` (`MARQUE_DEMI_PLAN`, `declencheursDeMonstre.ts`) : la créature qui la porte est seule dans son demi-plan, et personne ne l'atteint ni n'est atteint par elle. C'est l'abri total que lisent déjà l'engloutissement et le Plan Éthéré, en solo comme sur le plan de la table (`abriTotalDEngloutissement`). À la table, les sorts et les attaques ciblées la refusent comme une créature éthérée (`horsDAtteinteEthere`).
 - Châtiment du ban : la bannie porte Neutralisé et la marque tant que l'effet dure. La marque tombe avec l'effet, et la créature reparaît à sa place.
+
+### Lot 14 — Convocation d'aberration, les Griffes du slaad (28 décembre)
+
+- Une marque de ligne de plus, `soins_bloques:<ligne de la source>` (`soinsBloques.ts`). Tant que la cible la porte, le compte du tour (`turn.ts`) ignore tout soin et dit pourquoi. La marque tombe au début du tour de sa source : en solo dans la boucle des PNJ, à la table à la bascule du tour (`debutDeTour.ts`).
+- La touche la pose quand le texte de l'action le dit, en français comme en anglais (« ne peut pas regagner de points de vie », « can't regain Hit Points »). Pour une convocation du solo, l'attaque chiffrée retient le drapeau `soinsBloques` à l'appel. À la table, la touche d'un monstre ou d'une convocation la pose à l'application des dégâts.
+- Toute créature dont l'action porte cette phrase en profite, pas seulement le slaad.

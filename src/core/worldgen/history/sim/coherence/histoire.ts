@@ -3,6 +3,8 @@ import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
 import { ecartsDesMoeurs } from "../moeurs";
 import { admetUneFormeDure, ADMISE, RANG_DE_FORME } from "../../../servitude";
+import type { CranDuTrafic } from "../crans";
+import { traficDuLien } from "../mesures";
 import { divergenceDesReponses } from "../reponses";
 import type { Mesure, Passage, Verification } from "./banc";
 
@@ -64,6 +66,21 @@ const budget = (couches: readonly Couche[], max: number | null, cle: string, lib
   ...(max === null ? {} : { max }),
   chrono: true,
   mesure: (p) => par(couches.reduce((a, c) => a + (p.chrono?.[c] ?? 0), 0), 1),
+});
+
+/** V4-214 — la part des liens de terre à un cran de trafic, au présent. */
+const partDuCran = (cran: CranDuTrafic, nom: string, min: number, max: number): Verification => ({
+  cle: `liens_${cran}`,
+  libelle: `Liens de terre ${nom}, au présent`,
+  min,
+  max,
+  pourcent: true,
+  mesure: ({ sim }) => {
+    const { liens, siteIds } = sim.monde;
+    let n = 0;
+    for (let l = 0; l < liens.a.length; l++) if (traficDuLien(sim.state, sim.monde, siteIds[liens.a[l]], siteIds[liens.b[l]])?.cran === cran) n += 1;
+    return par(n, liens.a.length);
+  },
 });
 
 export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
@@ -357,6 +374,23 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les routes (V4-214, §13.9) —
+  partDuCran("desert", "déserts", 0.1, 0.25),
+  partDuCran("peu_frequente", "peu fréquentés", 0.25, 0.4),
+  partDuCran("ordinaire", "ordinaires", 0.25, 0.4),
+  partDuCran("frequente", "fréquentés", 0.08, 0.2),
+  partDuCran("grand_axe", "grands axes", 0.02, 0.08),
+  {
+    cle: "routes_qui_changent",
+    libelle: "Changements de genre par siècle, pour cent routes de la carte (elle interdit aux autres liens d'en devenir une)",
+    min: 0.02,
+    max: 0.08,
+    pourcent: true,
+    mesure: (p) => {
+      const n = de(p.sim.journal, "road_built").length + de(p.sim.journal, "road_lost").length;
+      return par(n, (p.sim.monde.liens.route.reduce((a, r) => a + r, 0) * p.annees) / 100);
+    },
+  },
   // — Les réponses aux crises (V4-36, §15.6) —
   {
     cle: "capitales_aux_traces_differentes",
@@ -451,6 +485,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["recoltes"], 150, "temps_recoltes", "Temps de la couche récoltes (ms)"),
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
+  budget(["routes"], 40, "temps_routes", "Temps de la couche des routes (ms, §13.9)"),
   budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
   budget(["edits"], 150, "temps_edits", "Temps des édits sur le commerce (ms)"),
   budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
@@ -464,6 +499,6 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
   budget(["societe"], 150, "temps_societe", "Temps de la couche de la société (ms)"),
   budget(["servitude"], 150, "temps_servitude", "Temps de la couche de la servitude (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];

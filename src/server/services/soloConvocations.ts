@@ -1,4 +1,5 @@
 import "server-only";
+import { bloqueLesSoinsALaTouche } from "@/src/core/rules/soinsBloques";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -97,8 +98,11 @@ export async function convoquerEnSolo(
     const bonus = [...(genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : []), ...(foulee ? [foulee] : [])];
     // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
     const attaques = attaquesLues.map((a) => {
-      const type = genre ? typeDeDegatsDuGenre(entrees.find((e) => e.name === a.name)?.description ?? "", genre.genre) : null;
-      return type ? { ...a, damage: a.damage.map((d) => (d.type ? d : { ...d, type })) } : a;
+      const texte = entrees.find((e) => e.name === a.name)?.description ?? "";
+      const type = genre ? typeDeDegatsDuGenre(texte, genre.genre) : null;
+      // V4-247 (Griffes du slaad) : la touche bloque les soins de la cible.
+      const lue = bloqueLesSoinsALaTouche(texte) ? { ...a, soinsBloques: true as const } : a;
+      return type ? { ...lue, damage: lue.damage.map((d) => (d.type ? d : { ...d, type })) } : lue;
     });
     const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : genre ? `${fiche.name} (${GENRE_FR[genre.genre]})` : fiche.name;
     if (genre && !genre.nomme) facts.push(`Aucun genre nommé pour ${params.spellLabel} : le moteur prend une monture céleste.`);

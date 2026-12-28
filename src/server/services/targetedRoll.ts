@@ -1,4 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
@@ -2517,6 +2518,11 @@ export async function resolveTargetedRoll(
           demandesDeZone.push({ cible: target, label: `${monsterAction.name} · JS ${ABILITY_LABELS[demande.ability]} DD ${demande.dc} (malédiction)`, ability: demande.ability, dc: demande.dc, effect: zSaveRequestEffect.parse(demande.effect) });
           fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[demande.ability]} DD ${demande.dc} demandée contre la malédiction (${monsterAction.name}).`);
         }
+      }
+      // V4-247 (Griffes du slaad) : la touche empêche la cible de regagner des PV jusqu'au début du prochain tour du monstre.
+      if (actorParticipant && bloqueLesSoinsALaTouche(actionDeFiche(monsterAction).text)) {
+        effects.push({ action: "apply_condition", who: `participant:${target.id}`, key: marqueDeSoinsBloques(actorParticipant.id) });
+        fait(`${target.label} ne peut plus regagner de points de vie avant le début du prochain tour de ${actorParticipant.label}.`);
       }
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;

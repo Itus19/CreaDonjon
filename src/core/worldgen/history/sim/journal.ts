@@ -63,6 +63,8 @@ export type Cause =
   | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] }
   /** V4-220 (spec §13.8) — un fait de la partie : le personnage, ou la vie d'une ville qu'il a vue ; `because` : le fait (`genre:année:sujet`). */
   | { kind: "personnage" | "vie_du_monde"; because: string[] }
+  /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
+  | { kind: "ruine"; because: string[] }
   /**
    * V4-231 — un État qui vacille (une sécession, un soulèvement, un
    * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était
@@ -166,6 +168,9 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.religionId);
     case "played_fact":
       return event.factId;
+    case "road_built":
+    case "road_lost":
+      return eventId(event.kind, event.year, event.siteIds.join("|"));
     case "response":
       return eventId(event.kind, event.year, `${event.siteIds[0] ?? ""}:${event.trace}`);
     case "violence":
@@ -236,6 +241,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "war":
       return "politique";
     case "economic_era":
+    case "road_built":
+    case "road_lost":
     case "debt":
     case "debasement":
     case "bankruptcy":
@@ -383,6 +390,9 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: event.otherStateId === null ? [event.stateId] : [event.stateId, event.otherStateId], villes: event.siteIds };
     case "schism":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteIds };
+    case "road_built":
+    case "road_lost":
+      return { etats: event.stateIds, villes: event.siteIds };
     case "played_fact":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteId === null ? [] : [event.siteId] };
     case "faith":
@@ -467,6 +477,11 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "war" && event.imposed) return IMPORTANCE_MAX;
   // V4-220 — un fait de la partie : ce qu'il a changé, jamais assez pour être su partout (`IMPORTANCE_PUBLIQUE`).
   if (event.kind === "played_fact") return event.fact === "haut_fait" ? 6 : Math.round((2 + 4 * Math.min(1, Math.abs(event.force))) * 100) / 100;
+  // V4-214 — un chemin compte par ses deux bouts, jamais plus : une route de plus ne vaut pas une ville prise.
+  if (event.kind === "road_built" || event.kind === "road_lost") {
+    const deux = event.siteIds.every((id) => ctx?.estCapitale(id));
+    return deux ? 2 : event.siteIds.some((id) => ctx?.estCapitale(id)) ? 1 : 0.5;
+  }
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);
@@ -691,6 +706,12 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
   };
   for (let k = 0; k < journal.length; k++) {
     const e = journal[k];
+    // V4-214 — un chemin perdu ou gagné entre deux États : la dernière de leurs guerres.
+    if ((e.kind === "road_built" || e.kind === "road_lost") && (e.cause?.kind === "guerre" || e.cause?.kind === "paix") && e.stateIds.length === 2) {
+      const [x, y] = e.stateIds;
+      const entre = (parEtat.get(x) ?? []).filter((g) => g.kind === "war" && ((g.attackers.includes(x) && g.defenders.includes(y)) || (g.attackers.includes(y) && g.defenders.includes(x))));
+      journal[k] = { ...e, cause: { ...e.cause, because: dernier(entre, e.year, estGuerre) } };
+    }
     if (e.kind === "violence" && e.cause !== undefined && "because" in e.cause && e.cause.because.some((id) => laVraie(id) !== id)) {
       journal[k] = { ...e, cause: { ...e.cause, because: e.cause.because.map(laVraie) } };
       continue;

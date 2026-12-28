@@ -356,10 +356,10 @@ L'histoire ne connaît ni le crime ni l'emprise d'une ville (ce sont des agréga
 ### 13.2 Le trafic d'un lien, et ce qu'il laisse (V4-214)
 
 - **Le trafic** : `trafic = V + passages`. `V` est le volume de commerce de `volumeDuLien` (V3.2-190), dans son unité (des personnes, à peu près). Les passages sont les gens que l'année fait passer par le lien : les départs de `migrer` qui l'empruntent, et les passages saisonniers du §13.3. Recalculé, jamais gardé.
-- **Cinq crans**, par seuils fixes sur le trafic (et non par rapport à une moyenne recalculée, qui rendrait toute route « ordinaire ») : désert sous 50, peu fréquenté sous 300, ordinaire sous 1 500, fréquenté sous 6 000, grand axe au-delà. Repères : deux hameaux de 200 et 300 âmes à 30 km donnent 180 ; un bourg de 3 000 et un village de 500 à 40 km, 820 ; deux capitales de 20 000 et 15 000 à 120 km, 6 900.
-- **Ce que le trafic laisse** : chaque lien de terre garde `usage`, la moyenne lente de son trafic (`usage ← usage + (trafic − usage) / 50`), et son `genre` simulé : sentier ou route, ou effacé. Un sentier devient une route quand son usage passe 1 500 ; une route redevient un sentier quand il tombe sous 150 ; un sentier s'efface quand il tombe sous 20 et qu'un de ses bouts est une ruine. L'écart entre les seuils évite qu'un lien change de genre tous les dix ans. Chaque changement est un événement (`road_built`, `road_lost`), avec sa cause : la paix, la ville qui grandit, la foire ; la guerre longue, la ruine, la bande qui tient le passage.
+- **Cinq crans**, par seuils fixes sur le trafic (et non par rapport à une moyenne recalculée, qui rendrait toute route « ordinaire ») : désert sous 50, peu fréquenté sous 800, ordinaire sous 2 200, fréquenté sous 4 500, grand axe au-delà (réglés sur Anteau par V4-214 ; les seuils de départ étaient 300, 1 500 et 6 000). Repères : deux hameaux de 200 et 300 âmes à 30 km donnent 180 ; un bourg de 3 000 et un village de 500 à 40 km, 820 ; deux capitales de 20 000 et 15 000 à 120 km, 6 900.
+- **Ce que le trafic laisse** : chaque lien de terre garde `usage`, la moyenne lente de son trafic (`usage ← usage + (trafic − usage) / 50`), et son `genre` simulé : sentier ou route, ou effacé. Un sentier devient une route quand son usage passe 1 500 ; une route redevient un sentier quand il tombe sous 150 ; un sentier s'efface quand il tombe sous 20 et qu'un de ses bouts est une ruine. Un sentier effacé se retrace au-dessus de 50. Jamais deux changements en vingt ans (l'année du dernier est gardée). Chaque changement est un événement (`road_built`, `road_lost`), avec sa cause : la paix, la ville qui grandit, la foire ; la guerre longue, la ruine, la bande qui tient le passage.
 - **Une route porte mieux** : sur une route, `V` est multiplié par 1,15. C'est la seule boucle de cette couche ; elle ne s'allume qu'une fois le banc de cohérence en place, et les cibles du §12.8 doivent encore tenir.
-- **Tenir le présent** (§6) : la carte dit quels liens sont des routes au présent. Un lien que la carte donne pour une route a son seuil divisé par deux ; s'il n'est toujours qu'un sentier cinquante ans avant le présent, il devient une route à une année tirée dans ces cinquante ans, cause `reglement`. Un lien que la carte donne pour un sentier ne devient jamais une route avant le présent. Après le présent, tout est libre. Les liens de mer n'ont pas de genre.
+- **Tenir le présent** (§6) : la carte dit quels liens sont des routes au présent. Un lien que la carte donne pour une route a son seuil divisé par deux ; s'il n'est toujours qu'un sentier cinquante ans avant le présent, il devient une route à une année tirée dans ces cinquante ans, cause `reglement`. Un lien que la carte donne pour un sentier ne devient jamais une route avant le présent. Après le présent, un sentier de la carte ne devient une route qu'au-dessus de 4 500 : elle l'a voulu sentier avec le passage qu'il avait déjà ; tout le reste est libre, et la carte du monde suit. Les liens de mer n'ont pas de genre.
 - **Au présent** : `traficDuLien(instantané, lien, date)` refait le calcul de l'année en cours, plus les passages de la semaine (§13.3). Le cran multiplie les taux des imprévus de la route (`voyage/imprevus.ts`), à la place du facteur fixe « route ou sentier » pour les rencontres : marchands, pèlerins et patrouilles ×0,2, ×0,6, ×1, ×1,6, ×2,4 du désert au grand axe ; bêtes et égarement à l'inverse (×1,6, ×1,3, ×1, ×0,6, ×0,3). Les brigands suivent `cran × (1 − garde du lien)` : nombreux sur une route riche et mal gardée, rares sur une route pauvre ou bien gardée. Le réglage « Paisible / Périlleux » multiplie toujours le tout.
 - **Les relais** : sur un lien fréquenté ou grand axe, un relais par journée de marche (30 km) ; sur un lien ordinaire, un sur deux ; aucun en dessous. Un poste de péage là où l'État taxe la route (V4-87). Ils se matérialisent à la découverte, graine du lien et rang du relais.
 
@@ -494,7 +494,7 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Mesure | Fourchette |
 |---|---|
 | Liens de terre par cran, au présent | désert 10 à 25 %, peu fréquenté 25 à 40 %, ordinaire 25 à 40 %, fréquenté 8 à 20 %, grand axe 2 à 8 % |
-| Liens qui changent de genre, par siècle | 2 à 8 % |
+| Changements de genre par siècle, pour cent routes de la carte | 2 à 8 |
 | Villes à foire, au présent | 3 à 10 % |
 | Bandes vivantes, à tout moment | une pour 15 à 40 villes |
 | Durée de vie médiane d'une bande | 5 à 25 ans |
@@ -1227,3 +1227,49 @@ Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guer
 Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
 
 Le banc de cohérence (cinq graines d'Anteau) garde toutes ses fourchettes du §12.8, avec et sans les édits. Les couches qui dépassaient déjà leur temps dans le conteneur le dépassent encore, au même niveau (4,8 s pour toute l'histoire, dans les deux cas) : V4-233 attend la mesure sur le portable.
+
+## 30. Le physique des peuples (V4-32, 28 décembre)
+
+Une ville née d'une migration ressemble à ceux qui l'ont peuplée. Code : `sim/lignees.ts` (ce qui voyage), `src/core/worldgen/traits.ts` (les répartitions et le tirage, V4-31).
+
+### 30.1 Les traits retenus
+
+Les cinq qui se transmettent : stature, carrure, teint, couleur des cheveux, couleur des yeux. La coiffure, le signe particulier et l'allure sont propres à chaque personne. Aucun trait n'a d'effet en jeu.
+
+### 30.2 La répartition de départ d'un peuple
+
+Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répartition commune, que quatre choses déplacent :
+
+- **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
+- **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
+- **son espèce**, quand son nom la dit ;
+- **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
+
+### 30.3 Ce qui voyage : les lignées
+
+La simulation ne suit pas les traits, mais **de quels peuples descendent les gens** de chaque ville : une part par peuple, somme 1. Ces lignées suivent les mêmes voyages que les parts de peuples (§5.4) : colons, échanges, exodes, villes désertées, 10 % de gens du pays dans une colonie.
+
+**Une lignée ne s'assimile pas.** C'est la seule différence avec les parts de peuples. Une ville peut ne plus se dire que d'un peuple et garder le visage des autres. La carte ne dit rien des lignées : la convergence (§6) n'y touche pas.
+
+La répartition d'une ville est la somme de celles de ses lignées, au prorata. Une personne tire d'abord sa lignée, puis ses cinq traits dans celle-là : on naît d'un peuple, pas d'une moyenne.
+
+### 30.4 Ce que le jeu en garde
+
+- **Le résumé** (`present.ancestry`, facultatif) : la graine, le climat du pays de chaque peuple, et par ville ses lignées en pour cent, dès 3 %. Le bloc Ville reçoit les siennes (`history_present.ancestry`), avec la graine : la copie d'un monde garde les mêmes visages.
+- **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
+- **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
+
+### 30.5 Hors champ
+
+Ni sélection, ni mutation, ni généalogie. Les enfants de parents connus sont V4-33, ceux de deux espèces V4-34.
+
+### 30.6 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
+
+| Villes | Écart moyen |
+|---|---|
+| reliées par une route | 0,013 |
+| deux villes au hasard | 0,22 (0,41 pour une paire sur dix) |
+
+La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'histoire entière passe de 1,95 s à 1,99 s sur la même machine ; ses événements ne changent pas, un par un. Le résumé gagne 18 Ko, l'instantané compressé 11 Ko (de 96 à 107). `npm run apercu:histoire` affiche ces écarts.

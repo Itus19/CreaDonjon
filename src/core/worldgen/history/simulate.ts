@@ -200,6 +200,10 @@ export type HistoryEvent =
    * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
    */
   | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null }
+  /** V4-214 — un chemin gagne un genre entre deux villes : un sentier devient une route (`road`), ou un chemin effacé se retrace (`trail`). `stateIds` : les maîtres de ses bouts. */
+  | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
+  /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
+  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -319,11 +323,13 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   power_end: 43,
   edict: 44,
   played_fact: 45,
-  servile_revolt: 46,
-  abolition: 47,
-  servitude_restored: 48,
-  institution_founded: 49,
-  institution_ended: 50,
+  road_built: 46,
+  road_lost: 47,
+  servile_revolt: 48,
+  abolition: 49,
+  servitude_restored: 50,
+  institution_founded: 51,
+  institution_ended: 52,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -16,10 +16,14 @@ import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaa
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { summarizeByCentury } from "../src/core/worldgen/history/sim/journal";
 import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
+import { CRANS_DU_TRAFIC } from "../src/core/worldgen/history/sim/crans";
+import { traficDuLien } from "../src/core/worldgen/history/sim/mesures";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { ecartDeLEtat, fenetreDeConvergence } from "../src/core/worldgen/history/sim/convergence";
 import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
 import { ecartsDesMoeurs, moresAuRang } from "../src/core/worldgen/history/sim/moeurs";
+import { presentDeLaSimulation } from "../src/core/worldgen/history/sim/resume";
+import { ecartDesRepartitions, repartitionMelee, repartitionsDeLaVille } from "../src/core/worldgen/traits";
 import { divergenceDesReponses, tracesDeLaVille } from "../src/core/worldgen/history/sim/reponses";
 import { phraseDesMoeurs } from "../src/core/worldgen/moeurs";
 import { origineDeLaTrace, TRACES } from "../src/core/worldgen/reponses";
@@ -146,6 +150,17 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
 }
 console.log(`États du passé : ${sim.state.states.filter((s) => s.passe).map((s) => s.name).join(", ") || "aucun"} ; États de la carte anciens : ${sim.state.states.filter((s) => !s.passe && s.naissance === sim.startYear).length} sur ${world.states.length}`);
 
+// V4-214 — les chemins : ce qui change par siècle, et le passage des liens de terre au présent.
+console.log("\n  Siècle          Routes faites  Chemins perdus");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  console.log(`  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.byKind.road_built ?? 0).padStart(13)}  ${String(row.byKind.road_lost ?? 0).padStart(14)}`);
+}
+{
+  const { liens, siteIds } = sim.monde;
+  const crans = Array.from(liens.a, (a, l) => traficDuLien(sim.state, sim.monde, siteIds[a], siteIds[liens.b[l]])?.cran ?? "desert");
+  console.log(`Trafic au présent : ${CRANS_DU_TRAFIC.map((c) => `${c} ${Math.round((100 * crans.filter((x) => x === c).length) / Math.max(1, crans.length))} %`).join(", ")}.`);
+}
+
 console.log("\n  Siècle          Richesse  Trésor  Âges d'or  Crises");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
   const de = row.from - sim.startYear;
@@ -170,6 +185,28 @@ if (sim.state.moeurs) {
     const peuple = sim.monde.peuple[c];
     console.log(`  ${s.name.padEnd(24)} ${ton(m.villes, c, "m")}${peuple < sim.monde.peupleIds.length ? ` (son peuple, au départ : ${ton(m.peuples, peuple, "m")})` : ""}`);
   }
+}
+
+// V4-32 (spec §30) — le physique des gens : ce que les lignées font à deux villes reliées, et à deux villes prises loin l'une de l'autre.
+const { ancestry } = presentDeLaSimulation(sim);
+if (ancestry) {
+  const gens = new Map(
+    ancestry.towns.map(([id, plat]) => {
+      const peoples = plat.flatMap((k, q) => (q % 2 === 0 ? [{ key: ancestry.peoples[k][0], share: plat[q + 1], climate: ancestry.peoples[k][1] }] : []));
+      return [id, repartitionMelee(repartitionsDeLaVille({ peoples: [], history_present: { ancestry: { seed: ancestry.seed, peoples } } }, { graine: seed, cle: id }))] as const;
+    }),
+  );
+  const ids = sim.monde.siteIds;
+  const moyenne = (paires: [number, number][]) => {
+    const ecarts = paires.flatMap(([i, j]) => {
+      const [a, b] = [gens.get(ids[i]), gens.get(ids[j])];
+      return a && b ? [ecartDesRepartitions(a, b)] : [];
+    });
+    return ecarts.reduce((x, y) => x + y, 0) / Math.max(1, ecarts.length);
+  };
+  const reliees = moyenne(ids.flatMap((_, i) => sim.monde.voisins[i].map((j) => [i, j] as [number, number])));
+  const loin = moyenne(ids.map((_, i) => [i, (i * 7 + 331) % ids.length]));
+  console.log(`\nTraits physiques : écart ${reliees.toFixed(3)} entre villes reliées, ${loin.toFixed(3)} entre deux villes au hasard (0 : les mêmes gens, 1 : aucun trait commun) ; ${JSON.stringify(ancestry).length} octets dans le résumé.`);
 }
 
 // V4-36 (spec §15.6) — ce que les sociétés ont gardé de leurs crises.

@@ -9,6 +9,7 @@ import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
+import { climatsDesPeuples, ligneesDeLaVille } from "./lignees";
 import { eventId, idOf } from "./journal";
 import type { MondeSim } from "./monde";
 import type { WorldSimState } from "./etat";
@@ -231,6 +232,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
+  // V4-32 : de quels peuples descendent les gens de chaque ville qui vit.
+  const climats = climatsDesPeuples(monde);
+  const ancestry: NonNullable<HistorySummary["present"]>["ancestry"] = state.population.lignees && monde.peupleIds.length > 0 ? {
+    seed: monde.graine,
+    peoples: monde.peupleIds.map((id, k) => [id, climats[k]]),
+    towns: monde.siteIds.flatMap((siteId, i) => {
+      const lignees = state.sites[i].founded ? ligneesDeLaVille(state.population, i) : [];
+      return lignees.length > 0 ? [[siteId, lignees.flat()] as [string, number[]]] : [];
+    }),
+  } : undefined;
   // V4-36 : ce que les crises ont laissé à chaque ville qui vit.
   const traces: NonNullable<HistorySummary["present"]>["traces"] = state.reponses && monde.siteIds.flatMap((siteId, i) => {
     const ici = state.sites[i].founded ? tracesDeLaVille(state, i) : [];
@@ -331,7 +342,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
