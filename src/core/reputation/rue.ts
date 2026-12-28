@@ -1,6 +1,7 @@
-import type { DeedKind } from "./natures";
 import { NATURES } from "./natures";
 import { bandeDeRenommee, renommee, type BandeDeRenommee, type RumeurDuPorteur } from "./rumeur";
+import { deriveSeed } from "../worldgen/seed";
+import { SURNOMS_FR } from "@/src/i18n/surnomsFr";
 
 /**
  * V3.2-170 (specs/reputation.md §5, §6) — Ce que la rue montre du
@@ -63,31 +64,17 @@ export function laVilleDit(rumeurs: readonly RumeurDuPorteur[], surnom: string |
   return { bande, humeur, phrase: surnom ? `${base} ; on t'appelle « ${surnom} »` : base, peutSurnommer: fort };
 }
 
-export type RefusDeSurnom = "deja" | "renommee_trop_faible" | "sans_haut_fait" | "forme";
-
-/** Un surnom : trois à soixante caractères, une ligne, sans chiffre ni balise. */
-export function nettoyerSurnom(title: string): string | null {
-  const t = title.replace(/\s+/g, " ").trim().replace(/^[«"“\s]+|[»"”\s]+$/g, "");
-  if (t.length < 3 || t.length > 60 || /[0-9<>{}[\]\\]/.test(t)) return null;
-  return t;
-}
-
 /**
- * Le moteur juge le surnom que propose la narration (règle 9) : la ville doit
- * en parler assez, ne pas l'avoir déjà surnommé, et une rumeur répandue qui
- * le relie à un acte de cette nature doit le justifier.
+ * V4-23 — Le surnom qu'une ville donne au personnage : le moteur le tire dans
+ * la table de la nature du haut fait dont on parle le plus, à graine fixe
+ * (la même histoire dans la même ville donne toujours le même). `null` tant
+ * que la renommée est trop faible, ou qu'aucune rumeur assez répandue ne le
+ * relie à un acte.
  */
-export function jugerSurnomPropose(
-  proposition: { title: string; deedKind: DeedKind },
-  rumeurs: readonly RumeurDuPorteur[],
-  dejaUnSurnom: boolean
-): { ok: true; title: string; deedId: string } | { ok: false; raison: RefusDeSurnom } {
-  if (dejaUnSurnom) return { ok: false, raison: "deja" };
-  const title = nettoyerSurnom(proposition.title);
-  if (!title) return { ok: false, raison: "forme" };
-  if (!laVilleDit(rumeurs, null)?.peutSurnommer) return { ok: false, raison: "renommee_trop_faible" };
-  const justifie = rumeurs
-    .filter((r) => r.relieAuPersonnage && r.deedKind === proposition.deedKind && r.portee >= PORTEE_DU_SURNOM)
-    .sort((a, b) => b.portee - a.portee)[0];
-  return justifie ? { ok: true, title, deedId: justifie.deedId } : { ok: false, raison: "sans_haut_fait" };
+export function surnomDeLaVille(rumeurs: readonly RumeurDuPorteur[], graine: number, cityId: string): { title: string; deedId: string } | null {
+  if (!laVilleDit(rumeurs, null)?.peutSurnommer) return null;
+  const fait = rumeurs.filter((r) => r.relieAuPersonnage && r.portee >= PORTEE_DU_SURNOM).sort((a, b) => b.portee - a.portee || a.deedId.localeCompare(b.deedId))[0];
+  if (!fait) return null;
+  const table = SURNOMS_FR[fait.deedKind];
+  return { title: table[deriveSeed(graine, "surnom", cityId, fait.deedId) % table.length]!, deedId: fait.deedId };
 }

@@ -163,37 +163,9 @@ describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", ()
   });
 });
 
-describe("npc_feelings — V3.2-157", () => {
-  const ressenti = { npc_id: "npc-1", axis: "trust_distrust", toward: "more", weight: "notable", cause: "Tu lui as rendu sa bourse." };
-
-  it("accepte un axe, un sens, une ampleur nommée et une cause ; jamais un nombre", () => {
-    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [ressenti] });
-    expect(r.success && r.data.npc_feelings).toEqual([ressenti]);
-    const chiffre = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, weight: 12 }] });
-    expect(chiffre.success && chiffre.data.npc_feelings).toBeUndefined();
-  });
-
-  it("refuse un PNJ inventé", () => {
-    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", npc_feelings: [{ ...ressenti, npc_id: "autre" }] }).success).toBe(false);
-  });
-
-  it("l'outil le propose seulement quand un PNJ est présent", () => {
-    expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"npc_feelings"');
-    expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"npc_feelings"');
-  });
-});
-
-describe("pc_deed — V3.2-166", () => {
-  it("une nature de la liste, une gravité nommée, une victime présente", () => {
-    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", gravity: "notable", victim_id: "npc-1" } });
-    expect(r.success && r.data.pc_deed).toEqual({ kind: "vol", gravity: "notable", victim_id: "npc-1" });
-  });
-
-  it("une nature hors liste ou « légendaire » est ignorée ; une victime inventée refusée", () => {
-    const hors = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "exploit" } });
-    expect(hors.success && hors.data.pc_deed).toBeUndefined();
-    const legende = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "sauvetage", gravity: "legendaire" } });
-    expect(legende.success && legende.data.pc_deed).toBeUndefined();
-    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", pc_deed: { kind: "vol", victim_id: "autre" } }).success).toBe(false);
+describe("V4-23 — les gestes du personnage ne sont plus proposés par l'IA", () => {
+  it("ni ressenti, ni haut fait, ni surnom dans l'outil", () => {
+    const outil = JSON.stringify(soloNarrationToolSchema(["npc-1"], ["npc-1"]));
+    for (const champ of ["npc_feelings", "pc_deed", "pc_title"]) expect(outil).not.toContain(champ);
   });
 });

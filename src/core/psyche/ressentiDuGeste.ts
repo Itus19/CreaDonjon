@@ -7,13 +7,12 @@ import { ecartDeCrans } from "./perception";
 /**
  * V3.2-157 — Ce que le personnage fait devant un PNJ change ce qu'il ressent.
  *
- * La narration propose (règle 9) : tel présent, sur tel axe, « plus » ou
- * « moins », avec une ampleur NOMMÉE (specs/psyche-pnj.md §1.5, « Poids des
- * événements ») et la cause en une phrase. Jamais un nombre : le moteur pose
- * le delta brut de l'ampleur (règle 8), l'amortit comme tout souvenir
- * (`applyDelta`) et juge le reste ici.
+ * Le moteur lit le geste (V4-23, `gestesDuTour.ts`) : tel présent, sur tel axe,
+ * « plus » ou « moins », avec une ampleur NOMMÉE (specs/psyche-pnj.md §1.5,
+ * « Poids des événements ») et la cause en une phrase. Ici, l'ampleur devient
+ * un delta brut, amorti comme tout souvenir (`applyDelta`), et le reste se juge.
  *
- * Le « bouleversement » (40 et plus) n'est pas proposable : la spec exige une
+ * Aucun geste ne vaut un « bouleversement » (40 et plus) : la spec exige une
  * confirmation explicite, qu'un tour solo ne demande pas.
  *
  * Module PUR.

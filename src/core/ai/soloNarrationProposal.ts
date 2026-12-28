@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { WORLD_NOTE_ASPECTS } from "./npcPortrait";
 import { QUEST_STAKES } from "../rules/soloQuests";
-import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
-import { AMPLEURS_DU_GESTE, RESSENTIS_PAR_TOUR, SENS_DU_GESTE } from "../psyche/ressentiDuGeste";
-import { DEED_KINDS } from "../reputation/natures";
 
 /** V3.2-94 — ce qui borne les quêtes d'un tour : les quêtes du wiki qu'un présent peut confier. */
 export interface SoloNarrationQuestIds {
@@ -60,34 +57,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       world_note: z
         .object({ entity_id: z.string().min(1), text: z.string().min(1).max(400), aspect: z.enum(WORLD_NOTE_ASPECTS).optional().catch(undefined) })
         .optional(),
-      /** V3.2-170 — le surnom que la foule donne au personnage, et la nature de l'acte qui le justifie ; le moteur le juge (`jugerSurnomPropose`). */
-      pc_title: z.object({ title: z.string().trim().min(3).max(60), deed_kind: z.enum(DEED_KINDS) }).optional().catch(undefined),
-      /**
-       * V3.2-157 — ce qu'un geste du personnage, vu par un présent, change à ce qu'il ressent envers lui :
-       * un axe, un sens, une ampleur nommée, la cause en une phrase. Jamais un nombre : le moteur le pose
-       * (`jugerRessentis`). Une forme fausse est ignorée : la narration reste bonne, rien ne bouge.
-       */
-      npc_feelings: z
-        .array(
-          z.object({
-            npc_id: z.string().min(1),
-            axis: z.enum(RELATIONSHIP_AXIS_KEYS),
-            toward: z.enum(SENS_DU_GESTE),
-            weight: z.enum(AMPLEURS_DU_GESTE),
-            cause: z.string().trim().min(1).max(160),
-          })
-        )
-        .max(RESSENTIS_PAR_TOUR)
-        .optional()
-        .catch(undefined),
-      /**
-       * V3.2-166 (ADR 0136) — un acte notable du personnage (voler, sauver, menacer…), dans une liste fermée, avec une
-       * gravité nommée et la victime parmi les présents. Le moteur le juge (`jugerHautFaitPropose`) ; une forme fausse est ignorée.
-       */
-      pc_deed: z
-        .object({ kind: z.enum(DEED_KINDS), gravity: z.enum(["mineur", "notable", "marquant"]).optional(), victim_id: z.string().min(1).optional() })
-        .optional()
-        .catch(undefined),
       /** V3.2-94 — un PNJ présent confie une tâche : le moteur valide (`offrirQuete`), crée la quête et chiffre l'XP selon l'enjeu. */
       new_quest: z
         .object({
@@ -120,12 +89,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
         } else if (!npcIdSet.has(value.npc_reaction.npc_id)) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_reaction", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
         }
-      }
-      if (value.pc_deed?.victim_id !== undefined && !npcIdSet.has(value.pc_deed.victim_id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_deed", "victim_id"], message: "identifiant de PNJ inconnu — jamais invente" });
-      }
-      for (const [i, f] of (value.npc_feelings ?? []).entries()) {
-        if (!npcIdSet.has(f.npc_id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_feelings", i, "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       if (value.new_quest && !npcIdSet.has(value.new_quest.giver_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["new_quest", "giver_id"], message: "donneur absent de la scene — jamais invente" });
@@ -175,27 +138,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             },
           }
         : {}),
-      ...(npcIds.length > 0
-        ? {
-            npc_feelings: {
-              type: "array",
-              maxItems: RESSENTIS_PAR_TOUR,
-              description:
-                "Optionnel : ce que fait le personnage joue, sous les yeux d'un PNJ present, change ce que ce PNJ ressent envers lui (rendre une bourse, insulter, menacer, aider, mentir effrontement). Un axe, un sens, une ampleur ; le moteur pose le chiffre. Jamais pour un simple echange poli.",
-              items: {
-                type: "object",
-                properties: {
-                  npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui a vu le geste" },
-                  axis: { type: "string", enum: [...RELATIONSHIP_AXIS_KEYS], description: "trust_distrust : confiance ; friendship_hostility : amitie ; respect_contempt : respect ; fear_assurance : crainte ; debt_independence : se sentir redevable ; interest_indifference : interet ; attraction_repulsion : attirance" },
-                  toward: { type: "string", enum: [...SENS_DU_GESTE], description: "more : davantage de ce que nomme l'axe (plus de confiance, plus de crainte) ; less : moins" },
-                  weight: { type: "string", enum: [...AMPLEURS_DU_GESTE], description: "broutille : une remarque, une plaisanterie ; notable : un service, une insulte ; marquant : sauver une vie, voler une grosse somme, une menace armee" },
-                  cause: { type: "string", description: "Le geste du personnage en une phrase courte, tutoiement, du point de vue du PNJ (ex: \"Tu lui as rendu sa bourse.\")" },
-                },
-                required: ["npc_id", "axis", "toward", "weight", "cause"],
-              },
-            },
-          }
-        : {}),
       ...(knownEntityIds.length > 0
         ? {
             world_note: {
@@ -216,27 +158,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             },
           }
         : {}),
-      pc_deed: {
-        type: "object",
-        description:
-          "Optionnel et rare : le personnage joue vient de commettre un acte qui fera parler de lui (voler, escroquer, menacer, sauver, soigner, faire la charite, epargner un vaincu, liberer des captifs, profaner...). Jamais pour un geste ordinaire. Le moteur retient qui l'a vu.",
-        properties: {
-          kind: { type: "string", enum: [...DEED_KINDS], description: "La nature de l'acte" },
-          gravity: { type: "string", enum: ["mineur", "notable", "marquant"], description: "mineur : une broutille ; notable : on en parlera dans le quartier ; marquant : toute la ville en parlera" },
-          ...(npcIds.length > 0 ? { victim_id: { type: "string", enum: npcIds, description: "Optionnel : le PNJ present qui l'a subi ou en a beneficie" } } : {}),
-        },
-        required: ["kind"],
-      },
-      pc_title: {
-        type: "object",
-        description:
-          "Optionnel et rare : seulement quand la-rue dit que la ville peut lui donner un surnom. Le surnom que la foule donne au personnage joue (ex: \"le Boucher du Gue\"), tire de ce qu'on raconte de lui. Le moteur decide s'il est retenu.",
-        properties: {
-          title: { type: "string", description: "Le surnom, court, sans chiffre" },
-          deed_kind: { type: "string", enum: [...DEED_KINDS], description: "La nature de l'acte qui le justifie" },
-        },
-        required: ["title", "deed_kind"],
-      },
       ...(npcIds.length > 0
         ? {
             new_quest: {

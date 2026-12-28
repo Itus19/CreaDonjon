@@ -217,7 +217,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // V3.2-168 — les PNJ de la pièce ont peut-être entendu parler de lui. Secret du MJ, best-effort.
   const chaineRumeurs = async (): Promise<void> => {
     try {
-      await entendreParlerDuPersonnage(supabase, { worldId: world.id, campaignId, pcEntityId: entityId, callerId });
+      await entendreParlerDuPersonnage(supabase, { worldId: world.id, campaignId, pcEntityId: entityId, callerId, tour: { sessionId, eventId } });
     } catch (erreur) {
       console.error("Rumeurs sur le personnage non tirées", erreur);
     }
