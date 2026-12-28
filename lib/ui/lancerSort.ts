@@ -10,36 +10,7 @@ import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
  * les bons choix et à désactiver un bouton quand le refus est certain.
  */
 
-export interface EmplacementOffert {
-  niveau: number;
-  restants: number;
-}
-
-/**
- * Les niveaux d'emplacement qui peuvent payer un sort de niveau de base `base`,
- * encore disponibles : les emplacements ordinaires (total moins dépensés) et la
- * réserve de pacte, qui s'ajoute à son niveau. Un sort mineur (0) n'en demande pas.
- */
-export function emplacementsOfferts(p: {
-  base: number;
-  totaux: Readonly<Record<number, number>>;
-  depenses: Readonly<Record<string, number>>;
-  pacte: { count: number; slotLevel: number } | null;
-  pacteDepense: number;
-}): EmplacementOffert[] {
-  if (p.base <= 0) return [];
-  const parNiveau = new Map<number, number>();
-  for (const [niveau, total] of Object.entries(p.totaux)) {
-    parNiveau.set(Number(niveau), Math.max(0, total - (p.depenses[niveau] ?? 0)));
-  }
-  if (p.pacte) {
-    parNiveau.set(p.pacte.slotLevel, (parNiveau.get(p.pacte.slotLevel) ?? 0) + Math.max(0, p.pacte.count - p.pacteDepense));
-  }
-  return [...parNiveau.entries()]
-    .filter(([niveau, restants]) => niveau >= p.base && restants > 0)
-    .map(([niveau, restants]) => ({ niveau, restants }))
-    .sort((a, b) => a.niveau - b.niveau);
-}
+export { emplacementsOfferts, type EmplacementOffert } from "@/src/core/rules/emplacementsOfferts";
 
 export interface OptionLancement {
   /** La fiche de règle de l'aptitude qui offre l'option. */

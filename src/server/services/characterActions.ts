@@ -1,4 +1,5 @@
 import "server-only";
+import { maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
@@ -128,6 +129,7 @@ import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffects";
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
+import { sansLesReservoirs } from "@/src/core/rules/reservoir";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
@@ -1207,13 +1209,16 @@ export async function castSpell(
       // V4-134 : Sort prudent et Sort intensifié changent les cibles ; l'appelant les règle d'après la Métamagie payée.
       const ciblesDuJeu: CiblesDuJeu = typeof params.jeu?.cibles === "function" ? params.jeu.cibles(metamagie?.ids ?? []) : (params.jeu?.cibles ?? []);
       // V4-192 : `spell_ability_mod`, le même nombre sous le nom que lisent les activations de la table (`actorNumbersFor`).
-      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod, spell_ability_mod: spellMod };
+      // V4-197 (Briseur de sorts) : la maîtrise en plus au test du sort marqué (Dissipation de la magie), lu par `check_bonus`.
+      const auTest = maitriseAuTestDuSort(ctx.sheet.features.flatMap((f) => f.modifiers), params.spellKey, ctx.sheet.proficiencyBonus);
+      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod + auTest, spell_ability_mod: spellMod };
       const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (dd !== undefined) numbers.spell_save_dc = dd;
       if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
       // V4-195 (Repli expéditif) : la Vitesse en mètres du plan, même nom qu'à la table (`actorNumbersFor`), pour la Pointe au lancer.
       numbers.speed = feetToPlanMetres(ctx.sheet.speed.value);
       const joue = runEffectList({
+        parUnSort: true,
         effects: charge.effects,
         durableEffects: charge.durable_effects,
         actorId: casterId,
@@ -1767,7 +1772,8 @@ export async function takeLongRest(
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng),
+    // V4-197 (Égide arcanique) : un réservoir tombe au repos long ; son porteur devra le recréer.
+    resources: sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)),
     pact_slots_used: 0,
     // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
     ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
