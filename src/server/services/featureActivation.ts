@@ -10,6 +10,7 @@ import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
+import { passageDuPortail } from "@/src/core/rules/portail";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
 import { consommerDepart, departDisponible, teleportHorsCombatRecent } from "@/src/core/rules/departDeTeleportation";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
@@ -1085,8 +1086,23 @@ async function jouerLActivation(
     }
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
-    const decrit = teleport.to === "described";
+    // V4-247 (Portail arcanique) : on ne voit pas l'arrivée, on la traverse ; elle se tranche comme un lieu décrit.
+    const parLePortail = teleport.to === "linked_object";
+    const decrit = teleport.to === "described" || parLePortail;
     let destinationTp: { x: number; y: number } | undefined = params.destination;
+    if (parLePortail && combatTp && moi && depuis) {
+      const portails = lignesTp.flatMap((l) => {
+        const q = estObjetDeSort(l) && l.summoned_by === moi.id && l.rule_key === params.ruleKey ? posDe(l) : null;
+        return q ? [{ id: l.id, pos: q }] : [];
+      });
+      const autres = lignesTp.flatMap((l) => {
+        const q = l.id === moi.id || estObjetDeSort(l) ? null : posDe(l);
+        return q ? [q] : [];
+      });
+      const passage = passageDuPortail({ ici: depuis, portails, autres });
+      if (!passage.ok) return { ok: false, reason: passage.raison === "pas_de_place" ? "teleport_occupied" : "teleport_too_far", detail: passage.raison };
+      destinationTp = passage.vers;
+    }
     // V4-197 (Esquive des ombres) : en solo, une téléportation enchaînée sur un jet (une réaction, sans phrase qui la
     // place) va loin des adversaires, sur une place libre vue du plan de la pièce ; sans plan, la place se dit au récit.
     const arriveeEnchaineeSolo = async (): Promise<{ x: number; y: number } | undefined> => {
