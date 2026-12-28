@@ -68,7 +68,8 @@ function fondees(state: WorldSimState, monde: MondeSim, villes: readonly number[
 
 function ecrireSecheresse(state: WorldSimState, monde: MondeSim, r: number, debut: number, fin: number | null, emit: Emit): void {
   if (monde.regionSeule[r]) return;
-  const siteIds = fondees(state, monde, monde.regionVilles[r]);
+  // Les villes qui l'ont vécue, même désertées avant sa fin : une famine qu'elle a causée la cite.
+  const siteIds = monde.regionVilles[r].filter((i) => state.sites[i].founded || (state.population.ruinee[i] ?? -Infinity) >= debut).map((i) => monde.siteIds[i]);
   if (siteIds.length > 0) emit({ kind: "drought", year: debut, endYear: fin, regionId: monde.regionIds[r], siteIds });
 }
 

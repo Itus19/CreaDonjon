@@ -67,7 +67,7 @@ La **portée** est la part de la population qui l'a entendue, de 0 à 1.
 
 ### 3.2 Le voyage
 
-- Vers une autre ville, par l'arbre des lieux (`distanceEnSauts`, V3.2-35) : un délai d'un à deux jours par saut, une portée divisée par deux par saut.
+- Vers une autre ville, par l'arbre des lieux (`distanceEnSauts`, V3.2-35) : un délai d'un à deux jours par saut, une portée divisée par deux par saut. Quand la carte relie les deux villes, le délai est celui des routes et un saut vaut 36 heures de chemin (V4-46, `vie-du-monde.md` §8.1).
 - Notable : les voisins seulement ; marquant : la région (trois sauts) ; légendaire : partout. Mineur : ne quitte pas la ville.
 - **Une faction** l'apprend de ses membres : si la victime ou un témoin en est membre, la faction porte la rumeur avec une portée haute (0,8) après un jour, dans toutes les villes où elle a des membres.
 

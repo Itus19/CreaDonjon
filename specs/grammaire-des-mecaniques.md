@@ -24,7 +24,8 @@ Le jeu pose une question à quelqu'un **hors de son propre geste** : une sauvega
 - **À la table** : une fenêtre, la même chez la personne qui joue et chez le MJ ; la première réponse ferme l'autre (choix du 12 décembre 2026). Feuille du bas au téléphone, fenêtre centrée sans voile dès la tablette, modale chez le MJ. Jamais sous une ligne de l'ordre du tour, jamais dans un bandeau à part.
 - **En solo** : la même carte, posée dans le fil ; le tour des PNJ attend. Écrire une autre phrase vaut un refus. Une fois répondue, la carte garde sa réponse en pastille.
 - **Plusieurs demandes** : elles s'empilent dans la même fenêtre, la plus ancienne ouverte, les suivantes sur une ligne qu'un clic ouvre ; la pastille du dé de la barre les compte.
-- **Composants** : `CarteDeDemande` (la carte), `PileDeDemandes` (l'empilement dans `FenetreDeDemande`), `lib/ui/demande.ts` (le type commun et les conversions) : V4-202. À remplacer par eux (V4-203, V4-204) : `BandeauSauvegarde`, `BandeauReaction`, `OffreReaction`, `OffreOpportunite`, `RappelPret`, `FenetreVigilant`, `FenetreDeChute`, `InvitationInitiative` ; en solo `CarteReaction`, `CarteOpportunite`, `CartePret`, `QuestionVigilant`, `PastilleJet`.
+- **Composants** : `CarteDeDemande` (la carte), `PileDeDemandes` (l'empilement dans `FenetreDeDemande`), `ListeDeDemandes` (la liste du MJ), `lib/ui/demande.ts` (le type commun et les conversions) : V4-202. À la table (V4-203), `lib/ui/pileDeLaTable.ts` tient l'unique pile de la page : un écran y **dépose** ses demandes (`components/shell/demandes/useDeposer.ts`, fabriques dans `lib/ui/demandesDeTable.ts`) et n'en dessine aucune. En solo (V4-204), la carte se pose dans le fil avec `forme="fil"` : `OffreDuFil` (opportunité, réaction, action prête), `QuestionVigilant`, `PastilleJet` (le jet et l'Inspiration).
+- **Ce qui s'ouvre seul** (V4-203) : tout, chez la personne qui joue, sans voile ; « Plus tard » range la fenêtre derrière une pastille qui la rouvre. Chez le MJ, qui en reçoit pour toute la table, seuls un jet suspendu et une chute s'ouvrent seuls ; le reste attend dans une liste, et la modale ouverte passe d'elle-même à la demande suivante du même genre.
 
 ### 2.2 La rangée d'action
 
@@ -34,8 +35,8 @@ Quelqu'un **fait quelque chose à son tour** (ou hors de son tour, pour une acti
 - Sans choix à faire, le bouton joue aussitôt et n'a pas de « ▸ ».
 - Une rangée injouable reste visible, grisée, avec sa raison au survol (action déjà dépensée, hors de portée).
 - **Où** : l'onglet Actions du volet de combat (PJ, monstre, créature pilotée), le même en solo. Jamais un menu « … », jamais un bouton isolé ailleurs dans l'écran.
-- **Composant commun** : `RangeeDAction` (V4-205), sous `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires` et `RangeesPaumeVibratoire`. Les autres passeront dessus par V4-206.
-- **Familles de rangées** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`.
+- **Composant commun** : `RangeeDAction` (V4-205, V4-206), sous toutes les familles de rangées. Aucun composant de `components/shell/` ne redessine la sienne (test).
+- **Familles de rangées** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`, les actions de base (`VoletDeCombat`), les attaques et les sorts (`ActionsParticipant`), la créature pilotée (`CreaturePilotee`).
 
 ### 2.3 Le geste sur le plan
 
@@ -46,7 +47,7 @@ Tout ce qui se **pose, se trace ou se déplace** sur le plan : une zone, un mur,
 - Une pose demandée par une rangée (un sort de zone) ouvre le même mode : la rangée attend, le plan prend la main, « Valider » rend la main à la rangée.
 - Ce qui dure se lit sur le plan (zone peinte et nommée, mur, halo) et se retire depuis l'onglet « Zones et effets ».
 - **Sans plan** (solo sans plan d'espace, table sans jetons posés) : la rangée d'action et ses cibles à cocher suffisent ; le moteur lit les zones abstraites.
-- **Composants d'aujourd'hui** : `PlanCombat` et ses modes, `PoseZone`, `PoseTeleportation`, `PlanAvecZones` ; en solo `PlanDeLaPiece`.
+- **Composants communs** (V4-209, V4-210) : `BarreDuPlan` (la barre ; `BarreDeVue` seule quand rien ne se pose, en solo), `BandeauDePose` (le mode de pose ; `BandeauDePeinture` pour « Terrain » et « Pièges », dont les pinceaux se déplient sous la barre), `lib/ui/plan/poses.ts` (ce qu'une touche change, qui est pris, ce qui part) ; `PoseSurLePlan` pour une rangée qui demande une pose, sous `PoseZone` et `PoseTeleportation`. Un geste nouveau est un genre de plus dans `PoseDuPlan`, jamais une barre à part. Un calque par fichier dans `components/shell/combat/plan/` (V4-208). En solo : `PlanDeLaPiece`.
 
 ### 2.4 La capsule du tour
 
@@ -62,7 +63,8 @@ Ce qui **reste du tour** et la façon de se déplacer : action, action bonus, r�
 Une règle qui **change un jet au moment où on le lance** : un avantage choisi (Témérité), une dépense ajoutée (Châtiment, Métamagie, Surcharge), un dé gardé en réserve (Inspiration), une cible épargnée.
 
 - Une **pastille à cocher dans la fenêtre du jet**, avec son coût. Jamais un bouton de plus sur la fiche, jamais une question après le jet (sauf si la règle dit « après avoir vu le dé » : c'est alors une demande, §2.1).
-- **Composant** : les pastilles de `OutilDes` (`rangeesDePastilles`). Cette forme tient déjà.
+- **Composant** : les pastilles de `OutilDes` (`rangeesDePastilles`), déduites des fiches par `useOptionsAuJet`.
+- **La fiche de la règle le dit** (bloc `roll_options`, brique A14, ADR 0190) : à quel jet, sous quel libellé, et ce que cocher demande. Jamais une liste par classe dans l'interface.
 
 ### 2.6 La pastille sur la créature
 
@@ -70,7 +72,7 @@ Ce qu'une créature **porte** : un état, une marque, une aura qui la couvre, un
 
 - Dans la capsule des états du volet et sur sa ligne de l'ordre du tour ; « × » pour retirer quand on en a le droit, « + » pour ajouter (MJ). La source se lit au survol.
 - Une pastille ne porte pas de bouton d'action : ce qu'elle permet de faire (se libérer, éteindre) est une rangée d'action.
-- **Composants d'aujourd'hui** : la capsule des états de `BandeauDeCombat`, `OrdreDuTourCompact`, les hooks `usePastillesDu…` (un par classe, à réunir).
+- **Composants d'aujourd'hui** : la capsule des états de `BandeauDeCombat`, `OrdreDuTourCompact`. Les créatures à portée d'une option (`other_creature_m`) viennent de `lib/ui/creaturesAutour.ts`.
 
 ### 2.7 L'outil du MJ hors combat
 
@@ -92,7 +94,7 @@ Les codes sont ceux de `docs/briques-de-regles.md`.
 | A7 réaction à un jet, A8 réaction à un événement, A10 chute à 0 PV avec un choix, A12 proposée après un sort, C1 sauvegarde demandée à un PJ, D2 sauvegarde répétée d'un PJ | Demande |
 | B2 zone, C11 déplacement forcé, C12 téléportation, D5 et D6 zones qui durent, les murs, E3 lumière dirigée | Geste sur le plan |
 | C8 budget accordé, E5 attaques par action et action en action bonus, les allures (E3 vitesses) | Capsule du tour |
-| E6 et E7 quand la personne choisit, toute dépense ajoutée à un jet (A2 payé au jet), B5 marque à poser au coup | Option au jet |
+| E6 et E7 quand la personne choisit, toute dépense ajoutée à un jet (A2 payé au jet), B5 marque à poser au coup : la fiche porte A14 | Option au jet |
 | C6 état, C7 modificateur ponctuel, D1 effet qui dure, D3 jeton, D4 aura, D8 à D10, C18 conduite imposée, B5 marque portée, E3 lumière tenue | Pastille sur la créature |
 | A2 et A5 ressources et charges | L'égaliseur de la fiche (catalogue, planche 6) ; une pastille sur la créature tant qu'un effet court |
 | G1 à G4, afflictions, milieu, pièges | Outil du MJ hors combat |
@@ -114,6 +116,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Les quatre autres ont leur composant commun, ou le reçoivent : la demande (branchée à la table par V4-203, en solo par V4-204), la rangée d'action (faite : `RangeeDAction`, V4-205 et V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (barre et mode de pose communs, V4-209 et V4-210). Les pastilles de ressource par classe sont réunies (V4-211). La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.

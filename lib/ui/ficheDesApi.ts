@@ -93,3 +93,14 @@ export async function lireCiblesDeRecherche(campaignId: string, estMj: boolean, 
   const combat = await lireCombatEnCoursJoueur(campaignId);
   return (combat?.participants ?? []).filter((p) => p.spellObject !== true && p.entityId !== entityId).map((p) => ({ id: p.id, label: p.label }));
 }
+
+/**
+ * V4-195 (Charmé à la table, esquisse A) : les créatures du combat en cours que ce personnage a charmées, lues AU
+ * TOUCHER d'un test social. Le serveur tranche l'accès et revérifie le charme au jet.
+ */
+export async function lireCreaturesCharmees(campaignId: string, entityId: string): Promise<CibleDeJet[]> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/active/charmes?entityId=${encodeURIComponent(entityId)}`);
+  if (!res.ok) throw new Error(`Créatures charmées refusées (${res.status})`);
+  const corps = (await res.json()) as { charmees: CibleDeJet[] };
+  return corps.charmees;
+}
