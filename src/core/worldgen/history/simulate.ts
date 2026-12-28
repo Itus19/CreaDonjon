@@ -193,6 +193,10 @@ export type HistoryEvent =
   | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
   /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
   | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" }
+  /** V4-215 — une ville marchande prend sa foire annuelle ; `stateId` : son maître. */
+  | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
+  /** V4-215 — une foire née en `since` ne se tient plus. */
+  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -314,6 +318,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   played_fact: 45,
   road_built: 46,
   road_lost: 47,
+  fair_founded: 48,
+  fair_lost: 49,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

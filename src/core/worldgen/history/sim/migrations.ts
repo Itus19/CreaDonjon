@@ -2,6 +2,7 @@ import { etatsEnGuerre, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { facteurDAttrait } from "./foires";
 import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
 import { accueillirReligion, partirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 import { effetDe } from "./reponses";
@@ -185,7 +186,7 @@ export function migrer(
   for (let j = 0; j < n; j++) {
     difficile[j] =
       state.sites[j].founded && enDifficulte(state, j, travail.enGuerre) ? 1 : 0;
-    accueil[j] = facteurDAccueil(state, j) * effetDe(state, j, "accueil");
+    accueil[j] = facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j);
   }
   const lente = (year - state.startYear) % PAS_LENT === 0;
   const echange = lente ? ECHANGE * PAS_LENT : 0;
@@ -312,6 +313,13 @@ export function migrer(
   }
 }
 
+/** V4-215 — ce qu'une voisine a d'attirant, vue de la ville `i` : les poids de `migrer`, pour un seul lien. 0 si elles ne sont pas voisines. */
+export function attraitDuLien(state: WorldSimState, monde: MondeSim, i: number, j: number, enGuerre: ReadonlySet<string>): number {
+  const v = monde.voisins[i].indexOf(j);
+  if (v < 0 || !state.sites[j].founded) return 0;
+  return attraitDe(state.population.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][v]) * facteurDAccueil(state, j) * facteurDAttrait(state, j);
+}
+
 /**
  * V4-214 — les gens qui passent en un an d'une ville à une voisine (le demi-lien
  * `v` de la ville `i`), relus de l'état : les départs et les échanges ordinaires
@@ -325,7 +333,7 @@ export function passagesDuDemiLien(state: WorldSimState, year: number, monde: Mo
   const poidsDe = (w: number): number => {
     const j = monde.voisins[i][w];
     if (!state.sites[j].founded) return 0;
-    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil");
+    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j);
   };
   let total = 0;
   for (let w = 0; w < monde.voisins[i].length; w++) total += poidsDe(w);

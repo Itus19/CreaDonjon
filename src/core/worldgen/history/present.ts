@@ -8,6 +8,7 @@ import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
@@ -40,6 +41,8 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
+  passages: PassageDeVille[] | null;
   /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
   lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
@@ -158,6 +161,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
     lignees: ligneesDe(siteId, present.ancestry),
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
@@ -238,6 +242,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.passages ? { passages: present.passages } : {}),
     ...(present.lignees ? { ancestry: present.lignees } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
@@ -257,8 +262,8 @@ type PresentDuResume = NonNullable<HistorySummary["present"]>;
 type VilleAuPresent = PresentDuResume["towns"][number];
 
 /**
- * V4-220 (§13.8) — le résumé après le rattrapage d'UNE ville : sa famine et son
- * épidémie du moment (`frais`, le présent recalculé sur son état), rien d'autre.
+ * V4-220 (§13.8) — le résumé après le rattrapage d'UNE ville : sa famine, son
+ * épidémie et ceux qui y viennent (`frais`, le présent recalculé sur son état), rien d'autre.
  * Un malheur en cours qui n'y est plus vient de finir. `null` : rien n'a changé.
  */
 export function resumeApresLeRattrapage(resume: HistorySummary, siteId: string, frais: PresentDuResume, annee: number): HistorySummary | null {
@@ -269,6 +274,8 @@ export function resumeApresLeRattrapage(resume: HistorySummary, siteId: string, 
   const famine: VilleAuPresent[1] = neuf?.[1] ?? (avant[1] && avant[1][1] === null ? [avant[1][0], annee, avant[1][2], avant[1][3]] : avant[1]);
   const epidemie: VilleAuPresent[2] = neuf?.[2] ?? (avant[2] && avant[2][1] === null ? [avant[2][0], annee, avant[2][2]] : avant[2]);
   const apres: VilleAuPresent = [siteId, famine, epidemie, avant[3]];
-  if (JSON.stringify(apres) === JSON.stringify(avant)) return null;
-  return { ...resume, present: { ...present, towns: [...present.towns.filter((t) => t[0] !== siteId), apres] } };
+  const ici = (p: PresentDuResume["passages"]) => (p ?? []).filter((x) => x[1] === siteId);
+  const passages = frais.passages && present.passages ? [...present.passages.filter((x) => x[1] !== siteId), ...ici(frais.passages)] : present.passages;
+  if (JSON.stringify(apres) === JSON.stringify(avant) && JSON.stringify(ici(passages)) === JSON.stringify(ici(present.passages))) return null;
+  return { ...resume, present: { ...present, ...(passages ? { passages } : {}), towns: [...present.towns.filter((t) => t[0] !== siteId), apres] } };
 }

@@ -88,7 +88,7 @@ export function usagesAvantLeRepos(entree: { retour: number; cles: Readonly<Reco
  */
 export function vieDansLaScene(scene: SceneState, entityId: string, lignes?: readonly LigneAgenda[]): { seed?: number; archetype?: LifeArchetype; agenda: AgendaEntry[]; conditions: LifeCondition[] } {
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  const o = life ? attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((p) => p.entityId === entityId) : undefined;
+  const o = life ? attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((p) => p.entityId === entityId) : undefined;
   const archetype = o ? archetypeParCle(o.archetype) : null;
   const { agenda, conditions } = agendaDe(lignes ?? life?.agenda ?? [], { entityId, ...(o ? { seed: o.seed } : {}) });
   return { agenda, conditions, ...(o && archetype ? { seed: o.seed, archetype } : {}) };
