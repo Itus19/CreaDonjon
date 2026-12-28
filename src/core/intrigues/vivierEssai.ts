@@ -112,6 +112,9 @@ export const VIVIER_DES_GABARITS: CastPool = {
     p("demunie_rena", "journalier", "comfort", { pression: 75 }),
     // V4-49 : la seule qui cache un amour.
     p("amante_ysolde", "artisan", "love", { amourCache: true }),
+    // V4-39 : les seules personnes d'Hornver qui soient d'une institution.
+    p("syndic_aldric", "marchand_etabli", "wealth", { institution: "merchant_guild" }),
+    p("echevine_berthe", "noble", "duty", { institution: "town_council" }),
   ],
   relations: [
     ...relations,

@@ -3,6 +3,10 @@ import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
 import { ecartsDesMoeurs } from "../moeurs";
 import { admetUneFormeDure, ADMISE, RANG_DE_FORME } from "../../../servitude";
+import { aSaFoire } from "../foires";
+import { passagesDe } from "../passages";
+import type { CranDuTrafic } from "../crans";
+import { traficDuLien } from "../mesures";
 import { divergenceDesReponses } from "../reponses";
 import type { Mesure, Passage, Verification } from "./banc";
 
@@ -64,6 +68,34 @@ const budget = (couches: readonly Couche[], max: number | null, cle: string, lib
   ...(max === null ? {} : { max }),
   chrono: true,
   mesure: (p) => par(couches.reduce((a, c) => a + (p.chrono?.[c] ?? 0), 0), 1),
+});
+
+/** V4-214 — la part des liens de terre à un cran de trafic, au présent. */
+const partDuCran = (cran: CranDuTrafic, nom: string, min: number, max: number): Verification => ({
+  cle: `liens_${cran}`,
+  libelle: `Liens de terre ${nom}, au présent`,
+  min,
+  max,
+  pourcent: true,
+  mesure: ({ sim }) => {
+    const { liens, siteIds } = sim.monde;
+    let n = 0;
+    for (let l = 0; l < liens.a.length; l++) if (traficDuLien(sim.state, sim.monde, siteIds[liens.a[l]], siteIds[liens.b[l]])?.cran === cran) n += 1;
+    return par(n, liens.a.length);
+  },
+});
+
+/** V4-216 — la part des bandes finies de cette façon. */
+const partDesFins = (fin: "dispersee" | "detruite" | "seigneur" | "engagee", nom: string, min?: number, max?: number): Verification => ({
+  cle: `bandes_${fin}`,
+  libelle: `Bandes ${nom}, parmi celles qui ont fini`,
+  ...(min === undefined ? {} : { min }),
+  ...(max === undefined ? {} : { max }),
+  pourcent: true,
+  mesure: ({ sim }) => {
+    const finies = de(sim.journal, "band").filter((b) => b.end !== null);
+    return par(finies.filter((b) => b.end === fin).length, finies.length);
+  },
 });
 
 export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
@@ -357,6 +389,23 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les routes (V4-214, §13.9) —
+  partDuCran("desert", "déserts", 0.1, 0.25),
+  partDuCran("peu_frequente", "peu fréquentés", 0.25, 0.4),
+  partDuCran("ordinaire", "ordinaires", 0.25, 0.4),
+  partDuCran("frequente", "fréquentés", 0.08, 0.2),
+  partDuCran("grand_axe", "grands axes", 0.02, 0.08),
+  {
+    cle: "routes_qui_changent",
+    libelle: "Changements de genre par siècle, pour cent routes de la carte (elle interdit aux autres liens d'en devenir une)",
+    min: 0.02,
+    max: 0.08,
+    pourcent: true,
+    mesure: (p) => {
+      const n = de(p.sim.journal, "road_built").length + de(p.sim.journal, "road_lost").length;
+      return par(n, (p.sim.monde.liens.route.reduce((a, r) => a + r, 0) * p.annees) / 100);
+    },
+  },
   // — Les réponses aux crises (V4-36, §15.6) —
   {
     cle: "capitales_aux_traces_differentes",
@@ -421,13 +470,124 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     mesure: (p) => par(de(p.sim.journal, "abolition").length > 0 ? 1 : 0, 1),
   },
 
+  // — La société (V4-39, §27) —
+  {
+    cle: "institutions_par_ville",
+    libelle: "Institutions d'une ville de 3 000 âmes ou plus, au présent",
+    min: 1,
+    max: 3,
+    mesure: (p) => {
+      const { sites, population, societe } = p.sim.state;
+      const villes = sites.flatMap((x, i) => (x.founded && population.pop[i] >= 3_000 ? [i] : []));
+      return par(villes.reduce((a, i) => a + (societe?.villes[i].length ?? 0), 0), societe === undefined ? 0 : villes.length);
+    },
+  },
+  {
+    cle: "institutions_seculaires",
+    libelle: "Institutions du présent qui ont plus de deux siècles",
+    long: { min: 0.1, max: 0.6 },
+    court: {},
+    pourcent: true,
+    mesure: (p) => {
+      const toutes = p.sim.state.societe?.villes.flat() ?? [];
+      return par(toutes.filter((x) => p.sim.state.presentYear - x[2] > 200).length, toutes.length);
+    },
+  },
+
+  // — Les passages (V4-215, §13.3 et §13.9) —
+  {
+    cle: "villes_a_foire",
+    libelle: "Villes vivantes qui ont leur foire, au présent",
+    min: 0.03,
+    max: 0.1,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const vivantes = sim.state.sites.flatMap((s, i) => (s.founded ? [i] : []));
+      return par(vivantes.filter((i) => aSaFoire(sim.state, i)).length, vivantes.length);
+    },
+  },
+  {
+    cle: "pelerinages_vers_une_religion_eteinte",
+    libelle: "Pèlerinages vers une religion éteinte, au présent",
+    invariant: true,
+    max: 0,
+    mesure: ({ sim, world }) => {
+      const morts = new Set(sim.state.religions?.ids.filter((_, k) => sim.state.religions!.mort[k] !== null));
+      return par(passagesDe(world, sim.monde, sim.state).filter((p) => p.religionId !== undefined && morts.has(p.religionId)).length, 1);
+    },
+  },
+
+  // — Les bandes (V4-216, §13.4 et §13.9) —
+  {
+    cle: "bandes_vivantes",
+    libelle: "Bandes vivantes pour cent villes, moyenne sur les cinq cents dernières années",
+    min: 100 / 40,
+    max: 100 / 15,
+    mesure: (p) => {
+      const fin = p.sim.state.presentYear;
+      const debut = Math.max(p.sim.startYear, fin - 500);
+      const annees = de(p.sim.journal, "band").reduce((n, b) => n + Math.max(0, (b.endYear ?? fin) - Math.max(debut, b.year)), 0);
+      return par((100 * annees) / (fin - debut), p.sim.state.sites.filter((s) => s.founded).length);
+    },
+  },
+  {
+    cle: "duree_d_une_bande",
+    libelle: "Durée de vie médiane d'une bande (ans)",
+    min: 5,
+    max: 25,
+    mesure: (p) => {
+      const durees = de(p.sim.journal, "band").flatMap((b) => (b.endYear === null ? [] : [b.endYear - b.year])).sort((a, b) => a - b);
+      return par(durees[Math.floor(durees.length / 2)] ?? 0, durees.length > 0 ? 1 : 0);
+    },
+  },
+  partDesFins("dispersee", "dispersées", 0.5, 0.7),
+  partDesFins("detruite", "détruites", 0.2, 0.35),
+  partDesFins("seigneur", "devenues seigneurs", 0.01, 0.05),
+  partDesFins("engagee", "engagées par un État (lecture : le reste)"),
+  {
+    cle: "bandes_chez_les_vaincus",
+    libelle: "Naissances dans les cinq ans après une défaite, chez le vaincu, rapportées au taux de tous les États",
+    min: 2,
+    mesure: (p) => {
+      const { state, journal, startYear } = p.sim;
+      const bandes = de(journal, "band").filter((b) => b.stateId !== null);
+      const apres = new Map<string, Set<number>>();
+      for (const e of de(journal, "war_end")) {
+        if (e.winner === null) continue;
+        // Le chef vaincu : c'est lui que la défaite touche (`guerres.defaiteEn`).
+        const vaincu = (e.winner === "attackers" ? e.defenders : e.attackers)[0];
+        const annees = apres.get(vaincu) ?? new Set<number>();
+        for (let y = e.year + 1; y <= e.year + 5 && y < state.presentYear; y++) annees.add(y);
+        apres.set(vaincu, annees);
+      }
+      const chezLui = bandes.filter((b) => apres.get(b.stateId!)?.has(b.year)).length;
+      const anneesVaincues = [...apres.values()].reduce((n, s) => n + s.size, 0);
+      const anneesDEtat = state.states.reduce((n, s) => n + (s.naissance === null ? 0 : (s.mort ?? state.presentYear) - Math.max(startYear, s.naissance)), 0);
+      return par(anneesVaincues === 0 || bandes.length === 0 ? 0 : (chezLui / anneesVaincues) * (anneesDEtat / bandes.length), bandes.length === 0 ? 0 : 1);
+    },
+  },
+  {
+    cle: "famines_nees_d_une_bande",
+    libelle: "Famines dont la seule cause est une bande",
+    max: 0,
+    invariant: true,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const famines = de(sim.journal, "famine") as SimEvent[];
+      return par(famines.filter((f) => f.cause !== undefined && "because" in f.cause && f.cause.because.length > 0 && f.cause.because.every((id) => id.startsWith("band:"))).length, famines.length);
+    },
+  },
+
   // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
   budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
   budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
   budget(["recoltes"], 150, "temps_recoltes", "Temps de la couche récoltes (ms)"),
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
+  budget(["routes"], 40, "temps_routes", "Temps de la couche des routes (ms, §13.9)"),
+  budget(["bandes"], 30, "temps_bandes", "Temps de la couche des bandes (ms, §13.4)"),
   budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
+  budget(["edits"], 150, "temps_edits", "Temps des édits sur le commerce (ms)"),
   budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
@@ -437,7 +597,8 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["puissances"], 150, "temps_puissances", "Temps de la couche des puissances et de la magie (ms)"),
   budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
+  budget(["societe"], 150, "temps_societe", "Temps de la couche de la société (ms)"),
   budget(["servitude"], 150, "temps_servitude", "Temps de la couche de la servitude (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];

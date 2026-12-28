@@ -6,9 +6,9 @@ import { tirage } from "./couches";
 import type { TravailEconomie } from "./economie";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
-import { gardeDeLEtat, misere } from "./mesures";
+import { gardeDeLEtat, misere } from "./garde";
 import type { MondeSim } from "./monde";
-import { voisinages, type TravailPolitique } from "./politique";
+import { assurerTaillePolitique, voisinages, type TravailPolitique } from "./politique";
 
 /**
  * V4-217 (specs/histoire-du-monde.md §13.5) — les drogues et les commerces du
@@ -198,8 +198,11 @@ function decreter(state: WorldSimState, monde: MondeSim, v: ViceSim, e: number, 
   emit({ kind: "vice_policy", year, stateId: state.states[e].id, trade: commerce, from: avant, to: apres }, cause);
   if (commerce !== 0 || apres !== INTERDIT) return;
   v.interditEn[e] = year;
-  // La politique ne relève les voisins que plus tard dans l'année : à la reprise d'un monde, ils ne sont pas encore connus.
-  if (tp.carteChangee) voisinages(state, monde, tp);
+  // La politique ne met ses tableaux à jour que plus tard dans l'année : à la reprise d'un monde les voisins ne sont pas
+  // encore connus, un État né l'an dernier n'y a pas sa place, une ville désertée y compte encore. On les relève donc
+  // toujours ici, pour que dix fois un an vaillent dix ans.
+  assurerTaillePolitique(state, monde, tp);
+  voisinages(state, monde, tp);
   const S = state.states.length;
   const rel = state.politique.relation;
   for (let f = 0; f < S; f++) {

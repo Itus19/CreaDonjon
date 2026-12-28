@@ -21,6 +21,7 @@ export function referencesDeFiche(blockType: string, data: unknown): { ruleKeys:
     if (parsed.success) {
       const c = parsed.data;
       if (c.species) refs.push(c.species);
+      refs.push(...(c.ancestries ?? []));
       if (c.background) refs.push(c.background);
       for (const cl of c.classes) {
         refs.push(cl.class);

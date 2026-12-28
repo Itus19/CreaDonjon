@@ -4,6 +4,7 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 import type { HistoryEvent } from "../simulate";
+import { effetDesInstitutions } from "./societe";
 
 /**
  * V4-48 (specs/histoire-du-monde.md §18) — La monnaie et la dette. Un État dont
@@ -55,6 +56,10 @@ const REVOLTE_TITRE = 0.2;
 /** Une monnaie qui vaut moitié moins retire 2 % de richesse par an aux villes. */
 const APPAUVRISSEMENT = 0.02;
 
+/** V4-87 — chaque denrée taxée se sent dans tous les prix : un dixième de plus, au moment de se soulever. */
+const POIDS_D_UNE_TAXE = 0.1;
+const poidsDesTaxes = (state: WorldSimState, e: number): number => 1 + POIDS_D_UNE_TAXE * (state.edits?.enVigueur[e] ?? []).filter((x) => x.politique === "tax").length;
+
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
 /** Une bonne monnaie partout, aucune dette. */
@@ -105,6 +110,8 @@ function chercherPreteuse(state: WorldSimState, e: number, monde: MondeSim, t: T
     }
     let volume = 0;
     for (let v = t.debut[i]; v < t.debut[i + 1]; v++) volume += t.volume[v];
+    // V4-39 : une guilde ou un temple riche prête plus volontiers, et de plus loin.
+    volume *= effetDesInstitutions(state, i, "credit");
     if (f === e) volume *= CHEZ_SOI;
     if (volume <= plusFort) continue;
     plusFort = volume;
@@ -213,7 +220,7 @@ export function stepMonnaie(state: WorldSimState, year: number, monde: MondeSim,
     // 4. La révolte fiscale : les prix et l'impôt d'un État à court soulèvent sa plus grande ville hors de la capitale.
     const altereeEn = m.altereeEn[e];
     const derniere = m.revolteEn[e];
-    if (eco.tresor[e] < 0 && altereeEn !== null && m.titre[e] < 1 && m.prix[e] >= REVOLTE_PRIX && etat.stabilite < REVOLTE_STABILITE && (derniere === null || year - derniere >= REVOLTE_REPOS)) {
+    if (eco.tresor[e] < 0 && altereeEn !== null && m.titre[e] < 1 && m.prix[e] * poidsDesTaxes(state, e) >= REVOLTE_PRIX && etat.stabilite < REVOLTE_STABILITE && (derniere === null || year - derniere >= REVOLTE_REPOS)) {
       const ville = secondeVille(state, e, capitale);
       if (ville >= 0) {
         m.revolteEn[e] = year;

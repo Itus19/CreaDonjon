@@ -7,6 +7,7 @@ import type { WorldviewBlockData } from "../schemas/blocks/worldview";
 import type { LifeArchetype } from "./archetypes";
 import { deriveSeed } from "./seed";
 import { ADMISE, statutDeForme } from "./servitude";
+import { institutionDeLaPersonne, type PersonneDeSociete } from "./societeEnVille";
 import { statutDeLaPersonne, type StatutDUnePersonne } from "./servitudeEnVille";
 
 /**
@@ -94,6 +95,15 @@ export interface PersonneDeCondition {
 
 export const estAdulte = (p: Pick<PersonneDeCondition, "archetype" | "age" | "adulte">): boolean => p.archetype !== "enfant" && (p.age === undefined || p.age >= (p.adulte ?? 18));
 
+/** V4-39 — la même personne, telle que la société de sa ville la lit. */
+export const personneDeSociete = (p: PersonneDeCondition, ville: SettlementBlockData): PersonneDeSociete => {
+  const adulte = estAdulte(p);
+  return { seed: p.seed, archetype: p.archetype, adulte, tenue: statutDeCondition(p, ville) === "enslaved" };
+};
+
+const statutDeCondition = (p: PersonneDeCondition, ville: SettlementBlockData): StatutDUnePersonne | null =>
+  statutDeLaPersonne({ seed: p.seed, age: p.age ?? (estAdulte(p) ? 30 : 0), adulte: p.adulte ?? 18, chef: p.chef === true }, ville);
+
 /** La condition d'une personne dans sa ville : même personne, même ville, même condition. */
 export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData): Condition {
   const rng = new SeededRng(deriveSeed(p.seed, "condition"));
@@ -102,7 +112,7 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   const [uAisance, uVille, uFamine, uDette, uPoids, uEnvers, uTravail] = [de(), de(), de(), de(), de(), de(), de()];
 
   const adulte = estAdulte(p);
-  const statut = statutDeLaPersonne({ seed: p.seed, age: p.age ?? (adulte ? 30 : 0), adulte: p.adulte ?? 18, chef: p.chef === true }, ville);
+  const statut = statutDeCondition(p, ville);
   const famine = famineEnCours(ville);
 
   const parts = (p.archetype ? PARTS[p.archetype] : undefined) ?? PARTS_ORDINAIRES;
@@ -112,12 +122,16 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   if (MISERE_DE[ville.wealth] + (famine ? MISERE_DE_LA_FAMINE : 0) > VILLE_PAUVRE && uVille >= PART_EPARGNEE) rang -= 1;
   if (famine && uFamine >= PART_EPARGNEE) rang -= 1;
   if (ville.wealth === "reputee" && uVille >= PART_EPARGNEE) rang += 1;
+  // V4-39 : une institution ne laisse pas un des siens dans la misère, sauf si une intrigue l'y a mis.
+  if (rang < 1 && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null) rang = 1;
   if (p.ruinee || p.demunie || statut === "enslaved") rang = 0;
   const aisance = AISANCES[Math.min(4, Math.max(0, rang))]!;
 
   const tenue = statut === "enslaved" || !adulte;
   const endettee = !tenue && (p.ruinee === true || uDette < (cran(aisance) <= 1 ? 1 / 3 : 1 / 10));
-  const envers: Creancier = uEnvers < 0.5 ? "person" : uEnvers < 0.75 ? "guild" : uEnvers < 0.9 ? "temple" : "state";
+  // V4-39 : dans une ville dont on connaît la société, on ne doit à une guilde que s'il y en a une.
+  const guilde = ville.history_present?.society?.institutions.some((x) => x.key === "merchant_guild" || x.key === "craft_guilds") ?? true;
+  const envers: Creancier = uEnvers < 0.5 || (uEnvers < 0.75 && !guilde) ? "person" : uEnvers < 0.75 ? "guild" : uEnvers < 0.9 ? "temple" : "state";
   const travail = tenue || p.chef || !p.archetype || !A_LA_JOURNEE.has(p.archetype) ? "steady" : uTravail < SANS_TRAVAIL[aisance] ? "none" : "precarious";
   return {
     aisance,

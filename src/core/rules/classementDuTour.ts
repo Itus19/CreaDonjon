@@ -1,7 +1,9 @@
 import type { CheckTier } from "./checkDifficulty";
 import { lectureSure, type IntentCatalog } from "./intent";
+import { questionAuMonde, type LexiqueDesTests } from "./testsProbables";
 import { sommeilDemande } from "./sleepRest";
 import { lireFabrication } from "./fabrication";
+import type { OracleLikelihood } from "./oracle";
 
 /**
  * V3.2-272 (ADR 0145) — faut-il demander au modèle de classer ce tour ?
@@ -27,7 +29,11 @@ export type DecisionClassement =
   /** V4-89 : une fabrication — le moteur vérifie outil, maîtrises et matières, sans aucun jet. */
   | { kind: "fabrication" }
   /** Le test que la barre envoie est celui que la phrase désigne sans doute : le moteur pose le palier. */
-  | { kind: "test"; tier: CheckTier };
+  | { kind: "test"; tier: CheckTier }
+  /** V4-25 : la phrase demande au monde ce que rien ne fixe ; le moteur lance l'oracle. */
+  | { kind: "oracle"; likelihood: OracleLikelihood }
+  /** V4-25 : rien à classer, le tour se joue sans jet. */
+  | { kind: "sans_jet" };
 
 export function decideClassement(p: { text: string; choice: ChoixAClasser; catalog: IntentCatalog }): DecisionClassement {
   if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : lireFabrication(p.text) ? { kind: "fabrication" } : { kind: "modele" };
@@ -35,4 +41,17 @@ export function decideClassement(p: { text: string; choice: ChoixAClasser; catal
   // Le test envoyé doit être celui de la phrase : un choix venu d'ailleurs (barre changée sans être marquée corrigée) repasse par le modèle.
   if (lue && lue.kind === p.choice.kind && lue.id === p.choice.actionId) return { kind: "test", tier: PALIER_SANS_MODELE };
   return { kind: "modele" };
+}
+
+/**
+ * V4-25 (ADR 0148) — La même décision quand l'IA ne fait que conter : aucun
+ * modèle. La barre a déjà posé la question quand la phrase le demandait
+ * (`testsProbables`) : un test qui arrive ici a été lu, ou choisi. Tout le
+ * reste se joue sans jet, sauf la question posée au monde.
+ */
+export function decideSansModele(p: { text: string; choice: ChoixAClasser; lexique: LexiqueDesTests }): Exclude<DecisionClassement, { kind: "modele" }> {
+  if (p.choice.kind !== "free") return { kind: "test", tier: PALIER_SANS_MODELE };
+  if (sommeilDemande(p.text)) return { kind: "sommeil" };
+  if (lireFabrication(p.text)) return { kind: "fabrication" };
+  return questionAuMonde(p.text, p.lexique) ? { kind: "oracle", likelihood: "incertain" } : { kind: "sans_jet" };
 }

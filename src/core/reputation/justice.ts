@@ -69,8 +69,28 @@ export function suiteDeLaLoi(loi: LoiDeLaVille, acte: { kind: DeedKind; gravite:
   const delit = delitDuHautFait(acte.kind);
   if (delit === null || loi.peines[delit] === "tolerated") return { issue: "rien" };
   if (tirage >= chanceDeLaGarde(loi, { gravite: acte.gravite, temoins: acte.temoins })) return { issue: "rien" };
-  const statut = echappe(loi, acte.palier) && delit !== "murder" ? "graciee" : "attendue";
-  return { issue: "affaire", affaire: { delit, peine: peineDuCas(loi.peines[delit], acte.gravite), montantCp: Math.round((loi.amendesCp[delit] * (1 + 0.5 * rangDeGravite(acte.gravite))) / 100) * 100, statut, depuis: acte.heure, lieuId: acte.lieuId } };
+  return { issue: "affaire", affaire: affaireDe(loi, delit, acte) };
+}
+
+function affaireDe(loi: LoiDeLaVille, delit: Delit, p: { gravite: DeedGravity; palier?: PalierDeVie; heure: number; lieuId: string | null }): Affaire {
+  const statut = echappe(loi, p.palier) && delit !== "murder" ? "graciee" : "attendue";
+  return { delit, peine: peineDuCas(loi.peines[delit], p.gravite), montantCp: Math.round((loi.amendesCp[delit] * (1 + 0.5 * rangDeGravite(p.gravite))) / 100) * 100, statut, depuis: p.heure, lieuId: p.lieuId };
+}
+
+/**
+ * V4-88 — Le personnage est pris à trafiquer, ou à la porte avec ce qu'il
+ * cachait. La garde est déjà prévenue : aucun dé de plus. `null` : la ville
+ * ferme les yeux. À la porte (`surPlace`), elle attend sa réponse tout de suite.
+ */
+export function affaireDeContrebande(loi: LoiDeLaVille, p: { gravite: DeedGravity; palier?: PalierDeVie; heure: number; lieuId: string | null; surPlace: boolean }): Affaire | null {
+  if (loi.peines.smuggling === "tolerated") return null;
+  const affaire = affaireDe(loi, "smuggling", p);
+  return p.surPlace && affaire.statut === "attendue" ? { ...affaire, statut: "posee" } : affaire;
+}
+
+/** La garde a-t-elle mis la main sur la contrebande ? Oui quand le personnage paie ou se rend ; pas s'il l'achète ou s'enfuit. */
+export function saisitLaContrebande(a: Affaire, reponse: ReponseALaGarde, apres: Affaire | null): boolean {
+  return a.delit === "smuggling" && (reponse === "payer" || reponse === "se_rendre" || (reponse === "partir" && a.peine === "banishment")) && apres?.statut !== "posee" && apres?.statut !== "recherchee";
 }
 
 /** La nouvelle affaire de la ville : la plus grave des deux ; à peine égale, l'ancienne reste si elle court déjà. */

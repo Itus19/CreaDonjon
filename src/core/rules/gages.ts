@@ -41,6 +41,7 @@ const TACHE_PAR_ARCHETYPE: Readonly<Record<string, TacheAGages>> = {
   journalier: "porter",
   personnel_de_lieu: "porter",
   garde: "garder",
+  mercenaire: "garder",
   voyageur: "guider",
   messager: "guider",
   figure_guide: "guider",

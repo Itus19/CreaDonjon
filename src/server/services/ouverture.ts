@@ -102,8 +102,6 @@ export async function ouvrirLaPartie(
     facts: faits,
     changes: [],
     hints: [],
-    // Personne n'a encore rien tenté : aucun jet de PNJ à l'ouverture.
-    npcCheckAllowed: false,
   });
   return { ok: true, narree: narration.ok };
 }

@@ -1,4 +1,7 @@
+import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
+import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
+import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -54,6 +57,11 @@ const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
+
+/** V4-87 — chaque politique répond à une sorte de crise (`choisirLaPolitique`). */
+const POURQUOI_CET_EDIT: Readonly<Record<Politique, string>> = {
+  price_cap: "Le pain manque", ban: "Le grain va au pain d'abord", requisition: "La guerre vide les caisses", tax: "Le trésor doit de l'argent", licensed: "Le trésor doit de l'argent", monopoly: "Le trésor doit de l'argent", state_run: "Le trésor doit de l'argent",
+};
 
 /** « 1 240 » : un nombre de gens, avec l'espace des milliers. */
 const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
@@ -434,6 +442,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "notable",
       };
     }
+    // V4-87 — un édit sur le commerce d'une famille de denrées.
+    if (event.kind === "edict") {
+      const nom = nomDeLEdit(event);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.outcome === "issued" ? `${nom} : édit ${de(nameOf(event.stateId))}` : `${nom} : fin de l'édit ${de(nameOf(event.stateId))}`,
+        summary: event.outcome === "issued" ? `${POURQUOI_CET_EDIT[event.policy]} : ${effetDeLaPolitique(event.policy)}.` : "Le commerce redevient libre.",
+        visibility,
+        scope: event.outcome === "issued" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "tax_revolt") {
       return {
         id: `history:${idOf(event)}`,
@@ -471,6 +492,60 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         ].filter((x) => x !== "").join(" "),
         visibility,
         scope: "major",
+      };
+    }
+    // V4-220 — un fait de la partie que l'histoire a retenu.
+    if (event.kind === "played_fact") {
+      const ville = event.siteId === null ? null : (siteName.get(event.siteId) ?? event.siteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
+        summary: event.title !== null && ville ? `À ${ville}.` : "",
+        visibility,
+        scope: event.fact === "haut_fait" ? "notable" : "detail",
+      };
+    }
+    // V4-214 — un chemin se fait ou se perd.
+    if (event.kind === "road_built" || event.kind === "road_lost") {
+      const [a, b] = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const route = event.kind === "road_built" ? event.to === "road" : event.to === "trail";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "road_built" ? `${route ? "Une route" : "Un sentier"} entre ${a} et ${b}` : route ? `La route entre ${a} et ${b} se perd` : `Le chemin entre ${a} et ${b} s'efface`,
+        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-215 — une foire naît ou se tait.
+    if (event.kind === "fair_founded" || event.kind === "fair_lost") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const nait = event.kind === "fair_founded";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: nait ? `La première foire ${de(ville)}` : `La foire ${de(ville)} ne se tient plus`,
+        summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-216 — une bande, de sa naissance à sa fin.
+    if (event.kind === "band") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "war",
+        title: `${capitalize(BANDE_FR[event.band].une)} autour ${de(ville)}`,
+        summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${FIN_DE_BANDE_FR[event.end]}`}`,
+        visibility,
+        scope: event.end === "seigneur" ? "notable" : "detail",
       };
     }
     if (event.kind === "faith") {
@@ -611,6 +686,32 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    // V4-39 — les institutions d'une ville : ce qui les fonde, ce qui les finit.
+    if (event.kind === "institution_founded") {
+      const def = INSTITUTIONS[event.institution];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${def.nom} : ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : "Les gens de la ville la voulaient.",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "institution_ended") {
+      const def = INSTITUTIONS[event.institution];
+      const age = event.year - event.since;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Disparition : ${def.nom}, ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${PHRASE_DE_FIN[event.reason]}${age >= 50 ? ` C'était là depuis ${age} ans.` : ""}`,
+        visibility,
+        scope: age >= 200 ? "notable" : "detail",
       };
     }
     if (event.kind === "town_renamed") {

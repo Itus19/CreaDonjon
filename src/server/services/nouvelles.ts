@@ -77,7 +77,7 @@ export async function annoncerLaNouvelle(
   await ecrireHautsFaits(
     supabase,
     { worldId: p.worldId, campaignId: p.campaignId, sessionEventId: p.sessionEventId, callerId: p.callerId, pcEntityId: p.pcEntityId, pcName: p.pcName, placeId: scene.locationId, hour: heure, presentIds: presents, anonymousWitnesses: figurants },
-    [{ kind: "service_rendu", gravity: utile ? "notable" : "mineur", victimId: null, victimeTemoin: true, origin: "engine", proposalId: null, phrase: `a apporté avant tout le monde la nouvelle de ${nouvelle.ville} (${quoi})` }]
+    [{ kind: "service_rendu", gravity: utile ? "notable" : "mineur", victimId: null, victimeTemoin: true, phrase: `a apporté avant tout le monde la nouvelle de ${nouvelle.ville} (${quoi})` }]
   );
   for (const npcId of presents) {
     const r = await addAttitudeEvent(supabase, {

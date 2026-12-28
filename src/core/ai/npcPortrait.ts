@@ -1,68 +1,36 @@
-import { z } from "zod";
-import { fenceUntrustedData } from "./promptSafety";
+import { VALEURS_DES_TRAITS, couleursDites, traitsEnMots, type TraitsLus } from "../worldgen/traits";
+import { nettoyerRecit } from "./conteuse";
+import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "./promptSafety";
 
 /**
- * V3.2-54 (retour de l'auteur, 27 novembre) — Le portrait d'un PNJ : un
- * premier bloc « Apparence » qui ne décrit que ce qu'on voit (taille,
- * corpulence, âge, cheveux, visage, vêtements, équipement porté, allure),
- * assez riche pour servir tel quel de consigne à un générateur d'images.
- * Ce que le PNJ sait ou cache n'y entre jamais : un détail physique caché
- * (un tatouage sous la manche) part dans un bloc réservé au MJ, à découvrir.
+ * V3.2-54, V4-31 (ADR 0148) — Le portrait d'un PNJ, bloc « Apparence » : un
+ * paragraphe romancé que la personne qui joue lit. Les FAITS sont ailleurs :
+ * les traits, tirés par le moteur (`worldgen/traits.ts`) et rangés dans
+ * l'encadré de la page. Le moteur ne relit jamais le paragraphe pour en tirer
+ * une donnée ; il le refuse seulement s'il contredit un trait.
  *
- * L'IA rédige, le code décide (règle 9) : la sortie passe par ce schéma
- * fermé, puis par `ai_proposals` ; l'équipement décrit est celui que le
- * moteur a tiré, jamais une arme inventée.
+ * Un signe caché (un tatouage sous la manche) ne part jamais au modèle : la
+ * sortie est lue par la personne qui joue (règle 11).
  */
 
 export const APPEARANCE_LABEL = "Apparence";
 export const HIDDEN_LABEL = "Ce qui ne se voit pas";
 
-/** Assez long pour nourrir une image (une centaine de mots), assez court pour rester un portrait. */
-const APPEARANCE_MIN = 200;
+/** Un paragraphe : assez long pour être un portrait, assez court pour qu'un petit modèle le tienne. */
+const APPEARANCE_MIN = 120;
 const APPEARANCE_MAX = 1600;
-
-export const npcPortraitSchema = z
-  .object({
-    apparence: z.string().trim().min(APPEARANCE_MIN).max(APPEARANCE_MAX),
-    cache: z
-      .string()
-      .trim()
-      .max(300)
-      .optional()
-      .transform((v) => (v === undefined || v === "" ? undefined : v)),
-  })
-  .strict();
-export type NpcPortrait = z.infer<typeof npcPortraitSchema>;
-
-export const NPC_PORTRAIT_TOOL = "portrait_pnj";
-
-export const npcPortraitToolSchema = {
-  type: "object",
-  properties: {
-    apparence: {
-      type: "string",
-      description:
-        "Un seul paragraphe de 90 à 160 mots, en français, à la troisième personne : uniquement ce qu'on voit, du général au détail.",
-    },
-    cache: {
-      type: "string",
-      description: "Facultatif : une phrase, un détail physique que les vêtements ou la posture cachent (tatouage, cicatrice, marque). Jamais un objet ni une arme.",
-    },
-  },
-  required: ["apparence"],
-} as const;
 
 export interface NpcPortraitInput {
   /** Le libellé de la fiche (« Aubergiste, d'âge mûr ») : jamais un vrai nom secret. */
   label: string;
+  /** Les traits rangés sur sa page (`lireLesTraits`) : des faits, à ne pas contredire. */
+  mots: TraitsLus["mots"];
   /** Le texte déjà écrit sur le PNJ (bloc Description) : à ne pas contredire. */
   description?: string;
   /** Les objets portés à la vue de tous, tirés par le moteur (`seenAtAGlance`). */
   worn: readonly string[];
-  /** Le lieu, pour le registre des vêtements (« une auberge de bourg »). */
-  place?: string;
-  /** La narration du tour où le PNJ est vu : ce qu'elle a montré de lui entre au portrait. */
-  narration?: string;
+  /** V4-33 — l'air de famille avec un parent que le personnage connaît (« les yeux de Mabelle ») : un fait du moteur. */
+  ressemblances?: readonly string[];
 }
 
 export interface PortraitMessage {
@@ -71,27 +39,61 @@ export interface PortraitMessage {
 }
 
 const SYSTEM = [
-  "Tu es portraitiste pour une partie de jeu de rôle médiéval-fantastique. Tu décris l'apparence d'un personnage non joueur, en français.",
-  "Décris seulement ce qu'un regard attentif voit, dans cet ordre : âge apparent, taille, corpulence, teint, cheveux (couleur, longueur, coiffure), visage (forme, yeux, nez, rides, cicatrices, pilosité), mains, vêtements (coupe, couleurs, matières, usure), équipement porté, posture et allure.",
-  "Sois concret et précis, sans métaphore appuyée : le texte doit pouvoir servir tel quel à un illustrateur.",
-  "Décris tous les objets de la liste « porté » et n'ajoute aucune arme, armure ni objet notable qui n'y figure pas.",
-  "N'écris jamais son nom, ni son histoire, ni ses pensées, ni ce qu'il cache : seulement l'apparence. Ne contredis ni la description ni le récit fournis ; reprends ce qu'ils montrent de lui.",
-  "Dans cache, tu peux proposer un détail physique que l'on ne voit pas au premier regard. Laisse-le vide si rien ne s'impose.",
-  `Réponds via l'outil ${NPC_PORTRAIT_TOOL}, une seule fois.`,
+  "Tu écris le portrait d'une personne dans un jeu de rôle médiéval-fantastique, en français.",
+  "Écris UN paragraphe de 60 à 120 mots, au présent, à la troisième personne, comme dans un roman : ce qu'un regard attentif voit, du général au détail.",
+  "Reprends tous les traits donnés, tels quels : ce sont des faits. N'en change aucun, et n'ajoute aucune autre couleur de cheveux ou d'yeux.",
+  "Si un air de famille est donné, dis-le en quelques mots, avec le nom donné.",
+  "Montre les objets portés, et n'ajoute aucune arme, armure ni objet notable qui n'y figure pas.",
+  "N'écris jamais son nom, ni son histoire, ni ses pensées, ni ce qu'elle cache.",
+  "Rends le paragraphe seul, en texte simple, sans titre ni liste.",
+  UNTRUSTED_DATA_PREAMBLE,
 ].join("\n");
 
-export function buildNpcPortraitMessages(input: NpcPortraitInput): PortraitMessage[] {
+export function buildNpcPortraitMessages(input: NpcPortraitInput, erreurs: readonly string[] = []): PortraitMessage[] {
   const parts = [
-    `Personnage : ${input.label}`,
-    input.place ? `Lieu : ${input.place}` : null,
-    `Porté, visible de tous : ${input.worn.length > 0 ? input.worn.join(", ") : "Rien de notable"}`,
-    input.description?.trim() ? fenceUntrustedData("description", input.description.trim()) : null,
-    input.narration?.trim() ? fenceUntrustedData("recit", input.narration.trim()) : null,
+    fenceDataOnly("personne", input.label),
+    fenceDataOnly("traits", traitsEnMots(input.mots) ?? "Rien de particulier"),
+    fenceDataOnly("porte", input.worn.length > 0 ? input.worn.join(", ") : "Rien de notable"),
+    input.ressemblances?.length ? fenceDataOnly("air-de-famille", input.ressemblances.join(" ; ")) : null,
+    input.description?.trim() ? fenceDataOnly("description", input.description.trim()) : null,
+    erreurs.length > 0 ? `Ton portrait précédent a été refusé : ${erreurs.join(" ; ")}. Réécris-le.` : null,
   ].filter((p): p is string => p !== null);
   return [
     { role: "system", content: SYSTEM },
     { role: "user", content: parts.join("\n\n") },
   ];
+}
+
+/** Des nuances voisines, qu'un portrait peut mêler sans mentir. */
+const NUANCES: Record<string, readonly string[]> = { "poivre et sel": ["gris", "noirs", "blancs"], gris: ["blancs"], blancs: ["gris"], bruns: ["châtains", "noisette"], châtains: ["bruns"], noisette: ["bruns"] };
+
+/**
+ * V4-31 — Ce que le paragraphe dit de faux : une autre couleur de cheveux ou
+ * d'yeux que le trait (`couleursDites`).
+ * Un trait réécrit à la main, hors des listes, n'est pas contrôlé.
+ */
+export function contredit(texte: string, mots: TraitsLus["mots"]): string[] {
+  return (["hair_color", "eyes"] as const).flatMap((trait) => {
+    const noms: Record<string, string> = VALEURS_DES_TRAITS[trait];
+    const vrai = Object.values(noms).find((nom) => nom === mots[trait]);
+    if (!vrai) return [];
+    const dites = couleursDites(trait, texte).map((cle) => noms[cle]!);
+    const fausse = dites.includes(vrai) ? undefined : dites.find((d) => !(NUANCES[vrai] ?? []).includes(d));
+    return fausse ? [`${trait === "eyes" ? "les yeux sont" : "les cheveux sont"} ${vrai}, pas ${fausse}`] : [];
+  });
+}
+
+export type PortraitCheck = { ok: true; apparence: string } | { ok: false; errors: string[] };
+
+/** La sortie du modèle, nettoyée puis contrôlée : un seul paragraphe, d'une longueur de portrait, qui ne contredit aucun trait. */
+export function validerPortrait(brut: string, mots: TraitsLus["mots"]): PortraitCheck {
+  const apparence = (nettoyerRecit(brut) ?? "").replace(/\s*\n+\s*/g, " ").trim();
+  const errors = [
+    ...(apparence.length < APPEARANCE_MIN ? ["le portrait est trop court"] : []),
+    ...(apparence.length > APPEARANCE_MAX ? ["le portrait est trop long"] : []),
+    ...contredit(apparence, mots),
+  ];
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, apparence };
 }
 
 /** Le libellé d'un bloc (`display.label`), tel que l'éditeur l'affiche ; `null` sans libellé. */

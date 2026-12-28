@@ -83,7 +83,8 @@ export interface ForcedMove {
 }
 
 /** V4-113 (brique C12) : où arrive la téléportation — un point vu, ou un lieu décrit sans le voir (Porte dimensionnelle). */
-export const TELEPORT_TARGETS = ["seen", "described"] as const;
+/** V4-247 (Portail arcanique) : `linked_object`, par l'un des deux objets du sort, à côté de l'autre (`portail.ts`). */
+export const TELEPORT_TARGETS = ["seen", "described", "linked_object"] as const;
 export type TeleportTarget = (typeof TELEPORT_TARGETS)[number];
 const ZONE_RANK: Record<TriggerZone, number> = { engaged: 0, near: 1, far: 2 };
 
@@ -936,6 +937,8 @@ export interface TriggerActorState {
   unwilling?: boolean;
   /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). V4-118 (H1) : ou la liste des caractéristiques qu'elle protège. */
   evasion?: Esquive;
+  /** V4-247 (Cercle de pouvoir) : contre cet effet magique, une sauvegarde pour moitié réussie n'inflige rien. Dit par l'appelant. */
+  reussiteSansDegats?: boolean;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
   marks?: readonly { effect: string; source: string }[];
   /**

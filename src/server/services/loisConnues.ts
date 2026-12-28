@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { editsConnus, estUneFacetteDEdit, phraseDeLEdit } from "@/src/core/economie/politiques";
+import { politiquesDeLaVille, zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { DELITS, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
 import { phrasesDesUsages, usagesConnus, usagesDeLIntime } from "@/src/core/worldgen/intime";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -22,6 +23,8 @@ export interface LoisDeLaVille {
   resteAApprendre: boolean;
   /** V4-49 : les usages des couples et des unions qu'il connaît, une phrase chacun. */
   usages: string[];
+  /** V4-87 : ce qu'il sait de ce que l'État règle du commerce. */
+  commerce: string[];
 }
 
 /**
@@ -38,7 +41,8 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const facettes = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [p.entityId], userId: p.userId })).get(p.entityId);
   const connus = loisConnues(facettes ?? []);
   const usagesSus = usagesConnus(facettes ?? []);
-  if (connus.length === 0 && usagesSus.length === 0) return null;
+  const unEdit = [...(facettes ?? [])].some(estUneFacetteDEdit);
+  if (connus.length === 0 && !unEdit && usagesSus.length === 0) return null;
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entityId], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (!ville?.success) {
@@ -47,6 +51,10 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   }
   const { peines } = loiDeLaVille(ville.data);
   const lois = peinesGroupees(Object.fromEntries(connus.map((d) => [d, peines[d]]))).map(({ peine, delits }) => ({ peine: peineEnMots(peine), delits: delits.map(nomDuDelit) }));
-  const usages = usagesDeLIntime(ville.data.history_present);
-  return { lois, resteAApprendre: connus.length < DELITS.length, usages: usages === null ? [] : phrasesDesUsages(usages, usagesSus) };
+  const commerce = editsConnus(facettes ?? [], politiquesDeLaVille(ville.data)).map(phraseDeLEdit);
+  const usagesDeLaVille = usagesDeLIntime(ville.data.history_present);
+  const usages = usagesDeLaVille === null ? [] : phrasesDesUsages(usagesDeLaVille, usagesSus);
+  // L'édit appris a pu être levé depuis.
+  if (lois.length === 0 && commerce.length === 0 && usages.length === 0) return null;
+  return { lois, commerce, usages, resteAApprendre: connus.length < DELITS.length };
 }

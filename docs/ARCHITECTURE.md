@@ -58,7 +58,7 @@ flowchart TD
 | `lib/` | Les **schémas Zod** des entrées (`lib/<domaine>/schemas.ts`) et les **clients Supabase** (`lib/supabase/`). | `src/core/` |
 | `src/server/services/` | La **logique métier** : qui a le droit, dans quel ordre on fait les choses. Un service assemble des repos et des calculs du noyau. | repos, `ai/`, `src/core/`, d'autres services (sans boucle, V3.1-120) |
 | `src/server/repos/` | Les **requêtes Supabase**, et rien d'autre (règle absolue 20). Un repo ne décide rien : il lit ou écrit. | `src/core/` (types) |
-| `src/server/ai/` | Les **appels d'IA** (règle 12) : `callAi.ts` journalise chaque appel, `provider.ts` définit l'interface `AiProvider`, `adapters/` branche un fournisseur. | repos, `src/core/` |
+| `src/server/ai/` | Les **appels d'IA** (règle 12) : `callAi.ts` journalise chaque appel, `fileLocale.ts` n'en laisse partir qu'un à la fois vers un modèle local, le récit d'abord, `provider.ts` définit l'interface `AiProvider`, `adapters/` branche un fournisseur. | repos, `src/core/` |
 | `src/core/` | Le **noyau pur** : fiche dérivée, déclencheurs, formules, visibilité, permissions. **N'importe rien** de Next, de React, de Supabase ni du réseau (règle 19, vérifiée par ESLint). C'est là que vit la logique difficile, testée en millisecondes. | rien d'extérieur |
 
 Autour :
@@ -67,6 +67,7 @@ Autour :
 - `supabase/migrations/` tient l'**historique du schéma** (une migration appliquée ne se modifie jamais) ;
 - `src/types/database.ts` contient les **types générés** depuis la base ;
 - `scripts/` contient les **scripts d'import** (SRD, traductions) ;
+- `poste/` contient la **fenêtre et l'installateur** de l'app installée (§4) ;
 - `proxy.ts` rafraîchit la session à chaque requête et, sur l'app installée, renvoie au portail ce qui demande un secret du serveur.
 
 > **Pourquoi `src/core` est si strict ?** Parce qu'un calcul de règle qui ne dépend ni de la base ni du réseau se teste instantanément, se réutilise partout (serveur, interface, IA), et se lit sans contexte. C'est l'investissement qui rend le moteur fiable.
@@ -142,6 +143,8 @@ Un quatrième chemin privilégié : les changements signés du moteur ([ADR 0041
 | Aperçu public de son propre monde | clé service-role | session de la personne, mêmes filtres (`publicShare.ts`) |
 | Clés d'API des fournisseurs d'IA | en base, chiffrées par `AI_SECRETS_KEY` | fichier chiffré de la machine (`src/server/ai/clesDuPoste.ts`) |
 | Signatures du moteur | sa clé (`engineSigning.ts`) | demandées au portail (`signatureAuPortail.ts`) |
+
+**La fenêtre du poste** (V4-5, [ADR 0188](adr/0188-l-installateur.md)) vit dans `poste/`, avec ses propres dépendances. Elle démarre le serveur de l'app, l'affiche et l'arrête ; rien du jeu n'y est. `poste/src/noyau/` est pur et testé avec le reste ; `poste/src/electron/` est le seul endroit qui importe Electron (ESLint). Rien hors de `poste/` ne l'importe.
 
 ## 5. Les grands sous-systèmes
 

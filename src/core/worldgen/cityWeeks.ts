@@ -1,5 +1,6 @@
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
+import type { RepereDeLAnnee } from "./passages";
 import { deriveSeed } from "./seed";
 import { delaiConnu, etapesDesHeures, phraseDeLaCorrection, phraseDeLaNouvelle, versionDeLaNouvelle, type DelaisDeNouvelles } from "./nouvelles";
 import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
@@ -139,6 +140,9 @@ export interface Rumeur {
   /** La semaine où elle arrive ici. */
   week: number;
   phrase: string;
+  /** V4-222 : la sorte d'événement et la distance, pour que le tamis du présent la pèse. */
+  genre: string;
+  sauts: number | null;
   /** V4-46 : l'événement de la semaine dont elle parle (sa sorte, son jour), pour le porter ailleurs ; absent d'une rumeur de l'histoire. */
   key?: string;
   day?: number;
@@ -204,7 +208,7 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
       const d = sauts ?? Number.MAX_SAFE_INTEGER;
       const deja = meilleure.get(source);
       if (deja && deja.sauts <= d) continue;
-      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, source } });
+      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, genre, sauts, source } });
     }
   }
   return [...meilleure.values()].map((m) => m.rumeur);
@@ -226,7 +230,7 @@ function autreVille(sources: readonly SourceDeRumeur[], src: SourceDeRumeur, eve
  * différer du détail qu'on apprendra sur place), assez portés pour venir
  * jusqu'ici, et pas cachés.
  */
-export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string> }): Rumeur[] {
+export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; annee?: RepereDeLAnnee; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string> }): Rumeur[] {
   const from = Math.max(params.fromWeek, params.toWeek - RUMEURS_MAX_SEMAINES);
   if (from >= params.toWeek) return [];
   const out: Rumeur[] = [];
@@ -235,7 +239,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
     const chemin = cheminDesNouvelles(params, src.cityId);
     if (chemin === null) continue;
     const { sauts, delai } = chemin;
-    const city: EventCity = villeDEvenements(src.settlement);
+    const city: EventCity = villeDEvenements(src.settlement, params.annee);
     const base = src.regime ?? initialRegime(src.settlement);
     for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
       // V4-46 : la nouvelle de cette semaine-là, et les corrections de celles des semaines d'avant.
@@ -245,7 +249,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
         for (const ev of eventsOfWeek(city, regimeAt(base, w), w)) {
           if (ev.visibility === "hidden" || !voyageJusqua(ev.key, sauts)) continue;
           const phrase = eventTypeOf(ev.key)?.phrase ?? ev.key;
-          const deLa = { cityId: src.cityId, week: arrivee, key: ev.key, day: ev.day, ville: src.name };
+          const deLa = { cityId: src.cityId, week: arrivee, key: ev.key, day: ev.day, ville: src.name, genre: ev.key, sauts };
           if (params.annoncees?.has(ev.id)) {
             if (retard === 0) out.push({ ...deLa, id: `rumeur-${ev.id}`, phrase: `Des voyageurs venus de ${src.name} confirment ce que le personnage avait annoncé ici : « ${phrase} »` });
             continue;
@@ -258,7 +262,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
             continue;
           }
           // Déformée, elle ne se porte pas ailleurs : le personnage n'en sait la vérité qu'à la correction.
-          out.push({ ...(version === "fidele" ? deLa : { cityId: src.cityId, week: arrivee }), id: `rumeur-${ev.id}`, phrase: phraseDeLaNouvelle({ ville: src.name, phrase, version, autreVille: autreVille(params.sources, src, ev.id) }) });
+          out.push({ ...(version === "fidele" ? deLa : { cityId: src.cityId, week: arrivee, genre: ev.key, sauts }), id: `rumeur-${ev.id}`, phrase: phraseDeLaNouvelle({ ville: src.name, phrase, version, autreVille: autreVille(params.sources, src, ev.id) }) });
         }
       }
     }

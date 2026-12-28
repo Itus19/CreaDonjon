@@ -1,3 +1,4 @@
+import { passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { SeededRng, type Rng } from "../dice/rng";
 import type { SettlementBlockData, SettlementShare, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle, type PlaceKind } from "./archetypes";
@@ -265,6 +266,45 @@ const TEMPLATES: Record<OccupantPlaceType, PlaceTemplate> = {
   },
 };
 
+/**
+ * V4-215 (spec §13.3) — ce qu'un passage change aux gens d'un lieu : combien de
+ * gens de passage en plus, ce que pèsent ceux qu'on y voyait déjà, et ceux
+ * qu'il amène. Le reste du lieu (qui y travaille, qui y a ses habitudes) ne bouge pas.
+ */
+interface AffluxDansUnLieu {
+  lieux: ReadonlySet<OccupantPlaceType>;
+  plus: ByZone;
+  facteurs: Readonly<Record<string, number>>;
+  ajoute: ArchetypePool;
+}
+const PLUS_DE_MONDE: ByZone = { bourg: 2, ville: 3, capitale: 4 };
+const AFFLUX: Partial<Record<GenreDePassage, AffluxDansUnLieu>> = {
+  foire: { lieux: new Set(["inn", "tavern", "market"]), plus: PLUS_DE_MONDE, facteurs: { marchand_ambulant: 3 }, ajoute: [{ key: "saltimbanque", share: 2 }, { key: "malfrat", share: 1 }] },
+  pelerinage: { lieux: new Set(["inn", "tavern", "temple"]), plus: PLUS_DE_MONDE, facteurs: { pelerin: 8 }, ajoute: NO_POOL },
+  refugies: { lieux: new Set(["inn", "tavern", "temple", "market"]), plus: { bourg: 1, ville: 2, capitale: 2 }, facteurs: {}, ajoute: [{ key: "refugie", share: 3 }] },
+};
+
+const COMPAGNIE: Omit<AffluxDansUnLieu, "facteurs"> = { lieux: new Set(["inn", "tavern"]), plus: { bourg: 1, ville: 2, capitale: 2 }, ajoute: [{ key: "mercenaire", share: 4 }] };
+
+/** Les gens de passage du lieu, avec ce que les passages de la semaine y amènent. */
+function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType, week: number, annee: RepereDeLAnnee | undefined): { count: number; plus: number; pool: ArchetypePool } {
+  const base = TEMPLATES[type].passing;
+  const genres = new Set(passagesDuJour(settlement.history_present?.passages, week * DAYS_PER_WEEK, annee).map((p) => p.genre));
+  let plus = 0;
+  let pool = [...base.pool];
+  for (const genre of genres) {
+    const afflux = AFFLUX[genre];
+    if (!afflux?.lieux.has(type)) continue;
+    plus += afflux.plus[settlement.zone];
+    pool = [...pool.map((p) => ({ key: p.key, share: p.share * (afflux.facteurs[p.key] ?? 1) })), ...afflux.ajoute];
+  }
+  // V4-216 : une compagnie sans contrat attend là où l'on boit.
+  if (COMPAGNIE.lieux.has(type) && settlement.history_present?.bands?.some((b) => b.genre === "mercenaires")) {
+    plus += COMPAGNIE.plus[settlement.zone];
+    pool = [...pool, ...COMPAGNIE.ajoute];
+  }
+  return { count: base.count[settlement.zone] + plus, plus, pool };
+}
 /** V4-217 — les lieux du vice : des adultes seulement, au service comme parmi les habitués. */
 const LIEUX_D_ADULTES: ReadonlySet<OccupantPlaceType> = new Set(["smoking_den", "gambling_house", "brothel", "fighting_pit"]);
 
@@ -368,7 +408,7 @@ function fitUnderCap(staff: number, counts: { regular: number; lodger: number; p
   return fitted;
 }
 
-export function attachedPeople(settlement: SettlementBlockData, place: OccupantPlace, day: number, workers: readonly WikiWorker[] = []): Occupant[] {
+export function attachedPeople(settlement: SettlementBlockData, place: OccupantPlace, day: number, workers: readonly WikiWorker[] = [], annee?: RepereDeLAnnee): Occupant[] {
   if (settlement.population === 0) return [];
   const template = TEMPLATES[place.type];
   const city = settlement.seed;
@@ -405,16 +445,17 @@ export function attachedPeople(settlement: SettlementBlockData, place: OccupantP
     }
   }
 
-  const fitted = fitUnderCap(people.length, { regular: template.regulars.count[zone], lodger: template.lodgers[zone], passing: template.passing.count[zone] }, ATTACHED_MAX);
+  const week = Math.floor(day / DAYS_PER_WEEK);
+  const passants = passantsDuLieu(settlement, place.type, week, annee);
+  const fitted = fitUnderCap(people.length, { regular: template.regulars.count[zone], lodger: template.lodgers[zone], passing: passants.count }, ATTACHED_MAX + passants.plus);
 
   for (let rank = 0; rank < fitted.regular; rank++) {
     people.push(personFrom(settlement, "regular", rank, deriveSeed(city, here, "regular", rank), { trade: null, archetype: null, pool: template.regulars.pool }, { [template.kind]: here }));
   }
 
-  const week = Math.floor(day / DAYS_PER_WEEK);
   const visitors: { role: "lodger" | "passing"; count: number; maxDays: number; pool: ArchetypePool; places: Partial<Record<PlaceKind, string>> }[] = [
     { role: "lodger", count: fitted.lodger, maxDays: 6, pool: [{ key: "voyageur", share: 1 }], places: { home: here, [template.kind]: here } },
-    { role: "passing", count: fitted.passing, maxDays: 4, pool: template.passing.pool, places: { [template.kind]: here } },
+    { role: "passing", count: fitted.passing, maxDays: 4, pool: passants.pool, places: { [template.kind]: here } },
   ];
   for (const v of visitors) {
     for (let rank = 0; rank < v.count; rank++) {
@@ -475,13 +516,15 @@ export function materializeOccupants(
   place: OccupantPlace,
   moment: OccupantMoment,
   workers: readonly WikiWorker[] = [],
-  agenda: readonly LigneAgenda[] = []
+  agenda: readonly LigneAgenda[] = [],
+  /** V4-215 : où tombe l'année au lieu, pour les gens de la foire et du pèlerinage. */
+  annee?: RepereDeLAnnee
 ): PresentOccupant[] {
   if (!Number.isInteger(moment.hour) || moment.hour < 0 || moment.hour > 23) {
     throw new RangeError("L'heure doit être un entier de 0 à 23");
   }
   const present: PresentOccupant[] = [];
-  for (const o of attachedPeople(settlement, place, moment.day, workers)) {
+  for (const o of attachedPeople(settlement, place, moment.day, workers, annee)) {
     const ordinaire = archetypeParCle(o.archetype);
     if (!ordinaire) continue;
     // V4-221 : le manque teinte la journée des gens d'ici ; qui tient le lieu ou y travaille garde sa place.

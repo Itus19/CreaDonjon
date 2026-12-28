@@ -8671,7 +8671,7 @@
               }
             ],
             "scene": {
-              "difficult_terrain": true
+              "half_speed": true
             },
             "spare_chosen": true
           }
@@ -8727,19 +8727,10 @@
               }
             ],
             "scene": {
-              "difficult_terrain": true
+              "half_speed": true
             },
             "spare_chosen": true
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone",
-          "missing": "La Vitesse réduite de moitié se compte comme un terrain difficile (chaque mètre en coûte deux), ce qui revient au même pour un pas tout entier dans la zone.",
-          "brick": "other"
         }
       ]
     }
@@ -18204,18 +18195,6 @@
       ]
     }
   },
-  "calm-emotions": {
-    "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "celle-ci devient indifférente à leur égard",
-          "missing": "L'indifférence envers des créatures choisies se joue au récit (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "continual-flame": {
     "_regle": "V4-194 — Flamme éternelle : ce que la charge ne joue pas.",
     "coverage": {
@@ -18436,7 +18415,8 @@
             "self": true,
             "scene": {
               "obscured": "heavy",
-              "difficult_terrain": true
+              "difficult_terrain": true,
+              "douses_flames": true
             },
             "hits": [
               {
@@ -18458,15 +18438,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
-          "missing": "La Concentration se perd sur un échec (solo et table) ; les flammes nues éteintes se jouent à la main (V4-195).",
-          "brick": "other"
         }
       ]
     }

@@ -22,7 +22,7 @@ import { deriveSeed } from "./seed";
  */
 
 /** L'ordre des clés est celui de l'affichage. Elles servent aussi de facettes découvertes (`law:theft`). */
-export const DELITS = ["murder", "assault", "theft", "fraud", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
+export const DELITS = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
 export type Delit = (typeof DELITS)[number];
 
 /** De la plus légère à la plus lourde. */
@@ -67,6 +67,8 @@ const DEFS: Record<Delit, DelitDef> = {
   assault: { nom: "Coups et blessures", avecArticle: "les coups et blessures", base: -0.12, moeurs: { warlike: -0.5, freedom: -0.25 }, amendeCp: 500, plancher: "tolerated" },
   theft: { nom: "Vol", avecArticle: "le vol", base: 0.02, moeurs: { freedom: -0.45, mutual_aid: 0.2, novelty: -0.15 }, traces: { debt_relief: -0.1 }, amendeCp: 1_000, plancher: "fine" },
   fraud: { nom: "Escroquerie", avecArticle: "l'escroquerie", base: -0.05, moeurs: { freedom: -0.3, mutual_aid: 0.3 }, amendeCp: 1_000, plancher: "fine" },
+  // V4-88 : la fraude et la contrebande. Une ville libre ou marchande n'y voit qu'une amende.
+  smuggling: { nom: "Contrebande", avecArticle: "la contrebande", base: -0.05, moeurs: { freedom: -0.4, openness: -0.15 }, traces: { closed_gates: 0.1 }, amendeCp: 1_500, plancher: "fine" },
   sacrilege: { nom: "Sacrilège", avecArticle: "le sacrilège", base: -0.15, moeurs: { piety: 0.9, freedom: -0.25 }, traces: { inquisition: 0.35, religious_peace: 0.2, lost_faith: -0.3 }, amendeCp: 1_500, plancher: "tolerated" },
   public_magic: { nom: "Magie en pleine rue", avecArticle: "la magie en pleine rue", base: -0.75, moeurs: { novelty: -0.6, piety: 0.35, freedom: -0.25 }, traces: { inquisition: 0.35, scapegoats: 0.25 }, amendeCp: 500, plancher: "tolerated" },
   jailbreak: { nom: "Évasion", avecArticle: "l'évasion", base: 0.2, moeurs: { freedom: -0.45 }, amendeCp: 2_500, plancher: "fine" },

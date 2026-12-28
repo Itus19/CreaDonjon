@@ -240,6 +240,8 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return "essaimée d'une ville plus ancienne";
     case "economic_era":
       return cause.tone === "crise" ? "après une crise" : "au sortir d'un âge d'or";
+    case "played_fact":
+      return cause.fact === "reserves_detruites" ? "après la destruction de greniers" : `à la suite des événements de ${cause.year}`;
     case "schism":
       return "après un schisme";
     case "succession":
@@ -264,6 +266,7 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis que l'État rogne ses pièces, en ${cause.year}`;
     case "drug_crisis":
       return n > 1 ? `pendant une crise de la drogue de ${ans(n)}` : "pendant une crise de la drogue";
+    case "edict":
     case "vice_policy":
       return `après l'édit de ${cause.year}`;
     case "bankruptcy":
@@ -276,6 +279,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `après l'abolition de ${cause.year}`;
     case "servitude_restored":
       return `après le retour de l'esclavage en ${cause.year}`;
+    case "institution_founded":
+      return `depuis la fondation d'une institution en ${cause.year}`;
+    case "institution_ended":
+      return `après la fin d'une institution en ${cause.year}`;
     default:
       return `à la suite des événements de ${cause.year}`;
   }

@@ -1,3 +1,5 @@
+import type { FamilleDeDenree } from "../../economie/familles";
+import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
@@ -14,12 +16,15 @@ import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
+import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import type { GenreDeBande } from "../bandes";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
+import type { CleDInstitution, FinDInstitution, OrigineDInstitution } from "../societe";
 import type { FormeDeMarque } from "../violence";
 import type { Conduite, FinDePuissance, GenreDePuissance } from "../puissances";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
@@ -164,6 +169,10 @@ export type HistoryEvent =
   | { kind: "abolition"; year: number; stateId: string }
   /** V4-219 — un État qui l'avait interdite ramène la servitude, après une guerre gagnée à crédit. */
   | { kind: "servitude_restored"; year: number; stateId: string }
+  /** V4-39 — une institution naît dans une ville : d'une réponse à une crise, de la richesse ou des mœurs. */
+  | { kind: "institution_founded"; year: number; siteId: string; institution: CleDInstitution; origin: OrigineDInstitution }
+  /** V4-39 — elle finit : `since`, l'année de sa naissance ; `law`, la loi du royaume qui l'a fait dissoudre. */
+  | { kind: "institution_ended"; year: number; siteId: string; institution: CleDInstitution; since: number; reason: FinDInstitution; law: CleDeTrace | null }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -187,6 +196,37 @@ export type HistoryEvent =
       reason: RaisonDeCrise | null;
       siteIds: string[];
     }
+  /**
+   * V4-220 (spec §13.8) — un fait de la partie que l'histoire a pris en compte
+   * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
+   */
+  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null }
+  /** V4-214 — un chemin gagne un genre entre deux villes : un sentier devient une route (`road`), ou un chemin effacé se retrace (`trail`). `stateIds` : les maîtres de ses bouts. */
+  | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
+  /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
+  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" }
+  /** V4-215 — une ville marchande prend sa foire annuelle ; `stateId` : son maître. */
+  | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
+  /** V4-215 — une foire née en `since` ne se tient plus. */
+  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number }
+  /**
+   * V4-216 — une bande ou une compagnie, écrite une fois, à sa fin, et datée de
+   * sa naissance ; `endYear` et `end` `null` : elle tient encore la route au
+   * présent. `size` : son plus grand effectif ; `linkedSiteIds` : les villes au
+   * bout des liens qu'elle tenait depuis `siteId` ; `stateId` : son maître alors.
+   */
+  | {
+      kind: "band";
+      year: number;
+      endYear: number | null;
+      bandId: string;
+      band: GenreDeBande;
+      siteId: string;
+      stateId: string | null;
+      linkedSiteIds: string[];
+      size: number;
+      end: "dispersee" | "detruite" | "seigneur" | "engagee" | "personnage" | null;
+    }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -195,6 +235,8 @@ export type HistoryEvent =
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
   | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-87 — un État règle le commerce d'une famille de denrées (`grip` : comment il gouverne alors), ou lève son édit. */
+  | { kind: "edict"; year: number; stateId: string; policy: Politique; family: FamilleDeDenree; outcome: "issued" | "lifted"; grip: Poigne | null }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
   /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
@@ -302,9 +344,18 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   magic_disaster: 41,
   power_rise: 42,
   power_end: 43,
-  servile_revolt: 44,
-  abolition: 45,
-  servitude_restored: 46,
+  edict: 44,
+  played_fact: 45,
+  road_built: 46,
+  road_lost: 47,
+  fair_founded: 48,
+  fair_lost: 49,
+  band: 50,
+  servile_revolt: 51,
+  abolition: 52,
+  servitude_restored: 53,
+  institution_founded: 54,
+  institution_ended: 55,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

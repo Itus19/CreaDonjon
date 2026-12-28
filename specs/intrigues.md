@@ -170,7 +170,7 @@ Décidé par l'ADR 0127 : une intrigue née devient une **entité du wiki** rés
 |---|---|
 | Une intrigue peut-elle s'étendre sur deux villes ? | oui par ses rôles (`other_site`), mais elle germe et avance dans une seule ville |
 | Le MJ humain voit-il les intrigues ? | oui, comme tout secret de MJ, et peut en lancer une à la main depuis un gabarit |
-| Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026 |
+| Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026. Depuis V4-24, le moteur les tire de ses tables, toujours modestes |
 | Un gabarit par culture ? | un catalogue commun d'abord (règle des trois) |
 
 ---
@@ -315,7 +315,7 @@ bornée de 0,05 à 0,80 ; × 1,5 si le chercheur est garde, ou a payé quelqu'un
 
 ### 15.1 Ses actes écrivent des torts
 
-Toujours d'après un fait du moteur, jamais d'après le récit : un haut fait (`pc_deeds`), une quête trahie, un bien détruit. `tortDuHautFait(hautFait, témoins)` réemploie les natures de `src/core/reputation/natures.ts` (table du §12.2) ; les natures favorables (`sauvetage`, `charite`…) n'en écrivent pas. Un haut fait proposé par la narration et accepté par le moteur (`set_deed`) compte comme les autres : c'est le moteur qui l'a jugé.
+Toujours d'après un fait du moteur, jamais d'après le récit : un haut fait (`pc_deeds`), une quête trahie, un bien détruit. `tortDuHautFait(hautFait, témoins)` réemploie les natures de `src/core/reputation/natures.ts` (table du §12.2) ; les natures favorables (`sauvetage`, `charite`…) n'en écrivent pas. Les gestes que le moteur lit sur la phrase (V4-23) comptent comme les autres. Une ancienne ligne proposée par le récit (`set_deed`) aussi : c'est le moteur qui l'avait jugée.
 
 `knownBy` à l'écriture : les témoins à fiche du haut fait, si `named` est vrai ou s'ils connaissaient déjà le personnage. Des témoins anonymes n'y entrent pas, mais comptent dans la recherche (§14). Sans témoin ni indice, l'auteur est inconnu de tous.
 
@@ -485,6 +485,7 @@ Tout reste une liste fermée, lue par du code (règle 7).
 | Condition `knows_wrong_of` (V4-241) | `{ kind: "knows_wrong_of", author }` : dans `knownBy` d'un tort vivant de ce rôle, sans en être la victime | Le témoin gênant |
 | Condition `wronged` (V4-241) | `{ kind: "wronged", bearer }` : auteur d'un tort vivant que ce rôle porte, et dont il connaît l'auteur | La cible d'une dette de sang |
 | Condition `in_need` (V4-221) | `{ kind: "in_need" }` : une pression matérielle de 50 au moins (`specs/vie-du-monde.md` §16) | La besogne du manque |
+| Condition `institution` (V4-39) | `{ kind: "institution", in: [clés] }` : une personne qui est d'une de ces institutions de la ville (`specs/histoire-du-monde.md` §27) | La mainmise |
 | Effet `release` (V4-241) | `{ kind: "release", role }` : la personne disparue ou emprisonnée est rendue à la ville | La fin d'un enlèvement |
 | Effet `reveal` (V4-241) | `{ kind: "reveal", witness, author }` : les porteurs des torts de l'auteur que ce témoin connaît entrent dans `knownBy` | Le témoin qu'on n'a pas fait taire |
 
@@ -547,6 +548,7 @@ Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize a
 | `dette_de_sang` | `duty`, `protection` | créancier (à qui l'on doit la vie), cible du service exigé | le rappel de la dette (logis) · le service demandé · l'acte | celui de l'acte exigé / `broken_oath` |
 | `temoin_genant` | `serenity`, `comfort` | témoin (dans `knownBy` d'un tort de l'instigateur), complice ? | l'argent offert (taverne) · la menace (logis) · le silence imposé | `death` ou `abduction`, ou la fuite du témoin (état `fled`, sans tort) / le témoin parle : il entre dans `knownBy` des porteurs |
 | `besogne_du_manque` (V4-221) | `wealth`, `equipment` | une personne adulte dans le besoin (`in_need`), qui sera volé (marchand, noble, prêtre, artisan) | l'offre (taverne) · la besogne · le prix du silence (logis) | la crainte de l'exécutant·e et `crime` +3 / l'exécutant·e en prison |
+| `la_mainmise` (V4-39) | `wealth`, `reputation`, `duty`, `faith` ; membre d'une guilde marchande, d'un ordre ou du tribunal | qui tient tête (membre du conseil, des corps de métiers, d'une école, d'une maison de secours ou d'une confrérie), un témoin facultatif | la visite (logis) · la pression · le jour du vote (taverne) | la cible plie, `corruption` +4 / la ville se resserre, `cohesion` +4 |
 
 **Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur trente-sept ont ainsi une issue qui tue.
 - `enlevement_contre_rancon` rend la victime à ses deux issues (effet `release`) ; `disparition`, déjouée, la rend aussi.
@@ -574,7 +576,7 @@ Une alliance relie deux maisons de villes différentes : l'intrigue germe dans u
 
 ### 19.1 Le tamis du présent (V4-222)
 
-Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Tant que V4-222 n'est pas fait, le contact ordinaire du §6 suffit.
+Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Fait le 28 décembre : `faitDeLIntrigue` et `faitDeLaMenace` lui donnent leurs faits.
 
 ### 19.2 Le retour du jeu dans la simulation (V4-220)
 

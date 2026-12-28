@@ -129,4 +129,19 @@ describe("successionsApres", () => {
       expect(rulerNameOfTitle(e!.title)).toBe(s.nouveau);
     }
   });
+
+  it("un souverain mort en jeu cède la place cette année-là, sans changer le tirage des autres États (V4-220)", () => {
+    const calme = Array.from({ length: 50 }, (_, i) => i + 1).find((graine) => successionsApres({ ...base, graine, mois: 12 }).successions.length === 0)!;
+    const r = successionsApres({ ...base, graine: calme, mois: 12, morts: new Map([["s1", 1000]]) });
+    expect(r.successions).toHaveLength(1);
+    expect(r.entrees[0]!.date.year).toBe(1000);
+    expect(r.regnes.s1!.ordinal).toBe(regnes.s1!.ordinal + 1);
+    expect(r.regnes.s2).toEqual(regnes.s2);
+  });
+
+  it("V4-220 : une mort en jeu que le monde a déjà vécue ne compte qu'une fois ; une autre s'ajoute à ses fins de règne", () => {
+    const joue = (mort: number) => successionsApres({ ...base, mois: 60, trones: new Map([["s1", { loi: "primogeniture", fins: [1002], crises: [] }]]), morts: new Map([["s1", mort]]) }).successions.filter((s) => s.stateId === "s1").map((s) => s.year);
+    expect(joue(1002)).toEqual([1002]);
+    expect(joue(1000)).toEqual([1000, 1002]);
+  });
 });

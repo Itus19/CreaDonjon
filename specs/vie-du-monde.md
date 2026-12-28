@@ -458,7 +458,8 @@ Une seule règle pour le personnage et pour les PNJ : `src/core/rules/dependance
 - **Au récit**, deux présents au plus par tour. Une personne asservie n'y est pas : son statut se dit déjà.
 - **Le personnage** est jugé au train de vie qu'il a vécu ; sans train de vie connu, il passe pour quelqu'un d'ordinaire. Ses vêtements et sa monture ne comptent pas encore.
 - **La dépendance** (V4-218) pèse 25 de plus quand la dose manque, pour les personnes que le personnage a devant lui : l'offre d'argent et le récit en tiennent compte. Les intrigues et les vols, tirés pour toute la ville, l'ignorent.
-- **En attente** : bandes (V4-216), classes (V4-39).
+- **Les classes et les institutions** (V4-39, `specs/histoire-du-monde.md` §27) : la classe d'une personne suit son métier et son aisance ; qui est d'une guilde ou d'un ordre n'est jamais dans la misère, sauf par une intrigue.
+- **En attente** : bandes (V4-216).
 
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 
@@ -506,7 +507,16 @@ Le personnage peut ignorer un fil (`docs/CAP.md`). Le fil continue sans lui, par
 
 ### 17.6 Ce qui se garde
 
-Seulement la mémoire courte du tamis : les vingt derniers fils montrés (identifiant, forme, jour), dans l'état de la scène. Les fils eux-mêmes se recalculent.
+La mémoire courte du tamis, les vingt derniers fils montrés (identifiant, forme, jour), et les faits que le dernier passage de la semaine a laissés (vingt-quatre au plus, vingt-huit jours au plus), dans l'état de la scène : les relire à chaque tour coûterait des chargements. Les fils eux-mêmes se recalculent.
+
+### 17.7 Ce que V4-222 a fixé (28 décembre 2026)
+
+- **La note** s'ajoute deux garde-fous : jamais deux jours de suite sous la même forme, quelle que soit la note ; deux points de moins par passage resté sans suite, qu'un fait nouveau efface.
+- **Le lien** vaut 1 pour une personne connue, une suite de ses actes ou une affaire dont il a accepté la quête ; 0,5 pour une ville déjà visitée.
+- **Les liens entre villes** : deux villes d'une même région sont à deux sauts dans l'arbre des lieux, ce qui compte pour un lien.
+- **Un secret n'a pas de phrase** : il n'arrive que par une demande d'aide, d'une personne présente qui ne se méfie pas du personnage. À la destinée anonyme, personne ne demande rien.
+- **Les nouvelles qui voyagent** (§8.1) attendent dans la même réserve : le personnage ne peut en porter une ailleurs qu'une fois qu'elle lui a été dite. Quand la correction arrive avant que la version déformée ait été dite, c'est la nouvelle juste qui la remplace.
+- **Le code** : `src/core/rules/tamisDuPresent.ts` (les poids : `POIDS_DU_TAMIS`), appelé par `src/server/services/quetesDuTour.ts`. Une couche nouvelle donne ses faits au format `FaitProche` dans `faireVivreLesIntrigues`.
 
 ---
 

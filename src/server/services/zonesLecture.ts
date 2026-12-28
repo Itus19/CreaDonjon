@@ -12,6 +12,7 @@ import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { haloDe } from "@/src/core/rules/lumieres";
+import { reussiteSansDegatsEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
 import { caseLaPlusProche, casesBrulees, casesParCote, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
 import { flammesNuesPortees } from "@/src/core/rules/lumieres";
 
@@ -580,7 +581,8 @@ export async function effetsDesZonesPour(
   return modificateursDesZones(scene.zones, creature, scene.campDe).map((z) => ({
     key: z.key,
     label: z.label,
-    modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
+    // V4-247 (Cercle de pouvoir) : la situation du modificateur suit (l'Avantage contre la magie seulement).
+    modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), ...(m.if ? { if: m.if } : {}), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
   }));
 }
 
@@ -654,4 +656,28 @@ export async function etatsDeLaSceneDeLaLigne(
   if (!pos || !p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const { zones } = await lireLesZones(supabase, p);
   return etatsDeLaScene(zones, pos);
+}
+
+/**
+ * V4-247 (Cercle de pouvoir) — contre cette source magique, une sauvegarde réussie pour moitié n'inflige-t-elle rien à
+ * cette ligne, d'après les zones où elle se tient (l'émanation du lanceur, elle-même comprise) ? Sans jeton, les zones
+ * d'aura où le MJ l'a dite. Coût (QUOTAS) : une lecture des effets du combat, seulement pour une sauvegarde réussie
+ * contre la magie qui inflige des dégâts : l'appelant la demande dans ce cas-là.
+ */
+export async function reussiteSansDegatsParLesZones(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cibles: readonly CombatParticipantRow[]; callerIsGm: boolean; faits: FaitsDuJet },
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  const premiere = p.cibles[0];
+  if (!premiere) return out;
+  // Une seule lecture des effets pour toutes les cibles du même jet.
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: premiere.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  for (const cible of p.cibles) {
+    const pos = posOf(cible);
+    const zones = pos ? scene.zones : zonesDitesPour(scene, cible, p.lignes, p.pcEntityIds);
+    const creature = { id: porteurDeLaLigne(cible, p.pcEntityIds), team: campDeLaLigne(cible, p.pcEntityIds), pos: pos ?? pointADistance(0) };
+    if (modificateursDesZones(zones, creature, scene.campDe).some((z) => reussiteSansDegatsEnSituation(z.modifiers, p.faits))) out.add(cible.id);
+  }
+  return out;
 }

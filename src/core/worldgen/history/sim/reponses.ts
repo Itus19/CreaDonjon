@@ -8,6 +8,7 @@ import { idOf, type Cause, type SimEvent } from "./journal";
 import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
 import { melangerReligions, schismesDeLAnDernier } from "./religions";
+import { effetDesInstitutions } from "./societe";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -91,6 +92,8 @@ const POUSSEES = MOEURS.map((m) => m.flatMap((v, a) => (v === 0 ? [] : [[a, PAS_
 /** V4-49 — la même chose pour les usages de l'intime. */
 const POUSSEES_INTIMES = CLES_DE_TRACES.map((k) => INTIMATE_AXES.flatMap((axe, a) => (TRACES[k].intimes?.[axe] === undefined ? [] : [[a, PAS_DES_TRACES * POUSSEE * TRACES[k].intimes[axe]] as const])));
 const LOI = CLES_DE_TRACES.map((k) => TRACES[k].loi === true);
+/** Ce qu'on apprend et qui se perd : le reste est une loi, une coutume ou une foi. */
+const SAVOIR = CLES_DE_TRACES.map((k) => TRACES[k].famille === "inventer");
 const INTIME = CLES_DE_TRACES.map((k) => TRACES[k].intime === true);
 /** Deux traces s'excluent dès que l'une chasse l'autre. */
 const EXCLUES = CLES_DE_TRACES.map((k) => CLES_DE_TRACES.map((l) => (TRACES[k].chasse?.includes(l) || TRACES[l].chasse?.includes(k) ? 1 : 0)));
@@ -484,8 +487,10 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     if (liste.length === 0) continue;
     const usure = PAS_DES_TRACES * USURE * (p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
     let oublie = false;
+    const oubli = effetDesInstitutions(state, i, "savoirs");
     for (const x of liste) {
-      x[1] -= usure;
+      // V4-39 : une école garde les savoirs que la ville a appris ; un tribunal de la foi les use.
+      x[1] -= SAVOIR[x[0]] ? usure * oubli : usure;
       if (x[1] < OUBLI) oublie = true;
       if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
       if (intimes) for (const [a, v] of POUSSEES_INTIMES[x[0]]) intimes[i * NB_INTIMES + a] = borner(intimes[i * NB_INTIMES + a] + v * x[1], -1, 1);

@@ -11,7 +11,7 @@ import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, briquesDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, modificateursDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -40,6 +40,7 @@ import { MARQUE_SPECTRE_LEVE, corpsALever, leveeDe, type ProfilDeLevee } from "@
 import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
@@ -216,6 +217,7 @@ import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePl
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
+import { apresLeCombatDeLaBande } from "@/src/server/services/bandes";
 import { apresLeCombatDeLaMenace } from "@/src/server/services/menaces";
 import { apresLeCombatDesBetes } from "@/src/server/services/traque";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
@@ -268,7 +270,7 @@ import type { Modifier } from "@/src/core/schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { cleDEtat, combinerTous, immunitesDEtat, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
-import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
+import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, reussiteSansDegatsEnSituation, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
@@ -293,6 +295,7 @@ import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
 import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { feuxEteintsParLesZones } from "@/src/core/rules/flammesEteintes";
 import { finirLeSortDeLaSource, testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { reductionParJeton } from "@/src/core/rules/jetonDeReduction";
@@ -2690,6 +2693,8 @@ async function jouerTourDesPnjSansSelles(
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
       // V4-184 : le Drain de vie (âme-en-peine, spectre, golem d'argile) : le maximum de PV baisse d'autant que les dégâts subis.
       if (jet.touche) await drainerLeMaximum(pnj, cible, attaque.name, Math.max(0, pvAvantLeCoup - (pv.get(cible.id) ?? 0)), jet.parts);
+      // V4-247 (Griffes du slaad) : la touche qui empêche de regagner des PV jusqu'au début du prochain tour de la source.
+      if (jet.touche) bloquerLesSoins(pnj, cible, attaque.name);
       // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
       if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
       // V4-184 : la Morsure du lycanthrope qui maudit le personnage.
@@ -2942,6 +2947,19 @@ async function jouerTourDesPnjSansSelles(
     return { zones: duPj, pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
   };
   /**
+   * V4-247 (Cercle de pouvoir) — contre cette source magique, une sauvegarde réussie pour moitié n'inflige-t-elle rien
+   * à cette ligne ? Sa fiche (le personnage qui porte le sort), puis les zones où elle se tient (un allié dans
+   * l'émanation). Coût (QUOTAS) : la lecture partagée des effets du combat (`zonesAutourDe`), puis rien.
+   */
+  const reussiteSansDegatsDe = async (ligne: CombatParticipantRow, source: SourceDeSauvegarde): Promise<boolean> => {
+    const faits = faitsDeSauvegarde(source, etatsActuels(ligne), definitions);
+    if (ligne.id === pj.id && ficheDuPj && reussiteSansDegatsEnSituation(ficheDuPj.sheet.situationalModifiers, faits)) return true;
+    const autour = await zonesAutourDe(ligne);
+    if (!autour.pos || autour.zones.length === 0) return false;
+    const creature = { id: porteurDeLaLigne(ligne, pcIdsDesZones), team: campDeLaLigne(ligne, pcIdsDesZones), pos: autour.pos };
+    return modificateursDesZones(autour.zones, creature, autour.campDe).some((z) => reussiteSansDegatsEnSituation(z.modifiers, faits));
+  };
+  /**
    * V4-195 (Toile d'araignée) — le feu d'un PNJ sur les toiles du plan, ou l'extinction de ses feux au début de son
    * tour : les marques s'écrivent sur l'objet du sort, et la mémoire du tour les reprend (qui commence son tour plus
    * loin dans ce passage brûle aussi). Rien sans objet de sort posé ; une panne se dit à la console.
@@ -2996,6 +3014,16 @@ async function jouerTourDesPnjSansSelles(
     effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
     const cle = porteurDeLaLigne(pnj, pcIdsDesZones);
     const dits: string[] = [];
+    // V4-195 (Tempête de neige) : dans une zone qui éteint les flammes, l'effet En feu tombe avant de brûler.
+    if (effetsDuCombatLus.some((e) => e.bearer === cle && ((estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) || e.tags?.includes("open_flame")))) {
+      const autour = await zonesAutourDe(pnj);
+      const eteints = feuxEteintsParLesZones(effetsDuCombatLus, cle, autour.zones, autour.pos);
+      if (eteints) {
+        for (const id of eteints.instanceIds) await deleteFeatureEffect(supabase, id);
+        effetsDuCombatLus = effetsDuCombatLus.filter((e) => !eteints.instanceIds.includes(e.instanceId));
+        dits.push(`${eteints.zone} éteint les flammes de ${pnj.label}.`);
+      }
+    }
     for (const du of periodiquesDuMoment(effetsDuCombatLus, cle, "turn_start")) {
       if ((pv.get(pnj.id) ?? 0) <= 0) break;
       const lu = effetDuPeriodique(du, `participant:${pnj.id}`, serverRng);
@@ -4191,6 +4219,16 @@ async function jouerTourDesPnjSansSelles(
    * jusqu'à son repos long (`effetDeDrain`, lu par sa fiche). Un maximum ramené à 0 tue. Coût : une écriture de ligne,
    * et pour le personnage une insertion d'effet (et son état de jeu s'il en meurt).
    */
+  /** V4-247 — la marque de soins bloqués que pose la touche, si l'action le dit (sa fiche, ou l'attaque chiffrée d'une convocation). */
+  const bloquerLesSoins = (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string): void => {
+    const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
+    const bloque = action ? bloqueLesSoinsALaTouche(action.text) : convoques.find((x) => x.participantId === source.id)?.attaques.find((a) => a.name === nomDeLAction)?.soinsBloques === true;
+    if (!bloque) return;
+    const marque = marqueDeSoinsBloques(source.id);
+    marquesRetirees.delete(`participant:${cible.id}|${marque}`);
+    if (!etatsActuels(cible).includes(marque)) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marque });
+    faits.push(`${cible.label} ne peut plus regagner de points de vie avant le début du prochain tour ${deNom(source.label)}.`);
+  };
   const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
     const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
     // V4-184 : un spectre levé (sans fiche du wiki) porte son drain sur son attaque chiffrée.
@@ -5614,6 +5652,8 @@ async function jouerTourDesPnjSansSelles(
       if (l.id === pnj.id) continue;
       // V4-184 : la Protection qu'il a donnée au porteur de son amulette tombe au début de son tour.
       for (const key of protectionsDuGardien(etatsDe(l), pnj.id)) retirerMarque(l, key);
+      // V4-247 : les soins qu'il bloquait reprennent au début de son tour.
+      if (etatsDe(l).includes(marqueDeSoinsBloques(pnj.id))) retirerMarque(l, marqueDeSoinsBloques(pnj.id));
       for (const key of etatsDe(l)) {
         const m = parseMasteryMarker(key);
         if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
@@ -6750,10 +6790,13 @@ async function jouerTourDesPnjSansSelles(
                 const fichePj = ligne.id === pj.id ? ficheDuPj?.sheet : undefined;
                 return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
               },
-              // V4-125 : Esquive totale du personnage.
-              ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
-              // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
-              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne, prises.cibles).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne, prises.cibles) } } : {}),
+              // V4-125 : Esquive totale du personnage ; V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+              // V4-247 (Cercle de pouvoir) : une réussite pour moitié qui n'inflige rien.
+              ...(await (async () => {
+                const evasion = ligne.id === pj.id ? (ficheDuPj?.sheet.evasionAbilities ?? []) : esquiveDuCompagnon(ligne, prises.cibles);
+                const sansDegats = mecanique.sauvegarde?.surReussite === "half" && (await reussiteSansDegatsDe(ligne, sourceDuSort));
+                return evasion.length > 0 || sansDegats ? { derobade: { conditions: etatsActuels(ligne), evasion, ...(sansDegats ? { reussiteSansDegats: true } : {}) } } : {};
+              })()),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
@@ -6893,7 +6936,7 @@ async function jouerTourDesPnjSansSelles(
               });
               const degatsSiRate = lance.degats.get(pj.id) ?? 0;
               const derobe = (ficheDuPj.sheet.evasionAbilities ?? []).includes(mecanique.sauvegarde!.caracteristique as Ability);
-              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj) });
+              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj), ...((await reussiteSansDegatsDe(pj, { sort: true })) ? { reussiteSansDegats: true } : {}) });
               if (fenetre.kind === "window") {
                 lance.degats.delete(pj.id);
                 pause = {
@@ -7734,6 +7777,16 @@ async function jouerTourDesPnjSansSelles(
       console.error("Combat contre une menace sans suite", e);
     }
   }
+  // V4-216 : ce que le combat a coûté à la bande de cette route.
+  if (fini && scene.bandeCroisee) {
+    try {
+      const morts = new Set(lignes.filter((l) => l.entity_id !== null && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
+      faits.push(...(await apresLeCombatDeLaBande(supabase, { campaignId: params.campaignId, callerId: params.callerId, scene, gagne, morts })));
+    } catch (e) {
+      // Le combat est déjà clos : la bande n'en saura rien.
+      console.error("Combat contre une bande sans suite", e);
+    }
+  }
   // V4-78 : les bêtes tuées pèsent sur la réserve de la contrée et laissent une carcasse à dépecer.
   if (fini && scene.betes) {
     try {
@@ -7925,8 +7978,20 @@ async function periodiquesDuPjEnSolo(
   const pj = lignesDuCombat.find((l) => l.entity_id === p.pjEntityId);
   if (!pj || (pj.hp_current ?? 1) <= 0) return [];
   const faits: string[] = [];
-  if (dus.length > 0) {
-    const resolus = dus.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
+  // V4-195 (Tempête de neige) : sur le plan, dans une zone qui éteint les flammes, son effet En feu tombe avant de
+  // brûler. Coût (QUOTAS) : les zones du combat, lues seulement quand le personnage est en feu et posé.
+  let aLancer = dus;
+  if (effets.some((e) => (estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) || e.tags?.includes("open_flame")) && posOf(pj)) {
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: lignesDuCombat, pcEntityIds: new Set([p.pjEntityId]), callerIsGm: true });
+    const eteints = feuxEteintsParLesZones(effets, p.pjEntityId, scene.zones, posOf(pj));
+    if (eteints) {
+      for (const id of eteints.instanceIds) await deleteFeatureEffect(supabase, id);
+      aLancer = dus.filter((du) => !eteints.instanceIds.includes(du.instanceId));
+      faits.push(`${eteints.zone} éteint les flammes de ${pj.label}.`);
+    }
+  }
+  if (aLancer.length > 0) {
+    const resolus = aLancer.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
     const dites = resolus.map(({ du, lu }) => `${pj.label} (${du.label}) : ${lu.phrase}`);
     await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: resolus.map((r) => r.lu.effet), note: dites.join(" ; "), fromEventId: null, combatId: p.combatId, participants: lignesDuCombat });
     faits.push(...dites.map((d) => `${d}.`));

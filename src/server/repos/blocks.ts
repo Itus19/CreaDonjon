@@ -352,6 +352,24 @@ export async function getBlockVersionForWorld(supabase: TypedClient, worldId: st
   return ligne ? { id: ligne.id, version: ligne.version } : null;
 }
 
+/**
+ * V4-22 — Les légendes du monde généré et son année présente, sans le reste du
+ * bloc (la carte entière pèse des centaines de ko) : quelques ko. `null` pour
+ * un monde sans carte, ou pour qui ne peut pas la lire (RLS).
+ */
+export async function getLegendsForWorld(supabase: TypedClient, worldId: string): Promise<{ legends: Json | null; presentYear: Json | null } | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("legends:data->history->legends, presentYear:data->history->presentYear, entities!inner(world_id, deleted_at)")
+    .eq("block_type", "generated_world")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const ligne = (data as unknown as { legends: Json | null; presentYear: Json | null }[] | null)?.[0];
+  return ligne ? { legends: ligne.legends, presentYear: ligne.presentYear } : null;
+}
+
 export interface WorldBlockRow extends BlockRow {
   entity_name: string;
   entity_slug: string;

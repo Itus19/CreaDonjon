@@ -145,7 +145,7 @@ describe("au présent", () => {
     state.vice!.consommateurs[i] = 0.2;
     state.vice!.vice[i] = 0.2;
     state.vice!.statut[state.politique.maitre[i]] = [INTERDIT, TENU, ENCADRE, LIBRE];
-    const present = presentDeLaSimulation({ ...sim, state });
+    const present = presentDeLaSimulation({ ...sim, state }, MONDE_ESSAI);
     const id = sim.monde.siteIds[i];
     expect(present.vice!.towns).toEqual([[id, 20, 20]]);
     const resume = { ...simulateHistory(MONDE_ESSAI, { years: 100 }).summary!, present };

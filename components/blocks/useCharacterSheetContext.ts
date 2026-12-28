@@ -6,7 +6,8 @@ import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/block
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CurrencySystem } from "@/src/core/rules/currency";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
-import { characterSheet, fabriqueTenu, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
+import type { FicheAvecOptions } from "@/src/core/rules/optionsAuJet";
+import { characterSheet, choixParRegle, fabriqueTenu, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
 import { routeSkillChoices } from "@/src/core/rules/skillChoiceRouting";
 import { armorAcModifier, mapChosenSkillModifiers, type ArmorData, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { asiApplies, asiModifiers, parseAsiChoice, withImplicitAsiFeat } from "@/src/core/rules/abilityScoreImprovement";
@@ -40,6 +41,9 @@ export interface CharacterSheetContext {
   weight: Record<string, number | null>;
   cost: Record<string, ItemCost | null>;
   spellLevels: Record<string, number | null>;
+  /** V4-211 : ce que ses règles et ses sorts proposent de cocher à un jet, par fiche, et ses réponses citées par la clé de la fiche. */
+  fichesAuJet: FicheAvecOptions[];
+  choixDesFiches: Readonly<Record<string, unknown>> | undefined;
   classSelections: { key: string; level: number }[];
   isMonk: boolean;
   equippedItems: EquippedItem[];
@@ -150,6 +154,7 @@ export function useCharacterSheetContext(
     weight,
     cost,
     spellLevels,
+    spellRollOptions,
     asiGrantedLevels,
     backgroundAbilityScores: rawBackgroundAbilityScores,
     choiceSources,
@@ -406,6 +411,7 @@ export function useCharacterSheetContext(
   const buildRefs = useMemo(() => {
     const refs: BlockReference[] = [];
     if (character?.species) refs.push(character.species);
+    refs.push(...(character?.ancestries ?? []));
     if (character?.background) refs.push(character.background);
     for (const c of characterClasses) {
       if (c.class.kind === "rule" && c.class.key) refs.push(c.class);
@@ -414,6 +420,10 @@ export function useCharacterSheetContext(
     return refs;
   }, [character, characterClasses]);
   const buildChips = useReferenceChips(worldSlug, buildRefs);
+
+  // V4-211 : les options au jet de ses règles, puis de ses sorts (`useOptionsAuJet`).
+  const fichesAuJet = [...sheet.features, ...Object.entries(spellRollOptions).map(([key, rollOptions]) => ({ key, rollOptions }))].filter((f) => (f.rollOptions?.length ?? 0) > 0);
+  const choixDesFiches = choixParRegle(character?.choices, sheet.features);
 
   return {
     ruleset,
@@ -428,6 +438,8 @@ export function useCharacterSheetContext(
     weight,
     cost,
     spellLevels,
+    fichesAuJet,
+    choixDesFiches,
     classSelections,
     isMonk,
     equippedItems,

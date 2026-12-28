@@ -1,6 +1,7 @@
+import { ROUTE_MAL_GARDEE_FR, TRAFIC_FR } from "../../i18n/relaisFr";
 import { lbToKg } from "../rules/encumbrance";
 import type { Itineraire } from "./itineraire";
-import type { PasDeRoute, Voyage } from "./route";
+import type { PasDeRoute, TronconDeVoyage, Voyage } from "./route";
 import { kmRestants } from "./route";
 import type { Pace, TravelTerrain } from "./terrain";
 import { HEURES_DE_MARCHE } from "./vitesse";
@@ -23,6 +24,9 @@ export const TERRAIN_FR: Record<TravelTerrain, string> = {
 };
 
 export const RYTHME_FR: Record<Pace, string> = { slow: "lent", normal: "normal", fast: "rapide" };
+
+/** Sous cette garde, une route a l'air laissée à elle-même (une ville sans État a 0,3). */
+const GARDE_FAIBLE = 0.35;
 
 const km = (n: number) => `${Math.max(0, Math.round(n))} km`;
 
@@ -65,12 +69,32 @@ export function phrasesDuPas(pas: PasDeRoute, noms: ReadonlyMap<string, string>)
     case "nuit":
       out.push(`La nuit est tombée : on ne marche plus sans forcer la marche. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
       break;
+    case "relais":
+      out.push(`Le jour baisse. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
+      break;
     case "imprevu":
       out.push(`Le voyage s'interrompt. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
       break;
   }
   return out;
 }
+
+/** V4-214 — ce que la route montre à qui s'y engage : son passage, et si personne ne la garde. */
+export function phraseDuTrafic(t: Pick<TronconDeVoyage, "kind" | "trafic" | "toName">): string | null {
+  if (!t.trafic || t.kind === "sea") return null;
+  const seule = t.trafic.garde < GARDE_FAIBLE && t.trafic.cran !== "desert" ? ` ${ROUTE_MAL_GARDEE_FR}` : "";
+  return `${t.kind === "trail" ? "Le sentier" : "La route"} de ${t.toName} : ${TRAFIC_FR[t.trafic.cran].charAt(0).toLowerCase()}${TRAFIC_FR[t.trafic.cran].slice(1)}${seule}`;
+}
+
+/** V4-214 — ce que la page d'une route en dit, tel que le personnage l'a vue la première fois. */
+export const TITRE_DE_LA_ROUTE = "Description";
+export function texteDeLaRoute(t: Pick<TronconDeVoyage, "kind" | "trafic" | "toName">): string | null {
+  if (!t.trafic || t.kind === "sea") return null;
+  return `À son premier passage : ${TRAFIC_FR[t.trafic.cran].charAt(0).toLowerCase()}${TRAFIC_FR[t.trafic.cran].slice(1)}${t.trafic.garde < GARDE_FAIBLE && t.trafic.cran !== "desert" ? ` ${ROUTE_MAL_GARDEE_FR}` : ""}`;
+}
+
+/** V4-214 — la halte dans un relais. */
+export const phraseDuRelais = (nom: string): string => `Le personnage s'arrête au ${nom.charAt(0).toLowerCase()}${nom.slice(1)}, une auberge au bord du chemin : on y mange et on y dort à l'abri.`;
 
 /** La phrase d'un JS du voyage prolongé (« Extended Travel »). */
 export function phraseProlongee(heure: number, dd: number, total: number, reussi: boolean): string {

@@ -154,6 +154,9 @@ export const zNouvelleSue = z.object({
   dites: z.array(z.string().min(1).max(64)).max(20).default([]),
 });
 export type NouvelleSue = z.infer<typeof zNouvelleSue>;
+/** Une nouvelle que le personnage portera quand elle lui aura été dite (V4-222 : elle attend dans la réserve du tamis). */
+export const zNouvelleQuIlPorterait = zNouvelleSue.omit({ dites: true });
+export type NouvelleQuIlPorterait = z.infer<typeof zNouvelleQuIlPorterait>;
 export const NOUVELLES_SUES_MAX = 12;
 /** Une nouvelle de plus d'une saison n'en est plus une. */
 const HEURES_DE_FRAICHEUR = 24 * 91;

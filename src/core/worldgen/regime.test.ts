@@ -1,10 +1,14 @@
+import type { BandeDeVille } from "./bandes";
 import { describe, expect, it } from "vitest";
 import {
   REGIME_AGGREGATES,
   applyRegimeEffect,
   deriveInterestGroups,
+  ecartDHeritage,
+  heritageDeLHistoire,
   initialRegime,
   regimeAt,
+  suivreLHistoire,
   zRegimeBlockData,
   type RegimeBlockData,
 } from "./regime";
@@ -120,5 +124,54 @@ describe("initialRegime et deriveInterestGroups", () => {
     const capitale = initialRegime({ ...VILLE, population: 200_000, zone: "capitale" });
     const hameau = initialRegime({ ...VILLE, population: 150, zone: "bourg" });
     expect(capitale.equilibrium.crime).toBeGreaterThan(hameau.equilibrium.crime);
+  });
+});
+
+describe("le régime et l'histoire (V4-220, §13.8)", () => {
+  const present = (sim: Partial<NonNullable<SettlementBlockData["history_present"]>>): NonNullable<SettlementBlockData["history_present"]> =>
+    ({ stability: null, famine: null, epidemic: null, refugees: 0, war: null, ...sim });
+  const ville = (sim: Partial<NonNullable<SettlementBlockData["history_present"]>> | null) => ({ population: VILLE.population, ...(sim ? { history_present: present(sim) } : {}) });
+
+  it("garde les chocs de prospérité et de stabilité, datés, une ligne par semaine", () => {
+    let r = applyRegimeEffect(neutre(), 100, "prosperity", -20);
+    r = applyRegimeEffect(r, 100, "prosperity", -5);
+    r = applyRegimeEffect(r, 100, "crime", 12);
+    r = applyRegimeEffect(r, 101, "stability", -8);
+    expect(r.shocks).toEqual([
+      { week: 100, aggregate: "prosperity", delta: -25 },
+      { week: 101, aggregate: "stability", delta: -8 },
+    ]);
+    expect(applyRegimeEffect(r, 185, "stability", 1).shocks).toEqual([{ week: 185, aggregate: "stability", delta: 1 }]);
+    expect(zRegimeBlockData.parse(r)).toEqual(r);
+  });
+
+  it("l'équilibre d'une ville neuve est la base plus l'héritage", () => {
+    const sans = initialRegime(VILLE);
+    const histoire = present({ stability: 0.2, refugees: 600 });
+    const avec = initialRegime({ ...VILLE, history_present: histoire });
+    const h = heritageDeLHistoire(histoire, VILLE.population);
+    expect(REGIME_AGGREGATES.some((k) => h[k] !== 0)).toBe(true);
+    for (const k of REGIME_AGGREGATES) expect(avec.equilibrium[k]).toBe(sans.equilibrium[k] + h[k]);
+  });
+
+  it("un malheur fini rend à l'équilibre ce qu'il avait pris, sans toucher au réglage du MJ", () => {
+    const regle = { ...neutre(), equilibrium: { ...neutre().equilibrium, prosperity: 12 } };
+    const frappe = suivreLHistoire(regle, ville(null), ville({ stability: 0.2, refugees: 600 }))!;
+    expect(frappe.equilibrium).not.toEqual(regle.equilibrium);
+    expect(frappe.current).toEqual(regle.current);
+    expect(suivreLHistoire(frappe, ville({ stability: 0.2, refugees: 600 }), ville(null))!.equilibrium).toEqual(regle.equilibrium);
+  });
+
+  it("rien ne change quand le présent ne change pas", () => {
+    expect(suivreLHistoire(neutre(), ville({ refugees: 600 }), ville({ refugees: 600 }))).toBeNull();
+    expect(Object.values(ecartDHeritage(ville(null), ville(null))).every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe("V4-216 : une bande sur les routes de la ville", () => {
+  const present = (genre: BandeDeVille["genre"]) => ({ stability: null, famine: null, epidemic: null, refugees: 0, war: null, bands: [{ id: "b", genre, cause: "famine", effectif: 30, chefs: ["Aude"], ville: "Ostral", vers: ["Brume"] }] }) as unknown as NonNullable<Parameters<typeof heritageDeLHistoire>[0]>;
+  it("pèse sur le crime, sauf une compagnie qui attend un contrat", () => {
+    expect(heritageDeLHistoire(present("brigands"), 1_000).crime).toBe(8);
+    expect(heritageDeLHistoire(present("mercenaires"), 1_000).crime).toBe(0);
   });
 });

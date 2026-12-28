@@ -213,6 +213,8 @@ function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, 
   }
   if (b < 0) return;
   const autre = troneDe(state, b, o.graine, o.politique, o.loi);
+  // Deux règnes finis la même année : une maison ne se lie qu'une fois l'an, sinon la frise dirait deux fois le même mariage.
+  if (trone.mariage?.annee === year || autre.mariage?.annee === year) return;
   trone.mariage = { etat: b, annee: year };
   autre.mariage = { etat: e, annee: year };
   relation[e][b] = relation[b][e] = Math.min(1, relation[e][b] + MARIAGE_AMITIE);

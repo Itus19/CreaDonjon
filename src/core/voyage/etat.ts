@@ -1,6 +1,9 @@
 import { z } from "zod";
 // Les genres de `WORLD_LINK_KINDS` (worldgen/world.ts), recopiés pour ne pas tirer le monde dans la scène.
 const WORLD_LINK_KINDS = ["road", "trail", "sea"] as const;
+import { CRANS_DU_TRAFIC } from "../worldgen/history/sim/crans";
+import { GENRES_DE_BANDE } from "../worldgen/bandes";
+import { GENRES_DE_PASSAGE } from "../worldgen/passages";
 import { PACES, TRAVEL_TERRAINS } from "./terrain";
 
 /**
@@ -10,6 +13,36 @@ import { PACES, TRAVEL_TERRAINS } from "./terrain";
  */
 
 const zGameTimeLocal = z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) });
+
+/**
+ * V4-215 — des gens passent sur ce tronçon : quelles semaines de l'année
+ * (`null` : tant que le fléau dure), pour quelle ville, d'où ils viennent et
+ * jusqu'où, avec le trafic de la route ces semaines-là.
+ */
+export const zPassageDuTroncon = z.object({
+  genre: z.enum(GENRES_DE_PASSAGE),
+  semaines: z.array(z.number().int().min(0).max(51)).max(4).nullable(),
+  villeId: z.string().min(1).max(200),
+  ville: z.string().min(1).max(120),
+  vers: z.string().min(1).max(120),
+  cran: z.enum(CRANS_DU_TRAFIC),
+  foi: z.string().min(1).max(160).optional(),
+  fleau: z.enum(["famine", "guerre", "epidemie"]).optional(),
+  origines: z.array(z.object({ nom: z.string().min(1).max(120), foi: z.string().min(1).max(160).nullable(), peuples: z.array(z.object({ nom: z.string().min(1).max(160), part: z.number().positive() })).max(3) })).max(3),
+});
+export type PassageDuTroncon = z.infer<typeof zPassageDuTroncon>;
+
+/** V4-216 — la bande qui tient ce tronçon, relue de l'histoire au départ : son chef et ses successeurs, son repaire, sa graine. */
+export const zBandeDuTroncon = z.object({
+  id: z.string().min(1).max(200),
+  genre: z.enum(GENRES_DE_BANDE),
+  graine: z.number().int(),
+  effectif: z.number().int().min(0),
+  chefs: z.array(z.string().min(1).max(120)).min(1).max(3),
+  repaire: z.string().min(1).max(300),
+  ville: z.string().min(1).max(200),
+});
+export type BandeDuTroncon = z.infer<typeof zBandeDuTroncon>;
 
 export const zTronconDeVoyage = z.object({
   from: z.string().min(1).max(64),
@@ -33,6 +66,16 @@ export const zTronconDeVoyage = z.object({
     .optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
+  /**
+   * V4-214 — le passage et la garde de la route, relus de l'histoire au
+   * départ et figés pour le trajet, comme le régime. Absent : un monde sans
+   * histoire gardée, où le genre du lien et le régime suffisent.
+   */
+  trafic: z.object({ cran: z.enum(CRANS_DU_TRAFIC), garde: z.number().min(0).max(1) }).optional(),
+  /** V4-215 — les gens qui passent là dans l'année, relus de l'histoire avec le trafic. */
+  passages: z.array(zPassageDuTroncon).max(12).optional(),
+  /** V4-216 — `null` : aucune bande ne tient cette route ; absent : l'histoire n'en sait rien. */
+  bande: zBandeDuTroncon.nullable().optional(),
 });
 export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
 
@@ -71,8 +114,14 @@ export const zVoyage = z.object({
     .optional(),
   /** V4-240 — les menaces qui rôdent sur ce trajet, relues à chaque tour de route ; la nuit au campement les relit d'ici. */
   menaces: z.array(zMenaceSurLeTrajet).max(20).optional(),
+  /** V4-88 — le personnage a dit cacher ce qu'il porte : à la porte de la ville, il passe en douce. */
+  enDouce: z.literal(true).optional(),
+  /** V4-214 — le relais où l'on s'est arrêté, jusqu'à ce qu'on reprenne la route. */
+  relais: z.object({ entityId: z.string().min(1), nom: z.string().min(1).max(120), km: z.number().nonnegative() }).optional(),
+  /** V4-215 — où tombe l'année (`RepereDeLAnnee`), lu du calendrier au départ quand un passage a ses semaines. */
+  annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
-  arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
+  arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart"]).nullable(),
 });
 export type Voyage = z.infer<typeof zVoyage>;
 

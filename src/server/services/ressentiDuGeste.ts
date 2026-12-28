@@ -19,10 +19,10 @@ type TypedClient = SupabaseClient<Database>;
  * V3.2-157 (règles 8 et 9, specs/psyche-pnj.md §5) — Ce que le personnage
  * fait sous les yeux d'un présent change ce que ce présent ressent.
  *
- * La narration propose (`npc_feelings`), le moteur juge (`jugerRessentis`) :
- * un PNJ réel de la pièce, une cause, une paire et un axe par tour, trois au
- * plus. Il pose le chiffre de l'ampleur et écrit le souvenir
- * (`addAttitudeEvent`, origine `ai`, lié au tour) : c'est ce que le volet
+ * Le geste est lu par le moteur (V4-23, `gestesDuTour.ts`), puis jugé ici
+ * (`jugerRessentis`) : un PNJ réel de la pièce, une cause, une paire et un axe
+ * par tour, trois au plus. Il pose le chiffre de l'ampleur et écrit le souvenir
+ * (`addAttitudeEvent`, origine `player`, lié au tour) : c'est ce que le volet
  * montre dans « Ce qui a changé son attitude ». Chaque décision est
  * consignée dans `ai_proposals` (`set_attitude`, charge utile `ressenti`),
  * appliquée ou refusée avec sa raison. Un changement perçu de deux crans ou
@@ -80,7 +80,8 @@ export async function appliquerRessentis(
       summary: v.cause,
       deltas: { [v.axis]: v.delta },
       occurredAtIngame: null,
-      origin: "ai",
+      // Le personnage en est la cause : c'est ce que montre « Ce qui a changé son attitude » (`souvenirsVusParLui`).
+      origin: "player",
       sessionEventId: params.sessionEventId,
     });
     if (!ecrit.ok) {

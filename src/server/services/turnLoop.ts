@@ -33,7 +33,8 @@ import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
+import { addSketch, advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
+import { PREFIXE_DU_PASSAGE } from "@/src/core/voyage/passages";
 import { dureeExplicite, minutesDuGeste, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
 import { ancrerLaPieceEsquissee, appliquerLeDeplacement, lireLeDeplacementDuTour, type LectureDuDeplacement } from "@/src/server/services/deplacementDuTour";
 import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
@@ -152,7 +153,7 @@ import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
-import { jugerLesActes, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
+import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
@@ -168,10 +169,13 @@ import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terre
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
-import { setScene } from "@/src/server/services/soloScene";
+import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
+import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
+import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { lotsDuTrafic } from "@/src/core/economie/marcheNoir";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
 
 /** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
@@ -537,7 +541,7 @@ function ficheEncoreJuste(kind: IntentChoice["kind"]): boolean {
  * d'une attaque qui a touche, que l'ecran doit maintenant montrer.
  */
 /** Ce qu'un encaissement rend : le tour joué, une fenêtre de réaction ouverte (V3.1-216), ou un refus. */
-export type EncashedTurn = (TurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
+export type EncashedTurn = (ServerTurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
 
 export async function playEncashedTurn(
   supabase: TypedClient,
@@ -621,7 +625,7 @@ async function finishEncashedTurn(
   reactors: readonly string[],
   /** V4-137 : les faits joués par la fenêtre de réaction, dits avec ceux du geste. */
   faitsDeLaFenetre: readonly string[] = []
-): Promise<TurnOutcome & { chained: PendingRequest | null }> {
+): Promise<ServerTurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
   // Les degats chaines par une attaque qui a touche ne sont pas une action
   // a part : ils ne rouvrent pas le tour, ne depensent rien, ne font pas
@@ -643,7 +647,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts] };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -1145,11 +1149,32 @@ async function applyResolvedTurn(
     } catch (erreur) {
       console.error("Haut fait du coup impossible à retenir", erreur);
     }
+    // V4-23 — ce que le personnage vient de faire à quelqu'un, lu sur la phrase et sur le résultat. Un jet de dégâts ou
+    // d'initiative (`choiceKind` nul) reprend une phrase déjà lue : seuls les soins y comptent. Best-effort aussi.
+    try {
+      const { actes } = await retenirLesGestes(supabase, {
+        worldId: ctx.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: record.eventId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        pcName: ctx.entityName,
+        scene,
+        phrase: params.choiceKind === null ? "" : params.text,
+        detail: record.detail,
+        soins: coups.filter((c) => c.to > c.from),
+      });
+      // V4-47 — la loi du lieu répond aussi à ces gestes-là (un vol manqué, des menaces).
+      actesVus.push(...actes);
+    } catch (erreur) {
+      console.error("Gestes du personnage impossibles à retenir", erreur);
+    }
   }
 
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
+  let faitsQuiPesent: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : interaction ? [interaction.fait] : reveil ? [reveil.fait] : prete ? [prete.fait] : [];
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
@@ -1245,7 +1270,7 @@ async function applyResolvedTurn(
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
         const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
         const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, ruse: ctx.sheet.skills.sleight_of_hand.mod > ctx.sheet.skills.deception.mod ? "sleight_of_hand" : "deception", natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -1518,6 +1543,15 @@ async function applyResolvedTurn(
           // Le tour du joueur passe d'abord : les intrigues rattraperont au prochain passage de semaine.
           console.error("Rattrapage des intrigues interrompu", e);
         }
+      }
+      // V4-220 — ce que le tour change au monde (de l'argent, des greniers brûlés, une maladie portée) attend le pas annuel de l'histoire.
+      try {
+        const notes = await noterLesFaitsDuTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, scene, jourDuTour: heureAvant.day, phrase: params.text, detail: record.detail, effets: ctx.activeEffects ?? [] });
+        scene = notes.scene;
+        faitsQuiPesent = notes.phrases;
+      } catch (e) {
+        // Le tour du joueur passe d'abord : l'histoire ne saura pas ce fait.
+        console.error("Faits du tour non notés", e);
       }
       // V3.2-196 — un jour a passé : si l'année du calendrier a changé, le monde vit l'année qui vient de finir, une seule fois.
       if (scene.time.day !== heureAvant.day) {
@@ -1835,6 +1869,17 @@ async function applyResolvedTurn(
         scene = suite.scene;
         faitsDeLaJustice.push(...suite.faits);
       }
+      // V4-88 — un échange sous le manteau a pu être vu ; et la garde de la ville où le personnage arrive a pu le fouiller.
+      const lotsAuNoir = lotsDuTrafic(record.detail);
+      if (record.eventId && (lotsAuNoir > 0 || (route?.contrebande && route.lieu))) {
+        const ou = {
+          worldId: ctx.worldId, campaignId: params.campaignId, sessionEventId: record.eventId, callerId: params.callerId, pcEntityId: params.entityId, pcName: ctx.entityName,
+          placeId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, presentIds: presentsIci(scene).map((x) => x.entityId), anonymousWitnesses: esquissesIci(scene).length,
+        };
+        const suite = lotsAuNoir > 0 ? await risqueDuTrafic(supabase, { ou, scene, lots: lotsAuNoir }) : await prisALaPorte(supabase, { ou: { ...ou, presentIds: [], anonymousWitnesses: 1 }, scene, cityId: route!.lieu!, ...route!.contrebande! });
+        scene = suite.scene;
+        faitsDeLaJustice.push(...suite.faits);
+      }
     } catch (e) {
       // Le tour passe d'abord : l'affaire, si elle existe, suivra son cours au prochain.
       console.error("Loi du lieu non appliquée", e);
@@ -1917,12 +1962,22 @@ async function applyResolvedTurn(
         await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
       }
     }
+    // V4-215 — les gens croisés entrent dans la scène de la route ; ceux du tour d'avant restent derrière.
+    if (route && route.minutes !== null && scene && (route.groupe || scene.sketches.some((s) => s.id.startsWith(PREFIXE_DU_PASSAGE)))) {
+      const sceneDeRoute = scene;
+      scene = (route.groupe?.gens ?? []).reduce<typeof scene>(
+        (s, g) => addSketch(s, { id: g.id, name: g.titre, trueName: g.nom, trait: g.trait, archetype: g.archetype, zone: "near", timesSpoken: 0, locationId: s.locationId }),
+        { ...sceneDeRoute, sketches: sceneDeRoute.sketches.filter((s) => !s.id.startsWith(PREFIXE_DU_PASSAGE)) }
+      );
+      await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+    }
     // V3.2-227 — une rencontre hostile prend corps sur la route : une bête attaque d'emblée ;
     // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
     // V3.2-234 — des brigands : leur cruauté et leur détermination, tirées à graine fixe, décident entre attaque et racket.
     if (route?.rencontre) {
+      const bande = route.rencontre.bande;
       try {
-        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
+        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(bande?.graine ?? route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
         const surgie = await surgirSurLaRoute({
           worldId: ctx.worldId,
           campaignId: params.campaignId,
@@ -1940,7 +1995,7 @@ async function applyResolvedTurn(
           const lue = await getSceneState(supabase, params.campaignId);
           if (lue?.voyage) {
             await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
-            route = { ...route, faits: [...route.faits, `Le chef de la bande exige ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+            route = { ...route, faits: [...route.faits, `${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
           }
         }
       } catch (e) {
@@ -2252,7 +2307,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, ...(os?.faits ?? []), signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...faitsDeLaJustice, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, ...(os?.faits ?? []), signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...faitsQuiPesent, ...faitsDeLaJustice, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

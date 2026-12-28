@@ -69,3 +69,8 @@ const FAMILLE_PAR_OBJET: ReadonlyMap<string, FamilleDeDenree> = new Map(
 export function familleDeLObjet(cle: string): FamilleDeDenree | null {
   return FAMILLE_PAR_OBJET.get(cle) ?? null;
 }
+
+/** V4-88 — les objets de règle de ces familles, dans l'ordre de la table. */
+export function objetsDesFamilles(familles: Iterable<FamilleDeDenree>): string[] {
+  return [...familles].flatMap((f) => [...(OBJETS[f] ?? [])]);
+}

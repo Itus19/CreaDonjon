@@ -7,7 +7,7 @@ import { deriveSeed } from "../../seed";
  * (climat, récoltes, catastrophes, population, économie, politique)
  * s'inséreront à leur place dans cette liste.
  */
-export const COUCHES = ["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "courants", "convergence"] as const;
+export const COUCHES = ["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"] as const;
 export type Couche = (typeof COUCHES)[number];
 
 /** Un tirage uniforme dans [0, 1). */
@@ -30,7 +30,7 @@ export function rngOf(worldSeed: number, couche: Couche, year: number | "plan"):
 }
 
 /** V3.2-187 (spec §12.4) — la graine d'une couche pour une année, d'où partent les tirages par ville (`tirage`). */
-export function graineDeLAnnee(worldSeed: number, couche: Couche, year: number): number {
+export function graineDeLAnnee(worldSeed: number, couche: Couche, year: number | string): number {
   return deriveSeed(worldSeed, `history:${couche}:ville`, year);
 }
 

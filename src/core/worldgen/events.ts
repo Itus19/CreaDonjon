@@ -1,3 +1,4 @@
+import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
@@ -135,11 +136,13 @@ export interface EventCity {
   zone: SettlementZone;
   /** V3.2-195 : le présent laissé par l'histoire (bloc Ville) ; absent, rien ne change. */
   present?: SettlementHistoryPresent;
+  /** V4-215 : où tombe l'année au lieu ; absent, l'année de repli. */
+  annee?: RepereDeLAnnee;
 }
 
 /** La ville des événements d'un bloc Ville. */
-export function villeDEvenements(settlement: SettlementBlockData): EventCity {
-  return { seed: settlement.seed, population: settlement.population, zone: settlement.zone, ...(settlement.history_present ? { present: settlement.history_present } : {}) };
+export function villeDEvenements(settlement: SettlementBlockData, annee?: RepereDeLAnnee): EventCity {
+  return { seed: settlement.seed, population: settlement.population, zone: settlement.zone, ...(settlement.history_present ? { present: settlement.history_present } : {}), ...(annee ? { annee } : {}) };
 }
 
 /**
@@ -157,6 +160,31 @@ export function facteurDuPresent(key: string, present: SettlementHistoryPresent 
   return 1;
 }
 
+/**
+ * V4-215 (spec §13.3) — la foire et les réfugiés d'une ville dont l'histoire
+ * connaît les passages ne se tirent plus : la foire a lieu la semaine où elle
+ * se tient, les réfugiés arrivent tant que dure ce qu'ils fuient, une vague par
+ * mois. `null` : l'événement garde son tirage (un autre genre, ou une histoire
+ * plus ancienne).
+ */
+function deLaVilleAuCalendrier(type: EventType, city: EventCity, week: number, span: number): { fois: number; from: string | null } | null {
+  const passages = city.present?.passages;
+  if (passages === undefined || (type.key !== "foire" && type.key !== "refugies")) return null;
+  const ici = passages.filter((p) => p.genre === type.key && passageEnCours(p.weeks, week * JOURS_PAR_SEMAINE, city.annee, span));
+  if (ici.length === 0) return { fois: 0, from: null };
+  if (type.key === "foire") return { fois: 1, from: null };
+  const duMois = Array.from({ length: span }, (_, k) => week + k).filter((w) => (w + city.seed) % SEMAINES_ENTRE_DEUX_VAGUES === 0);
+  return { fois: Math.min(1, duMois.length), from: ici[Math.floor((week + (city.seed % 1000)) / SEMAINES_ENTRE_DEUX_VAGUES) % ici.length].from };
+}
+const JOURS_PAR_SEMAINE = 7;
+const SEMAINES_ENTRE_DEUX_VAGUES = 4;
+
+/** V4-215 — ce que la foule d'une foire ou d'un pèlerinage fait aux événements de l'heure. */
+const FACTEUR_DU_PASSAGE: Partial<Record<GenreDePassage, Readonly<Record<string, number>>>> = {
+  foire: { marchand_arrive: 3, chanteur_de_rue: 3, vol_a_la_tire: 2, rixe: 1.5, voyageur_perdu: 2 },
+  pelerinage: { offrande_au_temple: 3, preche_de_rue: 2, voyageur_perdu: 2 },
+};
+
 export interface CityEvent {
   /** Stable : `ev-<graine>`. */
   id: string;
@@ -169,6 +197,8 @@ export interface CityEvent {
   visibility: EventVisibility;
   /** La graine du coupable d'un crime, ou de la personne arrêtée. */
   culpritSeed?: number;
+  /** V4-215 : la ville que fuient les réfugiés. */
+  from?: string;
   /** Le crime qui a causé l'arrestation. */
   causeId?: string;
   /** La peine d'une arrestation, en heures. */
@@ -230,9 +260,10 @@ function visibilityOf(type: EventType, regime: RegimeValues, rng: SeededRng): Ev
   return "visible";
 }
 
-function draw(city: EventCity, regime: RegimeValues, type: EventType, lambda: number, day: number, hour: number, scaleKey: string | number): CityEvent[] {
+/** `fois` : le nombre d'événements quand le calendrier le dit ; sans lui, il se tire. */
+function draw(city: EventCity, regime: RegimeValues, type: EventType, lambda: number, day: number, hour: number, scaleKey: string | number, fois?: number): CityEvent[] {
   const rng = new SeededRng(deriveSeed(city.seed, "event", type.key, scaleKey, day, hour));
-  const n = poisson(lambda, rng);
+  const n = fois ?? poisson(lambda, rng);
   const out: CityEvent[] = [];
   for (let i = 0; i < n; i++) {
     const seed = deriveSeed(city.seed, "event", type.key, scaleKey, day, hour, i);
@@ -277,10 +308,11 @@ export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hou
   if (city.population <= 0) return [];
   // Un peu plus que proportionnel : la ville dense a plus d'incidents par habitant que le hameau.
   const thousands = Math.pow(city.population / 1000, 1.15);
+  const passages = passagesDuJour(city.present?.passages, day, city.annee);
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour) || (only && !only.has(type.key))) continue;
-    const perDay = type.base * thousands * regimeFactor(type, regime) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
+    const perDay = type.base * thousands * regimeFactor(type, regime) * passages.reduce((f, p) => Math.max(f, FACTEUR_DU_PASSAGE[p.genre]?.[type.key] ?? 1), 1) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
     out.push(...draw(city, regime, type, perDay / windowLength(type), day, hour, "h"));
   }
   return out;
@@ -293,6 +325,12 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
+    const calendrier = deLaVilleAuCalendrier(type, city, week, span);
+    if (calendrier) {
+      const venus = draw(city, regime, type, 0, week * 7, 12, span === 1 ? "w" : `w${span}`, calendrier.fois);
+      out.push(...(calendrier.from === null ? venus : venus.map((ev) => ({ ...ev, from: calendrier.from! }))));
+      continue;
+    }
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
     const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
     out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
@@ -344,6 +382,6 @@ export function direLEvenement(phrase: string, violenceCrue: boolean): string {
 
 /** La phrase de l'événement pour les faits établis ; un événement étouffé se dit à demi-mot. */
 export function eventPhrase(event: CityEvent): string {
-  const phrase = eventTypeOf(event.key)?.phrase ?? event.key;
+  const phrase = `${eventTypeOf(event.key)?.phrase ?? event.key}${event.from ? ` Ces gens ont quitté ${event.from}.` : ""}`;
   return event.visibility === "stifled" ? `${phrase} (l'affaire est vite étouffée)` : phrase;
 }

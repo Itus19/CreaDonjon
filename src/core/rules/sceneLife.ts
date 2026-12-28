@@ -12,13 +12,16 @@ import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } 
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 import { direLEvenement, eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
+import type { RepereDeLAnnee } from "../worldgen/passages";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
-import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition } from "../worldgen/condition";
+import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
+import type { InstitutionPresente } from "../worldgen/societe";
+import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
 import { maturiteParDefaut, phraseDeLaSituation, phraseDeLIntime, situationAuSecret, situationIntimeDe, type PersonneIntime } from "../worldgen/intimeEnVille";
 import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
@@ -82,6 +85,8 @@ export interface SceneLife {
   regime: RegimeValues | null;
   /** V3.2-38 : la page de la ville dont vient `settlement` (ses notables en dépendent) ; absente pour une ville lue dans l'infobox seule. */
   cityId?: string;
+  /** V4-215 : où tombe l'année au lieu, lu une fois du calendrier, quand la ville a ses passages (foire, pèlerinage). */
+  annee?: RepereDeLAnnee;
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -98,6 +103,7 @@ export const zSceneLife = z.object({
     .nullable()
     .default(null),
   cityId: z.string().min(1).optional(),
+  annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
@@ -129,7 +135,7 @@ interface Calcule {
 function calculer(scene: SceneState, life: SceneLife): Calcule[] {
   const moment = { day: scene.time.day, hour: scene.time.hour };
   const agenda = life.agenda ?? [];
-  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda).map((o) => ({
+  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda, life.annee).map((o) => ({
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
@@ -179,7 +185,7 @@ export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneS
  */
 export function poserLaVie(
   scene: SceneState,
-  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null } | null
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null; annee?: RepereDeLAnnee } | null
 ): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
@@ -206,7 +212,7 @@ const HEURES_VUES_MAX = 2;
 
 /** La ville du lieu, pour les événements. */
 export function villeDe(life: SceneLife): EventCity {
-  return villeDEvenements(life.settlement);
+  return villeDEvenements(life.settlement, life.annee);
 }
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
@@ -309,6 +315,7 @@ interface GensDIci {
   people: string | null;
   /** Tient le lieu où il se trouve. */
   chef: boolean;
+  archetype: string | null;
 }
 
 /** Les présents qui vivent ici : les gens calculés (personnel, habitués), et les PNJ du wiki qui y travaillent et dont l'âge est connu. */
@@ -318,7 +325,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
   const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
   const calcules = gens
     .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
-    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head" }] : []));
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head", archetype: o.archetype }] : []));
   // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
   const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
   const duWiki = pnj.flatMap((p) => {
@@ -326,7 +333,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
     const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
     if (o && (o.role === "lodger" || o.role === "passing")) return [];
     const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
-    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head" }];
+    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head", archetype: o?.archetype ?? null }];
   });
   return [...duWiki, ...calcules];
 }
@@ -443,7 +450,47 @@ export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (Fic
     .filter((x) => x.condition.statut !== "enslaved" && pression(x.condition) >= DANS_LE_BESOIN)
     .sort((a, b) => pression(b.condition) - pression(a.condition))
     .slice(0, MANQUES_DITS)
-    .map((x) => ({ name: x.name, text: phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence) }));
+    .map((x) => ({
+      name: x.name,
+      text: [
+        // V4-39 : sa classe, quand c'est celle qu'on tient à l'écart.
+        classeDeLaPersonne(personneDeSociete(x.personne, life.settlement), x.condition.aisance) === "outcasts" ? "Cette personne est de celles qu'on tient à l'écart." : "",
+        phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence),
+      ]
+        .filter((t) => t !== "")
+        .join(" "),
+    }));
+}
+
+/** V4-39 — l'institution de la ville dont est cette personne calculée ; quelqu'un qui passe n'est d'aucune. */
+export function institutionDuPresent(life: SceneLife, o: Occupant): InstitutionPresente | null {
+  if (o.role !== "head" && o.role !== "staff" && o.role !== "regular") return null;
+  return institutionDeLaPersonne(personneDeSociete(personneDuLieu(o, life), life.settlement), life.settlement);
+}
+
+/** Au plus tant de présents dont l'appartenance se dit en un tour. */
+const APPARTENANCES_DITES = 2;
+
+/**
+ * V4-39 (specs/histoire-du-monde.md §27) — ce qui tient la ville, réservé au
+ * MJ : ses classes, ses institutions et ce qu'elles veulent, et qui, parmi les
+ * présents, en est. Celle qui se cache se dit d'abord : on ne la devine pas.
+ */
+export function secretDeLaSociete(scene: SceneState | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present?.society) return [];
+  const ville = phraseDeLaSociete(present.society);
+  const gens = present.society.institutions.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    if (g.seed === null) return [];
+    const x = institutionDeLaPersonne(personneDeSociete({ seed: g.seed, archetype: g.archetype, chef: g.chef, ...ageDeCondition(g.age, g.people, life) }, life.settlement), life.settlement);
+    return x === null ? [] : [{ name: g.name, x }];
+  });
+  const cachees = (a: { x: InstitutionPresente }) => (estCachee(a.x.key) ? 0 : 1);
+  return [
+    ...(ville === "" ? [] : [{ name: "Ce qui tient la ville", text: ville }]),
+    ...[...gens].sort((a, b) => cachees(a) - cachees(b)).slice(0, APPARTENANCES_DITES).map(({ name, x }) => ({ name, text: direLAppartenance(x) })),
+  ];
 }
 
 /** Au plus tant de présents dont la foi se dit en un tour. */
@@ -755,7 +802,7 @@ export function graineCalculee(id: string): number | null {
 export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] | null {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.role ?? null;
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((o) => o.seed === seed)?.role ?? null;
 }
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
@@ -767,7 +814,7 @@ export function archetypeCalcule(scene: SceneState, seed: number): string | null
 export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return [];
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee);
 }
 
 /** Les personnes calculées que le personnage a devant lui, clients d'un soir compris, avec leur identifiant dans la scène (V4-217). */
@@ -776,7 +823,7 @@ export function gensDevantLui(scene: SceneState): PresentOccupant[] {
   if (!life || life.locationId !== scene.locationId) return [];
   const vus = visibles(scene);
   const moment = { day: scene.time.day, hour: scene.time.hour };
-  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []).filter((o) => vus.has(occupantId(o)));
+  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? [], life.annee).filter((o) => vus.has(occupantId(o)));
 }
 
 /**

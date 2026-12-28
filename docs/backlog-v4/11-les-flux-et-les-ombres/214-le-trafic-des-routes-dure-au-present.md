@@ -1,4 +1,4 @@
-# ☐ V4-214 — Le trafic des routes vient de l'histoire et se sent sur la route · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-214 — Le trafic des routes vient de l'histoire et se sent sur la route · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -41,12 +41,30 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés des crans.
 
 **Critères d'acceptation**
-- [ ] Sur un monde écrit à la main, la route entre les deux plus grandes villes est d'un cran plus fréquenté qu'un chemin entre deux hameaux (test).
-- [ ] Une guerre qui ferme un lien fait tomber son trafic, et les marchands disparaissent de la route (test).
-- [ ] Sur une route riche et mal gardée, les brigands sont plus fréquents que sur une route pauvre ou bien gardée (test).
-- [ ] Sur vingt graines, des sentiers deviennent des routes et des routes s'effacent, chacun avec sa cause (test).
-- [ ] Même monde, même date : même trafic (test).
+- [x] Sur un monde écrit à la main, la route entre les deux plus grandes villes est d'un cran plus fréquenté qu'un chemin entre deux hameaux (test).
+- [x] Une guerre qui ferme un lien fait tomber son trafic, et les marchands disparaissent de la route (test).
+- [x] Sur une route riche et mal gardée, les brigands sont plus fréquents que sur une route pauvre ou bien gardée (test).
+- [x] Sur vingt graines, des sentiers deviennent des routes et des routes s'effacent, chacun avec sa cause (test).
+- [x] Même monde, même date : même trafic (test).
 
 **Dépend de.** V3.2-196 (l'instantané). Avec V4-84 (les apports des routes) et V4-46 (la vitesse des nouvelles), qui lisent le même trafic.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+
+- **Les mesures communes** : `src/core/worldgen/history/sim/mesures.ts` (`misere`, `garde`, `gardeDuLien`, `trafic`, `traficDuLien`) et `sim/crans.ts` (les cinq crans, sans import, que la scène peut lire). V4-215 et V4-216 les appellent.
+- **La couche `routes`** (`sim/routes.ts`), après l'économie : l'usage de chaque lien de terre, son genre et l'année de son dernier changement, dans une clé facultative de l'état. `MondeSim` range maintenant les liens de terre une fois chacun (`liens`, `debutLiens`, `duDemi`). Deux genres d'événement, `road_built` et `road_lost`, avec leur cause ; la ruine d'un bout et la guerre entre deux États sont reliées à leur événement.
+- **La boucle « une route porte mieux »** (`BONUS_D_UNE_ROUTE`, 1,15) est allumée. Au banc, avec et sans elle, aucune cible du §12.8 ne change de côté.
+- **Sur la route** (`voyage/imprevus.ts`) : le passage remplace le facteur par genre de lien pour les marchands, les pèlerins, les patrouilles, la voile en vue et les bêtes ; les brigands et les pirates suivent le passage et l'absence de garde. Le trafic est relu au départ et figé pour le trajet, comme le régime ; sans histoire gardée, le calcul d'avant reste.
+- **Les relais** (`voyage/relais.ts`) : un par 30 km. Après six heures de marche, un relais croisé fait étape ; au soir, un relais à moins d'une demi-heure remplace le campement. Sa page naît à la première halte, une auberge de hameau : l'aubergiste, les gens de passage et la nuit y sont ceux d'un lieu. La carte la retient, un relais n'en reçoit jamais deux.
+- **La page d'une route** dit son passage tel que le personnage l'a vu la première fois, et ne se corrige pas toute seule. Le départ et chaque nouveau tronçon le disent aussi dans les faits du tour.
+- **Après le présent**, un chemin qui change de genre change aussi sur la carte (`cheminsApresLAbsence`), donc la vitesse et les pages du voyage suivent.
+
+**Écarts aux lignes directrices, choisis d'après Anteau**
+- *Les seuils des crans* : 50, 800, 2 200 et 4 500 au lieu de 50, 300, 1 500 et 6 000. Les trois repères du §13.2 tombent dans le même cran. Avec ceux de départ, 33 % des liens étaient fréquentés et 0,5 % de grands axes.
+- *Après le présent*, un sentier de la carte ne devient une route qu'au-dessus de 4 500 (son usage est tenu à 4 050 avant). Avec 1 500, un lien sur trois serait devenu une route dès la première année de jeu.
+- *Vingt ans entre deux changements* : l'écart des seuils n'y suffit pas quand une ville très peuplée renaît ; l'année du dernier changement est gardée.
+- *Les changements par siècle* se comptent sur les seules routes de la carte : elle interdit aux autres liens d'en devenir une avant le présent.
+
+**Mesures** (Anteau, 959 liens de terre, 2 000 ans) : déserts 24 %, peu fréquentés 19 % (cible 25 à 40), ordinaires 38 %, fréquentés 15 %, grands axes 3 % ; 6,1 changements par siècle pour cent routes. La couche prend 42 à 49 ms ici, un peu au-dessus des 40 visés (l'économie en prend 72 sur la même machine) ; à remesurer avec V4-233. `traficDuLien` : 0,025 ms par lien.
+
+**Ce qui attend d'autres tickets** : les passages saisonniers (V4-215), la bande qui tient un passage (V4-216), le poste de péage (V4-87). Aucune migration.

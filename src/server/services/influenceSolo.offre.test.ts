@@ -23,6 +23,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: vi.fn(async () => []) }));
 vi.mock("@/src/server/repos/combats", () => ({ getCombatParticipantById: vi.fn(), listCombatParticipants: vi.fn(async () => []) }));
+vi.mock("@/src/server/repos/activeEffects", async (orig) => ({ ...(await orig<typeof import("@/src/server/repos/activeEffects")>()), listFeatureEffectsForBearers: vi.fn(async () => []) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: vi.fn(async () => base.scene) }));
 
 import { emptyScene, enterScene } from "@/src/core/rules/scene";

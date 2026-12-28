@@ -89,6 +89,9 @@ const MOTIVES_OF: Partial<Record<string, readonly Motive[]>> = {
   revendeur: ["wealth", "comfort"],
   pilier_de_bar: ["comfort", "revenge"],
   joueur: ["wealth", "comfort"],
+  saltimbanque: ["reputation", "comfort"],
+  mercenaire: ["wealth", "reputation"],
+  refugie: ["protection", "comfort"],
   vieillard: ["serenity", "protection", "revenge"],
 };
 

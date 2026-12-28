@@ -212,6 +212,21 @@ export async function listNotablePagesForCity(supabase: TypedClient, worldId: st
   return out;
 }
 
+/** V4-39 — la page d'une institution de cette ville : la plus ancienne dont le lien `located_in` porte sa clé (`metadata.institution`) ; `null` : pas encore née. */
+export async function trouverLaPageDUneInstitution(supabase: TypedClient, params: { worldId: string; cityId: string; institution: string }): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id")
+    .eq("world_id", params.worldId)
+    .eq("relation_type", "located_in")
+    .eq("target_entity_id", params.cityId)
+    .eq("metadata->>institution", params.institution)
+    .order("created_at")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data[0]?.source_entity_id ?? null;
+}
+
 /** V3.2-158 — les relations d'un type dont la source est l'une de ces fiches (une ville prise change de `part_of`). */
 export async function listRelationsOfTypeFromSources(
   supabase: TypedClient,
@@ -240,6 +255,36 @@ export async function listRelationsOfTypesFromSources(
     .eq("world_id", params.worldId)
     .in("relation_type", params.relationTypes)
     .in("source_entity_id", params.sourceIds);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** V4-220 — les liens de plusieurs types qui mènent à ces entités, en une lecture (qui mène ou sert les États de la carte). */
+export async function listRelationsOfTypesToTargets(
+  supabase: TypedClient,
+  params: { worldId: string; relationTypes: string[]; targetIds: string[] }
+): Promise<{ source_entity_id: string; target_entity_id: string; relation_type: string }[]> {
+  if (params.targetIds.length === 0 || params.relationTypes.length === 0) return [];
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id, relation_type")
+    .eq("world_id", params.worldId)
+    .in("relation_type", params.relationTypes)
+    .in("target_entity_id", params.targetIds);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** V4-220 — parmi ces personnes, celles qui tiennent un poste de notable d'une ville (`located_in` marqué `notable`), et la page de la ville. */
+export async function listNotablePostsOf(supabase: TypedClient, params: { worldId: string; personIds: string[] }): Promise<{ source_entity_id: string; target_entity_id: string }[]> {
+  if (params.personIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id")
+    .eq("world_id", params.worldId)
+    .eq("relation_type", "located_in")
+    .in("source_entity_id", params.personIds)
+    .not("metadata->notable", "is", null);
   if (error) throw new Error(error.message);
   return data;
 }

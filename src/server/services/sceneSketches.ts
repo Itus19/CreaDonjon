@@ -6,6 +6,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { insertSessionEvent, listSketchAppearancesByName, nextEventSeq } from "@/src/server/repos/sessions";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { generateForScene } from "@/src/server/services/sceneGeneration";
+import { rattacherASonInstitution } from "@/src/server/services/institutions";
 import { promoteToEntity, type PromoteToEntityResult } from "@/src/server/services/promotion";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import type { EntitySummary } from "@/src/server/repos/entities";
@@ -54,12 +55,13 @@ export type DrawSketchOutcome =
  */
 export async function drawSketchForScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; sessionId: string; callerId: string }
+  params: { campaignId: string; worldId: string; sessionId: string; callerId: string; /** V4-21 — qui la phrase appelle (« garde ») : la première chose que son trait dit. */ role?: string }
 ): Promise<DrawSketchOutcome> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
 
-  const { name, trait, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const { name, trait: traitTire, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const trait = params.role ? `${params.role}, ${traitTire}` : traitTire;
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {
@@ -171,6 +173,8 @@ export async function promoteSketch(
   const seed = graineCalculee(sketch.id);
   if (seed !== null) {
     await nommerPersonneCalculee(supabase, { ...params, scene, entityId: promoted.entity.id, seed });
+    // V4-39 : elle entre avec sa guilde ou son ordre ; sans eux, sa page tient quand même.
+    await rattacherASonInstitution(supabase, { ...params, scene, entityId: promoted.entity.id, seed });
     withEntity = ancrerPersonneCalculee(withEntity, { sketchId: sketch.id, entityId: promoted.entity.id });
   } else if (sketch.trueName) {
     // V3.2-268 : une esquisse inconnue s'ancre sous son titre, son vrai nom en secret.
@@ -180,7 +184,7 @@ export async function promoteSketch(
   // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,
   // mêlé à la graine du monde de la partie (V3.2-90), lue seulement dans ce cas.
   const ownSeed = seed ?? deriveSeed(await readGameSeed(supabase, params.campaignId), sketch.id);
-  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : undefined;
+  const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : sketch.archetype;
   const sheet = await giveNpcSheet(supabase, {
     worldId: params.worldId,
     entityId: promoted.entity.id,

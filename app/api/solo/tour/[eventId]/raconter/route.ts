@@ -97,9 +97,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       facts: tour.facts,
       changes: tour.changes,
       hints: tour.hints,
-      // V3.2-213 : l'ouverture, redemandée, reste sans jet de PNJ.
-      // V4-18 : après un récit coupé, ce que le tour a fait au jeu est déjà fait.
-      ...(tour.npcCheckAllowed === false || recits.length > 0 ? { npcCheckAllowed: false } : {}),
       surRecit: emettre,
     });
 

@@ -5,11 +5,8 @@ import { activationsDeLaFiche } from "@/components/blocks/activationsDeLaFiche";
 import BlocMourant from "@/components/blocks/BlocMourant";
 import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
-import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
-import { connaitLaCrosse, connaitLeCoupAuBut } from "@/lib/ui/initiative";
-import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
-import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
-import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
+import { useOptionsAuJet } from "@/components/shell/initiative/useOptionsAuJet";
+import { SAVOIR_DU_CHASSEUR } from "@/src/core/rules/rodeur";
 import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { armesDAptitude } from "@/src/core/rules/armesDAptitude";
 import type { ArmeFiche } from "@/lib/ui/ficheDes";
@@ -155,7 +152,6 @@ export interface ContexteEnTete {
   ordreDesEffets: PreferenceDOrdre | undefined;
 }
 
-const SANS_CLASSES: CharacterBlockData["classes"] = [];
 
 export default function FicheJouableSolo({
   worldSlug,
@@ -393,27 +389,23 @@ export default function FicheJouableSolo({
     languageChoices,
     allLanguages,
     spellLevels,
+    fichesAuJet,
+    choixDesFiches,
     currencySystem,
     objetsMagiques,
     weight,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
-  const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
-  // V4-195 : Coup au but, si le sort est connu (jets de la table).
-  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche, connaitLeCoupAuBut(spellcasting), sheet?.bottesEnPlus, connaitLaCrosse(spellcasting));
-  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character?.choices);
-  const pastillesDuRodeur = usePastillesDuRodeur(classesDeLaFiche, character?.choices);
-  const pastillesDuMoine = usePastillesDuMoine(classesDeLaFiche);
+  // V4-211 : ce que ses règles proposent de cocher à ses jets.
+  const optionsAuJet = useOptionsAuJet(fichesAuJet, choixDesFiches, sheet.bottesEnPlus);
   const jetsDeTable = useJetsDeLaFiche({
     entityId,
     campaignId,
     estMj: jetsALaTable?.estMj ?? false,
     apresSort: () => void reloadRemote(),
-    barbare: pastillesDuBarbare,
-    ensorceleur: pastillesDeLEnsorceleur,
-    rodeur: pastillesDuRodeur,
-    moine: pastillesDuMoine,
+    optionsAuJet,
+    savoir: sheet.features.some((f) => f.key === SAVOIR_DU_CHASSEUR),
   });
 
   // V3.1-118 : les sorts accordés partent dans la même requête de noms que les sorts connus.
@@ -649,6 +641,8 @@ export default function FicheJouableSolo({
   const conditions = runtimeState?.conditions ?? [];
 
   const speciesName = character.species ? (buildChips.get(refIdentity(character.species))?.name ?? null) : null;
+  // V4-34 : l'autre espèce d'une personne de deux espèces.
+  const ancestryNames = (character.ancestries ?? []).flatMap((a) => buildChips.get(refIdentity(a))?.name ?? []);
   const backgroundName = character.background ? (buildChips.get(refIdentity(character.background))?.name ?? null) : null;
   const classSummary = character.classes
     .map((c) => `${buildChips.get(refIdentity(c.class))?.name ?? "?"} ${c.level}`)
@@ -663,7 +657,7 @@ export default function FicheJouableSolo({
       : character.age !== undefined
         ? String(character.age)
         : ageFromInfobox(infobox);
-  const identityLine = [speciesName, classSummary || null, backgroundName, age ? `${age} ans` : null].filter(Boolean).join(" · ");
+  const identityLine = [speciesName, ancestryNames.length > 0 ? `ascendance : ${ancestryNames.join(", ")}` : null, classSummary || null, backgroundName, age ? `${age} ans` : null].filter(Boolean).join(" · ");
 
   const weaponMasteryChoices = remainingChoices.filter((c) => c.kind === "weapon_mastery");
 

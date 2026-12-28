@@ -9,6 +9,14 @@ import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
+import { passageDuPortail } from "./portail";
+import { CIBLE_REUSSITE_SANS_DEGATS, faitsDeSauvegarde, reussiteSansDegatsEnSituation } from "./situation";
+import { degatsAvecDerobade } from "./roublard";
+import { effectsForSaveOutcome } from "./saveRequest";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, sansLesSoinsBloquesDe } from "./soinsBloques";
+import { applyEffects } from "./turn";
+import { emptyScene } from "./scene";
+import { abriTotalDEngloutissement } from "./declencheursDeMonstre";
 import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } from "./conduite";
 import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -225,5 +233,75 @@ describe("V4-247 — un objet qui apparaît dans le sac (Chaudron bouillonnant d
   it("l'activation qui reprend ce que sa règle a fait apparaître se valide", () => {
     const bloc = { activations: [{ id: "c", label: { fr: "C" }, cost: { action: "magic", resources: [] }, targets: { kind: "self" }, clears_conjured: true, effects: [{ action: "give_item", who: "self", item: "potion-of-healing" }], variants: null }], durable_effects: [] };
     expect(zActivationBlockData.safeParse(bloc).success).toBe(true);
+  });
+});
+
+describe("V4-247 — passer d'un portail à l'autre (Portail arcanique)", () => {
+  const portails = [{ id: "p1", pos: { x: 0, y: 0 } }, { id: "p2", pos: { x: 60, y: 0 } }];
+  it("au contact de l'un, sort à côté de l'autre, dans une place libre", () => {
+    const r = passageDuPortail({ ici: { x: 1.5, y: 0 }, portails, autres: [] });
+    expect(r.ok && r.par).toBe("p2");
+    expect(r.ok && Math.abs(r.vers.x - 60) <= 1.5 && Math.abs(r.vers.y) <= 1.5 && !(r.vers.x === 60 && r.vers.y === 0)).toBe(true);
+  });
+  it("trop loin des deux, ou un seul portail : refusé", () => {
+    expect(passageDuPortail({ ici: { x: 9, y: 0 }, portails, autres: [] })).toEqual({ ok: false, raison: "trop_loin" });
+    expect(passageDuPortail({ ici: { x: 0, y: 0 }, portails: portails.slice(0, 1), autres: [] })).toEqual({ ok: false, raison: "deux_portails" });
+  });
+});
+
+describe("V4-247 — bannie dans un demi-plan (Châtiment du ban)", () => {
+  it("ni atteinte ni atteignant, sauf elle-même", () => {
+    const bannie = { id: "g", conditions: ["incapacitated", "dans_un_demi_plan"] };
+    const pj = { id: "pj", conditions: [] };
+    expect(abriTotalDEngloutissement(pj, bannie)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, pj)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, bannie)).toBe(false);
+    expect(abriTotalDEngloutissement(pj, { id: "o", conditions: [] })).toBe(false);
+  });
+});
+
+describe("V4-247 — les soins bloqués (Griffes du slaad)", () => {
+  const acteur = (conditions: string[]) => ({ hp: { current: 5, max: 20, temp: 0 }, conditions, resources: {}, budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 } });
+  it("lit la touche qui bloque les soins, en français comme en anglais", () => {
+    expect(bloqueLesSoinsALaTouche("Touché : 1d10 + 3 dégâts perforants, et la cible ne peut pas regagner de points de vie avant le début du prochain tour de l'esprit.")).toBe(true);
+    expect(bloqueLesSoinsALaTouche("the target can't regain Hit Points until the start of the spirit's next turn")).toBe(true);
+    expect(bloqueLesSoinsALaTouche("Touché : 1d10 dégâts perforants.")).toBe(false);
+  });
+  it("marqué, le soin ne prend pas ; la marque de cette source tombe au début de son tour", () => {
+    const marque = marqueDeSoinsBloques("slaad");
+    const bloque = applyEffects({ scene: emptyScene("salle"), actors: { pj: acteur([marque]) } }, [{ action: "heal", who: "pj", amount: 8 }]);
+    expect(bloque.state.actors.pj!.hp.current).toBe(5);
+    const libre = applyEffects({ scene: emptyScene("salle"), actors: { pj: acteur(sansLesSoinsBloquesDe([marque, "prone"], "slaad")) } }, [{ action: "heal", who: "pj", amount: 8 }]);
+    expect(libre.state.actors.pj!.hp.current).toBe(13);
+    expect(sansLesSoinsBloquesDe([marque, marqueDeSoinsBloques("autre")], "slaad")).toEqual([marqueDeSoinsBloques("autre")]);
+  });
+});
+
+describe("V4-247 — Cercle de pouvoir : une réussite contre la magie, aucun dégât", () => {
+  const mods = [{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: { op: "situation" as const, key: "save_vs_magic" as const } }];
+  it("joue contre un sort, pas contre un souffle", () => {
+    expect(reussiteSansDegatsEnSituation(mods, faitsDeSauvegarde({ sort: true }))).toBe(true);
+    expect(reussiteSansDegatsEnSituation(mods, faitsDeSauvegarde({}))).toBe(false);
+  });
+  it("des dégâts déjà lancés : rien sur une réussite, entiers sur un échec", () => {
+    const base = { degats: 20, moitieSurReussite: true, ability: "dex", evasion: [] as string[], conditions: [], reussiteSansDegats: true };
+    expect(degatsAvecDerobade({ ...base, reussie: true })).toBe(0);
+    expect(degatsAvecDerobade({ ...base, reussie: false })).toBe(20);
+    expect(degatsAvecDerobade({ ...base, reussie: true, moitieSurReussite: false })).toBe(0);
+    expect(degatsAvecDerobade({ ...base, reussie: true, reussiteSansDegats: false })).toBe(10);
+  });
+  it("la demande de sauvegarde de la table : la réussite garde ses états, sans dégâts", () => {
+    const effet = { on_success: { damage: 7, damage_type: "fire", conditions: [] }, on_fail: { damage: 14, damage_type: "fire", conditions: [] } };
+    expect(effectsForSaveOutcome(effet, true, "pj", { ability: "dex", evasion: [], conditions: [], reussiteSansDegats: true })).toEqual([]);
+    expect(effectsForSaveOutcome(effet, false, "pj", { ability: "dex", evasion: [], conditions: [], reussiteSansDegats: true })[0]).toMatchObject({ action: "deal_damage", amount: 14 });
+  });
+});
+
+describe("V4-247 — une zone garde la situation de ses modificateurs", () => {
+  it("figée, l'émanation du Cercle de pouvoir ne joue que contre la magie", () => {
+    const si = { op: "situation" as const, key: "save_vs_magic" as const };
+    const figee = figerZone({ area: { shape: "emanation", size: 9, origin: "self" }, anchor: "bearer", affects: "allies", self: true, aura: true, modifiers: [{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }] }, {});
+    expect(figee.modifiers).toEqual([{ target: CIBLE_REUSSITE_SANS_DEGATS, op: "set", value: 1, if: si }]);
+    expect(reussiteSansDegatsEnSituation(figee.modifiers ?? [], faitsDeSauvegarde({ sort: true }))).toBe(true);
   });
 });

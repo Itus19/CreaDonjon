@@ -133,6 +133,11 @@ function annee(year: number): GameDate {
   return { year, month: null, day: null, precision: "year", end: null, label: null };
 }
 
+/** Les fins de règne que le monde a jouées, et celle que la partie a causée si le monde ne l'a pas encore comptée. */
+function finsJouees(fins: readonly number[], mort: number | undefined, avant: number): number[] {
+  return mort === undefined || mort >= avant || fins.includes(mort) ? [...fins] : [...fins, mort].sort((a, b) => a - b);
+}
+
 /**
  * Les successions pendant `mois` mois à partir de l'année `depuisAnnee` :
  * chaque État tire à sa propre graine, année après année, la fin du règne
@@ -150,6 +155,8 @@ export function successionsApres(p: {
   depuisJour: number;
   /** Les noms de maison déjà pris dans le monde : une maison neuve n'en reprend aucun. */
   maisons: readonly string[];
+  /** V4-220 — les États dont le souverain est mort en jeu, et l'année : leur règne finit alors, quoi que dise le tirage. */
+  morts?: ReadonlyMap<string, number>;
   /** V4-37 — la langue du peuple de chaque État, pour nommer qui règne. */
   langues?: ReadonlyMap<string, Langue>;
   /** V4-44 — les trônes que la simulation a fait vivre pendant ces années : les fins de règne (elles remplacent le tirage), les crises, la loi. */
@@ -173,17 +180,20 @@ export function successionsApres(p: {
     if (!connu) regne = { ...regne, depuis: p.depuisAnnee };
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence-regnes", p.depuisJour, etat.id));
     const trone = p.trones?.get(etat.id);
+    // V4-220 : le souverain que la partie a tué finit son règne cette année-là, vécue par le monde ou tirée.
+    const mort = p.morts?.get(etat.id);
     const maisons = new Map([[regne.houseId, regne.houseName]]);
     // Une par an d'absence ; ou, quand le monde a vécu ces années, une par fin de règne qu'il a jouée.
-    const pas = trone ? trone.fins.map((year) => ({ debut: 0, joue: year as number | null })) : Array.from({ length: Math.ceil(p.mois / 12) }, (_, i) => ({ debut: 12 * i, joue: null }));
+    const pas = trone ? finsJouees(trone.fins, mort, p.depuisAnnee + Math.ceil(p.mois / 12)).map((year) => ({ debut: 0, joue: year as number | null })) : Array.from({ length: Math.ceil(p.mois / 12) }, (_, i) => ({ debut: 12 * i, joue: null }));
     for (const { debut, joue } of pas) {
       const duree = Math.min(12, p.mois - debut);
       const chance = 1 - Math.pow(1 - 1 / finMoyenne, duree / 12);
       const tirage = rng.nextInt(1_000_000);
       const auBoutDeSaVie = p.depuisAnnee + Math.floor(debut / 12) - (regne.depuis ?? p.depuisAnnee) >= regneMaximal(espece);
-      if (joue === null && !auBoutDeSaVie && tirage >= chance * 1_000_000) continue;
+      const enJeu = joue === null && mort !== undefined && (p.depuisAnnee + Math.floor(debut / 12) === mort || (debut === 0 && mort < p.depuisAnnee));
+      if (joue === null && !enJeu && !auBoutDeSaVie && tirage >= chance * 1_000_000) continue;
       const jet = rng.nextInt(duree);
-      const year = joue ?? p.depuisAnnee + Math.floor((debut + jet) / 12);
+      const year = enJeu ? mort : joue ?? p.depuisAnnee + Math.floor((debut + jet) / 12);
       let houseId = regne.houseId;
       let nomMaison = regne.houseName;
       const usurpation = rng.nextInt(trone?.crises.includes(year) ? USURPATION_APRES_CRISE : USURPATION) === 0;
