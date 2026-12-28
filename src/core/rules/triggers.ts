@@ -937,6 +937,8 @@ export interface TriggerActorState {
   unwilling?: boolean;
   /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). V4-118 (H1) : ou la liste des caractéristiques qu'elle protège. */
   evasion?: Esquive;
+  /** V4-247 (Cercle de pouvoir) : contre cet effet magique, une sauvegarde pour moitié réussie n'inflige rien. Dit par l'appelant. */
+  reussiteSansDegats?: boolean;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
   marks?: readonly { effect: string; source: string }[];
   /**

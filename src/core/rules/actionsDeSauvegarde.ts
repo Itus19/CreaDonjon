@@ -397,10 +397,10 @@ export function issueDeSauvegardeRefaite(
   a: NpcSaveAction,
   degatsLances: number,
   passed: boolean,
-  derobade?: { conditions: readonly string[]; /** V4-118 (H1) : les caractéristiques protégées ; absent : la Dextérité. */ evasion?: Esquive },
+  derobade?: { conditions: readonly string[]; /** V4-118 (H1) : les caractéristiques protégées ; absent : la Dextérité. */ evasion?: Esquive; /** V4-247 (Cercle de pouvoir) */ reussiteSansDegats?: boolean },
 ): { degats: number; etats: string[] } {
   const degats = a.failDamage
-    ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, ability: a.ability, evasion: derobade === undefined ? false : (derobade.evasion ?? true), conditions: derobade?.conditions ?? [] })
+    ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, ability: a.ability, evasion: derobade === undefined ? false : (derobade.evasion ?? true), conditions: derobade?.conditions ?? [], ...(derobade?.reussiteSansDegats ? { reussiteSansDegats: true } : {}) })
     : 0;
   return { degats, etats: !passed && a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])] : [] };
 }
