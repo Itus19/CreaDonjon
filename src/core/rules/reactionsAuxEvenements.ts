@@ -241,6 +241,17 @@ export function regleQuiRattrape(regle: string): string | null {
  * V4-197 (Branches de l'arbre) — l'offre d'attirer la créature qui commence son tour (`attirer--<règle>`), reconnue
  * de la même façon, sans nommer la règle.
  */
+/**
+ * V4-197 (Vengeance aveuglante) — l'offre de relever la créature qui va faire son jet contre la mort (`venger--<règle>`),
+ * reconnue de la même façon, sans nommer la règle.
+ */
+const PREFIXE_VENGEANCE = "venger--";
+export const regleDeVengeance = (ruleKey: string): string => `${PREFIXE_VENGEANCE}${ruleKey}`;
+/** La règle qui venge, ou `null` si l'offre n'en est pas une. */
+export function regleQuiVenge(regle: string): string | null {
+  return regle.startsWith(PREFIXE_VENGEANCE) && regle.length > PREFIXE_VENGEANCE.length ? regle.slice(PREFIXE_VENGEANCE.length) : null;
+}
+
 const PREFIXE_ATTIRANCE = "attirer--";
 export const regleDAttirance = (ruleKey: string): string => `${PREFIXE_ATTIRANCE}${ruleKey}`;
 /** La règle qui attire, ou `null` si l'offre n'en est pas une. */

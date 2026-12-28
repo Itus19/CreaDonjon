@@ -3,6 +3,9 @@ import { ouvertureDuLien, volumeDuLien, BONUS_D_UNE_ROUTE } from "./economie";
 import { etatsEnGuerre, pairKey, type WorldSimState } from "./etat";
 import { passagesDuDemiLien } from "./migrations";
 import type { MondeSim } from "./monde";
+import { gardeDuLien } from "./garde";
+
+export { garde, gardeDeLEtat, gardeDuLien, misere } from "./garde";
 
 /**
  * V4-214 (spec §13.1, ADR 0182) — Les mesures communes des flux et des ombres :
@@ -10,30 +13,6 @@ import type { MondeSim } from "./monde";
  * (règle 16). L'histoire ne connaît ni le crime ni l'emprise d'une ville :
  * `misere` et `garde` en tiennent lieu dans le pas annuel.
  */
-
-const borner = (x: number) => Math.min(1, Math.max(0, x));
-
-const POIDS_DE_LA_FAMINE = 0.5;
-/** La garde d'une ville sans État, et ce qu'il en reste quand l'État ne paie plus ses soldats. */
-const GARDE_VILLE_LIBRE = 0.3;
-const GARDE_SANS_SOLDE = 0.6;
-
-/** La misère d'une ville, de 0 à 1 : ce qui lui manque pour vivre, plus la famine. */
-export function misere(state: WorldSimState, i: number): number {
-  return borner(borner(1 - state.economie.richesse[i]) + (state.recoltes.famineDebut[i] !== null ? POIDS_DE_LA_FAMINE : 0));
-}
-
-/** La garde d'une ville, de 0 à 1 : la stabilité de son État maître, affaiblie par un trésor vide. */
-export function garde(state: WorldSimState, i: number): number {
-  const e = state.politique.maitre[i];
-  if (e < 0) return GARDE_VILLE_LIBRE;
-  return borner(state.states[e].stabilite) * (state.economie.tresor[e] < 0 ? GARDE_SANS_SOLDE : 1);
-}
-
-/** La garde d'un lien : la moyenne de ses deux bouts. */
-export function gardeDuLien(state: WorldSimState, i: number, j: number): number {
-  return (garde(state, i) + garde(state, j)) / 2;
-}
 
 /** Le trafic d'un lien en un an : le volume du commerce, et les gens qui y passent. */
 export function trafic(volume: number, passages: number): number {

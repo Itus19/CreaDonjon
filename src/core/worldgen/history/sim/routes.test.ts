@@ -114,7 +114,7 @@ describe("ce que le trafic laisse sur les chemins", () => {
   it("des sentiers deviennent des routes, des chemins se perdent, chacun avec sa cause retrouvable", () => {
     let faites = 0;
     let perdues = 0;
-    for (const { journal } of Array.from({ length: 20 }, (_, k) => runSimulation(avecHameau(k + 1), { years: 1_200, anneesApres: 200 }))) {
+    for (const { journal } of Array.from({ length: 20 }, (_, k) => runSimulation(avecHameau(k + 1), { years: 1_200, anneesApres: 260 }))) {
       const ids = new Set(journal.filter((e) => e.kind === "ruin").map((e) => `ruin:${e.year}:${e.siteId}`));
       for (const e of journal) {
         if (e.kind !== "road_built" && e.kind !== "road_lost") continue;

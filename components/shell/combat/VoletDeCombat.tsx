@@ -13,7 +13,8 @@ import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMai
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
 import { secondeLameOuverteAuVolet } from "@/lib/ui/armesDAptitudeALaTable";
 import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
-import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
+import BandeauDeCombat, { CapsuleDesEtats } from "./BandeauDeCombat";
+import CapsuleDuTour from "@/components/shared/CapsuleDuTour";
 import SelecteurDAllure from "./SelecteurDAllure";
 import { cleDuTour } from "@/lib/ui/allureDuTour";
 import { changerDeHauteur } from "@/lib/ui/planCombatApi";
@@ -85,7 +86,8 @@ export interface LigneMonstre {
 }
 
 export type CibleDuVolet =
-  | { kind: "pj"; entityId: string; entityName: string }
+  /** V4-166 : `ligne`, ce que sa ligne de combat dit d'elle (`cleDeLaLigne`) ; quand elle change, sa fiche se relit. */
+  | { kind: "pj"; entityId: string; entityName: string; ligne?: string }
   | { kind: "monstre"; combatId: string; ligne: LigneMonstre };
 
 export interface VoletDeCombatProps {
@@ -125,7 +127,7 @@ export default function VoletDeCombat(props: VoletDeCombatProps) {
           entityName={cible.entityName}
           enTete={(contexte) => <EnTetePj contexte={contexte} {...props} />}
           apresActions={actionsDeBase}
-          jetsALaTable={{ estMj: props.estMj, ...(props.apresGeste ? { apres: props.apresGeste } : {}), secondeLameOuverte: secondeLameOuverteAuVolet(props.tour) }}
+          jetsALaTable={{ estMj: props.estMj, ...(cible.ligne !== undefined ? { ligne: cible.ligne } : {}), ...(props.apresGeste ? { apres: props.apresGeste } : {}), secondeLameOuverte: secondeLameOuverteAuVolet(props.tour) }}
         />
       </div>
     );

@@ -12,11 +12,14 @@ import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } f
 import { indexerMonde, type MondeSim } from "./monde";
 import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { monnaieDeDepart, stepMonnaie } from "./monnaie";
+import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
+import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -75,6 +78,7 @@ interface Context {
   travailConvergence: TravailConvergence;
   travailReligions: TravailReligions;
   travailMoeurs: TravailMoeurs;
+  travailNature: TravailNature;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   /** V4-220 — les faits de la partie en attente ; vide pour une histoire d'avant le présent. */
@@ -122,11 +126,23 @@ const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emi
 // V4-214 : ce que le trafic de l'année laisse sur les chemins ; après l'économie (le volume) et la population (les passages).
 const routes: Step = (state, year, { world, monde, travailEconomie, travailPopulation: t, emit }) =>
   stepRoutes(state, year, graineDeLAnnee(world.seed, "routes", state.startYear), monde, travailEconomie, t.migrations, emit);
+// V4-48 : la monnaie et la dette, sur le trésor et le commerce de l'année ; sans l'économie, il n'y a rien à compter.
+const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
+};
+
+// V4-217 : les drogues et les commerces du vice, après la dette de l'année (elle pousse à les taxer) ; sans l'économie, ni misère ni trafic à lire.
+const vice: Step = (state, year, { world, monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepVice(state, year, world.seed, monde, travailEconomie, travailPolitique, emit);
+};
 
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
+
+// V4-79 : la nature, après la population (la faim et les gens de l'année sont connus) ; elle réagit, elle ne tire aucun dé.
+const nature: Step = (state, year, { monde, travailNature: t, emit }) => stepNature(state, year, monde, t, emit);
 
 const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
   stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
@@ -141,7 +157,7 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, routes, politique, regnes, guerres, religions, moeurs, convergence };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, nature, economie, routes, monnaie, vice, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -194,6 +210,9 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("routes")) state.routes = routesInitiales(state, monde);
+  if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
+  if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
+  if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -234,7 +253,9 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("climat")) finishClimat(state, monde, ctx.emit);
   if (actives.has("catastrophes")) finishCatastrophes(state, monde, ctx.emit);
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
+  if (actives.has("nature")) finishNature(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
+  if (actives.has("vice")) finishVice(state, monde, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
   // V4-223 : les ruines et les exodes reliés au fléau qui les a causés, une fois tous les fléaux écrits.
   relierLesCauses(journal, carteDesCauses(monde, state));
@@ -264,6 +285,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
+    travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
@@ -291,6 +313,11 @@ function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCaus
     },
     etatDe: (id) => state.sites[indice.get(id) ?? -1]?.stateId ?? null,
     villesDe: (r) => villes.get(r) ?? [],
+    tenait: (etat, id, annee) => {
+      let maitre = -1;
+      for (const [y, m] of state.politique.maitres[indice.get(id) ?? -1] ?? []) if (y <= annee) maitre = m;
+      return state.states[maitre]?.id === etat;
+    },
   };
 }
 
@@ -355,6 +382,12 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.moeurs ??= moeursInitiales(world, monde, state);
   // V4-214 : de même pour les chemins, qui repartent alors de la carte.
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
+  // V4-48 : un monde créé avant la monnaie part d'une bonne monnaie.
+  state.monnaie ??= monnaieDeDepart(state.states.length);
+  // V4-217 : de même pour le vice.
+  state.vice ??= viceDeDepart(monde.siteIds.length);
+  // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
+  state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   ctx.faits = faits;

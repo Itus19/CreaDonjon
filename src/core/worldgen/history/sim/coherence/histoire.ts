@@ -31,6 +31,9 @@ export function racineAdmise(e: SimEvent, startYear: number): boolean {
   return e.kind === "war" && e.imposed;
 }
 
+/** Les années d'avant-guerre où l'on cherche la richesse de référence d'une ville. */
+const AVANT_GUERRE = 10;
+
 const par = (compte: number, total: number, detail?: string): Mesure => (detail ? { compte, total, detail } : { compte, total });
 const de = <K extends SimEvent["kind"]>(journal: readonly SimEvent[], kind: K) => journal.filter((e): e is Extract<SimEvent, { kind: K }> => e.kind === kind);
 
@@ -49,6 +52,9 @@ function villesDeLaCarte(p: Passage): number[] {
   const carte = new Set(p.world.sites.map((s) => s.id));
   return p.sim.monde.siteIds.flatMap((id, i) => (carte.has(id) ? [i] : []));
 }
+
+/** V4-217 — la part de consommateurs de chaque ville habitée. */
+const consommateursDesVilles = (sim: Passage["sim"]): number[] => (sim.state.vice?.consommateurs ?? []).filter((_, i) => sim.state.sites[i].founded);
 
 const budget = (couches: readonly Couche[], max: number | null, cle: string, libelle: string): Verification => ({
   cle,
@@ -138,7 +144,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   },
   {
     cle: "enrichie_en_guerre_perdue",
-    libelle: "Villes d'un vaincu enrichies de plus de 10 % pendant sa guerre, sans âge d'or",
+    libelle: "Villes d'un vaincu enrichies de plus de 10 % pendant sa guerre (sur leur meilleure année des dix d'avant), sans âge d'or",
     max: 0,
     pourcent: true,
     mesure: (p) => {
@@ -156,8 +162,11 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
         for (let i = 0; i < releve.n; i++) {
           const m = sim.state.politique.maitres[i];
           const e = maitreEn(m, fin.warYear);
-          if (!vaincus.includes(e) || maitreEn(m, fin.year) !== e) continue;
-          const avant = releve.richesse[k0 * releve.n + i];
+          // Restée au vaincu toute la guerre : une ville partie puis reprise a passé ce temps hors de la guerre.
+          if (!vaincus.includes(e) || m.some(([annee]) => annee > fin.warYear && annee <= fin.year)) continue;
+          // La meilleure des dix années d'avant : une ville qui se relève d'une famine ne s'enrichit pas de la guerre.
+          let avant = 0;
+          for (let k = Math.max(0, k0 - AVANT_GUERRE); k <= k0; k++) avant = Math.max(avant, releve.richesse[k * releve.n + i]);
           const apres = releve.richesse[k1 * releve.n + i];
           if (avant <= 0 || apres <= 0) continue;
           vues += 1;
@@ -324,6 +333,30 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les drogues et le vice (V4-217, §13.9) —
+  {
+    cle: "consommateurs_de_drogue",
+    libelle: "Part médiane de la population qui consomme une drogue",
+    min: 0.02,
+    max: 0.06,
+    pourcent: true,
+    mesure: (p) => {
+      const parts = consommateursDesVilles(p.sim).sort((a, b) => a - b);
+      return par(parts[Math.floor(parts.length / 2)] ?? 0, 1);
+    },
+  },
+  {
+    cle: "villes_droguees",
+    libelle: "Villes où plus de 15 % consomment",
+    min: 0.02,
+    max: 0.08,
+    pourcent: true,
+    mesure: (p) => {
+      const parts = consommateursDesVilles(p.sim);
+      return par(parts.filter((c) => c > 0.15).length, parts.length);
+    },
+  },
+
   // — Les mœurs (V4-35, §14.6) —
   {
     cle: "moeurs_des_villes_reliees",
@@ -361,8 +394,11 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["routes"], 40, "temps_routes", "Temps de la couche des routes (ms, §13.9)"),
+  budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
+  budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
   budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
-  budget(["climat", "catastrophes", "recoltes", "population", "economie", "routes", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "monnaie", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
 ];

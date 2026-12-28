@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corrigerOffre, idNouvelleOffre, libelleRichesse, rubriquesDeLaCarte } from "./carteTarifs";
+import { corrigerOffre, idNouvelleOffre, libelleRichesse, mesureDeLOffre, phraseDeLaCarte, rubriquesDeLaCarte } from "./carteTarifs";
 import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 
 const OFFRES: PriceListOffer[] = [
@@ -53,5 +53,23 @@ describe("corrigerOffre", () => {
 
   it("une offre au prix écrit à la main le reste", () => {
     expect(corrigerOffre(OFFRES[2], { ...OFFRES[2], label: "Truite" }).family).toBeUndefined();
+  });
+});
+
+describe("la carte qui suit le pays (V4-80)", () => {
+  const mangue: PriceListOffer = { id: "goods-mangue", label: "Mangues", group: "goods", price: { amount: 2, coin: "cp" }, local: true, wild: { family: "fruits", species: "mangifera_indica", edible: true } };
+
+  it("ne le dit que si le pays y a mis quelque chose", () => {
+    expect(phraseDeLaCarte({ offers: OFFRES })).toBeNull();
+    expect(phraseDeLaCarte({ offers: [...OFFRES, { ...mangue, wild: undefined }] })).toBe("La carte change avec la semaine, la saison et le pays.");
+    expect(phraseDeLaCarte({ shop: "market", offers: [mangue] })).toBe("L'étal change avec la semaine, la saison et le pays.");
+  });
+
+  it("donne la mesure d'une denrée, d'une herbe, et marque un plat du pays", () => {
+    expect(mesureDeLOffre(mangue)).toBe("250 g");
+    expect(mesureDeLOffre({ wild: { family: "herbs", species: "x", edible: false } })).toBe("une poignée");
+    expect(mesureDeLOffre({ wild: { family: "wood", species: "x", edible: false } })).toBe("2 kg");
+    expect(mesureDeLOffre({ local: true })).toBe("du pays");
+    expect(mesureDeLOffre(OFFRES[0]!)).toBeNull();
   });
 });

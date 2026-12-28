@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const result =
     action.action === "answer"
-      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}), ...(action.second_target ? { secondTarget: action.second_target } : {}) })
+      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}), ...(action.second_target ? { secondTarget: action.second_target } : {}), ...(action.after ? { after: action.after } : {}) })
       : await continueRollWindow(supabase, { windowId, callerId: user.id, locale });
   if (result.ok && result.resumed) await narrerSiTourSolo(supabase, { campaignId, userId: user.id, locale, resumed: result.resumed });
   if (!result.ok && result.reason === "invalid_target") return NextResponse.json({ error: "Cette créature n'est pas une cible possible." }, { status: 400 });

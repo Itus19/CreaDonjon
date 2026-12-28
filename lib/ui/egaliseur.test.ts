@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colonnesEgaliseur, SEUIL_COMPTEUR, type EntreeEgaliseur } from "./egaliseur";
+import { colonnesEgaliseur, emplacementsPourUnSort, SEUIL_COMPTEUR, type EntreeEgaliseur } from "./egaliseur";
 
 function entree(partiel: Partial<EntreeEgaliseur> = {}): EntreeEgaliseur {
   return { slots: {}, slotsUsed: {}, pact: null, pactUsed: 0, trackers: [], resourcesUsed: {}, classKeys: [], ...partiel };
@@ -65,5 +65,19 @@ describe("colonnesEgaliseur", () => {
 
   it("une ressource sans maximum n'apparaît pas", () => {
     expect(colonnesEgaliseur(entree({ trackers: [{ id: "x", label: "X", max: 0, recharge: "long_rest", sourceKey: null }] }))).toEqual([]);
+  });
+});
+
+describe("V4-166 — emplacementsPourUnSort", () => {
+  it("la réserve de pacte sert les sorts de son niveau et moins", () => {
+    expect(emplacementsPourUnSort({ total: {}, depenses: {}, pacte: { count: 2, slotLevel: 2 }, pacteDepenses: 1 })).toEqual({ total: { "2": 2 }, depenses: { "2": 1 } });
+  });
+
+  it("au même niveau, elle s'ajoute aux emplacements ordinaires", () => {
+    expect(emplacementsPourUnSort({ total: { "1": 4, "2": 3 }, depenses: { "2": 3 }, pacte: { count: 2, slotLevel: 2 }, pacteDepenses: 0 })).toEqual({ total: { "1": 4, "2": 5 }, depenses: { "2": 3 } });
+  });
+
+  it("sans pacte, rien ne change", () => {
+    expect(emplacementsPourUnSort({ total: { "1": 2 }, depenses: { "1": 1 }, pacte: null, pacteDepenses: 0 })).toEqual({ total: { "1": 2 }, depenses: { "1": 1 } });
   });
 });
