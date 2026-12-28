@@ -256,6 +256,8 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `après la dette de ${cause.year}`;
     case "debasement":
       return `depuis que l'État rogne ses pièces, en ${cause.year}`;
+    case "edict":
+      return `après l'édit de ${cause.year}`;
     case "bankruptcy":
       return `après la banqueroute de ${cause.year}`;
     case "tax_revolt":

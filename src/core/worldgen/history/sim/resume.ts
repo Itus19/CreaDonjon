@@ -1,3 +1,5 @@
+import { FAMILLES_DE_DENREES } from "../../../economie/familles";
+import { POLITIQUES } from "../../../economie/politiques";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
@@ -250,6 +252,13 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       })
     : [];
 
+  // V4-87 : les édits en vigueur des États vivants.
+  const edicts = (state.edits?.enVigueur ?? []).flatMap((siens, e): NonNullable<NonNullable<HistorySummary["present"]>["edicts"]> => {
+    const s = state.states[e];
+    if (!s?.founded || s.mort !== null) return [];
+    return siens.map((x) => [s.id, POLITIQUES.indexOf(x.politique), FAMILLES_DE_DENREES.indexOf(x.famille), x.depuis]);
+  });
+
   // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
   const nat = state.nature;
   const nature: NonNullable<HistorySummary["present"]>["nature"] =
@@ -259,5 +268,5 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(money.length > 0 ? { money } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}) };
 }

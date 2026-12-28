@@ -7,7 +7,7 @@ import { sitesWithinKm } from "../worldgen/reveal";
 import type { AbstractWorld } from "../worldgen/world";
 import type { OfferPrice } from "../schemas/blocks/priceList";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import { facteurEnBonneMonnaie, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
+import { facteurEnBonneMonnaie, facteurPourQuiVend, horsDesEtals, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
 import { VENTES_SUIVIES_MAX, type Marchandage, type SensDuMarchandage, type VentesRecentes } from "./memoire";
 
 /**
@@ -217,11 +217,12 @@ export function rumeurDePrix(p: {
     const jour = p.jour - Math.max(1, Math.ceil(km / kmParJour));
     if (p.depuisLeJour != null && jour < p.depuisLeJour) continue;
     for (const la of coursDeLaVille(p.commerce, siteId)) {
-      if (la.niveau !== "penurie" && la.niveau !== "rare") continue;
+      // V4-87 : on ne conseille à personne d'aller vendre ce que l'État interdit là-bas.
+      if ((la.niveau !== "penurie" && la.niveau !== "rare") || la.politique === "ban") continue;
       const r: RumeurDePrix = { siteId, denree: la.denree.cle, niveau: la.niveau, jour, km };
       toutes.push(r);
       const chezNous = ici.get(la.denree.cle);
-      if (chezNous && chezNous.niveau !== "penurie" && facteurEnBonneMonnaie(chezNous) < facteurEnBonneMonnaie(la) * REPRISE_EN_GROS) bonnes.push(r);
+      if (chezNous && !horsDesEtals(chezNous) && facteurEnBonneMonnaie(chezNous) < facteurPourQuiVend(la) * REPRISE_EN_GROS) bonnes.push(r);
     }
   }
   const choix = bonnes.length > 0 ? bonnes : toutes;

@@ -1,3 +1,4 @@
+import type { EditsSim } from "./edits";
 import type { AbstractWorld } from "../../world";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
@@ -369,6 +370,8 @@ export interface WorldSimState {
   violences?: ViolencesSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
+  /** V4-87 — les édits en vigueur, par État ; absents quand la couche est coupée. */
+  edits?: EditsSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
 }
@@ -670,6 +673,9 @@ export function ajouterEtat(state: WorldSimState, def: { id: string; name: strin
     mon.priseDuPouvoir.push(null);
     mon.revolteEn.push(null);
   }
+  // V4-87 : et n'a encore rien édicté.
+  state.edits?.enVigueur.push([]);
+  state.edits?.dernier.push(null);
   const pol = state.politique;
   for (const ligne of pol.relation) ligne.push(0);
   pol.relation.push(new Array<number>(e + 1).fill(0));

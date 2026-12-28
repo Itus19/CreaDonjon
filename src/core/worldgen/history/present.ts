@@ -1,3 +1,5 @@
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
@@ -45,6 +47,8 @@ export interface PresentDeVille {
   marques: MarqueDeViolence[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
+  /** V4-87 — ce que son État règle du commerce ; vide quand il est libre. */
+  politiques: PolitiqueDuLieu[];
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -81,6 +85,11 @@ export function troneDuResume(resume: HistorySummary | undefined, stateId: strin
   };
 }
 
+/** V4-87 — les édits en vigueur d'un État au présent. */
+export function editsDuResume(resume: HistorySummary | undefined, stateId: string | null | undefined): PolitiqueDuLieu[] {
+  return (resume?.present?.edicts ?? []).flatMap(([etat, politique, famille, since]) => (etat === stateId ? [{ policy: POLITIQUES[politique]!, family: FAMILLES_DE_DENREES[famille]!, since }] : []));
+}
+
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
 export function presentDe(siteId: string, resume: HistorySummary | undefined, regionId?: string): PresentDeVille | null {
   const present = resume?.present;
@@ -110,6 +119,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
     trone: troneDuResume(resume, maitre),
     marques: marquesDuResume(resume, siteId),
+    politiques: editsDuResume(resume, maitre),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
   };
 }
@@ -161,6 +171,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
   };
 }

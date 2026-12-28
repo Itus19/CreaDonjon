@@ -1,5 +1,5 @@
 import type { ReserveFamily } from "@/src/core/nature/familles";
-import type { FamilleDeDenree, NiveauDAbondance } from "@/src/core/economie/familles";
+import { DE_LA_FAMILLE, type FamilleDeDenree, type NiveauDAbondance } from "@/src/core/economie/familles";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { RaisonDePrix } from "@/src/core/economie/prix";
 
@@ -24,27 +24,6 @@ export const LEXIQUE_DES_PLATS_FR: LexiqueDesPlats = {
   ],
 };
 
-/** « de » + la famille, pour finir une phrase : « manque de sel », « regorge d'épices » ; puis avec l'article : « l'essentiel du sel ». */
-const DE_LA_FAMILLE: Record<FamilleDeDenree, readonly [string, string]> = {
-  grain: ["de grain", "du grain"],
-  meat: ["de viande", "de la viande"],
-  fish: ["de poisson", "du poisson"],
-  produce: ["de fruits et de légumes", "des fruits et légumes"],
-  salt: ["de sel", "du sel"],
-  spices: ["d'épices", "des épices"],
-  drink: ["de boissons", "des boissons"],
-  timber: ["de bois", "du bois"],
-  stone: ["de pierre", "de la pierre"],
-  iron: ["de fer", "du fer"],
-  precious: ["de métaux précieux", "des métaux précieux"],
-  cloth: ["d'étoffes et de cuir", "des étoffes et du cuir"],
-  craft: ["d'ouvrages fins", "des ouvrages fins"],
-  luxury: ["de produits de luxe", "des produits de luxe"],
-  livestock: ["de bêtes", "des bêtes"],
-  remedies: ["de remèdes", "des remèdes"],
-  drugs: ["de drogues", "des drogues"],
-};
-
 /** La raison d'un écart de prix, en une phrase que le récit peut reprendre, sans nommer un lieu que le personnage ne connaît pas (règle 5). */
 export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): string {
   const [de, avecArticle] = DE_LA_FAMILLE[famille];
@@ -61,11 +40,26 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): 
       return `la région regorge ${de}`;
     case "monnaie":
       return "la monnaie du pays a perdu de sa valeur, tout y coûte plus de pièces";
+    case "prix_fixe":
+      return `le pouvoir fixe le prix ${avecArticle}`;
+    case "monopole":
+      return `la vente ${avecArticle} est un monopole`;
+    case "taxe":
+      return `le pouvoir taxe la vente ${avecArticle}`;
+    case "interdit":
+      return `le pouvoir interdit la vente ${avecArticle}`;
+    case "requisition":
+      return `l'armée réquisitionne ${avecArticle}`;
+    case "permis":
+      return `il faut payer un permis pour vendre ${avecArticle}`;
+    case "regie":
+      return `le pouvoir garde pour lui la vente ${avecArticle}`;
   }
 }
 
 /** Le fait établi d'un achat dont le prix s'écarte nettement : « C'est cher ici : l'essentiel du fer vient de loin. » */
 export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): string {
+  if (raison === "prix_fixe") return `Le prix est officiel : ${raisonDePrixFr(famille, raison)}.`;
   return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison)}.`;
 }
 

@@ -14,6 +14,7 @@ import { successionsInitiales } from "./trones";
 import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
@@ -147,6 +148,11 @@ const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, 
   if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
 };
 
+// V4-87 : les édits, sur la faim, la guerre et la dette de l'année ; la graine ne départage que des denrées équivalentes.
+const edits: Step = (state, year, { world, monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepEdits(state, year, graineDeLAnnee(world.seed, "edits", year), monde, travailEconomie, travailPolitique, emit);
+};
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -178,7 +184,7 @@ const reponses: Step = (state, year, { world, monde, travailReponses: t, journal
 const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
   stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, edits, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -238,6 +244,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("violences")) state.violences = violencesInitiales(monde);
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
+  if (actives.has("edits")) state.edits = editsDeDepart(state.states.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
@@ -418,6 +425,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   poserLesTerres(state, monde);
   // V4-48 : un monde créé avant la monnaie part d'une bonne monnaie.
   state.monnaie ??= monnaieDeDepart(state.states.length);
+  // V4-87 : et ses États n'ont encore rien édicté.
+  state.edits ??= editsDeDepart(state.states.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
   state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);

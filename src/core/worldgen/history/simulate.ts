@@ -1,3 +1,5 @@
+import type { FamilleDeDenree } from "../../economie/familles";
+import type { Poigne, Politique } from "../../economie/politiques";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
 import { languesDuMonde } from "../langue";
@@ -178,7 +180,9 @@ export type HistoryEvent =
   /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
-  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string };
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-87 — un État règle le commerce d'une famille de denrées (`grip` : comment il gouverne alors), ou lève son édit. */
+  | { kind: "edict"; year: number; stateId: string; policy: Politique; family: FamilleDeDenree; outcome: "issued" | "lifted"; grip: Poigne | null };
 
 export interface Chronicle {
   startYear: number;
@@ -276,6 +280,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   land_ruined: 36,
   succession: 37,
   violence: 38,
+  edict: 39,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

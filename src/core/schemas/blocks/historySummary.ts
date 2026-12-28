@@ -1,3 +1,5 @@
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
@@ -149,6 +151,11 @@ export const zHistoryPresent = z.object({
    * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
    */
   money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
+   * V4-87 (spec §25) — les édits en vigueur : `[État, rang de la politique, rang de la famille de denrées, année]`.
+   * Absent quand aucun État n'en a, et d'un résumé écrit avant ce ticket.
+   */
+  edicts: z.array(z.tuple([zId, z.number().int().min(0).max(POLITIQUES.length - 1), z.number().int().min(0).max(FAMILLES_DE_DENREES.length - 1), zAnnee])).max(6_000).optional(),
   /**
    * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
    * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
