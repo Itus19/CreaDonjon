@@ -38,7 +38,7 @@ describe("runSimulation — le pas annuel (V3.2-186)", () => {
     // V4-44 : sur six siècles, ces deux royaumes ne se déclarent plus de guerre ; sur vingt, si.
     const inventees = runSimulation(MONDE_ESSAI, { years: 2_000 }).journal.filter((e) => e.kind === "war" && !e.imposed);
     expect(inventees.length).toBeGreaterThan(0);
-    for (const w of inventees) expect(["rapport_de_force", "rancune", "disette", "hostilite", "expansion", "convoitise"]).toContain(w.cause?.kind);
+    for (const w of inventees) expect(["rapport_de_force", "rancune", "disette", "hostilite", "expansion", "convoitise", "ressource", "foi", "commerce"]).toContain(w.cause?.kind);
   });
 
   it("la durée compte : 2 000 ans donnent plus de guerres que 300, à graine égale", () => {

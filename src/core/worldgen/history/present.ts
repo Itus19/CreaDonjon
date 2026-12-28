@@ -3,11 +3,13 @@ import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
+import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
+import { LIBRE, PART_ORDINAIRE } from "../vice";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -45,6 +47,8 @@ export interface PresentDeVille {
   terre: { nature: NatureDeRuine; depuis: number } | null;
   /** V4-50 — ce que la violence y a marqué, la marque la plus vive d'abord ; vide sans marque ou pour une histoire plus ancienne. */
   marques: MarqueDeViolence[];
+  /** V4-52 — les courants qu'on y suit, le premier d'abord ; vide pour une histoire plus ancienne. */
+  fois: FoiDeVille[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
   /** V4-219 — la servitude : la loi de son État, les gens tenus, le marché ; `null` pour une histoire plus ancienne. */
@@ -53,6 +57,8 @@ export interface PresentDeVille {
   societe: SocietePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
+  /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
+  vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
 
 /** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
@@ -85,6 +91,15 @@ export function servitudeDuResume(resume: HistorySummary | undefined, siteId: st
 export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
   const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
   return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
+}
+
+/** V4-52 — ce que pratique une ville, relu du résumé. */
+export function foisDuResume(resume: HistorySummary | undefined, siteId: string | undefined): FoiDeVille[] {
+  const siennes = resume?.present?.faiths?.find((f) => f[0] === siteId)?.[1] ?? [];
+  return siennes.flatMap(([rang, share, statut]) => {
+    const c = resume!.present!.creeds?.[rang];
+    return c ? [{ id: c[0], name: c[1], family: c[2], share, status: STATUTS_DE_FOI[statut]!, ways: c[3].map((x) => CLES_D_ECARTS[x]!) }] : [];
+  });
 }
 
 /** V4-37 — la langue du peuple le plus nombreux de cette liste. */
@@ -137,7 +152,20 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     servitude: servitudeDuResume(resume, siteId, maitre),
     societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
+    fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
+  };
+}
+
+/** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
+function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, siteId: string, maitre: string | null): NonNullable<PresentDeVille["vice"]> {
+  const ville = v.towns.find((t) => t[0] === siteId);
+  const etat = maitre !== null ? v.states.find((s) => s[0] === maitre) : undefined;
+  return {
+    consommateurs: ville ? ville[1] / 100 : PART_ORDINAIRE.consommateurs,
+    poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
+    statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
   };
 }
 
@@ -191,5 +219,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.servitude ? { bondage: present.servitude } : {}),
     ...(present.societe ? { society: present.societe } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
+    ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
+    ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

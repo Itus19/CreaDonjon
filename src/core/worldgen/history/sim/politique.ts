@@ -361,7 +361,7 @@ function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailPolitique
 }
 
 /** Recalcule les voisinages entre États d'après les maîtres des villes vivantes. */
-function voisinages(state: WorldSimState, monde: MondeSim, t: TravailPolitique): void {
+export function voisinages(state: WorldSimState, monde: MondeSim, t: TravailPolitique): void {
   const S = state.states.length;
   const maitre = state.politique.maitre;
   t.voisin.fill(0);

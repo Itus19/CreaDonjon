@@ -39,7 +39,7 @@ export interface PersonalEntry {
   refs: never[];
 }
 
-export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses" | "Backgrounds" | "Species" | "Traits";
+export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses" | "Backgrounds" | "Species" | "Traits" | "Substances" | "Dependence";
 
 export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; label: string }> = {
   Feats: { entryType: "feature", label: "dons" },
@@ -52,6 +52,9 @@ export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; l
   Backgrounds: { entryType: "background", label: "historiques" },
   Species: { entryType: "species", label: "espèces" },
   Traits: { entryType: "feature", label: "traits d'espèce" },
+  // V4-218 : une dose de substance, et la table des degrés de dépendance.
+  Substances: { entryType: "item", label: "substances" },
+  Dependence: { entryType: "rule", label: "table de dépendance" },
 };
 
 /** Une fiche importée mais à compléter : elle entre en base avec son nom, et le script la liste. */
@@ -542,6 +545,22 @@ function buildTrait(raw: RawRecord): Built {
   return { entry: base(raw, "feature", { ...raw, species }, text, blocks), incomplete: text ? null : "description absente" };
 }
 
+/** V4-218 : `substance` et `cost` ont déjà la forme de leur bloc ; Zod refuse une fiche mal saisie. */
+function buildSubstance(raw: RawRecord): Built {
+  const text = str(raw.description) ?? "";
+  const blocks: PersonalBlock[] = text ? [descriptionBlock(text)] : [];
+  if (raw.cost !== undefined) blocks.push(block("item_properties", "Propriétés", "key_values", { cost: raw.cost, category: "Substance" }, 150));
+  blocks.push(block("substance", "Substance", "key_values", raw.substance, 200));
+  return { entry: base(raw, "item", { ...raw }, text, blocks), incomplete: text ? null : "description absente" };
+}
+
+function buildDependence(raw: RawRecord): Built {
+  const text = str(raw.description) ?? "";
+  const blocks: PersonalBlock[] = text ? [descriptionBlock(text)] : [];
+  blocks.push(block("dependence", "Degrés de dépendance", "table", raw.dependence, 200));
+  return { entry: base(raw, "rule", { ...raw }, text, blocks), incomplete: text ? null : "description absente" };
+}
+
 const BUILDERS: Record<PersonalFamily, (raw: RawRecord) => Built> = {
   Feats: buildFeat,
   Spells: buildSpell,
@@ -551,6 +570,8 @@ const BUILDERS: Record<PersonalFamily, (raw: RawRecord) => Built> = {
   Backgrounds: buildBackground,
   Species: buildSpecies,
   Traits: buildTrait,
+  Substances: buildSubstance,
+  Dependence: buildDependence,
 };
 
 function isFamily(key: string): key is PersonalFamily {

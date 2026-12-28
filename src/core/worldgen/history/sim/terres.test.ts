@@ -169,9 +169,9 @@ describe("la terre s'abîme (V4-40)", () => {
 describe("la terre et les gens (V4-40)", () => {
   it("une ressource que l'on n'a pas chez soi rend la guerre plus probable, et peut en être la cause", () => {
     const termes = { forceA: 1, forceB: 1, rancune: 0, disette: false, relation: 0, expansionnisme: 1 };
-    const envie = chanceDeGuerre({ ...termes, convoitise: true });
+    const envie = chanceDeGuerre({ ...termes, ressource: true });
     expect(envie.chance).toBeGreaterThan(chanceDeGuerre(termes).chance);
-    expect(envie.cause).toBe("convoitise");
+    expect(envie.cause).toBe("ressource");
   });
 
   it("le récit reçoit la terre à bout de la ville où l'on est, et elle seule", () => {

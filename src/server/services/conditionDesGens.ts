@@ -11,6 +11,7 @@ import { zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zWorldviewBlockData, type WorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
+import { humeursIci, idsEnManque } from "@/src/server/services/consommateurs";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 
 type TypedClient = SupabaseClient<Database>;
@@ -66,5 +67,6 @@ export async function offreFaceAuManque(supabase: TypedClient, p: { worldId: str
   if (ligneRouge(fiche.psyche.lignes, "take_bribe")) return { kind: "ligne_rouge" };
   const { scene } = p;
   if (!scene?.life || scene.life.locationId !== scene.locationId) return { kind: "bonus", bonus: 0 };
-  return { kind: "bonus", bonus: bonusDOffre(conditionDuPnj(scene.life, scene.time.day, fiche).condition) };
+  const enManque = idsEnManque(await humeursIci(supabase, { worldId: p.worldId, scene })).has(p.npcId);
+  return { kind: "bonus", bonus: bonusDOffre(conditionDuPnj(scene.life, scene.time.day, { ...fiche, enManque }).condition) };
 }

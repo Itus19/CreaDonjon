@@ -234,7 +234,7 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
     case "state_fall":
       return `après la chute d'un royaume en ${cause.year}`;
     case "schism":
-      return `depuis le schisme de ${cause.year}`;
+      return event.kind === "faith" ? `né en ${cause.year}` : `depuis le schisme de ${cause.year}`;
     case "founding":
     case "refounding":
       return "essaimée d'une ville plus ancienne";
@@ -256,6 +256,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `après la dette de ${cause.year}`;
     case "debasement":
       return `depuis que l'État rogne ses pièces, en ${cause.year}`;
+    case "drug_crisis":
+      return n > 1 ? `pendant une crise de la drogue de ${ans(n)}` : "pendant une crise de la drogue";
+    case "vice_policy":
+      return `après l'édit de ${cause.year}`;
     case "bankruptcy":
       return `après la banqueroute de ${cause.year}`;
     case "tax_revolt":
@@ -292,6 +296,8 @@ export function notesDeCause(journal: readonly SimEvent[], gardes: readonly numb
   for (const i of gardes) {
     const cause = journal[i].cause;
     if (cause === undefined || !("because" in cause)) continue;
+    // V4-52 : une guerre de religion n'a pas d'événement pour cause ; elle le dit quand même.
+    if (cause.kind === "foi") notes[idOf(journal[i])] = "au nom de la foi";
     const ecartee = cause.because.map((id) => indiceDe.get(id)).find((k): k is number => k !== undefined && !garde.has(k));
     if (ecartee === undefined) continue;
     notes[idOf(journal[i])] = resumeDeCause(journal[i], journal[ecartee], presentYear);

@@ -13,6 +13,7 @@ import type { TerresSim } from "./terres";
 import type { ServitudeSim } from "./servitude";
 import type { SocieteSim } from "./societe";
 import type { ViolencesSim } from "./violences";
+import type { ViceSim } from "./vice";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -305,8 +306,10 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`, `commerce`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | null;
+  /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
+  convoitee?: string;
   because: string[];
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];
@@ -375,6 +378,8 @@ export interface WorldSimState {
   societe?: SocieteSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
+  /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
+  vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
 }

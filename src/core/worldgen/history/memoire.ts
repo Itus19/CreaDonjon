@@ -37,7 +37,7 @@ function enTuple(e: FaitADeuxCamps): ResumeRecit {
   }
 }
 
-const parties = (e: FaitADeuxCamps): string[] => (e.kind === "war_end" ? [...e.attackers, ...e.defenders] : e.kind === "town_taken" ? [e.toStateId, e.fromStateId] : [e.stateId]);
+const parties = (e: FaitADeuxCamps): string[] => (e.kind === "war_end" ? [...e.attackers, ...e.defenders] : e.kind === "town_taken" ? [e.toStateId, e.fromStateId] : e.stateId === null ? [] : [e.stateId]);
 
 /** Les faits à deux camps que le résumé garde : ceux des légendes d'abord, puis les derniers de chaque État, puis les plus récents. */
 export function faitsDesDeuxCamps(events: readonly HistoryEvent[], enLegende: ReadonlySet<string>): ResumeRecit[] {

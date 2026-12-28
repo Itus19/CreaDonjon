@@ -46,6 +46,8 @@ export const TIMELINE_ENTRY_KINDS = [
   "climate",
   // V4-36 — une loi, une coutume ou un savoir né d'une crise.
   "society",
+  // V4-52 — un courant naît, finit, ou gagne un trône.
+  "faith",
 ] as const;
 export type TimelineEntryKind = (typeof TIMELINE_ENTRY_KINDS)[number];
 

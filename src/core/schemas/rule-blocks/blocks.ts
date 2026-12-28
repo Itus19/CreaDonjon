@@ -10,6 +10,7 @@ import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
 import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
+import { zDependenceBlockData, zSubstanceBlockData } from "./substance";
 
 /**
  * Catalogue V1 des blocs de regles (specs/regles-blocs.md §5). Cinq blocs
@@ -68,6 +69,9 @@ export const BLOCK_TYPES = [
   "currency_system",
   // V4-56 : l'identité d'un don (catégorie, reprise).
   "feat",
+  // V4-218 : une dose et ce qu'elle fait ; la table des degrés de dépendance.
+  "substance",
+  "dependence",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -270,6 +274,16 @@ export const zCreatureVariant = z
     traits: z.array(z.string().min(1)).max(12).optional(),
     actions: z.array(z.string().min(1)).max(12).optional(),
     damage_type: z.string().min(1).max(40).optional(),
+    /** V4-197 (Asservissement) : des PV temporaires à la convocation, en formule des nombres du lanceur. */
+    temp_hp: zFormulaNode.optional(),
+    /**
+     * V4-197 (Asservissement) : la première touche de chaque tour sur une créature qui porte un effet du maître dont
+     * l'`id` commence par `effect_prefix` (`hex-` : son maléfice) inflige les dés de ce sort en plus, de ce type.
+     */
+    bonus_vs_marked: z
+      .object({ effect_prefix: z.string().min(1).max(40), dice: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12) }).strict(), damage_type: z.string().min(1).max(40) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type CreatureVariant = z.infer<typeof zCreatureVariant>;
@@ -802,6 +816,8 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   coverage: zCoverageBlockData,
   currency_system: zCurrencySystemBlockData,
   feat: zFeatBlockData,
+  substance: zSubstanceBlockData,
+  dependence: zDependenceBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */
