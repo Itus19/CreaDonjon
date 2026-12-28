@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import { batimentsDesLieux, type BatimentDuPlan } from "@/src/core/worldgen/ville/lieuxDuPlan";
 import { planDeVille, type TownPlan } from "@/src/core/worldgen/ville/planDeVille";
@@ -28,6 +28,7 @@ export interface VilleDuLieu {
   townName: string;
   /** La chaîne `part_of` du lieu, de lui-même jusqu'à la racine. */
   chain: string[];
+  settlement: SettlementBlockData;
   plan: TownPlan;
   lieux: LieuDeVille[];
   batiments: Map<string, BatimentDuPlan>;
@@ -68,7 +69,7 @@ export async function lireLaVille(supabase: TypedClient, params: { locationId: s
       return { id: e.id, name: e.name, type: placeTypeOf(e.name, entries) };
     });
   const plan = planDeVille(settlement.data);
-  return { townId, townName: town?.name ?? "", chain, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed) };
+  return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed) };
 }
 
 /**

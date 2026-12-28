@@ -2,11 +2,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import {
-  PREFIXE_DE_LOT, comptoirOuvert, lotsAVendre, quelquUnIci, reventeIci, type ComptoirVue,
+  PREFIXE_DE_LOT, comptoirOuvert, coursDuComptoir, lotsAVendre, quelquUnIci, reventeIci, vendSousLeManteau, type ComptoirVue,
 } from "@/src/core/economie/comptoir";
 import {
   DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
 } from "@/src/core/economie/negoce";
+import { denreeAlteree, valeurDeLaPortionCp } from "@/src/core/economie/denreesAlterees";
+import type { FamilleDeDenree } from "@/src/core/economie/familles";
+import { estUnePeau, valeurDeLaPeau } from "@/src/core/nature/traque";
+import { denreeDeLaRecolte, valeurDUnPied, valeurDeLEspece } from "@/src/core/nature/usages";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { anneeDuJourDeJeu, sceneCalendarDate, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -17,7 +21,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
-import { LOTS_FR, etatDeLaDenreeFr, faitDuPrixFr, issueDuMarchandageFr, phraseDuLotFr, raisonDePrixFr, rumeurDePrixFr, termesDuLotFr } from "@/src/i18n/denreesFr";
+import { LOTS_FR, etatDeLaDenreeFr, faitDuPrixFr, issueDuMarchandageFr, phraseDuLotFr, raisonDuLotFr, rumeurDOrigineFr, rumeurDePrixFr, termesDuLotFr } from "@/src/i18n/denreesFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -77,13 +81,24 @@ export async function commerceDIci(
   const { scene } = p;
   const siteId = scene ? villeDeLaScene(scene) : null;
   const ouvert = scene !== null && comptoirOuvert(scene, p.archetypes);
+  // V4-217 : une fumerie, ou quelqu'un qui revend des drogues, tient un comptoir à soi.
+  const manteau = scene !== null && vendSousLeManteau(scene, p.archetypes);
+  const tenu = ouvert || manteau;
+  // V4-77 : une plante, un poisson, un collet se vendent si l'on sait ce que c'est (une inconnue, non).
+  const cueilli = (item: InventoryItem): { cp: number; famille?: FamilleDeDenree } | null => {
+    // V4-103 : une portion sortie d'un lot altéré se revend pour elle-même, sans suivre le cours des boissons ou du grain.
+    const alteree = item.wild?.species ? denreeAlteree(item.wild.species) : null;
+    return alteree ? { cp: valeurDeLaPortionCp(alteree) } : cueilliDansLaNature(item);
+  };
+  const cueilliDansLaNature = (item: InventoryItem) => (estUnePeau(item) && item.wild?.species ? { cp: valeurDeLaPeau(item.wild.species), famille: "cloth" as const } : item.wild?.known && item.wild.species ? { cp: item.wild.altered ? valeurDUnPied(item.wild.species, item.wild.family) : valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
   const prixDe = (item: InventoryItem): number | null => {
+    if (item.wild) return cueilli(item)?.cp ?? null;
     const cle = cleDeRegle(item);
     const cost = cle ? p.costByKey[cle] : null;
     const prix = cost ? itemCostPrice({ value: cost.quantity, unit: cost.unit }) : null;
     return prix ? priceCp(prix) : null;
   };
-  const utile = siteId !== null && (ouvert || p.items.some((i) => prixDe(i) !== null));
+  const utile = siteId !== null && (tenu || p.items.some((i) => prixDe(i) !== null));
   const marches = utile ? await marchesDe(supabase, p.worldId) : null;
   const commerce = marches?.commerce ?? null;
 
@@ -96,25 +111,27 @@ export async function commerceDIci(
       terms: lot ? [name, ...termesDuLotFr(lot)] : name ? [name] : [],
       qty: item.qty,
       ...(lot ? { lot } : {}),
-      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot }, scene, commerce, siteId, ouvert }),
+      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(cueilli(item)?.famille ? { famille: cueilli(item)!.famille } : {}) }, scene, commerce, siteId, ouvert, manteau }),
     };
   });
-  if (!scene || !siteId || !ouvert || !marches || !commerce) return { offers: [], items, comptoir: null };
+  if (!scene || !siteId || !tenu || !marches || !commerce) return { offers: [], items, comptoir: null };
 
   const offers = lotsAVendre({
     scene,
     commerce,
     siteId,
+    ouvert,
+    manteau,
     mots: (cle) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle) }),
-    raison: (c) => (c.raison ? faitDuPrixFr(c.denree.famille, c.raison) : null),
+    raison: (c) => (!c.raison ? null : denreeAlteree(c.denree.cle) ? `${c.raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison)}.` : faitDuPrixFr(c.denree.famille, c.raison)),
   });
-  const cours = new Map(coursDeLaVille(commerce, siteId).map((c) => [c.denree.cle, c]));
+  const cours = new Map(coursDuComptoir({ commerce, siteId, ouvert, manteau }).map((c) => [c.denree.cle, c]));
   const connus = await listBlocksOfTypeForWorld(supabase, p.worldId, "known_prices");
   const comptoir: ComptoirVue = {
     ville: marches.world.sites.find((s) => s.id === siteId)?.name ?? "",
     lots: offers.map((o) => {
       const c = cours.get(o.lot!.cle)!;
-      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDePrixFr(c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
+      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
     }),
     manque: [...cours.values()].filter((c) => c.niveau === "penurie").map((c) => LOTS_FR[c.denree.cle].denree),
     ventes: items.flatMap((i) =>
@@ -132,16 +149,18 @@ const LOTS_RACONTES_MAX = 8;
 
 /**
  * Une ligne pour le récit, devant un comptoir : les lots dont le prix sort de
- * l'ordinaire, au prix d'ici. L'IA ne cite que ces prix-là (règle 8), et la
+ * l'ordinaire, au prix d'ici ; auprès de qui ne vend que des drogues, tous (V4-217). L'IA ne cite que ces prix-là (règle 8), et la
  * ligne reste courte pour un petit modèle.
  */
 export async function lotsPourLeRecit(supabase: TypedClient, p: { worldId: string; scene: SceneState }): Promise<string[]> {
   const siteId = villeDeLaScene(p.scene);
-  if (!siteId || !comptoirOuvert(p.scene)) return [];
+  const ouvert = comptoirOuvert(p.scene);
+  const manteau = vendSousLeManteau(p.scene);
+  if (!siteId || (!ouvert && !manteau)) return [];
   const marches = await marchesDe(supabase, p.worldId);
   if (!marches) return [];
-  const lots = lotsAVendre({ scene: p.scene, commerce: marches.commerce, siteId, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
-  const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire").slice(0, LOTS_RACONTES_MAX);
+  const lots = lotsAVendre({ scene: p.scene, commerce: marches.commerce, siteId, ouvert, manteau, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
+  const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire" || !ouvert).slice(0, LOTS_RACONTES_MAX);
   return notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : [];
 }
 
@@ -175,7 +194,7 @@ export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: s
   if (!lu) return null;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene || scene.activeCombatId) return null;
-  if (!comptoirOuvert(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
+  if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return "deja";
   return { competence: lu.competence, dc: DD_DU_MARCHANDAGE };
 }
@@ -268,6 +287,7 @@ async function entendreUneRumeur(supabase: TypedClient, p: { worldId: string; ca
       await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "mentioned" });
     }
   }
+  if (r.origine) return rumeurDOrigineFr({ ville, cle: r.denree, ilYA: jour - r.jour });
   return rumeurDePrixFr({ ville, cle: r.denree, niveau: r.niveau, ilYA: jour - r.jour });
 }
 

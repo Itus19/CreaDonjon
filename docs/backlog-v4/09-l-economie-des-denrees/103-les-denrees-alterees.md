@@ -1,4 +1,4 @@
-# ☐ V4-103 — Les denrées altérées par la magie · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-103 — Les denrées altérées par la magie · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,10 +13,17 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur vingt graines, quelques villes par monde ont une denrée altérée, toutes en contrée à forte empreinte (test).
-- [ ] La denrée est abondante dans sa ville et rare à dix jours de route (test).
-- [ ] Une guerre ou un monopole né de cette denrée porte sa cause au journal (test).
+- [x] Sur vingt graines, quelques villes par monde ont une denrée altérée, toutes en contrée à forte empreinte (test).
+- [x] La denrée est abondante dans sa ville et rare à dix jours de route (test).
+- [x] Une guerre ou un monopole né de cette denrée porte sa cause au journal (test).
 
 **Dépend de.** V4-84, V4-98, V4-99.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** 28 décembre 2026, sans migration. Les règles et les chiffres sont dans `specs/economie-des-denrees.md` §3.2.
+- **Le tirage** (`src/core/economie/alterees.ts`) : zéro à cinq villes par monde sur vingt graines, toutes en empreinte forte ; rien de stocké.
+- **Le commerce** : elles suivent l'abondance, les cours, la revente et les rumeurs des denrées nommées ; une partie des rumeurs dit d'où elles viennent.
+- **Au sac** : « Ouvrir » un lot en fait dix portions, « Boire » ou « Manger » joue l'effet d'un pied altéré ; un lot de fer, de bois, d'herbes ou de laine entre dans un ouvrage. L'auberge du pays en sert à la portion.
+- **Dans l'histoire** : la ville en est plus riche, et une guerre peut naître de la convoitise ; elle le dit au journal, avec la ville.
+- **Réparé au passage** : un État né avec sa ville n'a pas d'entrée de naissance au journal ; la perte d'une capitale à son profit citait donc un événement absent. Elle cite maintenant la fondation de la ville.
+
+**Laissé à d'autres tickets.** Le monopole (V4-87) et la contrebande (V4-88) sur ces denrées.
