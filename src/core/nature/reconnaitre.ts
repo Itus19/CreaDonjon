@@ -1,5 +1,6 @@
 import { usageDOutil } from "../rules/outils";
 import type { Biome } from "../worldgen/biomes";
+import { DD_DE_L_ALTERATION, alteration, nomAltere, nomEtrange, type PiedAltere } from "./alterations";
 import { PLANTS } from "./catalogue";
 import { nomVu, portionEnKg, seMange, type Rarete, type Trouvaille, type TrouvailleVue } from "./recolte";
 
@@ -82,4 +83,23 @@ export function voirLesTrouvailles(trouvailles: readonly Trouvaille[], savoir: S
     vues[k] = { ...tas, portions: tas.portions + vue.portions, kg: Math.round((tas.kg + vue.kg) * 100) / 100, ...(fausses ? { fausses } : {}) };
   }
   return vues;
+}
+
+/** V4-99 — les espèces de l'heure que le personnage nomme à coup sûr : lui seul peut voir ce qu'un de leurs pieds a de différent. */
+export const especesReconnues = (vues: readonly TrouvailleVue[]): Set<string> => new Set(vues.filter((v) => v.known && !v.fausses).map((v) => v.key));
+
+/**
+ * V4-99 — le pied altéré parmi les trouvailles, pris sur sa propre espèce. Su
+ * (Intelligence (Arcanes), ou déjà appris dans ce monde), il porte le nom de sa
+ * variante ; sinon c'est la même plante, avec quelque chose d'étrange, et sa
+ * vraie nature reste à part (règle 5).
+ */
+export function ajouterLePied(vues: readonly TrouvailleVue[], pied: PiedAltere, savoir: { arcanes: () => number; dejaSue: boolean }, nommer: (key: string, nomReel: string) => string): TrouvailleVue[] {
+  const { alteration: altered, ...plante } = pied;
+  const espece = nommer(pied.key, pied.name);
+  const label = nomAltere(altered, espece);
+  const sue = savoir.dejaSue || savoir.arcanes() >= DD_DE_L_ALTERATION;
+  const vue: TrouvailleVue = { ...plante, known: true, espece, ...(sue ? { nom: label, altered } : { nom: nomEtrange(espece), sign: alteration(altered).sign, cachee: { altered, label } }) };
+  const reste = vues.flatMap((v) => (v.key !== pied.key || !v.known ? [v] : v.portions > pied.portions ? [{ ...v, portions: v.portions - pied.portions, kg: Math.round((v.kg - pied.kg) * 100) / 100 }] : []));
+  return [...reste, vue];
 }

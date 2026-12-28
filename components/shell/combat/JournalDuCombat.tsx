@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { EntreeJournal, MarqueJournal } from "@/lib/ui/ecranBataille";
 
@@ -43,6 +43,14 @@ export interface SaisieDuFil {
 
 export default function JournalDuCombat({ entrees, erreur, saisie }: { entrees: readonly EntreeJournal[]; erreur?: string | null; saisie?: SaisieDuFil }) {
   const t = useTranslations("bataille.journal");
+  const liste = useRef<HTMLOListElement>(null);
+  const derniere = entrees.at(-1)?.id;
+
+  // V4-166 : la ligne la plus récente est en bas ; sans ce défilement, ce qui vient de se passer restait hors de vue.
+  useEffect(() => {
+    const ol = liste.current;
+    if (ol) ol.scrollTop = ol.scrollHeight;
+  }, [derniere]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
@@ -51,7 +59,7 @@ export default function JournalDuCombat({ entrees, erreur, saisie }: { entrees: 
           {erreur}
         </p>
       )}
-      <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={t("saisie")}>
+      <ol ref={liste} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={t("saisie")}>
         {entrees.length === 0 && <li className="px-1 py-2 text-xs italic text-ink-muted">{t("vide")}</li>}
         {entrees.map((e) => (
           <LigneDuJournal key={e.id} entree={e} />

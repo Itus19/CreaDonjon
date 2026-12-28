@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { pastilleDuDelai, preReglageCible, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
+import { conversionDesPastilles, PREFIXE_CONVERSION, pastilleDuDelai, preReglageCible, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 
 const textes: TextesJetCible = {
   libelle: (cle, cible) => `${cle} — ${cible}`,
@@ -532,5 +532,13 @@ describe("preReglageCible — portée et munitions d'un tir (V4-189, esquisse A)
   it("sans arme décrite, aucune distance", () => {
     const cibles = preReglageCible(tirer({ arme: undefined })).cibles ?? [];
     expect(cibles.every((c) => c.portee === undefined)).toBe(true);
+  });
+});
+
+describe("V4-197 (Sorts psychiques) : la pastille de conversion", () => {
+  it("rend le type coché, et rien d'autre", () => {
+    expect(conversionDesPastilles([`${PREFIXE_CONVERSION}psychic`, "overchannel"])).toBe("psychic");
+    expect(conversionDesPastilles(["overchannel"])).toBeUndefined();
+    expect(conversionDesPastilles([`${PREFIXE_CONVERSION}Psychic!`])).toBeUndefined();
   });
 });

@@ -56,6 +56,7 @@ import { sortDuVaincu, aSecourir, declencheursDeMoral, jetDeSecours, testDeMoral
 import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { LIBELLE_RESERVOIR, reservoirDesUsages } from "@/src/core/rules/reservoir";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, exclueParSesEtats, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
@@ -419,6 +420,8 @@ async function jouerTourDesPnjSansSelles(
       reaction?: { reagi: boolean; annule: boolean; seulSurSoi?: boolean; faits: string[]; /** V4-197 (Branches de l'arbre) : la sauvegarde ratée, le PNJ est attiré près du personnage. */ attire?: boolean };
       /** V4-150 : la fenêtre portait sur les dégâts (`npcEnPause.surLesDegats`) : les dégâts après la réaction. */
       degats?: number;
+      /** V4-197 (Égide projetée) : la garde magique du personnage prend ces dégâts à la place de l'allié touché. */
+      prisPar?: { who: string; key: string };
       /** V4-150 : la fenêtre portait sur un test du PNJ (`npcEnPause.degagement`) : son issue après la réaction. */
       reussi?: boolean;
     };
@@ -2638,7 +2641,8 @@ async function jouerTourDesPnjSansSelles(
             types,
             parts: jet.parts,
             surLesDegats: true,
-            ...(familierDuPj ? { cibleId: cible.id } : {}),
+            // V4-197 : le compagnon protégé (Champ protecteur, Égide projetée) reste la cible du coup repris.
+            ...(familierDuPj || allieProtege ? { cibleId: cible.id } : {}),
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
             ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
           });
@@ -2771,6 +2775,11 @@ async function jouerTourDesPnjSansSelles(
   let coupAuContactEnCours = false;
   /** V4-189 : le personnage, assommé ce tour par un PNJ qui voulait l'arrêter : à 1 PV, sans connaissance, il a perdu. */
   let pjAssomme = false;
+  /** V4-197 (Égide arcanique) : les points de la garde magique du personnage, lus au premier coup qu'il prend. */
+  let reservoirDuPj: number | undefined;
+  /** V4-197 (Égide projetée) : la ligne de l'allié dont le coup repris passe d'abord sur la garde du personnage. */
+  let gardeProjeteeSur: string | null = null;
+  let gardeDuCoup: string | null = null;
   const coupPorte = async (
     id: string,
     brut: number,
@@ -2829,13 +2838,26 @@ async function jouerTourDesPnjSansSelles(
         jetonDepense = true;
       }
     }
+    // V4-197 (Égide arcanique) : la garde magique du personnage prend les coups d'abord. L'application (`turn.ts`) les
+    // retire de ses points ; ici, seulement ce qui passe sur ses PV, que le tour suit.
+    let surSesPv = degats;
+    const projetee = id !== pj.id && id === gardeProjeteeSur;
+    if ((id === pj.id || projetee) && degats > 0 && pj.entity_id) {
+      reservoirDuPj ??= reservoirDesUsages((await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId)).resources)?.restant ?? 0;
+      const pris = Math.min(reservoirDuPj, degats);
+      if (pris > 0) {
+        reservoirDuPj -= pris;
+        surSesPv -= pris;
+        faits.push(`${LIBELLE_RESERVOIR} de ${pj.label} prend ${pris} dégâts${projetee ? ` à la place de ${lignes.find((l) => l.id === id)?.label ?? "son allié"}` : ""}${surSesPv > 0 ? ` ; ${surSesPv} passent` : ""}.`);
+      }
+    }
     const avant = pv.get(id) ?? 0;
-    const apres = Math.max(0, avant - degats);
-    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}), ...(jetonDepense ? { token_spent: true as const } : {}) };
+    const apres = Math.max(0, avant - surSesPv);
+    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}), ...(jetonDepense ? { token_spent: true as const } : {}), ...(projetee && gardeDuCoup ? { absorbed_by: { who: `participant:${pj.id}`, key: gardeDuCoup } } : {}) };
     // V4-189 (SRD 5.2.1, « Assommer une créature ») : qui veut arrêter sans tuer (ADR 0122, but « arreter ») assomme le
     // personnage d'un coup au corps à corps qui l'aurait mis à 0 PV : 1 PV et Inconscient, sauf tué sur le coup.
     const butDeLAuteur = auteurDuCoup?.entity_id ? esprits.get(auteurDuCoup.entity_id)?.but : undefined;
-    if (id === pj.id && avant > 0 && apres === 0 && coupAuContactEnCours && butDeLAuteur === "arreter" && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
+    if (id === pj.id && avant > 0 && apres === 0 && coupAuContactEnCours && butDeLAuteur === "arreter" && surSesPv - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
       pv.set(id, ASSOMMER.pv);
       pjAssomme = true;
       faits.push(`${auteurDuCoup!.label} assomme ${pj.label} au lieu de lui porter le coup fatal : ${ASSOMMER.pv} PV, sans connaissance.`);
@@ -2846,12 +2868,12 @@ async function jouerTourDesPnjSansSelles(
         chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
       }
       // Tué sur le coup (les dégâts restants atteignent les PV max) : aucune règle ne joue.
-      if (chuteDuPj && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
+      if (chuteDuPj && surSesPv - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
         const d20 = chuteDuPj.sauvegarde?.d20s[0];
         const decision = decisionDeChute(chuteDuPj.op, {
           label: chuteDuPj.label,
           qui: chuteDuPj.nom,
-          degats,
+          degats: surSesPv,
           critique: false,
           types: [],
           ...(chuteDuPj.ressource ? { ressource: chuteDuPj.ressource } : {}),
@@ -5375,7 +5397,12 @@ async function jouerTourDesPnjSansSelles(
       else if (!enAttente.parBouclier && !parUnDouble) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
       // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
       const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      if (touche && params.reprise!.prisPar && frappe.id !== pj.id) {
+        gardeProjeteeSur = frappe.id;
+        gardeDuCoup = params.reprise!.prisPar.key;
+      }
       if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+      gardeProjeteeSur = null;
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
@@ -5405,7 +5432,13 @@ async function jouerTourDesPnjSansSelles(
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
     {
-      const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
+      // V4-197 (Convocation d'aberration) : une créature convoquée régénère selon sa forme (le slaad), lue à sa convocation.
+      const regenDuConvoque = convoques.find((x) => x.participantId === pnj.id)?.regeneration;
+      const regen: Regeneration | undefined = pnj.entity_id
+        ? regenerations.get(pnj.entity_id)
+        : regenDuConvoque
+          ? { label: regenDuConvoque.nom, brique: { when: "turn_start", kind: "heal", amount: { op: "num", value: regenDuConvoque.pv } }, revientDeZero: false, auMoinsUnPv: true }
+          : undefined;
       const etatsDebut = [...etatsDe(pnj), ...[...(subisDuPassage.get(pnj.id) ?? [])].map(marqueDeDegats)];
       subisDuPassage.delete(pnj.id);
       // V4-184 : le feu subi depuis son dernier tour, lu avant que ses marques tombent, empêche ses têtes de repousser.
@@ -5485,6 +5518,16 @@ async function jouerTourDesPnjSansSelles(
       if (empecheC) {
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
+      }
+      // V4-197 (Convocation d'aberration) : l'aura de sa forme (les murmures du flagelleur mental) au début de son tour, sur
+      // chaque créature autre que son maître à sa portée, sur le plan (sans plan, le moteur ne sait pas qui est si près).
+      if (convoque.aura && at[pnj.id]) {
+        const a = convoque.aura;
+        const ids = lignes.filter((l) => l.id !== pnj.id && l.entity_id !== convoque.maitreId && auCombat(l) && !estObjetDeSort(l) && at[l.id] && distance(at[pnj.id]!, at[l.id]!) <= a.metres + 1e-9).map((l) => l.id);
+        if (ids.length > 0) {
+          const cap: NpcSaveAction = { name: a.nom, ability: a.ability, dc: a.dc, zone: null, failDamage: { count: a.count, faces: a.faces, bonus: 0, type: a.type }, failCondition: null, halfOnSuccess: false };
+          if ((await jouerCapacite(pnj, cap, ids)) !== "suite") break;
+        }
       }
       // V4-184 : un spectre levé par une âme-en-peine (son maître n'est pas le personnage) vise l'ennemi debout le plus proche
       // quand sa cible est tombée.
@@ -5569,6 +5612,31 @@ async function jouerTourDesPnjSansSelles(
           faits.push(`${pnj.label} prend aussi l'action ${commune === "dash" ? "Foncer" : "Se désengager"}.`);
         }
         continue;
+      }
+      // V4-197 (Asservissement) : sa première touche du tour sur une créature sous le maléfice de son maître (un effet du
+      // maître dont l'id a ce préfixe) inflige les dés de ce sort en plus.
+      const contre = convoque.contreMarque;
+      if (contre) {
+        const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+        effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+        const porteur = porteurDeLaLigne(cible, pcIds);
+        const marquee = effetsDuCombatLus.some((e) => e.bearer === porteur && e.source === convoque.maitreId && e.effectId.startsWith(contre.effectPrefix));
+        if (marquee) {
+          let donne = false;
+          let interrompu = false;
+          for (const a of sequence) {
+            const avantLeCoup = pv.get(cible.id) ?? 0;
+            const coup = donne ? a : { ...a, damage: [...a.damage, { count: contre.count, faces: contre.faces, bonus: 0, type: contre.damageType }] };
+            if (await frapper(pnj, cible, [coup], "", bonusC)) {
+              interrompu = true;
+              break;
+            }
+            if ((pv.get(cible.id) ?? 0) < avantLeCoup) donne = true;
+            if ((pv.get(cible.id) ?? 0) <= 0) break;
+          }
+          if (interrompu) break;
+          continue;
+        }
       }
       if (await frapper(pnj, cible, sequence, "", bonusC)) break;
       continue;

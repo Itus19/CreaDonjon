@@ -67,7 +67,7 @@ export default function RangeeDAction({
 }) {
   const [ficheOuverte, setFicheOuverte] = useState(false);
   const appui = useAppuiLong(fiche !== undefined, () => setFicheOuverte(true));
-  const titre = <b className={`text-sm font-semibold text-ink ${detailEntier ? "" : "truncate"}`}>{nom}</b>;
+  const titre = <b className={`text-sm font-semibold text-ink ${detailEntier ? "" : "line-clamp-2"}`}>{nom}</b>;
   return (
     <li data-rangee-d-action className={`flex flex-col gap-1 ${fiche ? "relative select-none" : ""}`} {...(fiche ? appui : {})}>
       <div className={`flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5 ${fiche ? "pr-11" : ""}`}>
@@ -81,7 +81,7 @@ export default function RangeeDAction({
           ) : (
             titre
           )}
-          {detail && <small className={`text-xs ${detailEntier ? "leading-relaxed" : "truncate"} ${detailEnErreur ? "text-danger" : "text-ink-muted"}`}>{detail}</small>}
+          {detail && <small className={`text-xs ${detailEntier ? "leading-relaxed" : "line-clamp-2"} ${detailEnErreur ? "text-danger" : "text-ink-muted"}`}>{detail}</small>}
         </span>
         {boutons.map((b, i) => (
           <button key={i} type="button" disabled={b.inactif} title={b.raison} onClick={b.onClick} className={BOUTON_DE_RANGEE} aria-expanded={b.deplie} aria-label={b.aria}>

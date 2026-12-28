@@ -82,6 +82,8 @@ import {
 } from "@/src/core/rules/srdMapping";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
+import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks";
+import { estConsommable } from "@/src/core/rules/objetQuiLance";
 import type { ArmorBlockData, BackgroundBlockData, ItemPropertiesBlockData, WeaponBlockData } from "@/src/core/schemas/rule-blocks";
 import type { AttunementBy, ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import {
@@ -93,7 +95,7 @@ import {
   listRulesetEntryChipsByKeys,
   listTranslationsForEntries,
 } from "@/src/server/repos/rules";
-import { entryNameFrom, resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "./rules";
+import { entryNameFrom, resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "./rules";
 import { LANGUAGE_LABELS_FR, WEAPON_ARMOR_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
 import {
   backgroundAbilityBonusModifiers,
@@ -1360,6 +1362,22 @@ export interface ObjetMagiqueLu {
   receives?: ItemReceives;
 }
 
+/** V4-102 : la rareté, la catégorie et l'usage d'un objet magique, et s'il se pose sur une arme ou une armure. */
+export interface FicheRare {
+  rarete: string | null;
+  categorie: string | null;
+  consommable: boolean;
+  recoit: boolean;
+}
+
+export function ficheRare(key: string, blocs: ResolvedEntryBlocks | null | undefined): FicheRare | null {
+  if (blocs?.entryType !== "magic_item") return null;
+  const props = zItemPropertiesBlockData.safeParse(blocs.blocksByType.get("item_properties"));
+  if (!props.success) return null;
+  const act = zActivationBlockData.safeParse(blocs.blocksByType.get("activation"));
+  return { rarete: props.data.rarity ?? null, categorie: props.data.category ?? null, consommable: estConsommable(props.data.category, act.success ? act.data : null, key), recoit: props.data.receives !== undefined };
+}
+
 function objetMagiqueLu(key: string, blocks: ReadonlyMap<string, unknown> | undefined, props: ItemPropertiesBlockData | undefined): ObjetMagiqueLu | null {
   if (!blocks) return null;
   const mods = blocks.get("modifiers");
@@ -1425,7 +1443,10 @@ export async function resolveEquipmentData(
    * (« lance un sort »), sa restriction d'harmonisation lisible. Même lot, aucune lecture de plus.
    */
   magic: Record<string, ObjetMagiqueLu | null>;
+  /** V4-102 : ce qui fait l'estimation d'un objet magique ; absent pour tout autre objet. Même lot, aucune lecture de plus. */
+  rares: Record<string, FicheRare>;
 }> {
+  const rares: Record<string, FicheRare> = {};
   const magic: Record<string, ObjetMagiqueLu | null> = {};
   const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
@@ -1449,11 +1470,13 @@ export async function resolveEquipmentData(
     const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
     if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
     resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
+    const rare = ficheRare(key, resolvedByKey.get(key));
+    if (rare) rares[key] = rare;
     // V4-95 : toute fiche d'objet magique est dite magique (l'écran du MJ y propose « inconnu de… »), même sans brique.
     magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties) ?? (resolvedByKey.get(key)?.entryType === "magic_item" ? { modifiers: [], activation: null, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null);
   }
 
-  return { armor, weapon, weight, cost, resources, magic };
+  return { armor, weapon, weight, cost, resources, magic, rares };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */

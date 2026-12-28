@@ -21,7 +21,7 @@ export interface FicheDeMonstre {
   type: string;
 }
 
-type TypeDeMenace = "undead" | "monstrosity" | "dragon" | "giant" | "fiend" | "construct" | "swarm" | "ooze";
+export type TypeDeMenace = "undead" | "monstrosity" | "dragon" | "giant" | "fiend" | "construct" | "swarm" | "ooze";
 
 /** Les mots qui disent un type sur une fiche, dans les deux langues, sans accents. */
 const MOTS: Record<TypeDeMenace, readonly string[]> = {
@@ -56,12 +56,17 @@ const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g
 /** Les fiches du ruleset que cette menace peut envoyer à cette étape, triées de la moins à la plus dangereuse. */
 export function creaturesDeLaMenace<F extends FicheDeMonstre>(kind: ThreatKind, stage: number, fiches: readonly F[]): F[] {
   const plafond = DANGER_PAR_ETAPE[Math.min(Math.max(stage, 0), DANGER_PAR_ETAPE.length - 1)]!;
-  const mots = TYPES[kind].flatMap((t) => MOTS[t]);
+  return fichesDesTypes(TYPES[kind], plafond, fiches, kind === "spreading_cult");
+}
+
+/** Les fiches du ruleset de ces types, jusqu'à cet indice, triées de la moins à la plus dangereuse ; `adeptes` : ceux d'un culte aussi. */
+export function fichesDesTypes<F extends FicheDeMonstre>(types: readonly TypeDeMenace[], plafond: number, fiches: readonly F[], adeptes = false): F[] {
+  const mots = types.flatMap((t) => MOTS[t]);
   return fiches
     .filter((f) => f.xp > 0 && f.challengeRating <= plafond && !AQUATIQUE.test(f.key))
     .filter((f) => {
       const type = sansAccents(f.type);
-      return mots.some((m) => type.includes(m)) || (kind === "spreading_cult" && (ADEPTE.test(f.key) || ADEPTE.test(sansAccents(f.name))));
+      return mots.some((m) => type.includes(m)) || (adeptes && (ADEPTE.test(f.key) || ADEPTE.test(sansAccents(f.name))));
     })
     .sort((a, b) => a.challengeRating - b.challengeRating || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }

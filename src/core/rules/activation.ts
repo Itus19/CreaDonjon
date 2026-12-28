@@ -296,6 +296,7 @@ export function planActivation(p: {
 
     // Effets : V4-61 (ADR 0152), la seule exécution d'une liste d'effets — une résolution par cible, les effets qui durent ancrés.
     const run = runEffectList({
+      parUnSort: cost.slot !== undefined && !cost.slot.pact,
       effects,
       durableEffects: p.block.durable_effects,
       actorId: p.actorId,
@@ -391,6 +392,15 @@ export function onceAJouer(ruleKey: string, features: readonly { activation?: { 
  * vise une créature ou un allié s'applique à soi (Imposition des mains) ; avec `self_if_none` (Souffle du dragon),
  * en combat aussi. Viser un adversaire n'y tombe jamais.
  */
+/**
+ * V4-197 (Bouffée de Sorcellerie sauvage) : la cible « au hasard », un tirage du serveur parmi les candidates
+ * (déjà filtrées : à portée, debout) ; `null` quand il n'y en a aucune.
+ */
+export function cibleAuHasard<T>(candidates: readonly T[], rng: Rng): T | null {
+  if (candidates.length === 0) return null;
+  return candidates[rng.nextInt(candidates.length)] ?? null;
+}
+
 export function viseSoiFauteDeCible(targets: { kind: string; self_if_none?: true }, nombreDeCibles: number, enCombat: boolean): boolean {
   if (nombreDeCibles > 0 || (targets.kind !== "creature" && targets.kind !== "ally")) return false;
   return !enCombat || targets.self_if_none === true;

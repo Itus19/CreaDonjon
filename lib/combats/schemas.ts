@@ -252,6 +252,8 @@ const MAGICIEN_AU_LANCER = {
   // V4-134 : les options de Métamagie de l'ensorceleur (deux au plus, Sorcellerie incarnée), et le type de Sort transmuté.
   metamagic: z.array(z.enum(METAMAGIES.map((m) => m.id) as [MetamagieId, ...MetamagieId[]])).max(2).optional(),
   transmuteTo: z.enum(TYPES_TRANSMUTABLES).optional(),
+  // V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type ; le service vérifie qu'une aptitude le permet.
+  convertTo: z.string().regex(/^[a-z]{1,20}$/).optional(),
   // V4-134 (esquisse 2A) : la relance de Sort ciblé après un raté de CE sort ce tour-ci ; sans nouvel emplacement, 1 point.
   seekingReroll: z.literal(true).optional(),
   options: z.array(OPTION_COCHEE).max(3).optional(),

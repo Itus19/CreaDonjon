@@ -14,6 +14,8 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import type { RoadDanger } from "@/src/core/voyage/imprevus";
+import { phraseDuSigne } from "@/src/core/nature/betesAlterees";
+import type { NiveauDEmpreinte } from "@/src/core/nature/teintes";
 import { compositionDeRencontre, distanceDeRencontre, type Creature, type CreatureTiree, type GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -77,16 +79,18 @@ export async function faireSurgirLaRencontre(
     /** Faux : elles sont là, menaçantes, mais n'attaquent pas encore (des brigands qui exigent la bourse). */
     attaque: boolean;
     /** V4-78 : les bêtes de la contrée (genre `bete`) ; leur mort pèsera sur sa réserve. */
-    pays?: { betes: readonly Creature[]; contree: string; joursParAn: number };
+    pays?: { betes: readonly Creature[]; /** V4-100 : combien la magie a marqué la contrée. */ terre?: NiveauDEmpreinte; contree: string; joursParAn: number };
     /** V4-240 : la menace dont les créatures surgissent (genre `menace`) ; la scène la garde jusqu'à la fin du combat. */
     menace?: { blockId: string; aLaSource: boolean; creatures: readonly Creature[] };
+    /** V4-43 : les créatures qui occupent un lieu d'aventure (genre `menace`, sans menace à faire reculer). */
+    lieu?: readonly Creature[];
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
   const budget = await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : {}) });
+  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
   // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
   if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 
@@ -117,7 +121,8 @@ export async function faireSurgirLaRencontre(
   if (!pages) return RIEN;
 
   const noms = presentes.map((c) => c.label);
-  const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.`];
+  const alteree = presentes.find((c) => c.alteree)?.alteree;
+  const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.${alteree ? ` ${phraseDuSigne(alteree, presentes.length)}` : ""}`];
   if (!p.attaque) return { faits, creatures: pages, noms, combat: false };
 
   // La surprise : la meilleure Discrétion du groupe contre la Perception passive du personnage.

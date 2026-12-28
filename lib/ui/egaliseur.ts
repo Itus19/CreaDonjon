@@ -103,3 +103,22 @@ export function colonnesEgaliseur(entree: EntreeEgaliseur): GroupeEgaliseur[] {
   ];
   return groupes.filter((g) => g.colonnes.length > 0);
 }
+
+/**
+ * V4-166 — les emplacements qu'un sort préparé peut prendre, par niveau : les ordinaires et la réserve de pacte de
+ * l'occultiste, que le serveur dépense après eux au même niveau (ADR 0045). Sans elle, la carte d'un sort
+ * d'occultiste disait « Aucun emplacement de ce niveau ».
+ */
+export function emplacementsPourUnSort(p: {
+  total: Readonly<Record<string, number>>;
+  depenses: Readonly<Record<string, number>>;
+  pacte: { count: number; slotLevel: number } | null;
+  pacteDepenses: number;
+}): { total: Record<string, number>; depenses: Record<string, number> } {
+  if (!p.pacte || p.pacte.count <= 0) return { total: { ...p.total }, depenses: { ...p.depenses } };
+  const niveau = String(p.pacte.slotLevel);
+  return {
+    total: { ...p.total, [niveau]: (p.total[niveau] ?? 0) + p.pacte.count },
+    depenses: { ...p.depenses, [niveau]: (p.depenses[niveau] ?? 0) + p.pacteDepenses },
+  };
+}

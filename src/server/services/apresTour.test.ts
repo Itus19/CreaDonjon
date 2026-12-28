@@ -32,6 +32,7 @@ vi.mock("@/src/server/services/intrigues", () => ({ ouvrirQuetesDIntrigue: () =>
 vi.mock("@/src/server/services/npcKnowledge", () => ({ observePcAtSight: () => etape("observation", 0)() }));
 vi.mock("@/src/server/services/reputation", () => ({ entendreParlerDuPersonnage: () => etape("rumeurs", 0)() }));
 vi.mock("@/src/server/services/comptoir", () => ({ negoceApresTour: () => etape("commerce", { facts: ["on parle du sel"], sceneARelire: false })() }));
+vi.mock("@/src/server/services/connaisseurs", () => ({ connaisseursApresTour: () => etape("connaisseurs", { facts: ["on indique une porte"], sceneARelire: false })() }));
 vi.mock("@/src/server/services/pcConcealment", () => ({ applyPcConcealment: () => etape("dissimulation", "caché")() }));
 vi.mock("@/src/server/services/soloScene", () => ({
   discoverWhoIsHere: () => etape("decouverte", 2)(),
@@ -127,10 +128,10 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
 });
 
 describe("jouerApresTour — le résultat du tour", () => {
-  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce", async () => {
+  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, connaisseurs", async () => {
     const p = params({ negociationAutomatique: true });
     await jouerApresTour(supabase, p);
-    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel"]);
+    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte"]);
   });
 
   it("relit la scène une seule fois, à la fin", async () => {

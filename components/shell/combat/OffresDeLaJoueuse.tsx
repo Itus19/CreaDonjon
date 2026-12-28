@@ -100,7 +100,8 @@ export function GestesDeLaJoueuse({
 }) {
   const t = useTranslations("combatJoueur.ecran");
   if (combat.status !== "running") return null;
-  const pilotees = participants.filter((p) => p.mine);
+  // V4-166 : un objet posé (des chausse-trappes) n'a rien à jouer ; l'Arme spirituelle frappe par son sort.
+  const pilotees = participants.filter((p) => p.mine && !p.spellObject);
   return (
     <div aria-label={t("gestesAria")} className="flex shrink-0 flex-col gap-2 empty:hidden">
       {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} sonTour={moi.isCurrent} onFait={onFait} />}

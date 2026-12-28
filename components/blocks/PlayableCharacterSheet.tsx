@@ -44,6 +44,7 @@ import TuileCaracteristique from "./TuileCaracteristique";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES, type CommandesFiche } from "@/lib/ui/commandesFiche";
 import { useJetsDeLaFiche } from "./useJetsDeLaFiche";
 import { suiteApresSort } from "@/lib/ui/apresSort";
+import FenetreTirageAuChoix from "@/components/blocks/FenetreTirageAuChoix";
 import { TAB_LABELS, type Tab } from "./ongletsFiche";
 import ChoixRouverts from "./ChoixRouverts";
 import { relireBloc, repondreChoixRouvert } from "@/lib/ui/choixRouvertsApi";
@@ -51,6 +52,8 @@ import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { activeEffectsForSheet } from "@/src/core/rules/durableEffects";
 import { bonusAvecDes, complementDes, titreAvecDes } from "@/lib/ui/valeursCalculees";
+import type { SortFiche } from "@/lib/ui/ficheDes";
+import { typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 
 
 
@@ -301,7 +304,7 @@ export default function PlayableCharacterSheet({
       suiteApresSort({
         ...(cibles ? { cibles } : {}),
         features: sheet.features,
-        sort: { school: sort.ecole, slotLevel: sort.niveauLance, ...(sort.genre === "heal" ? { heals: true } : {}) },
+        sort: { school: sort.ecole, slotLevel: sort.niveauLance, classLists: sort.listes ?? [], spellKey: sort.spellKey, ...(sort.parAction !== undefined ? { castByAction: sort.parAction } : {}), ...(sort.typesDegats ? { damageTypes: sort.typesDegats } : {}), ...(sort.genre === "heal" ? { heals: true } : {}) },
         entityId,
         campaignId,
         textes: {
@@ -315,6 +318,12 @@ export default function PlayableCharacterSheet({
         apres: reloadRemote,
       }),
   });
+  /** V4-197 (Sorts psychiques) : les types que les dégâts du sort peuvent prendre par une aptitude (une pastille chacun). */
+  const avecConversions = (sort: SortFiche): SortFiche => {
+    if (!sheet) return sort;
+    const conversions = typesDeConversion(sheet.features, { classLists: sort.listes ?? [], inflige: sort.formuleDegats !== null || (sort.typesDegats?.length ?? 0) > 0 });
+    return conversions.length > 0 ? { ...sort, conversions } : sort;
+  };
 
 
   async function postAction<T>(path: string, body: unknown): Promise<T | null> {
@@ -533,6 +542,10 @@ export default function PlayableCharacterSheet({
       />
       </fieldset>
       <ChoixRouverts worldSlug={worldSlug} choix={choixRouverts} onRepondre={repondreChoixRouvertFiche} />
+      {/* V4-197 (Chaos maîtrisé, esquisse A) : un double tirage attend qu'on garde l'un des deux dés. */}
+      {!apercu && campaignId && runtimeState?.table_choice && (
+        <FenetreTirageAuChoix entityId={entityId} campaignId={campaignId} choix={runtimeState.table_choice} estMj={isWorldAdmin} onGarde={() => void reloadRemote()} />
+      )}
       {/* V3.1-49 : un personnage créé avec des choix ouverts les retrouve ici (la création ne les impose pas). L'aperçu les montre déjà, sous la fiche. */}
       {!apercu && aRappeler.length > 0 && (
         <p className="rounded-md border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs text-ink">
@@ -843,10 +856,11 @@ export default function PlayableCharacterSheet({
                 spellSlotsUsed={runtimeState?.spell_slots_used ?? {}}
                 niveauDuPersonnage={sheet.prerequisiteFacts.level}
                 spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
+                spellMod={sheet.spellcasting ? sheet.abilities[sheet.spellcasting.ability].mod : 0}
                 spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
                 spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
-                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...sort, ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}
-                onCastAttack={(_spellKey, sort) => jets.attaquerSort(sort, advantage)}
+                onCast={(_spellKey, _slotLevel, sort) => jets.lancerSort({ ...avecConversions(sort), ciblesMax: ciblesDuMot({ features: sheet.features.map((f) => f.key), spellKey: sort.spellKey }) })}
+                onCastAttack={(_spellKey, sort) => jets.attaquerSort(avecConversions(sort), advantage)}
                 resources={resources}
                 resourcesUsed={runtimeState?.resources ?? {}}
                 onChangeResource={changeResource}
