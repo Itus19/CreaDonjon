@@ -12,7 +12,7 @@ import type { LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
 import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
-import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
+import { conversionDesPastilles, PREFIXE_CONVERSION, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import type { PastilleDeJet, PreReglage, SortieJet, SuiteDeJet } from "@/lib/ui/outilDes";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -261,19 +261,27 @@ export function useJetsDeLaFiche(params: {
 
   // ---- sorts ---------------------------------------------------------------------
 
+  /** V4-197 (Sorts psychiques) : une pastille par type que les dégâts du sort peuvent prendre. */
+  function pastillesDeConversion(sort: SortFiche): PastilleDeJet[] {
+    return (sort.conversions ?? []).map((type) => ({ id: `${PREFIXE_CONVERSION}${type}`, libelle: ti(`conversionDegats.${type}`), detail: ti("conversionDetail") }));
+  }
+
   /** Le lancer d'un sort (dégâts ou simple lancer) : la route dépense l'emplacement et lance ses dégâts. */
   function lancerSortSimple(sort: SortFiche, options: { critique: boolean }): PreReglage {
     const titre = sort.formuleDegats ? t("titreDegats", { nom: sort.nom }) : t("titreLancer", { nom: sort.nom });
     const grille = sort.formuleDegats ? desDeLaFormule(sort.formuleDegats) : { dice: {}, modifier: 0 };
+    const conversions = sort.formuleDegats ? pastillesDeConversion(sort) : [];
     return {
       label: titre,
       dice: grille.dice,
       modifier: grille.modifier,
-      lancer: async () => {
+      ...(conversions.length > 0 ? { pastilles: conversions } : {}),
+      lancer: async (_cible, choix) => {
+        const convertTo = conversionDesPastilles(choix.pastilles ?? []);
         const r = await posterActionFiche<{ damage?: DamageRollResult; annonces?: AnnonceDeDeplacement[] }>(
           entityId,
           "cast-spell",
-          { campaignId, spellKey: sort.spellKey, slotLevel: sort.niveauLance, critical: options.critique },
+          { campaignId, spellKey: sort.spellKey, slotLevel: sort.niveauLance, critical: options.critique, ...(convertTo ? { convertTo } : {}) },
           t("erreurJet")
         );
         apresSort();
@@ -338,7 +346,7 @@ export function useJetsDeLaFiche(params: {
       touche: true,
       modifier: sort.modificateurAttaque,
       avantageInitial: advantage,
-      ...(ensorceleur ? { pastilles: ensorceleur.pour("spell_attack") } : {}),
+      pastilles: [...(ensorceleur ? ensorceleur.pour("spell_attack") : []), ...pastillesDeConversion(sort)],
       ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
     };
     return {
@@ -362,7 +370,8 @@ export function useJetsDeLaFiche(params: {
     }
     const genre = genreCiblableDuLancer(sort.genre);
     // Le lancer ciblé de la fiche : un sort à sauvegarde ou un soin (l'attaque de sort ciblée se joue depuis l'initiative).
-    const metamagie = genre !== null && ensorceleur ? { pastilles: ensorceleur.pour(genre) } : {};
+    const pastilles = [...(genre !== null && ensorceleur ? ensorceleur.pour(genre) : []), ...pastillesDeConversion(sort)];
+    const metamagie = pastilles.length > 0 ? { pastilles } : {};
     void ouvrir(
       () => lancerSortSimple(sort, { critique: false }),
       genre === null

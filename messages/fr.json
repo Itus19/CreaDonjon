@@ -3410,6 +3410,8 @@
     "metamagie": {"careful": "Sort prudent", "distant": "Sort distant", "empowered": "Sort renforcé", "extended": "Sort étendu", "heightened": "Sort intensifié", "quickened": "Sort accéléré", "seeking": "Sort ciblé", "subtle": "Sort subtil", "transmuted": "Sort transmuté", "twinned": "Sort jumelé"},
     "metamagieCout": "{nom} · {n, plural, one {# pt} other {# pts}}",
     "metamagieTransmute": "Sort transmuté → {type} · 1 pt",
+    "conversionDegats": { "psychic": "Dégâts psychiques" },
+    "conversionDetail": "Tous les dégâts du sort deviennent de ce type.",
     "metamagieDetail": {"careful": "cette cible réussit d'office sa sauvegarde, sans dégâts", "distant": "portée doublée (ou 9 m pour un sort au contact)", "empowered": "relance les dés de dégâts sous la moyenne, jusqu'à ton modificateur de Charisme", "extended": "durée doublée", "heightened": "la cible a le désavantage à sa sauvegarde", "quickened": "le sort ne prend que l'action Bonus", "subtle": "ni composante verbale ni somatique", "transmuted": "change le type de dégâts", "twinned": "une seconde cible : lance le sort encore sur elle"},
     "relanceCiblee": "Relancer l'attaque · Sort ciblé · 1 pt",
     "typeDegats": {"acid": "acide", "cold": "froid", "fire": "feu", "lightning": "foudre", "poison": "poison", "thunder": "tonnerre"},

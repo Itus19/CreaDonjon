@@ -20,6 +20,7 @@ import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { issueSiCombattue } from "@/src/core/rules/spellCast";
+import { conversionDansLaPhrase, sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { proposalsAfterSpell, suiteNommeeDansLaPhrase } from "@/src/core/rules/afterSpell";
 import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
@@ -608,7 +609,9 @@ export async function castSoloSpell(
   // V4-134 (Compagnon draconique) : Convocation de dragon sans composante matérielle.
   const compagnon = spell.key === "summon-dragon" && ctx.sheet.features.some((f) => f.key === "draconic-sorcery-dragon-companion");
   // V4-171 : l'Intervention divine se passe de composante matérielle.
-  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(psionique?.sansComposantes && (c === "V" || c === "S")));
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste, sans composante verbale ni somatique.
+  const sansVS = (psionique?.sansComposantes ?? false) || sansComposantesVS(ctx.sheet.features, { classLists: spell.listes ?? [], school: spell.school ?? null });
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(sansVS && (c === "V" || c === "S")));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
@@ -788,6 +791,11 @@ export async function castSoloSpell(
     ...(rituel || params.dejaPaye || objet || psionique ? { free: true } : {}),
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
+    // V4-197 (Sorts psychiques) : « en dégâts psychiques » dans la phrase, si une aptitude le permet pour ce sort (castSpell revérifie).
+    ...(() => {
+      const vers = conversionDansLaPhrase(params.text ?? "", typesDeConversion(ctx.sheet.features, { classLists: spell.listes ?? [], inflige: true }));
+      return vers ? { convertirEn: vers } : {};
+    })(),
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
