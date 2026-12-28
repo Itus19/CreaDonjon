@@ -28,9 +28,8 @@ import {
 import type { CorpsDeMur } from "@/lib/ui/planCombatApi";
 import { CHOIX_PAR_DEFAUT, ELAN_MIN_METRES, abonnerAllure, allureDe } from "@/lib/ui/allureDuTour";
 import { traceDElan, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
-import BandeauDePose from "./plan/BandeauDePose";
+import BandeauDePose, { BandeauDePeinture } from "./plan/BandeauDePose";
 import BarreDuPlan from "./plan/BarreDuPlan";
-import { BarreDesObstacles, BarreDuPiege } from "./plan/BarresDePeinture";
 import CalqueJetons from "./plan/CalqueJetons";
 import { CalqueTenebres, VoileDeLumiere } from "./plan/CalqueLumiere";
 import { TexteDeMesure, TraceDElan, TraitDeMesure } from "./plan/CalqueMesures";
@@ -41,7 +40,7 @@ import { CalqueTerrain, GrilleDuPlan, LegendeDuTerrain, MotifsDeTerrain } from "
 import { CalqueAuras, CalqueToiles, CalqueZones, LegendeDesAuras } from "./plan/CalqueZones";
 import CartesDePan from "./plan/CartesDePan";
 import type { Dessin } from "./plan/dessin";
-import type { AuraDuPlan, OutilDeLEcran, PiegeSurLePlan } from "./plan/outilDuPlan";
+import type { AuraDuPlan, PeintureDuPlan, PiegeSurLePlan } from "./plan/outilDuPlan";
 import ReserveDuPlan from "./plan/ReserveDuPlan";
 import { useEnvoisDuPlan } from "./plan/useEnvoisDuPlan";
 import { useGestesDuPlan } from "./plan/useGestesDuPlan";
@@ -61,7 +60,7 @@ import { useVueDuPlan } from "./plan/useVueDuPlan";
  * V4-208 : ce fichier assemble. Un calque par fichier dans `plan/` (terrain,
  * pièges, zones, murs, pose, jetons, lumière, mesures), les gestes dans
  * `plan/useGestesDuPlan.ts`. V4-209 : la barre d'outils (`BarreDuPlan`) et un
- * seul mode de pose (`BandeauDePose`, `lib/ui/plan/poses.ts`).
+ * seul mode de pose (`BandeauDePose`, `lib/ui/plan/poses.ts`). V4-210 : le terrain et les pièges aussi.
  */
 
 export interface PlanCombatProps {
@@ -75,7 +74,7 @@ export interface PlanCombatProps {
   /** Le jeton de la personne qui regarde. */
   moiId?: string | null;
   /** V4-208 : la peinture que l'écran tient ouverte (le terrain, un piège) ; une seule à la fois. */
-  outil?: OutilDeLEcran | null;
+  outil?: PeintureDuPlan | null;
   /** V4-209 : la pose qu'une rangée d'action demande à ce plan-ci. Un plan de combat (`combatId`) en prend aussi par `hotesDuPlan`. */
   demande?: DemandeDePose | null;
   /** V3.1-184 : la lumière du combat ; le plan s'assombrit en lumière faible et dans les ténèbres. */
@@ -92,11 +91,11 @@ export interface PlanCombatProps {
   remplir?: boolean;
   /** V4-161 : les cases peintes du plan (teintes par sorte, légende sous le plan). En peinture : le brouillon. */
   obstacles?: readonly Obstacle[];
-  /** V4-161 (MJ) : le bouton « Obstacles et abris » de la barre du plan. */
-  onObstacles?: () => void;
+  /** V4-161, V4-210 (MJ) : ouvrir l'outil « Terrain » de la barre du plan. */
+  onTerrain?: () => void;
   /** V4-96 (MJ seul) : les pièges posés sur ce plan, hachurés. */
   pieges?: readonly PiegeSurLePlan[];
-  /** V4-96 (MJ) : le bouton « Pièges » de la barre du plan. */
+  /** V4-96 (MJ) : ouvrir l'outil « Pièges » de la barre du plan. */
   onPieges?: () => void;
   /**
    * V4-143 (esquisse A) : poser un mur par deux touches (ligne : début puis fin ; anneau : centre puis bord), ou
@@ -116,7 +115,7 @@ export interface PlanCombatProps {
   auras?: readonly AuraDuPlan[];
 }
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, outil = null, demande = null, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, pieges = [], onPieges, onMur, combatId, mj = false, cleDuTour, auras = [] }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, outil = null, demande = null, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onTerrain, pieges = [], onPieges, onMur, combatId, mj = false, cleDuTour, auras = [] }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const { conteneur, cadre, vue, pointEcran, enMetres, glisserVue, pincer, zoomer, cadrerSur } = useVueDuPlan(jetons);
   const { surcharges, erreur, mouvement, poser, envoyerMur } = useEnvoisDuPlan({ jetons, onDeplacer, onMur, actifId: jetons.find((j) => j.actif)?.id ?? null });
@@ -161,7 +160,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     onMur: (corps) => void envoyerMur(corps),
     onSauter: (id, vers) => void poser(id, vers),
   });
-  const deplacable = (id: string) => jetonSeGlisse({ envoyable: onDeplacer !== undefined, pose, sien: deplacables(id) });
+  const deplacable = (id: string) => jetonSeGlisse({ envoyable: onDeplacer !== undefined && outil === null, pose, sien: deplacables(id) });
 
   // « Tout ranger » : chaque jeton retourne à « À poser », l'un après l'autre (une requête par jeton, comme un retrait à la main).
   async function toutRanger() {
@@ -256,34 +255,26 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     const pos = affiches.find((j) => j.id === a.porteurId)?.pos;
     return pos ? [{ ...a, pos }] : [];
   });
-  const aide = t(outil ? "obstacles.aide" : "aide");
+  const aide = t("aide");
 
   return (
     <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
-      {!outil && (
-        <BarreDuPlan
-          pose={pose}
-          onOuvrir={ouvrir}
-          onZoom={zoomer}
-          onRecentrer={() => cadrerSur(poses.map((j) => j.pos))}
-          onToutRanger={retirable && poses.some((j) => deplacable(j.id)) ? () => void toutRanger() : undefined}
-          onObstacles={onObstacles}
-          onPieges={onPieges}
-          onRetourner={onMur && ((zoneId) => void envoyerMur({ zoneId, retourner: true }))}
-          sauteurs={poses.filter((j) => sauteurIds.split(" ").includes(j.id))}
-          aRetirer={retirable && jetonChoisi?.pos && deplacable(jetonChoisi.id) ? jetonChoisi : null}
-          onRetirer={(id) => void poser(id, null)}
-          zones={zonesDurables}
-          jetons={affiches}
-        />
-      )}
-      {outil?.genre === "obstacles" && <BarreDesObstacles peinture={outil} />}
-      {outil?.genre === "piege" && <BarreDuPiege peinture={outil} />}
-      {outil?.erreur && (
-        <p role="alert" className="text-xs text-danger">
-          {outil.erreur}
-        </p>
-      )}
+      <BarreDuPlan
+        pose={pose}
+        peinture={outil}
+        onOuvrir={ouvrir}
+        onZoom={zoomer}
+        onRecentrer={() => cadrerSur(poses.map((j) => j.pos))}
+        onToutRanger={retirable && poses.some((j) => deplacable(j.id)) ? () => void toutRanger() : undefined}
+        onTerrain={onTerrain}
+        onPieges={onPieges}
+        onRetourner={onMur && ((zoneId) => void envoyerMur({ zoneId, retourner: true }))}
+        sauteurs={poses.filter((j) => sauteurIds.split(" ").includes(j.id))}
+        aRetirer={retirable && jetonChoisi?.pos && deplacable(jetonChoisi.id) ? jetonChoisi : null}
+        onRetirer={(id) => void poser(id, null)}
+        zones={zonesDurables}
+        jetons={affiches}
+      />
 
       <div ref={conteneur} className={`relative w-full touch-none select-none overflow-hidden rounded-xl border border-edge bg-panel-sunken ${remplir ? "min-h-24 flex-1" : "h-[min(60vh,26rem)]"}`} {...gestes}>
         <VoileDeLumiere lumiere={lumiere} />
@@ -291,7 +282,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         <svg width={cadre.largeur} height={cadre.hauteur} className="absolute inset-0" role="img" aria-label={t("planTitre")}>
           <GrilleDuPlan cadre={cadre} {...dessin} />
           <MotifsDeTerrain />
-          <CalquePieges pieges={pieges} peintId={outil?.genre === "piege" ? outil.piegeId : null} {...dessin} />
+          <CalquePieges pieges={pieges} peintId={outil?.genre === "pieges" ? outil.pinceauId : null} {...dessin} />
           <CalqueTerrain obstacles={obstacles} {...dessin} />
           <CalqueAuras auras={aurasPosees} {...dessin} />
           <CalqueZones peintes={opaquesParDessus ? peintes.filter((z) => !z.opaque) : peintes} zones={zonesDurables} {...dessin} />
@@ -329,6 +320,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       </div>
 
       {pose && <BandeauDePose pose={pose} jetons={affiches} zones={zonesDurables} sansElan={elan !== null && !elan.libre} onChanger={ouvrir} onAnnuler={annuler} onValider={valider} />}
+      {outil && <BandeauDePeinture peinture={outil} />}
 
       <LegendeDesAuras auras={aurasPosees} />
       <LegendeDuTerrain obstacles={obstacles} />
@@ -340,8 +332,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, cases: mesure.cases, n: mesure.metres })}
           </p>
         ) : (
-          // Pendant une pose, seule sa consigne parle (le bandeau).
-          !pose && (
+          // Pendant une pose ou une peinture, seule sa consigne parle (le bandeau).
+          !pose &&
+          !outil && (
             <p className="text-ink-muted" title={aide}>
               {aide}
             </p>

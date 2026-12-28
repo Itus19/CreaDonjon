@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Checkbox from "@/components/shared/Checkbox";
 import {
@@ -18,7 +19,9 @@ import {
   type PoseDuPlan,
   type ZoneDurable,
 } from "@/lib/ui/planCombat";
+import { peintureChangee } from "@/lib/ui/plan/peinture";
 import { BOUTON_PETIT } from "./dessin";
+import type { PeintureDuPlan } from "./outilDuPlan";
 
 export interface BandeauDePoseProps {
   pose: PoseDuPlan;
@@ -37,10 +40,42 @@ export interface BandeauDePoseProps {
  * point de départ, les créatures à garder).
  */
 export default function BandeauDePose({ pose, jetons, zones, sansElan, onChanger, onAnnuler, onValider }: BandeauDePoseProps) {
-  const t = useTranslations("planCombat");
   const consigne = useConsigne(pose, jetons, zones);
   const apercu = useApercu(pose, jetons, zones, sansElan);
   const demande = pose.genre === "zone" || pose.genre === "teleportation" ? pose.demande : null;
+  return (
+    <Bandeau consigne={consigne} apercu={apercu} erreur={demande?.erreur ?? null} occupe={demande?.envoi ?? false} pret={posePrete(pose, { jetons, zones })} onAnnuler={onAnnuler} onValider={onValider}>
+      {pose.genre === "zone" && <ReglagesDeZone pose={pose} jetons={jetons} onChanger={onChanger} />}
+    </Bandeau>
+  );
+}
+
+/** V4-210 — le même bandeau pour une peinture : la consigne de l'outil, ce qui change, « Annuler », « Valider ». */
+export function BandeauDePeinture({ peinture }: { peinture: PeintureDuPlan }) {
+  const t = useTranslations("planCombat");
+  const { bilan, occupe } = peinture;
+  const change = peintureChangee(bilan);
+  const compte = (["peintes", "effacees"] as const).filter((k) => bilan[k] > 0).map((k) => t(`peinture.${k}`, { n: bilan[k] }));
+  return (
+    <Bandeau
+      consigne={t(`peinture.${peinture.genre}.consigne`)}
+      apercu={{ texte: change ? compte.join(" · ") : t("peinture.rien"), refus: false }}
+      erreur={peinture.erreur}
+      occupe={occupe}
+      pret={change && !occupe}
+      onAnnuler={peinture.onAnnuler}
+      onValider={peinture.onValider}
+    />
+  );
+}
+
+interface Apercu {
+  texte: string;
+  refus: boolean;
+}
+
+function Bandeau({ consigne, apercu, erreur, occupe, pret, onAnnuler, onValider, children }: { consigne: string; apercu: Apercu | null; erreur: string | null; occupe: boolean; pret: boolean; onAnnuler: () => void; onValider: () => void; children?: ReactNode }) {
+  const t = useTranslations("planCombat");
   return (
     <div role="group" aria-label={t("pose.titre")} data-testid="bandeau-de-pose" className="flex shrink-0 flex-col gap-1.5 rounded-xl border border-accent bg-accent/10 px-2.5 py-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -53,23 +88,23 @@ export default function BandeauDePose({ pose, jetons, zones, sansElan, onChanger
           )}
         </div>
         <span className="ml-auto flex shrink-0 items-center gap-2">
-          <button type="button" className={BOUTON_PETIT} disabled={demande?.envoi} onClick={onAnnuler}>
+          <button type="button" className={BOUTON_PETIT} disabled={occupe} onClick={onAnnuler}>
             {t("pose.annuler")}
           </button>
           <button
             type="button"
             className="min-h-11 rounded-full bg-accent px-4 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-            disabled={!posePrete(pose, { jetons, zones })}
+            disabled={!pret}
             onClick={onValider}
           >
             {t("pose.valider")}
           </button>
         </span>
       </div>
-      {pose.genre === "zone" && <ReglagesDeZone pose={pose} jetons={jetons} onChanger={onChanger} />}
-      {demande?.erreur && (
+      {children}
+      {erreur && (
         <p role="alert" className="text-xs text-danger">
-          {demande.erreur}
+          {erreur}
         </p>
       )}
     </div>
@@ -111,7 +146,7 @@ function useConsigne(pose: PoseDuPlan, jetons: readonly JetonPlan[], zones: read
 }
 
 /** Ce que la pose ferait, dit avant de valider ; `null` tant que rien n'est touché. */
-function useApercu(pose: PoseDuPlan, jetons: readonly JetonPlan[], zones: readonly ZoneDurable[], sansElan: boolean): { texte: string; refus: boolean } | null {
+function useApercu(pose: PoseDuPlan, jetons: readonly JetonPlan[], zones: readonly ZoneDurable[], sansElan: boolean): Apercu | null {
   const t = useTranslations("planCombat");
   if (pose.genre === "teleportation") {
     const refus = refusDArrivee(pose, jetons);

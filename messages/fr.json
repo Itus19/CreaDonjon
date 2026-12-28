@@ -2730,10 +2730,7 @@
       "description": "En vue : {noms}.",
       "descriptionSeul": "Personne d'autre en vue.",
       "descriptionAuSol": "Au sol : {objets}.",
-      "aideClavier": "Les flèches du clavier te déplacent d'une case.",
-      "rapprocher": "Rapprocher",
-      "eloigner": "Éloigner",
-      "recentrer": "Recentrer sur la pièce"
+      "aideClavier": "Les flèches du clavier te déplacent d'une case."
     },
     "bandeMonde": {
       "presentsAria": "Les personnes présentes",
@@ -3733,7 +3730,8 @@
     }
   },
   "planCombat": {
-    "outil": {"zone": "Zone", "mur": "Mur", "deplacer": "Déplacer"},
+    "outil": {"zone": "Zone", "mur": "Mur", "deplacer": "Déplacer", "terrain": "Terrain", "pieges": "Pièges"},
+    "peinture": {"terrain": {"pinceaux": "Ce que tu peins", "consigne": "Touche ou glisse sur les cases ; deux doigts ou la molette zooment."}, "pieges": {"pinceaux": "Le piège à peindre", "consigne": "Touche une case pour la piéger, touche-la encore pour l'enlever."}, "peintes": "{n, plural, one {1 case peinte} other {# cases peintes}}", "effacees": "{n, plural, one {1 effacée} other {# effacées}}", "rien": "Rien de changé pour l'instant."},
     "pose": {"titre": "Pose sur le plan", "annuler": "Annuler", "valider": "Valider", "surLePlan": "À toi de jouer sur le plan : touche, puis valide.", "depuisSoi": "La zone part de ton jeton.", "ajuster": "Touche ailleurs pour ajuster, ou valide.", "ajusterFin": "Touche ailleurs pour déplacer la fin, ou valide.", "ajusterBord": "Touche ailleurs pour changer le rayon, ou valide.", "ajusterMurQuiPousse": "Touche une créature prise pour changer le côté où elle est poussée, ou valide.", "coudesComplets": "{nom} : toute sa longueur est tracée. Valide, ou annule pour recommencer.", "arrivee": "Touche l'arrivée, à {m, number} m au plus.", "saut": "Touche là où {nom} atterrit.", "sauter": "Faire sauter : {nom}", "pris": "{n, plural, =0 {Personne n'est pris.} one {1 créature prise.} other {# créatures prises.}}", "libre": "Espace libre, à portée. Le serveur vérifie que tu le vois.", "refus": {"too_far": "Trop loin : hors du cercle de portée.", "occupied": "Occupé : choisis un espace libre.", "unseen": "Tu ne vois pas ce point.", "no_position": "Ton jeton n'est pas posé sur le plan : le MJ le pose d'abord."}},
     "auras": {
       "legende": "Auras sur le plan",
@@ -3803,16 +3801,7 @@
     "garderUneCible": "Garde au moins une cible, ou annule.",
     "depuis": "Depuis :",
     "depuisMoi": "moi",
-    "pieges": {
-      "ouvrir": "Pièges",
-      "barre": "Peindre les cases d'un piège",
-      "consigne": "Clique des cases pour poser ou enlever",
-      "lequel": "Le piège à peindre"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles et abris",
-      "barre": "Peindre des obstacles",
-      "consigne": "Clique des cases pour poser",
       "outil": {
         "wall": "Mur · bloque, abri total",
         "troisQuarts": "Abri important · +5",
@@ -3825,10 +3814,7 @@
         "haut": "Obstacle haut · ne se saute pas",
         "gomme": "Gomme"
       },
-      "termine": "Terminé",
-      "annuler": "Annuler",
       "legende": "Obstacles posés sur le plan",
-      "aide": "Clique ou glisse sur les cases ; la molette ou deux doigts zooment. Rien n'est enregistré avant « Terminé ».",
       "sorte": {
         "wall": "{n, plural, one {# case de mur} other {# cases de mur}}",
         "three_quarters": "{n, plural, one {# abri important} other {# abris importants}}",
