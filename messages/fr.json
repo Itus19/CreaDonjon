@@ -2234,6 +2234,7 @@
         "iron_thorn": "Aussi dure que le métal : une portion tient lieu des matières d'une arme, de pointes ou d'aiguilles.",
         "mother_vine": "Referme les plaies d'un coup, 4d4 + 4 points de vie, au prix d'un niveau d'Épuisement."
       },
+      "restes": { "hide": "Reste d'une bête altérée (une peau) ; les connaisseurs en achètent", "bone": "Reste d'une bête altérée (un os) ; les connaisseurs en achètent", "organ": "Reste d'une bête altérée (un organe) ; les connaisseurs en achètent" },
       "sertASac": "Sert à : {usages}",
       "frais": "se garde trois jours",
       "gouter": "Goûter",

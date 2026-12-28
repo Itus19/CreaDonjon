@@ -1,5 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import { encounterBudget, generateRandomEncounter, type EncounterBudgetBand, type EncounterBudgetRow } from "../rules/encounter";
+import { choisirLeGroupe } from "../nature/betesAlterees";
+import type { NiveauDEmpreinte } from "../nature/teintes";
 import { deriveSeed } from "../worldgen/seed";
 import type { RoadDanger } from "./imprevus";
 import { TERRAIN_RULES, type TravelTerrain } from "./terrain";
@@ -23,6 +25,8 @@ export interface Creature {
   nom: string;
   /** V4-78 — la clé du catalogue de la nature, quand la fiche n'est qu'un modèle (un chevreuil a celle du cerf). */
   espece?: string;
+  /** V4-100 — une forme altérée par la magie : ce qui la distingue, en mots. */
+  alteree?: string;
 }
 
 const C = (key: string, xp: number, nom: string): Creature => ({ key, xp, nom });
@@ -59,6 +63,8 @@ export function compositionDeRencontre(p: {
   table: readonly EncounterBudgetRow[] | null;
   /** V4-78 — les bêtes de la contrée (`betesDeLaRoute`) ; seul le genre `bete` les lit. */
   betes?: readonly Creature[];
+  /** V4-100 — combien la magie a marqué cette terre : la part des formes altérées la suit. */
+  terre?: NiveauDEmpreinte;
   /** V4-240 — les créatures de la menace, prises aux fiches du ruleset (`creaturesDeLaMenace`) ; seul le genre `menace` les lit. */
   menace?: readonly Creature[];
 }): CreatureTiree[] {
@@ -67,7 +73,9 @@ export function compositionDeRencontre(p: {
   // Un niveau hors table : pas de rencontre plutôt qu'un budget inventé.
   if (p.levels.some((l) => !p.table?.some((r) => r.level === l))) return [];
   const budget = encounterBudget(p.levels, band, p.table);
-  const pool = (p.genre === "menace" ? (p.menace ?? []) : p.genre === "brigands" ? BRIGANDS : (p.betes ?? [])).filter((c) => c.xp <= budget);
+  const jouables = (p.genre === "menace" ? (p.menace ?? []) : p.genre === "brigands" ? BRIGANDS : (p.betes ?? [])).filter((c) => c.xp <= budget);
+  // V4-100 : une forme altérée, ou une bête ordinaire, parmi celles que le budget permet.
+  const pool = p.genre === "bete" ? choisirLeGroupe(jouables.filter((c) => !c.alteree), jouables.filter((c) => c.alteree), p.terre ?? "none", new SeededRng(deriveSeed(p.seed, "alteree"))) : jouables;
   // Une bête d'une seule espèce : une meute de loups, pas un loup, un ours et un serpent ensemble.
   const rng = new SeededRng(deriveSeed(p.seed, "composition"));
   // V4-240 : une menace envoie une ou deux espèces, sinon ses morts, ses nuées et ses vases se mêleraient au hasard.

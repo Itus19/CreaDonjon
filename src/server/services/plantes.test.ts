@@ -148,6 +148,16 @@ describe("V4-77 — la potion de guérison", () => {
     expect(base.sac.items.some((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === "potion-of-healing")).toBe(true);
   });
 
+  it("V4-100 : le reste d'une bête altérée, nommé, tient lieu des matières ; tu, il reste au sac", async () => {
+    const dard = { id: "dard", label: "Dard de scorpion géant", qty: 1, remains: { kind: "organ", species: "giant-scorpion" } } as unknown as InventoryItem;
+    poser([kit, dard]);
+    expect((await fabriquer())!.faits[0]).toMatch(/^Pas de matières/);
+    expect(base.sac.items.some((i) => i.remains)).toBe(true);
+    const r = await tourDeFabrication(supabase, { ctx: contexte(), scene, texte: "Je fabrique une potion de guérison avec le dard de scorpion géant", campaignId: "c", callerId: "u" });
+    expect(r!.faits.slice(0, 2).join(" ")).toMatch(/entre dans l'ouvrage.*Restes de bête employés pour Potion de guérison : ils valent 25\s?po/);
+    expect(base.sac.items.some((i) => i.remains)).toBe(false);
+  });
+
   it("trop peu d'herbes loin de tout marchand : rien n'est pris", async () => {
     poser([kit, consoude(10)]);
     expect((await fabriquer())!.faits[0]).toMatch(/les plantes du sac en valent .* sur 25\s?po, et aucun marchand ici/);
