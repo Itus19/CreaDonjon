@@ -16,6 +16,8 @@ import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaa
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { summarizeByCentury } from "../src/core/worldgen/history/sim/journal";
 import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
+import { CRANS_DU_TRAFIC } from "../src/core/worldgen/history/sim/crans";
+import { traficDuLien } from "../src/core/worldgen/history/sim/mesures";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { ecartDeLEtat, fenetreDeConvergence } from "../src/core/worldgen/history/sim/convergence";
 import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
@@ -147,6 +149,17 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   for (const ligne of courbe) console.log(ligne);
 }
 console.log(`États du passé : ${sim.state.states.filter((s) => s.passe).map((s) => s.name).join(", ") || "aucun"} ; États de la carte anciens : ${sim.state.states.filter((s) => !s.passe && s.naissance === sim.startYear).length} sur ${world.states.length}`);
+
+// V4-214 — les chemins : ce qui change par siècle, et le passage des liens de terre au présent.
+console.log("\n  Siècle          Routes faites  Chemins perdus");
+for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {
+  console.log(`  ${`${row.from} à ${row.to}`.padEnd(14)}  ${String(row.byKind.road_built ?? 0).padStart(13)}  ${String(row.byKind.road_lost ?? 0).padStart(14)}`);
+}
+{
+  const { liens, siteIds } = sim.monde;
+  const crans = Array.from(liens.a, (a, l) => traficDuLien(sim.state, sim.monde, siteIds[a], siteIds[liens.b[l]])?.cran ?? "desert");
+  console.log(`Trafic au présent : ${CRANS_DU_TRAFIC.map((c) => `${c} ${Math.round((100 * crans.filter((x) => x === c).length) / Math.max(1, crans.length))} %`).join(", ")}.`);
+}
 
 console.log("\n  Siècle          Richesse  Trésor  Âges d'or  Crises");
 for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYear)) {

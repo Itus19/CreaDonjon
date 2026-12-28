@@ -84,7 +84,8 @@ export async function loadWeatherContext(
       seed: deriveSeed(seedForGame(gameSeed, ciel.seed), "meteo"),
       calendar,
       roomBlocks,
-      buildingHint: false,
+      // V4-214 : au relais, on est à l'abri d'une auberge.
+      buildingHint: params.voyage?.relais?.entityId === params.locationId,
       elevationM: climate.success ? (climate.data.elevation_m ?? null) : null,
       biome: ciel.biome,
     };

@@ -118,3 +118,30 @@ describe("V4-240 — une menace sur la route", () => {
     expect(menaceDuTroncon(undefined, { from: "a", to: "b" })).toBeNull();
   });
 });
+
+describe("le trafic de la route (V4-214)", () => {
+  const taux = (key: string, lieu: Partial<LieuDeRoute>, danger: RoadDanger = "normal") => tauxHoraire(typeImprevu(key)!, { ...grandRoute, ...lieu }, danger);
+  const route = (cran: NonNullable<LieuDeRoute["trafic"]>["cran"], garde = 0.5) => ({ trafic: { cran, garde } });
+
+  it("les marchands suivent le passage, les bêtes le fuient", () => {
+    expect(taux("marchands", route("grand_axe"))).toBeCloseTo(taux("marchands", route("desert")) * 12);
+    expect(taux("bete", route("grand_axe"))).toBeLessThan(taux("bete", route("desert")) / 5);
+  });
+
+  it("une route riche et mal gardée attire plus de brigands qu'une route pauvre ou bien gardée", () => {
+    const riche = taux("brigands", route("frequente", 0.2));
+    expect(riche).toBeGreaterThan(taux("brigands", route("peu_frequente", 0.2)) * 2);
+    expect(riche).toBeGreaterThan(taux("brigands", route("frequente", 0.9)) * 5);
+    // Le réglage de la partie multiplie toujours le tout.
+    expect(taux("brigands", route("frequente", 0.2), "perilous")).toBeCloseTo(riche * 2.2);
+  });
+
+  it("on ne s'égare toujours pas sur une route, même déserte ; sur un sentier désert, davantage", () => {
+    expect(taux("egarement", route("desert"))).toBe(0);
+    expect(taux("egarement", { kind: "trail", ...route("desert") })).toBeGreaterThan(taux("egarement", { kind: "trail", ...route("ordinaire") }));
+  });
+
+  it("sans histoire gardée, le régime règle toujours les brigands", () => {
+    expect(taux("brigands", { regime: colTrouble.regime })).toBeGreaterThan(taux("brigands", {}) * 3);
+  });
+});

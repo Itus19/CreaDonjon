@@ -1,4 +1,5 @@
 import "server-only";
+import { marqueDeSoinsBloques, sansLesSoinsBloquesDe } from "@/src/core/rules/soinsBloques";
 import { eteindreLesFeuxDe } from "@/src/server/services/toileEnFeu";
 import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
@@ -259,6 +260,21 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       }
     } catch (err) {
       console.error("Offre des Branches de l'arbre impossible", combat.id, err);
+    }
+  }
+  // V4-247 (Griffes du slaad) : au début de son tour, les soins que l'entrant bloquait reprennent (sa marque tombe des autres lignes).
+  const entrantDesSoins = orderParticipants(participants)[combat.turn_index];
+  if (entrantDesSoins && combat.status === "running") {
+    const marque = marqueDeSoinsBloques(entrantDesSoins.id);
+    const porteuses = participants.filter((l) => Array.isArray(l.conditions) && l.conditions.includes(marque));
+    try {
+      for (const l of porteuses) {
+        const etats = Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [];
+        await patchCombatParticipant(supabase, { participantId: l.id, patch: { conditions: sansLesSoinsBloquesDe(etats, entrantDesSoins.id) }, actorUserId: params.actorUserId, note: `${l.label} peut de nouveau regagner des points de vie (début du tour de ${entrantDesSoins.label}).` });
+      }
+      if (porteuses.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+    } catch (err) {
+      console.error("Fin des soins bloqués impossible", combat.id, err);
     }
   }
   // V4-195 (Clignotement) : au début de son tour, l'entrant revient du Plan Éthéré (la table place son jeton, à 3 m au plus).

@@ -11,6 +11,7 @@ import { importanceOf, seRaconte, toHistoryEvent, visibiliteApres, type SimEvent
 import type { FaitQuiPese } from "./sim/faits";
 import { avancerDesAnnees } from "./sim/pas";
 import { indexerMonde } from "./sim/monde";
+import { ROUTE } from "./sim/routes";
 import { finishCatastrophes } from "./sim/catastrophes";
 import { finishRecoltes } from "./sim/recoltes";
 import { finishGuerres } from "./sim/guerres";
@@ -282,6 +283,36 @@ export function presentApres(world: AbstractWorld, state: WorldSimState, events:
  * (le monde généré exige une capitale à chaque État). Si le monde ne se
  * valide plus, seules les populations changent.
  */
+/**
+ * V4-214 — les chemins qui ont changé de genre après le présent : la carte du
+ * monde le sait, donc le voyage aussi. Un chemin effacé reste un sentier sur la
+ * carte (on peut toujours s'y risquer) : un lien n'en sort jamais, l'histoire
+ * range les siens dans cet ordre.
+ */
+export function cheminsApresLAbsence(avant: AbstractWorld, state: WorldSimState): Pick<AbstractWorld, "links" | "travelLinks"> {
+  const inchanges = { links: avant.links, ...(avant.travelLinks ? { travelLinks: avant.travelLinks } : {}) };
+  const { routes } = state;
+  if (routes === undefined) return inchanges;
+  const monde = indexerMonde(avant);
+  const cle = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const change = new Map<string, "road" | "trail">();
+  for (let l = 0; l < monde.liens.a.length; l++) {
+    const route = routes.genre[l] === ROUTE;
+    if (monde.liens.carte[l] === 1 && route !== (monde.liens.route[l] === 1)) change.set(cle(monde.siteIds[monde.liens.a[l]], monde.siteIds[monde.liens.b[l]]), route ? "road" : "trail");
+  }
+  if (change.size === 0) return inchanges;
+  const refaire = (liens: AbstractWorld["links"]): AbstractWorld["links"] => {
+    const genres = new Set(liens.map((l) => `${cle(l.a, l.b)}|${l.kind}`));
+    return liens.flatMap((lien) => {
+      const vers = change.get(cle(lien.a, lien.b));
+      if (vers === undefined || lien.kind === "sea" || lien.kind === vers) return [lien];
+      // Le lien du nouveau genre existe déjà (une carte peut donner une route et un sentier) : celui-ci s'y fond.
+      return genres.has(`${cle(lien.a, lien.b)}|${vers}`) ? [] : [{ ...lien, kind: vers }];
+    });
+  };
+  return { links: refaire(avant.links), ...(avant.travelLinks ? { travelLinks: refaire(avant.travelLinks) } : {}) };
+}
+
 function mondeApresLAbsence(
   avant: AbstractWorld,
   state: WorldSimState,
@@ -315,7 +346,7 @@ function mondeApresLAbsence(
     if (garde) garde.stateId = etat.id;
     return etat;
   });
-  const candidat: AbstractWorld = { ...avant, sites, states, anchors };
+  const candidat: AbstractWorld = { ...avant, ...cheminsApresLAbsence(avant, state), sites, states, anchors };
   const valide = zAbstractWorld.safeParse(candidat);
   const world = valide.success
     ? valide.data

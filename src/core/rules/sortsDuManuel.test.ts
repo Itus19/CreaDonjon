@@ -10,6 +10,9 @@ import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
 import { passageDuPortail } from "./portail";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, sansLesSoinsBloquesDe } from "./soinsBloques";
+import { applyEffects } from "./turn";
+import { emptyScene } from "./scene";
 import { abriTotalDEngloutissement } from "./declencheursDeMonstre";
 import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } from "./conduite";
 import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
@@ -251,5 +254,22 @@ describe("V4-247 — bannie dans un demi-plan (Châtiment du ban)", () => {
     expect(abriTotalDEngloutissement(bannie, pj)).toBe(true);
     expect(abriTotalDEngloutissement(bannie, bannie)).toBe(false);
     expect(abriTotalDEngloutissement(pj, { id: "o", conditions: [] })).toBe(false);
+  });
+});
+
+describe("V4-247 — les soins bloqués (Griffes du slaad)", () => {
+  const acteur = (conditions: string[]) => ({ hp: { current: 5, max: 20, temp: 0 }, conditions, resources: {}, budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 } });
+  it("lit la touche qui bloque les soins, en français comme en anglais", () => {
+    expect(bloqueLesSoinsALaTouche("Touché : 1d10 + 3 dégâts perforants, et la cible ne peut pas regagner de points de vie avant le début du prochain tour de l'esprit.")).toBe(true);
+    expect(bloqueLesSoinsALaTouche("the target can't regain Hit Points until the start of the spirit's next turn")).toBe(true);
+    expect(bloqueLesSoinsALaTouche("Touché : 1d10 dégâts perforants.")).toBe(false);
+  });
+  it("marqué, le soin ne prend pas ; la marque de cette source tombe au début de son tour", () => {
+    const marque = marqueDeSoinsBloques("slaad");
+    const bloque = applyEffects({ scene: emptyScene("salle"), actors: { pj: acteur([marque]) } }, [{ action: "heal", who: "pj", amount: 8 }]);
+    expect(bloque.state.actors.pj!.hp.current).toBe(5);
+    const libre = applyEffects({ scene: emptyScene("salle"), actors: { pj: acteur(sansLesSoinsBloquesDe([marque, "prone"], "slaad")) } }, [{ action: "heal", who: "pj", amount: 8 }]);
+    expect(libre.state.actors.pj!.hp.current).toBe(13);
+    expect(sansLesSoinsBloquesDe([marque, marqueDeSoinsBloques("autre")], "slaad")).toEqual([marqueDeSoinsBloques("autre")]);
   });
 });
