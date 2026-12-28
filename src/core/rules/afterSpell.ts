@@ -21,6 +21,8 @@ export interface CastSpellInfo {
   spellKey?: string;
   /** V4-197 (Magie envoûtante) : le sort se lance par l'action ; absent : non (un filtre d'action refuse). */
   castByAction?: boolean;
+  /** V4-197 (Âme radiante) : les types des dégâts du sort (`radiant`) ; absents, un filtre de types refuse. */
+  damageTypes?: readonly string[];
 }
 
 /** Les écoles telles que les traductions françaises les écrivent (`ruleset_entry_translations`), vers leur nom anglais. */
@@ -51,6 +53,7 @@ export function spellCastMatches(trigger: SpellCastTrigger, cast: CastSpellInfo)
   if (trigger.class_list && !(cast.classLists ?? []).includes(trigger.class_list)) return false;
   if (trigger.spells && (cast.spellKey === undefined || !trigger.spells.includes(cast.spellKey))) return false;
   if (trigger.action_cast && cast.castByAction !== true) return false;
+  if (trigger.damage_types && !(cast.damageTypes ?? []).some((t) => trigger.damage_types!.includes(t.toLowerCase()))) return false;
   if (!trigger.schools) return true;
   const ecole = canonicalSchool(cast.school);
   return ecole !== null && trigger.schools.includes(ecole);

@@ -286,7 +286,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakYear: s.etendueMaxAnnee,
       peakSiteIds: [...s.etendueMaxVilles],
     }));
-  const artefacts = artefactsOf(figures, pastStates);
+  const artefacts = artefactsOf(figures, pastStates, { seed: world.seed, annees: presentYear - sim.startYear, villes: world.sites.length });
   const resume = resumeDeLHistoire(sim, world, climate);
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
   const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });

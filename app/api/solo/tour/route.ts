@@ -20,6 +20,7 @@ import { selleEnCombat } from "@/src/server/services/selleSolo";
 import { ordreAuxConvoquesEnCombat } from "@/src/server/services/soloConvocations";
 import { attaqueDuFamilierEnCombat } from "@/src/server/services/familierDuPacte";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
+import { vengeanceAvantLeJetSolo } from "@/src/server/services/vengeanceAveuglante";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";
@@ -294,8 +295,11 @@ export async function POST(request: NextRequest) {
     return provider;
   };
 
+  // V4-197 (Vengeance aveuglante) : sur le point de faire son jet contre la mort, une aptitude qui y répond se joue
+  // d'office ; relevé, le personnage joue son tour comme d'habitude, ces phrases en tête.
+  const releve = campaignId ? await vengeanceAvantLeJetSolo(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
   // À 0 PV, ni stabilisé ni mort : le tour est un jet contre la mort, quoi que dise la phrase (règles 2024).
-  const tourATerre = campaignId ? await jetContreLaMortDuTour(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
+  const tourATerre = campaignId && !releve ? await jetContreLaMortDuTour(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
   // Mort, en solo : la partie est terminée (choix de l'auteur). Plus aucun tour ne se joue.
   if (tourATerre?.kind === "mort") return NextResponse.json({ error: "Ton personnage est mort : la partie est terminée." }, { status: 409 });
   const aTerre = tourATerre?.phrase ?? null;
@@ -451,7 +455,7 @@ export async function POST(request: NextRequest) {
   // boucle complete (V3-B2) demande une campagne, et le dit en ne
   // s'executant que la.
   const result = parsed.data.campaignId
-    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId, ...(sousConduite ? { sousConduite } : {}) })
+    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId, ...(sousConduite ? { sousConduite } : {}), ...(releve ? { faitsAvant: releve } : {}) })
     : await (async () => {
         const record = await executeIntent(supabase, { ...common, campaignId: null });
         if ("error" in record) return record;

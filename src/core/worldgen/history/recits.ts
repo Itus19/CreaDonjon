@@ -3,7 +3,7 @@ import type { HistorySummary, ResumeEfface, ResumeRecit } from "../../schemas/bl
 import type { TextBlockData } from "../../schemas/blocks/text";
 import { deriveSeed } from "../seed";
 import type { AbstractWorld } from "../world";
-import { artefactDuResume, type Artefact } from "./artefacts";
+import { artefactDuResume, avecArticle, type Artefact } from "./artefacts";
 import { legendeDuResume, type Legende } from "./legendes";
 import { deNom, type LieuDAventure } from "./lieuxAventure";
 import { ilYA, lieuxDuResume } from "./pagesDesLieux";
@@ -384,8 +384,7 @@ export function pisteDe(m: MondeDesRecits, r: Recit): string | null {
   const noms = nomsDe(m);
   if (r.lieu) return `Il en reste un lieu : ${r.lieu.name}, à ${r.lieu.km} km ${deNom(noms.ville(r.lieu.anchorSiteId))}.`;
   if (!r.artefact) return null;
-  const article = r.artefact.genre === "epee" ? "l'" : "la ";
-  return `On dit que ${article}${r.artefact.name.charAt(0).toLowerCase()}${r.artefact.name.slice(1)} est encore à ${noms.ville(r.artefact.siteId)}.`;
+  return `On dit que ${avecArticle(r.artefact)} est encore à ${noms.ville(r.artefact.siteId)}.`;
 }
 
 // ——— Choisir ———

@@ -643,3 +643,49 @@ Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou 
 2. **Le wiki** ouvre une page pour le fait, avec les seules versions entendues : « Selon Bran (Romnyvania) : … ». La vérité y est, dans un bloc réservé au MJ.
 3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
 4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.
+
+---
+
+## 21. Les artefacts jouables (V4-51, 28 décembre)
+
+Un artefact de l'histoire s'équipe et sert. Deux valeurs le décrivent, et l'une ne dit rien de l'autre : **ce qu'il est** (sa puissance) et **ce qu'on en dit** (sa renommée). Tout est dans `history/artefacts.ts` et `history/natureDesArtefacts.ts` ; rien n'est stocké, tout se redéduit du résumé à graine fixe.
+
+### 21.1 Combien, et de quels faits
+
+Le nombre suit la durée et la taille de l'histoire (`nombreDArtefacts`), 126 au plus et moins de 16 ko dans le résumé. Les genres prennent chacun leur tour, pour qu'aucun ne chasse les autres.
+
+| Genre | Né de |
+|---|---|
+| Épée | Une victoire |
+| Armure | La défaite qui a coûté sa capitale à un État |
+| Relique, livre | Une figure d'un fléau ; un livre si elle pratiquait la magie |
+| Couronne | Un royaume tombé |
+| Instrument, bâton | Une figure de révolte ; un bâton si elle pratiquait la magie |
+| Sceau | Une fondation |
+| Bâton | Une figure qui a mené un exode |
+
+### 21.2 Ce qu'il est, ce qu'on en dit
+
+- **La puissance** va de rien à légendaire. Une figure qui pratiquait la magie laisse presque toujours un objet magique, et plus fort ; un fait majeur et mille ans d'âge aident un peu. **Beaucoup n'ont aucune magie.** Qui pratiquait la magie se tire d'après le rôle (`pratiquaitLaMagie`) : V4-42 remplacera ce seul endroit.
+- **Le but** (vaincre, protéger, régner, guérir, sceller) vient du genre, avec une part de hasard. Il oriente le choix de la fiche.
+- **La renommée** va d'oublié à connu de tous : les légendes (§5.8), les récits gardés (§20.1), l'importance de la figure. Une maison effacée emporte ses objets dans l'oubli.
+
+Seul un artefact qui porte une vraie magie marque la terre (V4-99) ou maudit un lieu (V4-240).
+
+### 21.3 De l'origine aux propriétés
+
+La table `PROPRIETES` donne, par genre, des **clés de fiches** d'objets magiques du SRD et les buts qu'elles servent ; aucun chiffre. La rareté se lit sur la fiche **du ruleset de la partie**. Le moteur prend une fiche de la rareté voulue, qui sert le but si possible ; à défaut une plus modeste, jamais une plus forte ; sans aucune, l'objet est ordinaire.
+
+### 21.4 En jeu
+
+1. **On le trouve** dans un lieu d'aventure (§19) et on le prend. Il entre dans le sac sous son nom, avec l'apparence d'un objet ordinaire (« Épée de Marn (Épée longue) »), marqué non identifié, **qu'il soit magique ou non**. Son identité est rangée à part (V4-95).
+2. **Sa page** naît, avec « Ce qu'on en dit », vrai ou faux. Ce qu'il est, sa renommée et qui le veut sont dans l'infobox réservée au MJ.
+3. **Sa nature se découvre** comme pour tout objet : une heure d'étude, le sort Identification, ou en s'en servant. La page l'écrit alors, à la suite de la rumeur.
+
+### 21.5 Qui le veut
+
+`pretendantsDe`, d'après la renommée et jamais la puissance : personne pour un objet oublié, trois au plus. Dans l'ordre : la maison de la figure (pour une couronne, celle d'une figure du royaume tombé), le clergé pour ce qui guérit ou scelle, l'État, une personne qui collectionne dans une grande ville.
+
+### 21.6 La convoitise
+
+Le personnage qui porte **au vu de tous** un artefact connu de tout un pays, dans une ville où un prétendant a des gens, y laisse un tort (`intrigues/convoitise.ts`) : une dépossession, dont il est l'auteur, une fois par objet et par prétendant dans chaque ville. Les suites ordinaires (`intrigues.md` §13) font le reste : on se plaint, on demande réparation, on fait chanter, on se venge, et les attitudes suivent. Un objet caché ne se remarque pas.
