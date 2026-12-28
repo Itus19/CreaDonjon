@@ -13,6 +13,8 @@ import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type 
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
+import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
+import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
@@ -241,6 +243,21 @@ export function secretDuTrone(scene: SceneState | null): { name: string; text: s
   if (!trone) return [];
   const trouble = phraseDuTrouble(trone);
   return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
+}
+
+/**
+ * V4-47 — la loi de la ville, sa garde et l'affaire du personnage, réservées
+ * au MJ : ce que la garde fait, le moteur l'a décidé.
+ */
+export function secretDeLaLoi(scene: SceneState | null): { name: string; text: string }[] {
+  const life = scene?.life;
+  if (!scene || !life?.cityId || life.locationId !== scene.locationId) return [];
+  const loi = loiDeLaVille(life.settlement, regimeDeLaVie(life));
+  const affaire = phraseDeLAffaire(scene.justice?.[life.cityId]);
+  return [
+    { name: "La loi de la ville", text: `${phraseDesPeines(loi.peines)} ${phraseDeLaGarde(loi)} N'en parle que si l'on y vient ; la garde n'arrête et ne punit que quand un fait du tour le dit.` },
+    ...(affaire ? [{ name: "Le personnage et la loi", text: affaire }] : []),
+  ];
 }
 
 /** Au plus tant de nouvelles que l'on ignore ici, les plus fraîches. */
