@@ -17158,7 +17158,7 @@
     }
   },
   "pass-without-trace": {
-    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167).",
+    "_regle": "V4-192 — Passage sans trace (sort, niveau 2, concentration 1 heure) : une Émanation de 9 m autour du lanceur ; chaque créature désignée dedans (lanceur compris) a +10 aux tests de Dextérité (Discrétion). Zone qui suit le lanceur (V4-108) qui donne ses modificateurs à qui s'y trouve (V4-167). V4-195 : « ne laisse aucune trace » : en solo, un PNJ qui piste le personnage portant le sort échoue sans dé (`sansTraces`).",
     "activation": {
       "activations": [
         {
@@ -17220,15 +17220,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ne laisse pas de traces",
-          "missing": "Ne laisser aucune trace se raconte : aucun pistage n'est encore joué par le moteur.",
-          "brick": "other"
         }
       ]
     }
