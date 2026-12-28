@@ -1,4 +1,5 @@
 import type { Ressource } from "../worldgen/milieu";
+import { kmDuJour } from "../voyage/vitesse";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import { FAMILLES_DE_DENREES, corrigerDuRelief, productionDuBiome, reliefDe, type FamilleDeDenree, type Relief } from "./familles";
 
@@ -11,6 +12,15 @@ import { FAMILLES_DE_DENREES, corrigerDuRelief, productionDuBiome, reliefDe, typ
 /** Une grande ville, puis une ville : leurs ateliers, et ce que mange la première. */
 export const GRANDE_VILLE = 20_000;
 const VILLE = 2_000;
+
+/** Un cran d'abondance par cinq jours de marche au rythme normal (SRD : 24 milles par jour). */
+export const CRAN_KM = 5 * kmDuJour("normal", "pied");
+/** La mer porte loin et pour pas cher. */
+export const FACTEUR_MER = 0.5;
+/** Une drogue se transporte bien : elle s'amenuise deux fois moins vite (spec §3.3). */
+export const PORTEE_DES_DROGUES = 2;
+/** Le besoin ordinaire d'une ville, en crans de la table de production. */
+export const BESOIN = 2;
 
 export interface Lieu {
   site: WorldSite;

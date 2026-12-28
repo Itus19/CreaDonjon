@@ -47,6 +47,10 @@ function ordinal(n: number): string {
   return n === 1 ? "1er" : `${n}e`;
 }
 
+/** V4-217 — ce que fait un État d'un commerce de l'ombre, dans l'ordre de `STATUTS_LEGAUX`, et ces commerces. */
+const DECRET_FR = ["laisse libres", "taxe", "encadre", "prend en régie", "interdit"];
+const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "les combats de fosse"];
+
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
@@ -393,6 +397,30 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
               : `Les marchands ${de(preteuse)} ne reverront pas leur argent.`,
         visibility,
         scope: event.kind === "debt" ? "detail" : "major",
+      };
+    }
+    // V4-217 — les drogues et les commerces du vice.
+    if (event.kind === "drug_crisis") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `Crise de la drogue ${a(nameOf(event.stateId))}`,
+        summary: `${villes.length > 1 ? "Les villes touchées" : "La ville touchée"} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}. ${event.endYear === null ? "Elle dure encore." : `Elle finit en ${event.endYear}.`}`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "vice_policy") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `${capitalize(nameOf(event.stateId))} ${event.from === event.to ? "soigne les victimes de la drogue" : `${DECRET_FR[event.to]} ${COMMERCE_FR[event.trade]}`}`,
+        summary: "",
+        visibility,
+        scope: "notable",
       };
     }
     if (event.kind === "debasement") {

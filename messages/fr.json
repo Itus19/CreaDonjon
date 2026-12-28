@@ -2302,6 +2302,7 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
+        "drug": "griser ou faire rêver",
         "magic": "la magie",
         "hide": "la vendre"
       },
@@ -3694,6 +3695,8 @@
       "vide": "Aucune zone, aucune aura, aucun état en ce moment.",
       "zone": "Zone",
       "aura": "Aura",
+      "lumiere": "Lumière",
+      "savoir": "Savoir",
       "etat": "État",
       "auraPortee": "portée par ce personnage",
       "auraPorteeRayon": "portée par ce personnage · rayon {rayon}",

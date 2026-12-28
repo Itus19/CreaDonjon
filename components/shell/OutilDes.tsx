@@ -493,14 +493,15 @@ export default function OutilDes({
           />
         ))}
         <div
-          className={`flex h-14 items-center justify-between gap-0.5 rounded-lg border border-edge bg-panel-raised px-1 ${verrouille ? "opacity-60" : ""}`}
+          className={`flex h-14 items-center justify-between rounded-lg border border-edge bg-panel-raised px-0.5 ${verrouille ? "opacity-60" : ""}`}
           role="group"
           aria-label={t("modificateur")}
         >
           <Pastille libelle={t("modificateurMoins")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, -1))}>
             ▼
           </Pastille>
-          <span className="min-w-0 truncate text-center font-mech text-sm font-semibold text-ink">{formaterModificateur(modificateur)}</span>
+          {/* V4-166 : un bonus à deux chiffres (+14) se lit en entier, jamais coupé en « +… ». */}
+          <span className={`shrink-0 text-center font-mech font-semibold text-ink ${Math.abs(modificateur) > 9 ? "text-xs" : "text-sm"}`}>{formaterModificateur(modificateur)}</span>
           <Pastille libelle={t("modificateurPlus")} desactive={verrouille} onClick={() => setModificateur((m) => pasModificateur(m, 1))}>
             ▲
           </Pastille>

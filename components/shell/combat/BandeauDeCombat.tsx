@@ -132,8 +132,10 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
           <div className="flex flex-col items-center gap-0.5">
             <div className="relative h-12 w-12" title={libellePv}>
               {anneau && <AnneauPv fractions={anneau} taille="h-12 w-12" />}
-              <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-ink">
-                {p.pv.current}/{p.pv.max}
+              {/* V4-166 : à trois chiffres, « 135/135 » déborde de l'anneau ; il passe sur deux lignes, sans descendre sous 12 px. */}
+              <span className={`absolute inset-0 flex items-center justify-center text-xs font-medium text-ink ${p.pv.max > 99 ? "flex-col leading-none" : ""}`}>
+                <span>{p.pv.current}{p.pv.max > 99 ? "" : `/${p.pv.max}`}</span>
+                {p.pv.max > 99 && <span className="text-ink-soft">/{p.pv.max}</span>}
               </span>
             </div>
             <span className="text-xs text-ink-muted">

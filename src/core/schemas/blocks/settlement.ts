@@ -94,6 +94,13 @@ export const zSettlementHistoryPresent = z.object({
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
   memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
+  /**
+   * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
+   * maisons closes et combats, et la loi de l'État sur chacun des quatre
+   * commerces (rangs de `STATUTS_LEGAUX`). Facultatif : absent d'une histoire
+   * plus ancienne.
+   */
+  vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

@@ -20,6 +20,7 @@ import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
  */
 
 const zId = z.string().min(1).max(120);
+const zStatutLegal = z.number().int().min(0).max(4);
 const zAnnee = z.number().int();
 
 /** `[année, État]` : un maître successif ; `null` : la ville est libre. */
@@ -166,6 +167,19 @@ export const zHistoryPresent = z.object({
    * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
    */
   money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
+   * V4-217 (spec §13.5) — par État, le statut de ses quatre commerces de
+   * l'ombre (rangs de `STATUTS_LEGAUX`, dans l'ordre de
+   * `COMMERCES_DE_L_OMBRE`) ; par ville qui s'écarte de l'ordinaire, la part
+   * de ceux qui consomment et le poids du vice, en centièmes. Absent d'un
+   * résumé écrit avant.
+   */
+  vice: z
+    .object({
+      states: z.array(z.tuple([zId, z.tuple([zStatutLegal, zStatutLegal, zStatutLegal, zStatutLegal])])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(40), z.number().int().min(0).max(40)])).max(5_000),
+    })
+    .optional(),
   /**
    * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
    * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;

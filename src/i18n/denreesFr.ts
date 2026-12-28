@@ -63,6 +63,12 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): 
       return `la région regorge ${de}`;
     case "monnaie":
       return "la monnaie du pays a perdu de sa valeur, tout y coûte plus de pièces";
+    case "taxe":
+      return `la loi du pays taxe la vente ${avecArticle}`;
+    case "regie":
+      return `l'État vend lui-même l'essentiel ${avecArticle}, et fixe son prix`;
+    case "interdit":
+      return `la loi du pays interdit la vente ${avecArticle}`;
   }
 }
 
@@ -140,6 +146,8 @@ export const LOTS_FR: Record<string, MotsDUnLot> = {
   teinture_rare: { un: "Coffret de teinture rare", plusieurs: "Coffrets de teinture rare", denree: "la teinture rare", termes: ["teinture rare", "teinture"] },
   argent: { un: "Lingot d'argent", plusieurs: "Lingots d'argent", denree: "l'argent en lingots", termes: [] },
   ivoire: { un: "Défense d'ivoire", plusieurs: "Défenses d'ivoire", denree: "l'ivoire", termes: ["ivoire"] },
+  opium: { un: "Pain d'opium", plusieurs: "Pains d'opium", denree: "l'opium", termes: ["opium"] },
+  feuilles_a_macher: { un: "Ballot de feuilles à mâcher", plusieurs: "Ballots de feuilles à mâcher", denree: "les feuilles à mâcher", pluriel: true, termes: ["feuilles à mâcher"] },
 };
 
 /** V4-103 — ce que la magie ajoute au nom d'une denrée : « du vin de givre », « du fer d'épine ». */

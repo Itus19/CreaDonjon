@@ -75,6 +75,11 @@ export type Cause =
    * rognées (`alteration` : l'année où l'État a commencé).
    */
   | { kind: "tribut" | "dette" | "alteration"; because: string[] }
+  /**
+   * V4-217 — une crise de la drogue (la misère, une route qui en porte ; la
+   * famine et la guerre ont déjà leur genre), ou la politique qu'elle appelle.
+   */
+  | { kind: "misere" | "trafic" | "crise_de_la_drogue"; because: string[] }
   | { kind: "conquete" | "capitale_perdue" | "chute" | "cour_deplacee" | "conversion"; because: string[] };
 
 /** V4-231 — les termes négatifs de la stabilité (`cibleDeStabilite`, spec §5.6). */
@@ -157,6 +162,8 @@ export function idOf(event: HistoryEvent): string {
     case "debasement":
     case "bankruptcy":
     case "tax_revolt":
+    case "drug_crisis":
+    case "vice_policy":
       return eventId(event.kind, event.year, event.stateId);
   }
 }
@@ -196,6 +203,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "debasement":
     case "bankruptcy":
     case "tax_revolt":
+    case "drug_crisis":
+    case "vice_policy":
       return "economie";
     case "state_birth":
     case "war_end":
@@ -278,10 +287,13 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "ruler_death":
     case "economic_era":
     case "debasement":
+    case "vice_policy":
       return { etats: [event.stateId], villes: [] };
     case "debt":
     case "bankruptcy":
       return { etats: [event.stateId], villes: event.lenderSiteId === null ? [] : [event.lenderSiteId] };
+    case "drug_crisis":
+      return { etats: [event.stateId], villes: event.siteIds };
     case "tax_revolt":
       return { etats: [event.stateId], villes: [event.siteId] };
     case "state_birth":
@@ -688,7 +700,7 @@ function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerr
     } else if (cause.kind === "annexion" && e.kind === "state_fall") {
       const paix = avant(k, (p) => p.kind === "war_end" && p.year === cause.depuis && p.vassal && (p.winner === "attackers" ? p.attackers : p.defenders)[0] === cause.suzerainId);
       journal[k] = { ...e, cause: { ...cause, because: paix } };
-    } else if (e.kind === "debt" || (e.kind === "debasement" && cause.kind !== "dette")) {
+    } else if (e.kind === "debt" || e.kind === "drug_crisis" || (e.kind === "debasement" && cause.kind !== "dette")) {
       // V4-48 : ce qui a vidé le trésor. Un tribut vient de la dernière guerre perdue.
       const because =
         cause.kind === "tribut"

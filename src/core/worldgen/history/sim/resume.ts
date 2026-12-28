@@ -138,6 +138,9 @@ export const EPIDEMIE_RECENTE_ANS = 5;
 export const PRIX_NOTABLE = 1.05;
 /** V4-42 — la magie d'une ville ne se retient qu'à partir d'ici : en dessous, on n'y en trouve presque pas. */
 export const MAGIE_NOTABLE = 0.15;
+/** V4-217 — en dessous, une ville est ordinaire et le résumé ne la nomme pas (en centièmes). */
+export const PART_NOTABLE = 5;
+export const VICE_NOTABLE = 8;
 /** Les réfugiés comptent s'ils sont arrivés depuis moins de tant d'années. */
 export const REFUGIES_ANS = 10;
 
@@ -273,6 +276,20 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       })
     : [];
 
+  // V4-217 : le statut des commerces de l'ombre, et les villes où la drogue ou le vice pèsent plus que d'ordinaire.
+  const vic = state.vice;
+  const vice: NonNullable<HistorySummary["present"]>["vice"] = vic && {
+    states: state.states.flatMap((s, e): Array<[string, [number, number, number, number]]> => {
+      const st = vic.statut[e];
+      return s.founded && s.mort === null && st?.length === 4 ? [[s.id, [st[0], st[1], st[2], st[3]]]] : [];
+    }),
+    towns: monde.siteIds.flatMap((id, i): Array<[string, number, number]> => {
+      const part = Math.round(vic.consommateurs[i] * 100);
+      const poids = Math.round(vic.vice[i] * 100);
+      return state.sites[i].founded && (part >= PART_NOTABLE || poids >= VICE_NOTABLE) ? [[id, part, poids]] : [];
+    }),
+  };
+
   // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
   const nat = state.nature;
   const nature: NonNullable<HistorySummary["present"]>["nature"] =
@@ -282,7 +299,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(money.length > 0 ? { money } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(money.length > 0 ? { money } : {}), ...(vice ? { vice } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

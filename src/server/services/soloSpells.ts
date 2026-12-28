@@ -780,7 +780,7 @@ export async function castSoloSpell(
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
-  const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key) });
+  const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
   const castBase: Omit<Parameters<typeof castSpell>[1], "critical"> = {
     entityId: ctx.entityId,
     campaignId: params.campaignId,
@@ -1506,7 +1506,7 @@ export async function castSoloSpell(
           repeatSave: null,
           ...(sansConcentration ? { concentration: false } : {}),
         });
-        if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : le dragon reste 1 minute (Compagnon draconique).`);
+        if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : la créature reste 1 minute.`);
       }
     } else if (spell.key !== APPEL_DE_FAMILIER && !zonePosee) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.

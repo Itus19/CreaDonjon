@@ -2,6 +2,7 @@ import type { SettlementWealth } from "../../../schemas/blocks/settlement";
 import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { effetDe } from "./reponses";
 import { commerceTenu } from "./puissances";
@@ -266,7 +267,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   t.malades.fill(0);
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
-    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse");
+    // V4-217 : une ville qui consomme trop travaille moins.
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {
