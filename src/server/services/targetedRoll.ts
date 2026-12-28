@@ -2084,6 +2084,8 @@ export async function resolveTargetedRoll(
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
         // V4-197 (Maître télékinétique) : concentré sur un sort qui l'arme, l'attaque se paie par l'action Bonus, l'action épuisée.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackWhileConcentrating && !enPlus && !frappeDuMoine && (await concentreSurUnSortArme(supabase, ctx.sheet.bonusAttackWhileConcentrating, ctx.entityId, params.campaignId)) ? { pendantLaConcentration: true } : {}),
+        // V4-247 (Vif carquois) : une arme à distance, l'action épuisée, tire ses attaques par l'action Bonus.
+        ...(action.kind === "weapon" && ctx?.sheet.rangedBonusAttacks && !enPlus && !frappeDuMoine && armeDuJet?.properties.includes("ranged") ? { pendantLaConcentration: true, attaquesParBonus: ctx.sheet.rangedBonusAttacks } : {}),
         // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
         ...(action.kind === "weapon" && ctx?.sheet.agileStrikes && armeDuJet?.properties.includes(PROPRIETE_MAINS_NUES) && !frappeDuMoine ? { frappeAgile: true } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
