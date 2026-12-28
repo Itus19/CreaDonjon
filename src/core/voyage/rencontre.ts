@@ -27,6 +27,8 @@ export interface Creature {
   espece?: string;
   /** V4-100 — une forme altérée par la magie : ce qui la distingue, en mots. */
   alteree?: string;
+  /** V4-101 — une bête des terres perdues. */
+  perdue?: true;
 }
 
 const C = (key: string, xp: number, nom: string): Creature => ({ key, xp, nom });
@@ -74,8 +76,10 @@ export function compositionDeRencontre(p: {
   if (p.levels.some((l) => !p.table?.some((r) => r.level === l))) return [];
   const budget = encounterBudget(p.levels, band, p.table);
   const jouables = (p.genre === "menace" ? (p.menace ?? []) : p.genre === "brigands" ? BRIGANDS : (p.betes ?? [])).filter((c) => c.xp <= budget);
+  // V4-101 : dans une terre perdue, une rencontre de bêtes sur deux est de celles qui ne vivent que là.
+  const perdues = jouables.filter((c) => c.perdue);
   // V4-100 : une forme altérée, ou une bête ordinaire, parmi celles que le budget permet.
-  const pool = p.genre === "bete" ? choisirLeGroupe(jouables.filter((c) => !c.alteree), jouables.filter((c) => c.alteree), p.terre ?? "none", new SeededRng(deriveSeed(p.seed, "alteree"))) : jouables;
+  const pool = p.genre === "bete" && perdues.length > 0 && new SeededRng(deriveSeed(p.seed, "perdue")).nextInt(2) === 0 ? perdues : p.genre === "bete" ? choisirLeGroupe(jouables.filter((c) => !c.alteree), jouables.filter((c) => c.alteree), p.terre ?? "none", new SeededRng(deriveSeed(p.seed, "alteree"))) : jouables;
   // Une bête d'une seule espèce : une meute de loups, pas un loup, un ours et un serpent ensemble.
   const rng = new SeededRng(deriveSeed(p.seed, "composition"));
   // V4-240 : une menace envoie une ou deux espèces, sinon ses morts, ses nuées et ses vases se mêleraient au hasard.

@@ -16,7 +16,7 @@ const discoverEntity = vi.fn(async (..._a: unknown[]) => undefined);
 const upsertItemSecret = vi.fn(async (_s: unknown, _p: { itemId: string; secret: unknown }) => undefined);
 const sac: { data: InventoryBlockData } = { data: { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } } };
 
-vi.mock("@/src/server/services/marche", () => ({ marchesDe: async () => ({ world: { seed: 3, sites: [SITE] }, commerce: {}, siteDeLaPage: new Map([["ville", "s1"]]) }) }));
+vi.mock("@/src/server/services/marche", () => ({ marchesDe: async () => ({ world: { seed: 3, sites: [SITE], links: [] }, commerce: {}, siteDeLaPage: new Map([["ville", "s1"]]) }) }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 42 }) }));
 vi.mock("@/src/server/repos/relations", () => ({ listPartOfRelationsForWorld: async () => [{ source_entity_id: "bois", target_entity_id: "ville" }, { source_entity_id: "place", target_entity_id: "ville" }] }));
 vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async (_s: unknown, id: string) => ({ id, name: id === "bois" ? "Le bois de Sorbe" : id }) }));

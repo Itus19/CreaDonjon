@@ -32,7 +32,7 @@ import {
   CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
   type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
 } from "../economie/memoire";
-import { CARCASSES_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zPiedPris, type BetesDeLaScene, type Carcasse, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
+import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
@@ -211,6 +211,8 @@ export interface SceneState {
   prelevements?: PrelevementGarde[];
   /** V4-99 : les pieds altérés déjà pris, par contrée ; ils mettent des années à revenir. Ne part pas à l'écran. Facultatif, sans changer `__v`. */
   piedsAlteres?: PiedPris[];
+  /** V4-101 : les sites de fossiles connus, et ce qu'on en a sorti. Facultatif, sans changer `__v`. */
+  fossiles?: FossilesConnus[];
   /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
   connaisseurs?: ConnaisseurConnu[];
   estimations?: EstimationTentee[];
@@ -702,6 +704,7 @@ export const zSceneState = z.object({
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
   piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
+  fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
   connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
   estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
   betes: zBetesDeLaScene.optional(),
