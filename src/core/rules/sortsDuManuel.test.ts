@@ -13,7 +13,7 @@ import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } fr
 import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import type { FormulaNode } from "../formula/ast";
-import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { zDurableEffect, zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zEffect, type EffectNode, type TriggerContext } from "./triggers";
 
@@ -204,5 +204,13 @@ describe("V4-247 — l'attaque imposée sur une créature choisie par la source 
     expect(r.expired.map((x) => x.effect.effectId)).toEqual(["tenue", "couronne"]);
     const t2 = { ...t1, instanceId: "t2" };
     expect(expireEffects([t1, t2, c], { kind: "dismissed", by: "pj", effectInstanceId: t1.instanceId }).kept.map((x) => x.effectId)).toEqual(["tenue", "couronne"]);
+  });
+});
+
+describe("V4-247 — la prise bornée en taille et en nombre par source (Liane avide)", () => {
+  it("se valide sur un effet qui dure, et refuse une taille inconnue", () => {
+    const agrippee = { id: "agrippee", label: { fr: "Agrippée" }, conditions: ["grappled"], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: false, ends_on: [], token: null, bearer_max_size: "large", per_source_max: { op: "ref", name: "token.max" }, ends_with_source: "liane" };
+    expect(zDurableEffect.safeParse(agrippee).success).toBe(true);
+    expect(zDurableEffect.safeParse({ ...agrippee, bearer_max_size: "immense" }).success).toBe(false);
   });
 });

@@ -3,7 +3,9 @@ import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
-import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { tropGrandPourEtreDeplace } from "@/src/core/rules/deplacementForce";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
@@ -76,7 +78,7 @@ import { zonesDissipeesDansLeRayon } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
-import { TAILLES } from "@/src/core/rules/tailles";
+import { TAILLES, tailleDe } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
 import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
@@ -1027,6 +1029,28 @@ async function jouerLActivation(
       if (arme !== undefined) effet.item = `item:${arme}`;
     }
   }
+  // V4-247 (Liane avide : « Agrippée si elle est de taille G ou moins ») : un effet borné en taille (`bearer_max_size`) ne
+  // prend pas sur une créature plus grande, lue sur sa fiche (inconnue, il prend). Coût : une lecture des fiches, seulement pour lui.
+  const tropGrands: string[] = [];
+  const bornes = new Map(block.durable_effects.flatMap((d) => (d.bearer_max_size ? [[d.id, d.bearer_max_size] as const] : [])));
+  if (bornes.size > 0 && plan.plan.applied.some((a) => bornes.has(a.effectId))) {
+    const entiteDe = (bearer: string) => (bearer.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === bearer)?.entity_id ?? null) : bearer);
+    const visees = [...new Set(plan.plan.applied.filter((a) => bornes.has(a.effectId)).flatMap((a) => entiteDe(a.bearer) ?? []))];
+    const tailles = new Map(
+      (await listBlocksByTypeForEntities(supabase, visees, "statblock")).map((b) => {
+        const fiche = zStatblockBlockData.safeParse(b.data);
+        return [b.entity_id, tailleDe(fiche.success ? fiche.data.size : null)] as const;
+      }),
+    );
+    const gardes = plan.plan.applied.filter((a) => {
+      const max = bornes.get(a.effectId);
+      const entite = entiteDe(a.bearer);
+      if (!max || !entite || !tropGrandPourEtreDeplace(tailles.get(entite) ?? null, max)) return true;
+      tropGrands.push(`${participants.find((l) => `participant:${l.id}` === a.bearer || l.entity_id === a.bearer)?.label ?? "La cible"} : trop grande taille, ${a.label} ne prend pas.`);
+      return false;
+    });
+    plan.plan.applied.splice(0, plan.plan.applied.length, ...gardes);
+  }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
   const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);
@@ -1372,7 +1396,12 @@ async function jouerLActivation(
   }
 
   // V4-113 (brique C11) : pousser ou attirer (Technique de la Paume), sur le plan du combat, sans attaque d'opportunité.
-  const forces = plan.plan.effects.flatMap((e) => (e.action === "move" && "forced" in e ? [{ who: e.who, forced: e.forced }] : []));
+  // V4-247 (Liane avide : « tirée vers la liane ») : `from: "spell_object"`, l'objet que le sort a posé sur le plan.
+  const forces = plan.plan.effects.flatMap((e) =>
+    e.action === "move" && "forced" in e
+      ? [{ who: e.who, forced: e.forced.from === "spell_object" && objetDuSort ? { ...e.forced, from: `participant:${objetDuSort.id}` } : e.forced }]
+      : [],
+  );
   if (forces.length > 0) {
     const combatF = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
     const enCours = combatF && combatF.status === "running" ? combatF : null;
@@ -1531,6 +1560,37 @@ async function jouerLActivation(
   // V4-197 (Bénédiction du dieu de la guerre : « prend fin si vous le relancez ») : le sort lancé sans concentration aussi.
   const uniques = new Set([...block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id), ...(params.spell?.sansConcentration ? plan.plan.applied.map((e) => e.effectId) : [])]);
   const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
+  // V4-247 (Liane avide) : au plus `per_source_max` porteurs de l'effet pour cette source ; les plus anciens tombent.
+  const plafondsParSource = new Map(
+    block.durable_effects.flatMap((d) => {
+      if (!d.per_source_max) return [];
+      try {
+        return [[d.id, Math.max(1, evaluate(d.per_source_max, actorNumbers, serverRng, "roll").value)] as const];
+      } catch (err) {
+        console.error("V4-247 : plafond par source illisible", params.ruleKey, d.id, err);
+        return [];
+      }
+    }),
+  );
+  const plafonnes = plan.plan.applied.filter((e) => plafondsParSource.has(e.effectId));
+  if (plafonnes.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    for (const [effectId, plafond] of plafondsParSource) {
+      const nouveaux = plafonnes.filter((e) => e.effectId === effectId);
+      if (nouveaux.length === 0) continue;
+      const porteursNouveaux = new Set(nouveaux.map((e) => e.bearer));
+      const existants = duCombat.filter((row) => {
+        const payload = row.payload as { effectId?: unknown; source?: unknown } | null;
+        const porteur = row.entity_id ?? (row.combat_participant_id ? `participant:${row.combat_participant_id}` : "");
+        return row.source_key === params.ruleKey && payload?.effectId === effectId && payload.source === params.entityId && !porteursNouveaux.has(porteur);
+      });
+      // Par le chemin des fins d'effet : les états qu'il tenait (Agrippé) tombent avec lui.
+      const finis = aRetirerSousLePlafond(existants.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux.length, plafond);
+      if (finis.length > 0) {
+        await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: finis }], callerId: params.callerId, callerIsGm: params.callerIsGm, combatId: combatRow.id, participants, ownEntityId: params.entityId });
+      }
+    }
+  }
   if (aRetirer.length > 0 && combatRow) {
     const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
     const nouveaux = new Set(aRetirer.map((e) => `${e.effectId}|${e.bearer}`));
@@ -1847,7 +1907,7 @@ async function jouerLActivation(
     ok: true,
     targets,
     ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
-    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
