@@ -15,6 +15,7 @@ import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
 import { faitsDesPresents } from "@/src/server/services/presentsDuTour";
+import { faitsDesSuites } from "@/src/server/services/suitesAuJournal";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
@@ -562,7 +563,9 @@ export async function reconstructTurnForNarration(supabase: TypedClient, session
   const hints = Array.isArray(applicationPayload?.hints_text) ? applicationPayload!.hints_text.filter((h): h is string => typeof h === "string") : [];
 
   // V4-21 : ce que les présents ont fait ce tour-là, dé compris, tel que le premier récit l'a reçu.
-  return { ok: true, playerAction, facts: [...facts, ...(await faitsDesPresents(supabase, sessionId, fromEventId))], changes, hints };
+  // V4-242 : et ce que les suites du tour ont établi (un indice trouvé, une quête), dans le même ordre.
+  const [suites, presents] = await Promise.all([faitsDesSuites(supabase, sessionId, fromEventId), faitsDesPresents(supabase, sessionId, fromEventId)]);
+  return { ok: true, playerAction, facts: [...facts, ...suites, ...presents], changes, hints };
 }
 
 /**

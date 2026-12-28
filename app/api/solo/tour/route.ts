@@ -30,6 +30,7 @@ import type { Locale } from "@/src/i18n/request";
 import { partieSansRecit, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
+import { gesteDePiege } from "@/src/core/rules/pieges";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
@@ -351,13 +352,15 @@ export async function POST(request: NextRequest) {
       (await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await selleEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
-      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
+      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
+      gesteDePiege(parsed.data.text))
   ) {
     // V4-123 : un ordre à une créature convoquée (« le dragon attaque le garde ») — aucune action, rien à classer.
     // V4-138 : l'attaque du familier (Pacte de la chaîne) — la boucle du tour la paie et la joue.
     // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
     // V4-188 : monter en selle, mettre pied à terre, l'ordre à une monture contrôlée.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
+    // V4-242 : désarmer un piège, se dégager d'un filet — le moteur lance lui-même le test au DD du piège (`piegesSolo.ts`).
     // V4-67 : Se tenir prêt aussi (son déclencheur est lu par le lexique, jamais par un modèle).
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
@@ -499,7 +502,7 @@ export async function POST(request: NextRequest) {
       eventId: result.record.eventId,
       reponseQuete,
       aTerre: Boolean(aTerre),
-      negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
+      negociation: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { marge: 0 } : null,
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       estimation: estimationSansDe,
       indicesRemarques,

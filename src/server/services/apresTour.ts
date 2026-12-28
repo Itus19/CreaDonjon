@@ -20,6 +20,7 @@ import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
+import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -73,8 +74,8 @@ export interface ParamsApresTour {
   /** V3.2-94 : réponse à une offre de quête à appliquer (sauf à terre). */
   reponseQuete: { blockId: string | null; decision: "accept" | "refuse" } | null;
   aTerre: boolean;
-  /** V3.2-116 : le pire jet atteignait le DD d'une négociation de quête, qui réussit sans dé. */
-  negociationAutomatique: boolean;
+  /** V3.2-116 : la marge d'une négociation de quête réussie ou ratée au dé, 0 quand le pire jet atteignait le DD (sans dé) ; `null` sans négociation. */
+  negociation: { marge: number } | null;
   /** V4-86 : un marchandage que le pire jet réussissait (sans dé), ou déjà tenté ici aujourd'hui. */
   marchandage: "automatique" | "deja" | null;
   /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
@@ -99,7 +100,8 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   const { campaignId, world, locale, callerId, entityId, sessionId, result, eventId } = p;
   const marque = p.marque ?? (() => {});
   // V4-96 : le tour a déplacé le personnage (la scène d'après est dans la réponse) ; lu avant toute relecture de la scène ici.
-  const aBouge = result.scene !== undefined;
+  // V4-242 : depuis V4-20, c'est `sceneARelire` qui le dit ; sans lui, un piège au sol ne jouait plus à l'entrée d'une pièce.
+  const aBouge = result.scene !== undefined || p.sceneARelire === true;
 
   // ── Phase 0, en série ───────────────────────────────────────────────────────
   // V3-C2 — « le joueur l'a nommée explicitement » : sur SON texte, avant la narration, pour qu'une esquisse
@@ -135,12 +137,12 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
         console.error("Réponse à l'offre de quête impossible", erreur);
       }
     }
-    // V3.2-116 — le pire jet atteignait le DD : la négociation réussit de justesse, sans dé (marge nulle).
-    if (p.negociationAutomatique) {
+    // V3.2-116 — la marge fixe la somme ; sans dé (le pire jet atteignait le DD), elle réussit de justesse (marge nulle).
+    if (p.negociation) {
       try {
-        const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId, marge: 0 });
+        const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId, marge: p.negociation.marge });
         if (negociee.ok) sortie.facts.push(negociee.fait);
-        else console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
+        else if (negociee.raison !== "rien_a_negocier") console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
       } catch (erreur) {
         console.error("Négociation de quête impossible", erreur);
       }
@@ -226,7 +228,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // V4-96 — les pièges de la pièce : entrer sur un piège au sol, ouvrir un objet piégé, neutraliser, se dégager d'un filet.
   const chainePieges = async (): Promise<string[]> => {
     try {
-      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge });
+      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge, detail: result.record.detail });
     } catch (erreur) {
       console.error("Pièges du tour impossibles à jouer", erreur);
       return [];
@@ -307,16 +309,21 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   marque("quêtes d'intrigue et découverte des présents (ensemble)");
 
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
-  result.record.facts.push(...quetes.facts, ...indices.facts, ...pistesOuvertes);
-  if (cache) result.record.facts.push(cache);
-  result.record.facts.push(...pieges, ...negoce.facts, ...lieux.facts, ...prises);
+  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises];
+  result.record.facts.push(...suites);
+  // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
+  try {
+    await noterLesSuites(supabase, { sessionId, eventId, faits: suites, sansRecit: p.sansRecit === true });
+  } catch (erreur) {
+    console.error("Suites du tour non gardées au journal", erreur);
+  }
 
   // ── Phase 3 ─────────────────────────────────────────────────────────────────
   // V4-21 — en dernier dans les faits : ce que font les gens autour vient après ce que l'action produit.
   let gensARelire = false;
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: p.sceneARelire === true || aBouge, sansRecit: p.sansRecit === true });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
     } catch (erreur) {
