@@ -46,6 +46,9 @@ export function apparence(categorie: string | undefined): string {
   return a ?? DONNEES.apparences._defaut ?? "Objet étrange";
 }
 
+/** V4-51 : le nom d'un artefact, et l'objet qu'on y voit : « Épée de Marn (Épée longue) ». */
+export const nomDArtefact = (nom: string, objet: string | null): string => (objet ? `${nom} (${objet})` : nom);
+
 export function estNonIdentifie(item: Pick<InventoryItem, "identified">): boolean {
   return item.identified === false;
 }

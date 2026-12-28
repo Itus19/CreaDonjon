@@ -19,7 +19,7 @@ import { lbToKg, ftToM } from "@/src/core/rules/encumbrance";
 import { coinAmount, DEFAULT_CURRENCY_SYSTEM, isStandardCoin, depositCoins, spendCoins, type CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import { useReferenceChips, refIdentity, type ResolvedChipView } from "./useReferenceChips";
-import { itemLabel, itemRef } from "./inventoryItem";
+import { itemRef, nomDeLigne } from "./inventoryItem";
 import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
 import ItemAutocomplete from "./ItemAutocomplete";
 import { ChampChoixRecu, PuceChoixRecu } from "./ChoixRecu";
@@ -237,7 +237,9 @@ export function ItemCard({
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
   const [choixOuvert, setChoixOuvert] = useState(false);
-  const title = chip?.found ? chip.name : itemLabel(item);
+  const title = nomDeLigne(item, chip);
+  // V4-51 : sous le nom d'un artefact, l'objet qu'il est, puis sa fiche magique une fois connue.
+  const sousTitre = item.artefact && chip?.found ? [chip.name, precision].filter(Boolean).join(", ") : precision;
   /** V4-164 : la fiche courte de l'arme, seulement quand elle a une fiche de règle. */
   const regleArme: ReglePourFiche | undefined = chip?.found && chip.kind === "rule" ? { worldSlug, nom: title, cle: chip.key } : undefined;
 
@@ -419,7 +421,7 @@ export function ItemCard({
                   ) : (
                     <span className="block truncate text-sm font-semibold text-ink">{title || "Sans nom"}</span>
                   )}
-                  {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
+                  {sousTitre && <span className="block truncate text-xs text-ink-muted">({sousTitre})</span>}
                   <PlanteDuSac item={item} />
                   {identification && <PastilleObjetInconnu {...identification} />}
                 </div>

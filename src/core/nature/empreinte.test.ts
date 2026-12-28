@@ -76,11 +76,11 @@ describe("V4-98 — les faits de l'histoire", () => {
   });
 
   it("un artefact magique resté des siècles laisse une marque faible, qui ne déborde pas ; un objet ordinaire, aucune (V4-51)", () => {
-    // La nature d'un artefact se tire d'après son identité : on prend une année où celui-ci a une magie, et une où il n'en a pas.
-    const de = (an: number) => faitsMagiques(m.seed, { artefacts: [[1, "Relique d'Aude", ici, an, null, null]] });
-    const annees = Array.from({ length: 60 }, (_, k) => 280 + k);
-    expect(annees.some((an) => de(an).length === 0)).toBe(true);
-    const faits = de(annees.find((an) => de(an).length > 0)!);
+    // La nature d'un artefact se tire d'après son identité : on prend un monde où celui-ci a une magie, et un où il n'en a pas.
+    const de = (graine: number) => faitsMagiques(graine, { artefacts: [[1, "Relique d'Aude", ici, 300, null, null]] });
+    const graines = Array.from({ length: 60 }, (_, k) => k);
+    expect(graines.some((g) => de(g).length === 0)).toBe(true);
+    const faits = de(graines.find((g) => de(g).length > 0)!);
     expect(["life", "light"]).toContain(faits[0]!.teinte);
     expect(lire(faits, i, 320).niveau).toBe("none");
     expect(lire(faits, i, 700)).toMatchObject({ niveau: "faint", origine: "artefact" });
