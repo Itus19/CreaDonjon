@@ -20,8 +20,8 @@ V4-200 (la grammaire, fait) s'applique tout de suite aux tickets nouveaux. Les c
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V4-200](200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets |
-| [V4-201](201-la-planche-mecaniques-du-catalogue.md) | ☐ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte |
-| [V4-202](202-la-demande-une-carte-commune.md) | ☐ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu |
+| [V4-201](201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte |
+| [V4-202](202-la-demande-une-carte-commune.md) | ☑ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu |
 | [V4-203](203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune |
 | [V4-204](204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil |
 | [V4-205](205-la-rangee-d-action-commune.md) | ☐ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord |

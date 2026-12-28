@@ -23,8 +23,8 @@ Le jeu pose une question à quelqu'un **hors de son propre geste** : une sauvega
 - **Anatomie**, toujours quatre étages : (1) le genre et la personne concernée (« Sauvegarde · Brann ») ; (2) ce qui est en jeu, en une phrase, avec le jet, le DD et « changerait l'issue » quand le serveur le sait ; (3) la réponse principale à gauche, le refus à droite ; (4) l'entrée « vrai dé » à côté de la réponse principale, quand un dé est lancé.
 - **À la table** : une fenêtre, la même chez la personne qui joue et chez le MJ ; la première réponse ferme l'autre (choix du 12 décembre 2026). Feuille du bas au téléphone, fenêtre centrée sans voile dès la tablette, modale chez le MJ. Jamais sous une ligne de l'ordre du tour, jamais dans un bandeau à part.
 - **En solo** : la même carte, posée dans le fil ; le tour des PNJ attend. Écrire une autre phrase vaut un refus. Une fois répondue, la carte garde sa réponse en pastille.
-- **Plusieurs demandes** : elles s'empilent dans la même fenêtre, la plus ancienne d'abord ; la pastille du dé de la barre les compte.
-- **Composants d'aujourd'hui** : `FenetreDeDemande` (la coque à garder), `BandeauSauvegarde`, `BandeauReaction`, `OffreReaction`, `OffreOpportunite`, `RappelPret`, `FenetreVigilant`, `FenetreDeChute`, `InvitationInitiative` ; en solo `CarteReaction`, `CarteOpportunite`, `CartePret`, `QuestionVigilant`, `PastilleJet`.
+- **Plusieurs demandes** : elles s'empilent dans la même fenêtre, la plus ancienne ouverte, les suivantes sur une ligne qu'un clic ouvre ; la pastille du dé de la barre les compte.
+- **Composants** : `CarteDeDemande` (la carte), `PileDeDemandes` (l'empilement dans `FenetreDeDemande`), `lib/ui/demande.ts` (le type commun et les conversions) : V4-202. À remplacer par eux (V4-203, V4-204) : `BandeauSauvegarde`, `BandeauReaction`, `OffreReaction`, `OffreOpportunite`, `RappelPret`, `FenetreVigilant`, `FenetreDeChute`, `InvitationInitiative` ; en solo `CarteReaction`, `CarteOpportunite`, `CartePret`, `QuestionVigilant`, `PastilleJet`.
 
 ### 2.2 La rangée d'action
 
@@ -34,7 +34,8 @@ Quelqu'un **fait quelque chose à son tour** (ou hors de son tour, pour une acti
 - Sans choix à faire, le bouton joue aussitôt et n'a pas de « ▸ ».
 - Une rangée injouable reste visible, grisée, avec sa raison au survol (action déjà dépensée, hors de portée).
 - **Où** : l'onglet Actions du volet de combat (PJ, monstre, créature pilotée), le même en solo. Jamais un menu « … », jamais un bouton isolé ailleurs dans l'écran.
-- **Composants d'aujourd'hui** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`.
+- **Composant commun** : `RangeeDAction` (V4-205), sous `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires` et `RangeesPaumeVibratoire`. Les autres passeront dessus par V4-206.
+- **Familles de rangées** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`.
 
 ### 2.3 Le geste sur le plan
 
@@ -54,7 +55,7 @@ Ce qui **reste du tour** et la façon de se déplacer : action, action bonus, r�
 - Une pastille dépensée reste visible, barrée. « Finir le tour » est à droite du nom.
 - Un budget accordé par une règle (Sursaut d'action) ajoute une pastille, il n'ouvre rien d'autre.
 - **Où** : en tête du volet de combat à la table ; au-dessus de la barre « Que fais-tu ? » en solo. Le même composant.
-- **Composants d'aujourd'hui** : la capsule de `BandeauDeCombat`, `SelecteurDAllure`, `OrdreDesEffets` ; en solo `BandeauDuTour`.
+- **Composant commun** : `CapsuleDuTour` (V4-207), à la table et sous `BandeauDuTour` en solo. À côté d'elle à la table : `SelecteurDAllure`, `OrdreDesEffets`.
 
 ### 2.5 L'option au jet
 
@@ -113,6 +114,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (V4-202 à V4-204), la rangée d'action (V4-205, V4-206), la capsule du tour (V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.

@@ -10,7 +10,7 @@ import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
 import { COIN_VALUE_CP, totalValueCp, type CoinType } from "@/src/core/rules/currency";
 import { canCastSpell, lancableParEmplacement } from "@/src/core/rules/castableSpells";
-import { lancersDeLObjet, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
+import { estConsommable, lancersDeLObjet, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { usesProficiency } from "@/src/core/rules/sheet";
 import { SKILLS, type Skill } from "@/src/core/rules/abilities";
 import { splitCp } from "@/src/core/rules/tradeIntent";
@@ -26,6 +26,7 @@ import {
   jourDeTravail,
   lireFabrication,
   livrerLOuvrage,
+  quantiteLivree,
   matieresDisponibles,
   motsDe,
   nouvelOuvrage,
@@ -55,6 +56,8 @@ import { listRulesetEntries, listRulesetEntriesByKeys, listTranslationsForEntrie
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
+import { piedPourLOuvrage } from "@/src/server/services/piedsAlteres";
+import { plantesPourLOuvrage } from "@/src/server/services/plantes";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -149,8 +152,7 @@ export function ficheAFabriquer(p: { cle: string; nom: string; fiche: ResolvedEn
     nom: p.nom,
     rarete: props?.rarity ?? null,
     categorie: props?.category ?? null,
-    // Un consommable : une potion, ou un objet que son propre usage consume.
-    consommable: /potion/i.test(props?.category ?? "") || lancers.some((l) => l.consomme),
+    consommable: estConsommable(props?.category, act.success ? act.data : null, p.cle),
     sorts: lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell),
     recoit,
     base: p.base ? ficheDObjet(p.base.cle, p.base.nom, p.base.blocs, p.blocsDesOutils) : null,
@@ -242,7 +244,7 @@ function jouerLesJournees(p: {
     ouvrage = j.ouvrage;
     if (j.fini) {
       inventaire = livrerLOuvrage({ inventaire, ouvrage, plan, nouvelId: () => crypto.randomUUID(), ...(plan.genre === "parchemin" ? { parchemin: valeursDuParchemin(ctx, plan) } : {}), composanteId: c.composanteId });
-      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${plan.quantite > 1 ? ` (${plan.quantite})` : ""} et entre dans le sac.`);
+      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${quantiteLivree(plan, ouvrage) > 1 ? ` (${quantiteLivree(plan, ouvrage)})` : ""} et entre dans le sac.`);
       livre = true;
       break;
     }
@@ -269,7 +271,7 @@ function tailleDeLaScene(scene: SceneState): TailleDeLieu | null {
 }
 
 /** Les objets du ruleset, avec leurs noms anglais et français, pour lire la phrase. */
-async function catalogueDesObjets(supabase: TypedClient, rulesetId: string): Promise<{ cle: string; type: string; nom: string; noms: string[] }[]> {
+export async function catalogueDesObjets(supabase: TypedClient, rulesetId: string): Promise<{ cle: string; type: string; nom: string; noms: string[] }[]> {
   const chain = await walkRulesetChain(supabase, rulesetId);
   const parCle = new Map<string, { cle: string; type: string; nom: string; noms: string[] }>();
   for (const link of chain) {
@@ -364,6 +366,14 @@ export async function tourDeFabrication(
   // Un ouvrage nouveau : les matières se paient d'abord, auprès d'un commerce du lieu (ADR 0110).
   if (!ouvrage) {
     const taille = tailleDeLaScene(scene);
+    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan!.base!.cle && !i.magic && i.qty > 0) : undefined;
+    const cout = coutDuDepart(plan, baseDuSac !== undefined);
+    // V4-77 : les plantes du sac sont de la matière (une potion de guérison, une antitoxine, un poison), au prix où elles s'achètent.
+    const agit = { worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: ctx.entityId, scene };
+    // V4-99 : un pied altéré que la phrase nomme en tient lieu, et peut donner plus de doses.
+    const pied = plan.matieresATrouver ? null : piedPourLOuvrage(supabase, { ...agit, texte: params.texte, inventaire, outils: plan.outils, coutCp: cout });
+    const plantes = plan.matieresATrouver ? null : pied ?? await plantesPourLOuvrage(supabase, { ...agit, inventaire, outils: plan.outils, coutCp: cout });
+    const reste = cout - (plantes?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
       const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
       if (!dispo.ok) {
@@ -373,21 +383,26 @@ export async function tourDeFabrication(
         }
         return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${dispo.raison}.`] };
       }
-    } else if (!taille) {
-      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : aucun marchand ici.`] };
+    } else if (!taille && reste > 0) {
+      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${plantes && plantes.valeurCp > 0 ? `les plantes du sac en valent ${formatCpFr(plantes.valeurCp)} sur ${formatCpFr(cout)}, et ` : ""}aucun marchand ici.`] };
     }
-    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan!.base!.cle && !i.magic && i.qty > 0) : undefined;
-    const cout = coutDuDepart(plan, baseDuSac !== undefined);
     const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
     const bourse = totalValueCp(inventaire.currency, systeme);
-    if (bourse < cout) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(cout)} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
-    if (cout > 0) {
-      const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(cout).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });
+    if (bourse < reste) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(reste)}${reste < cout ? " en plus des plantes du sac" : ""} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
+    if (plantes && plantes.valeurCp > 0) {
+      const tri = await plantes.payer();
+      if (!tri) return { minutes: null, jours: 0, faits: [`Les plantes du sac n'ont pas pu être prises pour ${plan.nom} : le sac a changé, recommence.`] };
+      inventaire = (await loadInventory(supabase, ctx.entityId))?.data ?? inventaire;
+      faits.push(...tri, `Plantes du sac prises pour ${plan.nom} : elles valent ${formatCpFr(plantes.valeurCp)}.`);
+    }
+    if (reste > 0) {
+      const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(reste).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });
       if ("error" in paye || "status" in paye) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} n'ont pas pu être payées.`] };
       inventaire = paye.block.data;
     }
     ouvrage = nouvelOuvrage({ id: crypto.randomUUID(), plan, jour: scene.time.day, baseItemId: baseDuSac?.id ?? null });
-    faits.push(`Matières achetées pour ${plan.nom} : ${formatCpFr(cout)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`);
+    if (pied && pied.doses > 1) ouvrage = { ...ouvrage, doses: pied.doses };
+    if (reste > 0 || cout === 0) faits.push(`Matières achetées pour ${plan.nom} : ${formatCpFr(reste)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`);
   }
 
   const joue = jouerLesJournees({ ctx, inventaire, ouvrage, plan, aides, premier, demandes: Math.min(JOURS_MAX_PAR_TOUR, lue.jours ?? 1), jour: scene.time.day });

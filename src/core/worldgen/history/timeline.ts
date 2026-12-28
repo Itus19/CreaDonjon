@@ -142,6 +142,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.severity >= 0.5 ? "notable" : "detail",
       };
     }
+    if (event.kind === "game_collapse" || event.kind === "wolf_winter") {
+      const loups = event.kind === "wolf_winter";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, loups ? null : event.endYear),
+        kind: "disaster",
+        title: `${loups ? "Hiver des loups" : "Gibier décimé"} ${regionLabel(event.regionId, event.siteIds)}`,
+        summary: loups ? "Affamés, ils viennent jusqu'aux portes des villages." : "",
+        visibility,
+        scope: loups ? "notable" : "detail",
+      };
+    }
     if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
       const nom = { flood: "Crue", earthquake: "Séisme", locusts: "Sauterelles", storm: "Tempête" }[event.kind];
       return {

@@ -4,6 +4,7 @@ import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
+import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
 import type { TerresSim } from "./terres";
@@ -330,6 +331,8 @@ export interface WorldSimState {
   reponses?: ReponsesSim;
   /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
   terres?: TerresSim;
+  /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
+  nature?: NatureSim;
 }
 
 /**
