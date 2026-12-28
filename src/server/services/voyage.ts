@@ -15,6 +15,7 @@ import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type
 import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
 import { getCalendar } from "@/src/server/services/worlds";
 import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
+import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
 import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { Skill } from "@/src/core/rules/sheet";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
@@ -70,7 +71,7 @@ export interface TourDeRoute {
   /** V3.2-228 — le soir ou la nuit : la scène passe au campement (une pièce de la page de la route). */
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
-  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute };
   /** V4-215 — les gens croisés (marchands de la foire, pèlerins, réfugiés…), à faire entrer dans la scène de la route. */
   groupe?: GroupeCroise;
 }
@@ -220,15 +221,18 @@ export async function preparerLaRoute(
     const terrain = t.kind === "sea" ? "coastal" : t.terrain;
     if (!terrain) return null;
     const menace = t.kind === "sea" ? null : menaceDuTroncon(menaces, t);
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(t.trafic ? { trafic: traficDuJour(t, fin.day, annee) } : {}), passages: passagesDuTroncon(t, fin.day, annee).map((x) => x.genre) } });
+    // V4-216 : la bande du tronçon, moins ce que le personnage lui a déjà fait.
+    const bande = bandeEnRoute(t, scene.faitsQuiPesent ?? []);
+    const tenue = tenueDeLaRoute(bande);
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(tenue ? { tenue } : {}), ...(t.trafic ? { trafic: traficDuJour(t, fin.day, annee) } : {}), passages: passagesDuTroncon(t, fin.day, annee).map((x) => x.genre) } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
     if (arreteLaRoute(tire.genre)) {
       arrete = tire;
       // V4-215 : quand un passage l'explique, on sait qui l'on croise, d'où et pourquoi.
-      groupe = groupeCroise({ graine, imprevu: tire.key, seed: tire.seed, troncon: t, jour: fin.day, ...(annee ? { annee } : {}) });
-      faitsImprevus.push(groupe?.phrase ?? type.phrase);
+      groupe = tire.key === "mercenaires" && bande ? compagnieCroisee(bande) : groupeCroise({ graine, imprevu: tire.key, seed: tire.seed, troncon: t, jour: fin.day, ...(annee ? { annee } : {}) });
+      faitsImprevus.push(groupe?.phrase ?? (type.trafic === "proie" ? phraseDeLEmbuscade(bande) : null) ?? type.phrase);
       return { arret: true };
     }
     if (tire.genre === "egarement" && tire.jet) {
@@ -271,14 +275,17 @@ export async function preparerLaRoute(
     faits.push(proche ? `${proche.name} est à ${proche.km} km : une heure de marche forcée pour y dormir à l'abri, ou un campement au bord du chemin.` : "Le personnage établit un campement au bord du chemin.");
   }
   const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
+  const tenante = tronconDeLArret ? bandeEnRoute(tronconDeLArret, scene.faitsQuiPesent ?? []) : null;
+  // V4-216 : des brigands ou des pirates sur la route d'une bande sont cette bande.
+  const laBande = tenante && tenueDeLaRoute(tenante) === "bande" ? { bande: tenante } : {};
   const rencontre: TourDeRoute["rencontre"] =
     pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret
       ? tronconDeLArret.kind === "sea"
-        ? { genre: "brigands", terrain: "coastal", seed: tireArret.seed, danger } // Des pirates : les brigands du SRD, à l'abordage.
+        ? { genre: "brigands", terrain: "coastal", seed: tireArret.seed, danger, ...laBande } // Des pirates : les brigands du SRD, à l'abordage.
         : tronconDeLArret.terrain
           ? tireArret.key === "menace"
             ? { genre: "menace", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, menaceId: menaceDuTroncon(menaces, tronconDeLArret)?.blockId }
-            : { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+            : { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, ...(tireArret.key === "brigands" ? laBande : {}) }
           : undefined
       : undefined;
   const croises = pas.arret === "imprevu" ? (groupe as GroupeCroise | null) : null;

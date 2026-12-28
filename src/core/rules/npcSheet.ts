@@ -61,6 +61,7 @@ export const NPC_SHEET_BY_ARCHETYPE: Readonly<Record<string, NpcSheetKey>> = {
   messager: "scout",
   pelerin: "commoner",
   saltimbanque: "commoner",
+  mercenaire: "guard",
   refugie: "commoner",
   malfrat: "bandit",
   noble: "noble",
@@ -95,6 +96,7 @@ const ARCHETYPE_DELTAS: Readonly<Record<string, Partial<Record<BlockAbility, num
   vieillard: { str: -2, con: -2, dex: -1, wis: 2 },
   pelerin: { con: 1, wis: 1 },
   saltimbanque: { dex: 2, cha: 1 },
+  mercenaire: { str: 1, con: 1 },
   refugie: { con: -1, wis: 1 },
 };
 

@@ -4,6 +4,8 @@ import type { Simulation } from "./pas";
 import { idOf } from "./journal";
 import { moresAuRang } from "./moeurs";
 import { passagesDe } from "./passages";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
+import { bandeAuPresent } from "./bandeAuPresent";
 import { GENRES_DE_PASSAGE } from "../../passages";
 
 /**
@@ -204,7 +206,15 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}) };
+  return {
+    towns,
+    states,
+    regions,
+    wars,
+    ...(mores ? { mores } : {}),
+    ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}),
+    ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}),
+  };
 }
 
 /** V4-215 — ce que les villes de la carte voient du calendrier des passages : leur foire, leurs pèlerins, les réfugiés qui y arrivent. */
@@ -218,4 +228,12 @@ function ceuxQuiViennent(world: AbstractWorld, monde: Simulation["monde"], state
     if (p.genre === "refugies") return p.liens.map((l) => [genre, l.vers, p.semaines, noms.get(p.ville) ?? null] as [number, string, number[] | null, string | null]);
     return [];
   }).filter(([, ville]) => surLaCarte.has(ville));
+}
+
+/** V4-216 — les bandes vivantes, pour les villes qui en parlent. */
+function bandesDuPresent(world: AbstractWorld, monde: Simulation["monde"], state: Simulation["state"]): NonNullable<NonNullable<HistorySummary["present"]>["bands"]> {
+  return (state.bandes ?? []).map((b) => {
+    const vue = bandeAuPresent(world, monde, state, b);
+    return [b.id, GENRES_DE_BANDE.indexOf(b.genre), CAUSES_DE_BANDE.indexOf(b.cause), vue.villeId, b.effectif, vue.chefs, b.liens.map((j, k) => [monde.siteIds[j], vue.vers[k]] as [string, string]), vue.ville];
+  });
 }

@@ -1,3 +1,4 @@
+import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -407,6 +408,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
         visibility,
         scope: "detail",
+      };
+    }
+    // V4-216 — une bande, de sa naissance à sa fin.
+    if (event.kind === "band") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "war",
+        title: `${capitalize(BANDE_FR[event.band].une)} autour ${de(ville)}`,
+        summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${FIN_DE_BANDE_FR[event.end]}`}`,
+        visibility,
+        scope: event.end === "seigneur" ? "notable" : "detail",
       };
     }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);

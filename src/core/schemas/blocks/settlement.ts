@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zBandeDeVille } from "../../worldgen/bandes";
 import { zMores } from "../../worldgen/moeurs";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { BIOMES } from "../../worldgen/biomes";
@@ -77,6 +78,8 @@ export const zSettlementHistoryPresent = z.object({
     .array(z.object({ genre: z.enum(GENRES_DE_PASSAGE), weeks: z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(), from: z.string().min(1).max(200).nullable() }))
     .max(40)
     .optional(),
+  /** V4-216 : les bandes qui tiennent une de ses routes. Facultatif : absentes d'une histoire plus ancienne. */
+  bands: z.array(zBandeDeVille).max(16).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

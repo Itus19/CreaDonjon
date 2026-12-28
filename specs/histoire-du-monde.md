@@ -380,6 +380,8 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Les fins**, toutes écrites une fois, à la fin, avec leur cause (§12.2) : dispersée (effectif sous dix), détruite (répression, ou le personnage, §13.8), **devenue seigneur** (effectif de 150 ou plus, et une ville voisine de moins de 1 500 âmes, libre ou d'un État dont la stabilité est sous 0,3 : elle la prend, et fonde un État par la même porte qu'une sécession), engagée (une compagnie rejoint l'armée d'un État en guerre dont le trésor dépasse 1 ; sans contrat depuis trois ans, elle devient une bande de brigands, cause `licenciement`).
 - **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
 
+**Ce que V4-216 a fixé en codant.** Base de naissance 0,0018, conditions multipliées, jamais plus de 0,05 par région et par an. Répression : une chance sur cinq ; la bande battue perd la moitié de ses gens, son butin et son meilleur lien, et se disperse quand elle n'en a plus. Un lien n'a jamais deux bandes. Les pirates tiennent des liens de mer, les autres des liens de terre ; une compagnie sans contrat ne prend rien et ne pèse sur aucun lien. Un chef mène vingt-cinq ans au plus. La persécution attend V4-50.
+
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
 
 - **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
@@ -444,7 +446,7 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
 - **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
 - **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
-- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
+- **`bande_touchee`** s'applique depuis V4-216 (la route en tient compte dès la fin du combat). **Les captifs** sont dans la liste, sans effet avant V4-219.
 
 ### 13.9 Cibles de réglage et budget
 

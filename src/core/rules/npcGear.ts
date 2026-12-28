@@ -46,6 +46,7 @@ export const NPC_GEAR_BY_ARCHETYPE: Readonly<Record<string, readonly GearEntry[]
   messager: [always(rule("clothes-travelers")), always(label("Sacoche scellée")), maybe(rule("shortsword"), 0.3)],
   pelerin: [always(rule("clothes-travelers")), always(rule("quarterstaff")), always(rule("amulet"))],
   saltimbanque: [always(label("Vêtements voyants")), maybe(label("Balles de jonglage"), 0.6), maybe(label("Flûte de bois"), 0.4), maybe(rule("dagger"), 0.3, true)],
+  mercenaire: [always(rule("clothes-travelers")), always(rule("chain-shirt")), always(rule("longsword")), maybe(rule("shield"), 0.5), maybe(label("Solde impayée, sur un bout de parchemin"), 0.3)],
   refugie: [always(label("Vêtements usés")), always(label("Baluchon noué")), maybe(rule("waterskin"), 0.5)],
   malfrat: [always(label("Vêtements sombres")), always(rule("leather-armor")), always(rule("shortsword")), always(rule("dagger"), true)],
   noble: [always(rule("clothes-fine")), maybe(rule("perfume"), 0.5), maybe(rule("longsword"), 0.4), maybe(label("Chevalière"), 0.7)],
@@ -69,6 +70,7 @@ const PURSE_CP: Readonly<Record<string, readonly [number, number]>> = {
   journalier: [5, 60],
   pelerin: [5, 50],
   saltimbanque: [10, 100],
+  mercenaire: [50, 400],
   refugie: [0, 20],
   enfant: [0, 10],
 };

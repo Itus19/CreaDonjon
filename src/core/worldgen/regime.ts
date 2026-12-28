@@ -248,6 +248,8 @@ function ajouterLHeritage(eq: RegimeValues, h: SettlementHistoryPresent, populat
     add("grip", 5);
   }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
+  // V4-216 (§13.8) : une bande vit des routes de la ville ; une compagnie qui attend un contrat n'y prend rien.
+  if (h.bands?.some((b) => b.genre !== "mercenaires")) add("crime", 8);
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
 }
 

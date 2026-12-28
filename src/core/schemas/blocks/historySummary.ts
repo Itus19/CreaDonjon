@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../worldgen/bandes";
 import { zMores } from "../../worldgen/moeurs";
 
 /**
@@ -114,6 +115,23 @@ export const zPresentPassage = z.tuple([
   z.string().min(1).max(200).nullable(),
 ]);
 
+/**
+ * V4-216 (§13.4) — une bande qui tient des routes au présent : `[identifiant,
+ * genre (rang dans GENRES_DE_BANDE), cause (rang dans CAUSES_DE_BANDE), ville
+ * d'origine, effectif, chefs (celui du moment et ses successeurs), villes au
+ * bout de ses routes (identifiant et nom), nom de la ville d'origine]`.
+ */
+export const zPresentBande = z.tuple([
+  zId,
+  z.number().int().min(0).max(GENRES_DE_BANDE.length - 1),
+  z.number().int().min(0).max(CAUSES_DE_BANDE.length - 1),
+  zId,
+  z.number().int().min(0),
+  z.array(z.string().min(1).max(120)).min(1).max(3),
+  z.array(z.tuple([zId, z.string().min(1).max(200)])).max(4),
+  z.string().min(1).max(200),
+]);
+
 export const zHistoryPresent = z.object({
   towns: z.array(zPresentVille).max(5_000),
   states: z.array(zPresentEtat).max(2_000),
@@ -128,6 +146,8 @@ export const zHistoryPresent = z.object({
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
+  /** V4-216 — absent d'un résumé écrit avant ce ticket. */
+  bands: z.array(zPresentBande).max(64).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

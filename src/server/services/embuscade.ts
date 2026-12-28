@@ -14,6 +14,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import type { RoadDanger } from "@/src/core/voyage/imprevus";
+import type { BandeEnRoute } from "@/src/core/voyage/bandes";
 import { compositionDeRencontre, distanceDeRencontre, type Creature, type CreatureTiree, type GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -42,6 +43,12 @@ export interface RencontreSurgie {
   /** Un combat s'est ouvert : seuls ceux plus rapides que le personnage jouent avant lui. */
   combat: boolean;
 }
+
+/** V4-216 — la créature du SRD qui mène une bande (`BRIGANDS`). */
+const CHEF_DE_BANDE = "bandit-captain";
+/** Les chefs de bande dont la scène retient la page : les derniers croisés. */
+const CHEFS_GARDES = 12;
+const chefsGardes = <T>(chefs: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(chefs).slice(-CHEFS_GARDES));
 
 const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
 
@@ -78,6 +85,8 @@ export async function faireSurgirLaRencontre(
     attaque: boolean;
     /** V4-240 : la menace dont les créatures surgissent (genre `menace`) ; la scène la garde jusqu'à la fin du combat. */
     menace?: { blockId: string; aLaSource: boolean; creatures: readonly Creature[] };
+    /** V4-216 : la bande qui tient cette route ; la scène la garde jusqu'à la fin du combat. */
+    bande?: BandeEnRoute;
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
@@ -93,17 +102,24 @@ export async function faireSurgirLaRencontre(
     const fiche = await ficheDuSrd(supabase, p.worldId, key);
     if (fiche) fiches.set(key, fiche);
   }
-  const presentes: CreatureTiree[] = tirage.filter((c) => fiches.has(c.key));
+  // V4-216 : le chef de bande du tirage est celui de la bande, avec son nom.
+  const presentes: CreatureTiree[] = tirage.filter((c) => fiches.has(c.key)).map((c, k, tous) => (p.bande && c.key === CHEF_DE_BANDE && tous.findIndex((x) => x.key === CHEF_DE_BANDE) === k ? { ...c, label: p.bande.chef } : c));
   if (presentes.length === 0) {
     console.error("Rencontre de la route : aucune créature du tirage n'est dans le ruleset", p.worldId, tirage.map((c) => c.key));
     return RIEN;
   }
 
-  const pages = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: presentes.map((c) => ({ entityKind: "character", name: c.label, aliases: [] })), freshWorld: false });
+  const rangDuChef = p.bande ? presentes.findIndex((c) => c.label === p.bande!.chef) : -1;
+  // V4-216 : un chef déjà croisé, et toujours en vie, garde sa page.
+  const dejaVu = p.bande && rangDuChef >= 0 ? (await getSceneState(supabase, p.campaignId))?.chefsDeBande?.[p.bande.id] : undefined;
+  const chefConnu = dejaVu && dejaVu.nom === p.bande!.chef ? dejaVu.entityId : null;
+  const nouvelles = presentes.filter((_, k) => chefConnu === null || k !== rangDuChef);
+  const nees = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: nouvelles.map((c) => ({ entityKind: "character", name: c.label, aliases: [] })), freshWorld: false });
+  const pages = presentes.map((c) => (nouvelles.includes(c) ? { id: nees[nouvelles.indexOf(c)]!.id } : { id: chefConnu! }));
   await insertImportedBlocks(
     supabase,
-    presentes.map((c, k) => ({
-      entityId: pages[k]!.id,
+    nouvelles.map((c, k) => ({
+      entityId: nees[k]!.id,
       blockType: "statblock",
       display: defaultBlockDisplay("statblock", "Fiche") as unknown as Json,
       data: fiches.get(c.key) as unknown as Json,
@@ -119,6 +135,14 @@ export async function faireSurgirLaRencontre(
   if (!scene) return RIEN;
   for (const page of pages) scene = enterScene(scene, { entityId: page.id, zone });
   if (p.menace) scene = { ...scene, menace: { blockId: p.menace.blockId, aLaSource: p.menace.aLaSource, creatures: pages.map((x) => x.id) } };
+  if (p.bande) {
+    const chefId = rangDuChef >= 0 ? pages[rangDuChef]!.id : undefined;
+    scene = {
+      ...scene,
+      bandeCroisee: { id: p.bande.id, chef: p.bande.chef, effectif: p.bande.effectif, repaire: p.bande.repaire, creatures: pages.map((x) => x.id), ...(chefId ? { chefId } : {}) },
+      ...(chefId ? { chefsDeBande: chefsGardes({ ...(scene.chefsDeBande ?? {}), [p.bande.id]: { entityId: chefId, nom: p.bande.chef } }) } : {}),
+    };
+  }
   await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
   for (const page of pages) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: page.id, level: "known" });
 

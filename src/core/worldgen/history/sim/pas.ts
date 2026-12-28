@@ -15,6 +15,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { foiresInitiales } from "./foires";
+import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
@@ -124,6 +125,10 @@ const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emi
 const routes: Step = (state, year, { world, monde, travailEconomie, travailPopulation: t, emit }) =>
   stepRoutes(state, year, graineDeLAnnee(world.seed, "routes", state.startYear), monde, travailEconomie, t.migrations, emit);
 
+// V4-216 : les bandes, sur le trafic et la garde de l'année ; avant la politique, qui met ses tableaux à la taille d'un État né d'une bande.
+const bandes: Step = (state, year, { world, monde, travailEconomie: eco, travailPopulation: t, travailPolitique: tp, travailGuerres: tg, emit }) =>
+  stepBandes(state, year, graineDeLAnnee(world.seed, "bandes", year), { monde, eco, migrations: t.migrations, tp, tg, emit });
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -142,7 +147,7 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, routes, politique, regnes, guerres, religions, moeurs, convergence };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, routes, bandes, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -195,6 +200,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("routes")) state.routes = routesInitiales(state, monde);
+  if (actives.has("bandes")) state.bandes = bandesInitiales();
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -237,6 +243,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
+  if (actives.has("bandes")) finishBandes(state, monde, ctx.emit);
   // V4-223 : les ruines et les exodes reliés au fléau qui les a causés, une fois tous les fléaux écrits.
   relierLesCauses(journal, carteDesCauses(monde, state));
   return { startYear, stepped: state.presentYear - startYear, state, journal, monde, ...(instantane ? { instantane, journalAuPresent } : {}) };
@@ -358,6 +365,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
   // V4-215 : et pour les foires.
   if (state.routes.foireDepuis?.length !== monde.siteIds.length) Object.assign(state.routes, foiresInitiales(state));
+  // V4-216 : et pour les bandes, qui naissent au fil des années jouées.
+  state.bandes ??= bandesInitiales();
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   ctx.faits = faits;
