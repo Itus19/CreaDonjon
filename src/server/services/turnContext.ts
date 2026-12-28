@@ -33,7 +33,7 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
-import { ligneDuMarcheFr } from "@/src/i18n/denreesFr";
+import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
@@ -63,6 +63,7 @@ import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
+import { natureDuRecit } from "@/src/server/services/natureDuRecit";
 import { ligneDeRoute } from "@/src/core/voyage/recit";
 import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
@@ -782,7 +783,7 @@ function purseText(currency: Currency | null): string {
  */
 async function resolveMoney(
   supabase: TypedClient,
-  params: { worldId: string; playerEntityId: string; scene: SceneState | null }
+  params: { worldId: string; campaignId: string; playerEntityId: string; scene: SceneState | null }
 ): Promise<Pick<TurnContextInput, "purse" | "priceList" | "tab">> {
   if (!params.scene) return {};
   const locationId = params.scene.locationId;
@@ -794,15 +795,16 @@ async function resolveMoney(
   if (inventory && !inventory.success) console.error("Inventaire illisible, bourse omise du contexte", params.playerEntityId, inventory.error.issues);
   if (priceList && !priceList.success) console.error("Carte du lieu illisible, omise du contexte", locationId, priceList.error.issues);
 
-  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, offers: priceList.data.offers, scene: params.scene }) : null;
+  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, campaignId: params.campaignId, carte: priceList.data, scene: params.scene }) : null;
 
   // V4-86 : devant un comptoir, une ligne de plus : les denrées en gros qui sortent de l'ordinaire.
   const lots = await lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene });
 
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
+    // V4-48 : une mauvaise monnaie renchérit chaque famille de la carte ; la phrase ne se dit qu'une fois (`Set`).
     priceList: carte || lots.length > 0
-      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lots]
+      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...new Set((carte?.ecarts ?? []).map(ligneDuMarcheFr)), ...lignesDeLaSaisonFr(carte?.nature), ...lots]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };
@@ -931,7 +933,7 @@ export async function buildSoloTurnContext(
       today,
       scenesIntimes,
     }),
-    resolveMoney(supabase, { worldId: params.worldId, playerEntityId: params.playerEntityId, scene }),
+    resolveMoney(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
       : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
@@ -992,6 +994,9 @@ export async function buildSoloTurnContext(
       : null;
   const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase } : joueurSurvie;
 
+  // V4-81 : ce qui pousse et vit là, seulement dehors et loin des rues.
+  const nature = scene && weatherCtx ? await natureDuRecit(supabase, { ...params, scene, contexte: weatherCtx, motsDuLieu: [locationEntity?.name ?? "", pieceCourante(scene) ?? ""].join(" ") }) : [];
+
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",
     player: joueur,
@@ -1010,6 +1015,7 @@ export async function buildSoloTurnContext(
     // V3.2-59 : la date du monde, lue sur le calendrier déjà chargé pour la météo (aucune lecture de plus). La saison est dans la ligne météo.
     dateLabel: scene && weatherCtx ? sceneDateLabel(scene.time.day, weatherCtx.calendar) : null,
     weather: scene && weatherCtx ? describeWeatherForAi(weatherForScene(weatherCtx, scene.time, pieceCourante(scene))) : null,
+    ...(nature.length > 0 ? { nature } : {}),
     ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,
@@ -1066,7 +1072,7 @@ export async function buildSoloGmQuestionContext(
     veut("quetes") ? resolveQuests(supabase, params.worldId, lecteurs.joueur) : Promise.resolve([]),
     resolveRecentHistory(supabase, params.sessionId, null),
     resolvePlayer(supabase, { playerEntityId: params.playerEntityId, campaignId: params.campaignId, hpMax: null, lecteurs, today, scenesIntimes }),
-    demandeLaCarte(params.question) ? resolveMoney(supabase, { worldId: params.worldId, playerEntityId: params.playerEntityId, scene }) : Promise.resolve({}),
+    demandeLaCarte(params.question) ? resolveMoney(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, scene }) : Promise.resolve({}),
     scene ? resolveLocationPage(supabase, scene.locationId, lecteurs) : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
     veut("ailleurs") ? resolveElsewhere(supabase, { playerEntityId: params.playerEntityId, scene }) : Promise.resolve([]),
     // Seulement dans la rue, où la pièce se dit par les lieux voisins.

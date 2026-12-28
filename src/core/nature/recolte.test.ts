@@ -103,10 +103,9 @@ describe("V4-76 — une heure de récolte", () => {
 
   it("nomme ce qu'on reconnaît, montre les signes du reste", () => {
     const inconnue = especesPossibles(contree("temperate_deciduous_forest"), "autumn", "mushrooms").find((e) => e.key === "rubroboletus_satanas")!;
-    expect(inconnue.known).toBe(false);
-    expect(inconnue.edible).toBe(false);
-    expect(nomVu(inconnue, inconnue.name)).toMatch(/^Chapeau blanchâtre/);
-    const phrase = phraseDeRecolte({ visee: "mushrooms", total: 17, eauL: 0, trouvailles: [{ nom: "Girolle", known: true, portions: 4, kg: 1, family: "mushrooms" }, { nom: nomVu(inconnue, ""), known: false, portions: 1, kg: 0.25, family: "mushrooms" }] });
+    expect(inconnue).toMatchObject({ rarity: "rare", edible: false });
+    expect(nomVu({ ...inconnue, known: false }, inconnue.name)).toMatch(/^Chapeau blanchâtre/);
+    const phrase = phraseDeRecolte({ visee: "mushrooms", total: 17, eauL: 0, trouvailles: [{ nom: "Girolle", known: true, portions: 4, kg: 1, family: "mushrooms" }, { nom: nomVu({ ...inconnue, known: false }, ""), known: false, portions: 1, kg: 0.25, family: "mushrooms" }] });
     expect(phrase).toBe("Une heure à chercher des champignons : Survie 17, réussi. Trouvé : Girolle, 4 portions (1 kg) ; une espèce inconnue (chapeau blanchâtre, dessous rouge, pied rouge et renflé, chair qui bleuit), 1 portion (0,25 kg).");
     expect(phrase).not.toContain("Satan");
   });

@@ -1,6 +1,6 @@
 import * as Co from "./couches";
-import type { PopulationSim, WorldSimState } from "./etat";
-import type { Cause } from "./journal";
+import { guerresDUneAnnee, type PopulationSim, type WorldSimState } from "./etat";
+import type { Cause, FacteurDInstabilite } from "./journal";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -184,6 +184,11 @@ export interface TravailPolitique {
   /** Par État, cette année : en guerre (et avec qui), villes, pop, villes en famine, malades, pop d'un autre peuple, villes loin. */
   enGuerre: Uint8Array;
   guerre: Uint8Array;
+  /** V4-233 — par paire : une guerre commence cette année ; une guerre a fini l'an passé. */
+  debutDeGuerre: Uint8Array;
+  finDeGuerre: Uint8Array;
+  /** Les États vivants de l'année (brouillon). */
+  vivants: number[];
   villes: Int32Array;
   pop: Float64Array;
   affamees: Int32Array;
@@ -224,6 +229,9 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     carteChangee: true,
     enGuerre: new Uint8Array(S),
     guerre: new Uint8Array(S * S),
+    debutDeGuerre: new Uint8Array(S * S),
+    finDeGuerre: new Uint8Array(S * S),
+    vivants: [],
     villes: new Int32Array(S),
     pop: new Float64Array(S),
     affamees: new Int32Array(S),
@@ -261,6 +269,9 @@ export function changerDeMaitre(state: WorldSimState, i: number, e: number, year
   return true;
 }
 
+/** V4-232 — la dette pèse 0,03 par an, au plus autant qu'une défaite : au-delà, on s'y est fait, et l'État ne s'effondre pas d'elle seule. */
+const DETTE_MAX = 0.2;
+
 /** La cible de la stabilité et le terme négatif le plus lourd (pur). */
 export function cibleDeStabilite(termes: {
   paix: boolean;
@@ -275,58 +286,64 @@ export function cibleDeStabilite(termes: {
   /** V4-35 — l'écart moyen des mœurs à celles de la capitale (0 à 1), et le goût moyen de la liberté (−1 à 1). */
   ecartMoeurs?: number;
   liberte?: number;
-}): { cible: number; cause: string | null } {
-  const negatifs: Array<[string, number]> = [
-    ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
-    ["famine", 0.15 * termes.famine],
-    ["epidemie", 0.1 * termes.malades],
-    ["defaite", termes.defaite ? 0.2 : 0],
-    ["dette", 0.03 * termes.anneesDeDette],
-    ["peuples", 0.2 * termes.autrePeuple],
-    ["eloignement", 0.1 * termes.loin],
-    ["usurpation", termes.usurpation ? 0.1 : 0],
-    ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
-  ];
-  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
-  let cause: string | null = null;
+}): { cible: number; cause: FacteurDInstabilite | null } {
+  // Sans tableau ni objet neuf : appelé pour chaque État chaque année (spec §12.2).
+  const famine = 0.15 * termes.famine;
+  const epidemie = 0.1 * termes.malades;
+  const defaite = termes.defaite ? 0.2 : 0;
+  const dette = Math.min(DETTE_MAX, 0.03 * termes.anneesDeDette);
+  const peuples = 0.2 * termes.autrePeuple;
+  const eloignement = 0.1 * termes.loin;
+  const usurpation = termes.usurpation ? 0.1 : 0;
+  const moeurs = MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0);
+  // La pauvreté compte déjà dans le terme de richesse : elle peut être la cause, elle ne s'ajoute pas.
+  const cible =
+    0.7 +
+    (termes.paix ? 0.1 : 0) +
+    0.1 * (termes.richesse - 1) -
+    OBEISSANCE * (termes.liberte ?? 0) -
+    (famine + epidemie + defaite + dette + peuples + eloignement + usurpation + moeurs);
+  let cause: FacteurDInstabilite | null = null;
   let pire = 0;
-  for (const [nom, poids] of negatifs) {
-    if (poids > pire) {
-      pire = poids;
-      cause = nom;
-    }
-  }
+  const peser = (nom: FacteurDInstabilite, poids: number) => {
+    if (poids <= pire) return;
+    pire = poids;
+    cause = nom;
+  };
+  peser("pauvrete", Math.max(0, -0.1 * (termes.richesse - 1)));
+  peser("famine", famine);
+  peser("epidemie", epidemie);
+  peser("defaite", defaite);
+  peser("dette", dette);
+  peser("peuples", peuples);
+  peser("eloignement", eloignement);
+  peser("usurpation", usurpation);
+  peser("moeurs", moeurs);
   return { cible: Math.min(1, Math.max(0, cible)), cause };
 }
 
-/** Les guerres de l'année (les périodes réservées dans `busy`), par État et par paire. */
+/** Les guerres de l'année (les périodes réservées dans `busy`), par État et par paire, et les paires où une guerre commence ou a fini l'an passé. */
 function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailPolitique): void {
   const S = state.states.length;
   t.enGuerre.fill(0);
   t.guerre.fill(0);
-  for (const [key, periodes] of state.busy) {
-    for (let k = 0; k < periodes.length; k++) {
-      if (year < periodes[k][0] || year > periodes[k][1]) continue;
+  t.debutDeGuerre.fill(0);
+  t.finDeGuerre.fill(0);
+  const { enCours, commencees, finies } = guerresDUneAnnee(state, year);
+  const marquer = (cles: readonly string[], table: Uint8Array) => {
+    for (const key of cles) {
       const paire = t.paires.get(key);
-      if (paire === undefined) break;
-      t.guerre[paire[0] * S + paire[1]] = 1;
-      t.guerre[paire[1] * S + paire[0]] = 1;
+      if (paire === undefined) continue;
+      table[paire[0] * S + paire[1]] = 1;
+      table[paire[1] * S + paire[0]] = 1;
+      if (table !== t.guerre) continue;
       t.enGuerre[paire[0]] = 1;
       t.enGuerre[paire[1]] = 1;
-      break;
     }
-  }
-}
-
-/** La guerre entre `a` et `b` commence (`debut`) ou a fini l'an dernier (`fin`) cette année. */
-function bornesDeGuerre(state: WorldSimState, key: string, year: number): { debut: boolean; fin: boolean } {
-  let debut = false;
-  let fin = false;
-  for (const [f, to] of state.busy.get(key) ?? []) {
-    if (f === year) debut = true;
-    if (to === year - 1) fin = true;
-  }
-  return { debut, fin };
+  };
+  marquer(enCours, t.guerre);
+  marquer(commencees, t.debutDeGuerre);
+  marquer(finies, t.finDeGuerre);
 }
 
 /** Recalcule les voisinages entre États d'après les maîtres des villes vivantes. */
@@ -347,8 +364,12 @@ function voisinages(state: WorldSimState, monde: MondeSim, t: TravailPolitique):
   t.carteChangee = false;
 }
 
-/** Fait naître l'État `e` à sa capitale (qui doit être vivante) ; il prend aussi les villes libres de la carte qui sont à lui. */
-export function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, raison: "colonie" | "secession", emit: Emit): void {
+/**
+ * Fait naître l'État `e` à sa capitale (qui doit être vivante) ; il prend aussi
+ * les villes libres de la carte qui sont à lui. `cause` : celle de la naissance
+ * au journal ; `null` pour une colonie, que la fondation de sa capitale dit déjà.
+ */
+export function naitre(state: WorldSimState, e: number, year: number, monde: MondeSim, t: TravailPolitique, cause: Cause | null, emit: Emit): void {
   const etat = state.states[e];
   const c = t.capitale[e];
   etat.founded = true;
@@ -359,8 +380,8 @@ export function naitre(state: WorldSimState, e: number, year: number, monde: Mon
   for (let i = 0; i < monde.siteIds.length; i++) {
     if (state.sites[i].founded && state.politique.maitre[i] < 0 && state.sites[i].stateId === etat.id) changerDeMaitre(state, i, e, year, t);
   }
-  if (raison === "secession") {
-    emit({ kind: "state_birth", year, stateId: etat.id, capitalSiteId: etat.capitalSiteId, fromStateId: ancien >= 0 ? state.states[ancien].id : null });
+  if (cause !== null) {
+    emit({ kind: "state_birth", year, stateId: etat.id, capitalSiteId: etat.capitalSiteId, fromStateId: ancien >= 0 ? state.states[ancien].id : null }, cause);
   }
 }
 
@@ -392,6 +413,8 @@ export function assurerTaillePolitique(state: WorldSimState, monde: MondeSim, t:
   t.liensDeLaCapitale = liensDeLaCapitale;
   t.voisin = new Uint8Array(S * S);
   t.guerre = new Uint8Array(S * S);
+  t.debutDeGuerre = new Uint8Array(S * S);
+  t.finDeGuerre = new Uint8Array(S * S);
   t.enGuerre = new Uint8Array(S);
   t.villes = new Int32Array(S);
   t.pop = new Float64Array(S);
@@ -415,8 +438,8 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
   // ou dont la date prévue est venue (sa capitale existait déjà, tenue par un autre ou libre).
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
-    if (etat.founded && etat.naissance === null && etat.mort === null) naitre(state, e, year, monde, t, "colonie", emit);
-    else if (!etat.founded && pol.naissancePrevue[e] === year && t.capitale[e] >= 0 && state.sites[t.capitale[e]].founded) naitre(state, e, year, monde, t, "secession", emit);
+    if (etat.founded && etat.naissance === null && etat.mort === null) naitre(state, e, year, monde, t, null, emit);
+    else if (!etat.founded && pol.naissancePrevue[e] === year && t.capitale[e] >= 0 && state.sites[t.capitale[e]].founded) naitre(state, e, year, monde, t, { kind: "limite", because: [] }, emit);
   }
 
   // 2. Les villes fondées ou désertées : une ville neuve va à l'État de la carte qui la tient au présent s'il vit,
@@ -451,22 +474,28 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
 
   // 3. Les relations entre États voisins : la guerre, la paix, la dérive, l'ennemi commun, le commerce.
   guerresDeLAnnee(state, year, t);
-  for (const [key, [a, b]] of t.paires) {
-    if (!state.states[a].founded || !state.states[b].founded) continue;
-    const { debut, fin } = bornesDeGuerre(state, key, year);
-    let r = pol.relation[a][b];
-    if (debut || t.guerre[a * S + b] === 1) r = RELATION_GUERRE;
-    else if (fin) r = RELATION_PAIX;
-    else if (t.voisin[a * S + b] === 1) {
-      r -= RELATION_DERIVE * r;
-      let commun = false;
-      for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
-      if (commun) r += RELATION_ENNEMI_COMMUN;
-      if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
-    } else r -= RELATION_DERIVE * r;
-    r = Math.min(1, Math.max(-1, r));
-    pol.relation[a][b] = r;
-    pol.relation[b][a] = r;
+  // Les paires d'États vivants seulement : en deux mille ans, les morts sont dix fois plus nombreux (V4-233).
+  t.vivants.length = 0;
+  for (let e = 0; e < S; e++) if (state.states[e].founded) t.vivants.push(e);
+  for (let x = 0; x < t.vivants.length; x++) {
+    const a = t.vivants[x];
+    for (let y = x + 1; y < t.vivants.length; y++) {
+      const b = t.vivants[y];
+      let r = pol.relation[a][b];
+      if (t.debutDeGuerre[a * S + b] === 1 || t.guerre[a * S + b] === 1) r = RELATION_GUERRE;
+      else if (t.finDeGuerre[a * S + b] === 1) r = RELATION_PAIX;
+      else if (t.voisin[a * S + b] === 1) {
+        r -= RELATION_DERIVE * r;
+        let commun = false;
+        // Un ennemi commun est en guerre : inutile de le chercher si `a` ne l'est pas.
+        if (t.enGuerre[a] === 1) for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
+        if (commun) r += RELATION_ENNEMI_COMMUN;
+        if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
+      } else r -= RELATION_DERIVE * r;
+      r = Math.min(1, Math.max(-1, r));
+      pol.relation[a][b] = r;
+      pol.relation[b][a] = r;
+    }
   }
 
   // 4. La stabilité de chaque État vivant, vers sa cible ; l'étendue la plus grande.
