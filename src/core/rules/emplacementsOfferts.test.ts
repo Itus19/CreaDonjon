@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emplacementsOfferts, niveauDEmplacementDansLaPhrase } from "./emplacementsOfferts";
+import { emplacementRenduSous, emplacementsOfferts, niveauDEmplacementDansLaPhrase } from "./emplacementsOfferts";
 
 describe("V4-197 — un emplacement au choix (`any_slot`)", () => {
   it("offre les niveaux qui restent, à partir du plus bas permis, la réserve de pacte comprise", () => {
@@ -11,5 +11,14 @@ describe("V4-197 — un emplacement au choix (`any_slot`)", () => {
     expect(niveauDEmplacementDansLaPhrase("je renforce ma garde avec un emplacement de niveau 3")).toBe(3);
     expect(niveauDEmplacementDansLaPhrase("avec un emplacement du 2e niveau")).toBe(2);
     expect(niveauDEmplacementDansLaPhrase("je renforce ma garde")).toBeNull();
+  });
+});
+
+describe("V4-197 — un emplacement rendu sous celui du sort (Divination experte)", () => {
+  it("le plus haut dépensé, sous le niveau du sort et au plus le plafond", () => {
+    expect(emplacementRenduSous("spell_slot.below:5", 4, { "1": 1, "2": 2, "3": 1 })).toBe(3);
+    expect(emplacementRenduSous("spell_slot.below:5", 9, { "5": 1, "6": 1 })).toBe(5);
+    expect(emplacementRenduSous("spell_slot.below:5", 2, { "2": 1 })).toBeNull();
+    expect(emplacementRenduSous("spell_slot.3", 4, { "3": 1 })).toBeNull();
   });
 });

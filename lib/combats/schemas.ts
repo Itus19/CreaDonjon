@@ -183,6 +183,15 @@ export const placesDeDanseSchema = z.object({ reactorId: z.string().uuid(), sour
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 
 /** V4-66 — Esquiver, Se désengager, Foncer, Aider à la table ; Aider nomme l'allié aidé. */
+/** V4-197 (Convocation de fée) : la Foulée féerique de l'esprit à la table, puis son humeur (rieuse : sur qui). */
+export const feyStepSchema = z
+  .object({
+    participantId: z.string().uuid(),
+    etape: z.enum(["foulee", "humeur"]),
+    cibleId: z.string().uuid().optional(),
+  })
+  .strict();
+
 export const commonActionSchema = z
   .object({
     participantId: z.string().uuid(),
