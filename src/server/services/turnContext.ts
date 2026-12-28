@@ -719,7 +719,11 @@ async function resolveRecentHistory(
         ...regles
           .filter((e) => !defaits.has(e.id) && e.seq > dernierTour.seq)
           .reverse()
-          .flatMap((e) => phrases((e.payload as { changes_text?: unknown } | null)?.changes_text)),
+          .flatMap((e) => {
+            const p = e.payload as { changes_text?: unknown; faits?: unknown } | null;
+            // V4-21 : ce que les présents ont fait n'est dans la ligne du tour qu'au cran « sans récit ».
+            return phrases(p?.faits).length > 0 ? phrases(p?.faits) : phrases(p?.changes_text);
+          }),
       ]
     : [];
   return { narrations, narrationsDAvant, playerActions, npcOutcomes, derniersFaits };
