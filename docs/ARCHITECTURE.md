@@ -67,6 +67,7 @@ Autour :
 - `supabase/migrations/` tient l'**historique du schéma** (une migration appliquée ne se modifie jamais) ;
 - `src/types/database.ts` contient les **types générés** depuis la base ;
 - `scripts/` contient les **scripts d'import** (SRD, traductions) ;
+- `poste/` contient la **fenêtre et l'installateur** de l'app installée (§4) ;
 - `proxy.ts` rafraîchit la session à chaque requête et, sur l'app installée, renvoie au portail ce qui demande un secret du serveur.
 
 > **Pourquoi `src/core` est si strict ?** Parce qu'un calcul de règle qui ne dépend ni de la base ni du réseau se teste instantanément, se réutilise partout (serveur, interface, IA), et se lit sans contexte. C'est l'investissement qui rend le moteur fiable.
@@ -143,6 +144,8 @@ Un quatrième chemin privilégié : les changements signés du moteur ([ADR 0041
 | Clés d'API des fournisseurs d'IA | en base, chiffrées par `AI_SECRETS_KEY` | fichier chiffré de la machine (`src/server/ai/clesDuPoste.ts`) |
 | Signatures du moteur | sa clé (`engineSigning.ts`) | demandées au portail (`signatureAuPortail.ts`) |
 
+**La fenêtre du poste** (V4-5, [ADR 0188](adr/0188-l-installateur.md)) vit dans `poste/`, avec ses propres dépendances. Elle démarre le serveur de l'app, l'affiche et l'arrête ; rien du jeu n'y est. `poste/src/noyau/` est pur et testé avec le reste ; `poste/src/electron/` est le seul endroit qui importe Electron (ESLint). Rien hors de `poste/` ne l'importe.
+
 ## 5. Les grands sous-systèmes
 
 Pour chacun, le point d'entrée dans le code et l'ADR qui l'explique.
@@ -177,6 +180,7 @@ Pour chacun, le point d'entrée dans le code et l'ADR qui l'explique.
 | un écran ou un élément d'interface | `components/<domaine>/`, après la charte et le catalogue ; libellés dans `messages/` ; ses données suivent les règles de câblage de [`CABLAGE.md`](CABLAGE.md) (chargées avec la page, une fois par écran) |
 | une nouvelle colonne ou table | une **nouvelle** migration dans `supabase/migrations/`, puis `SCHEMA.md` et les types régénérés |
 | un long calcul du noyau dans le navigateur (V3.2-197) | un générateur rendu par tranches dans `src/core/`, mené par un Web Worker de `lib/<domaine>/*.worker.ts` (`new Worker(new URL("./x.worker.ts", import.meta.url))`, que Turbopack compile), avec un repli par tranches dans la page : exemple `lib/histoire/` |
+| un outil tiers à faire tourner dans le navigateur (V4-244) | une copie figée dans `public/<outil>/<version>/`, un cadre `sandbox` sans `allow-same-origin`, un pont par `postMessage` et un lecteur dans `lib/<domaine>/` (modèle : `lib/monde/genererLaCarte.ts`, ADR 0191) |
 | un appel d'IA | `src/server/ai/`, par `runAiCompletion` |
 | la saisie d'un type de bloc de règle dans l'éditeur de fiche (V4-63, ADR 0181) | un éditeur de bloc dans `components/rules/editeur/`, inscrit dans `registre.tsx` ; le type de fiche dans `BLOCS_SAISIS` (`lib/ui/editeurDeFiche.ts`), et dans `BLOCS_OUVERTS` s'il faut ouvrir une carte d'emblée. Aucune route nouvelle : tout passe par `/api/worlds/[slug]/rules/sheet` |
 | une règle de jeu (sort, don, sous-classe…) | **pas dans le code** : en base, ou dans `data/personnel/` (ignoré par Git) |

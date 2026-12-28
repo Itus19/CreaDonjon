@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // `azgaar/` (V4-244) : des fichiers publics, demandes par un cadre isole qui n'envoie aucun cookie.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|azgaar/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

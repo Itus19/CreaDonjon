@@ -16,9 +16,9 @@ describe("ligne de contexte (V3.1-80)", () => {
 
 describe("sommaire (V3.1-80)", () => {
   it("Apparence n'existe que si elle est fournie", () => {
-    expect(entreesSommaire({ aRejointParUnLien: false, avecApparence: false })).toEqual(["identite", "connexion", "ia", "langue", "suppression"]);
-    expect(entreesSommaire({ aRejointParUnLien: true, avecApparence: true })).toEqual([
-      "identite", "connexion", "ia", "invitation", "apparence", "langue", "suppression",
+    expect(entreesSommaire({ aRejointParUnLien: false, avecApparence: false, avecApp: false })).toEqual(["identite", "connexion", "ia", "langue", "suppression"]);
+    expect(entreesSommaire({ aRejointParUnLien: true, avecApparence: true, avecApp: true })).toEqual([
+      "identite", "connexion", "ia", "app", "invitation", "apparence", "langue", "suppression",
     ]);
   });
 });

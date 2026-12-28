@@ -9,6 +9,9 @@ import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/t
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
+import { direLEvenement } from "@/src/core/worldgen/events";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { nommerLesNouvelles } from "@/src/server/services/turnContext";
 
 type TypedClient = SupabaseClient<Database>;
@@ -52,6 +55,8 @@ export async function direLaSceneDuTour(
     relireLeTemps ? loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : null,
     nommerLesNouvelles(supabase, { news: news.filter((n) => !deja.has(cle(n))), playerEntityId: p.playerEntityId, connus: t.presents }),
   ]);
+  // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
+  const crue = mouvements.some((m) => m.change === "event") && parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit.violence_crue;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
 
@@ -67,7 +72,7 @@ export async function direLaSceneDuTour(
     meteo: meteo && (entre || cleMeteo !== avant?.meteo) ? meteo : null,
     reperes: t.reperes,
     presences: t.presences,
-    mouvements,
+    mouvements: mouvements.map((m) => (m.change === "event" ? { ...m, nom: direLEvenement(m.nom, crue) } : m)),
     gestes: t.gestes,
     phrases: t.phrases,
     dejaDites: avant?.tournures ?? [],

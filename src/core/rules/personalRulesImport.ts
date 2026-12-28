@@ -498,6 +498,7 @@ const zSpeciesFields = z.object({
   sizes: z.array(z.object({ label: z.string().min(1), range: z.string().optional() })).optional(),
   speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }).optional(),
   lifespan: z.string().optional(),
+  adult_age: z.number().int().min(1).max(5_000).optional(),
   traits: z.array(zSlug),
   /** V4-58 : une fiche de lignage nomme son espèce ; elle n'a alors ni taille ni vitesse à elle. */
   lineage_of: zSlug.optional(),
@@ -527,6 +528,7 @@ function buildSpecies(raw: RawRecord): Built {
         sizes: fields.sizes,
         ...(fields.speed !== undefined ? { speed: { value: fields.speed, unit: "ft" } } : {}),
         lifespan: fields.lifespan,
+        adult_age: fields.adult_age,
         traits: fields.traits.map((key) => ({ kind: "rule", key })),
       },
       150
@@ -795,6 +797,8 @@ export interface MecaniqueSaisie {
   resources?: unknown;
   activation?: unknown;
   coverage?: unknown;
+  /** V4-211 : ce que la règle propose au moment d'un jet (bloc `roll_options`). */
+  roll_options?: unknown;
   /** V4-197 (Adversité diminuée) : les sauvegardes que ses règles changent (bloc `forced_save_failures`). */
   forced_save_failures?: unknown;
   /** Une sous-classe : ses colonnes propres (dés psioniques), fusionnées dans son bloc `subclass_features`, ses renvois gardés. */
@@ -807,14 +811,23 @@ export interface MecaniqueSaisie {
    */
   stat_block?: unknown;
   creature_actions?: unknown[];
+  /**
+   * V4-247 : un sort, sa charge d'effets entière (bloc `effects`, forme 2, comme `payload` de `spell-effects-2024.json`),
+   * sa montée en puissance (`scaling` : la table, par l'emplacement ou, pour un sort mineur, par le niveau du personnage)
+   * et sa zone (`area`, en mètres), fusionnée dans son bloc `spell_casting`.
+   */
+  effects?: unknown;
+  scaling?: { axis?: "slot_level" | "character_level"; table: Record<string, string> };
+  area?: unknown;
 }
 
-const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
+const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "roll_options" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
   modifiers: { label: "Modificateurs", order: 190 },
   choices: { label: "Choix", order: 195 },
   triggers: { label: "Déclencheurs", order: 200 },
   resources: { label: "Ressources", order: 210 },
   activation: { label: "Activations", order: 220 },
+  roll_options: { label: "Options au jet", order: 222 },
   forced_save_failures: { label: "Échecs automatiques", order: 225 },
   coverage: { label: "Couverture", order: 230 },
 };
@@ -828,12 +841,18 @@ function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
   }
   if (plein(m.grants) || m.presets) blocs.push(block("choices", RANGS.choices.label, "key_values", { grants: m.grants ?? [], ...(m.presets ? { presets: m.presets } : {}) }, RANGS.choices.order));
   if (plein(m.triggers)) blocs.push(block("triggers", RANGS.triggers.label, "key_values", { triggers: m.triggers }, RANGS.triggers.order));
-  for (const type of ["resources", "activation", "forced_save_failures", "coverage"] as const) {
+  for (const type of ["resources", "activation", "roll_options", "forced_save_failures", "coverage"] as const) {
     if (m[type] !== undefined) blocs.push(block(type, RANGS[type].label, "key_values", m[type], RANGS[type].order));
   }
   if (m.granted_spells !== undefined) blocs.push(block("granted_spells", "Sorts toujours préparés", "table", m.granted_spells, 140));
   if (m.stat_block !== undefined) blocs.push(block("stat_block", "Profil", "key_values", m.stat_block, 150));
   if (plein(m.creature_actions)) blocs.push(block("actions", "Actions", "key_values", { actions: m.creature_actions }, 300));
+  if (m.effects !== undefined) blocs.push(block("effects", "Effets", "formula_list", m.effects, 300));
+  if (m.scaling !== undefined) {
+    const table = m.scaling.table ?? {};
+    const data = { axis: m.scaling.axis ?? "slot_level", base: Number(Object.keys(table)[0] ?? 1), rule: null, table };
+    blocs.push(block("scaling", "Montée en puissance", "progression_table", data, 400));
+  }
   return blocs;
 }
 
@@ -867,6 +886,18 @@ export function appliquerMecanique(entries: PersonalEntry[], saisie: Record<stri
       const actuel = entry.blocks[i]!;
       try {
         const nouveau = block("subclass_features", actuel.display.label, actuel.display.layout, { ...(actuel.data as Record<string, unknown>), ...colonnes }, actuel.display_order);
+        entry.blocks = entry.blocks.map((b, j) => (j === i ? nouveau : b));
+      } catch (error) {
+        throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    const zone = (valeur as MecaniqueSaisie | null)?.area;
+    if (zone !== undefined) {
+      const i = entry.blocks.findIndex((b) => b.block_type === "spell_casting");
+      if (i < 0) throw new Error(`Mécanique de ${cle} : une zone sur une fiche sans bloc d'incantation.`);
+      const actuel = entry.blocks[i]!;
+      try {
+        const nouveau = block("spell_casting", actuel.display.label, actuel.display.layout, { ...(actuel.data as Record<string, unknown>), area: zone }, actuel.display_order);
         entry.blocks = entry.blocks.map((b, j) => (j === i ? nouveau : b));
       } catch (error) {
         throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);
