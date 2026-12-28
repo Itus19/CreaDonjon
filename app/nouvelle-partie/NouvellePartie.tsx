@@ -17,6 +17,7 @@ import { chargerLesEspeces } from "@/lib/histoire/especes";
 import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
 import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
+import { memesReglages, type ReglagesDeCarte } from "@/lib/monde/reglagesDeCarte";
 import { useCarteNeuve } from "@/lib/monde/useCarteNeuve";
 import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
 import { calendrierDeLaPartie, type TempsDeLaPartie } from "@/lib/solo/nouvellePartie";
@@ -73,8 +74,9 @@ export default function NouvellePartie({
   const [erreur, setErreur] = useState<string | null>(null);
   // V3.2-197 : l'histoire de la carte se calcule dans un Web Worker ; la frise se dessine siècle par siècle.
   const histoire = useCalculDeLHistoire();
-  // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine affichée.
+  // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine et les réglages affichés.
   const { carte: neuve, generer: genererLaCarteNeuve, annuler: annulerLaCarteNeuve } = useCarteNeuve();
+  const [reglagesDeCarte, setReglagesDeCarte] = useState<ReglagesDeCarte>({});
   const [nomPropose, setNomPropose] = useState(nom);
 
   const valeurs: ValeursReglagesPartie = {
@@ -90,9 +92,10 @@ export default function NouvellePartie({
   };
   const graineNombre = Number(graine);
   const graineValable = isGameSeed(graineNombre);
-  /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine affichée. */
+  const neuveAJour = neuve.phase === "prete" && neuve.graine === graineNombre && memesReglages(neuve.reglages, reglagesDeCarte);
+  /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine et des réglages affichés. */
   const carteDuMonde =
-    source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuve.graine === graineNombre ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
+    source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuveAJour ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
   const pret = nom.trim() !== "" && graineValable && (source === "vierge" ? rulesetId !== "" : source === "monde" ? mondeId !== "" : carteDuMonde !== null);
 
   /** Le nom de la carte devient celui de la partie, sauf si la personne en a écrit un. */
@@ -103,14 +106,14 @@ export default function NouvellePartie({
 
   async function genererLeMonde(g: number) {
     setErreur(null);
-    const apercu = await genererLaCarteNeuve(g);
+    const apercu = await genererLaCarteNeuve(g, reglagesDeCarte);
     if (apercu) proposerUnNom(apercu.nom);
   }
 
   function choisirLaSource(cle: Source) {
     setSource(cle);
     if (cle !== "neuf") annulerLaCarteNeuve();
-    else if (graineValable && !(neuve.phase === "prete" && neuve.graine === graineNombre)) void genererLeMonde(graineNombre);
+    else if (graineValable && !neuveAJour) void genererLeMonde(graineNombre);
   }
 
   function changer(p: CampaignTableSettingsPatch) {
@@ -223,6 +226,9 @@ export default function NouvellePartie({
         {source === "neuf" && (
           <MondeNeuf
             carte={neuve}
+            aJour={neuveAJour}
+            reglages={reglagesDeCarte}
+            onReglages={setReglagesDeCarte}
             graine={graineValable ? graineNombre : null}
             occupe={occupe}
             onGenerer={() => void genererLeMonde(graineNombre)}

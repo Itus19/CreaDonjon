@@ -3425,6 +3425,8 @@
     "coupAuButDetail": "the cantrip: this attack uses your spellcasting ability and costs the Magic action; extra radiant dice from level 5",
     "coupAuButRadiant": "Radiant damage",
     "coupAuButRadiantDetail": "with True Strike: the weapon's damage becomes radiant",
+    "crosseForce": "Force damage",
+    "crosseForceDetail": "Shillelagh: this club or quarterstaff hit deals force damage",
     "botteEnPlus": {
       "push": "Extra Push",
       "topple": "Extra Topple"
@@ -6059,7 +6061,33 @@
       "attenteCourte": "Generating the map.",
       "echec": "The map could not be generated. Try again, or import a map file.",
       "rien": "No map yet.",
-      "autreGraine": "The seed changed: generate its map.",
+      "perimee": "The seed or the settings changed: generate the map.",
+      "reglages": {
+        "titre": "Tune the map",
+        "hasard": "Random",
+        "etendue": {
+          "titre": "Size of the world",
+          "aide": "The width of the map: about 2,500, 7,500 or 12,500 km. The smaller it is, the closer the towns.",
+          "petite": "Small",
+          "moyenne": "Medium",
+          "grande": "Large"
+        },
+        "terres": {
+          "titre": "Shape of the lands",
+          "aide": "A few islands always remain around.",
+          "continent": "One continent",
+          "continents": "Several continents",
+          "archipel": "An archipelago",
+          "ile": "One large island"
+        },
+        "etats": {
+          "titre": "Number of states",
+          "aide": "About 4, 12 or 25, depending on the room.",
+          "peu": "Few states",
+          "moyen": "A dozen states",
+          "beaucoup": "Many states"
+        }
+      },
       "sansDessin": "The map is ready, without a drawing.",
       "dessin": "The lands of {nom}",
       "resume": "“{nom}”: {villes} towns, {etats, plural, one {# state} other {# states}}, {peuples, plural, one {# people} other {# peoples}}. You will discover them as you play.",
