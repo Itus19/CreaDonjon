@@ -29,7 +29,8 @@ export interface GestesDuPlan {
   onGlisser: (id: string, cible: Point) => Point;
   /** Le glissé s'arrête : lâché (`pos`), ou abandonné (`null` : le jeton revient). */
   onLacher: (id: string, pos: Point | null) => void;
-  onToucherJeton: (id: string) => void;
+  /** Un jeton touché, et où (mètres). */
+  onToucherJeton: (id: string, p: Point) => void;
   /** Le fond touché, en mètres. */
   onToucherFond: (p: Point) => void;
   /** Le doigt ou la souris passe sur le plan, en mètres (l'aperçu d'une direction). */
@@ -122,9 +123,9 @@ export function useGestesDuPlan({ vue, jetons, deplacable, peindre, onGlisser, o
     if (g.type === "jeton" && g.pointeur === e.pointerId) {
       if (annule) onLacher(g.id, null);
       else if (g.bouge) onLacher(g.id, g.pos);
-      else onToucherJeton(g.id);
+      else onToucherJeton(g.id, vue.enMetres(p));
     } else if (g.type === "pan" && g.pointeur === e.pointerId && !g.bouge && !annule) {
-      if (g.jetonTouche) onToucherJeton(g.jetonTouche);
+      if (g.jetonTouche) onToucherJeton(g.jetonTouche, vue.enMetres(p));
       else onToucherFond(vue.enMetres(p));
     }
   }

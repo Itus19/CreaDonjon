@@ -1,5 +1,6 @@
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { perceptionConditions } from "@/src/core/rules/perception";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { arrondiDemi, type Point } from "./vue";
@@ -24,10 +25,12 @@ export interface JetonPlan {
   discret?: "cache" | "invisible" | null;
   /** V4-182 (esquisse A) : en l'air, sa hauteur en mètres (badge « ↑6 ») ; absent ou `null` : au sol. */
   hauteur?: number | null;
+  /** V4-209 : l'objet d'un sort (le centre d'une Toile, d'un mur), pas une créature : une pose ne le compte pas parmi les prises. */
+  objetDeSort?: true;
 }
 
 export type LigneMj = Pick<CombatParticipantRow, "id" | "label" | "is_ally" | "source_kind" | "pos_x" | "pos_y" | "hp_max" | "hp_current"> &
-  Partial<Pick<CombatParticipantRow, "conditions">>;
+  Partial<Pick<CombatParticipantRow, "conditions" | "summoned_by" | "rule_key" | "source_rule_key">>;
 
 /** V3.1-184 : Invisible l'emporte sur Caché ; les états sont lus par le noyau (« Caché », « hidden »…). */
 export function discretionDe(conditions: unknown): "cache" | "invisible" | null {
@@ -59,10 +62,11 @@ export function jetonsDepuisLignes(lignes: readonly LigneMj[], actifId: string |
     actif: l.id === actifId,
     discret: discretionDe(l.conditions),
     hauteur: hauteurEnVol(l.conditions),
+    ...(estObjetDeSort({ summoned_by: l.summoned_by ?? null, rule_key: l.rule_key ?? null, source_rule_key: l.source_rule_key ?? null }) ? { objetDeSort: true as const } : {}),
   }));
 }
 
-export type LigneJoueuse = Pick<PlayerCombatParticipant, "id" | "label" | "side" | "position" | "wound" | "isCurrent"> & Partial<Pick<PlayerCombatParticipant, "conditions">>;
+export type LigneJoueuse = Pick<PlayerCombatParticipant, "id" | "label" | "side" | "position" | "wound" | "isCurrent"> & Partial<Pick<PlayerCombatParticipant, "conditions" | "spellObject">>;
 
 export function jetonsDepuisVue(participants: readonly LigneJoueuse[]): JetonPlan[] {
   // V3.1-184 : un adversaire sans position n'a rien à faire dans la réserve « À poser » de la joueuse (elle ne le pose
@@ -75,6 +79,7 @@ export function jetonsDepuisVue(participants: readonly LigneJoueuse[]): JetonPla
     abattu: p.wound === "down",
     actif: p.isCurrent,
     hauteur: hauteurEnVol(p.conditions),
+    ...(p.spellObject ? { objetDeSort: true as const } : {}),
   }));
 }
 
