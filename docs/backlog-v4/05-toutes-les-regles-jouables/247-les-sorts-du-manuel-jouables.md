@@ -95,3 +95,9 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - Une zone porte `ammo` : son nombre de tirs, figé à la pose (l'emplacement). Chaque coup qui part en use un ; à zéro, plus aucun coup ne part (`coupArme`, `zones.ts`). Les tirs usés s'écrivent dans l'effet comme une zone refermée (`ecrireLesTirs`, `zonesALaTable.ts`), à la table et en solo ; la fin de round solo passe désormais la scène lue, pour cette écriture.
 - Cordon de flèches : les munitions posées comme un objet de sort au contact, une émanation de 9 m qui épargne les créatures désignées (`spare_chosen`), 4 tirs plus 2 par niveau au-delà du 2e. Ses tirs épuisés, l'effet reste affiché jusqu'à sa fin (8 heures) mais ne frappe plus.
+
+### Lot 9 — Couronne du dément (28 décembre)
+
+- Un ordre de conduite de plus, `attack_chosen` (`conduite.ts`) : avant de bouger, le porteur attaque au corps à corps une créature à son contact que la source désigne. Le moteur choisit pour la source (règle 8), au hasard parmi celles du camp opposé au sien, jamais elle-même (`lesDesignables` à la table, `campDe` en solo, Domination comprise). Personne à désigner : il agit à sa guise. L'ordre se tire à chaque tour du porteur, comme la fureur du berserker ; le geste reprend celui de Confusion 7-8 (une attaque, sans mouvement), avec ses propres phrases.
+- Un effet qui tombe avec celui de sa source, `ends_with_source` (`durableEffects.ts`, `expireEffects`) : la couronne tombe quand le lanceur ne porte plus aucune « tenue ». La tenue dure jusqu'à la fin de son prochain tour ; son jeton accorde « garder le contrôle » (action Magie, une fois par tour), qui en pose une nouvelle. Posée deux fois, la plus récente tient la couronne.
+- La cible doit être Humanoïde (filtre de cible) : le texte fait réussir d'office une autre créature, le moteur refuse de la viser. L'emplacement n'est donc pas dépensé pour rien.
