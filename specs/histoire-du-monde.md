@@ -438,6 +438,8 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **De près**, `statutDeLaPersonne` tire à graine fixe, chez les adultes seulement : tenu·e par quelqu'un (à la part de la ville), serf, affranchi·e, ancien·ne captif·ve, marchand·e de gens, maître. Qui tient un lieu n'est jamais tenu par personne. Le récit reçoit, au MJ seul, la loi du lieu et le statut de deux présents au plus.
 - **Ce qui attend d'autres tickets** : les raids viennent des villes qui vivent de pillage (trace `raiding`) en attendant les bandes (V4-216) ; V4-88 lira `market: "hidden"` ; V4-39 affinera la loi de départ par les classes ; le fait `captifs_liberes` se branche quand V4-220 est fusionné.
 
+**La drogue et la servitude.** La servitude enrichit la ville, pas les gens qu'elle tient : pour la consommation de drogues (§13.5), la part asservie s'ajoute à la misère de la ville. Sans cela, le banc trouvait deux fois moins de villes droguées.
+
 ### 13.7 Les substances : ce que l'histoire en retient
 
 L'histoire ne suit pas chaque substance. Elle connaît une seule famille de denrées, `drugs` (`specs/economie-des-denrees.md` §3.3), et une part de consommateurs par ville. La liste des substances (`docs/economie/substances.md`), leurs effets et la dépendance sont du jeu de près : les règles de V4-218, en données.
