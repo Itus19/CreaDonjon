@@ -12,7 +12,7 @@ On reprend l'idée de *Fable*, pas son contenu : pas de jauge bien/mal unique, p
 1. **Un PNJ ne sait que ce qu'il a appris** (ADR 0122). Une ville n'a pas de jauge que chaque habitant lirait : elle a des rumeurs, plus ou moins répandues.
 2. **Agrégat d'abord, matérialisé à la découverte** (ADR 0104). La rumeur vit au niveau de la ville ; c'est en rencontrant un PNJ qu'on tire, à graine fixe, s'il l'a entendue. Rien ne tourne en continu.
 3. **Seul le haut fait est stocké.** La portée d'une rumeur, sa déformation, la renommée d'une ville se **recalculent** depuis les hauts faits, l'heure et les lieux (règle 16). Ce qu'un PNJ a retenu, lui, est figé dans `npc_knowledge` quand il l'apprend.
-4. **L'IA propose, le moteur décide** (règles 8 et 9). L'IA peut signaler un acte ou proposer un surnom ; le moteur juge, pose la gravité et les chiffres.
+4. **Le moteur décide, l'IA raconte** (règle 8, ADR 0148). Le moteur lit l'acte sur la phrase et le résultat du tour, pose la gravité et tire le surnom ; l'IA ne propose plus rien (V4-23).
 5. **Aucun nombre vers l'IA ni vers l'écran.** Portée, renommée et jugement sortent en bandes nommées (comme `specs/psyche-pnj.md` §1.5).
 
 ---
@@ -41,12 +41,12 @@ Un acte notable du personnage, vu ou non. Table `pc_deeds` (V3.2-166, §8).
 Chaque nature porte, en données pures (`src/core/reputation/natures.ts`) :
 - un **vecteur de valeurs** sur les sept pôles de `worldview` (un meurtre heurte `miséricorde`, un vol `ordre` et `honneur`, une charité plaît à `collectif`…) et sur les centres d'intérêt des normes de ville (`regime.norms`) ;
 - les **axes d'attitude** qu'elle touche chez qui l'apprend (peur, respect, confiance, amitié), avec leur sens ;
-- la **gravité par défaut** et la gravité maximale qu'une proposition de l'IA peut demander (jamais `legendaire`).
+- la **gravité par défaut**.
 
 ### 2.2 D'où viennent les hauts faits
 
 - **Le moteur, sans IA** : un coup du personnage qui met quelqu'un à terre (V3.2-166 : `meurtre` s'il a ouvert le combat, `victoire` s'il se défendait, `monstre_vaincu` pour une créature sans fiche) ; plus tard, un vol réussi vu (Escamotage) ou raté ; une quête accomplie ; une intrigue déjouée ; un sort lancé devant des présents ; un captif libéré.
-- **La narration** : champ `pc_deed` (nature, gravité nommée, victime parmi les présents ou aucune), jugé par le moteur et consigné dans `ai_proposals` (`set_deed`). Le moteur refuse une nature hors liste, une victime absente, une gravité au-dessus du plafond de la nature.
+- **Les gestes de la phrase** (V4-23, `src/core/psyche/gestesDuTour.ts`) : un lexique fermé reconnaît le geste, le jet du tour en décide l'issue, la table dit la nature et la gravité. Un geste sans destinataire sûr ne compte pas.
 - **Les témoins** l'apprennent aussitôt : `npc_knowledge`, source `observation`, liée au tour.
 
 ---

@@ -6,8 +6,7 @@ import { archetypesOfSheets } from "@/src/core/intrigues/pool";
 import type { WorldviewPoleKey } from "@/src/core/psyche/keys";
 import { aEntendu, bavardageDe, jugementDuHautFait, reputationQuiPrecede, souvenirDuOuiDire } from "@/src/core/reputation/rencontre";
 import { ceQueTuAsEntendu } from "@/src/core/reputation/entendu";
-import type { DeedKind } from "@/src/core/reputation/natures";
-import { jugerSurnomPropose, laVilleDit } from "@/src/core/reputation/rue";
+import { surnomDeLaVille, laVilleDit } from "@/src/core/reputation/rue";
 import { delaiConnu, type DelaisDeNouvelles } from "@/src/core/worldgen/nouvelles";
 import { facetteDeRumeur, rumeursDuPorteur, type BandeDeRenommee, type HautFaitConnu, type RumeurDuPorteur } from "@/src/core/reputation/rumeur";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -24,9 +23,9 @@ import { insertFacetDiscoveries, listFacetDiscoveries, listReputationFacetDiscov
 import { insertNpcKnowledge, listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import { listPcDeeds } from "@/src/server/repos/pcDeeds";
 import { insertPcTitle, listPcTitles } from "@/src/server/repos/pcTitles";
-import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listPartOfRelationsForWorld, listRelationsOfTypeFromSources } from "@/src/server/repos/relations";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
@@ -117,7 +116,7 @@ export async function lireLaReserveDeRumeurs(
  */
 export async function entendreParlerDuPersonnage(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; pcEntityId: string; callerId: string }
+  p: { worldId: string; campaignId: string; pcEntityId: string; callerId: string; /** Le tour joué : le surnom donné pendant lui s'annule avec lui. */ tour?: { sessionId: string; eventId: string } }
 ): Promise<number> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return 0;
   const scene = await getSceneState(supabase, p.campaignId);
@@ -126,6 +125,7 @@ export async function entendreParlerDuPersonnage(
   if (ici.length === 0) return 0;
   const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
   if (!reserve) return 0;
+  if (p.tour) await donnerUnSurnom(supabase, p, p.tour, reserve);
 
   const [blocs, adhesions, connus] = await Promise.all([
     listBlocksByTypesForEntities(supabase, ici, ["personality", "worldview", "infobox"]),
@@ -183,6 +183,37 @@ export async function entendreParlerDuPersonnage(
     if (!r.ok) console.error("Souvenir d'un ouï-dire non écrit", s.npcId, r.reason);
   }
   return savoirs.length;
+}
+
+/**
+ * V3.2-170, V4-23 — La ville donne un surnom au personnage : le moteur le tire
+ * (`surnomDeLaVille`) dès qu'elle en parle assez, une seule fois par ville. Il
+ * se fait entendre aussitôt (facette `title:<id>`, et une ligne dans le fil),
+ * puis le récit le lit dans ce que montre la rue. Lié au tour, il s'annule avec lui.
+ *
+ * Coût : rien tant que la ville parle peu ; sinon une lecture par tour, et trois
+ * écritures le jour où le surnom naît.
+ */
+async function donnerUnSurnom(
+  supabase: TypedClient,
+  p: { campaignId: string; pcEntityId: string; callerId: string },
+  tour: { sessionId: string; eventId: string },
+  reserve: { cityId: string | null; ville: readonly RumeurDuPorteur[]; seed: number }
+): Promise<void> {
+  const { cityId } = reserve;
+  const surnom = cityId ? surnomDeLaVille(reserve.ville, reserve.seed, cityId) : null;
+  if (!cityId || !surnom) return;
+  if ((await listPcTitles(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId })).some((t) => t.cityEntityId === cityId)) return;
+  const id = await insertPcTitle(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId, cityEntityId: cityId, title: surnom.title, deedId: surnom.deedId, sourceEventId: tour.eventId, proposalId: null });
+  await insertFacetDiscoveries(supabase, [{ campaignId: p.campaignId, entityId: cityId, facet: `title:${id}`, userId: p.callerId, sourceEventId: tour.eventId }]);
+  await insertSessionEvent(supabase, {
+    sessionId: tour.sessionId,
+    seq: await nextEventSeq(supabase, tour.sessionId),
+    kind: "world_update",
+    actor: "system",
+    actorUserId: p.callerId,
+    payload: { __v: 1, note: `Par ici, on t'appelle désormais « ${surnom.title} ».`, source: "nickname" } as unknown as Json,
+  });
 }
 
 /**
@@ -317,8 +348,7 @@ export async function lireTaReputation(supabase: TypedClient, p: { campaignId: s
  * V3.2-170 (specs/reputation.md §6) — Ce que la rue montre du personnage là
  * où il est (« on s'écarte sur ton passage ; on t'appelle « … » »), pour le
  * contexte public de la narration, hors des secrets : tout passant le voit.
- * `peutSurnommer` : la ville en parle assez pour lui donner un surnom, et
- * ne l'a pas encore fait. `null` quand la ville ne sait rien de lui.
+ * `null` quand la ville ne sait rien de lui.
  *
  * Coût, à chaque tour narré : les hauts faits de la partie (une lecture ;
  * rien de plus s'il n'y en a pas), sinon la réserve et les surnoms.
@@ -326,51 +356,11 @@ export async function lireTaReputation(supabase: TypedClient, p: { campaignId: s
 export async function ceQueLaVilleDit(
   supabase: TypedClient,
   p: { worldId: string; campaignId: string; pcEntityId: string; locationId: string; hour: number }
-): Promise<{ phrase: string; peutSurnommer: boolean } | null> {
+): Promise<{ phrase: string } | null> {
   const reserve = await lireLaReserveDeRumeurs(supabase, p);
   if (!reserve?.cityId) return null;
   const cityId = reserve.cityId;
   const surnom = (await listPcTitles(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId })).find((t) => t.cityEntityId === cityId)?.title ?? null;
   const dit = laVilleDit(reserve.ville, surnom);
-  return dit ? { phrase: dit.phrase, peutSurnommer: dit.peutSurnommer && surnom === null } : null;
-}
-
-/**
- * V3.2-170 — La narration propose le surnom que la foule donne au personnage
- * (`pc_title`). Le moteur le juge (`jugerSurnomPropose`, règle 9) : une ville
- * qui en parle assez, pas encore de surnom, une rumeur répandue de cette
- * nature qui le relie au personnage. Retenu (`pc_titles`, lié au tour), il
- * est entendu aussitôt (facette `title:<id>` de la ville) : la narration
- * vient de le faire crier par la rue. Refusé, il est consigné.
- */
-export async function proposerSurnom(
-  supabase: TypedClient,
-  p: { worldId: string; campaignId: string; pcEntityId: string; callerId: string; sessionEventId: string },
-  propose: { title: string; deedKind: DeedKind }
-): Promise<{ ok: true } | { ok: false; raison: string }> {
-  if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return { ok: false, raison: "forbidden" };
-  const scene = await getSceneState(supabase, p.campaignId);
-  const reserve = scene?.locationId
-    ? await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles })
-    : null;
-  const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionEventId: p.sessionEventId, kind: "set_title" as const, targetEntityId: reserve?.cityId ?? null };
-  const cityId = reserve?.cityId ?? null;
-  const deja = cityId ? (await listPcTitles(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId })).some((t) => t.cityEntityId === cityId) : false;
-  const verdict = reserve && cityId ? jugerSurnomPropose(propose, reserve.ville, deja) : ({ ok: false, raison: "renommee_trop_faible" } as const);
-  if (!verdict.ok || !cityId) {
-    const raison = verdict.ok ? "renommee_trop_faible" : verdict.raison;
-    console.warn(`Surnom refusé par le moteur (${raison}) : ${propose.title}`);
-    await insertAiProposal(supabase, { ...commun, payload: { title: propose } as unknown as Json, status: "rejected", validationErrors: { raison } as Json });
-    return { ok: false, raison };
-  }
-  const proposal = await insertAiProposal(supabase, {
-    ...commun,
-    payload: { title: { title: verdict.title, deedId: verdict.deedId } } as unknown as Json,
-    status: "applied",
-    autoApplied: true,
-    appliedAt: new Date().toISOString(),
-  });
-  const id = await insertPcTitle(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId, cityEntityId: cityId, title: verdict.title, deedId: verdict.deedId, sourceEventId: p.sessionEventId, proposalId: proposal.id });
-  await insertFacetDiscoveries(supabase, [{ campaignId: p.campaignId, entityId: cityId, facet: `title:${id}`, userId: p.callerId, sourceEventId: p.sessionEventId }]);
-  return { ok: true };
+  return dit ? { phrase: dit.phrase } : null;
 }

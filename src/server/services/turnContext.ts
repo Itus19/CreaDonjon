@@ -1068,7 +1068,7 @@ export async function buildSoloTurnContext(
           return null;
         })
       : null;
-  const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase, ...(rueDit.peutSurnommer ? { nicknameOffer: true } : {}) } : joueurSurvie;
+  const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase } : joueurSurvie;
 
   // V4-81 : ce qui pousse et vit là, seulement dehors et loin des rues.
   const nature = scene && weatherCtx ? await natureDuRecit(supabase, { ...params, scene, contexte: weatherCtx, motsDuLieu: [locationEntity?.name ?? "", pieceCourante(scene) ?? ""].join(" ") }) : [];

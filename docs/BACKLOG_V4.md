@@ -57,8 +57,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
 | [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
-| [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
-| [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
+| [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☑ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
+| [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☑ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
 | [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
@@ -68,7 +68,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
 | [V4-21](backlog-v4/04-le-moteur-prepare-l-ia-raconte/21-ce-que-les-presents-font-et-montrent.md) | ☑ | Opus | sans | Le moteur décide ce que les présents font et montrent | — |
 | [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☑ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
-| [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
+| [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☑ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
 | [V4-24](backlog-v4/04-le-moteur-prepare-l-ia-raconte/24-les-quetes-sans-l-ia.md) | ☐ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA | — |
 | [V4-25](backlog-v4/04-le-moteur-prepare-l-ia-raconte/25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande | — |
 | [V4-26](backlog-v4/04-le-moteur-prepare-l-ia-raconte/26-une-seule-demande-a-la-fois.md) | ☑ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord | — |
@@ -82,6 +82,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |
 | [V4-229](backlog-v4/04-le-moteur-prepare-l-ia-raconte/229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) | — |
 | [V4-230](backlog-v4/04-le-moteur-prepare-l-ia-raconte/230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse | — |
+| [V4-242](backlog-v4/04-le-moteur-prepare-l-ia-raconte/242-les-suites-d-un-jet-encaisse.md) | ☑ | Opus | sans | Les suites du tour se jouent aussi après un jet | — |
 | [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
 | [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☑ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
 | [V4-54](backlog-v4/05-toutes-les-regles-jouables/54-des-briques-communes-pour-toutes-les-mecaniques.md) | ☑ | Opus | sans | Relire toutes les mécaniques et les ramener à des briques communes | — |
@@ -248,7 +249,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-84](backlog-v4/09-l-economie-des-denrees/84-l-abondance-d-une-denree-dans-une-ville.md) | ☑ | Opus | sans | L'abondance d'une denrée dans une ville : produire, consommer, recevoir par les routes | — |
 | [V4-85](backlog-v4/09-l-economie-des-denrees/85-les-prix-suivent-la-rarete.md) | ☑ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout | — |
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
-| [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
+| [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☑ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
 | [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
 | [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |
@@ -360,6 +361,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le contexte court : V4-19 (sur la Surface, avec V4-16 : noter la durée d'un tour au cran « Petit » ; jouer dix tours : aucun récit ne finit par une question à la personne qui joue, aucun nom inventé, aucune parole prêtée au personnage ; poser au bouton « MJ » « Combien de PV me reste-t-il ? » : il répond juste).
 - Ce que font les présents : V4-21 (jouer dix tours dans une auberge, au cran « Petit » : les gens font des choses différentes, le récit reprend leurs gestes sans en inventer, une chope montrée est dans l'inventaire, « j'appelle un garde » fait entrer quelqu'un).
 - Ce que disent les présents : V4-22 (au cran « Petit » : demander où est quelqu'un, ce qu'on dit du personnage, une légende, un rendez-vous ; le récit fait dire la réponse donnée, sans rien y ajouter, et ne répond pas quand la personne refuse).
+- Les gestes du personnage : V4-23 (devant une personne d'une auberge : lui rendre ou lui donner un objet, l'insulter, la menacer avec un jet réussi puis raté, essayer de la voler ; « Ce qui a changé son attitude » dit chaque geste, le récit le suit sans le grossir, « Annuler ce tour » le retire).
+- Les suites d'un jet : V4-242 (fouiller une pièce ou observer quelqu'un avec un jet réussi : le récit dit l'indice et il apparaît dans la fiche ; après le dé, les gens autour font quelque chose une fois ; désarmer un piège repéré ne demande qu'un dé ; noter si le dé met plus de deux secondes à s'afficher).
 - L'IA locale en production : V4-3 (sur la Surface, ajouter `AI_ALLOW_PRIVATE_ADDRESSES=1` à `.env.local`, `npm run build` puis `npm run start`, LM Studio allumé : un tour solo est narré ; retirer la ligne, relancer `npm run start` : la page Compte refuse l'adresse `http://localhost:1235/v1` et le tour reste sans récit, la pastille de l'IA dit pourquoi).
 - L'app sans aucun secret : V4-4 (sur la Surface, une fois la PR en ligne ; dans `.env.local`, garder les deux lignes `NEXT_PUBLIC_SUPABASE_…`, ajouter `MODE_POSTE=1`, `POSTE_PORTAIL_URL=` suivi de l'adresse de l'app en ligne, et `AI_ALLOW_PRIVATE_ADDRESSES=1` ; `npm run build` puis `npm run start`, LM Studio allumé : se connecter, jouer un tour solo raconté, puis un tour où une réaction se propose ; un lien de partage copié ouvre l'app en ligne).
 - L'app installée : V4-5 (sur la Surface : lancer l'installateur, se connecter, jouer un tour solo raconté par LM Studio ; envoyer une image sur une fiche ; laisser la fenêtre ouverte plus d'une minute, la fermer, et recopier ici les lignes « mémoire » de `%APPDATA%\CreaDonjon\journal.log`).

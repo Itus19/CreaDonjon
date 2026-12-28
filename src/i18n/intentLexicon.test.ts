@@ -90,3 +90,22 @@ describe("V3.2-96 — les sorts, avec le vrai lexique", () => {
     expect(lu("je regarde la lumière du soir")).toBe(null);
   });
 });
+
+describe("V4-23 — un vol se joue au jet d'Escamotage", () => {
+  const catalogue: IntentCatalog = { ...CATALOG, actions: [...CATALOG.actions, { id: "sleight_of_hand", kind: "skill_check", label: "Escamotage", terms: ["Escamotage"] }] };
+  const action = (phrase: string) => {
+    const p = interpretIntent(phrase, catalogue);
+    return p.kind === "mechanical" ? p.action.id : null;
+  };
+
+  it("« je lui vole sa bourse », « je dérobe l'anneau de Mabelle »", () => {
+    expect(action("je lui vole sa bourse")).toBe("sleight_of_hand");
+    expect(action("je vole la bourse de Mabelle")).toBe("sleight_of_hand");
+    expect(action("je dérobe l'anneau de Mabelle")).toBe("sleight_of_hand");
+  });
+
+  it("voler dans les airs n'est pas un vol", () => {
+    expect(action("je vole au-dessus du toit")).toBeNull();
+    expect(action("je vole vers la tour")).toBeNull();
+  });
+});

@@ -7,6 +7,8 @@ import type { EffectNode } from "./triggers";
 import { moitie } from "./actionsDeSauvegarde";
 import { TAILLES, type Taille } from "./tailles";
 import { normalizeForMatching } from "../linker/normalize";
+import { PIEGES_FR } from "@/src/i18n/piegesFr";
+import { premiereTournure } from "./actionsCommunes";
 import { piegeSrd, type NeutralisationDePiege, type PalierDePiege, type PiegeSrd } from "./piegesSrd";
 
 /**
@@ -267,4 +269,15 @@ export function piegesDeLaPiece(bloc: TrapsBlockData, piece: string | null): { i
     const piege = piegeDeLInstance(instance);
     return piege && memePiece(instance.piece, piece) ? [{ instance, piege }] : [];
   });
+}
+
+/**
+ * V4-242 — La phrase tente un geste que le moteur des pièges joue seul, son dé
+ * compris : désarmer, couper le fil, effacer un glyphe, se dégager d'un filet.
+ * Aucun autre jet ne se demande pour elle. Les tournures plus larges (« je
+ * coince la porte », « je bouche ») gardent leur lecture ordinaire.
+ */
+export function gesteDePiege(texte: string): boolean {
+  const lue = premiereTournure(texte, PIEGES_FR, ["desarmer", "couper", "effacer", "liberer"]);
+  return lue !== null && (lue.cle !== "liberer" || normalizeForMatching(texte).includes("filet"));
 }

@@ -170,6 +170,7 @@ import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
+import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
 
@@ -536,7 +537,7 @@ function ficheEncoreJuste(kind: IntentChoice["kind"]): boolean {
  * d'une attaque qui a touche, que l'ecran doit maintenant montrer.
  */
 /** Ce qu'un encaissement rend : le tour joué, une fenêtre de réaction ouverte (V3.1-216), ou un refus. */
-export type EncashedTurn = (TurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
+export type EncashedTurn = (ServerTurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
 
 export async function playEncashedTurn(
   supabase: TypedClient,
@@ -620,7 +621,7 @@ async function finishEncashedTurn(
   reactors: readonly string[],
   /** V4-137 : les faits joués par la fenêtre de réaction, dits avec ceux du geste. */
   faitsDeLaFenetre: readonly string[] = []
-): Promise<TurnOutcome & { chained: PendingRequest | null }> {
+): Promise<ServerTurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
   // Les degats chaines par une attaque qui a touche ne sont pas une action
   // a part : ils ne rouvrent pas le tour, ne depensent rien, ne font pas
@@ -1143,6 +1144,26 @@ async function applyResolvedTurn(
       actesVus.push(...faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f) })));
     } catch (erreur) {
       console.error("Haut fait du coup impossible à retenir", erreur);
+    }
+    // V4-23 — ce que le personnage vient de faire à quelqu'un, lu sur la phrase et sur le résultat. Un jet de dégâts ou
+    // d'initiative (`choiceKind` nul) reprend une phrase déjà lue : seuls les soins y comptent. Best-effort aussi.
+    try {
+      const { actes } = await retenirLesGestes(supabase, {
+        worldId: ctx.worldId,
+        campaignId: params.campaignId,
+        sessionEventId: record.eventId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        pcName: ctx.entityName,
+        scene,
+        phrase: params.choiceKind === null ? "" : params.text,
+        detail: record.detail,
+        soins: coups.filter((c) => c.to > c.from),
+      });
+      // V4-47 — la loi du lieu répond aussi à ces gestes-là (un vol manqué, des menaces).
+      actesVus.push(...actes);
+    } catch (erreur) {
+      console.error("Gestes du personnage impossibles à retenir", erreur);
     }
   }
 

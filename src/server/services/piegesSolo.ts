@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { premiereTournure } from "@/src/core/rules/actionsCommunes";
@@ -27,6 +28,16 @@ const GESTE_DE_NEUTRALISATION = {
   boucher: (n: NeutralisationDePiege) => n.facon === "auto" && n.id === "boucher",
   effacer: (n: NeutralisationDePiege) => n.facon === "auto" && n.id === "effacer",
 } as const;
+
+const zJetDuGeste = z.object({
+  intent: z.object({ kind: z.literal("skill_check"), action_id: z.string() }),
+  check: z.object({ total: z.number(), verdict: z.enum(["success", "fail"]).nullable() }),
+});
+
+function jetDuGeste(detail: unknown): { competence: string; total: number; verdict: "success" | "fail" | null } | null {
+  const lu = zJetDuGeste.safeParse(detail);
+  return lu.success ? { competence: lu.data.intent.action_id, total: lu.data.check.total, verdict: lu.data.check.verdict } : null;
+}
 
 function nommeLObjet(reste: string, objet: string): boolean {
   const mots = normalizeForMatching(objet).split(/\s+/).filter((m) => m.length >= 3);
@@ -57,10 +68,13 @@ function nommeLObjet(reste: string, objet: string): boolean {
  */
 export async function piegesApresTour(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; entityId: string; text: string; eventId: string | null; aBouge: boolean },
+  p: { campaignId: string; callerId: string; entityId: string; text: string; eventId: string | null; aBouge: boolean; /** V4-242 : le détail du tour ; un jet déjà lancé pour ce geste sert, aucun second dé. */ detail?: unknown },
 ): Promise<string[]> {
   const tournure = premiereTournure(p.text, PIEGES_FR, ["ouvrir", "desarmer", "caler", "couper", "boucher", "effacer", "liberer"]);
   if (!tournure && !p.aBouge) return [];
+  const jet = jetDuGeste(p.detail);
+  // V4-242 : forcer ou crocheter a échoué, l'objet reste fermé et son piège se tait.
+  if (tournure?.cle === "ouvrir" && jet?.verdict === "fail") return [];
   // « Je désarme le piège » sans piège remarqué ici : la même réponse qu'il y ait un piège, un bloc, un lieu, ou rien.
   const rienANeutraliser = async (): Promise<string[]> => {
     if (tournure?.cle !== "desarmer") return [];
@@ -105,7 +119,7 @@ export async function piegesApresTour(
     const instance = bloc.data.traps.find((t) => t.cle === cle);
     const liberation = piege && instance ? palierDuPiege(piege, instance.palier)?.liberation : (piege?.paliers[0]?.liberation ?? null);
     if (!piege || !liberation) return [];
-    const total = serverRng.nextInt(20) + 1 + c.sheet.skills[liberation.competence].mod;
+    const total = jet?.competence === liberation.competence ? jet.total : serverRng.nextInt(20) + 1 + c.sheet.skills[liberation.competence].mod;
     if (total < liberation.dd) return [`${c.entityName} se débat dans le ${piege.nom.toLowerCase()} sans s'en dégager (Force (Athlétisme) ${total} contre DD ${liberation.dd}).`];
     const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
     const pj = porteurs.find((x) => x.cle === c.entityId) ?? { cle: c.entityId, nom: c.entityName, entityId: c.entityId, participant: null, estPj: true };
@@ -131,7 +145,7 @@ export async function piegesApresTour(
       const n = i.piege.neutralisation.find((x) => convient(x) && connu.has(x.requiert));
       if (!n) continue;
       const objets = (c.inventoryData?.items ?? []).flatMap((it) => ("ref" in it && it.ref.kind === "rule" && it.qty > 0 ? [it.ref.key] : []));
-      const total = n.facon === "test" ? serverRng.nextInt(20) + 1 + c.sheet.skills[n.competence].mod : undefined;
+      const total = n.facon !== "test" ? undefined : jet?.competence === n.competence ? jet.total : serverRng.nextInt(20) + 1 + c.sheet.skills[n.competence].mod;
       const issue = tenterDeNeutraliser(i.piege, n, { qui: c.entityName, connu, objets, ...(total !== undefined ? { total } : {}) });
       if (issue.kind === "impossible") return [`${issue.raison}.`];
       if (issue.kind === "rate") return [issue.fait];

@@ -1,3 +1,4 @@
+import type { VersionPubliee } from "@/src/core/poste/versionPubliee";
 import { repartirMondes, type MondeAccueil } from "@/lib/ui/accueil";
 
 /**
@@ -17,6 +18,8 @@ export interface DonneesCompte {
   /** Les mondes dont on est propriétaire, supprimés avec le compte. */
   mondesPossedes: string[];
   contexte: { mene: number; joue: number; solo: number };
+  /** V4-7 : l'app à installer ; `null` quand rien n'est à proposer à cette personne. */
+  appAInstaller: VersionPubliee | null;
 }
 
 export function compteDuContexte(mondes: MondeAccueil[]): DonneesCompte["contexte"] {
@@ -24,11 +27,20 @@ export function compteDuContexte(mondes: MondeAccueil[]): DonneesCompte["context
   return { mene: jeMene.length, joue: jeJoue.length, solo: enSolo.length };
 }
 
-export type SectionCompte = "identite" | "connexion" | "ia" | "invitation" | "apparence" | "langue" | "suppression";
+/**
+ * V4-7 — l'app installée sert à mener une table ou à jouer en solo : qui joue
+ * seulement à la table d'une autre personne reste dans son navigateur. Sur un
+ * poste, elle est déjà là et se met à jour seule.
+ */
+export function proposerLApp(contexte: DonneesCompte["contexte"], surUnPoste: boolean): boolean {
+  return !surUnPoste && (contexte.mene > 0 || contexte.solo > 0);
+}
 
-/** Les sections dans l'ordre décidé ; « Mon lien d'invitation » seulement pour qui a rejoint par un lien. */
-export function sectionsCompte(params: { aRejointParUnLien: boolean }): SectionCompte[] {
+export type SectionCompte = "identite" | "connexion" | "ia" | "app" | "invitation" | "apparence" | "langue" | "suppression";
+
+/** Les sections dans l'ordre décidé ; « Mon lien d'invitation » seulement pour qui a rejoint par un lien, « L'app sur ton ordinateur » seulement s'il y en a une à proposer. */
+export function sectionsCompte(params: { aRejointParUnLien: boolean; avecApp: boolean }): SectionCompte[] {
   // V3.1-224 : « Mon fournisseur d'IA » juste après la connexion — c'est un réglage du compte, pas un goût d'affichage.
-  const toutes: SectionCompte[] = ["identite", "connexion", "ia", "invitation", "apparence", "langue", "suppression"];
-  return params.aRejointParUnLien ? toutes : toutes.filter((s) => s !== "invitation");
+  const toutes: SectionCompte[] = ["identite", "connexion", "ia", "app", "invitation", "apparence", "langue", "suppression"];
+  return toutes.filter((s) => (s !== "invitation" || params.aRejointParUnLien) && (s !== "app" || params.avecApp));
 }

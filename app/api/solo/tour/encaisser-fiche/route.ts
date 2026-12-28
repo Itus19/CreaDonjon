@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { playEncashedTurnFromRoll } from "@/src/server/services/turnLoop";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
+import { partieSansRecit } from "@/src/server/ai/resolveProvider";
+import { jouerLesSuitesDuJet } from "@/src/server/services/suitesDuJet";
 import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse, OffreInspirationResponse } from "@/lib/solo/types";
 import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
@@ -139,7 +141,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(offre, { status: 200 });
   }
 
-  const result: EncashedTurnOutcome = outcome;
+  // V4-242 : les suites du tour ; le journal les garde, le récit demandé ensuite les relit.
+  const result: EncashedTurnOutcome = await jouerLesSuitesDuJet(supabase, outcome, {
+    campaignId: parsed.data.campaignId,
+    world: { id: world.id, slug: world.slug },
+    locale,
+    callerId: user.id,
+    entityId: parsed.data.entityId,
+    sansRecit: await partieSansRecit(supabase, parsed.data.campaignId),
+  });
   const intentText = (result.record.detail.intent as { text?: string } | undefined)?.text ?? "";
 
   // La narration : TOUJOURS apres, TOUJOURS best-effort — meme raison et

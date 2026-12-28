@@ -52,6 +52,12 @@ const METTRE_UN_CACHE_FR = ["mets", "met", "mettre", "noue", "nouer", "enroule",
 );
 const GLISSER_UN_OBJET_FR = ["glisse", "glisser"].flatMap((verbe) => ["le", "la", "les", "l", "mon", "ma", "mes", "un", "une"].map((article) => `${verbe} ${article}`));
 
+/** V4-23 — Prendre à quelqu'un sans qu'il le voie. */
+const VERBES_DU_VOL_FR = [
+  ...["derobe", "derober", "chaparde", "chaparder", "chipe", "chiper", "fais les poches", "faire les poches", "lui vole", "lui voler"],
+  ...["vole", "voler"].flatMap((v) => ["la", "le", "les", "sa", "son", "ses", "une", "un", "des"].map((d) => `${v} ${d}`)),
+];
+
 /**
  * V3-B1 — Les verbes que la barre d'intention reconnait.
  *
@@ -127,9 +133,10 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
   { kind: "skill_check", actionId: "acrobatics", terms: ["esquive", "esquiver", "roule", "rouler"] },
   { kind: "skill_check", actionId: "persuasion", terms: ["persuade", "persuader", "convaincs", "convaincre", "negocie", "negocier"] },
   { kind: "skill_check", actionId: "intimidation", terms: ["intimide", "intimider", "menace", "menacer"] },
-  { kind: "skill_check", actionId: "deception", terms: ["mens", "mentir", "bluffe", "bluffer"] },
+  { kind: "skill_check", actionId: "deception", terms: ["mens", "mentir", "bluffe", "bluffer", "dupe", "duper", "escroque", "escroquer", "arnaque", "arnaquer"] },
   { kind: "skill_check", actionId: "stealth", terms: ["cache", "cacher", "faufile", "faufiler", ...VERBES_COUVRIR_FR, ...METTRE_UN_CACHE_FR] },
-  { kind: "skill_check", actionId: "sleight_of_hand", terms: ["crochete", "crocheter", "subtilise", "subtiliser", "escamote", "escamoter", "dissimule", "dissimuler", ...GLISSER_UN_OBJET_FR] },
+  // V4-23 : un vol se joue aussi au jet, sinon le moteur ne saurait pas s'il s'est vu. « vole » seul reste au vol des oiseaux.
+  { kind: "skill_check", actionId: "sleight_of_hand", terms: [...VERBES_DU_VOL_FR, "crochete", "crocheter", "subtilise", "subtiliser", "escamote", "escamoter", "dissimule", "dissimuler", ...GLISSER_UN_OBJET_FR] },
   { kind: "skill_check", actionId: "medicine", terms: ["soigne", "soigner", "stabilise", "stabiliser"] },
   { kind: "skill_check", actionId: "survival", terms: ["piste", "pister", "traque", "traquer"] },
   { kind: "skill_check", actionId: "insight", terms: ["jauge", "jauger", "sonde", "sonder"] },

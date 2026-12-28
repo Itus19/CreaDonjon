@@ -7,6 +7,9 @@ import { getRollWindow } from "@/src/server/repos/rollWindows";
 import { answerRollWindow, continueRollWindow, resumeRollWindow } from "@/src/server/services/rollWindowResume";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
+import { getWorldById } from "@/src/server/repos/worlds";
+import { partieSansRecit } from "@/src/server/ai/resolveProvider";
+import { jouerLesSuitesDuJet } from "@/src/server/services/suitesDuJet";
 import type { ResumedRoll } from "@/src/server/services/rollWindowResume";
 import type { Locale } from "@/src/i18n/request";
 import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
@@ -50,14 +53,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: "Cette fenêtre ne se reprend pas (pas ton jet, encore ouverte, ou déjà reprise)." }, { status: 409 });
     }
     const resumed = await resumeRollWindow(supabase, { windowId, campaignId, callerId: user.id, locale });
-    await narrerSiTourSolo(supabase, { campaignId, userId: user.id, resumed });
+    await narrerSiTourSolo(supabase, { campaignId, userId: user.id, locale, resumed });
     return NextResponse.json({ ok: true, closed: true, resumed }, { status: 200 });
   }
   const result =
     action.action === "answer"
       ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}), ...(action.second_target ? { secondTarget: action.second_target } : {}), ...(action.after ? { after: action.after } : {}) })
       : await continueRollWindow(supabase, { windowId, callerId: user.id, locale });
-  if (result.ok && result.resumed) await narrerSiTourSolo(supabase, { campaignId, userId: user.id, resumed: result.resumed });
+  if (result.ok && result.resumed) await narrerSiTourSolo(supabase, { campaignId, userId: user.id, locale, resumed: result.resumed });
   if (!result.ok && result.reason === "invalid_target") return NextResponse.json({ error: "Cette créature n'est pas une cible possible." }, { status: 400 });
   if (!result.ok && result.reason === "invalid_strikes") return NextResponse.json({ error: "Ces Frappes malicieuses ne tiennent pas (trop de dés, ou un effet impossible)." }, { status: 400 });
   if (!result.ok) return NextResponse.json({ error: result.reason === "not_found" ? "Fenêtre introuvable." : "Cette réponse ne t'appartient pas, ou la fenêtre est fermée." }, { status: result.reason === "not_found" ? 404 : 403 });
@@ -72,13 +75,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
  */
 async function narrerSiTourSolo(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  params: { campaignId: string; userId: string; resumed: ResumedRoll },
+  params: { campaignId: string; userId: string; locale: Locale; resumed: ResumedRoll },
 ): Promise<void> {
   if (params.resumed.origin !== "solo_turn") return;
-  const tour = params.resumed.result;
-  if ("error" in tour || "window" in tour || !tour.record.eventId) return;
+  const repris = params.resumed.result;
+  if ("error" in repris || "window" in repris) return;
   const campaign = await getCampaignById(supabase, params.campaignId);
-  if (!campaign) return;
+  const world = campaign ? await getWorldById(supabase, campaign.world_id) : null;
+  if (!campaign || !world) throw new Error(`Partie sans monde : ${params.campaignId}`);
+  // V4-242 : les suites du tour d'abord ; le tour rendu à l'écran est celui qu'elles complètent.
+  const tour = await jouerLesSuitesDuJet(supabase, repris, {
+    campaignId: params.campaignId,
+    world: { id: world.id, slug: world.slug },
+    locale: params.locale,
+    callerId: params.userId,
+    entityId: params.resumed.entityId,
+    sansRecit: await partieSansRecit(supabase, params.campaignId),
+  });
+  params.resumed.result = tour;
+  if (!tour.record.eventId) return;
   const narre = await narrerTourSoloSansFaillir(supabase, {
     worldId: campaign.world_id,
     campaignId: params.campaignId,

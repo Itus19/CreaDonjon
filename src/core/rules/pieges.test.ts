@@ -7,6 +7,7 @@ import {
   declenche,
   effetsDuPiege,
   facetteDuPiege,
+  gesteDePiege,
   neutralisationsPossibles,
   palierDuPiege,
   piegeDeLInstance,
@@ -273,5 +274,12 @@ describe("V4-195 — le Glyphe de garde posé par un sort", () => {
 
   it("une clé inconnue : rien", () => {
     expect(piegeDeLInstance({ ...glyphe, cle: "inconnu" })).toBeNull();
+  });
+});
+
+describe("gesteDePiege (V4-242)", () => {
+  it("reconnaît ce que le moteur des pièges joue seul, et laisse le reste à la lecture ordinaire", () => {
+    for (const p of ["je désarme le piège", "J'essaie de désamorcer l'aiguille", "je coupe le fil", "j'efface le glyphe", "je me dégage du filet"]) expect(gesteDePiege(p), p).toBe(true);
+    for (const p of ["je me dégage de son étreinte", "je coince la porte", "je crochète le coffre", "je fouille la pièce", "si je désarme le piège"]) expect(gesteDePiege(p), p).toBe(false);
   });
 });
