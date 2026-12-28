@@ -17,6 +17,7 @@ const MESSAGES = {
   wall: { status: 409, error: "Un mur bloque le passage : contourne-le." },
   too_far: { status: 409, error: "L'arme spirituelle ne va pas si loin ce tour-ci (18 m au lancer, puis 6 m par tour)." },
   no_fly: { status: 409, error: "Ce personnage n'a pas de vitesse de vol." },
+  leashed: { status: 409, error: "Tenu en duel : ce personnage ne peut pas s'éloigner volontairement si loin de son adversaire." },
   jump_too_far: { status: 409, error: "Trop loin pour un saut." },
   void: { status: 409, error: "Le vide ne se traverse pas à pied : choisis « Voler » ou saute par-dessus." },
   no_run_up: { status: 409, error: "Pas la place de prendre son élan : il faut 3 m libres derrière (sans obstacle ni créature)." },

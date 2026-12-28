@@ -12,7 +12,7 @@ import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marques
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
-import { expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { expirerApresGeste, expirerLesEffetsDeLaSource } from "@/src/server/services/effectExpiry";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -2441,6 +2441,9 @@ async function finishResolution(
       const auContact = !pending.ranged_shot && !pending.ammunition && tenue !== null && !("error" in tenue) && !tenue.weapon.isRanged;
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"], melee: auContact });
       for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+      // V4-247 (Duel forcé) : attaquer un autre ennemi fait tomber ce que le personnage a posé sur un autre.
+      const liens = pending.target_id ? await expirerLesEffetsDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, gestes: [hit ? "attack_hit" : "attack_miss"], cibles: [pending.target_id] }) : [];
+      for (const t of liens) facts.push(`${t.label} : l'effet prend fin.`);
     }
     // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).
     const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
