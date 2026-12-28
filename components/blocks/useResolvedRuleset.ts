@@ -5,6 +5,7 @@ import type { ResolvedRuleset } from "@/src/core/rules/sheet";
 import type { ChoiceSource, FeatChoiceData } from "@/src/core/rules/choices";
 import type { ArmorData, ItemCost, WeaponData } from "@/src/core/rules/srdMapping";
 import { DEFAULT_CURRENCY_SYSTEM, type CurrencySystem } from "@/src/core/rules/currency";
+import type { RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
 import type { DeclaredModifier } from "@/src/core/rules/sheet";
 import type { ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
@@ -51,6 +52,8 @@ export interface ResolvedRulesetView {
   cost: Record<string, ItemCost | null>;
   /** Niveau de sort (0 = tour de magie), par cle de regle (tri Magie, V1-C6). */
   spellLevels: Record<string, number | null>;
+  /** V4-211 : les options au jet des sorts connus ou accordés qui en portent (Coup au but). */
+  spellRollOptions: Record<string, RollOption[]>;
   /** Niveaux ou chaque classe accorde une amelioration de caracteristique, par cle de classe (V2-G1, montee de niveau accompagnee). */
   asiGrantedLevels: Record<string, number[]>;
   /** Les trois caracteristiques de l'historique choisi (V2-G7, bonus +2/+1) — `null` si aucun historique choisi ou si sa fiche n'en porte aucune. */
@@ -86,6 +89,7 @@ const EMPTY: ResolvedRulesetView = {
   weight: {},
   cost: {},
   spellLevels: {},
+  spellRollOptions: {},
   asiGrantedLevels: {},
   backgroundAbilityScores: null,
   choiceSources: [],

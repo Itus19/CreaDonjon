@@ -63,7 +63,8 @@ Ce qui **reste du tour** et la façon de se déplacer : action, action bonus, r�
 Une règle qui **change un jet au moment où on le lance** : un avantage choisi (Témérité), une dépense ajoutée (Châtiment, Métamagie, Surcharge), un dé gardé en réserve (Inspiration), une cible épargnée.
 
 - Une **pastille à cocher dans la fenêtre du jet**, avec son coût. Jamais un bouton de plus sur la fiche, jamais une question après le jet (sauf si la règle dit « après avoir vu le dé » : c'est alors une demande, §2.1).
-- **Composant** : les pastilles de `OutilDes` (`rangeesDePastilles`). Cette forme tient déjà.
+- **Composant** : les pastilles de `OutilDes` (`rangeesDePastilles`), déduites des fiches par `useOptionsAuJet`.
+- **La fiche de la règle le dit** (bloc `roll_options`, brique A14, ADR 0190) : à quel jet, sous quel libellé, et ce que cocher demande. Jamais une liste par classe dans l'interface.
 
 ### 2.6 La pastille sur la créature
 
@@ -71,7 +72,7 @@ Ce qu'une créature **porte** : un état, une marque, une aura qui la couvre, un
 
 - Dans la capsule des états du volet et sur sa ligne de l'ordre du tour ; « × » pour retirer quand on en a le droit, « + » pour ajouter (MJ). La source se lit au survol.
 - Une pastille ne porte pas de bouton d'action : ce qu'elle permet de faire (se libérer, éteindre) est une rangée d'action.
-- **Composants d'aujourd'hui** : la capsule des états de `BandeauDeCombat`, `OrdreDuTourCompact`, les hooks `usePastillesDu…` (un par classe, à réunir).
+- **Composants d'aujourd'hui** : la capsule des états de `BandeauDeCombat`, `OrdreDuTourCompact`. Les créatures à portée d'une option (`other_creature_m`) viennent de `lib/ui/creaturesAutour.ts`.
 
 ### 2.7 L'outil du MJ hors combat
 
@@ -93,7 +94,7 @@ Les codes sont ceux de `docs/briques-de-regles.md`.
 | A7 réaction à un jet, A8 réaction à un événement, A10 chute à 0 PV avec un choix, A12 proposée après un sort, C1 sauvegarde demandée à un PJ, D2 sauvegarde répétée d'un PJ | Demande |
 | B2 zone, C11 déplacement forcé, C12 téléportation, D5 et D6 zones qui durent, les murs, E3 lumière dirigée | Geste sur le plan |
 | C8 budget accordé, E5 attaques par action et action en action bonus, les allures (E3 vitesses) | Capsule du tour |
-| E6 et E7 quand la personne choisit, toute dépense ajoutée à un jet (A2 payé au jet), B5 marque à poser au coup | Option au jet |
+| E6 et E7 quand la personne choisit, toute dépense ajoutée à un jet (A2 payé au jet), B5 marque à poser au coup : la fiche porte A14 | Option au jet |
 | C6 état, C7 modificateur ponctuel, D1 effet qui dure, D3 jeton, D4 aura, D8 à D10, C18 conduite imposée, B5 marque portée, E3 lumière tenue | Pastille sur la créature |
 | A2 et A5 ressources et charges | L'égaliseur de la fiche (catalogue, planche 6) ; une pastille sur la créature tant qu'un effet court |
 | G1 à G4, afflictions, milieu, pièges | Outil du MJ hors combat |
@@ -115,6 +116,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (branchée à la table par V4-203, en solo par V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (barre et mode de pose communs, V4-209 et V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (branchée à la table par V4-203, en solo par V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (barre et mode de pose communs, V4-209 et V4-210). Les pastilles de ressource par classe sont réunies (V4-211). La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.
