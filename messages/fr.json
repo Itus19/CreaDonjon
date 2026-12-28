@@ -4195,6 +4195,7 @@
     "frappeSecondeCible": "Aussi près de la main du mage :",
     "autreCible": "Vise aussi :",
     "allieOrdonne": "Allié qui reçoit l'ordre :",
+    "optionApres": "Puis :",
     "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",

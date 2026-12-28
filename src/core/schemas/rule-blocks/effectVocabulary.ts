@@ -62,6 +62,11 @@ export const zEffectArea = z.object({
    * joueuse comme MJ. Absent : toute créature dans la zone est visée.
    */
   chosen: z.literal(true).optional(),
+  /**
+   * V4-197 (Foulée des fées) : « l'espace que vous venez de quitter » : avec `origin: "self"`, la zone part de la place
+   * de départ de la dernière téléportation de qui agit (`departDeTeleportation.ts`), pas de sa place actuelle.
+   */
+  from_departure: z.literal(true).optional(),
 });
 export type EffectArea = z.infer<typeof zEffectArea>;
 
