@@ -16,6 +16,7 @@ import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
+import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
@@ -253,7 +254,10 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     try {
       const histoire = await raconterUneHistoire(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
       if (histoire.facts.length > 0) return histoire;
-      return await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      const lieu = await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      if (lieu.facts.length > 0) return lieu;
+      // V4-217 — « où trouver un tripot ? » : un lieu du vice de la ville, ouvert ou caché.
+      return await repondreSurLeVice(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
     } catch (erreur) {
       console.error("Histoires des environs impossibles à raconter", erreur);
       return { facts: [], sceneARelire: false };
