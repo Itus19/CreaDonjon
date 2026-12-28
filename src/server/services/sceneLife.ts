@@ -15,6 +15,9 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listWorksAtForPlace } from "@/src/server/repos/relations";
 import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
 import type { LigneAgenda } from "@/src/core/worldgen/agenda";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
+import { getCalendar } from "@/src/server/services/worlds";
 import { regimeAt, zRegimeBlockData, type RegimeValues } from "@/src/core/worldgen/regime";
 
 type TypedClient = SupabaseClient<Database>;
@@ -38,13 +41,16 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
  * V3.2-32 : l'agenda encore valable de la partie (rendez-vous, états) est lu
  * avec, en parallèle : une quatrième lecture, au changement de lieu seulement.
  *
+ * V4-215 : une lecture de plus, le calendrier du monde, dans une ville qui a
+ * une foire ou un pèlerinage (`history_present.passages`).
+ *
  * `null` quand rien ne dit ce qu'est le lieu (ni l'entrée « Type » de son
  * infobox, ni son nom) : la présence reste celle posée à la main.
  */
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
   params: { worldId: string; campaignId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number; now: number }
-): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null; cityId: string | null } | null> {
+): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null; cityId: string | null; annee?: RepereDeLAnnee } | null> {
   const chain = placeChain(params.locationId, params.edges);
   const [entities, blocks, workerIds, agendaRows] = await Promise.all([
     listEntitiesByIds(supabase, [params.locationId]),
@@ -88,5 +94,7 @@ export async function lireLaVieDuLieu(
   const regime = parsedRegime?.success ? regimeAt(parsedRegime.data, week) : null;
   // V3.2-38 : la page de la ville au bloc `settlement`, d'où se tirent ses notables.
   const cityId = facts.find((f) => f.settlement)?.id ?? null;
-  return { placeType, settlement, workers, agenda, regime, cityId };
+  // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu seulement dans une ville qui a des passages.
+  const annee = settlement.history_present?.passages?.some((p) => p.weeks !== null) ? repereDeLaVille(await getCalendar(supabase, params.worldId), settlement) : undefined;
+  return { placeType, settlement, workers, agenda, regime, cityId, ...(annee ? { annee } : {}) };
 }

@@ -1,0 +1,293 @@
+import { ELIGIBLES, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
+import type { Mores } from "../../moeurs";
+import type { TronesDeLHistoire } from "../lineages";
+import type { HistoryEvent } from "../simulate";
+import * as Co from "./couches";
+import type { WorldSimState } from "./etat";
+import { eventId, type Cause, type SimEvent } from "./journal";
+import { tomber, type TravailGuerres } from "./guerres";
+import { moresAuRang } from "./moeurs";
+import type { MondeSim } from "./monde";
+import { changerDeMaitre, liensDepuis, type TravailPolitique } from "./politique";
+import { fonder } from "./revoltes";
+import type { TroneSim } from "./trones";
+
+/**
+ * V4-44 (spec §23) — à chaque fin de règne, la loi du royaume dit qui
+ * hérite : une régence quand c'est un enfant, une crise quand la règle ne
+ * tranche pas, un partage quand les héritiers se divisent les villes, une
+ * union quand le trône est vide et qu'un mariage donne un droit au voisin.
+ * Chaque fait porte la fin de règne qui l'a causé. La couche `regnes`
+ * l'appelle ; rien ne se tire les autres années.
+ */
+
+const tirage = Co.tirage;
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+/** La part des règnes finis sans héritier ; plus haut quand la moitié des enfants ne peut pas régner. */
+const SANS_HERITIER = 0.1;
+const SANS_HERITIER_FERME = 0.18;
+/** L'héritier ou l'héritière est encore enfant. */
+const ENFANT = 0.12;
+const REGENCE_MIN = 3;
+const REGENCE_ECART = 11;
+/** Un partage a au moins deux enfants, six fois sur dix ; ils se divisent alors les villes une fois sur trois. */
+const PLUSIEURS = 0.6;
+const DIVISION = 0.35;
+/** Il faut au moins six villes à partager, et deux à la nouvelle couronne. */
+const VILLES_A_PARTAGER = 6;
+const PART_MIN = 2;
+/** La chance d'une crise quand la règle ne suffit pas, avant la stabilité. */
+const CRISE: Record<LoiDeSuccession, number> = { primogeniture: 0.04, partition: 0.12, election: 0.12, designation: 0.1 };
+const CRISE_SANS_HERITIER = 0.7;
+const CRISE_ANNEES = 6;
+/** Une crise ébranle le royaume d'un coup, puis pèse tant qu'elle dure (`trones.ts`, `troubleDeLEtat`). */
+const SECOUSSE = 0.15;
+/** Une crise sur quatre fait changer la loi. */
+const LOI_CHANGEE = 0.25;
+/** Un mariage avec une maison voisine et amie. */
+const MARIAGE = 0.35;
+const MARIAGE_RELATION = 0.15;
+const MARIAGE_AMITIE = 0.2;
+/** Un mariage donne un droit sur le trône pendant trois générations ; il se réalise huit fois sur dix. */
+const DROIT_ANNEES = 80;
+const UNION = 0.8;
+
+/** Des mœurs mesurées, pour un monde simulé sans elles. */
+const MESUREES: Mores = [0, 0, 0, 0, 0, 0];
+
+function troneDe(state: WorldSimState, e: number, graine: number, t: TravailPolitique, impose: LoiDeSuccession | undefined): TroneSim {
+  const trones = state.successions!.trones;
+  while (trones.length <= e) trones.push(null);
+  const deja = trones[e];
+  if (deja) return deja;
+  const mores = state.moeurs && t.capitale[e] >= 0 ? moresAuRang(state.moeurs.villes, t.capitale[e]) : MESUREES;
+  const neuf: TroneSim = {
+    loi: LOIS_DE_SUCCESSION.indexOf(impose ?? loiDesMoeurs(mores, tirage(graine, e, 900))),
+    eligibles: ELIGIBLES.indexOf(eligiblesDesMoeurs(mores, tirage(graine, e, 901))),
+    trouble: null,
+    mariage: null,
+  };
+  trones[e] = neuf;
+  return neuf;
+}
+
+export interface OutilsDuTrone {
+  graine: number;
+  monde: MondeSim;
+  politique: TravailPolitique;
+  guerres: TravailGuerres;
+  emit: Emit;
+  /** Une loi pour tous (tests). */
+  loi?: LoiDeSuccession;
+}
+
+/** L'année d'un trône qui ne change pas de tête : la loi se tire à la naissance, le trouble finit à son heure. */
+export function veillerSurLeTrone(state: WorldSimState, e: number, year: number, o: OutilsDuTrone): void {
+  if (!state.successions) return;
+  const trone = troneDe(state, e, o.graine, o.politique, o.loi);
+  const x = trone.trouble;
+  if (x === null || year < x.jusqua) return;
+  // Un trouble écrit sans fin (il courait encore au présent) se récrit avec elle.
+  if (year >= state.presentYear) o.emit(evenementDuTrouble(state, e, trone, x.jusqua), causeDuTrouble(state, e, x));
+  trone.trouble = null;
+}
+
+function evenementDuTrouble(state: WorldSimState, e: number, trone: TroneSim, fin: number | null): Extract<HistoryEvent, { kind: "succession" }> {
+  const x = trone.trouble!;
+  return {
+    kind: "succession",
+    year: x.depuis,
+    endYear: fin,
+    stateId: state.states[e].id,
+    otherStateId: null,
+    outcome: x.genre === 1 ? "crisis" : "regency",
+    law: LOIS_DE_SUCCESSION[trone.loi],
+    newLaw: null,
+    reason: x.raison >= 0 ? RAISONS_DE_CRISE[x.raison] : null,
+    siteIds: [],
+  };
+}
+
+const CAUSE: Record<RaisonDeCrise, "sans_heritier" | "heritiers_rivaux" | "vote_conteste" | "choix_conteste"> = {
+  no_heir: "sans_heritier",
+  rival_heirs: "heritiers_rivaux",
+  disputed_vote: "vote_conteste",
+  disputed_choice: "choix_conteste",
+};
+
+/** La fin du règne qui a ouvert le trouble : la dernière de cet État. */
+function finDuRegne(state: WorldSimState, e: number, year: number): string {
+  return eventId("ruler_death", year, `${state.states[e].id}:${state.states[e].reignOrdinal - 1}`);
+}
+
+function causeDuTrouble(state: WorldSimState, e: number, x: NonNullable<TroneSim["trouble"]>): Cause {
+  const because = [eventId("ruler_death", x.depuis, `${state.states[e].id}:${x.regne}`)];
+  return x.genre === 0 ? { kind: "heritier_enfant", because } : { kind: CAUSE[RAISONS_DE_CRISE[x.raison]], because };
+}
+
+function ouvrirLeTrouble(state: WorldSimState, e: number, year: number, trone: TroneSim, trouble: NonNullable<TroneSim["trouble"]>, newLaw: LoiDeSuccession | null, o: OutilsDuTrone): void {
+  trone.trouble = trouble;
+  const event = evenementDuTrouble(state, e, trone, trouble.jusqua < state.presentYear ? trouble.jusqua : null);
+  o.emit({ ...event, newLaw }, causeDuTrouble(state, e, trouble));
+}
+
+/**
+ * Le royaume se divise : la deuxième couronne va dans la plus grande ville
+ * hors de la capitale, et prend les villes plus proches d'elle. Rend `false`
+ * quand il n'y a pas de quoi partager.
+ */
+function partager(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): boolean {
+  const { monde, politique: tp } = o;
+  // Dans la fenêtre de convergence, la carte reprend la main : plus de couronne neuve.
+  if (year >= tp.convergence) return false;
+  const capitale = tp.capitale[e];
+  const siennes: number[] = [];
+  for (let i = 0; i < monde.siteIds.length; i++) if (state.politique.maitre[i] === e && state.sites[i].founded) siennes.push(i);
+  if (capitale < 0 || siennes.length < VILLES_A_PARTAGER) return false;
+  const pop = state.population.pop;
+  const siege = siennes.filter((i) => i !== capitale).reduce((a, b) => (pop[b] > pop[a] ? b : a));
+  const deLaCapitale = liensDepuis(monde, [capitale]);
+  const duSiege = liensDepuis(monde, [siege]);
+  const part = siennes.filter((i) => i !== capitale && duSiege[i] >= 0 && (deLaCapitale[i] < 0 || duSiege[i] < deLaCapitale[i]));
+  if (part.length < PART_MIN) return false;
+  const because = [finDuRegne(state, e, year)];
+  const id = state.states[e].id;
+  const partage = eventId("succession", year, `${id}:partition`);
+  const neuf = fonder(state, part, e, year, { kind: "partage", because: [partage] }, monde, tp, o.guerres, o.emit);
+  o.emit(
+    { kind: "succession", year, endYear: null, stateId: id, otherStateId: state.states[neuf].id, outcome: "partition", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: part.slice(0, 20).map((i) => monde.siteIds[i]) },
+    { kind: "partage", because },
+  );
+  // La couronne neuve garde la loi de la famille.
+  const trones = state.successions!.trones;
+  while (trones.length <= neuf) trones.push(null);
+  trones[neuf] = { loi: trone.loi, eligibles: trone.eligibles, trouble: null, mariage: null };
+  return true;
+}
+
+/** Le trône vide revient au voisin qu'un mariage y a lié : une seule couronne, ou une couronne sous l'autre. */
+function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): boolean {
+  const { politique: tp } = o;
+  const m = trone.mariage;
+  if (m === null || year - m.annee > DROIT_ANNEES || year >= tp.convergence) return false;
+  const b = m.etat;
+  const g = state.guerres;
+  if (!state.states[b]?.founded || state.politique.relation[e][b] < 0 || g.suzerain[e] === b || g.suzerain[b] === e) return false;
+  if (tirage(o.graine, e, 906) >= UNION) return false;
+  // Un État de la carte doit vivre encore au présent : c'est l'autre qui se fond en lui, ou il garde sa couronne sous celle du voisin.
+  const [garde, fondu] = state.states[e].passe ? [b, e] : state.states[b].passe ? [e, b] : [b, -1];
+  const mariage = eventId("succession", m.annee, `${[state.states[e].id, state.states[b].id].sort()[0]}:marriage`);
+  o.emit(
+    { kind: "succession", year, endYear: null, stateId: state.states[e].id, otherStateId: state.states[b].id, outcome: "union", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: "no_heir", siteIds: [] },
+    { kind: "mariage", because: [mariage, finDuRegne(state, e, year)] },
+  );
+  if (fondu < 0) {
+    g.suzerain[e] = b;
+    g.vassalDepuis[e] = year;
+    return true;
+  }
+  const maitre = state.politique.maitre;
+  for (let i = 0; i < maitre.length; i++) if (maitre[i] === fondu && state.sites[i].founded) changerDeMaitre(state, i, garde, year, tp);
+  const union = eventId("succession", year, `${state.states[e].id}:union`);
+  tomber(state, fondu, year, "union", { kind: "mariage", because: [union] }, o.monde, tp, o.guerres, o.emit);
+  return true;
+}
+
+/** Une succession sans histoire : la famille se lie parfois à une maison voisine et amie. */
+function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): void {
+  if (tirage(o.graine, e, 907) >= MARIAGE) return;
+  const S = state.states.length;
+  const relation = state.politique.relation;
+  let b = -1;
+  let mieux = 0;
+  for (let x = 0; x < S; x++) {
+    if (x === e || !state.states[x].founded || o.politique.voisin[e * S + x] !== 1 || relation[e][x] < MARIAGE_RELATION) continue;
+    const note = relation[e][x] * (0.5 + tirage(o.graine, e, 1_000 + x));
+    if (note > mieux) {
+      mieux = note;
+      b = x;
+    }
+  }
+  if (b < 0) return;
+  const autre = troneDe(state, b, o.graine, o.politique, o.loi);
+  // Deux règnes finis la même année : une maison ne se lie qu'une fois l'an, sinon la frise dirait deux fois le même mariage.
+  if (trone.mariage?.annee === year || autre.mariage?.annee === year) return;
+  trone.mariage = { etat: b, annee: year };
+  autre.mariage = { etat: e, annee: year };
+  relation[e][b] = relation[b][e] = Math.min(1, relation[e][b] + MARIAGE_AMITIE);
+  const [x, y] = [e, b].sort((p, q) => (state.states[p].id < state.states[q].id ? -1 : 1));
+  o.emit({ kind: "succession", year, endYear: null, stateId: state.states[x].id, otherStateId: state.states[y].id, outcome: "marriage", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: [] }, { kind: "avenement", because: [finDuRegne(state, e, year)] });
+}
+
+/** Le règne de l'État `e` vient de finir (`reignOrdinal` compte déjà le suivant) : ce que sa loi en fait. */
+export function succeder(state: WorldSimState, e: number, year: number, o: OutilsDuTrone): void {
+  if (!state.successions) return;
+  const trone = troneDe(state, e, o.graine, o.politique, o.loi);
+  const loi = LOIS_DE_SUCCESSION[trone.loi];
+  const u = (rang: number) => tirage(o.graine, e, rang);
+  const fragile = 1.6 - state.states[e].stabilite;
+
+  const crise = (raison: RaisonDeCrise): void => {
+    let newLaw: LoiDeSuccession | null = null;
+    if (o.loi === undefined && u(908) < LOI_CHANGEE) {
+      const mores = state.moeurs && o.politique.capitale[e] >= 0 ? moresAuRang(state.moeurs.villes, o.politique.capitale[e]) : MESUREES;
+      const autre = loiDesMoeurs(mores, u(909));
+      if (autre !== loi) newLaw = autre;
+    }
+    state.states[e].stabilite = Math.max(0, state.states[e].stabilite - SECOUSSE);
+    state.states[e].causeStabilite = "succession";
+    ouvrirLeTrouble(state, e, year, trone, { genre: 1, depuis: year, jusqua: year + 1 + Math.floor(u(910) * CRISE_ANNEES), raison: RAISONS_DE_CRISE.indexOf(raison), regne: state.states[e].reignOrdinal - 1 }, newLaw, o);
+    if (newLaw !== null) trone.loi = LOIS_DE_SUCCESSION.indexOf(newLaw);
+  };
+
+  // Un règne qui finit pendant une régence ou une crise l'emporte avec lui.
+  if (trone.trouble) {
+    trone.trouble.jusqua = Math.min(trone.trouble.jusqua, year);
+    veillerSurLeTrone(state, e, year, o);
+  }
+
+  if (loi === "election" || loi === "designation") {
+    if (u(902) < CRISE[loi] * fragile) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
+    return marier(state, e, year, trone, o);
+  }
+  if (u(903) < (ELIGIBLES[trone.eligibles] === "all" ? SANS_HERITIER : SANS_HERITIER_FERME)) {
+    if (unir(state, e, year, trone, o)) return;
+    if (u(904) < CRISE_SANS_HERITIER * fragile) return crise("no_heir");
+    return;
+  }
+  if (loi === "partition" && u(905) < PLUSIEURS) {
+    if (u(911) < DIVISION && partager(state, e, year, trone, o)) return;
+    if (u(902) < CRISE.partition * fragile) return crise("rival_heirs");
+  } else if (loi === "primogeniture" && u(902) < CRISE.primogeniture * fragile) return crise("rival_heirs");
+  if (u(912) < ENFANT) {
+    return ouvrirLeTrouble(state, e, year, trone, { genre: 0, depuis: year, jusqua: year + REGENCE_MIN + Math.floor(u(913) * REGENCE_ECART), raison: -1, regne: state.states[e].reignOrdinal - 1 }, null, o);
+  }
+  marier(state, e, year, trone, o);
+}
+
+/**
+ * Ce que les lignées lisent (`lineages.ts`) : la loi d'un trône à une date,
+ * remontée depuis celle du présent par les crises qui l'ont changée, et les
+ * années où une crise s'est ouverte.
+ */
+export function tronesDeLHistoire(sim: { state: WorldSimState; journal: readonly SimEvent[] }): TronesDeLHistoire {
+  const crises = new Map<string, Extract<SimEvent, { kind: "succession" }>[]>();
+  for (const x of sim.journal) if (x.kind === "succession" && x.outcome === "crisis") crises.set(x.stateId, [...(crises.get(x.stateId) ?? []), x]);
+  const rang = new Map(sim.state.states.map((s, e) => [s.id, e]));
+  return {
+    loi: (stateId, year) => {
+      const change = crises.get(stateId)?.find((x) => x.newLaw !== null && x.year >= year);
+      return change?.law ?? LOIS_DE_SUCCESSION[sim.state.successions?.trones[rang.get(stateId) ?? -1]?.loi ?? 0];
+    },
+    crise: (stateId, year) => crises.get(stateId)?.some((x) => x.year === year) ?? false,
+  };
+}
+
+/** La loi de chaque État qui vit. */
+export function loisDesTrones(state: WorldSimState): Map<string, LoiDeSuccession> {
+  return new Map(state.states.flatMap((s, e) => {
+    const trone = state.successions?.trones[e];
+    return s.founded && trone ? [[s.id, LOIS_DE_SUCCESSION[trone.loi]] as const] : [];
+  }));
+}

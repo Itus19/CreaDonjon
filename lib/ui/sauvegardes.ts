@@ -95,19 +95,17 @@ export function appliquerSignal(etat: EtatSauvegardes, signal: SignalSauvegarde)
 export interface QuiRepond {
   userId: string | null;
   isMj: boolean;
-  /** Les demandes qu'une joueuse a laissées au MJ (« Laisser le MJ saisir »). */
-  laisseesAuMj: ReadonlySet<string>;
 }
 
 /**
  * Ce que l'utilisateur a à répondre. Le MJ peut répondre à toutes (la base
- * l'y autorise, `answer_save_request`) ; une joueuse aux siennes, moins celles
- * qu'elle a laissées au MJ. Cosmétique : la barrière reste la fonction en base.
+ * l'y autorise, `answer_save_request`) ; une joueuse aux siennes. Cosmétique :
+ * la barrière reste la fonction en base.
  */
 export function demandesARepondre(liste: readonly DemandeSauvegarde[], qui: QuiRepond): DemandeSauvegarde[] {
   if (qui.isMj) return [...liste];
   if (!qui.userId) return [];
-  return liste.filter((d) => d.target_user_id === qui.userId && !qui.laisseesAuMj.has(d.id));
+  return liste.filter((d) => d.target_user_id === qui.userId);
 }
 
 /** La pastille du dé encoché : les demandes à répondre, où qu'on soit. */

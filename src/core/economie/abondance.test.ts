@@ -48,12 +48,21 @@ const CHEMIN_DU_SEL = monde(
   [route("port", "etape1", 130), route("etape1", "etape2", 130), route("etape2", "mont", 130)],
 );
 
+describe("ce que la terre d'une ville donne (V4-40)", () => {
+  it("une ville minière a du métal à vendre, là où sa plaine n'en donnait pas", () => {
+    const nue = ville("a", "grassland");
+    const miniere = { ...nue, settlement: { ...nue.settlement, resources: ["metal" as const] } };
+    const fer = (s: WorldSite) => NIVEAUX_D_ABONDANCE.indexOf(calculerAbondance(monde([s], [])).niveau("a", "iron"));
+    expect(fer(miniere)).toBeGreaterThan(fer(nue));
+  });
+});
+
 describe("les tables de production", () => {
   it("rend une ligne complète pour chaque biome, de 0 à 4", () => {
     const prod = productionDuBiome("taiga");
     for (const f of FAMILLES_DE_DENREES) expect(prod[f]).toBeGreaterThanOrEqual(0);
     expect(prod.timber).toBe(4);
-    expect(prod.drugs).toBe(prod.remedies);
+    expect(prod.drugs).toBe(1);
   });
 
   it("corrige du relief : le sel et le poisson sur la côte, la pierre et le fer en montagne", () => {

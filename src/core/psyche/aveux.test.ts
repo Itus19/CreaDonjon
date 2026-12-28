@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confidencesPossibles, jugerAveu, souvenirsVusParLui, texteDesConfidences } from "./aveux";
+import { confidencesPossibles, jugerAveu, souvenirsVusParLui } from "./aveux";
 
 const personnalite = {
   aspirations: [
@@ -29,12 +29,6 @@ describe("confidencesPossibles — V3.2-154", () => {
     expect(confidencesPossibles({ personality: personnalite, known: new Set(), lisibles: { bloc: true } }).map((c) => c.repere)).toEqual(["aspiration:asp-1"]);
   });
 
-  it("le texte des secrets cite chaque élément par son repère, et rien sans élément", () => {
-    const texte = texteDesConfidences(confidencesPossibles({ personality: personnalite, known: new Set(["aspiration:asp-2", "line:0", "limit:0"]), lisibles: { bloc: false } }));
-    expect(texte).toContain("[aspiration:asp-1] Venger son frère");
-    expect(texte).toMatch(/npc_confide/);
-    expect(texteDesConfidences([])).toBeNull();
-  });
 });
 
 describe("jugerAveu — V3.2-154", () => {

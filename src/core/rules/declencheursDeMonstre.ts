@@ -316,6 +316,8 @@ export function etatsLevesParLaRegurgitation(conditions: readonly string[]): str
 export function abriTotalDEngloutissement(attaquant: { id: string; conditions: readonly string[] }, cible: { id: string; conditions: readonly string[] }): boolean {
   // V4-184 : le plan éthéré (Saut éthéré de l'araignée de phase) sépare de même ceux qui n'y sont pas.
   if (attaquant.conditions.includes(MARQUE_ETHEREE) !== cible.conditions.includes(MARQUE_ETHEREE)) return true;
+  // V4-247 (Châtiment du ban) : la bannie est seule dans son demi-plan.
+  if (attaquant.id !== cible.id && (attaquant.conditions.includes(MARQUE_DEMI_PLAN) || cible.conditions.includes(MARQUE_DEMI_PLAN))) return true;
   const dedansA = engloutiPar(attaquant.conditions);
   const dedansC = engloutiPar(cible.conditions);
   if (dedansA !== null && dedansA !== cible.id) return true;
@@ -1130,6 +1132,12 @@ export function piqueDe(actions: readonly ActionDeFiche[], vol: number | null): 
 
 /** V4-184 — la marque d'une créature passée sur le plan éthéré (Saut éthéré) : ni elle ni ceux du plan matériel ne s'atteignent. */
 export const MARQUE_ETHEREE = "sur_le_plan_ethere";
+
+/**
+ * V4-247 (Châtiment du ban) — la marque d'une créature bannie dans un demi-plan : personne ne l'atteint, et elle
+ * n'atteint personne, tant que l'effet qui la pose dure (seule, chacune dans le sien).
+ */
+export const MARQUE_DEMI_PLAN = "dans_un_demi_plan";
 
 /** « The spider teleports from the Material Plane to the Ethereal Plane or vice versa. » Une action bonus. */
 export function sautEthereDe(actions: readonly ActionDeFiche[]): { nom: string } | null {

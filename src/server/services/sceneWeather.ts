@@ -84,7 +84,8 @@ export async function loadWeatherContext(
       seed: deriveSeed(seedForGame(gameSeed, ciel.seed), "meteo"),
       calendar,
       roomBlocks,
-      buildingHint: false,
+      // V4-214 : au relais, on est à l'abri d'une auberge.
+      buildingHint: params.voyage?.relais?.entityId === params.locationId,
       elevationM: climate.success ? (climate.data.elevation_m ?? null) : null,
       biome: ciel.biome,
     };
@@ -95,7 +96,7 @@ export async function loadWeatherContext(
     seed: settlement ? deriveSeed(seedForGame(gameSeed, settlement.seed), "meteo") : deriveSeed(gameSeed, "meteo", params.worldId, cityId ?? params.locationId),
     calendar,
     roomBlocks,
-    buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list"),
+    buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list" && (b.data as { shop?: unknown } | null)?.shop !== "market"),
     elevationM: settlement?.climate?.elevation_m ?? null,
     biome: settlement?.biome ?? null,
   };

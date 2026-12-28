@@ -36,7 +36,7 @@ function route(): AbstractWorld {
   };
 }
 
-const resumeDe = (sim: Simulation) => ({ present: presentDeLaSimulation(sim), towns: [], states: [], climate: { globalAnomalyC: 0, centuryTrendC: 0 } }) as unknown as HistorySummary;
+const resumeDe = (sim: Simulation) => ({ present: presentDeLaSimulation(sim, route()), towns: [], states: [], climate: { globalAnomalyC: 0, centuryTrendC: 0 } }) as unknown as HistorySummary;
 const gensDe = (sim: Simulation, id: string) => {
   const present = presentPourLaVille(presentDe(id, resumeDe(sim))!);
   return repartitionMelee(repartitionsDeLaVille({ peoples: [], history_present: zSettlementHistoryPresent.parse(present) }, { graine: 0, cle: id }));
@@ -73,7 +73,7 @@ describe("les lignées (V4-32)", () => {
   });
 
   it("le résumé les garde en entiers, avec la graine et le climat de chaque pays", () => {
-    const { ancestry } = zHistoryPresent.parse(presentDeLaSimulation(sim));
+    const { ancestry } = zHistoryPresent.parse(presentDeLaSimulation(sim, route()));
     expect(ancestry!.seed).toBe(11);
     expect(ancestry!.peoples.map(([, c]) => c)).toEqual(climatsDesPeuples(sim.monde));
     expect(ancestry!.peoples[nord][1]!).toBeLessThan(ancestry!.peoples[sud][1]!);

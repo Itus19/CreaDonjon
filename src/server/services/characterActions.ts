@@ -1,5 +1,6 @@
 import "server-only";
-import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
+import { maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
+import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
@@ -84,7 +85,7 @@ import { getEntityById } from "@/src/server/repos/entities";
 import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
-import { getCampaignById } from "@/src/server/repos/campaigns";
+import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
@@ -117,7 +118,7 @@ import { checkMemorisation, checkPreparation, hasSpellbook, MEMORIZE_REFRESH_KEY
 import { budgetDeSortsDeClasse } from "@/src/core/rules/budgetSorts";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { parseFormula } from "@/src/core/formula";
-import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type ObjetMagiqueLu, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
+import { assembleResolvedRuleset, readSpellMeta, resolveCharacterChoices, resolveEquipmentData, type FicheRare, type ObjetMagiqueLu, type RemainingChoice } from "@/src/server/services/resolvedRuleset";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -128,11 +129,14 @@ import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyRestEffects, clearedSpellSlots } from "@/src/core/rules/restEffects";
 import { applyDamageWithDeath, applyHealing, deathSaveRules, isDead, isStabilized, rollDeathSave, type DeathState } from "@/src/core/rules/deathSaves";
 import { grantTempHp, type TempHpChoice } from "@/src/core/rules/tempHp";
+import { sansLesReservoirs } from "@/src/core/rules/reservoir";
+import { valeursAuRepos } from "@/src/core/rules/valeursAuRepos";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
+import { sansComposanteVerbale, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
 import { niveauDeMontee } from "@/src/core/rules/scaling";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
@@ -143,7 +147,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
 import { activeEffectsForSheet, effectFromRow, sortsVoles, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
+import { entraveDuRepos, epuisementSansRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
 type TypedClient = SupabaseClient<Database>;
@@ -152,6 +156,8 @@ function itemRef(item: InventoryItem): BlockReference | null {
   return (item as { ref?: BlockReference }).ref ?? null;
 }
 export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
+  // V4-51 : un artefact porte son nom, puis ce qu'on y voit : « Épée de Marn (Épée longue) » ; inconnu, sa magie n'est pas dans la ligne.
+  if (item.artefact) return nomDArtefact(item.artefact.name, "ref" in item ? itemLabel({ ...item, artefact: undefined, identified: item.magic ? item.identified : undefined }, ruleNameByKey) : null);
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
@@ -224,6 +230,8 @@ export interface CharacterActionContext {
   weaponByKey: Record<string, WeaponData | null>;
   /** V4-59 (ADR 0157) : ce que font les fiches magiques du sac (modificateurs, « lance un sort », harmonisation), par clé — lu avec l'équipement. */
   objetsMagiques: Record<string, ObjetMagiqueLu | null>;
+  /** V4-102 : ce qui fait l'estimation des objets magiques du sac, par clé ; reste au serveur (jamais envoyé avant d'être su). */
+  raresParCle?: Record<string, FicheRare>;
   /** Le nom français des objets de règle du sac, par clé (lu avec l'équipement) : les libellés de jet ne montrent jamais la clé SRD. */
   ruleNameByKey: Record<string, string>;
   /** V3.2-10 : le prix unitaire des objets de règle du sac, déjà lu avec l'équipement (aucune lecture de plus) — pour la revente. */
@@ -327,7 +335,7 @@ export async function resolveCharacterActionContext(
     .filter((r): r is { kind: "entity"; id: string } => r?.kind === "entity")
     .map((r) => r.id);
   // Le ruleset assemble et l'equipement ne dependent pas l'un de l'autre (V3.1-62, C3).
-  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey }, artefacts, ruleNames] = await Promise.all([
+  const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey, rares }, artefacts, ruleNames] = await Promise.all([
     assembleResolvedRuleset(
       supabase,
       rulesetId,
@@ -510,6 +518,7 @@ export async function resolveCharacterActionContext(
     sheet,
     weaponByKey,
     objetsMagiques: magicByKey,
+    raresParCle: rares,
     ruleNameByKey,
     poidsParCle: weightByKey,
     contenances,
@@ -818,14 +827,14 @@ export async function rollWeaponDamage(
     attribution: { entityId: ctx.entityId, kind: "damage" },
     detail: {
       who: ctx.entityName,
-      what: `Degats — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
+      what: `Dégâts — ${tenue.label}${params.lightExtra ? " (attaque en plus)" : ""}`,
       trace: damage.trace,
       damageType: weapon.damageType,
       critical: params.critical,
     },
   });
 
-  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Degats — ${tenue.label}`, dice: des.aPart, critical: params.critical });
+  const extraDamage = await lancerLesDegatsAPart(supabase, { campaignId: params.campaignId, entityId: ctx.entityId, who: ctx.entityName, what: `Dégâts — ${tenue.label}`, dice: des.aPart, critical: params.critical });
 
   return { weaponLabel: tenue.label, damage, ...(extraDamage.length > 0 ? { extraDamage } : {}), recorded: params.campaignId !== null };
 }
@@ -973,6 +982,8 @@ export async function castSpell(
     damageType?: string;
     /** V4-114 : la variante choisie au lancer quand ce n'est pas une énergie (l'ordre d'Injonction). */
     variant?: string;
+    /** V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type, si une aptitude du lanceur le permet pour ce sort (sinon ignoré). */
+    convertirEn?: string;
     /**
      * V4-129 : le lancer gratuit d'une aptitude (`grantedSpells[].freeCast`). `auto` (défaut) : pris quand
      * le sort y a droit à ce niveau ; `never` : l'emplacement se dépense (le joueur garde l'usage) ;
@@ -1085,7 +1096,9 @@ export async function castSpell(
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
   // V4-143 (Silence) : aucune composante verbale depuis une zone de silence, sauf Sort subtil.
-  const verbal = casting?.success ? casting.data.components.includes("V") : false;
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante verbale ni somatique.
+  const sortVu = { classLists: casting?.success ? casting.data.classes : [], school: casting?.success ? casting.data.school : null, cle: params.spellKey };
+  const verbal = casting?.success ? casting.data.components.includes("V") && !sansComposanteVerbale(ctx.sheet.features, sortVu) : false;
   if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
     return { error: "mouth_not_free" };
   }
@@ -1118,7 +1131,7 @@ export async function castSpell(
   // V4-120 : ce que l'exécuteur a résolu pour les cibles que l'appelant a passées (le solo).
   let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
-    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
+    const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
     // V4-195 (Malédiction) : lancé à un emplacement assez haut, chaque effet de concentration du sort s'en passe.
     const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
     const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));
@@ -1132,7 +1145,10 @@ export async function castSpell(
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
     const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
-    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: niveauDeMontee(scalingData as unknown as ScalingBlockData | undefined, params.slotLevel, ctx.sheet.prerequisiteFacts.level), damageType: transmute ?? null }) : null;
+    // V4-197 (Sorts psychiques) : tous ses dégâts dans le type demandé, seulement si une aptitude le permet pour ce sort.
+    const inflige = effectsData !== undefined && JSON.stringify(effectsData).includes('"deal_damage"');
+    const conversion = params.convertirEn && typesDeConversion(ctx.sheet.features, { ...sortVu, inflige }).includes(params.convertirEn) ? params.convertirEn : null;
+    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: niveauDeMontee(scalingData as unknown as ScalingBlockData | undefined, params.slotLevel, ctx.sheet.prerequisiteFacts.level), damageType: transmute ?? null, convertirEn: conversion }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
     if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
@@ -1167,7 +1183,7 @@ export async function castSpell(
           return autre.total;
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
-        const damageType = info.damageType ?? transmute ?? summary.damageType;
+        const damageType = info.damageType ?? conversion ?? transmute ?? summary.damageType;
         const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", spellKey: params.spellKey, ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
@@ -1194,13 +1210,16 @@ export async function castSpell(
       // V4-134 : Sort prudent et Sort intensifié changent les cibles ; l'appelant les règle d'après la Métamagie payée.
       const ciblesDuJeu: CiblesDuJeu = typeof params.jeu?.cibles === "function" ? params.jeu.cibles(metamagie?.ids ?? []) : (params.jeu?.cibles ?? []);
       // V4-192 : `spell_ability_mod`, le même nombre sous le nom que lisent les activations de la table (`actorNumbersFor`).
-      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod, spell_ability_mod: spellMod };
+      // V4-197 (Briseur de sorts) : la maîtrise en plus au test du sort marqué (Dissipation de la magie), lu par `check_bonus`.
+      const auTest = maitriseAuTestDuSort(ctx.sheet.features.flatMap((f) => f.modifiers), params.spellKey, ctx.sheet.proficiencyBonus);
+      const numbers: Record<string, number> = { "slot.level": params.slotLevel, [SPELL_MOD_REF]: spellMod + auTest, spell_ability_mod: spellMod };
       const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (dd !== undefined) numbers.spell_save_dc = dd;
       if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
       // V4-195 (Repli expéditif) : la Vitesse en mètres du plan, même nom qu'à la table (`actorNumbersFor`), pour la Pointe au lancer.
       numbers.speed = feetToPlanMetres(ctx.sheet.speed.value);
       const joue = runEffectList({
+        parUnSort: true,
         effects: charge.effects,
         durableEffects: charge.durable_effects,
         actorId: casterId,
@@ -1405,14 +1424,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true; successIfBears?: string } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}) } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}), ...(summary.save.successIfBears ? { successIfBears: summary.save.successIfBears } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
@@ -1496,7 +1515,8 @@ async function restTriggersPatch(
   supabase: TypedClient,
   ctx: CharacterActionContext,
   rested: RuntimeState,
-  event: "short_rest" | "long_rest"
+  event: "short_rest" | "long_rest",
+  actorUserId: string
 ): Promise<{ patch: RuntimeStatePatch; notes: string[] }> {
   try {
     // Un repos n'a qu'un acteur : le personnage, sous le nom `self` qu'emploient
@@ -1508,8 +1528,12 @@ async function restTriggersPatch(
       runtime: rested,
       event: { event, subject: "self" },
     });
-    const result = applyRestEffects(rested, out.effects, { hpMax: ctx.sheet.hitPoints.max, inspirationMax: 1 });
+    // V4-197 (Résilience céleste) : des PV temporaires « aux alliés » vont aux autres personnages de la partie, cinq au plus.
+    const auxAllies = out.effects.filter((e) => e.action === "temp_hp" && e.who === ALLIES_AU_REPOS);
+    const partage = auxAllies.length > 0 ? await partagerAuRepos(supabase, { ctx, actorUserId, montant: Math.max(...auxAllies.map((e) => (e.action === "temp_hp" ? e.amount : 0))) }) : [];
+    const result = applyRestEffects(rested, out.effects.filter((e) => !auxAllies.includes(e)), { hpMax: ctx.sheet.hitPoints.max, inspirationMax: 1 });
     const notes = [
+      ...partage,
       ...result.applied,
       ...result.ignored.map((i) => `Effet ignoré (${i.action}) : ${i.reason}`),
       ...out.failures.map((f) => `Déclencheur en échec : ${f.reason}`),
@@ -1517,12 +1541,36 @@ async function restTriggersPatch(
       ...(out.error ? [`Déclencheurs interrompus : ${out.error.message}`] : []),
     ];
     return {
-      patch: { hp: { current: result.state.hp.current }, conditions: result.state.conditions, inspiration: result.state.inspiration },
+      // V4-197 (Résilience céleste) : les PV temporaires d'un déclencheur de repos.
+      patch: { hp: { current: result.state.hp.current, temp: result.state.hp.temp }, conditions: result.state.conditions, inspiration: result.state.inspiration },
       notes,
     };
   } catch (err) {
     return { patch: {}, notes: [`Déclencheurs du repos en échec : ${err instanceof Error ? err.message : String(err)}`] };
   }
+}
+
+/** V4-197 (Résilience céleste) : le `who` d'un déclencheur de repos qui donne aux autres personnages de la partie. */
+export const ALLIES_AU_REPOS = "allies";
+
+/**
+ * V4-197 (Résilience céleste) — des PV temporaires aux autres personnages de la partie (« jusqu'à cinq créatures que vous
+ * voyez » : au repos, le groupe), jamais cumulés. Une fiche que l'appelant ne peut pas écrire (une joueuse, la fiche d'une
+ * autre) est dite dans la note : le MJ les donne à la main. Coût : les personnages de la partie, l'état de jeu de chacun.
+ */
+async function partagerAuRepos(supabase: TypedClient, p: { ctx: CharacterActionContext; actorUserId: string; montant: number }): Promise<string[]> {
+  if (!p.ctx.campaignId || p.montant <= 0) return [];
+  const autres = (await listCampaignCharacters(supabase, p.ctx.campaignId)).filter((c) => c.is_pc && c.entity_id !== p.ctx.entityId).slice(0, 5);
+  const notes: string[] = [];
+  for (const c of autres) {
+    try {
+      await changeTempHp(supabase, { entityId: c.entity_id, campaignId: p.ctx.campaignId, amount: p.montant, actorUserId: p.actorUserId });
+      notes.push(`PV temporaires partagés : ${p.montant} à un allié.`);
+    } catch (err) {
+      notes.push(`PV temporaires à partager (${p.montant}) : la fiche d'un allié ne s'écrit pas d'ici, le MJ les donne (${err instanceof Error ? err.message : String(err)}).`);
+    }
+  }
+  return notes;
 }
 
 /** V3.1-119 : la ligne du journal qui annonce les choix rouverts (« Choisir à nouveau : Terrain »). */
@@ -1649,7 +1697,7 @@ export async function takeShortRest(
       basePatch.resources = { ...basePatch.resources, [SORCERY_POINTS]: depenses - pointsRestaures, [RESTORATION_RESOURCE]: (basePatch.resources?.[RESTORATION_RESOURCE] ?? 0) + 1 };
     }
   }
-  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest");
+  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "short_rest", params.actorUserId);
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,
@@ -1720,11 +1768,14 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement),
+    // V4-218 : le manque d'une dépendance sévère tient bon, quel que soit le repos.
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement), Math.min(state.exhaustion, epuisementSansRepos(ctx.activeEffects, params.entityId))),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
-    resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng),
+    // V4-197 (Égide arcanique) : un réservoir tombe au repos long ; son porteur devra le recréer.
+    // V4-197 (Présage) : puis les dés notés au repos, tirés à neuf.
+    resources: valeursAuRepos(ctx.sheet.resources, sansLesReservoirs(rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "long", serverRng)), serverRng),
     pact_slots_used: 0,
     // V4-173 (Infatigable) : un niveau d'Épuisement en moins à chaque repos court.
     ...(ctx.sheet.shortRestExhaustion && state.exhaustion > 0 ? { exhaustion: state.exhaustion - 1 } : {}),
@@ -1742,7 +1793,7 @@ export async function takeLongRest(
     // V4-197 (Belluaire) : le Repos long rend aussi au compagnon primitif tous ses PV.
     ...(state.companion_hp != null ? { companion_hp: null } : {}),
   };
-  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
+  const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest", params.actorUserId);
   await applyRuntimeStateChange(supabase, {
     entityId: params.entityId,
     campaignId: params.campaignId,

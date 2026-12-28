@@ -34,6 +34,15 @@ describe("les clés d'IA du poste", () => {
     expect(await lireCleDuPoste("f1")).toEqual({ etat: "absente" });
   });
 
+  it("V4-5 : la clé ouverte par Windows sert à la place du fichier, qui n'est jamais écrit", async () => {
+    vi.stubEnv("POSTE_CLE_MACHINE", "ab".repeat(32));
+    await rangerCleDuPoste("f1", "sk-exemple-0123456789");
+    expect(await lireCleDuPoste("f1")).toEqual({ etat: "lue", cle: "sk-exemple-0123456789" });
+    await expect(stat(fichier("cle-machine"))).rejects.toThrow("ENOENT");
+    vi.stubEnv("POSTE_CLE_MACHINE", "cd".repeat(32));
+    expect(await lireCleDuPoste("f1")).toEqual({ etat: "illisible" });
+  });
+
   it.skipIf(process.platform === "win32")("les deux fichiers ne sont lisibles que du compte qui lance l'app", async () => {
     await rangerCleDuPoste("f1", "sk-exemple-0123456789");
     for (const nom of ["cle-machine", "cles-ia.json"]) expect((await stat(fichier(nom))).mode & 0o077).toBe(0);

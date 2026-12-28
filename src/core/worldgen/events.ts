@@ -1,6 +1,8 @@
+import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
+import { facteurDeViolence } from "./violenceEnVille";
 import type { RegimeAggregate, RegimeValues } from "./regime";
 import { deriveSeed } from "./seed";
 
@@ -86,7 +88,15 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "pot_de_vin", label: "Pot-de-vin", scale: "hour", place: "barracks", base: 0.15, sensitivity: { corruption: 2 }, hidden: 0.7, crime: 1, phrase: "Une bourse change de main entre un sergent et un inconnu." },
   { key: "marche_noir", label: "Marché noir", scale: "hour", place: "tavern", base: 0.15, sensitivity: { crime: 1, grip: 1 }, hours: [22, 4], hidden: 0.8, crime: 2, phrase: "Dans l'arrière-salle, on marchande des caisses sans marque." },
   { key: "reunion_secrete", label: "Réunion secrète", scale: "hour", place: "tavern", base: 0.1, sensitivity: { legitimacy: -1.5, grip: 1 }, hours: [22, 2], hidden: 0.9, phrase: "Quelques silhouettes encapuchonnées se retrouvent dans un coin sombre." },
+  // V4-50 : la violence ordinaire d'une ville ; son histoire en règle la fréquence (`facteurDeViolence`).
+  { key: "duel", label: "Duel", scale: "hour", place: "street", base: 0.04, sensitivity: { cohesion: -0.5, stability: -0.3 }, hours: [5, 8], crime: 2, incident: true, phrase: "Deux personnes se battent en duel à l'écart, devant leurs témoins." },
+  { key: "coups_dans_un_foyer", label: "Coups dans un foyer", scale: "hour", place: "street", base: 0.2, sensitivity: { prosperity: -0.8, cohesion: -0.8 }, hours: [19, 1], hidden: 0.7, crime: 1, incident: true, phrase: "Derrière une porte close, des coups et des cris étouffés ; les voisins baissent les yeux." },
+  { key: "chatiment_public", label: "Châtiment public", scale: "hour", place: "market", base: 0.04, sensitivity: { grip: 2.5 }, hours: [10, 16], repression: true, phrase: "On châtie quelqu'un au pilori devant une foule partagée." },
+  // N'arrive que là où la servitude est dans les usages.
+  { key: "travail_force", label: "Travail forcé", scale: "hour", place: "street", base: 0.4, sensitivity: { grip: 0.8 }, hours: [6, 19], repression: true, phrase: "Une file de gens au travail forcé passe sous l'œil d'un contremaître." },
   // — À la semaine —
+  { key: "vendetta", label: "Vendetta", scale: "week", place: "street", base: 0.01, sensitivity: { cohesion: -1.5, crime: 0.8 }, incident: true, phrase: "Deux familles se rendent coup pour coup ; il y a eu un mort de plus.", effects: { cohesion: -5, stability: -3 } },
+  { key: "enlevement", label: "Enlèvement", scale: "week", place: "street", base: 0.008, sensitivity: { crime: 1.5, grip: -0.5 }, incident: true, phrase: "Quelqu'un a disparu : on parle d'un enlèvement et d'une rançon.", effects: { crime: 3, stability: -3 } },
   { key: "emeute", label: "Émeute", scale: "week", place: "street", base: 0.01, sensitivity: { legitimacy: -2, prosperity: -1.5, stability: -1, grip: -0.5 }, incident: true, phrase: "Une émeute a éclaté : on parle de vitres brisées et de gardes débordés.", effects: { stability: -15, legitimacy: -8, grip: 5 }, reach: "loin" },
   { key: "incendie", label: "Incendie", scale: "week", place: "street", base: 0.03, sensitivity: { prosperity: -0.5 }, incident: true, phrase: "Un incendie a ravagé plusieurs maisons d'un quartier.", effects: { prosperity: -8, cohesion: 4 }, reach: "region" },
   { key: "epidemie", label: "Épidémie", scale: "week", place: "street", base: 0.005, sensitivity: { prosperity: -1 }, phrase: "Une fièvre court dans les quartiers pauvres ; les temples ne désemplissent pas.", effects: { prosperity: -10, stability: -6, cohesion: -4 }, reach: "loin" },
@@ -120,11 +130,13 @@ export interface EventCity {
   zone: SettlementZone;
   /** V3.2-195 : le présent laissé par l'histoire (bloc Ville) ; absent, rien ne change. */
   present?: SettlementHistoryPresent;
+  /** V4-215 : où tombe l'année au lieu ; absent, l'année de repli. */
+  annee?: RepereDeLAnnee;
 }
 
 /** La ville des événements d'un bloc Ville. */
-export function villeDEvenements(settlement: SettlementBlockData): EventCity {
-  return { seed: settlement.seed, population: settlement.population, zone: settlement.zone, ...(settlement.history_present ? { present: settlement.history_present } : {}) };
+export function villeDEvenements(settlement: SettlementBlockData, annee?: RepereDeLAnnee): EventCity {
+  return { seed: settlement.seed, population: settlement.population, zone: settlement.zone, ...(settlement.history_present ? { present: settlement.history_present } : {}), ...(annee ? { annee } : {}) };
 }
 
 /**
@@ -142,6 +154,31 @@ export function facteurDuPresent(key: string, present: SettlementHistoryPresent 
   return 1;
 }
 
+/**
+ * V4-215 (spec §13.3) — la foire et les réfugiés d'une ville dont l'histoire
+ * connaît les passages ne se tirent plus : la foire a lieu la semaine où elle
+ * se tient, les réfugiés arrivent tant que dure ce qu'ils fuient, une vague par
+ * mois. `null` : l'événement garde son tirage (un autre genre, ou une histoire
+ * plus ancienne).
+ */
+function deLaVilleAuCalendrier(type: EventType, city: EventCity, week: number, span: number): { fois: number; from: string | null } | null {
+  const passages = city.present?.passages;
+  if (passages === undefined || (type.key !== "foire" && type.key !== "refugies")) return null;
+  const ici = passages.filter((p) => p.genre === type.key && passageEnCours(p.weeks, week * JOURS_PAR_SEMAINE, city.annee, span));
+  if (ici.length === 0) return { fois: 0, from: null };
+  if (type.key === "foire") return { fois: 1, from: null };
+  const duMois = Array.from({ length: span }, (_, k) => week + k).filter((w) => (w + city.seed) % SEMAINES_ENTRE_DEUX_VAGUES === 0);
+  return { fois: Math.min(1, duMois.length), from: ici[Math.floor((week + (city.seed % 1000)) / SEMAINES_ENTRE_DEUX_VAGUES) % ici.length].from };
+}
+const JOURS_PAR_SEMAINE = 7;
+const SEMAINES_ENTRE_DEUX_VAGUES = 4;
+
+/** V4-215 — ce que la foule d'une foire ou d'un pèlerinage fait aux événements de l'heure. */
+const FACTEUR_DU_PASSAGE: Partial<Record<GenreDePassage, Readonly<Record<string, number>>>> = {
+  foire: { marchand_arrive: 3, chanteur_de_rue: 3, vol_a_la_tire: 2, rixe: 1.5, voyageur_perdu: 2 },
+  pelerinage: { offrande_au_temple: 3, preche_de_rue: 2, voyageur_perdu: 2 },
+};
+
 export interface CityEvent {
   /** Stable : `ev-<graine>`. */
   id: string;
@@ -154,6 +191,8 @@ export interface CityEvent {
   visibility: EventVisibility;
   /** La graine du coupable d'un crime, ou de la personne arrêtée. */
   culpritSeed?: number;
+  /** V4-215 : la ville que fuient les réfugiés. */
+  from?: string;
   /** Le crime qui a causé l'arrestation. */
   causeId?: string;
   /** La peine d'une arrestation, en heures. */
@@ -196,9 +235,9 @@ function windowLength(type: EventType): number {
 
 /** Le nombre de places d'une sorte dans une ville (une estimation par taille, pour savoir si l'événement a lieu dans celle du personnage). */
 const PLACES_PER_ZONE: Record<SettlementZone, Record<EventPlace, number>> = {
-  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, street: 4 },
-  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, street: 30 },
-  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, street: 120 },
+  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, smoking_den: 1, gambling_house: 1, brothel: 1, fighting_pit: 1, street: 4 },
+  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, smoking_den: 2, gambling_house: 3, brothel: 3, fighting_pit: 1, street: 30 },
+  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, smoking_den: 5, gambling_house: 5, brothel: 5, fighting_pit: 5, street: 120 },
 };
 
 /** La visibilité tirée selon l'emprise (§7.3). */
@@ -215,9 +254,10 @@ function visibilityOf(type: EventType, regime: RegimeValues, rng: SeededRng): Ev
   return "visible";
 }
 
-function draw(city: EventCity, regime: RegimeValues, type: EventType, lambda: number, day: number, hour: number, scaleKey: string | number): CityEvent[] {
+/** `fois` : le nombre d'événements quand le calendrier le dit ; sans lui, il se tire. */
+function draw(city: EventCity, regime: RegimeValues, type: EventType, lambda: number, day: number, hour: number, scaleKey: string | number, fois?: number): CityEvent[] {
   const rng = new SeededRng(deriveSeed(city.seed, "event", type.key, scaleKey, day, hour));
-  const n = poisson(lambda, rng);
+  const n = fois ?? poisson(lambda, rng);
   const out: CityEvent[] = [];
   for (let i = 0; i < n; i++) {
     const seed = deriveSeed(city.seed, "event", type.key, scaleKey, day, hour, i);
@@ -262,10 +302,11 @@ export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hou
   if (city.population <= 0) return [];
   // Un peu plus que proportionnel : la ville dense a plus d'incidents par habitant que le hameau.
   const thousands = Math.pow(city.population / 1000, 1.15);
+  const passages = passagesDuJour(city.present?.passages, day, city.annee);
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour) || (only && !only.has(type.key))) continue;
-    const perDay = type.base * thousands * regimeFactor(type, regime);
+    const perDay = type.base * thousands * regimeFactor(type, regime) * passages.reduce((f, p) => Math.max(f, FACTEUR_DU_PASSAGE[p.genre]?.[type.key] ?? 1), 1) * facteurDeViolence(type.key, city.present);
     out.push(...draw(city, regime, type, perDay / windowLength(type), day, hour, "h"));
   }
   return out;
@@ -278,8 +319,14 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
     if (type.scale !== "week") continue;
+    const calendrier = deLaVilleAuCalendrier(type, city, week, span);
+    if (calendrier) {
+      const venus = draw(city, regime, type, 0, week * 7, 12, span === 1 ? "w" : `w${span}`, calendrier.fois);
+      out.push(...(calendrier.from === null ? venus : venus.map((ev) => ({ ...ev, from: calendrier.from! }))));
+      continue;
+    }
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
-    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present);
+    const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present);
     out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
   }
   return out;
@@ -305,8 +352,30 @@ export function sentenceEnds(event: CityEvent): number | null {
   return event.sentenceHours === undefined ? null : event.day * 24 + event.hour + event.sentenceHours;
 }
 
+/**
+ * V4-50 — ce qu'un événement violent montre de plus quand la partie permet la
+ * violence crue ; clé : sa phrase ordinaire, celle que la scène garde.
+ */
+const PHRASES_CRUES: Readonly<Record<string, string>> = {
+  rixe: "Le sang coule sur le plancher, et l'un des deux ne se relève pas tout de suite.",
+  duel: "L'un tombe, l'acier dans le ventre, et met longtemps à se taire.",
+  coups_dans_un_foyer: "On entend le bruit mat des poings, puis plus rien.",
+  chatiment_public: "Le fouet ouvre le dos à chaque coup ; on compte à voix haute.",
+  mendiant_chasse: "Le bâton lui casse une dent ; il rampe pour ramasser son écuelle.",
+  travail_force: "Les fers ont mis les chevilles à vif, et qui ralentit reçoit la trique.",
+  execution_publique: "Le bourreau s'y est repris à deux fois, et la foule a crié.",
+  vendetta: "On a trouvé le corps devant la porte de sa famille, la gorge ouverte.",
+};
+const CRUES_PAR_PHRASE = new Map(EVENT_TYPES.flatMap((t) => (PHRASES_CRUES[t.key] ? [[t.phrase, PHRASES_CRUES[t.key]!] as const] : [])));
+
+/** Une nouvelle de la ville telle que la partie permet de la dire ; une affaire étouffée ne montre rien. */
+export function direLEvenement(phrase: string, violenceCrue: boolean): string {
+  const crue = violenceCrue ? CRUES_PAR_PHRASE.get(phrase) : undefined;
+  return crue === undefined ? phrase : `${phrase} ${crue}`;
+}
+
 /** La phrase de l'événement pour les faits établis ; un événement étouffé se dit à demi-mot. */
 export function eventPhrase(event: CityEvent): string {
-  const phrase = eventTypeOf(event.key)?.phrase ?? event.key;
+  const phrase = `${eventTypeOf(event.key)?.phrase ?? event.key}${event.from ? ` Ces gens ont quitté ${event.from}.` : ""}`;
   return event.visibility === "stifled" ? `${phrase} (l'affaire est vite étouffée)` : phrase;
 }

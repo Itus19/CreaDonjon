@@ -5,22 +5,28 @@ import { villesQuiOntChange, type GuerreRacontee, type VilleRacontee } from "@/s
 import { anneeDuJourDeJeu, type SceneState } from "@/src/core/rules/scene";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zTimelineBlockData, type TimelineEntry } from "@/src/core/schemas/blocks/timeline";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { blockLabel } from "@/src/core/ai/npcPortrait";
-import { regnesDeLaFrise, successionsApres, type Succession } from "@/src/core/worldgen/history/apres";
+import { regnesDeLaFrise, successionsApres, type Succession, type TroneApres } from "@/src/core/worldgen/history/apres";
+import { languesDesEtats } from "@/src/core/worldgen/langue";
+import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import type { FaitQuiPese } from "@/src/core/worldgen/history/sim/faits";
 import { compresserInstantane, decompresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
+import { suivreLHistoire, zRegimeBlockData } from "@/src/core/worldgen/regime";
 import { climatApres, villeApresLesAnnees } from "@/src/core/worldgen/toWorldExport";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
+import type { CalendarConfig } from "@/src/core/calendar/types";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { listRelationsOfTypeFromSources } from "@/src/server/repos/relations";
 import { updateBlockContent } from "@/src/server/services/blocks";
+import { rassemblerLesFaits, souverainsMorts } from "@/src/server/services/faitsQuiPesent";
 import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -42,8 +48,12 @@ type TypedClient = SupabaseClient<Database>;
  *
  * **Ce qui s'écrit**, dans cet ordre : le monde généré (monde, état de la
  * simulation, résumé de l'histoire et son présent), la frise, les pages des
- * villes déjà nées (population, présent, climat, État), et la section
+ * villes déjà nées (population, présent, climat, État ; V4-220 : l'équilibre
+ * de leur régime suit leur présent), et la section
  * « Histoire » des pages déjà nées que les entrées nouvelles citent.
+ *
+ * V4-220 — **ce qui s'est passé en jeu pèse** : les faits de la partie
+ * (`faitsQuiPesent.ts`) passent au pas de leur année.
  */
 
 export interface AnneesDuMonde {
@@ -58,15 +68,17 @@ export interface AnneesDuMonde {
 const RIEN: AnneesDuMonde = { passees: 0, successions: [], guerres: [], conquetes: [], villes: [] };
 
 /** Les règnes à faire passer, une fois qu'on sait d'où part le monde (`apres.ts` lit la frise). */
-export type RegnesApres = (p: { entries: readonly TimelineEntry[]; world: AbstractWorld; derniereAnnee: number | null }) => { entrees: TimelineEntry[]; successions: Succession[] };
+export type RegnesApres = (p: { entries: readonly TimelineEntry[]; world: AbstractWorld; derniereAnnee: number | null; morts: ReadonlyMap<string, number>; trones?: ReadonlyMap<string, TroneApres> }) => { entrees: TimelineEntry[]; successions: Succession[] };
 
 export async function faireVivreLesAnnees(
   supabase: TypedClient,
   p: {
+    campaignId: string;
     worldId: string;
     userId: string;
     graine: number;
     scene: SceneState;
+    calendrier: CalendarConfig;
     /** L'année du retour (ou ce qui la calcule depuis le monde, quand le calendrier n'a pas d'année) : le monde vit jusqu'à la veille. */
     jusquA: number | ((world: AbstractWorld) => number);
     regnes: RegnesApres;
@@ -89,8 +101,9 @@ export async function faireVivreLesAnnees(
   if (simulation && simulation.derniereAnnee >= jusquA - 1) return RIEN;
   if (!simulation && p.sansEtatGarde === "rien") return RIEN;
 
-  const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null });
-  const absence = simulation ? await vivreLeMonde(supabase, { ...p, jusquA, generated: g, simulation }) : null;
+  const absence = simulation ? await vivreLeMonde(supabase, { ...p, jusquA, generated: g, entries: frise.data.entries, simulation }) : null;
+  // V4-44 : quand le monde a vécu ces années, les règnes finissent aux dates et selon les lois qu'il a jouées.
+  const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null, morts: souverainsMorts(absence?.faits ?? []), ...(absence ? { trones: absence.trones } : {}) });
 
   // 1. Le monde généré d'abord : c'est lui qui dit qu'une année est passée (version lue, sinon refus).
   if (absence) {
@@ -156,13 +169,15 @@ export async function faireVivreLAnneeDeJeu(
   if (avant === null || apres === null || apres <= avant) return RIEN;
   const graine = await readGameSeed(supabase, p.campaignId);
   return faireVivreLesAnnees(supabase, {
+    campaignId: p.campaignId,
     worldId: p.worldId,
     userId: p.userId,
     graine,
     scene: p.scene,
+    calendrier,
     jusquA: apres,
     sansEtatGarde: "rien",
-    regnes: ({ entries, world, derniereAnnee }) => {
+    regnes: ({ entries, world, derniereAnnee, morts, trones }) => {
       const depuis = (derniereAnnee ?? avant - 1) + 1;
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
       const r = successionsApres({
@@ -173,6 +188,10 @@ export async function faireVivreLAnneeDeJeu(
         graine,
         depuisJour: p.scene.time.day,
         maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null),
+        morts,
+        langues: languesDesEtats(world),
+        vies: viesDesEtats(world),
+        ...(trones ? { trones } : {}),
       });
       return { entrees: r.entrees, successions: r.successions };
     },
@@ -190,27 +209,30 @@ function climatDuSite(site: AbstractWorld["sites"][number], resume: HistorySumma
 /** Au plus deux liens entre le personnage et une ville qu'il connaît pour qu'il en ait des nouvelles (« à moins de trois liens »). */
 const LIENS_DES_NOUVELLES = 2;
 
-type Vecu = AbsenceDuMonde & { blocsDesVilles: BlockRow[]; resume?: HistorySummary };
+type Vecu = AbsenceDuMonde & { blocsDesVilles: BlockRow[]; regimes: BlockRow[]; faits: FaitQuiPese[]; resume?: HistorySummary };
 
 /**
  * Lit ce que les années doivent au wiki (populations et États des pages des
  * villes, où se trouve le personnage), relit l'instantané et fait vivre les
- * années. Trois lectures : les blocs « Ville », les `part_of` des villes et
- * celui du lieu de la scène.
+ * années. Trois lectures : les blocs « Ville » et « Régime », les `part_of` des
+ * villes et celui du lieu de la scène ; puis celles des faits de la partie.
  */
 async function vivreLeMonde(
   supabase: TypedClient,
-  p: { worldId: string; graine: number; scene: SceneState; generated: GeneratedWorldBlockData; simulation: InstantaneGarde; jusquA: number }
+  p: { campaignId: string; worldId: string; graine: number; scene: SceneState; calendrier: CalendarConfig; generated: GeneratedWorldBlockData; entries: readonly TimelineEntry[]; simulation: InstantaneGarde; jusquA: number }
 ): Promise<Vecu | null> {
   const world = p.generated.world;
   const pageDe = new Map(p.generated.places.map((pl) => [pl.siteId, pl.entity.id]));
   const villeDeLaPage = new Map(p.generated.places.map((pl) => [pl.entity.id, pl.siteId]));
   const etatDeLaFaction = new Map(p.generated.factions.map((f) => [f.entity.id, f.stateId]));
-  const [blocsDesVilles, liens, lieuDeLaScene] = await Promise.all([
-    listBlocksByTypeForEntities(supabase, [...pageDe.values()], "settlement"),
+  const [blocs, liens, lieuDeLaScene] = await Promise.all([
+    listBlocksByTypesForEntities(supabase, [...pageDe.values()], ["settlement", "regime"]),
     listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "part_of", sourceIds: [...pageDe.values()] }),
     listRelationsOfTypeFromSources(supabase, { worldId: p.worldId, relationType: "part_of", sourceIds: [p.scene.locationId] }),
   ]);
+
+  const blocsDesVilles = blocs.filter((b) => b.block_type === "settlement");
+  const regimes = blocs.filter((b) => b.block_type === "regime");
 
   // Le wiki l'emporte : la population de la page, et l'État de la carte dont elle fait partie.
   const populations = new Map<string, number>();
@@ -237,8 +259,16 @@ async function vivreLeMonde(
     console.error("Monde après le présent : l'état de la simulation est illisible ; le monde ne bouge pas", p.worldId, err);
     return null;
   }
-  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres }, ici });
-  return { ...absence, blocsDesVilles };
+  let faits: FaitQuiPese[] = [];
+  try {
+    faits = await rassemblerLesFaits(supabase, { campaignId: p.campaignId, worldId: p.worldId, scene: p.scene, calendrier: p.calendrier, generated: p.generated, entries: p.entries, regimes, derniereAnnee: p.simulation.derniereAnnee, jusquA: p.jusquA });
+  } catch (err) {
+    // L'année ne se rejouera pas, mais un monde arrêté pour toujours serait pire : elle passe avec les faits de la scène.
+    console.error("Monde après le présent : les faits de la partie n'ont pas pu se lire tous", p.worldId, err);
+    faits = p.scene.faitsQuiPesent ?? [];
+  }
+  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres }, faits, ici });
+  return { ...absence, blocsDesVilles, regimes, faits };
 }
 
 /** Les villes qui ont leur page à au plus `liens` routes d'une ville (elle comprise). */
@@ -259,7 +289,8 @@ function villesProches(world: AbstractWorld, depart: string, liens: number, page
 
 /**
  * Les villes qui ont leur page : leur bloc « Ville » prend la population, le
- * présent et le climat nouveaux (une écriture seulement s'il change), et une
+ * présent et le climat nouveaux (une écriture seulement s'il change), son
+ * régime suit ce présent (V4-220 : une famine finie rend la prospérité), et une
  * ville qui a changé d'État change de `part_of` (l'ancien État, puis le
  * nouveau, quand il a sa page de faction).
  */
@@ -273,10 +304,14 @@ async function mettreAJourLesVilles(
     const bloc = p.absence.blocsDesVilles.find((b) => b.entity_id === pageDe.get(site.id));
     const lu = zSettlementBlockData.safeParse(bloc?.data);
     if (!bloc || !lu.success) continue;
-    const data = villeApresLesAnnees(lu.data, site, p.absence.resume);
+    const data = villeApresLesAnnees(lu.data, site, p.absence.resume, p.absence.world.cultures);
     if (JSON.stringify(data) === JSON.stringify(lu.data)) continue;
     const r = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: p.userId });
-    if (!r.ok) console.error("Monde après le présent : bloc Ville non écrit", bloc.entity_id, r.reason);
+    if (!r.ok) {
+      console.error("Monde après le présent : bloc Ville non écrit", bloc.entity_id, r.reason);
+      continue;
+    }
+    await accorderLeRegime(supabase, { userId: p.userId, bloc: p.absence.regimes.find((b) => b.entity_id === bloc.entity_id), avant: lu.data, apres: data });
   }
 
   const changees = p.absence.maitres.filter((c) => pageDe.has(c.siteId));
@@ -292,6 +327,16 @@ async function mettreAJourLesVilles(
     const ajout = await addRelation(supabase, { worldId: p.worldId, sourceEntityId: ville, targetEntityId: vers, relationType: "part_of", visibilityLevel: lien?.visibility_level ?? "gm", visibilityScopeId: null, createdBy: p.userId });
     if (!ajout.ok && ajout.reason !== "duplicate") console.error("Monde après le présent : la ville n'a pas changé d'État", ville, ajout.reason);
   }
+}
+
+/** V4-220 (§13.8) — l'équilibre d'une ville suit le présent de l'histoire : seul l'écart entre l'ancien et le nouveau s'écrit. */
+export async function accorderLeRegime(supabase: TypedClient, p: { userId: string; bloc: BlockRow | undefined; avant: SettlementBlockData; apres: SettlementBlockData }): Promise<void> {
+  const lu = zRegimeBlockData.safeParse(p.bloc?.data);
+  if (!p.bloc || !lu.success) return;
+  const data = suivreLHistoire(lu.data, p.avant, p.apres);
+  if (!data) return;
+  const r = await updateBlockContent(supabase, { id: p.bloc.id, expectedVersion: p.bloc.version, display: p.bloc.display, data, visibilityLevel: p.bloc.visibility_level, visibilityScopeId: p.bloc.visibility_scope_id, changedBy: p.userId });
+  if (!r.ok) console.error("Régime d'une ville non accordé à son histoire", p.bloc.entity_id, r.reason);
 }
 
 /**

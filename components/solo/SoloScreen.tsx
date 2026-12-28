@@ -11,11 +11,13 @@ import IntentBar from "@/components/solo/IntentBar";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
+import ObjetsRares from "@/components/solo/ObjetsRares";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import LieuSansRecit from "@/components/solo/LieuSansRecit";
 import PastilleJet from "@/components/solo/PastilleJet";
+import QuestionTirage from "@/components/solo/QuestionTirage";
 import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import RecitEnCours from "@/components/solo/RecitEnCours";
@@ -23,7 +25,7 @@ import { effacerRecitFini } from "@/lib/solo/recitEnCours";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
-import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseTirageSolo, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
@@ -134,6 +136,7 @@ export default function SoloScreen({
   candidates,
   montrerIssue: montrerIssueInitial,
   sansRecit: sansRecitInitial = false,
+  iaClasse: iaClasseInitial = true,
   fichesConnues,
 }: {
   worldSlug: string;
@@ -147,6 +150,8 @@ export default function SoloScreen({
   montrerIssue: boolean;
   /** V4-225 : le cran « sans récit » de la partie, lu avec la page. Après un tour, c'est la réponse du serveur qui le dit. */
   sansRecit?: boolean;
+  /** V4-25 : l'IA classe encore les phrases ambiguës (rôle complet) ; sinon la barre pose la question du test. */
+  iaClasse?: boolean;
   /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
   fichesConnues?: FicheConnue[];
 }) {
@@ -154,7 +159,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene, iaClasse: iaClasseEnJeu } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -309,6 +314,12 @@ export default function SoloScreen({
     setVigilant(null);
     setFaitsVigilant(reponse.faits);
     setPending(reponse.chained);
+    void apresGeste();
+  }
+
+  /** V4-197 (Chaos maîtrisé) : le dé gardé est joué, puis les PNJ qui attendaient ; la fiche relue ferme la carte. */
+  function apresTirage(reponse: ReponseTirageSolo) {
+    setFaitsVigilant(reponse.faits);
     void apresGeste();
   }
 
@@ -528,6 +539,12 @@ export default function SoloScreen({
               <QuestionVigilant campaignId={campaignId} question={vigilant} onRepondu={apresVigilant} />
             </div>
           )}
+          {/* V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix, lus dans l'état de jeu de la fiche. */}
+          {jauges?.tirageAuChoix && (
+            <div className="mt-2 flex flex-col items-stretch gap-2">
+              <QuestionTirage campaignId={campaignId} choix={jauges.tirageAuChoix} onRepondu={apresTirage} />
+            </div>
+          )}
           {faitsVigilant.length > 0 && (
             <div className="mt-2 flex flex-col gap-1 text-sm text-ink-muted" role="status">
               {faitsVigilant.map((fait, i) => (
@@ -548,7 +565,7 @@ export default function SoloScreen({
                 actions={data.catalog.actions}
                 onEncaisse={(tour) => void apresJet(tour)}
                 onRejoue={(reponse, recit) => void apresRejeu(reponse, recit)}
-                bloquee={vigilant !== null}
+                bloquee={vigilant !== null || jauges?.tirageAuChoix !== undefined}
               />
             </div>
           )}
@@ -605,6 +622,11 @@ export default function SoloScreen({
           occupe={tourEnCours}
           onProposer={proposer}
         />
+        <ObjetsRares
+          vue={pending !== null || mort ? undefined : donneesBarre.trade.objetsRares}
+          occupe={tourEnCours}
+          onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
+        />
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}
           texteAProposer={texteAProposer}
@@ -624,6 +646,7 @@ export default function SoloScreen({
           }}
           suivreEnvoi={suivreEnvoi}
           montrerIssue={montrerIssue}
+          moteurDemande={campaignId !== null && !(iaClasseEnJeu ?? iaClasseInitial)}
           etatIa={
             /* V3.2-3 : l'état du fournisseur, lu du dernier tour joué, avec sa raison (V3.1-223) :
                vert s'il a raconté, orange si le quota ou la limite est atteint, rouge pour un

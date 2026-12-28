@@ -1,5 +1,14 @@
+import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
+import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
+import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
+import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
+import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
 import { zMores } from "../../worldgen/moeurs";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
+import { zLangue } from "../../worldgen/langue";
+import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
+import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
 
@@ -78,6 +87,44 @@ export const zSettlementHistoryPresent = z.object({
       peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable() })).min(1).max(40),
     })
     .optional(),
+  /** V4-37 : la langue du peuple le plus nombreux, pour nommer qui l'on y croise. */
+  tongue: zLangue.optional(),
+  /** V4-36 : ses lois, ses coutumes et ses savoirs nés des crises, le plus vif d'abord. Facultatif, comme les mœurs. */
+  traces: z.array(zTracePresente).max(TRACES_MAX).optional(),
+  /** V4-40 : sa terre a cédé et ne s'est pas remise : comment, et depuis quand. */
+  land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
+  /** V4-44 : le trône dont elle dépend : sa loi, qui peut régner, la régence ou la crise en cours. */
+  throne: zTrone.optional(),
+  /** V4-87 : ce que son État règle du commerce. */
+  edicts: zPolitiquesDuLieu.optional(),
+  /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
+  scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
+  /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
+  faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
+  /** V4-42 : la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée. */
+  power: zPuissancePresente.optional(),
+  magic: z.enum(PLACES_DE_LA_MAGIE).optional(),
+  hallow: zTerreMarquee.optional(),
+  /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
+  species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
+  /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
+  memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
+  /**
+   * V4-215 : ceux qui viennent ici à date fixe (la foire, le pèlerinage) ou
+   * tant qu'un fléau dure (les réfugiés). Facultatif : absents d'une histoire
+   * plus ancienne, où la foire reste un tirage de la semaine.
+   */
+  passages: z
+    .array(z.object({ genre: z.enum(GENRES_DE_PASSAGE), weeks: z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(), from: z.string().min(1).max(200).nullable() }))
+    .max(40)
+    .optional(),
+  /**
+   * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
+   * maisons closes et combats, et la loi de l'État sur chacun des quatre
+   * commerces (rangs de `STATUTS_LEGAUX`). Facultatif : absent d'une histoire
+   * plus ancienne.
+   */
+  vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 
@@ -92,6 +139,13 @@ export const zSettlementBlockData = z.object({
   climate: zSettlementClimate.optional(),
   /** V3.2-130 : les traits de la ville sur la carte. Facultatif, donc sans changement de version. */
   townFeatures: zSettlementTownFeatures.optional(),
+  /** V4-40 : ce que donnent son sol et ses bois. Absent d'une ville écrite à la main ou importée avant : rien n'en dépend alors. */
+  resources: zRessources.optional(),
+  /**
+   * V4-87 : les politiques de prix posées à la main par le MJ. Présente, même vide, cette liste remplace
+   * celle de l'État dans cette ville ; absente, la ville suit son État.
+   */
+  policies: zPolitiquesDuLieu.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**
@@ -103,3 +157,8 @@ export const zSettlementBlockData = z.object({
   history_present: zSettlementHistoryPresent.optional(),
 });
 export type SettlementBlockData = z.infer<typeof zSettlementBlockData>;
+
+/** V4-87 — les politiques de prix de la ville : celles du MJ si la page en porte, sinon celles de son État ; et la loi sur les drogues (V4-217). */
+export function politiquesDeLaVille(ville: Pick<SettlementBlockData, "policies" | "history_present">): readonly PolitiqueDuLieu[] {
+  return avecLaLoiDesDrogues(ville.policies ?? ville.history_present?.edicts ?? [], ville.history_present?.vice?.laws);
+}

@@ -160,6 +160,11 @@ describe("resumeActivation", () => {
 });
 
 describe("activationsVisibles", () => {
+  it("ne montre pas « achever » la Paume vibratoire : la rangée qui nomme la cible s'en charge (V4-166)", () => {
+    const paume = { ...bloc, activations: [{ ...bloc.activations[0]!, id: "quivering-palm-end" }] };
+    expect(activationsVisibles(paume, [], "open-hand-quivering-palm")).toEqual([]);
+    expect(activationsVisibles(paume, [], "x")).toHaveLength(1);
+  });
   it("cache l'activation qu'un jeton accorde tant qu'aucun effet n'en porte le jeton", () => {
     expect(activationsVisibles(bloc, [], "x").map((a) => a.id)).toEqual(["abjure"]);
   });

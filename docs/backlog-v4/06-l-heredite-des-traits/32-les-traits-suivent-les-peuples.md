@@ -22,7 +22,7 @@ Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](.
 **Dépend de.** V4-31.
 
 **Ce qui a été fait** (28 décembre 2026).
-- **La spécification** : `specs/histoire-du-monde.md` §15, écrite avec le code.
+- **La spécification** : `specs/histoire-du-monde.md` §30, écrite avec le code.
 - **Ce que la simulation suit** : non pas les traits, mais de quels peuples descendent les gens de chaque ville (`sim/lignees.ts`). Ces lignées voyagent avec les colons, les migrants et les réfugiés. À la différence des peuples, elles ne s'assimilent pas : une ville qui ne se dit plus que d'un peuple garde le visage des autres.
 - **La répartition d'un peuple** tient à la graine du monde, à son nom, au climat de son pays et à son espèce quand son nom la dit. Celle d'une ville est la somme de ses lignées.
 - **Le résumé du monde** garde les lignées dès 3 %, et la graine : la copie d'un monde garde les mêmes visages. Aucune migration SQL.

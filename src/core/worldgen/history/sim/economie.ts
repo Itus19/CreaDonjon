@@ -1,8 +1,12 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
-import type { WorldSimState } from "./etat";
-import type { Cause } from "./journal";
+import { guerresDUneAnnee, type WorldSimState } from "./etat";
+import { REVENU_DE_FOIRE } from "./foires";
+import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
+import { commerceTenu } from "./puissances";
 
 /**
  * V3.2-190 (specs/histoire-du-monde.md §5.5, lignes directrices du ticket) —
@@ -14,13 +18,19 @@ import type { HistoryEvent } from "../simulate";
 
 /** Le volume d'un lien baisse de moitié à 80 km. */
 const DISTANCE_COMMERCE = 80;
+/** V4-214 (spec §13.2) — une route porte mieux qu'un sentier : le volume du lien, multiplié d'autant. */
+export const BONUS_D_UNE_ROUTE = 1.15;
 /** La part du commerce dans le revenu par tête. */
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
 const LISSAGE_RICHESSE = 0.1;
-/** Le trésor : une année de recette par an, moins l'armée (0,6 en paix, 1,3 en guerre), moins 0,2 par crise ; borné à [−2, 10]. */
+/**
+ * Le trésor : une année de recette par an, moins l'armée (0,6 en paix, 1,15
+ * en guerre), moins 0,2 par crise ; borné à [−2, 10]. V4-232 : à
+ * 1,3, une guerre enfin vue par l'économie ruinait tous les royaumes par la dette.
+ */
 const ARMEE_PAIX = 0.6;
-const ARMEE_GUERRE = 1.3;
+const ARMEE_GUERRE = 1.15;
 const COUT_CRISE = 0.2;
 const TRESOR_MIN = -2;
 const TRESOR_MAX = 10;
@@ -93,14 +103,15 @@ export interface TravailEconomie {
   affamees: Int32Array;
   malades: Int32Array;
   revenus: Float64Array;
+  /** V4-215 — la richesse moyenne des villes vivantes, cette année : une ville de foire se compare à elle. */
+  richesseMoyenne: number;
 }
 
 export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailEconomie {
   const n = monde.siteIds.length;
   const S = state.states.length;
   const indiceEtat = new Map(state.states.map((s, e) => [s.id, e]));
-  const debut = new Int32Array(n + 1);
-  for (let i = 0; i < n; i++) debut[i + 1] = debut[i] + monde.voisins[i].length;
+  const debut = monde.debutLiens;
   const paires = new Map<string, [number, number]>();
   for (const key of state.busy.keys()) {
     const [a, b] = key.split("|");
@@ -127,6 +138,7 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
     affamees: new Int32Array(S),
     malades: new Int32Array(S),
     revenus: new Float64Array(n),
+    richesseMoyenne: 1,
   };
 }
 
@@ -156,17 +168,13 @@ function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailEconomie)
   const S = state.states.length;
   t.guerre.fill(0);
   t.enGuerre.fill(0);
-  for (const [key, periodes] of state.busy) {
-    for (let k = 0; k < periodes.length; k++) {
-      if (year < periodes[k][0] || year > periodes[k][1]) continue;
-      const paire = t.paires.get(key);
-      if (paire === undefined || paire[0] < 0 || paire[1] < 0) break;
-      t.guerre[paire[0] * S + paire[1]] = 1;
-      t.guerre[paire[1] * S + paire[0]] = 1;
-      t.enGuerre[paire[0]] = 1;
-      t.enGuerre[paire[1]] = 1;
-      break;
-    }
+  for (const key of guerresDUneAnnee(state, year).enCours) {
+    const paire = t.paires.get(key);
+    if (paire === undefined || paire[0] < 0 || paire[1] < 0) continue;
+    t.guerre[paire[0] * S + paire[1]] = 1;
+    t.guerre[paire[1] * S + paire[0]] = 1;
+    t.enGuerre[paire[0]] = 1;
+    t.enGuerre[paire[1]] = 1;
   }
 }
 
@@ -185,6 +193,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const sites = state.sites;
   // V3.2-191 : l'État d'une ville est son maître du moment.
   const maitre = state.politique.maitre;
+  const genre = state.routes?.genre;
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -205,9 +214,11 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
       // L'embargo (relation sous −0,5) attend les relations de V3.2-191.
-      const o = ouvertureDuLien(entre, ailleurs, abime, false);
+      // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
+      const o = ouvertureDuLien(entre, ailleurs, abime, false) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
-      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o);
+      const l = monde.duDemi[d + v];
+      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
     }
   }
 }
@@ -227,6 +238,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   const indice = state.recoltes.indice;
   const perte = state.catastrophes.perteRichesse;
 
+  const foires = state.routes?.foireDepuis;
+
   // 1. Le revenu par tête de chaque ville, et son ouverture au commerce.
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
@@ -241,7 +254,10 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
       ouvert += t.ouvertureLien[d + v];
       possible += 1;
     }
-    t.revenus[i] = monde.productivite[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-40 : une terre usée rapporte moins.
+    t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-215 : la foire rapporte.
+    if (foires !== undefined && foires[i] !== null) t.revenus[i] *= REVENU_DE_FOIRE;
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }
@@ -260,17 +276,24 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   t.villes.fill(0);
   t.affamees.fill(0);
   t.malades.fill(0);
+  let somme = 0;
+  let vivantes = 0;
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
-    const revenu = t.revenus[i] / eco.reference;
+    // V4-217 : une ville qui consomme trop travaille moins.
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {
       eco.fondeeVue[i] = p.fondeeEn[i];
       eco.richesse[i] = revenu;
     }
-    eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * revenu) * (1 - perte[i]);
     const e = t.etat[i];
+    // V4-232 : un État en guerre dépense ses surplus à son armée ; ses villes ne s'enrichissent pas tant qu'elle dure.
+    const vise = e >= 0 && t.enGuerre[e] === 1 ? Math.min(revenu, eco.richesse[i]) : revenu;
+    eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * vise) * (1 - perte[i]);
+    somme += eco.richesse[i];
+    vivantes += 1;
     if (e < 0) continue;
     t.pop[e] += p.pop[i];
     t.riche[e] += eco.richesse[i] * p.pop[i];
@@ -278,6 +301,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     if (state.recoltes.famineDebut[i] !== null) t.affamees[e] += 1;
     if (state.catastrophes.maladeJusqua[i] !== null) t.malades[e] += 1;
   }
+
+  t.richesseMoyenne = vivantes > 0 ? somme / vivantes : 1;
 
   // 4. Le trésor, la stabilité, et les âges d'or et les crises de chaque État.
   for (let e = 0; e < S; e++) {
@@ -337,8 +362,11 @@ function ecrireEre(state: WorldSimState, e: number, fin: number | null, emit: Em
   if (ton === null || debut === null) return;
   const guerre = eco.ereGuerre[e];
   const disette = eco.ereDisette[e];
+  // V4-48 : sans guerre ni fléau, une crise pendant que l'État rogne ses pièces vient de sa monnaie.
+  const alteree = state.monnaie?.altereeEn[e] ?? null;
+  const monnaie = alteree !== null && (state.monnaie?.prix[e] ?? 1) > 1 && (fin === null || alteree <= fin) ? eventId("debasement", alteree, state.states[e].id) : null;
   let cause: Cause;
-  if (ton === "crise") cause = guerre >= disette && guerre > 0 ? { kind: "guerre", because: [] } : disette > 0 ? { kind: "famine", because: [] } : { kind: "commerce", because: [] };
+  if (ton === "crise") cause = guerre >= disette && guerre > 0 ? { kind: "guerre", because: [] } : disette > 0 ? { kind: "famine", because: [] } : monnaie !== null ? { kind: "alteration", because: [monnaie] } : { kind: "commerce", because: [] };
   else cause = guerre === 0 ? { kind: "paix", because: [] } : { kind: "commerce", because: [] };
   emit({ kind: "economic_era", year: debut, endYear: fin, stateId: state.states[e].id, tone: ton }, cause);
   eco.ereTon[e] = null;

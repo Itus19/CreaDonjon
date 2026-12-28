@@ -1,4 +1,6 @@
+import { LIEUX_DE_FOSSILES } from "../../nature/restes";
 import { z } from "zod";
+import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
 import { RESERVE_FAMILIES } from "../../nature/familles";
 import { ORIGINES_D_EMPREINTE, TEINTES } from "../../nature/teintes";
 import { zBlockReference } from "./reference";
@@ -40,6 +42,8 @@ export const zSpeciesBlockData = z.object({
   parts: z.array(z.string().min(1).max(60)).max(8),
   uses: z.array(z.string().regex(/^[a-z]+$/)).max(12),
   periods: z.array(z.string().regex(/^[a-z_]+$/)).max(8),
+  /** V4-99 — ce que cette espèce devient, altérée par la magie, dans ce monde : appris une fois, vrai partout. */
+  altered: z.object({ property: z.enum(CLES_D_ALTERATION), name: z.string().min(1).max(200), sign: z.string().min(1).max(200), ...zJourDeTrouvaille }).optional(),
   finds: z.array(z.object({ place: zBlockReference, name: z.string().min(1).max(200), ...zJourDeTrouvaille })).max(SPECIES_PLACES_MAX),
 });
 export type SpeciesBlockData = z.infer<typeof zSpeciesBlockData>;
@@ -71,7 +75,23 @@ export const zPlaceMagic = z.object({
   ...zJourDeTrouvaille,
 });
 export type PlaceMagic = z.infer<typeof zPlaceMagic>;
-export const zPlaceFindsBlockData = z.object({ __v: z.literal(1), magic: zPlaceMagic.optional(), entries: z.array(zPlaceFind).max(PLACE_FINDS_MAX) });
+/**
+ * V4-101 — ce que le personnage sait des os de pierre d'un pays, ou d'une terre
+ * perdue : l'endroit, ce qu'on en raconte, et la bête une fois comprise.
+ */
+export const zPlaceFossils = z.object({
+  /** La ville du pays où c'est. */
+  country: z.string().min(1).max(200),
+  spot: z.enum([...LIEUX_DE_FOSSILES, "lost_land"]),
+  place: z.string().min(1).max(200).nullable(),
+  legend: z.string().min(1).max(300).nullable(),
+  /** Qui a raconté la légende. */
+  from: z.string().min(1).max(200).nullable(),
+  species: z.string().min(1).max(200).nullable(),
+  ...zJourDeTrouvaille,
+});
+export type PlaceFossils = z.infer<typeof zPlaceFossils>;
+export const zPlaceFindsBlockData = z.object({ __v: z.literal(1), magic: zPlaceMagic.optional(), fossils: z.array(zPlaceFossils).max(6).optional(), entries: z.array(zPlaceFind).max(PLACE_FINDS_MAX) });
 export type PlaceFind = z.infer<typeof zPlaceFind>;
 export type PlaceFindsBlockData = z.infer<typeof zPlaceFindsBlockData>;
 

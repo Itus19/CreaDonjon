@@ -2,13 +2,20 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import {
-  PREFIXE_DE_LOT, comptoirOuvert, lotsAVendre, quelquUnIci, reventeIci, type ComptoirVue,
+  PREFIXE_DE_LOT, comptoirOuvert, coursDuComptoir, facteurDeLaScene, lotsAVendre, politiquesPoseesIci, quelquUnIci, reventeIci, vendSousLeManteau, type ComptoirVue,
 } from "@/src/core/economie/comptoir";
 import {
-  DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
+  DD_DU_MARCHANDAGE, chargeDesBetes, coursDe, coursDeLaVille, demandeLesPrix, denreeEnGros, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
 } from "@/src/core/economie/negoce";
+import { commerceSousPolitiques, type CommerceDuMonde } from "@/src/core/economie/prix";
+import { avecLaLoiDesDrogues, facetteDEdit, phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
+import { presentDe } from "@/src/core/worldgen/history/present";
+import { denreeAlteree, valeurDeLaPortionCp } from "@/src/core/economie/denreesAlterees";
+import type { FamilleDeDenree } from "@/src/core/economie/familles";
+import { dosesAVendre } from "@/src/core/economie/doses";
+import { normaliser } from "@/src/core/nature/lexique";
 import { estUnePeau, valeurDeLaPeau } from "@/src/core/nature/traque";
-import { denreeDeLaRecolte, valeurDeLEspece } from "@/src/core/nature/usages";
+import { denreeDeLaRecolte, valeurDUnPied, valeurDeLEspece } from "@/src/core/nature/usages";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { anneeDuJourDeJeu, sceneCalendarDate, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -19,15 +26,18 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
-import { LOTS_FR, etatDeLaDenreeFr, faitDuPrixFr, issueDuMarchandageFr, phraseDuLotFr, raisonDePrixFr, rumeurDePrixFr, termesDuLotFr } from "@/src/i18n/denreesFr";
+import { LOTS_FR, etatDeLaDenreeFr, faitDuPrixFr, issueDuMarchandageFr, phraseDuLotFr, raisonDuLotFr, rumeurDOrigineFr, rumeurDePrixFr, termesDuLotFr } from "@/src/i18n/denreesFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
+import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { substancesDuMonde } from "@/src/server/services/reglesDesSubstances";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -57,6 +67,15 @@ function cleDeRegle(item: InventoryItem): string | null {
   return ref?.kind === "rule" && ref.key ? ref.key : null;
 }
 
+/** V4-87 — les politiques en vigueur dans la ville de la scène : celles du MJ, sinon celles de son État. */
+function politiquesDIci(marches: MarchesGardes, scene: SceneState, siteId: string): readonly PolitiqueDuLieu[] {
+  const present = presentDe(siteId, marches.history);
+  return avecLaLoiDesDrogues(politiquesPoseesIci(scene) ?? present?.politiques ?? [], present?.vice?.statuts);
+}
+
+/** V4-87 — le commerce du monde, où la ville de la scène suit ce que le MJ y a posé, avec ceux qui y passent (V4-215). */
+const commerceVuDIci = (marches: MarchesGardes, scene: SceneState, siteId: string): CommerceDuMonde => commerceSousPolitiques(commerceDeLaScene(marches.commerce, scene, siteId), siteId, politiquesPoseesIci(scene));
+
 export interface CommerceDIci {
   offers: TradeOfferEntry[];
   items: TradeItemEntry[];
@@ -79,8 +98,16 @@ export async function commerceDIci(
   const { scene } = p;
   const siteId = scene ? villeDeLaScene(scene) : null;
   const ouvert = scene !== null && comptoirOuvert(scene, p.archetypes);
+  // V4-217 : une fumerie, ou quelqu'un qui revend des drogues, tient un comptoir à soi.
+  const manteau = scene !== null && vendSousLeManteau(scene, p.archetypes);
+  const tenu = ouvert || manteau;
   // V4-77 : une plante, un poisson, un collet se vendent si l'on sait ce que c'est (une inconnue, non).
-  const cueilli = (item: InventoryItem) => (estUnePeau(item) && item.wild?.species ? { cp: valeurDeLaPeau(item.wild.species), famille: "cloth" as const } : item.wild?.known && item.wild.species ? { cp: valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
+  const cueilli = (item: InventoryItem): { cp: number; famille?: FamilleDeDenree } | null => {
+    // V4-103 : une portion sortie d'un lot altéré se revend pour elle-même, sans suivre le cours des boissons ou du grain.
+    const alteree = item.wild?.species ? denreeAlteree(item.wild.species) : null;
+    return alteree ? { cp: valeurDeLaPortionCp(alteree) } : cueilliDansLaNature(item);
+  };
+  const cueilliDansLaNature = (item: InventoryItem) => (estUnePeau(item) && item.wild?.species ? { cp: valeurDeLaPeau(item.wild.species), famille: "cloth" as const } : item.wild?.known && item.wild.species ? { cp: item.wild.altered ? valeurDUnPied(item.wild.species, item.wild.family) : valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
   const prixDe = (item: InventoryItem): number | null => {
     if (item.wild) return cueilli(item)?.cp ?? null;
     const cle = cleDeRegle(item);
@@ -88,9 +115,9 @@ export async function commerceDIci(
     const prix = cost ? itemCostPrice({ value: cost.quantity, unit: cost.unit }) : null;
     return prix ? priceCp(prix) : null;
   };
-  const utile = siteId !== null && (ouvert || p.items.some((i) => prixDe(i) !== null));
+  const utile = siteId !== null && (tenu || p.items.some((i) => prixDe(i) !== null));
   const marches = utile ? await marchesDe(supabase, p.worldId) : null;
-  const commerce = marches?.commerce ?? null;
+  const commerce = marches && scene && siteId ? commerceVuDIci(marches, scene, siteId) : null;
 
   const items: TradeItemEntry[] = p.items.map((item) => {
     const name = p.nameOf(item);
@@ -101,27 +128,36 @@ export async function commerceDIci(
       terms: lot ? [name, ...termesDuLotFr(lot)] : name ? [name] : [],
       qty: item.qty,
       ...(lot ? { lot } : {}),
-      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(item.wild ? { famille: cueilli(item)?.famille } : {}) }, scene, commerce, siteId, ouvert }),
+      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(cueilli(item)?.famille ? { famille: cueilli(item)!.famille } : {}) }, scene, commerce, siteId, ouvert, manteau }),
     };
   });
-  if (!scene || !siteId || !ouvert || !marches || !commerce) return { offers: [], items, comptoir: null };
+  if (!scene || !siteId || !tenu || !marches || !commerce) return { offers: [], items, comptoir: null };
 
-  const offers = lotsAVendre({
+  const doses = manteau ? await dosesDIci(supabase, { worldId: p.worldId, scene, commerce, siteId }) : [];
+  // « De l'opium », sans dire combien, c'est une dose quand on en vend : le lot en gros se demande par son nom.
+  const enDoses = new Set(doses.flatMap((d) => d.terms.map((t) => normaliser(t))));
+  const lots = lotsAVendre({
     scene,
     commerce,
     siteId,
-    mots: (cle) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle) }),
-    raison: (c) => (c.raison ? faitDuPrixFr(c.denree.famille, c.raison) : null),
+    ouvert,
+    manteau,
+    mots: (cle) => ({ label: LOTS_FR[cle].un, termes: termesDuLotFr(cle).filter((t) => !enDoses.has(normaliser(t).replace(/^(?:de la |de l'|du |des |la |le |les |l')/, ""))) }),
+    raison: (c) => (!c.raison ? null : denreeAlteree(c.denree.cle) ? `${c.raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison)}.` : faitDuPrixFr(c.denree.famille, c.raison)),
   });
-  const cours = new Map(coursDeLaVille(commerce, siteId).map((c) => [c.denree.cle, c]));
+  const cours = new Map(coursDuComptoir({ commerce, siteId, ouvert, manteau }).map((c) => [c.denree.cle, c]));
   const connus = await listBlocksOfTypeForWorld(supabase, p.worldId, "known_prices");
   const comptoir: ComptoirVue = {
     ville: marches.world.sites.find((s) => s.id === siteId)?.name ?? "",
-    lots: offers.map((o) => {
+    lots: [
+      ...doses.map((d) => ({ id: d.id, label: d.label, poidsLb: null, priceCp: d.priceCp, niveau: "ordinaire" as const, raison: null, phrase: `J'achète ${d.label.replace(" : ", " de ").toLowerCase()}.` })),
+      ...lots.map((o) => {
       const c = cours.get(o.lot!.cle)!;
-      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDePrixFr(c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
-    }),
+      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
+      }),
+    ],
     manque: [...cours.values()].filter((c) => c.niveau === "penurie").map((c) => LOTS_FR[c.denree.cle].denree),
+    regles: politiquesDIci(marches, scene, siteId).map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })),
     ventes: items.flatMap((i) =>
       i.lot && i.reprise && i.resaleCp !== null
         ? [{ id: i.id, label: i.label, qty: i.qty ?? 1, premierCp: i.resaleCp, suivantCp: prixDeVente(i.reprise, 2) - i.resaleCp, phrase: phraseDuLotFr(i.lot, "vente") }]
@@ -130,24 +166,41 @@ export async function commerceDIci(
     ailleurs: rappelDesCours(connus.filter((b) => marches.siteDeLaPage.get(b.entity_id) !== siteId)),
     charge: chargeEnRoute(p.sheet, p.items),
   };
-  return { offers, items, comptoir };
+  return { offers: [...doses, ...lots], items, comptoir };
+}
+
+/** V4-218 : les doses vendues ici, au cours local des drogues. Les règles du monde sont en mémoire. */
+async function dosesDIci(supabase: TypedClient, p: { worldId: string; scene: SceneState; commerce: MarchesGardes["commerce"]; siteId: string }): Promise<TradeOfferEntry[]> {
+  const connues = [...(await substancesDuMonde(supabase, p.worldId)).values()].flatMap((s) => (s.prixCp === null ? [] : [{ substance: s.bloc.substance, nom: s.nom, prixCp: s.prixCp }]));
+  const opium = denreeEnGros("opium");
+  const cours = opium && connues.length > 0 ? coursDe(p.commerce, p.siteId, opium) : null;
+  if (!opium || !cours) return [];
+  return dosesAVendre({ connues, siteId: p.siteId, jour: p.scene.time.day, facteur: (priceCp(cours.prix) / priceCp(opium.prix)) * facteurDeLaScene(p.scene, "achat") });
 }
 
 const LOTS_RACONTES_MAX = 8;
 
 /**
  * Une ligne pour le récit, devant un comptoir : les lots dont le prix sort de
- * l'ordinaire, au prix d'ici. L'IA ne cite que ces prix-là (règle 8), et la
+ * l'ordinaire, au prix d'ici ; auprès de qui ne vend que des drogues, tous (V4-217). L'IA ne cite que ces prix-là (règle 8), et la
  * ligne reste courte pour un petit modèle.
  */
 export async function lotsPourLeRecit(supabase: TypedClient, p: { worldId: string; scene: SceneState }): Promise<string[]> {
   const siteId = villeDeLaScene(p.scene);
-  if (!siteId || !comptoirOuvert(p.scene)) return [];
+  const ouvert = comptoirOuvert(p.scene);
+  const manteau = vendSousLeManteau(p.scene);
+  if (!siteId || (!ouvert && !manteau)) return [];
   const marches = await marchesDe(supabase, p.worldId);
   if (!marches) return [];
-  const lots = lotsAVendre({ scene: p.scene, commerce: marches.commerce, siteId, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
-  const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire").slice(0, LOTS_RACONTES_MAX);
-  return notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : [];
+  const lots = lotsAVendre({ scene: p.scene, commerce: commerceVuDIci(marches, p.scene, siteId), siteId, ouvert, manteau, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
+  const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire" || !ouvert).slice(0, LOTS_RACONTES_MAX);
+  const doses = manteau ? await dosesDIci(supabase, { worldId: p.worldId, scene: p.scene, commerce: commerceVuDIci(marches, p.scene, siteId), siteId }) : [];
+  const regles = politiquesDIci(marches, p.scene, siteId);
+  return [
+    ...(notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : []),
+    ...(doses.length > 0 ? [`${doses.map((d) => `${d.label.toLowerCase()} ${formatCpFr(d.priceCp)}`).join(", ")}`] : []),
+    ...(regles.length > 0 ? [`Ce que l'État règle du commerce ici : ${regles.map((x) => phraseDeLEdit({ policy: x.policy, family: x.family })).join(" ")}`] : []),
+  ];
 }
 
 const AILLEURS_MAX = 8;
@@ -180,7 +233,7 @@ export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: s
   if (!lu) return null;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene || scene.activeCombatId) return null;
-  if (!comptoirOuvert(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
+  if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return "deja";
   return { competence: lu.competence, dc: DD_DU_MARCHANDAGE };
 }
@@ -239,8 +292,21 @@ export const dateDuJour = (jour: number, calendrier: CalendarConfig): string | n
 
 const pageDuSite = (marches: MarchesGardes, siteId: string): string | null => [...marches.siteDeLaPage].find(([, s]) => s === siteId)?.[0] ?? null;
 
+/** V4-87 — le personnage apprend ce que la ville règle du commerce ; rien ne se lit ni ne s'écrit quand elle ne règle rien. */
+export async function apprendreLesEdits(supabase: TypedClient, p: { campaignId: string; cityId: string; politiques: readonly PolitiqueDuLieu[]; sourceEventId?: string | null }): Promise<PolitiqueDuLieu[]> {
+  if (p.politiques.length === 0) return [];
+  try {
+    const { revealed } = await revealFacets(supabase, { campaignId: p.campaignId, entityId: p.cityId, facets: p.politiques.map((x) => facetteDEdit(x.family)), sourceEventId: p.sourceEventId ?? null });
+    return p.politiques.filter((x) => revealed.includes(facetteDEdit(x.family)));
+  } catch (e) {
+    // Le prix s'applique quand même ; l'édit manquera seulement à la page de la ville, jusqu'à la prochaine fois.
+    console.error("Édit de la ville non retenu", p.cityId, e);
+    return [];
+  }
+}
+
 /** Le personnage est devant un comptoir : il retient les cours d'ici, une fois par jour. Rend `true` si la page a changé. */
-async function retenirLesCoursDIci(supabase: TypedClient, p: { worldId: string; userId: string; scene: SceneState; siteId: string }): Promise<boolean> {
+async function retenirLesCoursDIci(supabase: TypedClient, p: { worldId: string; campaignId: string; userId: string; scene: SceneState; siteId: string }): Promise<boolean> {
   const marches = await marchesDe(supabase, p.worldId);
   const page = marches ? pageDuSite(marches, p.siteId) : null;
   if (!marches || !page) return false;
@@ -248,7 +314,8 @@ async function retenirLesCoursDIci(supabase: TypedClient, p: { worldId: string; 
   const jour = p.scene.time.day;
   if (bloc && lireLesCours(page, bloc.data).entries.some((e) => e.source === "seen" && e.day === jour)) return false;
   const date = dateDuJour(jour, await getCalendar(supabase, p.worldId));
-  const appris = coursDeLaVille(marches.commerce, p.siteId).map((c): CoursConnu => ({ good: c.denree.cle, level: c.niveau, price_cp: priceCp(c.prix), day: jour, date, source: "seen" }));
+  const appris = coursDeLaVille(commerceVuDIci(marches, p.scene, p.siteId), p.siteId).map((c): CoursConnu => ({ good: c.denree.cle, level: c.niveau, price_cp: priceCp(c.prix), day: jour, date, source: "seen" }));
+  await apprendreLesEdits(supabase, { campaignId: p.campaignId, cityId: page, politiques: politiquesDIci(marches, p.scene, p.siteId) });
   return retenir(supabase, { entityId: page, userId: p.userId, appris });
 }
 
@@ -258,7 +325,7 @@ async function entendreUneRumeur(supabase: TypedClient, p: { worldId: string; ca
   if (!marches) return null;
   const [calendrier, graine] = await Promise.all([getCalendar(supabase, p.worldId), readGameSeed(supabase, p.campaignId)]);
   const jour = p.scene.time.day;
-  const r = rumeurDePrix({ world: marches.world, commerce: marches.commerce, siteId: p.siteId, jour, graine: graine || marches.world.seed, depuisLeJour: debutDeLAnnee(jour, calendrier) });
+  const r = rumeurDePrix({ world: marches.world, commerce: commerceVuDIci(marches, p.scene, p.siteId), siteId: p.siteId, jour, graine: graine || marches.world.seed, depuisLeJour: debutDeLAnnee(jour, calendrier) });
   const ville = r ? marches.world.sites.find((s) => s.id === r.siteId)?.name : undefined;
   if (!r || !ville) return null;
   let page = pageDuSite(marches, r.siteId);
@@ -273,6 +340,7 @@ async function entendreUneRumeur(supabase: TypedClient, p: { worldId: string; ca
       await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "mentioned" });
     }
   }
+  if (r.origine) return rumeurDOrigineFr({ ville, cle: r.denree, ilYA: jour - r.jour });
   return rumeurDePrixFr({ ville, cle: r.denree, niveau: r.niveau, ilYA: jour - r.jour });
 }
 
@@ -330,7 +398,7 @@ export async function negoceApresTour(
   const echange = p.detail.trade as { entry_id?: unknown; status?: unknown } | undefined;
   const lotAchete = typeof echange?.entry_id === "string" && echange.entry_id.startsWith(PREFIXE_DE_LOT);
   if (lotAchete || comptoirOuvert(scene)) {
-    if (await retenirLesCoursDIci(supabase, { worldId: p.worldId, userId: p.callerId, scene, siteId })) sceneARelire = true;
+    if (await retenirLesCoursDIci(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, scene, siteId })) sceneARelire = true;
   }
   if (demandeLesPrix(p.text) && quelquUnIci(scene, p.entityId)) {
     const phrase = await entendreUneRumeur(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, scene, siteId });

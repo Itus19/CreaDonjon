@@ -2,7 +2,7 @@ import type { PopulationSim } from "./etat";
 import type { MondeSim } from "./monde";
 
 /**
- * V4-32 (spec §15) — De quels peuples descendent les gens d'une ville : un
+ * V4-32 (spec §30) — De quels peuples descendent les gens d'une ville : un
  * tableau de parts à plat, de la même forme que les parts de peuples, qui
  * suit les mêmes voyages (colons, migrants, réfugiés). Une seule différence,
  * et c'est tout le ticket : une lignée ne s'assimile pas. En trois siècles,

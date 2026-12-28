@@ -4,6 +4,8 @@ import type { Rng } from "@/src/core/dice/rng";
 import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
 import { zCreatureChoices, type CreatureChoices, type EffectNode } from "./triggers";
+import { varianteDansLaPhrase } from "./varianteDansLaPhrase";
+import type { ZoneFigee } from "./zones";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -23,6 +25,10 @@ export interface CreatureProfile {
   save_dc: number | null;
   /** Le nombre d'attaques de la multiattaque, quand la fiche le fait suivre le niveau. */
   multiattack_count: number | null;
+  /** V4-197 (Asservissement) : les PV temporaires que la variante donne à la convocation. */
+  temp_hp?: number;
+  /** V4-197 (Asservissement) : les dégâts de plus, une fois par tour, contre une créature marquée par le maître. */
+  bonus_vs_marked?: { effectPrefix: string; count: number; faces: number; damageType: string };
 }
 
 /**
@@ -77,7 +83,34 @@ export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<
     attack_bonus: valeur(pf?.attack_bonus, refs) ?? null,
     save_dc: valeur(pf?.save_dc, refs) ?? null,
     multiattack_count: valeur(pf?.multiattack_count, refs) ?? null,
+    ...(() => {
+      const pvt = valeur(variante?.temp_hp, refs);
+      return pvt !== undefined && pvt !== null && pvt > 0 ? { temp_hp: pvt } : {};
+    })(),
+    ...(() => {
+      const b = variante?.bonus_vs_marked;
+      return b ? { bonus_vs_marked: { effectPrefix: b.effect_prefix, count: b.dice.count, faces: b.dice.faces, damageType: b.damage_type } } : {};
+    })(),
   };
+}
+
+const nomPlat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/**
+ * V4-197 (Repli aérien ; « Flyby » du SRD) — une créature qui vole et porte ce trait (celui de sa forme, pour une
+ * convocation) ne provoque pas d'attaque d'opportunité en quittant une allonge. Sur un plan qui ne dit pas le mode du
+ * pas, une créature qui a une vitesse de vol est tenue pour voler. Pur.
+ */
+export function volSansOpportunite(stat: StatBlockBlockData, traits: readonly { name: string }[], libelle: string): boolean {
+  const variante = varianteDuProfil(stat, varianteDeLEtiquette(stat, libelle));
+  const vole = (variante?.speed?.fly ?? stat.speed.fly) !== undefined;
+  if (!vole) return false;
+  return entreesDeLaVariante(traits, stat, variante?.id).some((t) => ["flyby", "repli aerien"].includes(nomPlat(t.name)));
+}
+
+/** V4-197 (Créatures fantasmagoriques) : la moitié des points de vie, arrondie à l'inférieur, jamais sous 1. */
+export function moitieDesPv(pv: number): number {
+  return Math.max(1, Math.floor(pv / 2));
 }
 
 /** Les niveaux d'emplacement du sélecteur de la carte : du niveau de base au 9 ; aucun sans profil en formules. */
@@ -85,6 +118,17 @@ export function slotLevelsOfProfile(stat: StatBlockBlockData): number[] {
   const base = stat.profile_formulas?.base_level;
   if (base === undefined) return [];
   return Array.from({ length: 10 - Math.max(1, base) }, (_, i) => Math.max(1, base) + i);
+}
+
+/**
+ * V4-166 — le niveau d'emplacement d'une créature convoquée, relu dans ses PV maximum : la ligne de combat ne garde
+ * pas le niveau du sort, mais le profil (« 5 + 10 × niveau ») n'en donne qu'un pour ces PV-là. `null` quand aucun
+ * niveau, ou plusieurs, tombent juste : la formule reste alors à lire à la main plutôt que chiffrée au hasard.
+ */
+export function niveauDuConvoque(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>, varianteId: string | null, pvMax: number | null): number | null {
+  if (pvMax === null) return null;
+  const justes = slotLevelsOfProfile(stat).filter((n) => creatureProfile(stat, { ...refs, "slot.level": n }, varianteId).hit_points === pvMax);
+  return justes.length === 1 ? justes[0]! : null;
 }
 
 function refsDe(node: FormulaNode, out: Set<string>): void {
@@ -274,6 +318,7 @@ export function convocationsDeLActivation(
   activations: readonly { effects: readonly EffetLu[]; variants?: readonly { id: string; label: Readonly<Record<string, string>>; effects: readonly EffetLu[] }[] | null }[],
   refs: Readonly<Record<string, number>>,
   texte = "",
+  durables: readonly { id: string; label: { fr?: string; en?: string } }[] = [],
 ): { creature: string; count: number; variant?: string; varianteParDefaut?: boolean }[] {
   const premiere = activations[0];
   if (!premiere) return [];
@@ -287,7 +332,10 @@ export function convocationsDeLActivation(
   const variantes = premiere.variants ?? [];
   if (variantes.length === 0) return communes;
   const phrase = plat(texte);
-  const nommee = variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
+  // V4-197 (Asservissement) : la variante qui a le plus de mots dans la phrase (« slaad sans concentration » : la
+  // jumelle sans concentration, pas le slaad) ; sinon la première nommée en entier.
+  const parSesMots = varianteDansLaPhrase({ variants: variantes, durable_effects: durables }, texte);
+  const nommee = variantes.find((v) => v.id === parSesMots) ?? variantes.find((v) => [v.id, ...Object.values(v.label)].some((n) => positionDuNom(phrase, [n]) !== null));
   const choisie = nommee ?? variantes[0]!;
   return [...communes, ...lire(choisie.effects).map((c) => ({ ...c, varianteParDefaut: nommee === undefined }))];
 }
@@ -398,7 +446,37 @@ export function genreDeMonture(texte: string): { genre: GenreDeMonture; nomme: b
 /** Une action bonus de créature convoquée que le tour solo sait jouer, chiffrée au lancer. */
 export type ActionBonusDeConvoque =
   | { kind: "regard"; nom: string; cle: string; ability: "wis"; dc: number; portee: number; etat: "frightened" }
-  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number };
+  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number }
+  /** V4-197 (Convocation de fée) : la Foulée féerique, à chaque tour, puis ce que fait son humeur. */
+  | { kind: "foulee"; nom: string; cle: string; portee: number; humeur: HumeurDeFoulee | null; dc: number | null };
+
+export const HUMEURS_DE_FOULEE = ["furibonde", "rieuse", "espiegle"] as const;
+export type HumeurDeFoulee = (typeof HUMEURS_DE_FOULEE)[number];
+const HUMEUR_EN: Readonly<Record<string, HumeurDeFoulee>> = { fuming: "furibonde", mirthful: "rieuse", tricksy: "espiegle" };
+const FOULEE = /^(?:foulee feerique|fey step)\b/;
+const PORTEE_DE_FOULEE = /(?:jusqu'a ([\d,]+) m|up to (\d+) feet)/;
+
+/**
+ * V4-197 (Convocation de fée) — la Foulée féerique de l'esprit féerique, lue de ses actions (« Foulée féerique (action
+ * Bonus) ») : sa portée de téléportation (9 m par défaut), l'humeur de sa forme (furibonde : l'avantage à sa prochaine
+ * attaque du tour ; rieuse : une créature à 3 m charmée sur une sauvegarde de Sagesse ratée ; espiègle : un cube de
+ * ténèbres magiques) et le DD des sorts de son maître. Sans limite d'usage : elle revient à chaque tour. `null` : pas
+ * de Foulée.
+ */
+export function fouleeDeLEsprit(actions: readonly { name: string; description: string }[], varianteId: string | null | undefined, dc: number | null): Extract<ActionBonusDeConvoque, { kind: "foulee" }> | null {
+  const a = actions.find((x) => FOULEE.test(plat(x.name)));
+  if (!a) return null;
+  const m = PORTEE_DE_FOULEE.exec(plat(a.description));
+  const portee = m ? metresDe(m[2], m[1]) : 9;
+  const v = varianteId ? plat(varianteId) : null;
+  const humeur = v === null ? null : ((HUMEURS_DE_FOULEE as readonly string[]).includes(v) ? (v as HumeurDeFoulee) : (HUMEUR_EN[v] ?? null));
+  return { kind: "foulee", nom: a.name.replace(/\s*\(.*$/, "").trim(), cle: "foulee-feerique", portee, humeur, dc };
+}
+
+/** V4-197 (Foulée féerique, humeur espiègle) — le cube de 3 m de ténèbres magiques, posé sur son objet (un point du plan). */
+export function zoneDeTenebresDeFoulee(): ZoneFigee {
+  return { area: { shape: "cube", size: 3, origin: "point" }, anchor: "spell_object", affects: "all", scene: { darkness: "magical" } };
+}
 
 const SEULEMENT: readonly [GenreDeMonture, RegExp][] = [
   ["fiend", /\b(?:fiend only|fielon uniquement)\b/],
@@ -498,4 +576,42 @@ export function actionsChiffrees<T extends { name: string; description?: string;
 export function varianteDeLEtiquette(stat: StatBlockBlockData | null, label: string): string | null {
   const dans = plat(label);
   return stat?.profile_formulas?.variants?.find((v) => dans.includes(`(${plat(v.label)})`))?.id ?? null;
+}
+
+/**
+ * V4-197 (Asservissement, à la table) — les dés de plus de la variante d'une créature convoquée contre une créature
+ * marquée par son maître, lus de son étiquette (« Esprit (Slaad, asservi) ») ; `null` si sa variante n'en donne pas.
+ */
+export function contreMarqueDeLEtiquette(stat: StatBlockBlockData | null, label: string): { effectPrefix: string; count: number; faces: number; damageType: string } | null {
+  const id = varianteDeLEtiquette(stat, label);
+  const b = id ? stat?.profile_formulas?.variants?.find((v) => v.id === id)?.bonus_vs_marked : undefined;
+  return b ? { effectPrefix: b.effect_prefix, count: b.dice.count, faces: b.dice.faces, damageType: b.damage_type } : null;
+}
+
+/** V4-197 (Convocation d'aberration) — une aura qui frappe au début du tour de la créature convoquée. */
+export interface AuraDeDebutDeTour {
+  nom: string;
+  metres: number;
+  ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
+  count: number;
+  faces: number;
+  type: string;
+}
+
+const CARAC_FR: Readonly<Record<string, AuraDeDebutDeTour["ability"]>> = { force: "str", dexterite: "dex", constitution: "con", intelligence: "int", sagesse: "wis", charisme: "cha" };
+const TYPE_DE_DEGATS_FR: Readonly<Record<string, string>> = { psychiques: "psychic", necrotiques: "necrotic", radiants: "radiant", "de feu": "fire", "de froid": "cold", "de foudre": "lightning", "de tonnerre": "thunder", "d'acide": "acid", "de poison": "poison", "de force": "force" };
+
+/**
+ * L'Aura des murmures du flagelleur mental, lue dans le texte français de ses traits : « au début de son tour, […]
+ * chaque créature autre que le lanceur à 1,50 m de lui fait un JS de Sagesse contre le DD des sorts du lanceur ou subit
+ * 2d6 dégâts psychiques ». Le DD est celui du profil. `null` : aucun trait de cette forme.
+ */
+export function auraDeDebutDeTour(traits: readonly { name: string; text: string }[]): AuraDeDebutDeTour | null {
+  for (const t of traits) {
+    const x = t.text.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").toLowerCase();
+    const m = /au debut de son tour.*?chaque creature autre que (?:le lanceur|vous) a (\d+(?:,\d+)?) m.*?js de (force|dexterite|constitution|intelligence|sagesse|charisme).*?subit (\d+)d(\d+) degats (psychiques|necrotiques|radiants|de feu|de froid|de foudre|de tonnerre|d'acide|de poison|de force)/.exec(x);
+    if (!m) continue;
+    return { nom: t.name.trim(), metres: Number(m[1]!.replace(",", ".")), ability: CARAC_FR[m[2]!]!, count: Number(m[3]), faces: Number(m[4]), type: TYPE_DE_DEGATS_FR[m[5]!]! };
+  }
+  return null;
 }

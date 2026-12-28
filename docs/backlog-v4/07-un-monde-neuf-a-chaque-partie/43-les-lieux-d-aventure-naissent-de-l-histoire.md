@@ -1,4 +1,4 @@
-# ☐ V4-43 — Les lieux d'aventure naissent de l'histoire · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-43 — Les lieux d'aventure naissent de l'histoire · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,16 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Chaque région explorée d'Anteau a un ou deux lieux d'aventure, chacun avec sa cause dans la frise (test).
-- [ ] Le même lieu retiré a la même histoire et le même contenu (test).
+- [x] Chaque région explorée d'Anteau a un ou deux lieux d'aventure, chacun avec sa cause dans la frise (test).
+- [x] Le même lieu retiré a la même histoire et le même contenu (test).
 - [ ] En partie, ce qu'un présent raconte d'une ruine vient de son histoire, déformée ou non (vérification à la main).
 
 **Dépend de.** V4-42 pour les repaires ; sinon rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §19, écrite par Opus et non par Fable.
+- **La naissance** (`history/lieuxAventure.ts`) : huit genres de lieux, un ou deux par région, chacun né d'un fait gardé dans la frise. Mesuré sur la vraie carte d'Anteau à 200, 500, 1 000 et 2 000 ans : aucune des 149 régions n'est vide, aucun lieu n'est sans cause. La carte n'étant pas dans le dépôt, le test passe sur un grand monde de 681 villes et 137 régions.
+- **Le contenu** (`history/pagesDesLieux.ts`), déduit à graine fixe : bâtisseurs, inscriptions, restes, occupants, pièces, piège, artefacts.
+- **En partie** (`server/services/lieuxAventure.ts`) : on en entend parler, on y va par la route, on y entre, on fouille et on prend ce qu'on a trouvé.
+- **Critère à la main** : ce qu'un présent raconte vient de l'histoire du lieu, déformée ou non (testé dans le moteur) ; à relire en partie, avec les essais de l'auteur en fin de backlog.
+- **Reste à d'autres tickets** : les repaires des puissances (V4-42) et les noms dans la langue du peuple (V4-37). Une créature qu'on a fuie ne garde pas le lieu pour une seconde visite.

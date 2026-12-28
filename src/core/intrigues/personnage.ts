@@ -147,7 +147,7 @@ export interface RumeurDuTort {
 }
 
 /** Les gens qu'une rumeur « d'un étranger » désigne le plus volontiers : ceux qui passent. */
-const SUSPECTS_COMMODES: readonly string[] = ["voyageur", "marchand_ambulant", "pelerin", "messager", "journalier", "malfrat"];
+const SUSPECTS_COMMODES: readonly string[] = ["voyageur", "marchand_ambulant", "pelerin", "messager", "journalier", "malfrat", "revendeur"];
 
 /**
  * L'innocent que désigne une rumeur déformée en « mauvais coupable » : une
@@ -207,7 +207,10 @@ export const PALIER_DE_L_ARCHETYPE: Readonly<Record<string, PalierDeVie>> = {
   vieillard: "pauvre",
   pelerin: "pauvre",
   malfrat: "pauvre",
+  revendeur: "modeste",
   enfant: "pauvre",
+  saltimbanque: "pauvre",
+  refugie: "pauvre",
 };
 
 /** Combien de jours de la vie de la victime une réparation rachète : un mois, un an, dix ans (§15.4). */

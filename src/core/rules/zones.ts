@@ -28,6 +28,8 @@ export interface CoupFige {
   when: (typeof ZONE_MOMENTS)[number][];
   save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
   damage?: { amount: FormulaNode; damage_type: string };
+  /** V4-247 (Tempête radieuse) : d'autres dégâts du même coup, d'un autre type, sous la même sauvegarde. */
+  also_damage?: { amount: FormulaNode; damage_type: string };
   /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
   per_metres?: number;
   conditions?: string[];
@@ -106,6 +108,8 @@ export interface ZoneFigee {
   wall?: MurFige;
   /** V4-132 : un coup `springs` a déjà touché ; ces coups-là ne frappent plus (la libération reste). */
   sprung?: boolean;
+  /** V4-247 (Cordon de flèches) : les tirs qui restent ; à zéro, plus aucun coup ne part. Absent : sans compte. */
+  ammo?: number;
   /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
   drift?: NonNullable<ZoneBrick["drift"]>;
   /** V4-187 : une ligne dirigée depuis son porteur (Bourrasque) ; `aim`, sa direction en degrés une fois choisie. */
@@ -149,6 +153,7 @@ export const zZoneFigee = z.object({
         when: z.array(z.enum(ZONE_MOMENTS)).min(1),
         save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
+        also_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
         /** V4-195 (Tempête de neige). */
         breaks_concentration: z.boolean().optional(),
@@ -222,6 +227,7 @@ export const zZoneFigee = z.object({
     })
     .optional(),
   sprung: z.boolean().optional(),
+  ammo: z.number().int().min(0).optional(),
 });
 
 export const zPeriodiqueFige = z.object({
@@ -276,6 +282,7 @@ export function figerZone(
             when: [...h.when],
             ...(h.save ? { save: { ability: h.save.ability, dc: evaluate(h.save.dc, refs, SANS_DE, "roll").value, ...(h.save.half_on_success ? { half_on_success: true } : {}) } } : {}),
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
+            ...(h.also_damage ? { also_damage: { amount: substituteRefs(h.also_damage.amount, refs), damage_type: h.also_damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
             ...(h.breaks_concentration ? { breaks_concentration: true } : {}),
@@ -325,6 +332,7 @@ export function figerZone(
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(zone.dispels ? { dispels: { ...zone.dispels } } : {}),
+    ...(zone.ammo ? { ammo: Math.max(0, evaluate(zone.ammo, refs, SANS_DE, "roll").value) } : {}),
     ...(refs["slot.level"] !== undefined ? { level: refs["slot.level"] } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.source_modifiers && duLanceur.length > 0 ? { source_modifiers: { within_m: zone.source_modifiers.within_m, modifiers: duLanceur } } : {}),
@@ -577,6 +585,20 @@ export function repousseeLeLongDeLaLigne(z: { zone: ZoneFigee }, p: Point, metre
   if (!u) return null;
   const arrondi = (n: number) => Math.round(n * 100) / 100;
   return { x: arrondi(p.x + u.x * metres), y: arrondi(p.y + u.y * metres) };
+}
+
+/**
+ * V4-247 (Présence royale de Yolane) — où une créature repoussée par une zone arrive : le long de la ligne pour une
+ * ligne dirigée ; sinon, droit loin du centre de la zone (une émanation : loin de son porteur). Au centre même, nulle part.
+ */
+export function repousseeParLaZone(z: Pick<ZonePosee, "zone" | "centre">, p: Point, metres: number): Point | null {
+  if (z.zone.aimed) return repousseeLeLongDeLaLigne(z, p, metres);
+  const dx = p.x - z.centre.x;
+  const dy = p.y - z.centre.y;
+  const n = Math.hypot(dx, dy);
+  if (n < 1e-6) return null;
+  const arrondi = (v: number) => Math.round(v * 100) / 100;
+  return { x: arrondi(p.x + (dx / n) * metres), y: arrondi(p.y + (dy / n) * metres) };
 }
 
 /**
@@ -1125,6 +1147,8 @@ export function toucheParLaZone(z: ZonePosee, c: CreatureEnZone, campDe: (id: st
 
 /** V4-132 — le coup peut-il encore frapper ? Non, s'il referme la zone (`springs`) et qu'elle est déjà refermée. */
 export function coupArme(z: Pick<ZonePosee, "zone">, coup: CoupFige): boolean {
+  // V4-247 (Cordon de flèches) : plus de tir, plus de coup.
+  if (z.zone.ammo !== undefined && z.zone.ammo <= 0) return false;
   return !(coup.springs && z.zone.sprung);
 }
 
@@ -1482,6 +1506,8 @@ export interface IssueDuCoup {
   sauvegarde: number | null;
   reussie: boolean;
   degats: { amount: number; damage_type: string } | null;
+  /** V4-247 (Tempête radieuse) : les dégâts d'un autre type du même coup (`also_damage`), moitié sur la même réussite. */
+  degatsEnPlus?: { amount: number; damage_type: string };
   /** Les états posés (sur un échec, ou sans sauvegarde). */
   conditions: string[];
   /** V4-195 (Tempête de neige) : la créature frappée perd sa Concentration ; absent : rien. */
@@ -1502,7 +1528,12 @@ export function resoudreCoup(coup: CoupFige, totalDeSauvegarde: number | null, r
     const brut = Math.max(0, evaluate(coup.damage.amount, {}, rng, "roll").value);
     degats = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.damage.damage_type };
   }
-  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
+  let degatsEnPlus: IssueDuCoup["degatsEnPlus"];
+  if (coup.also_damage && (!reussie || coup.save?.half_on_success)) {
+    const brut = Math.max(0, evaluate(coup.also_damage.amount, {}, rng, "roll").value);
+    degatsEnPlus = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.also_damage.damage_type };
+  }
+  return { sauvegarde, reussie, degats, ...(degatsEnPlus ? { degatsEnPlus } : {}), conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
 }
 
 // --- l'effet de chaque tour ---
@@ -1618,7 +1649,8 @@ export function facteurDesZonesEn(zones: readonly ZonePosee[], pt: Point): numbe
     if (!dansLaZone(z, pt)) continue;
     f = Math.max(f, z.zone.scene?.difficult_terrain ? 2 : 1, z.zone.wall?.movement_cost ?? 1);
   }
-  return f;
+  // V4-195 : la Vitesse réduite de moitié (Esprits gardiens) double ce qui précède, une seule fois.
+  return zones.some((z) => z.zone.scene?.half_speed && dansLaZone(z, pt)) ? f * 2 : f;
 }
 
 export function coutDuPas(
@@ -1635,7 +1667,9 @@ export function coutDuPas(
   const lents = zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1);
   // V4-187 : dans une ligne de vent, avancer vers son porteur coûte le double (Bourrasque).
   const contraires = ventsContraires(zones, avant, apres);
-  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && !autreTerrain) return d;
+  // V4-195 : la Vitesse réduite de moitié (Esprits gardiens) double le coût, en plus du terrain difficile.
+  const ralentissantes = zones.filter((z) => z.zone.scene?.half_speed);
+  if (difficiles.length === 0 && lents.length === 0 && contraires.length === 0 && ralentissantes.length === 0 && !autreTerrain) return d;
   const pts = echantillons(avant, apres);
   const troncon = d / (pts.length - 1);
   let cout = 0;
@@ -1645,7 +1679,7 @@ export function coutDuPas(
       difficiles.some((z) => dansLaZone(z, milieu)) || autreTerrain?.(milieu) || contraires.some((z) => dansLaZone(z, milieu)) ? 2 : 1,
       ...lents.filter((z) => dansLaZone(z, milieu)).map((z) => z.zone.wall!.movement_cost!),
     );
-    cout += troncon * facteur;
+    cout += troncon * facteur * (ralentissantes.some((z) => dansLaZone(z, milieu)) ? 2 : 1);
   }
   return Math.round(cout * 100) / 100;
 }
@@ -1876,6 +1910,15 @@ export function apercuDeLaPoussee(
   const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
   const depart = new Map(creatures.map((c) => [c.id, c.pos]));
   return poussesHorsDuMur(z, creatures.map((c) => ({ ...c, retourne: retournes.includes(c.id) }))).map((x) => ({ id: x.id, de: depart.get(x.id)!, vers: x.point }));
+}
+
+/** V4-209 — les créatures prises dans un mur à coudes qu'on trace (Mur de vent), avant de le valider. */
+export function prisDansLesCoudes(mur: { tailleMax: number; epaisseur: number }, points: readonly Point[], creatures: readonly { id: string; pos: Point | null }[]): string[] {
+  const area: ZoneFigee["area"] = { shape: "line", size: mur.tailleMax, width: mur.epaisseur, origin: "point" };
+  const pose = murPoseParCoudes({ angle: 0 }, area, points);
+  if (!pose) return [];
+  const z: ZonePosee = { instanceId: "apercu", label: "", source: "", bearer: "", centre: pose.centre, zone: { area, anchor: "spell_object", affects: "all", wall: pose.wall } };
+  return creatures.flatMap((c) => (c.pos && dansLeMur(z, c.pos) ? [c.id] : []));
 }
 
 /**

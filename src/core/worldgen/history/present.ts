@@ -1,6 +1,17 @@
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
+import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
+import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
+import type { Langue } from "../langue";
+import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
+import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
+import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
+import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
+import { LIBRE, PART_ORDINAIRE } from "../vice";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -30,8 +41,99 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
+  passages: PassageDeVille[] | null;
   /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
   lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
+  /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
+  traces: TracePresente[] | null;
+  /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
+  langue: Langue | null;
+  /** V4-40 — sa terre a cédé et ne s'est pas remise ; `null` sinon. */
+  terre: { nature: NatureDeRuine; depuis: number } | null;
+  /** V4-50 — ce que la violence y a marqué, la marque la plus vive d'abord ; vide sans marque ou pour une histoire plus ancienne. */
+  marques: MarqueDeViolence[];
+  /** V4-52 — les courants qu'on y suit, le premier d'abord ; vide pour une histoire plus ancienne. */
+  fois: FoiDeVille[];
+  /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
+  monnaie: { prix: number; source: string } | null;
+  /** V4-87 — ce que son État règle du commerce ; vide quand il est libre. */
+  politiques: PolitiqueDuLieu[];
+  /** V4-42 — la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée ; `null` sans rien de tel, ou pour une histoire plus ancienne. */
+  puissance: PuissancePresente | null;
+  magie: PlaceDeLaMagie | null;
+  marqueDeLaTerre: TerreMarqueePresente | null;
+  /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
+  trone: Trone | null;
+  /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
+  vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
+}
+
+/** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
+export function tracesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): TracePresente[] | null {
+  const toutes = resume?.present?.traces;
+  if (!toutes) return null;
+  return (toutes.find((t) => t[0] === siteId)?.[1] ?? []).map(([trace, since, crise, ailleurs]) => ({ key: CLES_DE_TRACES[trace], since, crisis: CRISES[crise], borrowed: ailleurs === 1 }));
+}
+
+/** V4-50 — les marques d'une ville relues du résumé, l'État nommé. */
+export function marquesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): MarqueDeViolence[] {
+  const siennes = resume?.present?.scars?.find((s) => s[0] === siteId)?.[1] ?? [];
+  return siennes.map(([year, forme, force, etat, people]) => ({ form: FORMES_DE_MARQUE[forme]!, year, force, by: resume!.states.find((s) => s[0] === etat)?.[1] ?? null, people }));
+}
+
+/** V4-52 — ce que pratique une ville, relu du résumé. */
+export function foisDuResume(resume: HistorySummary | undefined, siteId: string | undefined): FoiDeVille[] {
+  const siennes = resume?.present?.faiths?.find((f) => f[0] === siteId)?.[1] ?? [];
+  return siennes.flatMap(([rang, share, statut]) => {
+    const c = resume!.present!.creeds?.[rang];
+    return c ? [{ id: c[0], name: c[1], family: c[2], share, status: STATUTS_DE_FOI[statut]!, ways: c[3].map((x) => CLES_D_ECARTS[x]!) }] : [];
+  });
+}
+
+/** V4-42 — la puissance qui tient cette ville ; celle qui y siège d'abord. */
+export function puissanceDuResume(resume: HistorySummary | undefined, siteId: string | undefined): PuissancePresente | null {
+  const siennes = (resume?.present?.powers ?? []).filter((p) => p[0] === siteId || (siteId !== undefined && p[5].includes(siteId)));
+  const p = siennes.find((x) => x[0] === siteId) ?? siennes[0];
+  if (!p) return null;
+  const kind = GENRES_DE_PUISSANCE[p[1]]!;
+  return { kind, name: p[4], conduct: CONDUITES[p[2]]!, since: p[3], seat: p[0] === siteId, source: `power_rise:${p[3]}:${p[0]}:${kind}` };
+}
+
+/** V4-42 — la magie d'une ville, de 0 à 1 ; `undefined` pour une histoire plus ancienne. */
+export function magieDuResume(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): number | undefined {
+  const toutes = resume?.present?.magic;
+  return toutes === undefined ? undefined : (toutes.find((m) => m[0] === siteId)?.[1] ?? 0) / 10;
+}
+
+/** V4-42 — la terre maudite ou sacrée d'une ville ou d'une ruine. */
+export function terreMarqueeDuResume(resume: HistorySummary | undefined, siteId: string | undefined): TerreMarqueePresente | null {
+  const t = resume?.present?.hallows?.find((h) => h[0] === siteId);
+  return t ? { sacred: t[1] === 1, since: t[2] } : null;
+}
+
+/** V4-37 — la langue du peuple le plus nombreux de cette liste. */
+function langueDesPeuples(resume: HistorySummary, peuples: ReadonlyArray<readonly [string, number]>): Langue | null {
+  const premier = [...peuples].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+  return resume.tongues?.find(([id]) => id === premier)?.[1] ?? null;
+}
+
+/** V4-44 — le trône d'un État au présent. */
+export function troneDuResume(resume: HistorySummary | undefined, stateId: string | null | undefined): Trone | null {
+  const t = resume?.present?.thrones?.find((x) => x[0] === stateId);
+  if (!t) return null;
+  const [id, loi, qui, trouble] = t;
+  const kind = trouble?.[0] === 1 ? ("crisis" as const) : ("regency" as const);
+  return {
+    law: LOIS_DE_SUCCESSION[loi]!,
+    heirs: ELIGIBLES[qui]!,
+    ...(trouble ? { trouble: { kind, since: trouble[1], reason: RAISONS_DE_CRISE[trouble[2]] ?? null, source: `succession:${trouble[1]}:${id}:${kind}` } } : {}),
+  };
+}
+
+/** V4-87 — les édits en vigueur d'un État au présent. */
+export function editsDuResume(resume: HistorySummary | undefined, stateId: string | null | undefined): PolitiqueDuLieu[] {
+  return (resume?.present?.edicts ?? []).flatMap(([etat, politique, famille, since]) => (etat === stateId ? [{ policy: POLITIQUES[politique]!, family: FAMILLES_DE_DENREES[famille]!, since }] : []));
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -43,9 +145,12 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const touchee = present.towns.find((t) => t[0] === siteId);
   const maitre = ville?.masters[ville.masters.length - 1]?.[1] ?? null;
   const etat = maitre !== null ? present.states.find((s) => s[0] === maitre) : undefined;
+  const monnaie = maitre !== null ? present.money?.find((m) => m[0] === maitre) : undefined;
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
+  const magie = magieDuResume(resume, siteId);
+  const terre = present.land?.find((t) => t[0] === siteId);
   return {
     famine: famine ? { depuis: famine[0], fin: famine[1], force: famine[2], source: famine[3] } : null,
     epidemie: epidemie ? { depuis: epidemie[0], fin: epidemie[1], source: epidemie[2] } : null,
@@ -56,7 +161,31 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
     lignees: ligneesDe(siteId, present.ancestry),
+    traces: tracesDuResume(resume, siteId),
+    langue: langueDesPeuples(resume, ville?.peoples ?? []),
+    terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
+    puissance: puissanceDuResume(resume, siteId),
+    magie: magie === undefined ? null : placeDeLaMagie(magie),
+    marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
+    trone: troneDuResume(resume, maitre),
+    marques: marquesDuResume(resume, siteId),
+    politiques: editsDuResume(resume, maitre),
+    fois: foisDuResume(resume, siteId),
+    monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
+  };
+}
+
+/** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
+function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, siteId: string, maitre: string | null): NonNullable<PresentDeVille["vice"]> {
+  const ville = v.towns.find((t) => t[0] === siteId);
+  const etat = maitre !== null ? v.states.find((s) => s[0] === maitre) : undefined;
+  return {
+    consommateurs: ville ? ville[1] / 100 : PART_ORDINAIRE.consommateurs,
+    poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
+    statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
   };
 }
 
@@ -113,6 +242,40 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.passages ? { passages: present.passages } : {}),
     ...(present.lignees ? { ancestry: present.lignees } : {}),
+    ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
+    ...(present.langue ? { tongue: present.langue } : {}),
+    ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
+    ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
+    ...(present.marques.length > 0 ? { scars: present.marques } : {}),
+    ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
+    ...(present.puissance ? { power: present.puissance } : {}),
+    ...(present.magie ? { magic: present.magie } : {}),
+    ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
+    ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
+}
+
+type PresentDuResume = NonNullable<HistorySummary["present"]>;
+type VilleAuPresent = PresentDuResume["towns"][number];
+
+/**
+ * V4-220 (§13.8) — le résumé après le rattrapage d'UNE ville : sa famine, son
+ * épidémie et ceux qui y viennent (`frais`, le présent recalculé sur son état), rien d'autre.
+ * Un malheur en cours qui n'y est plus vient de finir. `null` : rien n'a changé.
+ */
+export function resumeApresLeRattrapage(resume: HistorySummary, siteId: string, frais: PresentDuResume, annee: number): HistorySummary | null {
+  const present = resume.present;
+  if (!present) return null;
+  const avant = present.towns.find((t) => t[0] === siteId) ?? ([siteId, null, null, 0] as VilleAuPresent);
+  const neuf = frais.towns.find((t) => t[0] === siteId);
+  const famine: VilleAuPresent[1] = neuf?.[1] ?? (avant[1] && avant[1][1] === null ? [avant[1][0], annee, avant[1][2], avant[1][3]] : avant[1]);
+  const epidemie: VilleAuPresent[2] = neuf?.[2] ?? (avant[2] && avant[2][1] === null ? [avant[2][0], annee, avant[2][2]] : avant[2]);
+  const apres: VilleAuPresent = [siteId, famine, epidemie, avant[3]];
+  const ici = (p: PresentDuResume["passages"]) => (p ?? []).filter((x) => x[1] === siteId);
+  const passages = frais.passages && present.passages ? [...present.passages.filter((x) => x[1] !== siteId), ...ici(frais.passages)] : present.passages;
+  if (JSON.stringify(apres) === JSON.stringify(avant) && JSON.stringify(ici(passages)) === JSON.stringify(ici(present.passages))) return null;
+  return { ...resume, present: { ...present, ...(passages ? { passages } : {}), towns: [...present.towns.filter((t) => t[0] !== siteId), apres] } };
 }
