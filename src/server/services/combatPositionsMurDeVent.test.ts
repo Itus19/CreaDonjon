@@ -77,7 +77,7 @@ vi.mock("@/src/server/services/selleALaTable", () => ({
 }));
 vi.mock("@/src/server/services/zonesLecture", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  lireLesZones: async () => ({ zones: murDeVent(), campDe: () => null }),
+  lireLesZones: async () => ({ effets: [], zones: murDeVent(), campDe: () => null }),
 }));
 
 const { moveParticipant } = await import("./combatPositions");

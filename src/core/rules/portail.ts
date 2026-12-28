@@ -19,3 +19,20 @@ export function passageDuPortail(p: { ici: Point; portails: readonly { id: strin
   const vers = placeDuRetour(sortie.pos, [...p.autres, sortie.pos]);
   return vers ? { ok: true, vers, depuis: entree.id, par: sortie.id } : { ok: false, raison: "pas_de_place" };
 }
+
+/** Un pas qui finit sur la case d'un portail (à moins d'un demi-pas de son centre) y entre ; au contact, il le longe. */
+export const SUR_LE_PORTAIL_M = 0.75;
+
+/**
+ * V4-247 (Portail arcanique, toute créature) — les portails liés sous l'arrivée d'un pas : la paire d'objets du même
+ * sort et du même lanceur, posée sur le plan, dont l'un porte le pas. `null` : le pas ne finit sur aucun portail.
+ */
+export function portailsSousLePas(
+  arrivee: Point,
+  objets: readonly { id: string; pos: Point; groupe: string }[],
+): { id: string; pos: Point }[] | null {
+  const sous = objets.find((o) => distance(arrivee, o.pos) <= SUR_LE_PORTAIL_M + 1e-9);
+  if (!sous) return null;
+  const paire = objets.filter((o) => o.groupe === sous.groupe);
+  return paire.length === 2 ? paire.map((o) => ({ id: o.id, pos: o.pos })) : null;
+}

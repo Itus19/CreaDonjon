@@ -120,6 +120,8 @@ export interface ActiveDurableEffect {
   finAuDelaDe?: number;
   /** V4-247 (Duel forcé) : le porteur ne s'éloigne pas volontairement à plus de ces mètres de la source. */
   laisse?: number;
+  /** V4-247 (Portail arcanique) : les deux objets du sort de sa source sont des portails liés. */
+  objetsLies?: true;
   /** V4-197 (Rage du prédateur) : il tombe quand l'effet de cet id que porte le même porteur prend fin (`ends_with`). */
   finitAvec?: string;
   /** V4-247 (Couronne du dément) : il tombe quand sa source ne porte plus aucun effet de cet id (`ends_with_source`). */
@@ -366,6 +368,7 @@ export function instantiateDurableEffect(
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
     ...(def.leash_m ? { laisse: def.leash_m } : {}),
+    ...(def.linked_objects ? { objetsLies: true as const } : {}),
     ...(def.ends_with ? { finitAvec: def.ends_with } : {}),
     ...(def.ends_with_source ? { finitAvecLaSource: def.ends_with_source } : {}),
     ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
@@ -816,6 +819,7 @@ export const zStoredEffectPayload = z.object({
   finAuDelaDe: z.number().positive().max(1000).optional(),
   /** V4-247 : absent des lignes antérieures. */
   laisse: z.number().positive().max(1000).optional(),
+  objetsLies: z.literal(true).optional(),
   /** V4-197 : absent des lignes antérieures. */
   finitAvec: z.string().min(1).max(60).optional(),
   /** V4-247 : absent des lignes antérieures. */
@@ -892,6 +896,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
       ...(e.laisse !== undefined ? { laisse: e.laisse } : {}),
+      ...(e.objetsLies ? { objetsLies: true as const } : {}),
       ...(e.finitAvec ? { finitAvec: e.finitAvec } : {}),
       ...(e.finitAvecLaSource ? { finitAvecLaSource: e.finitAvecLaSource } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
