@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
-import type { PlaceFindsBlockData, PlaceMagic, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
+import type { PlaceFindsBlockData, PlaceFossils, PlaceMagic, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import { refIdentity, useReferenceChips } from "@/components/blocks/useReferenceChips";
 
 /** L'adresse des pages citées, par identifiant ; une page absente reste un nom en texte. Un objet, pas une fonction : la vue publique est rendue par le serveur. */
@@ -103,10 +103,36 @@ function MagieDuLieu({ magie }: { magie: PlaceMagic }) {
   );
 }
 
+/** V4-101 — les os de pierre d'un pays, ou une terre perdue : l'endroit, ce qu'on en raconte, puis la bête une fois comprise. */
+function OsDuLieu({ os }: { os: PlaceFossils }) {
+  const t = useTranslations("solo.nature.os");
+  const jour = useTranslations("solo.nature");
+  const majuscule = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+  return (
+    <div className="flex flex-col gap-0.5 border-l-2 border-accent/60 pl-2 text-sm">
+      <p className="font-medium text-ink">{os.place ? majuscule(os.place) : t(os.spot === "lost_land" ? "terrePerdue" : "titre")}</p>
+      <p className="text-ink">{t(`endroits.${os.spot}`, { pays: os.country })}</p>
+      {os.legend && <p className="text-ink-soft">{t("legende", { qui: os.from ?? "", legende: os.legend })}</p>}
+      {os.species && <p className="text-ink">{t("compris", { bete: os.species })}</p>}
+      <p className="text-xs text-ink-muted">{os.date ?? jour("jour", { jour: os.day })}</p>
+    </div>
+  );
+}
+
 /** V4-76 (esquisse A) — le bloc « Trouvailles » d'un lieu : ce que le personnage y a pris, et quand pour la dernière fois. */
 export function PlaceFindsView({ data, adresses }: { data: PlaceFindsBlockData; adresses: Adresses }) {
   const t = useTranslations("solo.nature");
-  const magie = data.magic ? <MagieDuLieu magie={data.magic} /> : null;
+  const os = data.fossils ?? [];
+  // Ce qu'on sait du pays lui-même passe avant la liste de ce qu'on y a pris.
+  const magie =
+    data.magic || os.length > 0 ? (
+      <div className="flex flex-col gap-2">
+        {data.magic && <MagieDuLieu magie={data.magic} />}
+        {os.map((o) => (
+          <OsDuLieu key={`${o.country}:${o.spot}`} os={o} />
+        ))}
+      </div>
+    ) : null;
   if (data.entries.length === 0) return magie ?? <p className="text-sm text-ink-muted">{t("vide")}</p>;
   const trouvailles = (
     <table className="w-full text-sm">

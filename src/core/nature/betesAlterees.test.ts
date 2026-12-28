@@ -28,7 +28,7 @@ describe("les bêtes altérées", () => {
       expect(especeDeBete(f)?.srd, f).toBe(f);
       expect(srd.has(f), f).toBe(true);
       expect(restesDeLaBete(f), f).not.toBeNull();
-      expect(valeurDesRestes({ species: f })?.valeurCp, f).toBeGreaterThan(0);
+      expect(valeurDesRestes({ kind: "bone", species: f })?.valeurCp, f).toBeGreaterThan(0);
     }
     expect(BETES_ALTEREES.remains.map((r) => r.key).sort()).toEqual([...formes].sort());
   });
@@ -104,7 +104,7 @@ describe("ce qu'elle laisse", () => {
   });
 
   it("elle parle à qui aime les restes de bêtes, au prix que dit sa fiche", () => {
-    const o = { rarete: null, categorie: null, consommable: false, reste: valeurDesRestes({ species: "winter-wolf" })! };
+    const o = { rarete: null, categorie: null, consommable: false, reste: valeurDesRestes({ kind: "hide", species: "winter-wolf" })! };
     expect(estimationDe(o)).toBe(3500);
     expect(ddDeLEstimation(o)).toBe(13);
     expect(goutsDeLObjet(o)).toEqual(["fossils"]);

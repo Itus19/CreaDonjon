@@ -248,7 +248,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |
 | [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☑ | Opus | sans | Les bêtes altérées par la magie | — |
-| [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
+| [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☑ | Opus | sans | Les terres perdues et les fossiles | — |
 | [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☑ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
 | [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 | [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |

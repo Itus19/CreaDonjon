@@ -2234,7 +2234,20 @@
         "iron_thorn": "As hard as metal: one portion stands in for the materials of a weapon, points or needles.",
         "mother_vine": "Closes wounds at once, 4d4 + 4 hit points, at the cost of one Exhaustion level."
       },
-      "restes": { "hide": "Remains of an altered beast (a hide); connoisseurs buy these", "bone": "Remains of an altered beast (a bone); connoisseurs buy these", "organ": "Remains of an altered beast (an organ); connoisseurs buy these" },
+      "os": {
+        "titre": "Bones of stone",
+        "terrePerdue": "A lost land",
+        "endroits": {
+          "cliff": "In a cliff, near {pays}.",
+          "quarry": "In an old quarry, near {pays}.",
+          "badlands": "In dry gullies, near {pays}.",
+          "riverbank": "On a bank the river eats away, near {pays}.",
+          "lost_land": "Out by {pays}."
+        },
+        "legende": "{qui} tells: {legende}.",
+        "compris": "Understood: the bones of a beast long gone from here ({bete})."
+      },
+      "restes": { "hide": "Remains of an altered beast (a hide); connoisseurs buy these", "bone": "Remains of an altered beast (a bone); connoisseurs buy these", "organ": "Remains of an altered beast (an organ); connoisseurs buy these", "fossil": "A bone of stone; connoisseurs buy these" },
       "sertASac": "Good for: {usages}",
       "frais": "keeps three days",
       "gouter": "Taste",

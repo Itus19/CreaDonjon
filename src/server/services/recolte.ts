@@ -4,6 +4,7 @@ import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { ditLaNature, gesteDeRecolte, viseeDeRecolte, type Visee } from "@/src/core/nature/lexique";
 import type { PiedPris, PrelevementGarde } from "@/src/core/nature/memoire";
 import { nomsDeLEspece } from "@/src/core/nature/nomDuMonde";
@@ -116,7 +117,7 @@ export async function paysDuTour(supabase: TypedClient, p: { scene: SceneState; 
   const contree = site
     ? contreeDuSite(site, { graineDePartie: reglages.world_seed, histoire: natureDuPresent(marches?.history, site.id), ...(relief ? { relief } : {}) })
     : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
-  return { contree, terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0, marches };
+  return { contree: avecSesBetesPerdues(contree, marches?.world), terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0, marches };
 }
 
 export async function tenterUneRecolte(

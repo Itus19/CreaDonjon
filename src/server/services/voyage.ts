@@ -13,6 +13,7 @@ import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type Tro
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { betesDuPays, phraseDesTraces, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
 import { CALENDRIER_SANS_SAISONS, dateDeNature, type Contree } from "@/src/core/nature/reserve";
@@ -208,7 +209,7 @@ export async function preparerLaRoute(
   const betesIci = (t: TronconDeVoyage, kmFaits: number) => {
     const cle = `${cleDeRoute(t)}|${siteDuTroncon(t, kmFaits)}`;
     if (!parBout.has(cle)) {
-      const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, carte.map.history);
+      const contree = avecSesBetesPerdues(contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, carte.map.history), carte.map.world);
       parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], terreDe(contree)) } : null);
     }
     return parBout.get(cle) ?? null;

@@ -35,4 +35,4 @@ V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée)
 | [V4-98](98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) |
 | [V4-99](99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie |
 | [V4-100](100-les-betes-alterees.md) | ☑ | Opus | sans | Les bêtes altérées par la magie |
-| [V4-101](101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles |
+| [V4-101](101-les-terres-perdues-et-les-fossiles.md) | ☑ | Opus | sans | Les terres perdues et les fossiles |

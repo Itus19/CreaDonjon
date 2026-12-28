@@ -2235,7 +2235,20 @@
         "iron_thorn": "Aussi dure que le métal : une portion tient lieu des matières d'une arme, de pointes ou d'aiguilles.",
         "mother_vine": "Referme les plaies d'un coup, 4d4 + 4 points de vie, au prix d'un niveau d'Épuisement."
       },
-      "restes": { "hide": "Reste d'une bête altérée (une peau) ; les connaisseurs en achètent", "bone": "Reste d'une bête altérée (un os) ; les connaisseurs en achètent", "organ": "Reste d'une bête altérée (un organe) ; les connaisseurs en achètent" },
+      "os": {
+        "titre": "Des os de pierre",
+        "terrePerdue": "Une terre perdue",
+        "endroits": {
+          "cliff": "Dans une falaise, près de {pays}.",
+          "quarry": "Dans une vieille carrière, près de {pays}.",
+          "badlands": "Dans des ravines sèches, près de {pays}.",
+          "riverbank": "Sur une berge que l'eau ronge, près de {pays}.",
+          "lost_land": "Du côté de {pays}."
+        },
+        "legende": "{qui} raconte : {legende}.",
+        "compris": "Compris : ce sont les os d'une bête disparue d'ici ({bete})."
+      },
+      "restes": { "hide": "Reste d'une bête altérée (une peau) ; les connaisseurs en achètent", "bone": "Reste d'une bête altérée (un os) ; les connaisseurs en achètent", "organ": "Reste d'une bête altérée (un organe) ; les connaisseurs en achètent", "fossil": "Un os de pierre ; les connaisseurs en achètent" },
       "sertASac": "Sert à : {usages}",
       "frais": "se garde trois jours",
       "gouter": "Goûter",

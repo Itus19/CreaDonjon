@@ -206,6 +206,18 @@ Choix de l'auteur (9 décembre 2026).
 - **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure, allosaure, ankylosaure, archélon, ptéranodon) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
 - **Les fossiles** : des os de ces bêtes affleurent dans certains coins (falaises, carrières, déserts, berges ravinées), tirés à graine fixe d'après le relief. On les trouve en fouillant (Investigation ou Nature). Les peuples voisins les ont expliqués à leur façon, dragons ou géants : une source de légendes (`history/legendes.ts`) et de noms de lieux. Un beau fossile se vend aux connaisseurs (`specs/economie-des-denrees.md` §6.1).
 
+*Règles de construction de V4-101 (28 décembre 2026), à relire par Fable.* Code : `src/core/nature/terresPerdues.ts` et `fossiles.ts`. Tout se recalcule de la graine et du relief ; la scène ne garde que les sites connus et ce qu'on en a sorti.
+
+- **Combien de terres perdues** : sur cent mondes, quarante n'en ont aucune, quarante en ont une, vingt en ont deux, si le relief s'y prête.
+- **Lesquelles** : trois mille habitants au plus, jamais une ville notable. Une île sans chemin de terre ; en relief, avec un chemin au plus, une vallée fermée, ou un plateau quand l'altitude dépasse de six cents mètres celle d'une montagne.
+- **Leurs bêtes** : les sept dinosaures n'ont aucun biome, seulement ces terres. Une rencontre de bêtes sur deux y est l'un d'eux, si le budget le permet ; ailleurs, aucune rencontre, aucune trace et aucune piste.
+- **Les sites de fossiles** : un pour douze contrées, de deux à quatorze, jamais dans une terre perdue. Le lieu suit le relief : falaise sur la côte, carrière en hauteur, ravines au désert, berge au bord d'un fleuve. Chacun rend deux à quatre pièces, d'une seule espèce, de mer dans une falaise.
+- **Fouiller** : deux heures, au meilleur d'Investigation ou de Nature. DD 15 à l'aveugle, 10 quand on sait où creuser. Un pays sans os, un site épuisé et un jet raté rendent la même phrase.
+- **Comprendre** : Nature DD 15, en sortant l'os ou en l'étudiant plus tard (un essai par jour), ou en le montrant à une personne du métier (sage, prêtre, antiquaire, mineur). Avant, ni le sac, ni la page, ni le récit ne nomment la bête.
+- **Entendre la légende** : demander les vieilles histoires du pays dans une ville dit les os du pays et des pays voisins, chaque peuple avec son explication (dragon ou géants) et, une fois sur deux, son nom de lieu ; on y murmure aussi d'une terre perdue voisine. On sait alors où creuser.
+- **Voir un os** : battre le pays pendant une récolte ou une traque, avec Survie 15, montre le site sans rien sortir de terre.
+- **La valeur** : 25, 75 ou 200 po selon la taille, jamais selon l'espèce, qu'un prix trahirait. Un fossile pèse 15, 60 ou 150 livres ; trop lourd, il reste sur place.
+
 ## 4. La réserve d'une contrée
 
 ### 4.1 Les familles
