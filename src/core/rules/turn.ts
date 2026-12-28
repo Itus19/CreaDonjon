@@ -81,6 +81,11 @@ export interface TurnActor {
    * après les défenses du porteur ; ces dégâts-là ne sont ni typés ni réduits.
    */
   lienDeDegats?: { vers: string; label: string };
+  /**
+   * V4-197 (Égide arcanique) : un réservoir qui prend les dégâts à sa place, après ses défenses : la ressource `key`
+   * dont il reste `restant` points ; chaque point pris est une dépense de la ressource (changement `absorbed`).
+   */
+  reservoir?: { key: string; restant: number; label: string };
   chuteAZero?: {
     label: string;
     /** Son nom, pour le fait. */ nom: string;
@@ -98,17 +103,22 @@ export interface TurnActor {
  * résistance et vulnérabilité s'annulent. Un dégât sans type n'est jamais
  * modifié : on ne devine pas son type.
  */
+/** V4-197 (Résistance aux sorts) : la « défense » `resist.spell` de la fiche, contre les dégâts des sorts, quel que soit leur type. */
+export const RESISTANCE_AUX_SORTS = "spell";
+
 export function adjustDamage(
   amount: number,
   type: string | undefined,
   defenses: TurnActor["defenses"] | undefined,
   /** V4-133 (Défenses surmontées) : les types dont la Résistance ne joue pas contre ces dégâts. */
-  resistanceIgnoree: readonly string[] = []
+  resistanceIgnoree: readonly string[] = [],
+  /** V4-197 (Résistance aux sorts) : des dégâts d'un sort, que la défense `spell` réduit comme une Résistance (une seule moitié). */
+  parUnSort = false
 ): { amount: number; reason: RaisonDeDefense | null } {
   if (!type || !defenses) return { amount, reason: null };
   const t = type.toLowerCase();
   if (defenses.immune.includes(t)) return { amount: 0, reason: "immune" };
-  const resiste = defenses.resist.includes(t) && !resistanceIgnoree.includes(t);
+  const resiste = (defenses.resist.includes(t) && !resistanceIgnoree.includes(t)) || (parUnSort && defenses.resist.includes(RESISTANCE_AUX_SORTS));
   const vulnerable = defenses.vulnerable.includes(t);
   const base = resiste && !vulnerable ? { amount: Math.floor(amount / 2), reason: "resist" as const } : vulnerable && !resiste ? { amount: amount * 2, reason: "vulnerable" as const } : { amount, reason: null };
   // V4-195 (Résistance, le sort mineur) : la réduction d'un dé vient après la Résistance et la Vulnérabilité.
@@ -246,6 +256,8 @@ export type TurnChange =
   | { kind: "zone"; who: string; from: TriggerZone; to: TriggerZone }
   | { kind: "budget"; who: string; budget: BudgetKind; from: number; to: number; overBudget: boolean }
   | { kind: "resource"; who: string; key: string; from: number; to: number }
+  /** V4-197 (Égide arcanique) : le réservoir de `who` a pris `amount` dégâts (à écrire : la ressource `key` dépensée d'autant). */
+  | { kind: "absorbed"; who: string; key: string; amount: number; label: string; pour: string }
   | { kind: "roll"; label: string; value: number; note?: string }
   | { kind: "hint"; text: string }
   /** V4-109 (A10) : la chute à 0 PV tranchée par sa règle ; `depense` : la ressource à écrire. */
@@ -260,6 +272,11 @@ export interface ApplyResult {
 
 function withActor(state: TurnState, who: string, next: TurnActor): TurnState {
   return { ...state, actors: { ...state.actors, [who]: next } };
+}
+
+/** V4-197 : le réservoir pris est celui de la cible elle-même (son état vient d'être retouché avant le coup). */
+function porteurDuReservoirEstLaCible(effect: ResolvedEffect): boolean {
+  return effect.action === "deal_damage" && !effect.absorbed_by;
 }
 
 /**
@@ -317,9 +334,23 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         const from = actor.hp;
         // V3.1-168 : les défenses de la cible, d'office, sur un dégât typé.
-        const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance) : { amount: effect.amount, reason: null };
+        const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance, effect.from_spell === true) : { amount: effect.amount, reason: null };
+        // V4-197 (Égide arcanique, Égide projetée) : un réservoir prend d'abord les dégâts, après les défenses de la cible.
+        let subis = ajuste.amount;
+        if (effect.action === "deal_damage" && subis > 0) {
+          const porteurDuReservoir = effect.absorbed_by ? effect.absorbed_by.who : effect.who;
+          const lui = porteurDuReservoir === effect.who ? actor : next.actors[porteurDuReservoir];
+          const r = lui?.reservoir && (!effect.absorbed_by || lui.reservoir.key === effect.absorbed_by.key) ? lui.reservoir : undefined;
+          if (lui && r && r.restant > 0) {
+            const pris = Math.min(r.restant, subis);
+            subis -= pris;
+            next = withActor(next, porteurDuReservoir, { ...lui, reservoir: { ...r, restant: r.restant - pris } });
+            changes.push({ kind: "absorbed", who: porteurDuReservoir, key: r.key, amount: pris, label: r.label, pour: effect.who });
+          }
+        }
+        const avantLesCoups = porteurDuReservoirEstLaCible(effect) ? next.actors[effect.who] ?? actor : actor;
         let updated =
-          effect.action === "deal_damage" ? damageActor(actor, ajuste.amount, effect.critical === true) : healActor(actor, effect.amount);
+          effect.action === "deal_damage" ? damageActor(avantLesCoups, subis, effect.critical === true) : healActor(actor, effect.amount);
         // V4-109 (A10) : tombé à 0 PV sans être tué sur le coup — sa règle tranche, une fois par coup.
         // V4-151 : une mort (Mot de pouvoir mortel) ne laisse aucune règle de chute à 0 PV la retenir.
         const tueSurLeCoup = (updated.deathSaves !== undefined && updated.deathSaves.fail >= 3) || (effect.action === "deal_damage" && effect.lethal === true);
@@ -543,6 +574,16 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         changes.push({ kind: "hint", text: effect.text });
         break;
 
+      case "roll_table":
+        // V4-197 (Bouffée de Sorcellerie sauvage) : le dé de la table et l'entrée qu'il désigne, dits au journal ; ses effets suivent dans la liste.
+        // V4-197 (Chaos maîtrisé) : deux dés, l'un à garder ; le journal dit les deux.
+        if (effect.choice) {
+          const [a, b] = effect.choice.rolls;
+          const [ea, eb] = effect.choice.entries;
+          changes.push({ kind: "roll", label: `${effect.label} (d${effect.die}, deux tirages)`, value: a, note: `${a} : ${ea ?? "rien"} ou ${b} : ${eb ?? "rien"}, à garder` });
+        } else changes.push({ kind: "roll", label: `${effect.label} (d${effect.die})`, value: effect.roll, ...(effect.entry ? { note: effect.entry } : {}) });
+        break;
+
       case "grant_inspiration":
         // ADR 0050 : l'etat du tour ne porte pas l'inspiration ; seul un
         // repos l'applique (`applyRestEffects`). Rapporte, jamais perdu.
@@ -580,6 +621,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
           who: effect.who,
           reason: effect.action === "transform" ? `Forme « ${effect.form} » non prise par le tour : le service la pose (ADR 0078).` : `Invocation « ${effect.creature} » non faite par le tour : le service l'ajoute au combat (ADR 0078).`,
         });
+        break;
+
+      case "fill_reservoir":
+        // V4-197 : le réservoir vit dans l'état de jeu ; le service d'activation l'écrit (il connaît les usages).
+        changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Le réservoir se remplit par le service d'activation." });
         break;
 
       case "restore_resource": {

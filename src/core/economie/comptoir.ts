@@ -1,14 +1,14 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { priceCp, prixMultiplie } from "../rules/priceList";
 import { esquissesIci, presentsIci } from "../rules/scenePresence";
-import { archetypeCalcule, graineCalculee } from "../rules/sceneLife";
+import { archetypeCalcule, gensDevantLui, graineCalculee } from "../rules/sceneLife";
 import { villeDeLaScene, type SceneState } from "../rules/scene";
 import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
-import type { NiveauDAbondance } from "./familles";
-import type { CommerceDuMonde } from "./prix";
+import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
+import { facteurEnBonneMonnaie, type CommerceDuMonde } from "./prix";
 import {
-  REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
+  DENREES_EN_GROS, REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
   type Cours,
 } from "./negoce";
 import type { SensDuMarchandage } from "./memoire";
@@ -22,6 +22,7 @@ const MARCHANDS: ReadonlySet<string> = new Set(["marchand_etabli", "marchand_amb
 /** Un marché de plein air tient de l'aube au soir ; chez une personne qui fait commerce, l'heure ne compte pas. */
 const OUVERTURE = 6;
 const FERMETURE = 20;
+export const marcheOuvertA = (heure: number): boolean => heure >= OUVERTURE && heure < FERMETURE;
 
 /** L'endroit où les ventes pèsent sur les prix : toute la ville, ou le lieu seul hors de la carte. */
 export function marcheDeLaScene(scene: SceneState): string {
@@ -32,7 +33,7 @@ export function marcheDeLaScene(scene: SceneState): string {
 export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
   if (scene.activeCombatId) return false;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  if (life?.placeType === "market" && scene.time.hour >= OUVERTURE && scene.time.hour < FERMETURE) return true;
+  if (life?.placeType === "market" && marcheOuvertA(scene.time.hour)) return true;
   const metiers = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
   if (presentsIci(scene).some((p) => MARCHANDS.has(archetypes.get(p.entityId) ?? metiers.get(p.entityId) ?? ""))) return true;
   return esquissesIci(scene).some((s) => {
@@ -40,6 +41,27 @@ export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string
     const archetype = graine === null ? null : archetypeCalcule(scene, graine);
     return archetype ? MARCHANDS.has(archetype) : /\b(marchande?|negociante?|colporteu(?:r|se))\b/.test(normalizeForMatching(`${s.name} ${s.trait}`));
   });
+}
+
+/**
+ * V4-217 — quelqu'un ici vend-il des drogues, loi ou pas ? Une fumerie, ou une
+ * personne qui en revend, même là où un interdit les a retirées de tout marché.
+ */
+export function vendSousLeManteau(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
+  if (scene.activeCombatId) return false;
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  if (life?.placeType === "smoking_den") return quelquUnDuLieu(scene);
+  return gensDevantLui(scene).some((o) => o.archetype === "revendeur") || presentsIci(scene).some((p) => archetypes.get(p.entityId) === "revendeur");
+}
+
+const quelquUnDuLieu = (scene: SceneState): boolean => gensDevantLui(scene).length > 0;
+
+/** Les cours d'ici : ceux du marché quand un comptoir est ouvert, et ceux des drogues, interdites ou non, auprès de qui en vend. */
+export function coursDuComptoir(p: { commerce: CommerceDuMonde; siteId: string; ouvert: boolean; manteau: boolean }): Cours[] {
+  const auJour = p.ouvert ? coursDeLaVille(p.commerce, p.siteId) : [];
+  if (!p.manteau) return auJour;
+  const cles = new Set(auJour.map((c) => c.denree.cle));
+  return [...auJour, ...DENREES_EN_GROS.filter((d) => d.famille === "drugs" && !cles.has(d.cle)).flatMap((d) => coursDe(p.commerce, p.siteId, d) ?? [])];
 }
 
 /** Y a-t-il ici quelqu'un à qui parler ? Une rumeur se demande à une personne. */
@@ -55,9 +77,9 @@ export function facteurDeLaScene(scene: SceneState, sens: SensDuMarchandage): nu
 export const PREFIXE_DE_LOT = "gros:";
 
 /** Les lots qu'on achète ici, au prix du jour ; rien de ce qui est en pénurie. */
-export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; siteId: string; mots: (cle: string) => { label: string; termes: string[] }; raison: (c: Cours) => string | null }): TradeOfferEntry[] {
+export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; siteId: string; ouvert: boolean; manteau: boolean; mots: (cle: string) => { label: string; termes: string[] }; raison: (c: Cours) => string | null }): TradeOfferEntry[] {
   const facteur = facteurDeLaScene(p.scene, "achat");
-  return coursDeLaVille(p.commerce, p.siteId)
+  return coursDuComptoir(p)
     .filter((c) => c.niveau !== "penurie")
     .map((c) => {
       const { label, termes } = p.mots(c.denree.cle);
@@ -81,11 +103,13 @@ export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; s
  * carte. Chaque vente récente de la même chose dans la même ville pèse.
  */
 export function reventeIci(p: {
-  objet: { ruleKey: string | null; prixCp: number | null; lot: string | null };
+  objet: { ruleKey: string | null; prixCp: number | null; lot: string | null; /** V4-77 : la denrée d'une plante cueillie, qui n'a pas de fiche de règle. */ famille?: FamilleDeDenree };
   scene: SceneState | null;
   commerce: CommerceDuMonde | null;
   siteId: string | null;
   ouvert: boolean;
+  /** V4-217 : quelqu'un ici achète des drogues, même interdites (`vendSousLeManteau`). */
+  manteau?: boolean;
 }): Pick<TradeItemEntry, "resaleCp" | "reprise" | "vente"> {
   const { scene, objet } = p;
   const facteur = scene ? facteurDeLaScene(scene, "vente") : 1;
@@ -95,15 +119,19 @@ export function reventeIci(p: {
 
   if (objet.lot) {
     const denree = denreeEnGros(objet.lot);
-    const cours = denree && p.ouvert && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
-    if (!cours || !lieu) return { resaleCp: null };
+    const cours = denree && (p.ouvert || (p.manteau && denree.famille === "drugs")) && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
+    // V4-217 : ce que la loi interdit ne se vend qu'à qui en revend, au prix du marché noir.
+    if (!cours || (cours.interdite && !p.manteau) || !lieu) return { resaleCp: null };
     const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
-    const reprise = { valeurCp: priceCp(cours.prix), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
+    // V4-48 : une monnaie affaiblie gonfle les étiquettes, pas ce qu'on reçoit en bonnes pièces ; V4-217 : une taxe non plus.
+    const reprise = { valeurCp: Math.round(priceCp(cours.prix) / (cours.monnaie ?? 1) / (cours.loi ?? 1)), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
     return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
   }
   if (objet.prixCp === null) return { resaleCp: null };
-  const famille = objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null;
-  const cote = famille && p.commerce && p.siteId ? (p.commerce.marche(p.siteId)?.[famille].facteur ?? 1) : 1;
+  const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
+  const ici = famille && p.commerce && p.siteId ? p.commerce.marche(p.siteId)?.[famille] : undefined;
+  if (ici?.interdite && !p.manteau) return { resaleCp: null };
+  const cote = ici ? facteurEnBonneMonnaie(ici) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {
     valeurCp: Math.round(objet.prixCp * cote),
@@ -117,7 +145,7 @@ export function reventeIci(p: {
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */
 export interface ComptoirVue {
   ville: string;
-  lots: { id: string; label: string; poidsLb: number; priceCp: number; niveau: NiveauDAbondance; raison: string | null; phrase: string }[];
+  lots: { id: string; label: string; /** `null` : une dose (V4-218), qui ne pèse rien. */ poidsLb: number | null; priceCp: number; niveau: NiveauDAbondance; raison: string | null; phrase: string }[];
   /** Ce qui manque ici, donc introuvable, et qui s'y vendrait cher. */
   manque: string[];
   ventes: { id: string; label: string; qty: number; premierCp: number; suivantCp: number; phrase: string }[];

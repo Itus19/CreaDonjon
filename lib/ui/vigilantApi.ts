@@ -1,5 +1,5 @@
 import { ErreurDeReponse } from "@/lib/ui/demandesDeReponse";
-import type { ReponseVigilantSolo } from "@/lib/solo/types";
+import type { ReponseTirageSolo, ReponseVigilantSolo } from "@/lib/solo/types";
 
 /**
  * V4-191 — les appels de l'échange d'Initiative de Vigilant. Ils partent d'un
@@ -41,4 +41,16 @@ export async function repondreVigilantSolo(campaignId: string, allieId: string |
   const lu: unknown = await res.json().catch(() => null);
   if (!res.ok) throw new ErreurDeReponse(messageDe(lu, parDefaut), res.status);
   return lu as ReponseVigilantSolo;
+}
+
+/** V4-197 (Chaos maîtrisé, esquisse solo A) : garder l'un des deux dés d'un double tirage ; le serveur joue l'entrée, puis les PNJ. */
+export async function garderLeTirageSoloApi(campaignId: string, valeur: number, parDefaut: string): Promise<ReponseTirageSolo> {
+  const res = await fetch("/api/solo/tirage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ campaignId, valeur }),
+  });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw new ErreurDeReponse(messageDe(lu, parDefaut), res.status);
+  return lu as ReponseTirageSolo;
 }

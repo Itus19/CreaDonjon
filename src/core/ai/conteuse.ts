@@ -5,7 +5,7 @@ import { ragContextPart } from "../rag/chunks";
 import { CRANS_DU_RECIT, jetonsEstimes, type ReglageDuCran, type SectionDuCran } from "./cransDuRecit";
 import { PERSONNE, sectionsMatures } from "./narrationPrompt";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "./promptSafety";
-import { LIGHTING_LABELS, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
+import { LIGHTING_LABELS, NATURE_INSTRUCTION, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
 
 /**
  * V4-17, V4-19 (ADR 0148) — L'IA conteuse : elle écrit le récit en texte
@@ -211,6 +211,10 @@ function composer(input: TurnContextInput, cran: CranConte, question: QuestionAu
   );
   const quetes = entre("quetes") ? lignesQuiTiennent(input.quests.map((q) => [q.title, q.openObjectives.join(" ; ")].filter(Boolean).join(" : ")), plafonds.quetes) : [];
   ajouter(quetes.length > 0 && liste("quetes-en-cours", quetes), RETRAIT.quetes);
+
+  // V4-81 : le même endroit, le même jour, donne les mêmes détails.
+  const nature = (input.nature ?? []).slice(0, reglage.nature);
+  ajouter(nature.length > 0 && `${liste("nature-alentour", nature)}\n${NATURE_INSTRUCTION}`, 4);
 
   // 2. Ce qui change au fil de la scène.
   if (input.npcs.length > 0) {
