@@ -50,7 +50,8 @@ export default function PoseTeleportation({
         jetons={jetons}
         deplacables={() => false}
         moiId={lanceurId}
-        zone={{
+        outil={{
+          genre: "zone",
           zone: { spec: REPERE, lanceurId, portee: porteeM },
           point,
           etape: "point",
