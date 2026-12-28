@@ -5996,6 +5996,23 @@
       "enCours": "The game is starting…",
       "attente": "The AI is writing the opening scene; this may take a moment."
     },
+    "neuf": {
+      "titre": "A brand-new world (recommended)",
+      "aide": "A map drawn from the seed, then its history. Nothing to import.",
+      "attente": "The lands are taking shape… A few seconds, a little longer on a small device.",
+      "attenteCourte": "Generating the map.",
+      "echec": "The map could not be generated. Try again, or import a map file.",
+      "rien": "No map yet.",
+      "autreGraine": "The seed changed: generate its map.",
+      "sansDessin": "The map is ready, without a drawing.",
+      "dessin": "The lands of {nom}",
+      "resume": "“{nom}”: {villes} towns, {etats, plural, one {# state} other {# states}}, {peuples, plural, one {# people} other {# peoples}}. You will discover them as you play.",
+      "generer": "Generate the map",
+      "autre": "Draw another one",
+      "reessayer": "Try again",
+      "annuler": "Cancel",
+      "importer": "Import a file"
+    },
     "monde": {
       "titre": "The world",
       "nom": "Game name",
