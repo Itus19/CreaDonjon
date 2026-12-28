@@ -390,3 +390,11 @@ Choix de l'auteur : la bête a sa page du wiki et suit le personnage comme un fa
 - Calque illusoire : la Réaction quand une attaque le touche, opération nouvelle `force_miss` (l'attaque rate, un critique aussi). Une fois par repos, regagnée par un emplacement du 2e niveau ou plus.
 - Réalité chimérique : action Bonus, un objet de l'illusion devient réel 1 minute (effet décrit). Offerte juste après un sort d'Illusion lancé par un emplacement, et à tout tour tant que le personnage se concentre sur un sort d'Illusion d'un niveau 1 ou plus (nombre `concentration.school.<école>`, lu sur le sort tenu).
 - Reste pour le sort Convocation de fée (lacune sur sa fiche, pas sur la sous-classe) : la Foulée féerique de l'esprit, son action Bonus, n'est pas encore jouée.
+
+*Cercle des mers, Sorts de l'Arnaqueur arcanique (28 décembre, donnée seule).* L'Offrande océanique porte désormais sa propre activation (la créature consentante, ou elle et soi pour deux utilisations), ses effets et le jeton des embruns offerts ; Enfant de la tempête retouche les deux fiches. Les Sorts de l'Arnaqueur arcanique sont joués par l'incantation de la sous-classe, comme ceux du Chevalier occulte.
+
+*Arnaqueur arcanique, le reste (28 décembre).*
+
+- Main du mage devient un objet de sort sur le plan (`data/srd/playable-2024.json`, comme l'Arme spirituelle : posée à 9 m, 9 m par tour ; ce qu'elle manipule reste décrit). Passe-passe à distance : elle se lance par l'action Bonus (option de lancement), en remplacement de la carte saisie à la main le 8 novembre.
+- Omniprésence : la seconde cible du Croc-en-jambe se mesure depuis la main du mage du roublard (`prochesDeLaMainDuMage`) ; à la table, parmi les créatures qu'elle touche presque, dans la fenêtre de l'Attaque sournoise ; en solo, d'office l'ennemi le plus proche d'elle. Sans main posée, pas de seconde cible. La carte du second Croc-en-jambe au clic est retirée.
+- Voleur de sorts : un sort qu'aucune fiche ne décrit n'est pas volé, et le fait le dit.
