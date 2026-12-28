@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { conditionDe, DANS_LE_BESOIN, graineDeLaCondition, pression } from "../worldgen/condition";
 import { castIntrigue } from "./casting";
+import { personStatesOf } from "./catchUp";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { avecLeManque, manqueDesIntrigues } from "./manque";
 import { advanceIntrigue, startIntrigue } from "./progress";
@@ -50,5 +51,27 @@ describe("avecLeManque", () => {
     const beaucoup = Array.from({ length: 300 }, (_, i) => ({ ...VIVIER_DES_GABARITS.people[21]!, id: `p${i}` }));
     const dans = (v: typeof ville) => avecLeManque(beaucoup, v, VIVIER_DES_GABARITS.siteId, new Map()).filter((p) => p.pression! >= DANS_LE_BESOIN).length;
     expect(dans(affamee)).toBeGreaterThan(dans(ville));
+  });
+
+  it("V4-216 : une bande ne tente que des gens que le manque presse, jamais contre une ligne rouge, ni là où il n'y en a pas", () => {
+    const misere = { stability: null, epidemic: null, refugees: 0, war: null, famine: { since: 998, end: null, force: 0.6, source: "f" } };
+    const sans = zSettlementBlockData.parse({ ...ville, wealth: "modeste", history_present: misere });
+    const avec = zSettlementBlockData.parse({ ...ville, wealth: "modeste", history_present: { ...misere, bands: [{ id: "b", genre: "brigands", cause: "famine", effectif: 40, chefs: ["Aude"], ville: "Gué", vers: ["Ostral"] }] } });
+    const beaucoup = Array.from({ length: 300 }, (_, i) => ({ ...VIVIER_DES_GABARITS.people[21]!, id: `p${i}`, archetype: "journalier", poles: {} }));
+    const tentes = (gens: Parameters<typeof avecLeManque>[0], v: typeof ville) => avecLeManque(gens, v, VIVIER_DES_GABARITS.siteId, new Map()).filter((p) => p.tenteeParUneBande);
+    const pris = tentes(beaucoup, avec);
+    expect(pris.length).toBeGreaterThan(0);
+    expect(pris.length).toBeLessThan(300);
+    expect(pris.every((p) => p.pression! >= DANS_LE_BESOIN)).toBe(true);
+    expect(tentes(beaucoup, sans)).toEqual([]);
+    expect(tentes(beaucoup.map((p) => ({ ...p, lignes: ["Ne prendra jamais la route avec une bande."] })), avec)).toEqual([]);
+    expect(tentes(beaucoup.map((p) => ({ ...p, age: 11 })), avec)).toEqual([]);
+  });
+
+  it("qui est parti avec la bande a quitté la ville, et reste dans le besoin", () => {
+    const { t, state } = nee("l_appel_de_la_bande");
+    const fin = advanceIntrigue(state, t, { personStates: {} }, 200).state;
+    expect(personStatesOf([fin])[fin.roles.tente!]).toBe("fled");
+    expect(manqueDesIntrigues([fin]).get(fin.roles.tente!)).toEqual({ demunie: true });
   });
 });

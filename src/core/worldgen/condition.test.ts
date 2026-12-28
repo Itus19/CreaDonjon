@@ -8,6 +8,7 @@ import {
   offreDeLArgent,
   pente,
   PENTES,
+  bandeQuiRecrute,
   pentesDe,
   phraseDeLaCondition,
   pression,
@@ -84,6 +85,14 @@ describe("la condition matérielle d'une personne (V4-221)", () => {
     expect(pentesDe(MISERE, SANS_PSYCHE, ville())).not.toContain("sell_self");
     const loi = ville({ history_present: { ...present, bondage: { law: [0, 0, 2, 0, 0, 0, 0, 0], share: 0, origin: null, market: "none" } } });
     expect(pentesDe(MISERE, SANS_PSYCHE, loi)).toContain("sell_self");
+  });
+
+  it("V4-216 : on ne rejoint une bande que là où l'histoire en connaît une, et le récit la nomme", () => {
+    expect(pentesDe(MISERE, SANS_PSYCHE, ville())).not.toContain("join_gang");
+    const tenue = ville({ history_present: { ...present, bands: [{ id: "b", genre: "brigands" as const, cause: "famine" as const, effectif: 40, chefs: ["Aude"], ville: "Gué", vers: ["Ostral"] }] } });
+    expect(pentesDe(MISERE, SANS_PSYCHE, tenue)).toContain("join_gang");
+    expect(pentesDe(MISERE, { ...SANS_PSYCHE, lignes: ["Jamais avec des brigands."] }, tenue)).not.toContain("join_gang");
+    expect(phraseDeLaCondition(MISERE, ["join_gang"], "enough", bandeQuiRecrute(tenue))).toContain("rejoindre la bande de brigands d'Aude");
   });
 
   it("sans travail, on traîne dans la rue ; affamé, on est à la soupe du temple", () => {

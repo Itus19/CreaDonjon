@@ -4,9 +4,10 @@ import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput, t
 /**
  * V3.2-110 — La banque des gabarits de départ (specs/intrigues.md §4, ADR 0127).
  *
- * Trente-sept intrigues d'une ville médiévale-fantastique (vingt au départ,
- * seize ajoutées par V4-241 : meurtres, adultère, imposture, incendie… ; une
- * par V4-221 : la besogne d'une personne dans le besoin), deux
+ * Trente-neuf intrigues d'une ville médiévale-fantastique (vingt au départ,
+ * seize ajoutées par V4-241 : meurtres, adultère, imposture, incendie… ; deux
+ * par V4-221 : la besogne d'une personne dans le besoin, l'appel de la bande ;
+ * une par V4-39 : la mainmise), deux
  * au moins par motif. Ce sont des données de jeu, comme les archétypes de vie
  * (`src/core/worldgen/archetypes.ts`) : pas du contenu de règles, rien qui
  * vienne d'un livre. La variété ne vient pas de leur nombre mais du casting :
@@ -754,6 +755,26 @@ const RAW: IntrigueTemplateInput[] = [
     outcomes: {
       success: [{ kind: "attitude", from: "demuni", toward: "instigateur", trust: -15, fear: 15 }, { kind: "regime", aggregate: "crime", delta: 3 }],
       failure: [{ kind: "state", role: "demuni", state: "imprisoned" }],
+    },
+  },
+  {
+    // V4-221 et V4-216 : la bande qui tient la route recrute parmi celles et ceux que la ville laisse tomber.
+    key: "l_appel_de_la_bande",
+    label: "L'appel de la bande",
+    summary: "Une bande des environs recrute en ville, auprès d'une personne à qui il ne reste rien.",
+    roles: [
+      instigateur("Qui recrute pour la bande", ["wealth", "conquest", "equipment", "comfort"], [{ kind: "archetype", in: ["malfrat", "pilier_de_bar", "joueur", "mercenaire", "marchand_ambulant"] }]),
+      { key: "tente", kind: "target", label: "Qui pense à partir", conditions: [{ kind: "tempted_by_band" }, { kind: "age", adult: true }] },
+      { key: "proche", kind: "witness", label: "Qui voudrait l'en empêcher", optional: true, conditions: [{ kind: "relation", types: ["friend_of", "sibling_of", "parent_of", "married_to", "partner_of"], to: "tente", direction: "any" }] },
+    ],
+    stages: [
+      { key: "tournee", label: "La tournée offerte", weeks: { min: 1, max: 2 }, clues: [{ key: "verre_paye", label: "Quelqu'un qui paie à boire et demande qui, ici, n'a plus d'ouvrage", on: { place: "tavern" }, difficulty: "easy" }] },
+      { key: "promesse", label: "La promesse", weeks: { min: 1, max: 2 }, clues: [{ key: "couteau_neuf", label: "Un couteau neuf à une ceinture qui n'avait plus de quoi payer le pain", on: { role: "tente" }, difficulty: "medium" }], effects: [{ kind: "attitude", from: "tente", toward: "instigateur", trust: 10 }] },
+      { key: "depart", label: "La nuit du départ", weeks: { min: 1, max: 1 }, clues: [{ key: "sac_pret", label: "Un sac fait, caché derrière la porte", on: { place: "home", of: "tente" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "tente", state: "fled" }, { kind: "regime", aggregate: "crime", delta: 3 }],
+      failure: [{ kind: "attitude", from: "tente", toward: "instigateur", trust: -20 }, { kind: "regime", aggregate: "cohesion", delta: 2 }],
     },
   },
   {

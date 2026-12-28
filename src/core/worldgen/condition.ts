@@ -1,3 +1,4 @@
+import { nomDeLaBande } from "@/src/i18n/bandesFr";
 import { SeededRng } from "../dice/rng";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { PalierDeVie } from "../rules/servicesSrd";
@@ -5,6 +6,7 @@ import type { PersonalityBlockData } from "../schemas/blocks/personality";
 import type { SettlementBlockData, SettlementWealth } from "../schemas/blocks/settlement";
 import type { WorldviewBlockData } from "../schemas/blocks/worldview";
 import type { LifeArchetype } from "./archetypes";
+import type { BandeDeVille } from "./bandes";
 import { deriveSeed } from "./seed";
 import { ADMISE, statutDeForme } from "./servitude";
 import { institutionDeLaPersonne, type PersonneDeSociete } from "./societeEnVille";
@@ -248,9 +250,12 @@ export const venteDeSoiPossible = (ville: SettlementBlockData): boolean => {
   return loi !== undefined && (statutDeForme(loi, "debt_bondage") === ADMISE || statutDeForme(loi, "chattel") === ADMISE);
 };
 
+/** La bande qu'on peut rejoindre d'ici (V4-216) : la première que l'histoire connaît sur une route de la ville ; `null` : aucune. */
+export const bandeQuiRecrute = (ville: SettlementBlockData): BandeDeVille | null => ville.history_present?.bands?.[0] ?? null;
+
 /** Les pentes où cette personne en est, la plus facile d'abord. */
 export function pentesDe(c: Condition, psyche: PsycheDeCondition, ville: SettlementBlockData, enfant = false): Pente[] {
-  return PENTES.filter((g) => (g !== "sell_self" || venteDeSoiPossible(ville)) && pente(c, psyche, g, enfant)).sort((a, b) => SEUIL[a] - SEUIL[b]);
+  return PENTES.filter((g) => (g !== "sell_self" || venteDeSoiPossible(ville)) && (g !== "join_gang" || bandeQuiRecrute(ville) !== null) && pente(c, psyche, g, enfant)).sort((a, b) => SEUIL[a] - SEUIL[b]);
 }
 
 /** Prendrait-elle ce qui n'est pas à elle ? Un malfrat en vit ; les autres, quand le manque l'emporte sur les scrupules. */
@@ -322,14 +327,15 @@ export function conditionVisible(c: Condition): string {
 
 /**
  * Réservé au MJ : ce qui se voit, ce qu'elle cache (sa dette), et ce que le
- * manque peut lui faire faire. `apparence` : l'aisance que montre le personnage.
+ * manque peut lui faire faire. `apparence` : l'aisance que montre le personnage ;
+ * `bande` : celle qu'on peut rejoindre d'ici, pour la nommer.
  */
-export function phraseDeLaCondition(c: Condition, pentes: readonly Pente[], apparence: Aisance): string {
+export function phraseDeLaCondition(c: Condition, pentes: readonly Pente[], apparence: Aisance, bande: BandeDeVille | null = null): string {
   const vu = `${conditionVisible(c)} : cela se voit.`;
   const cache = c.dette ? `Cache une ${c.dette.poids === "heavy" ? "lourde dette" : "dette"} ${DU_CREANCIER[c.dette.envers]}.` : "";
   const gestes = pentes.filter((g) => g !== "ask_help");
   const dose = c.dependance?.enManque ? "Une dose lui manque, et tout ce qui peut la payer est bon à prendre ; cela se voit à son corps, le mot ne se dit pas." : "";
-  const pousse = gestes.length > 0 ? `Le manque pourrait lui faire ${liste(gestes.map((g) => DE_LA_PENTE[g]), "ou")}, si l'occasion se présente ; rien n'arrive sans un fait du tour.` : "";
+  const pousse = gestes.length > 0 ? `Le manque pourrait lui faire ${liste(gestes.map((g) => (g === "join_gang" && bande ? `rejoindre ${nomDeLaBande(bande.genre, bande.chefs[0]!)}` : DE_LA_PENTE[g])), "ou")}, si l'occasion se présente ; rien n'arrive sans un fait du tour.` : "";
   const aide = pentes.includes("ask_help") && cran(apparence) > cran(c.aisance) ? "Le personnage a l'air mieux loti : cette personne peut oser lui demander de l'aide." : "";
   return [vu.charAt(0).toUpperCase() + vu.slice(1), cache, dose, pousse, aide].filter((x) => x !== "").join(" ");
 }

@@ -32,6 +32,8 @@ export interface CastPerson {
   poles: Partial<Record<PersonalityPoleKey, number>>;
   /** V4-237 — Ses convictions (bloc `worldview`), quand il en a : la clémence pardonne un aveu. */
   valeurs?: Partial<Record<WorldviewPoleKey, number>>;
+  /** Ses lignes rouges et ses limites, telles qu'écrites sur sa fiche : ce qu'elle ne fera jamais. */
+  lignes?: readonly string[];
   isPlayer: boolean;
   /**
    * V4-238 — Une personne calculée par la famille (un proche, un habitant
@@ -46,6 +48,8 @@ export interface CastPerson {
   age?: number;
   /** V4-221 — Ce que le manque pèse sur elle, de 0 à 100 (`worldgen/condition.ts`). Absent : inconnu, donc personne dans le besoin. */
   pression?: number;
+  /** V4-221 — Le manque et son caractère la poussent vers une bande qui tient une route de la ville (V4-216). */
+  tenteeParUneBande?: true;
   /** V4-39 — L'institution de la ville dont elle est (`worldgen/societeEnVille.ts`). Absent : aucune, ou inconnue. */
   institution?: CleDInstitution;
 }
@@ -204,6 +208,8 @@ function meets(
     }
     case "in_need":
       return (person.pression ?? 0) >= DANS_LE_BESOIN;
+    case "tempted_by_band":
+      return person.tenteeParUneBande === true;
     case "institution":
       return person.institution !== undefined && condition.in.includes(person.institution);
     case "kin": {

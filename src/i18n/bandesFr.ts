@@ -28,6 +28,9 @@ export const FIN_DE_BANDE_FR = {
 
 const elider = (nom: string) => (/^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
 
+/** « la bande de brigands de Maud » : la bande nommée par son chef du moment. */
+export const nomDeLaBande = (genre: GenreDeBande, chef: string): string => `${BANDE_FR[genre].la} ${elider(chef)}`;
+
 /** Où se cache une bande, près de sa ville d'origine. */
 export const REPAIRE_FR: Readonly<Record<"terre" | "mer", ReadonlyArray<(ville: string) => string>>> = {
   terre: [
