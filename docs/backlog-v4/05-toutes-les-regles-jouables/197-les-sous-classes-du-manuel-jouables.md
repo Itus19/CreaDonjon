@@ -406,4 +406,10 @@ Choix de l'auteur : la bête a sa page du wiki et suit le personnage comme un fa
 - rieuse : la créature ennemie à 3 m ou moins (sa cible d'abord), ni charmée ni immunisée, fait une sauvegarde de Sagesse contre le DD du maître ; ratée, elle est Charmée par le maître et par l'esprit, 1 minute ou jusqu'à ce qu'elle subisse des dégâts ;
 - espiègle : un cube de 3 m de ténèbres magiques sur son objet de sort (`zoneDeTenebresDeFoulee`), sur sa cible à son contact, sinon sur lui, jusqu'à la fin de son prochain tour.
 
-Sans plan, la téléportation et le cube restent au récit. Reste la table : la créature pilotée ne l'offre pas encore.
+Sans plan, la téléportation et le cube restent au récit.
+
+*La Foulée féerique à la table (28 décembre, sans esquisse, rangée d'action §2.2).* Sous les attaques de l'esprit que la joueuse pilote, une pastille prend son action Bonus, une fois par tour (route `fey-step`, service `fouleeFeeriqueTable.ts`), et ouvre la pose de téléportation signée au nom de son maître (V4-147). Selon l'humeur :
+
+- furibonde : la marque d'avantage de l'action Aider sur sa propre ligne, consommée par sa prochaine attaque. Choix du fil : elle tombe au début de son tour suivant, comme celle d'Aider, et non à la fin de ce tour ;
+- rieuse : une pastille « Charmer » par adversaire, après la téléportation ; le serveur vérifie les 3 m, lance la sauvegarde de Sagesse et pose l'état Charmé (1 minute, ou jusqu'à des dégâts) ;
+- espiègle : une pastille « Ténèbres » pose le cube sur la place de l'esprit. Il est porté par l'objet de sort du maître, car la base n'accepte une invocation signée que d'un PJ, et il tombe à la fin du prochain tour de l'esprit.
