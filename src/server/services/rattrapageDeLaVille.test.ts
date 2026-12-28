@@ -162,13 +162,15 @@ describe("ce que la partie a changé dans la ville (V4-220)", () => {
   const page = () => base.get("ville")!.data as SettlementBlockData;
 
   it("un fléau porté frappe au rattrapage : le présent du monde, la page de la ville et son régime le savent", async () => {
+    // V4-32 : tous ses peuples ont une espèce, que la page ne doit pas perdre en rattrapant ses saisons.
+    const monde = { ...MONDE_ESSAI, cultures: MONDE_ESSAI.cultures.map((c) => ({ ...c, species: { key: "elf", name: "Elfe", lifespan: 750, adult: 100 } })) };
     // Un présent sans maladie, pour voir celle du personnage naître.
     const g = base.get("gen")!;
     const etat = depuisInstantane(await decompresserInstantane(simulation));
     etat.catastrophes.maladeJusqua = etat.catastrophes.maladeJusqua.map(() => null);
     etat.catastrophes.immuniseJusqua = etat.catastrophes.immuniseJusqua.map(() => null);
     const present = { ...chronique.summary!.present!, towns: chronique.summary!.present!.towns.filter((t) => t[0] !== SITE) };
-    base.set("gen", { ...g, data: { ...(g.data as object), history: { ...chronique.summary!, present }, simulation: await compresserInstantane(versInstantane(etat)) } });
+    base.set("gen", { ...g, data: { ...(g.data as object), world: monde, history: { ...chronique.summary!, present }, simulation: await compresserInstantane(versInstantane(etat)) } });
     const ville = { ...MONDE_ESSAI.sites[0]!.settlement, siteId: SITE };
     const bloc = (id: string, block_type: string, data: unknown): Bloc => ({ ...g, id, entity_id: "page-hornver", block_type, version: 1, data });
     const regime = initialRegime(ville);
@@ -180,6 +182,8 @@ describe("ce que la partie a changé dans la ville (V4-220)", () => {
     expect(histoire().present!.towns.find((t) => t[0] === SITE)?.[2]?.[0]).toBe(354);
     expect(page().history_present?.epidemic?.since).toBe(354);
     expect(page().population).toBe(ville.population);
+    expect(page().history_present?.species?.map((e) => e.name)).toContain("Elfe");
+    expect(page().history_present?.ancestry?.peoples.every((p) => p.species === "elf")).toBe(true);
     expect(apres.life?.settlement.history_present).toEqual(page().history_present);
     expect((base.get("regime")!.data as RegimeBlockData).equilibrium).not.toEqual(regime.equilibrium);
   });

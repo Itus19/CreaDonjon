@@ -30,4 +30,5 @@ Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](.
 - **Les mondes déjà créés** gardent les répartitions de V4-31.
 - **Mesuré sur Anteau à 2 000 ans** : écart de 0,013 entre villes reliées, de 0,22 entre deux villes au hasard. L'histoire passe de 1,95 s à 1,99 s, sans changer un seul événement. Résumé : + 18 Ko.
 - **Les tests** portent sur un monde de quarante villes écrit pour eux : la carte d'Anteau n'est pas dans le dépôt. Sur Anteau, c'est l'aperçu qui mesure.
-- **Reste à brancher** : l'espèce que V4-41 donne à chaque peuple (PR 534, pas encore sur master). `repartitionDuPeuple` la prend déjà en option.
+- **L'espèce des peuples** (branchée le 28 décembre, une fois V4-41 fusionné) : un peuple nain, elfe ou orc de la carte donne son physique à ses descendants, même dans une ville où plus personne ne se dit de lui. Une page déjà née la lit chez ses peuples d'aujourd'hui. Une personne humaine n'y prend pas la stature d'une naine, une figure de l'histoire est de l'espèce de son peuple et blanchit à son rythme, et la valeur « voisine » de l'hérédité (V4-33) reste dans ce que les siens portent.
+- **Corrigé au passage** : une ville qui rattrapait ses saisons (V4-220) perdait l'espèce de ses peuples et les souvenirs de ses plus âgés (V4-41) jusqu'à l'année suivante.
