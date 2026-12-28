@@ -12,6 +12,7 @@ import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { raconterUneHistoire } from "@/src/server/services/conteurs";
@@ -20,6 +21,7 @@ import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/services/marcheNoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
+import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
@@ -346,11 +348,18 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // ── Phase 3 ─────────────────────────────────────────────────────────────────
   // V4-21 — en dernier dans les faits : ce que font les gens autour vient après ce que l'action produit.
   let gensARelire = false;
+  // V4-228 : le tour était un échange avec un présent, choisi dans la liste ou tapé.
+  const echange = echangeDuDetail(result.record.detail);
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, seTaisent: quetesFaites.offre });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
+      // V4-230 : la liste des sujets repart avec la réponse du tour, sans seconde requête de l'écran (docs/QUOTAS.md).
+      if (gens.conversation) {
+        const suite = await suiteDeLaConversation(supabase, { worldId: world.id, campaignId, callerId, playerEntityId: entityId }, gens.conversation);
+        if (suite) result.conversation = suite;
+      }
     } catch (erreur) {
       console.error("Gestes des présents impossibles à tirer", erreur);
     }

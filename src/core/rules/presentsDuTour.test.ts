@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as mots from "../../i18n/presentsFr";
 import { estUneArmeOuArmure } from "./narratedItem";
-import { FAITS_MAX, airDuPresent, decorEnEntrant, faconDeParler, gestesPossibles, humeurDuMoteur, quiEstAppele, tirerLesPresents, type PresentATirer, type TirageDesPresents } from "./presentsDuTour";
+import { FAITS_MAX, airDuPresent, decorEnEntrant, faconDeParler, gestesPossibles, humeurDuMoteur, quiEstAppele, reperesEnEntrant, tirerLesPresents, type PresentATirer, type TirageDesPresents } from "./presentsDuTour";
 
 const present = (id: string, archetype: string | null, plus: Partial<PresentATirer> = {}): PresentATirer => ({
   id,
@@ -165,7 +165,7 @@ describe("decorEnEntrant", () => {
 
   it("ne cite que ce que le plan contient, deux repères et une sortie", () => {
     for (let g = 0; g < 100; g++) {
-      const dits = decorEnEntrant(plan, g)!.replace("Ce qui se remarque en entrant : ", "").replace(/\.$/, "").split(" ; ");
+      const dits = decorEnEntrant(reperesEnEntrant(plan, g))!.replace("Ce qui se remarque en entrant : ", "").replace(/\.$/, "").split(" ; ");
       expect(dits).toHaveLength(3);
       expect(plan.reperes).toEqual(expect.arrayContaining(dits.slice(0, 2)));
       expect(new Set(dits).size).toBe(3);
@@ -174,7 +174,7 @@ describe("decorEnEntrant", () => {
   });
 
   it("se tait devant une pièce sans plan", () => {
-    expect(decorEnEntrant({ reperes: [], sorties: [] }, 1)).toBeNull();
+    expect(decorEnEntrant(reperesEnEntrant({ reperes: [], sorties: [] }, 1))).toBeNull();
   });
 });
 

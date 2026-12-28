@@ -231,6 +231,38 @@ Environ **400 à 500 tokens d'entrée par tour**, contre plusieurs milliers dans
 
 ---
 
+## 7 bis. Le moteur dit la scène (V4-226)
+
+Quand aucun modèle ne raconte le tour (cran « sans récit », fournisseur absent, réponse manquée), le moteur compose lui-même un court texte à partir de ce qu'il vient de décider. À la manière de Dwarf Fortress : des tournures tirées à graine fixe, plus sèches qu'un récit, plus vivantes qu'un journal.
+
+**Le ton.** Des phrases courtes, au présent, qui constatent. Une tournure ne dit que ce que le moteur a décidé : ni odeur, ni bruit, ni objet, ni sentiment ajoutés pour l'ambiance. Le texte ne s'adresse à personne (ni « tu », ni « vous ») : il tient quelle que soit la personne choisie pour le récit.
+
+**La longueur.** De deux à cinq phrases en entrant quelque part. Ensuite, seulement ce qui a bougé : une phrase peut suffire, et un tour où rien ne bouge n'a pas de texte. Au-delà de cinq, les phrases sortent dans cet ordre : l'heure, le compte des gens, la lumière, le décor, la météo, le temps passé, les gestes. Ce qui se dit et ce qui arrive ou part reste.
+
+**Les sortes de phrases**, dans l'ordre où elles se lisent :
+
+| Sorte | Quand | D'où elle vient |
+|---|---|---|
+| Le temps qui passe | une heure de jeu ou plus depuis le dernier texte | l'horloge de la scène |
+| L'arrivée | le personnage entre dans une pièce ou un lieu | le nom du lieu et de la pièce |
+| L'heure et la lumière | en entrant, ou après une longue durée | la scène |
+| La météo | en entrant, ou quand ce qu'on en perçoit a changé | le temps calculé : le ciel dehors, ce qui traverse les murs dedans |
+| Le décor | en entrant | deux repères et une sortie du plan (V4-21) |
+| Combien de monde | en entrant, si le compte est juste | les présents ; il se tait quand il y a aussi une bête, un compagnon ou quelqu'un d'inconscient |
+| Les allées et venues | une fois | la vie du lieu ; au-delà de trois noms, « plusieurs personnes » |
+| Ce que font les présents | selon le tirage de V4-21 | leur geste, leur air, leur voix la première fois |
+| Ce qu'ils disent | selon le tirage de V4-22 | la phrase du moteur, telle quelle |
+
+**Les accords.** Le genre d'un nom est inconnu : aucune tournure ne l'accorde, et aucune ne met « de », « à », « le » ou « la » devant lui, ce qui réglerait mal une élision (« d'Anna ») ou une contraction (« au Fanal »). Une personne qui agit puis parle ne se nomme qu'une fois : « Mabelle essuie une chope, puis refuse le rendez-vous. »
+
+**La variété.** La graine est (partie, tour, sorte de phrase) : le même tour redit donne le même texte. Au moins trois tournures par sorte, six pour un geste ; celles du texte précédent ne reviennent pas tant qu'il en reste d'autres.
+
+**La place.** Le texte se lit juste après la phrase de la personne qui joue, avant les faits, ou sous le jet quand il y en a un. Il est composé à tous les crans et gardé au journal avec les faits des présents ; le fil ne le montre que si aucun récit n'a raconté le tour, et un récit redemandé prend sa place. Il n'est jamais relu comme une donnée, ni donné à un modèle (ADR 0148, point 4). Le combat garde ses phrases.
+
+**Le code.** `src/core/rules/texteDeScene.ts` (pur), les tournures dans `src/i18n/sceneFr.ts`, les lectures dans `src/server/services/sceneDite.ts`.
+
+---
+
 ## 8. Découpage
 
 | Ticket | Contenu | Taille |

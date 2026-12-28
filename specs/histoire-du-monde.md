@@ -1298,7 +1298,7 @@ Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répar
 
 - **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
 - **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
-- **son espèce**, quand son nom la dit ;
+- **son espèce**, celle que la carte lui donne (V4-41, `species` dans ses lignées), sinon quand son nom la dit. Une personne d'une autre espèce connue, humaine comprise, ne se tire pas dans ce peuple ;
 - **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
 
 ### 30.3 Ce qui voyage : les lignées
@@ -1322,7 +1322,7 @@ Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec le
 | Part | D'où vient le trait |
 |---|---|
 | 80 % | d'un des deux parents, tiré à pile ou face |
-| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé) |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé), si les siens la portent |
 | 8 % | de la répartition du lieu : un aïeul qui ressort |
 
 Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.

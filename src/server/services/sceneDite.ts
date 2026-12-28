@@ -1,0 +1,81 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { PresentsTires } from "@/src/core/rules/presentsDuTour";
+import type { GameTime, SceneState } from "@/src/core/rules/scene";
+import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
+import { pieceCourante } from "@/src/core/rules/scenePresence";
+import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
+import { weatherForScene } from "@/src/core/weather/sceneWeather";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { loadWeatherContext } from "@/src/server/services/sceneWeather";
+import { direLEvenement } from "@/src/core/worldgen/events";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { nommerLesNouvelles } from "@/src/server/services/turnContext";
+
+type TypedClient = SupabaseClient<Database>;
+
+const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
+
+/**
+ * V4-226 — La scène dite par le moteur, à partir de ce qu'il vient de décider
+ * pour ce tour. Le texte est pur (`texteDeScene.ts`) ; ici, les lectures.
+ *
+ * Coût (docs/QUOTAS.md) : rien pour un tour ordinaire. En entrant quelque part,
+ * le nom du lieu ; en entrant ou quand l'heure a changé, la météo (quatre
+ * lectures) ; le nom des personnes parties, seulement s'il y en a.
+ */
+export async function direLaSceneDuTour(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; playerEntityId: string; eventId: string; entre: boolean },
+  t: {
+    graine: number;
+    scene: SceneState;
+    gestes: PresentsTires["faits"];
+    presents: readonly { id: string; name: string }[];
+    presences: number | null;
+    reperes: readonly string[];
+    phrases: readonly string[];
+    /** La scène dite au tour d'avant. */
+    avant: SceneAuJournal | null;
+  }
+): Promise<SceneAuJournal> {
+  const { scene, avant } = t;
+  // Sur la route, on n'entre nulle part : le voyage a ses propres faits.
+  const entre = p.entre && !scene.voyage;
+  const ecoulees = avant ? enMinutes(scene.time) - enMinutes(avant.moment) : null;
+  const relireLeTemps = entre || avant === null || avant.meteo === null || avant.moment.day !== scene.time.day || avant.moment.hour !== scene.time.hour;
+
+  const news = nouvellesNonDites(scene);
+  const cle = (n: { id: string; change: string }) => `${n.id}:${n.change}`;
+  const deja = new Set(avant?.nouvelles ?? []);
+  const [lieu, contexte, mouvements] = await Promise.all([
+    entre ? listEntitiesByIds(supabase, [scene.locationId]).then((r) => r[0]?.name ?? null) : null,
+    relireLeTemps ? loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : null,
+    nommerLesNouvelles(supabase, { news: news.filter((n) => !deja.has(cle(n))), playerEntityId: p.playerEntityId, connus: t.presents }),
+  ]);
+  // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
+  const crue = mouvements.some((m) => m.change === "event") && parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit.violence_crue;
+  const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
+  const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
+
+  const dite = direLaScene({
+    graine: t.graine,
+    tour: p.eventId,
+    moment: scene.time,
+    lumiere: scene.lighting,
+    lieu: lieu ?? "",
+    piece: pieceCourante(scene),
+    entre: entre && lieu !== null,
+    ecoulees,
+    meteo: meteo && (entre || cleMeteo !== avant?.meteo) ? meteo : null,
+    reperes: t.reperes,
+    presences: t.presences,
+    mouvements: mouvements.map((m) => (m.change === "event" ? { ...m, nom: direLEvenement(m.nom, crue) } : m)),
+    gestes: t.gestes,
+    phrases: t.phrases,
+    dejaDites: avant?.tournures ?? [],
+  });
+  return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };
+}

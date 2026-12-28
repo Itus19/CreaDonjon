@@ -2486,6 +2486,25 @@
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },
+    "conversation": {
+      "parler": "Parler",
+      "parlerA": "Parler à {nom}",
+      "avec": "Parler avec {nom}",
+      "prendreConge": "Prendre congé",
+      "fermer": "Fermer",
+      "conge": "{nom} a pris congé",
+      "congeSuite": "Il faudra laisser passer un moment avant de reprendre.",
+      "sansTour": "De quoi veux-tu parler ? Aucun tour n'est passé.",
+      "appris": "Noté au wiki :",
+      "neuf": "sujet neuf",
+      "aborde": "déjà abordé",
+      "insister": "Déjà abordé : choisir ce sujet encore, c'est insister.",
+      "phrases": {
+        "aborder": "Je parle à {nom}.",
+        "neuf": "Je parle à {nom} : {sujet}.",
+        "aborde": "J'insiste auprès de {nom} : {sujet}."
+      }
+    },
     "voyage": {
       "aria": "Voyage en cours",
       "vers": "Vers {destination} · {km} km · ~{jours, plural, one {# jour} other {# jours}} · {moyen}",
@@ -3508,6 +3527,7 @@
       "plusTard": "Plus tard",
       "garderPrete": "Garder prête",
       "annuler": "Annuler",
+      "nePasInsister": "Ne pas insister",
       "sansJet": "Sans jet",
       "vraiDe": "Vrai dé",
       "valider": "Valider"

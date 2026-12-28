@@ -156,6 +156,7 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
+import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
 import { BIOMES } from "@/src/core/worldgen/biomes";
 import { mangerSurPlace } from "@/src/core/nature/recolte";
@@ -1207,6 +1208,8 @@ async function applyResolvedTurn(
   let route: TourDeRoute | null = null;
   // V4-20 : le déplacement lu dans la phrase, appliqué une fois la scène du tour écrite.
   let deplacementLu: LectureDuDeplacement | null = null;
+  // V4-228 : un échange par sujets a sa durée, et n'est pas un déplacement (« je lui demande le chemin de la forge »).
+  const echange = echangeDuDetail(record.detail);
   let sceneDeplacee = false;
   /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
   let lieuLointain: string | null = null;
@@ -1422,7 +1425,7 @@ async function applyResolvedTurn(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
+      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
         } catch (e) {
@@ -1433,7 +1436,7 @@ async function applyResolvedTurn(
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
       const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
+      const minutes = echange?.minutes ?? fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
