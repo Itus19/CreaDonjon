@@ -127,6 +127,8 @@ const zPendingRequestBase = z.object({
   influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
   /** V4-86 : ce jet est un marchandage ; sa marge fixe les prix du jour dans le lieu. */
   marchandage: z.literal(true).optional(),
+  /** V4-102 : ce jet cherche la valeur d'un objet du sac ; il n'aura pas d'autre essai. */
+  estimation: z.object({ objet: z.string().min(1).max(80) }).optional(),
 });
 
 /**
@@ -219,6 +221,21 @@ export const zRuntimeState = z.object({
    * maximum (le Repos long l'efface). Un état, pas une valeur dérivée : son maximum se recalcule à chaque combat.
    */
   companion_hp: z.number().int().nonnegative().nullable().optional(),
+  /**
+   * V4-197 (Chaos maîtrisé) : un double tirage de table en attente du choix — l'activation qui l'a lancé, la table,
+   * les deux dés du serveur et leurs entrées ; `tour_des_pnj` : le tour du solo s'est arrêté là, les PNJ jouent après
+   * la réponse. Facultatif (jsonb) : aucune migration.
+   */
+  table_choice: z
+    .object({
+      rule_key: z.string().min(1).max(160),
+      activation_id: z.string().min(1).max(160),
+      label: z.string().min(1).max(80),
+      tirages: z.array(z.object({ valeur: z.number().int().min(1), entree: z.string().max(80).nullable() })).length(2),
+      tour_des_pnj: z.boolean().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 

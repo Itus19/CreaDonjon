@@ -232,3 +232,42 @@ describe("les religions de la carte (V3.2-199)", () => {
     expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).religions).toBeUndefined();
   });
 });
+
+describe("une carte d'Azgaar 1.164 (V4-243)", () => {
+  /** La même petite carte, dans la forme de 1.164 : bases de noms nommées, biens par climat. */
+  const carte164 = (unite = "km") => {
+    const c = petiteCarteClimat();
+    const climats = ["", "Cfb", "Cfb", "BSk", "Cfb", "Cfb"];
+    return {
+      ...c,
+      info: { ...c.info, version: "1.164.0" },
+      settings: { ...c.settings, distanceUnit: unite },
+      nameBases: [{ id: "french", name: "French", places: { names: ["Abbeville", "Agen"] } }],
+      pack: {
+        ...c.pack,
+        cells: c.pack.cells.map((cell, i) => ({ ...cell, koppen: climats[i] ?? "Cfb" })),
+        cultures: c.pack.cultures.map((x) => ({ ...x, base: "french" })),
+        goods: [{ name: "Grain", value: 1, koppenOutput: { Cfb: 0.2, BSk: 0.4 } }],
+      },
+    };
+  };
+  const lire = (json: unknown) => azgaarToAbstractWorld(zAzgaarExport.parse(json));
+
+  it("se lit, avec les mêmes villes que l'ancienne forme", () => {
+    const monde = lire(carte164());
+    expect(() => zAbstractWorld.parse(monde)).not.toThrow();
+    expect(monde.sites.map((s) => s.name)).toEqual(lire(petiteCarteClimat()).sites.map((s) => s.name));
+  });
+
+  it("tire le rendement d'un biome des climats de ses cellules", () => {
+    const { goodsByBiome } = lire(carte164());
+    // La steppe (BSk) rend deux fois plus que l'océanique (Cfb).
+    expect(goodsByBiome?.grassland).toEqual({ grain: 4 });
+    expect(goodsByBiome?.temperate_deciduous_forest).toEqual({ grain: 2 });
+  });
+
+  it("convertit les milles d'un navigateur en anglais", () => {
+    const [km, mi] = [lire(carte164()), lire(carte164("mi"))];
+    expect(mi.links[0]!.distanceKm / km.links[0]!.distanceKm).toBeCloseTo(1.609, 2);
+  });
+});

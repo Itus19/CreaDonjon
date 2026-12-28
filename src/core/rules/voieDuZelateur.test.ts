@@ -48,3 +48,18 @@ describe("la première touche du tour seulement (`first_hit`)", async () => {
     expect(jet({ [limitKey("regle-z", "fureur")]: "2:0" }).choices).toEqual([]);
   });
 });
+
+describe("V4-197 (Vengeance aveuglante) — l'offre au jet contre la mort", () => {
+  it("se reconnaît à son préfixe, et rend sa règle", async () => {
+    const { regleDeVengeance, regleQuiVenge, regleQuiRattrape } = await import("./reactionsAuxEvenements");
+    expect(regleQuiVenge(regleDeVengeance("protecteur-x"))).toBe("protecteur-x");
+    expect(regleQuiVenge("venger--")).toBeNull();
+    expect(regleQuiRattrape(regleDeVengeance("protecteur-x"))).toBeNull();
+  });
+  it("`death_save` : sur soi sans portée, ou d'un allié à portée", () => {
+    expect(zEventTrigger.safeParse({ on: "event", event: "death_save", subject: "self" }).success).toBe(true);
+    expect(zEventTrigger.safeParse({ on: "event", event: "death_save", subject: "ally", range: { value: 18, unit: "m" } }).success).toBe(true);
+    expect(zEventTrigger.safeParse({ on: "event", event: "death_save", subject: "self", range: { value: 18, unit: "m" } }).success).toBe(false);
+    expect(zEventTrigger.safeParse({ on: "event", event: "death_save", subject: "enemy" }).success).toBe(false);
+  });
+});

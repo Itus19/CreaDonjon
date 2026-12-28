@@ -17,9 +17,15 @@ export function itemRef(item: InventoryItem): BlockReference | null {
 }
 
 export function itemLabel(item: InventoryItem): string {
+  if (item.artefact) return item.artefact.name;
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
   if (ref) return ref.kind === "rule" ? ref.key : ref.id;
   return "";
+}
+
+/** Le nom à l'écran : celui d'un artefact d'abord (V4-51), puis celui de la fiche, puis le libellé. */
+export function nomDeLigne(item: InventoryItem, chip: { found: boolean; name: string } | undefined): string {
+  return chip?.found && !item.artefact ? chip.name : itemLabel(item);
 }

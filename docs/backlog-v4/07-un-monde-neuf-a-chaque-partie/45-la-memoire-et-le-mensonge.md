@@ -1,4 +1,4 @@
-# ☐ V4-45 — La mémoire et le mensonge : chaque peuple a sa version · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-45 — La mémoire et le mensonge : chaque peuple a sa version · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,11 +14,17 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un même fait a deux versions différentes chez deux peuples ennemis (test).
-- [ ] Un nom effacé reste trouvable par au moins une autre source (test).
-- [ ] Le wiki du personnage ne montre que les versions entendues (test).
-- [ ] Dans une ville, le moteur a au moins une légende à faire raconter, portée par un présent qui a une raison de la connaître (test).
+- [x] Un même fait a deux versions différentes chez deux peuples ennemis (test).
+- [x] Un nom effacé reste trouvable par au moins une autre source (test).
+- [x] Le wiki du personnage ne montre que les versions entendues (test).
+- [x] Dans une ville, le moteur a au moins une légende à faire raconter, portée par un présent qui a une raison de la connaître (test).
 
 **Dépend de.** V4-22 pour le dire en jeu.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §20, écrite par Opus et non par Fable.
+- **La mémoire** (`history/memoire.ts`) : le résumé garde les guerres, les sièges et les schismes tels qu'ils se sont passés, morts compris (les guerres comptent désormais leurs morts), et les noms qu'un État a effacés, avec ce qui s'en souvient ailleurs.
+- **Les récits** (`history/recits.ts`), déduits à graine fixe : la version de chaque camp, qui a une raison de la connaître (l'archétype), sous quelle forme (veillée, chanson, livre), et ce à quoi elle mène (un lieu de V4-43, un artefact).
+- **En partie** (`server/services/conteurs.ts`, `pagesDesRecits.ts`) : on demande une histoire, ou une chanson s'élève à l'auberge ; la page du fait garde chaque version entendue en « selon … », et les traces d'un lieu de V4-43 tranchent.
+- **Mesuré** sur la vraie carte d'Anteau à 200, 600 et 2 000 ans : aucune des 681 villes n'est sans récit ; le résumé grossit d'environ 11 ko.
+- **Reste à V4-22** : sa parole « légende » (PR 536) appellera ce choix de récit au lieu de lire la section « Histoire » de la ville, à la fusion de la seconde des deux PR.

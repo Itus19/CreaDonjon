@@ -64,9 +64,10 @@ export const lireLesMenaces = async (supabase: TypedClient, worldId: string): Pr
 
 // ——— Le rattrapage ———
 
-/** Ce qu'on lit de la carte gardée : des noms et des liens, rien d'autre. */
+/** Ce qu'on lit de la carte gardée : sa graine, des noms et des liens, rien d'autre. */
 const zCarteDesMenaces = z.object({
   world: z.object({
+    seed: z.number().optional(),
     sites: z.array(z.object({ id: z.string(), name: z.string() })),
     links: z.array(z.object({ a: z.string(), b: z.string(), kind: z.string() })),
   }),
@@ -76,7 +77,7 @@ const zCarteDesMenaces = z.object({
 export function instantaneDesMenaces(carte: unknown, resume: HistorySummary | null, chronique: readonly { id: string }[]): InstantaneDesMenaces | null {
   const lue = zCarteDesMenaces.safeParse(carte);
   if (!lue.success) return null;
-  return { resume, sites: lue.data.world.sites, links: lue.data.world.links, chronique: chronique.map((e) => e.id) };
+  return { resume, sites: lue.data.world.sites, links: lue.data.world.links, chronique: chronique.map((e) => e.id), seed: lue.data.world.seed };
 }
 
 /** L'entrée des menaces dans le rattrapage d'une ville. Aucune lecture : tout est déjà lu. */
