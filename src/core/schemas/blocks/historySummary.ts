@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zMores } from "../../worldgen/moeurs";
 
 /**
@@ -99,6 +100,20 @@ export const zPresentRegion = z.tuple([zId, z.number(), z.union([z.literal(0), z
  */
 export const zPresentGuerre = z.tuple([z.array(zId).max(200), z.array(zId).max(200), z.array(zId).max(500)]);
 
+/**
+ * V4-215 (§13.3) — ceux qui viennent dans une ville : `[genre (rang dans
+ * GENRES_DE_PASSAGE), ville où ils arrivent, semaines de l'année ou null tant
+ * que le fléau dure, la ville fuie ou la foi suivie (nom) ou null]`. Seulement
+ * ce que la ville voit : foire, pèlerinage, réfugiés. Le reste du calendrier
+ * se recalcule de l'instantané.
+ */
+export const zPresentPassage = z.tuple([
+  z.number().int().min(0).max(GENRES_DE_PASSAGE.length - 1),
+  zId,
+  z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(),
+  z.string().min(1).max(200).nullable(),
+]);
+
 export const zHistoryPresent = z.object({
   towns: z.array(zPresentVille).max(5_000),
   states: z.array(zPresentEtat).max(2_000),
@@ -111,6 +126,8 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /** V4-215 — absent d'un résumé écrit avant ce ticket. */
+  passages: z.array(zPresentPassage).max(10_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

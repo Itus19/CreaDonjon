@@ -4,6 +4,7 @@ import { tirage } from "./couches";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { WorldSimState } from "./etat";
+import { centresDesReligions, cheminsVers } from "./pelerinages";
 
 /**
  * V3.2-199 (spec §5.8, lignes directrices de Fable) — la couche des
@@ -36,6 +37,10 @@ export const GLISSEMENT_INSTABLE = 0.03;
 export const STABILITE_REPRESSIVE = 0.3;
 /** Une religion organisée gagne tant par an dans les villes reliées où elle est minoritaire. */
 export const PROSELYTISME = 0.005;
+/** V4-215 — un pèlerinage fait gagner tant par an à sa religion, dans les villes de son chemin. */
+export const PELERINAGE = 0.001;
+/** Compté tous les tant d'ans, d'autant d'années d'un coup : suivre chaque chemin coûte, et rien ne presse. */
+const PAS_DES_PELERINS = 25;
 /** La guerre qui peut diviser une religion dure depuis au moins tant d'années. */
 export const GUERRE_DU_SCHISME = 5;
 /** Chance annuelle de schisme par paire d'États en guerre longue de même foi, et à l'effondrement d'un État. */
@@ -72,6 +77,8 @@ export interface TravailReligions {
   indiceDe: Map<string, number>;
   /** La religion de la carte de chaque ville (indice), −1 : aucune ou hors carte. */
   carte: Int32Array;
+  /** V4-215 — le centre de chaque religion d'après la carte (indice de ville), −1 : inconnu. */
+  centres: Int32Array;
   /** Le début de la fenêtre de convergence (`Infinity` après le présent). */
   convergence: number;
   /** Le nom de chaque ville, pour nommer une branche (« Rite de … »). */
@@ -121,6 +128,7 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
       const rid = religionDe.get(id);
       return rid === undefined ? -1 : (indice.get(rid) ?? -1);
     }),
+    centres: Int32Array.from(world.religions ?? [], (rel) => (rel.centerSiteId === null ? -1 : monde.siteIds.indexOf(rel.centerSiteId))),
     convergence: Infinity,
     schismeGuerre: SCHISME_GUERRE,
     schismeEffondrement: SCHISME_EFFONDREMENT,
@@ -235,6 +243,8 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     }
   }
 
+  if ((year - state.startYear) % PAS_DES_PELERINS === 0) repandreParLesPelerins(state, r, monde, t);
+
   // 3. Les schismes : une guerre longue entre deux États de même foi, ou l'effondrement d'un État.
   if (r.ids.length < C - 1 && year < t.convergence) schismes(state, year, graine, monde, t, emit);
 
@@ -262,6 +272,18 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     glisser(r, i, kc, RELIGION_PAS * (autre - avant) + (derniere ? autre - avant + 1e-6 : 0));
   }
   if (derniere) for (let b = 0; b < r.ids.length; b++) if (r.parent[b] >= 0 && r.mort[b] === null) r.mort[b] = year;
+}
+
+/** V4-215 — les pèlerins parlent en chemin : leur religion gagne un peu dans les villes qu'ils traversent. */
+function repandreParLesPelerins(state: WorldSimState, r: ReligionsSim, monde: MondeSim, t: TravailReligions): void {
+  const premieres = Int32Array.from(monde.siteIds, (_, i) => (state.sites[i].founded ? religionPremiere(r, i) : -1));
+  const vivantes = (i: number, j: number) => state.sites[i].founded && state.sites[j].founded;
+  centresDesReligions(state, premieres, t.centres).forEach((centre, k) => {
+    if (centre < 0) return;
+    for (const { de } of cheminsVers(monde, centre, (i) => premieres[i] === k, vivantes)) {
+      if (r.parts[de * r.capacite + k] < PRESQUE_TOUTE) glisser(r, de, k, PAS_DES_PELERINS * PELERINAGE);
+    }
+  });
 }
 
 function schismes(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReligions, emit: Emit): void {

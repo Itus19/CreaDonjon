@@ -40,6 +40,14 @@ export function trafic(volume: number, passages: number): number {
   return volume + passages;
 }
 
+/** V4-215 — la guerre ferme-t-elle ce lien cette année : les maîtres de ses deux bouts se battent l'un contre l'autre. */
+export function lienFerme(state: WorldSimState, annee: number, i: number, j: number): boolean {
+  const ea = state.politique.maitre[i];
+  const eb = state.politique.maitre[j];
+  if (ea < 0 || eb < 0 || ea === eb) return false;
+  return (state.busy.get(pairKey(state.states[ea].id, state.states[eb].id)) ?? []).some(([de, a]) => annee >= de && annee <= a);
+}
+
 export interface TraficDUnLien {
   trafic: number;
   cran: CranDuTrafic;
@@ -67,7 +75,7 @@ export function traficDuLien(state: WorldSimState, monde: MondeSim, a: string, b
   const enGuerre = new Set<string>();
   etatsEnGuerre(state, annee, enGuerre);
   const combat = (e: number) => e >= 0 && enGuerre.has(state.states[e].id);
-  const entre = ea >= 0 && eb >= 0 && ea !== eb && (state.busy.get(pairKey(state.states[ea].id, state.states[eb].id)) ?? []).some(([de, a]) => annee >= de && annee <= a);
+  const entre = lienFerme(state, annee, i, j);
   const abime = (k: number) => {
     const jusqua = state.catastrophes.portAbimeJusqua[k];
     return jusqua !== null && jusqua >= annee;

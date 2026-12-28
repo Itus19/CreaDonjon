@@ -14,6 +14,7 @@ import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique }
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
+import { foiresInitiales } from "./foires";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
@@ -355,6 +356,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.moeurs ??= moeursInitiales(world, monde, state);
   // V4-214 : de même pour les chemins, qui repartent alors de la carte.
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
+  // V4-215 : et pour les foires.
+  if (state.routes.foireDepuis?.length !== monde.siteIds.length) Object.assign(state.routes, foiresInitiales(state));
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   ctx.faits = faits;

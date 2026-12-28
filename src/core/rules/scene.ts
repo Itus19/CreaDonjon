@@ -97,6 +97,8 @@ export interface SceneSketch {
    * `name` porte alors le titre vu. Jamais envoyé à l'écran (règle 5).
    */
   trueName?: string;
+  /** V4-215 — ce qu'elle fait dans la vie, quand le moteur le sait (les gens croisés sur la route) : sa fiche en part si elle s'ancre. */
+  archetype?: string;
 }
 
 /** V3.2-11 — une ligne de l'ardoise (`tab.ts`) : ce qui est dû, où, et à qui. */
@@ -654,6 +656,7 @@ const zSceneSketch = z.object({
   locationId: z.string().min(1),
   room: z.string().min(1).max(80).nullable().optional(),
   trueName: z.string().min(1).max(160).optional(),
+  archetype: z.string().min(1).max(40).optional(),
 });
 
 /**

@@ -1,5 +1,6 @@
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
+import type { RepereDeLAnnee } from "./passages";
 import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
 
 /**
@@ -203,7 +204,7 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
  * différer du détail qu'on apprendra sur place), assez portés pour venir
  * jusqu'ici, et pas cachés.
  */
-export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number }): Rumeur[] {
+export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; annee?: RepereDeLAnnee }): Rumeur[] {
   const from = Math.max(params.fromWeek, params.toWeek - RUMEURS_MAX_SEMAINES);
   if (from >= params.toWeek) return [];
   const out: Rumeur[] = [];
@@ -211,7 +212,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
     if (src.cityId === params.hereId) continue;
     const sauts = distanceEnSauts(params.hereId, src.cityId, params.edges);
     const delai = delaiDeRumeur(sauts);
-    const city: EventCity = villeDEvenements(src.settlement);
+    const city: EventCity = villeDEvenements(src.settlement, params.annee);
     const base = src.regime ?? initialRegime(src.settlement);
     for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
       const w = arrivee - delai;

@@ -30,7 +30,7 @@ export function rngOf(worldSeed: number, couche: Couche, year: number | "plan"):
 }
 
 /** V3.2-187 (spec §12.4) — la graine d'une couche pour une année, d'où partent les tirages par ville (`tirage`). */
-export function graineDeLAnnee(worldSeed: number, couche: Couche, year: number): number {
+export function graineDeLAnnee(worldSeed: number, couche: Couche, year: number | string): number {
   return deriveSeed(worldSeed, `history:${couche}:ville`, year);
 }
 

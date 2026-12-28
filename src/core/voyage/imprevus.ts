@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import type { Skill } from "../rules/sheet";
 import type { RegimeAggregate, RegimeValues } from "../worldgen/regime";
+import type { GenreDePassage } from "../worldgen/passages";
 import { deriveSeed } from "../worldgen/seed";
 import type { CranDuTrafic } from "../worldgen/history/sim/crans";
 import { TERRAIN_RULES, type Pace, type TravelTerrain } from "./terrain";
@@ -51,6 +52,8 @@ export interface TypeImprevu {
   jet?: { competence: Skill; dd: "navigation" | "search" | number };
   /** V4-240 — n'arrive que sur un tronçon où une menace rôde. */
   menace?: true;
+  /** V4-215 — le passage qui le rend plus fréquent, et de combien ; `seul` : sans ce passage, il n'arrive pas. */
+  passage?: { genre: GenreDePassage; facteur: number; seul?: true };
   /** V3.2-229 — n'arrive que pendant le sommeil (un bruit dans la nuit). */
   sommeil?: true;
   /** V3.2-229 — DD de Perception passive pour qu'il réveille le personnage endormi. */
@@ -58,10 +61,10 @@ export interface TypeImprevu {
 }
 
 export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
-  { key: "marchands", genre: "rencontre", base: 0.5, trafic: "foule", liens: { road: 1.6, trail: 0.4 }, heures: [7, 19], sensitivity: { prosperity: 0.8, crime: -0.4 }, phrase: "Des marchands avec leur charrette viennent en sens inverse." },
-  { key: "pelerins", genre: "rencontre", base: 0.12, trafic: "foule", liens: { road: 1.2, trail: 0.8 }, heures: [7, 19], sensitivity: { cohesion: 0.5 }, phrase: "Un groupe de pèlerins chemine sur la route." },
+  { key: "marchands", genre: "rencontre", base: 0.5, trafic: "foule", passage: { genre: "foire", facteur: 2 }, liens: { road: 1.6, trail: 0.4 }, heures: [7, 19], sensitivity: { prosperity: 0.8, crime: -0.4 }, phrase: "Des marchands avec leur charrette viennent en sens inverse." },
+  { key: "pelerins", genre: "rencontre", base: 0.12, trafic: "foule", passage: { genre: "pelerinage", facteur: 5 }, liens: { road: 1.2, trail: 0.8 }, heures: [7, 19], sensitivity: { cohesion: 0.5 }, phrase: "Un groupe de pèlerins chemine sur la route." },
   { key: "patrouille", genre: "rencontre", base: 0.25, trafic: "foule", liens: { road: 1.5, trail: 0.3 }, sensitivity: { grip: 1.2, stability: 0.3 }, phrase: "Une patrouille armée arrête les voyageurs pour les questionner." },
-  { key: "refugies", genre: "rencontre", base: 0.05, sensitivity: { stability: -1.4, prosperity: -0.6 }, phrase: "Des réfugiés, chargés de ce qu'ils ont pu sauver, fuient quelque chose." },
+  { key: "refugies", genre: "rencontre", base: 0.05, passage: { genre: "refugies", facteur: 10 }, sensitivity: { stability: -1.4, prosperity: -0.6 }, phrase: "Des réfugiés, chargés de ce qu'ils ont pu sauver, fuient quelque chose." },
   { key: "brigands", genre: "hostile", base: 0.1, trafic: "proie", liens: { road: 0.8, trail: 1.3 }, sensitivity: { crime: 1.5, grip: -1, stability: -0.8 }, phrase: "Des brigands barrent le chemin." },
   { key: "bete", genre: "hostile", base: 0.12, trafic: "fuite", terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], liens: { road: 0.5, trail: 1.4 }, sensitivity: { grip: -0.3 }, phrase: "Une bête sauvage surgit près du chemin." },
   { key: "ruine", genre: "decouverte", base: 0.05, liens: { road: 0.6, trail: 1.3 }, heures: [6, 21], sensitivity: { stability: -0.4 }, phrase: "Des ruines envahies de végétation se dressent à l'écart du chemin.", jet: { competence: "investigation", dd: "search" } },
@@ -75,6 +78,9 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "egarement", genre: "egarement", base: 0.3, trafic: "fuite", liens: { road: 0, trail: 1 }, sensitivity: {}, phrase: "Le sentier se perd ; il faut retrouver son chemin.", jet: { competence: "survival", dd: "navigation" } },
   // V4-240 : la menace née de l'histoire, sur les routes qui touchent la ville menacée ou sa source ; ses créatures viennent du ruleset.
   { key: "menace", genre: "hostile", base: 0.15, menace: true, sensitivity: {}, phrase: "Ce qui rôde dans la région coupe le chemin." },
+  // V4-215 : ceux qu'on ne croise qu'à leur saison, sur le chemin de leur passage.
+  { key: "troupeau", genre: "rencontre", base: 0.5, passage: { genre: "transhumance", facteur: 1, seul: true }, heures: [6, 20], sensitivity: {}, phrase: "Un troupeau et ses bergers emplissent le chemin." },
+  { key: "saisonniers", genre: "rencontre", base: 0.5, passage: { genre: "saisonniers", facteur: 1, seul: true }, heures: [6, 20], sensitivity: {}, phrase: "Des gens à pied vont louer leurs bras aux moissons." },
 ];
 
 /** V4-240 — Ce que chaque étape d'une menace fait au taux de ses rencontres : rares aux premiers signes, les routes coupées à la troisième. */
@@ -107,6 +113,8 @@ export interface LieuDeRoute {
   regime: RegimeValues | null;
   /** V4-214 — le passage de la route et sa garde (0 à 1), relus de l'histoire ; absents : le genre du lien et le régime en tiennent lieu. */
   trafic?: { cran: CranDuTrafic; garde: number };
+  /** V4-215 — les genres de passage qui ont lieu là ce jour. */
+  passages?: readonly GenreDePassage[];
   /** V4-240 — l'étape de la menace qui rôde sur ce tronçon (0 à 3) ; absente : aucune. */
   menace?: number;
 }
@@ -159,6 +167,8 @@ function possible(type: TypeImprevu, dort: boolean): boolean {
 export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDanger): number {
   if (type.terrains && !type.terrains.includes(lieu.terrain)) return 0;
   if (type.menace && lieu.menace === undefined) return 0;
+  const passe = type.passage !== undefined && (lieu.passages ?? []).includes(type.passage.genre);
+  if (type.passage?.seul && !passe) return 0;
   const menace = type.menace ? FACTEUR_DE_LA_MENACE[Math.min(lieu.menace!, FACTEUR_DE_LA_MENACE.length - 1)]! : 1;
   const genre = lieu.kind === "sea" ? 1 : (type.liens?.[lieu.kind] ?? 1);
   const { trafic } = lieu;
@@ -166,7 +176,7 @@ export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDa
   const lien = trafic && type.trafic ? (type.trafic === "fuite" ? FUITE[trafic.cran] * (type.genre === "egarement" ? genre : 1) : FOULE[trafic.cran]) : genre;
   const ordre = trafic && type.trafic === "proie" ? PROIE_NEUTRE * (1 - trafic.garde) : facteurRegime(type, lieu.regime);
   const eloignement = lieu.kind === "sea" ? 1 : facteurEloignement(lieu.kmDeLaVille);
-  return (type.base / 8) * lien * ordre * eloignement * menace * DANGER_FACTOR[danger];
+  return (type.base / 8) * lien * ordre * eloignement * menace * (passe ? type.passage!.facteur : 1) * DANGER_FACTOR[danger];
 }
 
 /**

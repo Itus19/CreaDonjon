@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { appliquerLeMarche, commerceDuMonde, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { facteurDeLaScene } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { prixMultiplie } from "@/src/core/rules/priceList";
@@ -94,7 +95,7 @@ export async function marchesDe(supabase: TypedClient, worldId: string): Promise
  */
 export async function carteAuMarche(
   supabase: TypedClient,
-  p: { worldId: string; offers: readonly PriceListOffer[] } & ({ siteId: string | null } | { locationId: string })
+  p: { worldId: string; offers: readonly PriceListOffer[] } & ({ siteId: string | null; /** V4-215 : la scène, dont la foire et les réfugiés changent les prix ; une page du wiki garde les cours ordinaires. */ scene?: SceneState } | { locationId: string })
 ): Promise<CarteAuMarche> {
   const deBase = appliquerLeMarche(p.offers, null);
   if (!p.offers.some((o) => familleDeLOffre(o) !== null)) return deBase;
@@ -107,12 +108,14 @@ export async function carteAuMarche(
     const chaine = placeChain(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
     siteId = chaine.map((id) => marches.siteDeLaPage.get(id)).find((id) => id !== undefined);
   }
-  return siteId ? appliquerLeMarche(p.offers, marches.commerce.marche(siteId)) : deBase;
+  if (!siteId) return deBase;
+  const commerce = "scene" in p && p.scene ? commerceDeLaScene(marches.commerce, p.scene, siteId) : marches.commerce;
+  return appliquerLeMarche(p.offers, commerce.marche(siteId));
 }
 
 /** V4-86 : la carte du lieu de la scène, au prix de sa ville et du marchandage du jour. */
 export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string; offers: readonly PriceListOffer[]; scene: SceneState }): Promise<CarteAuMarche> {
-  const carte = await carteAuMarche(supabase, { worldId: p.worldId, offers: p.offers, siteId: villeDeLaScene(p.scene) });
+  const carte = await carteAuMarche(supabase, { worldId: p.worldId, offers: p.offers, siteId: villeDeLaScene(p.scene), scene: p.scene });
   const facteur = facteurDeLaScene(p.scene, "achat");
   return facteur === 1 ? carte : { ...carte, offers: carte.offers.map((o) => ({ ...o, price: prixMultiplie(o.price, facteur) })) };
 }

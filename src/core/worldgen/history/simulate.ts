@@ -130,7 +130,11 @@ export type HistoryEvent =
   /** V4-214 — un chemin gagne un genre entre deux villes : un sentier devient une route (`road`), ou un chemin effacé se retrace (`trail`). `stateIds` : les maîtres de ses bouts. */
   | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
   /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
-  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" };
+  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" }
+  /** V4-215 — une ville marchande prend sa foire annuelle ; `stateId` : son maître. */
+  | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
+  /** V4-215 — une foire née en `since` ne se tient plus. */
+  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number };
 
 export interface Chronicle {
   startYear: number;
@@ -220,6 +224,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   played_fact: 28,
   road_built: 29,
   road_lost: 30,
+  fair_founded: 31,
+  fair_lost: 32,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

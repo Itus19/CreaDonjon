@@ -5,6 +5,7 @@ import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie, villeDe } from "@/src/core/rules/sceneLife";
 import { premierReveil, type EvenementDeNuit, type NuitCoupee } from "@/src/core/rules/sleepInterrupt";
 import { eventPhrase, eventsAt, perceivedBy } from "@/src/core/worldgen/events";
+import { traficDuJour } from "@/src/core/voyage/passages";
 import { imprevuALHeure, menaceDuTroncon, typeImprevu, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -47,7 +48,7 @@ export async function nuitDuSommeil(
     const cle = `${troncon.from < troncon.to ? troncon.from : troncon.to}|${troncon.from < troncon.to ? troncon.to : troncon.from}|${troncon.kind}`;
     // V4-240 : la menace qui rôdait sur ce tronçon au dernier tour de route.
     const menace = menaceDuTroncon(voyage.menaces, troncon);
-    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(troncon.trafic ? { trafic: troncon.trafic } : {}) };
+    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(troncon.trafic ? { trafic: traficDuJour(troncon, scene.time.day, voyage.annee) } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {
       const tire = imprevuALHeure({ worldSeed: graine, lieu, danger, day: fin.day, hour: fin.hour, dort: true });

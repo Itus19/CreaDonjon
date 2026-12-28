@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zMores } from "../../worldgen/moeurs";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
 
@@ -67,6 +68,15 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /**
+   * V4-215 : ceux qui viennent ici à date fixe (la foire, le pèlerinage) ou
+   * tant qu'un fléau dure (les réfugiés). Facultatif : absents d'une histoire
+   * plus ancienne, où la foire reste un tirage de la semaine.
+   */
+  passages: z
+    .array(z.object({ genre: z.enum(GENRES_DE_PASSAGE), weeks: z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(), from: z.string().min(1).max(200).nullable() }))
+    .max(40)
+    .optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

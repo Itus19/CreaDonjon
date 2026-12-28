@@ -3,6 +3,8 @@ import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/hi
 import type { Simulation } from "./pas";
 import { idOf } from "./journal";
 import { moresAuRang } from "./moeurs";
+import { passagesDe } from "./passages";
+import { GENRES_DE_PASSAGE } from "../../passages";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -115,7 +117,7 @@ export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate
   });
   const grudges: HistorySummary["grudges"] = [...parCle.values()].map(([a, b, v, poids, source]) => [a, b, v, arrondi2(poids), source]);
 
-  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim) };
+  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim, world) };
 }
 
 /** Une famine finie depuis moins de tant d'années pèse encore sur les prix (V3.2-195). */
@@ -132,7 +134,7 @@ export const REFUGIES_ANS = 10;
  * température et la sécheresse en cours ; V4-35 : les mœurs de chaque ville. Lu dans l'état final et le journal,
  * sans dé. Seules les villes touchées entrent dans `towns`, pour peser peu.
  */
-export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, presentYear?: number): NonNullable<HistorySummary["present"]> {
+export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, world: AbstractWorld, presentYear?: number): NonNullable<HistorySummary["present"]> {
   const { state, monde, journal } = sim;
   // V3.2-196 : après le présent, le « présent » est l'année où en est le monde.
   const present = presentYear ?? state.presentYear;
@@ -202,5 +204,18 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}) };
+}
+
+/** V4-215 — ce que les villes de la carte voient du calendrier des passages : leur foire, leurs pèlerins, les réfugiés qui y arrivent. */
+function ceuxQuiViennent(world: AbstractWorld, monde: Simulation["monde"], state: Simulation["state"]): NonNullable<NonNullable<HistorySummary["present"]>["passages"]> {
+  const noms = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+  const surLaCarte = new Set(world.sites.map((s) => s.id));
+  return passagesDe(world, monde, state).flatMap((p) => {
+    const genre = GENRES_DE_PASSAGE.indexOf(p.genre);
+    if (p.genre === "foire") return [[genre, p.ville, p.semaines, null] as [number, string, number[] | null, string | null]];
+    if (p.genre === "pelerinage") return [[genre, p.ville, p.semaines, state.religions?.noms[state.religions.ids.indexOf(p.religionId ?? "")] ?? null] as [number, string, number[] | null, string | null]];
+    if (p.genre === "refugies") return p.liens.map((l) => [genre, l.vers, p.semaines, noms.get(p.ville) ?? null] as [number, string, number[] | null, string | null]);
+    return [];
+  }).filter(([, ville]) => surLaCarte.has(ville));
 }

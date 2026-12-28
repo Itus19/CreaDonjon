@@ -5,8 +5,9 @@ import { archetypeParCle } from "../worldgen/archetypes";
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
 import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
-import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
+import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, villeDEvenements, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
+import type { RepereDeLAnnee } from "../worldgen/passages";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
@@ -68,6 +69,8 @@ export interface SceneLife {
   regime: RegimeValues | null;
   /** V3.2-38 : la page de la ville dont vient `settlement` (ses notables en dépendent) ; absente pour une ville lue dans l'infobox seule. */
   cityId?: string;
+  /** V4-215 : où tombe l'année au lieu, lu une fois du calendrier, quand la ville a ses passages (foire, pèlerinage). */
+  annee?: RepereDeLAnnee;
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -84,6 +87,7 @@ export const zSceneLife = z.object({
     .nullable()
     .default(null),
   cityId: z.string().min(1).optional(),
+  annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
@@ -115,7 +119,7 @@ interface Calcule {
 function calculer(scene: SceneState, life: SceneLife): Calcule[] {
   const moment = { day: scene.time.day, hour: scene.time.hour };
   const agenda = life.agenda ?? [];
-  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda).map((o) => ({
+  const attaches: Calcule[] = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, agenda, life.annee).map((o) => ({
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
@@ -165,7 +169,7 @@ export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneS
  */
 export function poserLaVie(
   scene: SceneState,
-  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null } | null
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null; annee?: RepereDeLAnnee } | null
 ): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;
@@ -192,7 +196,7 @@ const HEURES_VUES_MAX = 2;
 
 /** La ville du lieu, pour les événements. */
 export function villeDe(life: SceneLife): EventCity {
-  return { seed: life.settlement.seed, population: life.settlement.population, zone: life.settlement.zone };
+  return villeDEvenements(life.settlement, life.annee);
 }
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
@@ -392,14 +396,14 @@ export function graineCalculee(id: string): number | null {
 export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] | null {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.role ?? null;
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((o) => o.seed === seed)?.role ?? null;
 }
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
   const life = scene.life;
   if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.archetype ?? null;
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers, life.annee).find((o) => o.seed === seed)?.archetype ?? null;
 }
 
 /**

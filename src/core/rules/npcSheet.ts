@@ -60,6 +60,8 @@ export const NPC_SHEET_BY_ARCHETYPE: Readonly<Record<string, NpcSheetKey>> = {
   marchand_ambulant: "commoner",
   messager: "scout",
   pelerin: "commoner",
+  saltimbanque: "commoner",
+  refugie: "commoner",
   malfrat: "bandit",
   noble: "noble",
   // V3.2-200 — les figures de l'histoire vivantes au présent.
@@ -92,6 +94,8 @@ const ARCHETYPE_DELTAS: Readonly<Record<string, Partial<Record<BlockAbility, num
   enfant: { str: -4, con: -2, dex: 1 },
   vieillard: { str: -2, con: -2, dex: -1, wis: 2 },
   pelerin: { con: 1, wis: 1 },
+  saltimbanque: { dex: 2, cha: 1 },
+  refugie: { con: -1, wis: 1 },
 };
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];

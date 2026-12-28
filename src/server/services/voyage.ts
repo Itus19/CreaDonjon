@@ -11,6 +11,9 @@ import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoc
 import { phraseDeChangement, phraseDepart, phraseDuRelais, phraseDuTrafic, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type GroupeCroise } from "@/src/core/voyage/passages";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import { getCalendar } from "@/src/server/services/worlds";
 import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
 import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { Skill } from "@/src/core/rules/sheet";
@@ -68,6 +71,8 @@ export interface TourDeRoute {
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
   rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
+  /** V4-215 — les gens croisés (marchands de la foire, pèlerins, réfugiés…), à faire entrer dans la scène de la route. */
+  groupe?: GroupeCroise;
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -196,27 +201,34 @@ export async function preparerLaRoute(
   voyage = { ...voyage, menaces: menaces.length > 0 ? menaces : undefined };
   // V4-214 : le passage et la garde des routes, relus de l'histoire et figés pour le trajet.
   voyage = { ...voyage, relais: undefined, troncons: await traficDesTroncons(carte.map, voyage.troncons) };
-  if (!enCours || voyage.index !== enCours.index || voyage.troncons.length !== enCours.troncons.length) {
-    const passage = phraseDuTrafic(voyage.troncons[voyage.index]);
-    if (passage) faits.push(passage);
+  // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu une fois, au départ, si quelqu'un passe à date fixe.
+  if (!voyage.annee && voyage.troncons.some((t) => t.passages?.some((x) => x.semaines !== null))) {
+    voyage = { ...voyage, annee: repereDeLaVille(await getCalendar(supabase, p.worldId), sites.find((s) => s.id === voyage.originSiteId)?.settlement) };
   }
+  const { annee } = voyage;
+  /** Ce que la route montre à qui s'y engage ce jour-là. */
+  const surLaRoute = (t: TronconDeVoyage, jour: number) => [phraseDuTrafic({ ...t, trafic: traficDuJour(t, jour, annee) }) ?? [], phrasesDesPassages(t, jour, annee)].flat();
+  if (!enCours || voyage.index !== enCours.index || voyage.troncons.length !== enCours.troncons.length) faits.push(...surLaRoute(voyage.troncons[voyage.index], scene.time.day));
   const admin = await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
   // Les relais ne servent d'étape que si leur page peut naître.
   const relaisDe = (t: TronconDeVoyage) => (admin ? relaisDuTroncon(carte.map, graine, t) : []);
   let arrete: ImprevuTire | null = null;
+  let groupe: GroupeCroise | null = null;
   const faitsImprevus: string[] = [];
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
     // V3.2-232 — en mer, le catalogue de la mer ; les DD d'un jet y sont ceux de la côte.
     const terrain = t.kind === "sea" ? "coastal" : t.terrain;
     if (!terrain) return null;
     const menace = t.kind === "sea" ? null : menaceDuTroncon(menaces, t);
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(t.trafic ? { trafic: t.trafic } : {}) } });
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(t.trafic ? { trafic: traficDuJour(t, fin.day, annee) } : {}), passages: passagesDuTroncon(t, fin.day, annee).map((x) => x.genre) } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
     if (arreteLaRoute(tire.genre)) {
       arrete = tire;
-      faitsImprevus.push(type.phrase);
+      // V4-215 : quand un passage l'explique, on sait qui l'on croise, d'où et pourquoi.
+      groupe = groupeCroise({ graine, imprevu: tire.key, seed: tire.seed, troncon: t, jour: fin.day, ...(annee ? { annee } : {}) });
+      faitsImprevus.push(groupe?.phrase ?? type.phrase);
       return { arret: true };
     }
     if (tire.genre === "egarement" && tire.jet) {
@@ -240,8 +252,7 @@ export async function preparerLaRoute(
   };
   const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche, etape: (t, de, a, minutesCeJour) => relaisDEtape(relaisDe(t), t, de, a, minutesCeJour)?.km ?? null });
   faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
-  const suivant = pas.traversees.length > 0 && pas.arret !== "arrivee" ? phraseDuTrafic(pas.voyage.troncons[pas.voyage.index]) : null;
-  if (suivant) faits.push(suivant);
+  if (pas.traversees.length > 0 && pas.arret !== "arrivee") faits.push(...surLaRoute(pas.voyage.troncons[pas.voyage.index], pas.voyage.derniereMarche?.day ?? scene.time.day));
   const tireArret = arrete as ImprevuTire | null;
   if (pas.arret === "imprevu" && tireArret) {
     const jet = tireArret.jet ? ` Pour en savoir plus, le moteur demandera ${tireArret.jet.competence} DD ${tireArret.jet.dd}.` : "";
@@ -270,6 +281,7 @@ export async function preparerLaRoute(
             : { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
           : undefined
       : undefined;
+  const croises = pas.arret === "imprevu" ? (groupe as GroupeCroise | null) : null;
   let epuisement = 0;
   for (const { heure, dd } of pas.heuresProlongees) {
     const total = p.jetDeConstitution();
@@ -294,7 +306,7 @@ export async function preparerLaRoute(
     if (lieu) return { minutes: pas.minutes, voyage: { ...pas.voyage, kmFaits: etape.km, relais: { entityId: lieu, nom: etape.relais.nom, km: etape.km }, troncons: pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t)) }, faits, lieu, epuisement };
   }
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
-  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte || etape ? { halte: true as const } : {}) };
+  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(croises ? { groupe: croises } : {}), ...(halte || etape ? { halte: true as const } : {}) };
 }
 
 /** La page d'une ville de la carte : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */

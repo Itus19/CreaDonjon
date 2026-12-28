@@ -24,6 +24,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -85,7 +86,8 @@ export async function commerceDIci(
   };
   const utile = siteId !== null && (ouvert || p.items.some((i) => prixDe(i) !== null));
   const marches = utile ? await marchesDe(supabase, p.worldId) : null;
-  const commerce = marches?.commerce ?? null;
+  // V4-215 : la foire de la semaine et les réfugiés qui arrivent changent les prix d'ici.
+  const commerce = marches && scene ? commerceDeLaScene(marches.commerce, scene, siteId) : null;
 
   const items: TradeItemEntry[] = p.items.map((item) => {
     const name = p.nameOf(item);
@@ -140,7 +142,7 @@ export async function lotsPourLeRecit(supabase: TypedClient, p: { worldId: strin
   if (!siteId || !comptoirOuvert(p.scene)) return [];
   const marches = await marchesDe(supabase, p.worldId);
   if (!marches) return [];
-  const lots = lotsAVendre({ scene: p.scene, commerce: marches.commerce, siteId, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
+  const lots = lotsAVendre({ scene: p.scene, commerce: commerceDeLaScene(marches.commerce, p.scene, siteId), siteId, mots: (cle) => ({ label: LOTS_FR[cle].un, termes: [] }), raison: () => null });
   const notables = lots.filter((l) => l.lot?.niveau !== "ordinaire").slice(0, LOTS_RACONTES_MAX);
   return notables.length > 0 ? [`Denrées en gros : ${notables.map((l) => `${l.label.toLowerCase()} ${formatCpFr(l.priceCp)}`).join(", ")}`] : [];
 }
@@ -243,7 +245,7 @@ async function retenirLesCoursDIci(supabase: TypedClient, p: { worldId: string; 
   const jour = p.scene.time.day;
   if (bloc && lireLesCours(page, bloc.data).entries.some((e) => e.source === "seen" && e.day === jour)) return false;
   const date = dateDuJour(jour, await getCalendar(supabase, p.worldId));
-  const appris = coursDeLaVille(marches.commerce, p.siteId).map((c): CoursConnu => ({ good: c.denree.cle, level: c.niveau, price_cp: priceCp(c.prix), day: jour, date, source: "seen" }));
+  const appris = coursDeLaVille(commerceDeLaScene(marches.commerce, p.scene, p.siteId), p.siteId).map((c): CoursConnu => ({ good: c.denree.cle, level: c.niveau, price_cp: priceCp(c.prix), day: jour, date, source: "seen" }));
   return retenir(supabase, { entityId: page, userId: p.userId, appris });
 }
 

@@ -208,6 +208,8 @@ export const PALIER_DE_L_ARCHETYPE: Readonly<Record<string, PalierDeVie>> = {
   pelerin: "pauvre",
   malfrat: "pauvre",
   enfant: "pauvre",
+  saltimbanque: "pauvre",
+  refugie: "pauvre",
 };
 
 /** Combien de jours de la vie de la victime une réparation rachète : un mois, un an, dix ans (§15.4). */

@@ -96,6 +96,9 @@ export function idOf(event: HistoryEvent): string {
     case "road_built":
     case "road_lost":
       return eventId(event.kind, event.year, event.siteIds.join("|"));
+    case "fair_founded":
+    case "fair_lost":
+      return eventId(event.kind, event.year, event.siteId);
   }
 }
 
@@ -135,6 +138,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "economic_era":
     case "road_built":
     case "road_lost":
+    case "fair_founded":
+    case "fair_lost":
       return "economie";
     case "state_birth":
     case "war_end":
@@ -233,6 +238,9 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "road_built":
     case "road_lost":
       return { etats: event.stateIds, villes: event.siteIds };
+    case "fair_founded":
+    case "fair_lost":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "played_fact":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteId === null ? [] : [event.siteId] };
   }
@@ -301,6 +309,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
     const deux = event.siteIds.every((id) => ctx?.estCapitale(id));
     return deux ? 2 : event.siteIds.some((id) => ctx?.estCapitale(id)) ? 1 : 0.5;
   }
+  // V4-215 — une foire est l'affaire de sa ville : un peu plus dans une cité.
+  if (event.kind === "fair_founded" || event.kind === "fair_lost") return ctx?.estCapitale(event.siteId) ? 2 : ctx?.estCite(event.siteId) ? 1.5 : 1;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);
@@ -503,6 +513,11 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
       const [x, y] = e.stateIds;
       const entre = (parEtat.get(x) ?? []).filter((g) => g.kind === "war" && ((g.attackers.includes(x) && g.defenders.includes(y)) || (g.attackers.includes(y) && g.defenders.includes(x))));
       journal[k] = { ...e, cause: { ...e.cause, because: dernier(entre, e.year, estGuerre) } };
+      continue;
+    }
+    // V4-215 — une foire que la guerre a fait taire : la dernière de son État.
+    if (e.kind === "fair_lost" && e.cause?.kind === "guerre") {
+      journal[k] = { ...e, cause: causeDe("guerre", e.year, e.siteId, "") };
       continue;
     }
     if (e.cause !== undefined) continue;
