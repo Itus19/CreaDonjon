@@ -36,7 +36,7 @@ export type ChangementVisible =
   | { genre: "maitre"; vers: string | null };
 
 /** Les fléaux qui se voient en arrivant (la famine et la maladie se disent à part, la ruine n'en est pas un). */
-const FLEAUX_VISIBLES = new Set(["flood", "fire", "locusts", "storm", "earthquake", "eruption"]);
+const FLEAUX_VISIBLES = new Set(["flood", "fire", "locusts", "storm", "earthquake", "eruption", "land_ruined"]);
 
 export interface LaVisite {
   visite: VisiteDeVille;
@@ -115,6 +115,7 @@ const NOM_DU_FLEAU: Record<string, string> = {
   storm: "une tempête",
   earthquake: "un séisme",
   eruption: "une éruption",
+  land_ruined: "la perte des champs",
 };
 const NOM_DE_SAISON: Record<(typeof SAISONS)[number], string> = { printemps: "au printemps", ete: "l'été", automne: "à l'automne", hiver: "l'hiver" };
 

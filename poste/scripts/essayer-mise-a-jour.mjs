@@ -1,0 +1,92 @@
+/**
+ * V4-6 — essayer une vraie mise à jour, sous Windows, après `npm run essayer`
+ * (l'app est donc installée) : `npm run essayer:maj`.
+ *
+ * Construit la version suivante, la sert depuis cette machine comme GitHub le
+ * ferait, et répond aux questions de l'app par la touche Entrée :
+ *   1. un fichier qui ne correspond pas à sa somme est refusé ;
+ *   2. la bonne version se télécharge, s'installe et redémarre.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { setTimeout as attendre } from "node:timers/promises";
+
+if (process.platform !== "win32") throw new Error("Cet essai demande Windows.");
+
+const POSTE = resolve(import.meta.dirname, "..");
+const installe = join(process.env.LOCALAPPDATA, "Programs", "creadonjon-poste");
+const exe = join(installe, "CreaDonjon.exe");
+const suivante = join(POSTE, "sortie-suivante");
+const dossier = mkdtempSync(join(tmpdir(), "poste-maj-"));
+const [majeure, mineure, correctif] = JSON.parse(readFileSync(join(POSTE, "package.json"), "utf8")).version.split(".").map(Number);
+const version = `${majeure}.${mineure}.${correctif + 1}`;
+
+// L'installateur relance l'app par l'Explorateur, qui ne connaît pas notre dossier d'essai : on lit aussi le journal ordinaire.
+const journaux = [join(dossier, "journal.log"), join(process.env.APPDATA, "CreaDonjon", "journal.log")];
+const journal = () => journaux.map((j) => (existsSync(j) ? readFileSync(j, "utf8") : "")).join("\n");
+
+function exiger(vrai, quoi) {
+  console.log(`${vrai ? "✓" : "✗"} ${quoi}`);
+  if (!vrai) {
+    console.log(`\nJournal :\n${journal()}`);
+    process.exit(1);
+  }
+}
+
+async function jusqua(condition, secondes, entreTemps = () => undefined) {
+  for (const fin = Date.now() + secondes * 1000; Date.now() < fin; await attendre(500)) {
+    if (condition()) return true;
+    entreTemps();
+  }
+  return condition();
+}
+
+/** Entrée : le bouton par défaut de la question affichée. */
+function repondreOui() {
+  const commande = "$w = New-Object -ComObject WScript.Shell; if ($w.AppActivate('CreaDonjon')) { $w.SendKeys('{ENTER}') }";
+  execFileSync("powershell", ["-NoProfile", "-Command", commande]);
+}
+
+function fermerTout() {
+  // `/T` : l'app et ses fils. Il ne reste rien à fermer quand elle s'est déjà arrêtée.
+  spawn("taskkill", ["/F", "/T", "/IM", "CreaDonjon.exe"], { stdio: "ignore" });
+}
+
+rmSync(suivante, { recursive: true, force: true });
+execFileSync(
+  process.execPath,
+  [join(POSTE, "node_modules/electron-builder/cli.js"), "--win", "--x64", "--publish", "never", `-c.extraMetadata.version=${version}`, "-c.directories.output=sortie-suivante"],
+  { cwd: POSTE, stdio: "inherit" },
+);
+
+const bonne = readFileSync(join(suivante, "latest.yml"), "utf8");
+let annonce = bonne.replace(/sha512: .+/g, `sha512: ${"A".repeat(86)}==`);
+const site = createServer((demande, reponse) => {
+  const nom = basename(new URL(demande.url, "http://x").pathname);
+  if (nom === "latest.yml") return reponse.end(annonce);
+  const fichier = join(suivante, nom);
+  if (!existsSync(fichier)) return reponse.writeHead(404).end();
+  reponse.setHeader("content-length", statSync(fichier).size);
+  createReadStream(fichier).pipe(reponse);
+});
+await new Promise((pret) => site.listen(0, "127.0.0.1", pret));
+writeFileSync(join(installe, "resources", "app-update.yml"), `provider: generic\nurl: http://127.0.0.1:${site.address().port}\nupdaterCacheDirName: creadonjon-poste-updater\n`);
+
+const lancer = () => spawn(exe, [], { env: { ...process.env, POSTE_DOSSIER: dossier }, stdio: "ignore", detached: true }).unref();
+
+lancer();
+exiger(await jusqua(() => /mise à jour : .*sha512/i.test(journal()), 90, repondreOui), "un fichier qui ne correspond pas à sa somme est refusé");
+fermerTout();
+await attendre(3000);
+
+annonce = bonne;
+lancer();
+exiger(await jusqua(() => journal().includes(`version ${version} téléchargée et vérifiée`), 90, repondreOui), `la version ${version} se télécharge`);
+exiger(await jusqua(() => journal().includes(`CreaDonjon ${version} démarre`), 120, repondreOui), `la version ${version} s'installe et redémarre seule`);
+exiger(await jusqua(() => journal().split(`CreaDonjon ${version} démarre`).at(-1).includes("fenêtre ouverte"), 60), "elle s'ouvre");
+fermerTout();
+site.close();
+console.log(`\nJournal :\n${journal()}`);

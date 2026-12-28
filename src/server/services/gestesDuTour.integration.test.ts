@@ -69,7 +69,7 @@ describe.skipIf(!hasCreds)("gestesDuTour (integration, base reelle)", () => {
     const scene = (await getSceneState(client as never, base.campaignId))!;
     const { sessionId: _s, ...reste } = base;
     void _s;
-    return retenirLesGestes(client as never, { ...reste, sessionEventId: await tour(seq, phrase), pcName: "Perrin", scene, phrase, detail: {}, soins: [] });
+    return (await retenirLesGestes(client as never, { ...reste, sessionEventId: await tour(seq, phrase), pcName: "Perrin", scene, phrase, detail: {}, soins: [] })).gestes;
   };
   const causes = async () => souvenirsVusParLui(await listAttitudeEvents(client as never, { campaignId: base.campaignId, sourceEntityId: odon, targetEntityId: base.pcEntityId })).map((x) => x.texte);
 

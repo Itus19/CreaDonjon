@@ -12,15 +12,14 @@ const PLUS_TARD = "min-h-11 rounded-full border border-edge px-4 py-1 text-sm te
  * une sauvegarde. Même contenu chez la joueuse et chez le MJ ; seule la coque change.
  * - `modale` (MJ) : fenêtre au centre sur voile, Échap = « Plus tard » ; sur téléphone, elle monte du bas.
  * - `feuille` (joueuse) : feuille du bas sur téléphone, fenêtre centrée dès la largeur tablette, sans voile
- *   (la fiche reste utilisable), même forme que `BandeauSauvegarde`.
- * « Plus tard » ferme sans répondre. Si l'autre côté a répondu le premier, `refus` remplace le contenu par
- * le message, avec un seul bouton. Aucune lecture ici : tout vient de l'appelant (CABLAGE C1).
+ *   (la fiche reste utilisable).
+ * « Plus tard » ferme sans répondre. Aucune lecture ici : tout vient de l'appelant (CABLAGE C1). Le contenu est la
+ * pile des demandes (`PileDeDemandes`, V4-203) ; l'écran de bataille y met aussi « + Créature ».
  */
 export default function FenetreDeDemande({
   variante,
   titre,
   note,
-  refus,
   termine = false,
   titreMasque = false,
   sansPied = false,
@@ -31,13 +30,11 @@ export default function FenetreDeDemande({
   titre: string;
   /** La phrase sous le contenu (« La même fenêtre est ouverte sur le téléphone de … »). */
   note?: string;
-  /** Le message de refus « déjà répondu », ou `null`. */
-  refus: string | null;
-  /** La réponse est partie : le bouton devient « Fermer ». */
+  /** Rien à remettre à plus tard : le bouton dit « Fermer ». */
   termine?: boolean;
   /** V4-202 : le contenu porte déjà son titre à l'œil ; celui-ci ne reste que pour les lecteurs d'écran. */
   titreMasque?: boolean;
-  /** V4-202 : le contenu porte déjà « Plus tard ». Sans effet sur un refus ou une réponse partie : il faut pouvoir fermer. */
+  /** V4-202 : le contenu porte déjà « Plus tard ». */
   sansPied?: boolean;
   onPlusTard: () => void;
   children: ReactNode;
@@ -48,21 +45,15 @@ export default function FenetreDeDemande({
   const idTitre = `fenetre-demande-${variante}`;
   const corps = (
     <>
-      <h2 id={idTitre} className={titreMasque && refus === null ? "sr-only" : "font-chrome text-base font-semibold text-ink"}>
+      <h2 id={idTitre} className={titreMasque ? "sr-only" : "font-chrome text-base font-semibold text-ink"}>
         {titre}
       </h2>
-      {refus !== null ? (
-        <p role="alert" className="text-sm text-ink">
-          {refus}
-        </p>
-      ) : (
-        children
-      )}
-      {note && refus === null && <p className="text-xs text-ink-muted">{note}</p>}
-      {(!sansPied || refus !== null || termine) && (
+      {children}
+      {note && <p className="text-xs text-ink-muted">{note}</p>}
+      {!sansPied && (
         <div className="flex justify-end">
           <button type="button" onClick={onPlusTard} className={PLUS_TARD}>
-            {refus !== null || termine ? t("fermer") : t("plusTard")}
+            {termine ? t("fermer") : t("plusTard")}
           </button>
         </div>
       )}

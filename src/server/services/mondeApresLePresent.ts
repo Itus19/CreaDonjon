@@ -10,7 +10,9 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { blockLabel } from "@/src/core/ai/npcPortrait";
-import { regnesDeLaFrise, successionsApres, type Succession } from "@/src/core/worldgen/history/apres";
+import { regnesDeLaFrise, successionsApres, type Succession, type TroneApres } from "@/src/core/worldgen/history/apres";
+import { languesDesEtats } from "@/src/core/worldgen/langue";
+import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
 import { compresserInstantane, decompresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
@@ -58,7 +60,7 @@ export interface AnneesDuMonde {
 const RIEN: AnneesDuMonde = { passees: 0, successions: [], guerres: [], conquetes: [], villes: [] };
 
 /** Les règnes à faire passer, une fois qu'on sait d'où part le monde (`apres.ts` lit la frise). */
-export type RegnesApres = (p: { entries: readonly TimelineEntry[]; world: AbstractWorld; derniereAnnee: number | null }) => { entrees: TimelineEntry[]; successions: Succession[] };
+export type RegnesApres = (p: { entries: readonly TimelineEntry[]; world: AbstractWorld; derniereAnnee: number | null; trones?: ReadonlyMap<string, TroneApres> }) => { entrees: TimelineEntry[]; successions: Succession[] };
 
 export async function faireVivreLesAnnees(
   supabase: TypedClient,
@@ -89,8 +91,9 @@ export async function faireVivreLesAnnees(
   if (simulation && simulation.derniereAnnee >= jusquA - 1) return RIEN;
   if (!simulation && p.sansEtatGarde === "rien") return RIEN;
 
-  const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null });
   const absence = simulation ? await vivreLeMonde(supabase, { ...p, jusquA, generated: g, simulation }) : null;
+  // V4-44 : quand le monde a vécu ces années, les règnes finissent aux dates et selon les lois qu'il a jouées.
+  const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null, ...(absence ? { trones: absence.trones } : {}) });
 
   // 1. Le monde généré d'abord : c'est lui qui dit qu'une année est passée (version lue, sinon refus).
   if (absence) {
@@ -162,7 +165,7 @@ export async function faireVivreLAnneeDeJeu(
     scene: p.scene,
     jusquA: apres,
     sansEtatGarde: "rien",
-    regnes: ({ entries, world, derniereAnnee }) => {
+    regnes: ({ entries, world, derniereAnnee, trones }) => {
       const depuis = (derniereAnnee ?? avant - 1) + 1;
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
       const r = successionsApres({
@@ -173,6 +176,9 @@ export async function faireVivreLAnneeDeJeu(
         graine,
         depuisJour: p.scene.time.day,
         maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null),
+        langues: languesDesEtats(world),
+        vies: viesDesEtats(world),
+        ...(trones ? { trones } : {}),
       });
       return { entrees: r.entrees, successions: r.successions };
     },
@@ -273,7 +279,7 @@ async function mettreAJourLesVilles(
     const bloc = p.absence.blocsDesVilles.find((b) => b.entity_id === pageDe.get(site.id));
     const lu = zSettlementBlockData.safeParse(bloc?.data);
     if (!bloc || !lu.success) continue;
-    const data = villeApresLesAnnees(lu.data, site, p.absence.resume);
+    const data = villeApresLesAnnees(lu.data, site, p.absence.resume, p.absence.world.cultures);
     if (JSON.stringify(data) === JSON.stringify(lu.data)) continue;
     const r = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: p.userId });
     if (!r.ok) console.error("Monde après le présent : bloc Ville non écrit", bloc.entity_id, r.reason);

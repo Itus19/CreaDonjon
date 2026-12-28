@@ -132,6 +132,7 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Expiration** : rien en tâche de fond. Elle ne tourne que sur un geste déjà fait — bascule de tour, dégâts, concentration rompue, repos — et lit les effets du combat une fois par geste.
 - **Recharge d'une créature** : au plus un d6 et une écriture par instance qui commence son tour avec une capacité dépensée.
 - **Éditeur de briques** (V3.1-132) : à l'ouverture, une lecture des ressources déclarées (blocs `resources` de la base et surcharges des variantes) ; à l'enregistrement, une surcharge par bloc changé (trois au plus) et une résolution de la règle dans le ruleset parent.
+- **Les options au jet** (V4-211) : rien de plus sur la fiche et en solo (le lot résolu les porte ; les blocs des sorts connus se lisent dans la requête qui lisait déjà leur niveau). À l'écran du MJ, déplier un personnage lit ses aptitudes en trois lectures groupées au plus, gardées en cache par monde.
 - **Vue « règles non jouables »** (V3.1-132, MJ, à la demande) : la liste des règles (celle de la barre latérale, deux pages pour le SRD), les types de blocs mécaniques de la base (155 lignes pour le SRD, mesuré le 4 nov. : 0,5 s) et les surcharges des variantes, paginées.
 - **Mode solo** (V3.1-132) : le même calcul à l'ouverture de l'écran solo, pour avertir des règles non jouables du personnage ; jamais en boucle.
 - **Le point de décision du tour solo** (V3.1-216) : **rien** pour la quasi-totalité des tours — la garde est la fiche déjà chargée (aucune activation à déclencheur de jet : aucune lecture de plus). Quand le personnage en porte une : la scène, le combat en cours et ses participants, les effets du personnage, son état de jeu, et les activations de ses sorts. Écriture : une ligne de `roll_windows` **seulement** si une réaction se propose vraiment ; la reprise rejoue le tour sans relancer de dé, et n'ajoute aucune écriture à un tour ordinaire.
@@ -146,6 +147,7 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 ### Ce que consomme l'app installée (V4-4, ADR 0187)
 
 - **Une signature demandée au portail** : un appel Vercel, une vérification de session et deux à trois lectures légères (la campagne, les rôles). Seulement quand une réaction est possible en combat, ou pour un jet signé à la table ; rien pour un tour ordinaire.
+- **Un démarrage** (V4-5) : huit questions à la base, sans une ligne en réponse, pour savoir si elle a les migrations attendues. Rien ensuite.
 - **Le reste** ne passe plus par Vercel : le poste parle à la base directement. Les clés d'IA se lisent sur le disque, sans requête.
 
 ### Ce que consomme le RAG sur le wiki (V3.2-261, ADR 0143)

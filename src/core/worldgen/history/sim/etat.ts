@@ -7,6 +7,11 @@ import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
+import type { ReponsesSim } from "./reponses";
+import type { SuccessionsSim } from "./trones";
+import type { TerresSim } from "./terres";
+import type { PuissancesSim } from "./puissances";
+import type { ViolencesSim } from "./violences";
 import type { ViceSim } from "./vice";
 
 /**
@@ -300,8 +305,8 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `commerce`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "commerce" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`, `commerce`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | null;
   /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
   convoitee?: string;
   because: string[];
@@ -358,6 +363,16 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
+  reponses?: ReponsesSim;
+  /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
+  terres?: TerresSim;
+  /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
+  successions?: SuccessionsSim;
+  /** V4-50 — ce que la violence a marqué, ville par ville (absent sans la couche, et d'un instantané écrit avant). */
+  violences?: ViolencesSim;
+  /** V4-42 — les puissances, la magie et les terres marquées (absentes sans la couche, et d'un instantané écrit avant). */
+  puissances?: PuissancesSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
   /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */

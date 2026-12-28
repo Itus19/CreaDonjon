@@ -1,8 +1,15 @@
+import type { MotifDeCourant } from "../courants";
+import type { NatureDeRuine } from "../milieu";
+import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
+import { languesDuMonde } from "../langue";
+import { especesDuMonde } from "../longevite";
+import { oubliDeLaVille } from "./sim/longevite";
+import { renommagesDesVilles } from "./renommages";
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
-import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
+import { artefactEnResume, artefactsOf, magesDeLHistoire, type Artefact } from "./artefacts";
 import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
@@ -10,7 +17,11 @@ import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tami
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
+import type { CleDeTrace, Crise } from "../reponses";
+import type { FormeDeMarque } from "../violence";
+import type { Conduite, FinDePuissance, GenreDePuissance } from "../puissances";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
@@ -127,8 +138,49 @@ export type HistoryEvent =
   | { kind: "independence"; year: number; siteId: string; fromStateId: string }
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
-  /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /** V3.2-199, V4-52 — un courant naît dans une religion : son motif, ses écarts (`ECARTS`), l'État où il naît (`null` : une ville libre) et les vingt premières villes qui le suivent. */
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; motive: MotifDeCourant; ways: string[]; stateId: string | null; siteIds: string[] }
+  /** V4-52 — la suite d'un courant : il s'éteint, rentre dans sa mère, ou devient une religion à part. */
+  | { kind: "faith"; year: number; form: "extinct" | "reunion" | "own_faith"; religionId: string; name: string; parentId: string; parentName: string }
+  /**
+   * V4-36 — ce qu'une société fait d'une crise : la trace (`TRACES`) qu'elle laisse, les villes où elle s'installe (les vingt premières, la capitale
+   * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
+   */
+  | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean }
+  /**
+   * V4-50 — une ville prise mise à sac, le massacre d'une minorité, la purge d'une capitale : l'État qui l'a fait (`null` : la foule), le peuple visé,
+   * les morts, les gens partis (personnes) et la ville où ils vont.
+   */
+  | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null }
+  /** V4-42 — une puissance s'installe près d'une ville et tient sa région (`siteIds`, les vingt premières villes). */
+  | { kind: "power_rise"; year: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; siteIds: string[] }
+  /** V4-42 — elle finit : tuée (par l'État `stateId` s'il y en a un), endormie ou partie. */
+  | { kind: "power_end"; year: number; sinceYear: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; how: FinDePuissance; stateId: string | null }
+  /** V4-42 — un sortilège tenté contre une crise tourne mal : les morts, et la terre maudite. */
+  | { kind: "magic_disaster"; year: number; siteId: string; deaths: number }
+  /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
+  | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
+  /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
+  | { kind: "land_ruined"; year: number; siteId: string; nature: NatureDeRuine; severity: number }
+  /**
+   * V4-44 — ce qu'une fin de règne a fait du trône : une régence, une crise
+   * (`reason`), un royaume partagé (`otherStateId` : la couronne neuve), deux
+   * couronnes unies, un mariage entre deux maisons. `newLaw` : la loi que la
+   * crise a fait changer. `endYear` : pour une régence ou une crise, `null`
+   * tant qu'elle dure.
+   */
+  | {
+      kind: "succession";
+      year: number;
+      endYear: number | null;
+      stateId: string;
+      otherStateId: string | null;
+      outcome: "regency" | "crisis" | "partition" | "union" | "marriage";
+      law: LoiDeSuccession;
+      newLaw: LoiDeSuccession | null;
+      reason: RaisonDeCrise | null;
+      siteIds: string[];
+    }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -229,12 +281,21 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 27,
   state_religion: 28,
   schism: 29,
+  faith: 29.5,
   debt: 30,
   debasement: 31,
   bankruptcy: 32,
   tax_revolt: 33,
-  drug_crisis: 34,
-  vice_policy: 35,
+  response: 34,
+  town_renamed: 35,
+  land_ruined: 36,
+  succession: 37,
+  violence: 38,
+  drug_crisis: 39,
+  vice_policy: 40,
+  magic_disaster: 41,
+  power_rise: 42,
+  power_end: 43,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -252,6 +313,10 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
 export function* simulateHistoryParSiecles(world: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
   const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true });
   const presentYear = world.presentYear;
+  // V4-37 — la langue de chaque peuple, et les noms que des villes ont perdus avec leur maître.
+  const langues = languesDuMonde(world);
+  const renommages = renommagesDesVilles(sim, world, langues);
+  sim.journal.push(...renommages);
 
   const climate = presentClimate(sim.state.climat.series);
   // Le tamis (V3.2-193), puis l'ordre chronologique.
@@ -260,12 +325,15 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
-  const lineages = simulateLineages(world, { presentYear, events: kept });
+  const finsDeRegne = new Map<string, number[]>();
+  for (const e of sim.journal) if (e.kind === "ruler_death") finsDeRegne.set(e.stateId, [...(finsDeRegne.get(e.stateId) ?? []), e.year]);
+  const naissances = new Map(sim.state.states.flatMap((s) => (s.naissance === null ? [] : [[s.id, s.naissance] as const])));
+  const lineages = simulateLineages(world, { presentYear, events: kept }, langues, finsDeRegne, tronesDeLHistoire(sim), naissances);
   // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const figures = figuresOf(
     sim.journal,
-    mondeDesFigures(world, sim.state.states, lineages),
+    mondeDesFigures(world, sim.state.states, lineages, langues, especesDuMonde(world)),
     kept.length,
   );
   // V3.2-199 — les légendes, après coup : la religion de chaque ville et de chaque État au présent.
@@ -274,6 +342,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     seed: world.seed,
     presentYear,
     religionDeVille,
+    ...(sim.monde.longevif ? { oubliDeVille: new Map(sim.monde.siteIds.map((id, i) => [id, oubliDeLaVille(sim.state, sim.monde, i)])) } : {}),
     religionDEtat: new Map(world.states.flatMap((s) => (religionDeVille.has(s.capitalSiteId) ? [[s.id, religionDeVille.get(s.capitalSiteId)!] as const] : []))),
     figures,
   });
@@ -292,7 +361,10 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakYear: s.etendueMaxAnnee,
       peakSiteIds: [...s.etendueMaxVilles],
     }));
-  const artefacts = artefactsOf(figures, pastStates, { seed: world.seed, annees: presentYear - sim.startYear, villes: world.sites.length });
+  // V4-42 — qui pratiquait la magie, d'après la place qu'elle tient là où chaque vie s'est jouée.
+  const rangDe = new Map(sim.monde.siteIds.map((id, i) => [id, i]));
+  const mages = magesDeLHistoire(world.seed, figures, pastStates, (id) => sim.state.puissances?.magie[rangDe.get(id) ?? -1]);
+  const artefacts = artefactsOf(figures, pastStates, { annees: presentYear - sim.startYear, villes: world.sites.length }, new Set(mages));
   const resume = resumeDeLHistoire(sim, world, climate);
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
   const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
@@ -310,7 +382,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume), accounts, erased },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

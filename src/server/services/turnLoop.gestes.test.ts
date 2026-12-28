@@ -148,7 +148,7 @@ vi.mock("@/src/server/services/rattrapageDeLaVille", () => ({ rattraperLaVilleDe
 vi.mock("@/src/server/services/embuscade", () => ({ faireSurgirLaRencontre: vi.fn() }));
 vi.mock("@/src/server/services/racket", () => ({ repondreAuRacket: vi.fn() }));
 vi.mock("@/src/server/services/soloScene", () => ({ setScene: vi.fn() }));
-vi.mock("@/src/server/services/hautsFaits", () => ({ releverLesCoups: vi.fn(async () => undefined) }));
+vi.mock("@/src/server/services/hautsFaits", () => ({ releverLesCoups: vi.fn(async () => []) }));
 
 const { playTurn, playEncashedTurn, playResumedSoloTurn } = await import("@/src/server/services/turnLoop");
 
