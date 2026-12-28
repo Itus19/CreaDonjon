@@ -1,5 +1,6 @@
 "use client";
 
+import RangeeDAction from "@/components/shell/initiative/RangeeDAction";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
@@ -171,11 +172,17 @@ export default function CreaturePilotee({
               </li>
             )}
             {attaques.map((a) => (
-              <li key={a.nom} className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="truncate text-sm font-semibold text-ink">{a.nom}</b>
-                  {a.degats && <small className="truncate text-xs text-ink-muted">{a.degats}</small>}
-                </span>
+              <RangeeDAction
+                key={a.nom}
+                nom={a.nom}
+                {...(a.degats ? { detail: a.degats } : {})}
+                titreDuChoix={t("familierPaiement")}
+                commandes={
+                  <button type="button" onClick={() => attaquer(a)} disabled={!peutAttaquer} className={BOUTON}>
+                    {ti("toucheBonus", { bonus: (a.touche ?? 0) >= 0 ? `+${a.touche ?? 0}` : String(a.touche) })} ▸
+                  </button>
+                }
+              >
                 {familier?.pacte && (
                   <div className="flex w-full flex-col gap-1" data-testid="familier-paiement">
                     <div className="flex flex-wrap gap-1" role="group" aria-label={t("familierPaiement")}>
@@ -196,10 +203,7 @@ export default function CreaturePilotee({
                     )}
                   </div>
                 )}
-                <button type="button" onClick={() => attaquer(a)} disabled={!peutAttaquer} className={BOUTON}>
-                  {ti("toucheBonus", { bonus: (a.touche ?? 0) >= 0 ? `+${a.touche ?? 0}` : String(a.touche) })} ▸
-                </button>
-              </li>
+              </RangeeDAction>
             ))}
           </ul>
         ))}

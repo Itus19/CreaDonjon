@@ -71,12 +71,12 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 |---|---|---|---|
 | `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
 
-## Mecaniques.dc.html (57 Ko, 7 sections)
+## Mecaniques.dc.html (60 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `demande` | La demande | CarteDeDemande, PileDeDemandes, ListeDeDemandes, FenetreDeDemande · lib/ui/pileDeLaTable.ts · à la table (V4-203) · solo/OffreDuFil.tsx, QuestionVigilant.tsx, PastilleJet.tsx : en solo (V4-204) | 23 |
-| `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
+| `rangee` | La rangée d'action | RangeeDAction (le composant commun de toutes les rangées, V4-205 et V4-206) | 7 |
 | `plan` | Le geste sur le plan | PlanCombat · combat/plan/BarreDuPlan · BandeauDePose · en solo PlanDeLaPiece et BarreDeVue | 3 |
 | `capsule` | La capsule du tour | CapsuleDuTour (le même à la table et en solo, V4-207) | 4 |
 | `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles, lues sur les fiches (useOptionsAuJet) | 3 |
@@ -99,7 +99,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (417 Ko, 32 sections)
+## OutilsMJ.dc.html (418 Ko, 32 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|

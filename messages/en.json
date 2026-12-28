@@ -3829,15 +3829,17 @@
     }
   },
   "voletCombat": {
+    "verbe": {"aide": "Help", "influencer": "Influence", "etudier": "Study", "utiliser": "Utilize"},
+    "personneAAider": "No one on this side to help.",
     "sousLEau": "Underwater",
     "selle": {
+      "quelleMonture": "Which mount?",
       "mode": "Controlled or independent mount",
       "controlee": "Controlled",
       "libre": "Independent",
-      "monterNom": "Mount…",
+      "monterNom": "Mount up",
       "monterTexte": "Mounting a creature within 5 feet that is at least one size larger costs half your Speed.",
-      "monter": "Mount…",
-      "monterSur": "Mount: {monture}",
+      "monter": "Mount",
       "enSelle": "Riding {monture}",
       "porte": "Carries {cavalier}",
       "controleeTexte": "Controlled mount: it moves at its speed, has no turn of its own, and can only Dash, Disengage or Dodge. Dismounting costs half your Speed.",
@@ -3914,8 +3916,7 @@
     "ajouterEtat": "Add a condition",
     "aucunEtatAPoser": "No other condition to add.",
     "actionsDeBase": "Basic actions",
-    "aider": "Help…",
-    "aiderQui": "Help: {nom}",
+    "aiderQui": "Help whom?",
     "fiche": "{nom}'s sheet",
     "monstreActions": "This creature's attacks and abilities are shown by the screen that mounts the panel.",
     "erreurGeste": "The change could not be saved.",
@@ -3933,8 +3934,11 @@
       "arrivee": "In order of arrival"
     },
     "lumiere": {
-      "titre": "Light:",
-      "ajouter": "+ Light",
+      "eteindreVerbe": "Put out",
+      "quelle": "Which light? (bright + dim)",
+      "allumer": "Light up",
+      "aucune": "No light in hand",
+      "titre": "Light",
       "choix": "{nom} · {vive} m + {faible} m",
       "eteindre": "Put out: {nom}",
       "nom": {
@@ -3944,7 +3948,7 @@
       }
     },
     "restantes": {
-      "ouvrir": "{nom}…",
+      "choix": "On whom, and how?",
       "chargement": "Reading creatures and tools…",
       "aucuneCible": "No creature fits.",
       "accepte": "agrees without a test",
@@ -4024,19 +4028,22 @@
     }
   },
   "combatJoueur": {
+    "verbe": {"tenter": "Attempt", "retendre": "Reset", "ramasser": "Pick up", "eteindre": "Put out", "secouer": "Shake", "enflammer": "Set on fire"},
+    "coutAction": "Action",
+    "dd": "DC {dd}",
     "dansLAuraDe": "In {nom}'s aura",
-    "seLiberer": "Break free of {zone} (DC {dd})",
-    "libererAllie": "Free {allie} from {zone} (DC {dd})",
+    "seLiberer": "Break free of {zone}",
+    "libererAllie": "Free {allie} from {zone}",
     "erreurSeLiberer": "The attempt could not be played.",
     "secouer": "Shake {allie}",
     "erreurSecouer": "The gesture could not be played.",
-    "enflammer": "Set {toile} on fire (action)",
+    "enflammer": "Set {toile} on fire",
     "erreurEnflammer": "The fire could not be set.",
-    "eteindre": "Put out the flames (action)",
+    "eteindre": "Put out the flames",
     "erreurEteindre": "The flames could not be put out.",
-    "retendre": "Reset {piege} (action)",
+    "retendre": "Reset {piege}",
     "erreurRetendre": "The trap could not be reset.",
-    "ramasser": "Pick up {objet} (action)",
+    "ramasser": "Pick up {objet}",
     "erreurRamasser": "The item could not be picked up.",
     "horsBudget": "(over budget)",
     "actionEsquiver": "Dodge",
@@ -6150,7 +6157,7 @@
     "erreur": "The movement could not be applied."
   },
   "pret": {
-    "bouton": "Ready…",
+    "nom": "Ready",
     "boutonPour": "Ready: {nom}",
     "formulaire": "Ready an action for {nom}",
     "quoi": "What",
