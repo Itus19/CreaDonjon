@@ -3,15 +3,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { ditLaNature, gesteDeRecolte, viseeDeRecolte, type Visee } from "@/src/core/nature/lexique";
-import type { PrelevementGarde } from "@/src/core/nature/memoire";
+import type { PiedPris, PrelevementGarde } from "@/src/core/nature/memoire";
 import { nomsDeLEspece } from "@/src/core/nature/nomDuMonde";
-import { voirLesTrouvailles } from "@/src/core/nature/reconnaitre";
+import { ajouterLePied, especesReconnues, voirLesTrouvailles } from "@/src/core/nature/reconnaitre";
 import { contreeDuCiel, reliefDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
 import { phraseDeRecolte, recolter, terrainDeLaContree, type TrouvailleVue } from "@/src/core/nature/recolte";
 import { contreeDuSite, dateDeNature, noterUnPrelevement, pressionDeLaContree, prisesDuJour, type Contree } from "@/src/core/nature/reserve";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { chercherUnPied, noterUnPied } from "@/src/core/nature/alterations";
 import { apportDeCueillette } from "@/src/core/voyage/cueillette";
 import { TERRAIN_RULES, type TravelTerrain } from "@/src/core/voyage/terrain";
 import { exposureHere } from "@/src/core/weather/perceived";
@@ -21,8 +23,8 @@ import { natureDuPresent } from "@/src/core/worldgen/history/present";
 import type { WorldSite } from "@/src/core/worldgen/world";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
-import { marchesDe } from "@/src/server/services/marche";
-import { blocsDEspece, ecrireLesPages, especesConnues, type BlocsDEspece } from "@/src/server/services/pagesDeLaNature";
+import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
+import { alterationsConnues, blocsDEspece, ecrireLesPages, especesConnues, type BlocsDEspece } from "@/src/server/services/pagesDeLaNature";
 import { mangerLesTrouvailles, rangerLesTrouvailles } from "@/src/server/services/plantes";
 import { serverRng } from "@/src/server/services/rng";
 
@@ -47,12 +49,16 @@ export interface RecolteDuTour {
   /** `null` : la phrase cherchait là où il n'y a rien à cueillir ; le temps n'est pas compté. */
   heure: {
     visee: Visee;
+    /** V4-98 : la contrée fouillée, dont les signes se voient. */
+    contree: string;
     total: number;
     eauL: number;
     trouvailles: TrouvailleVue[];
     /** Les pages d'espèces déjà lues, pour écrire celles du jour sans les relire. */
     especes: BlocsDEspece;
     prelevements: PrelevementGarde[] | null;
+    /** V4-99 : les pieds altérés pris, avec celui de l'heure ; `null` : rien de neuf à retenir. */
+    pieds: PiedPris[] | null;
   } | null;
   fait: string;
 }
@@ -65,6 +71,16 @@ export interface PaysDuTour {
   terrain: TravelTerrain;
   reglages: ReturnType<typeof parseTableSettings>;
   graineDuMonde: number;
+  /** V4-99 : la carte du monde gardée en mémoire ; `null` sans carte, donc sans magie. */
+  marches: MarchesGardes | null;
+}
+
+/** La ville de la carte dont dépend l'endroit : la plus proche en route, sinon celle de la scène ou d'un lieu parent. */
+export function contreeDeLaScene(scene: SceneState, marches: Pick<MarchesGardes, "siteDeLaPage"> | null, liens: Parameters<typeof placeChain>[1]): string | null {
+  const troncon = scene.voyage?.troncons[scene.voyage.index];
+  if (scene.voyage && troncon) return siteDuTroncon(troncon, scene.voyage.kmFaits);
+  const parente = placeChain(scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
+  return villeDeLaScene(scene) ?? parente ?? scene.alentour?.siteId ?? null;
 }
 
 /**
@@ -93,15 +109,14 @@ export async function paysDuTour(supabase: TypedClient, p: { scene: SceneState; 
   }
 
   const reglages = parseTableSettings(reglagesBruts);
-  const parente = placeChain(p.scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
-  const siteId = p.scene.voyage && troncon ? siteDuTroncon(troncon, p.scene.voyage.kmFaits) : (villeDeLaScene(p.scene) ?? parente ?? p.scene.alentour?.siteId ?? null);
+  const siteId = contreeDeLaScene(p.scene, marches, liens);
   const site: WorldSite | undefined = marches?.world.sites.find((s) => s.id === siteId);
   const terrainDeRoute = troncon?.terrain ?? null;
   const relief = terrainDeRoute ? reliefDuTroncon(terrainDeRoute, site) : undefined;
   const contree = site
     ? contreeDuSite(site, { graineDePartie: reglages.world_seed, histoire: natureDuPresent(marches?.history, site.id), ...(relief ? { relief } : {}) })
     : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
-  return { contree, terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0 };
+  return { contree, terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0, marches };
 }
 
 export async function tenterUneRecolte(
@@ -119,6 +134,8 @@ export async function tenterUneRecolte(
     modSagesse: number;
     /** V4-77 : le test de Nature de l'heure (avec le matériel d'herboriste s'il est au sac), et le pays d'origine. */
     nature: { jet: () => { total: number; materiel: boolean }; origine: Biome | null };
+    /** V4-99 : le test d'Intelligence (Arcanes) devant un pied altéré ; lancé seulement s'il y en a un. */
+    arcanes: () => number;
   }
 ): Promise<RecolteDuTour | null> {
   const visee = viseeDeRecolte(p.texte);
@@ -133,7 +150,7 @@ export async function tenterUneRecolte(
   const apport = apportDeCueillette(serverRng.nextInt(6) + 1, serverRng.nextInt(6) + 1, p.modSagesse);
   if (visee === "eau") {
     const eauL = total >= TERRAIN_RULES[terrain].foragingDc ? apport.eauL : 0;
-    return { heure: { visee, total, eauL, trouvailles: [], especes: [], prelevements: null }, fait: phraseDeRecolte({ visee, total, trouvailles: [], eauL }) };
+    return { heure: { visee, contree: contree.id, total, eauL, trouvailles: [], especes: [], prelevements: null, pieds: null }, fait: phraseDeRecolte({ visee, total, trouvailles: [], eauL }) };
   }
   const gardes = p.scene.prelevements ?? [];
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
@@ -141,11 +158,21 @@ export async function tenterUneRecolte(
   const especes = recolte ? await blocsDEspece(supabase, p.worldId) : [];
   // V4-37 donnera sa langue au peuple du lieu ; d'ici là, le vrai nom.
   const nommer = (espece: string, nomReel: string) => nomsDeLEspece({ graine: reglages.world_seed || pays.graineDuMonde, espece, nomReel, langue: null, reglage: reglages.solo_nature_names }).nom;
-  const trouvailles = recolte ? voirLesTrouvailles(recolte.trouvailles, { ...p.nature.jet(), connues: especesConnues(especes), origine: p.nature.origine }, nommer) : [];
+  const vues = recolte ? voirLesTrouvailles(recolte.trouvailles, { ...p.nature.jet(), connues: especesConnues(especes), origine: p.nature.origine }, nommer) : [];
+  // V4-99 : dans une terre marquée, l'un de ces pieds est peut-être altéré.
+  const pieds = p.scene.piedsAlteres ?? [];
+  const pied =
+    recolte && pays.marches
+      ? chercherUnPied({
+          graineDuMonde: pays.graineDuMonde, graineDeLaPartie: contree.graineMeteo, contree: contree.id, empreinte: empreinteDuJour(pays.marches, contree.id, date.jour, p.contexte.calendar),
+          jour: date.jour, joursParAn: date.joursParAn, pieds, trouvailles: recolte.trouvailles, reconnues: especesReconnues(vues),
+        })
+      : null;
+  const trouvailles = pied ? ajouterLePied(vues, pied, { arcanes: p.arcanes, dejaSue: alterationsConnues(especes).has(pied.key) }, nommer) : vues;
   // Chercher sa pitance rapporte aussi de l'eau, comme avant (SRD) ; ramasser du bois ou des simples, non.
   const eauL = recolte && recolte.famille !== "wood" && recolte.famille !== "herbs" ? apport.eauL : 0;
   return {
-    heure: { visee, total, eauL, trouvailles, especes, prelevements: recolte ? noterUnPrelevement(gardes, { contree: contree.id, famille: recolte.famille, quantite: 1, date }) : null },
+    heure: { visee, contree: contree.id, total, eauL, trouvailles, especes, prelevements: recolte ? noterUnPrelevement(gardes, { contree: contree.id, famille: recolte.famille, quantite: 1, date }) : null, pieds: pied ? noterUnPied(pieds, contree.id, date.jour, date.joursParAn) : null },
     fait: phraseDeRecolte({ visee, total, trouvailles, eauL }),
   };
 }

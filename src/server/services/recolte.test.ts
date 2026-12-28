@@ -33,6 +33,10 @@ vi.mock("@/src/server/services/sacEcriture", () => ({
     return { block: { id: "inv", version: 2, data } };
   },
 }));
+// V4-99 : la terre est sans magie, sauf pour les tests du pied altéré.
+const terre = vi.hoisted(() => ({ empreinte: { niveau: "none", teinte: null } as { niveau: string; teinte: string | null } }));
+const arcanes = { total: 1 };
+vi.mock("@/src/core/nature/empreinte", () => ({ empreinteDuJour: () => terre.empreinte }));
 const poison = vi.fn(async (..._a: unknown[]) => ["Lia succombe à Poison (grande ciguë)."]);
 vi.mock("@/src/server/services/afflictions", () => ({ MOTEUR_DES_AFFLICTIONS: {} }));
 vi.mock("@/src/server/services/afflictionsEnBase", () => ({
@@ -48,9 +52,11 @@ const calendar = { ...DEFAULT_CALENDAR, currentDate: { year: 10, month: 7, day: 
 const contexte: WeatherContext = { climate: climateOf({ biome: "taiga" }, DEFAULT_WORLD_CLIMATE), seed: 5, calendar, roomBlocks: [], buildingHint: false, elevationM: null, biome: "taiga" };
 const scene = (locationId: string, plus: Partial<SceneState> = {}): SceneState => ({ locationId, time: { day: 1, hour: 10, minute: 0 }, activeCombatId: null, room: null, ...plus }) as unknown as SceneState;
 const chercher = (texte: string, s: SceneState, motsDuLieu: string, total = 30, ctx = contexte) =>
-  tenterUneRecolte(supabase, { scene: s, texte, worldId: "w", campaignId: "c", contexte: ctx, motsDuLieu, jetDeSurvie: () => total, modSagesse: 2, nature: { jet: () => ({ total: 30, materiel: false }), origine: null } });
+  tenterUneRecolte(supabase, { scene: s, texte, worldId: "w", campaignId: "c", contexte: ctx, motsDuLieu, jetDeSurvie: () => total, modSagesse: 2, nature: { jet: () => ({ total: 30, materiel: false }), origine: null }, arcanes: () => arcanes.total });
 
 beforeEach(() => {
+  terre.empreinte = { niveau: "none", teinte: null };
+  arcanes.total = 1;
   blocs.species = [];
   blocs.place_finds = [];
   sac.data = { ...sac.data, items: [] };
@@ -140,5 +146,47 @@ describe("V4-76 — la récolte du tour solo", () => {
     expect(coup.consequence).toMatchObject({ degats: [{ montant: 4, type: "poison" }], poser: [{ conditions: ["poisoned"] }] });
     expect(sac.data.items.map((i) => [(i as { label: string }).label, i.qty])).toEqual([["Grande ciguë", 2]]);
     expect(createEntity.mock.calls.map(([, p]) => p.name)).toEqual(["Carotte sauvage", "Grande ciguë"]);
+  });
+
+  describe("V4-99 — un pied altéré", () => {
+    /** Le premier jour où ce bois en donne un. */
+    const trouver = async () => {
+      terre.empreinte = { niveau: "strong", teinte: "fire" };
+      for (let day = 1; day < 400; day++) {
+        const r = await chercher("Je cueille des baies", scene("bois", { time: { day, hour: 10, minute: 0 } } as Partial<SceneState>), "Le bois de Sorbe");
+        const pied = r?.heure?.trouvailles.find((t) => t.sign || t.altered);
+        if (pied) return { r: r!, pied, day };
+      }
+      throw new Error("aucun pied altéré en 400 jours");
+    };
+
+    it("non reconnu, ni le sac, ni les pages, ni la phrase ne disent ce qu'il est ; son secret le garde", async () => {
+      const { r, pied } = await trouver();
+      const { altered, label } = pied.cachee!;
+      expect(r.fait).toContain(`étrange (${pied.sign})`);
+      await ranger(r);
+      const ligne = sac.data.items.find((i) => i.wild?.sign)!;
+      expect(ligne).toMatchObject({ label: `${pied.espece} étrange`, qty: 1, wild: { known: true, species: pied.key, sign: pied.sign } });
+      const visible = JSON.stringify([r.fait, sac.data, createEntity.mock.calls, createBlockWithData.mock.calls, updateBlockContent.mock.calls]);
+      expect(visible).not.toContain(altered);
+      expect(visible).not.toContain(label);
+      expect(upsertItemSecret).toHaveBeenCalledWith(supabase, { entityId: "pj", itemId: ligne.id, secret: { label, altered } });
+      expect(createEntity.mock.calls.map(([, p]) => p.name)).not.toContain(ligne && (ligne as { label: string }).label);
+    });
+
+    it("reconnu, il entre sous son nom et la page de l'espèce le garde ; ensuite on le reconnaît d'office", async () => {
+      arcanes.total = 20;
+      const { r, pied, day } = await trouver();
+      expect(pied.sign).toBeUndefined();
+      await ranger(r);
+      expect(sac.data.items.find((i) => i.wild?.altered)).toMatchObject({ label: pied.nom, qty: 1 });
+      const page = createBlockWithData.mock.calls.map(([, p]) => p).find((p) => p.blockType === "species" && (p.data as { key: string }).key === pied.key)!;
+      expect(page.data).toMatchObject({ altered: { property: pied.altered, name: pied.nom } });
+      blocs.species = [{ id: "b", entity_id: page.entityId, version: 1, display: {}, visibility_level: "public", visibility_scope_id: null, data: page.data }];
+      arcanes.total = 1;
+      expect((await trouver()).pied.altered).toBe(pied.altered);
+      // La contrée retient la prise, sans dire de quoi : pas d'autre pied avant des années.
+      expect(r.heure!.pieds).toEqual([{ contree: "s1", jour: day }]);
+    });
   });
 });
