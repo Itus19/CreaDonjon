@@ -1,4 +1,5 @@
 import { canonicalSchool } from "./afterSpell";
+import { ecolesDuSort } from "./porteeDeLEcole";
 
 /**
  * V4-197 (Sorts psychiques) — deux libertés qu'une aptitude donne sur les sorts d'une liste de classe, déclarées
@@ -18,6 +19,8 @@ export interface SortVu {
   school?: string | null;
   /** Le sort inflige des dégâts (sa formule, ou une variante). */
   inflige?: boolean;
+  /** V4-197 (Créatures fantasmagoriques) : sa clé, pour les écoles qu'une aptitude lui permet de prendre. */
+  cle?: string;
 }
 
 /** Une fiche partielle (un test, un PNJ) peut n'avoir aucun modificateur. */
@@ -47,6 +50,24 @@ export function sansComposantesVS(features: readonly AvecModificateurs[], sort: 
     (f.modifiers ?? []).some((m) => {
       const lu = /^spell_no_vs\.([a-z0-9_-]+)\.([a-z]+)$/.exec(m.target);
       return lu !== null && actif(m.value) && listes.includes(lu[1]!) && lu[2] === ecole;
+    }),
+  );
+}
+
+/**
+ * V4-197 (Illusions améliorées) : `spell_no_v.<liste>.<école>` ôte la seule composante verbale (la somatique reste) ;
+ * la liste `any` : tout sort de l'école, de quelque liste qu'il vienne.
+ * Vrai aussi quand la fiche ôte les deux (`spell_no_vs`).
+ */
+export function sansComposanteVerbale(features: readonly AvecModificateurs[], sort: SortVu): boolean {
+  if (sansComposantesVS(features, sort)) return true;
+  const ecoles = ecolesDuSort(features, sort.cle, sort.school);
+  if (ecoles.length === 0) return false;
+  const listes = sort.classLists ?? [];
+  return features.some((f) =>
+    (f.modifiers ?? []).some((m) => {
+      const lu = /^spell_no_v\.([a-z0-9_-]+)\.([a-z]+)$/.exec(m.target);
+      return lu !== null && actif(m.value) && (lu[1] === "any" || listes.includes(lu[1]!)) && ecoles.includes(lu[2]!);
     }),
   );
 }
