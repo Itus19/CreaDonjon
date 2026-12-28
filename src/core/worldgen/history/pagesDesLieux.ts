@@ -363,8 +363,8 @@ export function blocDesRestes(c: ContenuDuLieu, pages: ReadonlyMap<string, strin
       ...c.restes.map((key) => ({ id: `reste-${key}`, qty: 1, concealed: true, ref: { kind: "rule" as const, key } })),
       ...c.artefacts.map((a, k) => {
         const page = pages.get(a.id);
-        const commun = { id: `artefact-${k + 1}`, qty: 1, concealed: true };
-        return page ? { ...commun, ref: { kind: "entity" as const, id: page } } : { ...commun, label: a.name };
+        // V4-51 : `artefact` dit lequel c'est ; ce qu'il est (sa fiche) ne s'écrit que dans le sac de qui le prend.
+        return { id: `artefact-${k + 1}`, qty: 1, concealed: true, label: a.name, artefact: { id: a.id, name: a.name, ...(page ? { page } : {}) } };
       }),
     ],
     containers: [],

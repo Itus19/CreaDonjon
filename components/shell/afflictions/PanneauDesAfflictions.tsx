@@ -99,7 +99,7 @@ export default function PanneauDesAfflictions({ campaignId, vueInitiale }: { cam
                       ) : (
                         <span key={a.instanceId} className={`max-w-full truncate whitespace-nowrap rounded-full border px-1.5 text-xs ${a.aSonInsu ? "border-dashed border-gm text-gm" : "border-edge text-ink-soft"}`}>
                           {a.nom}
-                          {a.dormante && ` · ${t("dormante")}`}
+                          {a.dormante && ` · ${t(a.famille === "dependance" ? "prisesRecentes" : "dormante")}`}
                           {a.pourFinir !== null && ` · ${t("reussites", { n: a.reussites ?? 0, total: a.pourFinir })}`}
                           {a.epuisement !== null && a.epuisement > 0 && ` · ${t("epuisement", { n: a.epuisement })}`}
                         </span>

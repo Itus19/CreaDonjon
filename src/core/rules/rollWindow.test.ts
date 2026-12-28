@@ -795,3 +795,45 @@ describe("V4-197 — Frappes élémentaires : les dégâts du coup changent de t
     expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "convert_damage", damage_type: "fire" }])).toHaveLength(0);
   });
 });
+
+describe("V4-197 — Égide projetée : la garde de celui qui réagit prend les dégâts (`reservoir_takes`)", () => {
+  const degats = (): PendingRoll => ({ ...attaque(), kind: "damage", roller: "orc", natural: null, total: 9, ac: null, damage: { base: 9, multiplier: 1 }, damageType: "slashing" });
+  const garde = { actorId: "mage", operations: [{ op: "reservoir_takes" as const, key: "egide-arcanique" }], numbers: {} };
+
+  it("le jet ne change pas ; il dit quelle garde prend les dégâts", () => {
+    const apres = applyRollOperations(degats(), [garde], des()).roll;
+    expect(apres.total).toBe(9);
+    expect(apres.damage?.prisPar).toEqual({ who: "mage", key: "reservoir:egide-arcanique" });
+  });
+
+  it("n'a de sens que sur des dégâts", () => {
+    expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, [{ op: "reservoir_takes", key: "garde" }])).toHaveLength(1);
+    expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "reservoir_takes", key: "garde" }])).toHaveLength(0);
+  });
+});
+
+describe("V4-197 — Présage : un dé noté remplace le d20 (`replace_natural`)", () => {
+  const presage = (valeur: number) => ({ actorId: "devin", operations: [{ op: "replace_natural" as const, value: { op: "ref" as const, name: "resource.presage-1.value" } }], numbers: { "resource.presage-1.value": valeur } });
+
+  it("le d20 devient le dé noté ; le total suit", () => {
+    const r = applyRollOperations(attaque(), [presage(2)], des()).roll;
+    expect(r.natural).toBe(2);
+    expect(r.total).toBe(attaque().total - attaque().natural! + 2);
+  });
+
+  it("un dé absent (0) ne change rien", () => {
+    expect(applyRollOperations(attaque(), [presage(0)], des()).roll).toEqual(attaque());
+  });
+});
+
+describe("V4-197 — Calque illusoire : l'attaque qui touche rate (`force_miss`)", () => {
+  const calque = { actorId: "illusionniste", operations: [{ op: "force_miss" as const }], numbers: {} };
+  it("une touche devient un raté", () => {
+    const touche = attaque({ natural: 15, total: 25, ac: 14 });
+    expect(outcomeOf(touche)).toBe("hit");
+    expect(outcomeOf(applyRollOperations(touche, [calque], des()).roll)).toBe("miss");
+  });
+  it("un coup critique aussi", () => {
+    expect(outcomeOf(applyRollOperations(attaque({ natural: 20, total: 30, ac: 14 }), [calque], des()).roll)).toBe("miss");
+  });
+});

@@ -166,3 +166,8 @@ export function correctionDepuisSaisie(champ: ChampCorrection, texte: string): E
   const parse = zCorrection.safeParse({ kind: champ, value: Number(net) });
   return parse.success ? (parse.data as Extract<Correction, { kind: ChampCorrection }>) : null;
 }
+
+/** V4-166 — ce que la ligne de combat d'un personnage dit de lui, en une clé : elle change quand ses PV ou ses états changent. */
+export function cleDeLaLigne(l: { pv: number | null; pvTemporaires: number; etats: readonly string[] }): string {
+  return `${l.pv ?? ""}:${l.pvTemporaires}:${[...l.etats].sort().join(",")}`;
+}

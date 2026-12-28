@@ -12,6 +12,7 @@ import { zMores } from "../../worldgen/moeurs";
  */
 
 const zId = z.string().min(1).max(120);
+const zStatutLegal = z.number().int().min(0).max(4);
 const zAnnee = z.number().int();
 
 /** `[année, État]` : un maître successif ; `null` : la ville est libre. */
@@ -118,6 +119,19 @@ export const zHistoryPresent = z.object({
    */
   money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
   /**
+   * V4-217 (spec §13.5) — par État, le statut de ses quatre commerces de
+   * l'ombre (rangs de `STATUTS_LEGAUX`, dans l'ordre de
+   * `COMMERCES_DE_L_OMBRE`) ; par ville qui s'écarte de l'ordinaire, la part
+   * de ceux qui consomment et le poids du vice, en centièmes. Absent d'un
+   * résumé écrit avant.
+   */
+  vice: z
+    .object({
+      states: z.array(z.tuple([zId, z.tuple([zStatutLegal, zStatutLegal, zStatutLegal, zStatutLegal])])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(40), z.number().int().min(0).max(40)])).max(5_000),
+    })
+    .optional(),
+  /**
    * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
    * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
    * une ville absente est à l'ordinaire. Absent d'un résumé écrit avant.
@@ -165,11 +179,13 @@ export const zResumeLegende = z.tuple([
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
 
 /**
- * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne), nom,
- * dernier lieu connu (une ville ou une ruine), année du fait, figure, État.
+ * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne ; V4-51 :
+ * 3 bâton, 4 armure, 5 livre, 6 instrument, 7 sceau), nom, dernier lieu connu
+ * (une ville ou une ruine), année du fait, figure, État. Sa puissance et sa
+ * renommée ne se gardent pas : elles se redéduisent (`natureDesArtefacts.ts`).
  */
 export const zResumeArtefact = z.tuple([
-  z.number().int().min(0).max(2),
+  z.number().int().min(0).max(7),
   z.string().min(1).max(300),
   zId,
   zAnnee,

@@ -8,29 +8,33 @@ import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
-import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { BIOME_TERRAIN } from "@/src/core/voyage/terrain";
 import { blocHistoire, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import type { Artefact } from "@/src/core/worldgen/history/artefacts";
 import type { LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
 import {
   ETIQUETTE_DU_LIEU, blocDeLaRumeur, blocDeLaVue, blocDesPieces, blocDesRestes, blocDuPiege, ceQuOnEnDit, contenuDuLieu, creaturesDuLieu, demandeLesLieux, histoireDuLieu, infoboxDuLieu,
   lieuxDuResume, prendDansLeLieu, prendTout,
 } from "@/src/core/worldgen/history/pagesDesLieux";
+import { formeDeJeu, ligneEtSecret, natureDe } from "@/src/core/worldgen/history/natureDesArtefacts";
 import { ALENTOUR_KM, lieuxNommes, sitesWithinKm } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
+import { deleteItemSecrets, upsertItemSecret } from "@/src/server/repos/inventoryItemSecrets";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { insertImportedBlocks } from "@/src/server/repos/worldExport";
+import { artefactDeLaLigne, blocsDesArtefacts, raretesDuRuleset } from "@/src/server/services/artefactsJouables";
 import { retenirSurLaCarte } from "@/src/server/services/carteDuMonde";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { faireSurgirLaRencontre, type RencontreSurgie } from "@/src/server/services/embuscade";
 import { createImportedEntities } from "@/src/server/services/entities";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
-import { applyTrade } from "@/src/server/services/inventoryActions";
+import { applyTrade, rangerUneLigne } from "@/src/server/services/inventoryActions";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { fichesDeLaPartie } from "@/src/server/services/menaces";
 import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
@@ -258,25 +262,82 @@ export async function prendreCeQuOnATrouve(
   const connues = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [scene.locationId], userId: p.callerId })).get(scene.locationId) ?? new Set<string>();
   const trouves = lu.data.items.filter((i) => connues.has(`item:${i.id}`) && !connues.has(`taken:${i.id}`));
   if (trouves.length === 0) return [];
-  const nommes = await nameInventoryItems(supabase, { world: p.world, locale: p.locale, items: trouves.map((i) => ({ id: i.id, qty: i.qty, ...("ref" in i ? { ref: i.ref } : { label: i.label }) })) });
+  const nommes = await nameInventoryItems(supabase, { world: p.world, locale: p.locale, items: trouves.map((i) => ({ id: i.id, qty: i.qty, ...("ref" in i ? { ref: i.ref } : { label: i.label }), ...(i.artefact ? { artefact: i.artefact } : {}) })) });
   const phrase = ` ${normalizeForMatching(p.text)} `;
   const pris = prendTout(p.text) ? nommes : nommes.filter((n) => motsDuNom(n.name).some((m) => phrase.includes(` ${m} `)));
   if (pris.length === 0) return [];
-  const ids = new Set(pris.map((n) => n.id));
+  // V4-51 — un artefact entre dans le sac avec son nom, sa page et son secret ; le reste, par l'échange ordinaire.
+  const demandes = trouves.filter((i) => pris.some((n) => n.id === i.id));
+  const carte = demandes.some((i) => i.id.startsWith("artefact-")) ? await lireLaCarte(supabase, p.world.id) : null;
+  const ids = new Set<string>();
+  const ordinaires: typeof demandes = [];
+  for (const i of demandes) {
+    const artefact = carte && artefactDeLaLigne(i, carte.map);
+    if (!artefact) ordinaires.push(i);
+    else if (await prendreLArtefact(supabase, { ...p, worldId: p.world.id, carte, artefact, provenance: { locationId: scene.locationId, jour: scene.time.day } })) ids.add(i.id);
+  }
+  if (ordinaires.length > 0 && (await rangerLesTrouvailles(supabase, { ...p, items: ordinaires, provenance: { locationId: scene.locationId, jour: scene.time.day } }))) ordinaires.forEach((i) => ids.add(i.id));
+  if (ids.size === 0) return [];
+  await revealFacets(supabase, { campaignId: p.campaignId, entityId: scene.locationId, facets: [...ids].map((id) => `taken:${id}`), userId: p.callerId, sourceEventId: p.eventId });
+  return [`Le personnage prend : ${pris.filter((n) => ids.has(n.id)).map((n) => n.name).join(", ")}.`];
+}
+
+type Prise = { campaignId: string; callerId: string; entityId: string; provenance: { locationId: string; jour: number } };
+
+/** Les restes ordinaires entrent dans le sac. `false` : rien n'est écrit. */
+async function rangerLesTrouvailles(supabase: TypedClient, p: Prise & { items: readonly InventoryItem[] }): Promise<boolean> {
   const systeme = await readCurrencySystemForEntity(supabase, { entityId: p.entityId, campaignId: p.campaignId });
   const recu = await applyTrade(supabase, {
     entityId: p.entityId,
-    trade: { give: [], receive: trouves.filter((i) => ids.has(i.id)).map((i) => ({ kind: "item" as const, item: "ref" in i ? { ref: i.ref } : { label: i.label }, qty: i.qty })) },
+    trade: { give: [], receive: p.items.map((i) => ({ kind: "item" as const, item: "ref" in i ? { ref: i.ref } : { label: i.label }, qty: i.qty })) },
     actorUserId: p.callerId,
     system: systeme,
-    provenance: { locationId: scene.locationId, jour: scene.time.day },
+    provenance: p.provenance,
   });
   if ("error" in recu || ("status" in recu && recu.status === "short")) {
     console.error("Trouvaille non rangée dans le sac", p.entityId, recu);
-    return [];
+    return false;
   }
-  await revealFacets(supabase, { campaignId: p.campaignId, entityId: scene.locationId, facets: [...ids].map((id) => `taken:${id}`), userId: p.callerId, sourceEventId: p.eventId });
-  return [`Le personnage prend : ${pris.map((n) => n.name).join(", ")}.`];
+  return true;
+}
+
+/**
+ * V4-51 — un artefact pris : sa page naît si elle manque (avec ce qu'on en dit), entre dans ce que le personnage
+ * connaît, et l'objet entre dans son sac. Ce qu'il est reste à découvrir (V4-95) : le secret s'écrit avant la ligne,
+ * pour qu'aucune ligne inconnue ne reste sans lui.
+ */
+async function prendreLArtefact(supabase: TypedClient, p: Prise & { worldId: string; carte: Carte; artefact: Artefact }): Promise<boolean> {
+  const { map } = p.carte;
+  const resume = map.history;
+  if (!resume || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return false;
+  const page = map.artefactPages?.find((x) => x.artefactId === p.artefact.id)?.entity.id ?? (await faireNaitreLArtefact(supabase, p));
+  const nature = natureDe(p.artefact, map.world.seed, resume);
+  const forme = formeDeJeu(p.artefact, nature, map.world.seed, await raretesDuRuleset(supabase, p.worldId, [p.artefact]));
+  const { ligne, secret } = ligneEtSecret(p.artefact, forme, { id: crypto.randomUUID(), page });
+  await upsertItemSecret(supabase, { entityId: p.entityId, itemId: ligne.id, secret: secret as unknown as Json });
+  const range = await rangerUneLigne(supabase, { entityId: p.entityId, ligne, actorUserId: p.callerId, provenance: p.provenance });
+  if ("error" in range) {
+    console.error("Artefact non rangé dans le sac", p.entityId, p.artefact.id, range.error);
+    await deleteItemSecrets(supabase, p.entityId, [ligne.id]);
+    return false;
+  }
+  if (page) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: page, level: "known" });
+  return true;
+}
+
+/** La page d'un artefact qui n'en a pas encore, retenue par la carte ; deux artefacts pris d'un coup s'y ajoutent l'un après l'autre. */
+async function faireNaitreLArtefact(supabase: TypedClient, p: { worldId: string; callerId: string; carte: Carte; artefact: Artefact }): Promise<string | null> {
+  const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: [{ entityKind: "item", name: p.artefact.name, aliases: [] }], freshWorld: false });
+  if (!cree) return null;
+  await insertImportedBlocks(supabase, await blocsDesArtefacts(supabase, { worldId: p.worldId, userId: p.callerId, map: p.carte.map, nes: [{ artefact: p.artefact, entityId: cree.id }] }));
+  const retenue = await retenirSurLaCarte(supabase, {
+    carte: p.carte,
+    userId: p.callerId,
+    deja: (map) => map.artefactPages?.some((x) => x.artefactId === p.artefact.id) ?? false,
+    changer: (map) => ({ ...map, artefactPages: [...(map.artefactPages ?? []), { artefactId: p.artefact.id, entity: { kind: "entity" as const, id: cree.id } }] }),
+  });
+  if (!retenue) console.error("La carte n'a pas retenu la page d'un artefact", p.worldId, p.artefact.id);
+  return cree.id;
 }
 
 /** Les mots d'un nom d'objet qui suffisent à le désigner. */

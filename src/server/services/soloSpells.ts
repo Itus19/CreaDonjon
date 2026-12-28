@@ -1,8 +1,10 @@
 import "server-only";
+import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { feuDuPjSurLesToiles } from "@/src/server/services/toileEnFeu";
+import { estUnRemede, soignerParLeSort } from "@/src/server/services/remedesDesSorts";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -19,8 +21,9 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
 import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
-import { issueSiCombattue } from "@/src/core/rules/spellCast";
-import { DUREE_SANS_CONCENTRATION, METAMAGIC, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { ciblesQuiSeSouviennent, issueSiCombattue } from "@/src/core/rules/spellCast";
+import { conversionDansLaPhrase, sansComposanteVerbale, sansComposantesVS, typesDeConversion } from "@/src/core/rules/sortsPsychiques";
+import { DUREE_SANS_CONCENTRATION, METAMAGIC, illusionAuLieuDEmplacement, optionQuiRemplaceLEmplacement, sorcellerieAuLieuDEmplacement, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
 import { proposalsAfterSpell, suiteNommeeDansLaPhrase } from "@/src/core/rules/afterSpell";
 import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
@@ -45,11 +48,12 @@ import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
+import { etatsDeLaLanceuseCeTour } from "@/src/server/services/etatsAuLancer";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
-import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { DurableEffect, TargetFilter } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { exclueParSesEtats } from "@/src/core/rules/targetRestriction";
 import { etatsTenusParLeSort } from "@/src/core/rules/desarmement";
@@ -89,6 +93,7 @@ import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { varianteDansLaPhrase } from "@/src/core/rules/varianteDansLaPhrase";
 import { desSurLaCibleDuSort } from "@/src/core/rules/sheet";
@@ -462,7 +467,8 @@ async function issuesImposeesEnSolo(
 ): Promise<Map<string, "fail" | "disadvantage">> {
   const issues = new Map<string, "fail" | "disadvantage">();
   const regles = params.ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
-  if (regles.length === 0 || !params.campaignId || !params.combatId || params.cibles.length === 0) return issues;
+  // V4-197 (Embuscade magique) : même sans cible au lancer, ses états au lancer se gardent pour le tour.
+  if (regles.length === 0 || !params.campaignId || !params.combatId || (params.cibles.length === 0 && !regles.some((r) => r.for_the_turn))) return issues;
   const lignes = await listCombatParticipants(supabase, params.combatId);
   const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
   const lanceur = lignes.find((l) => l.entity_id === params.ctx.entityId);
@@ -476,7 +482,16 @@ async function issuesImposeesEnSolo(
     participantIds: [...(lanceur ? [lanceur.id] : []), ...visees.map((v) => v.ligne.id)],
   });
   const surLanceur = effets.filter((e) => e.entity_id === params.ctx.entityId || (lanceur !== undefined && e.combat_participant_id === lanceur.id));
-  const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key));
+  // V4-197 (Embuscade magique) : et ceux qu'il portait en lançant ce sort plus tôt dans son tour.
+  const casterConditions = await etatsDeLaLanceuseCeTour(supabase, {
+    campaignId: params.campaignId,
+    entityId: params.ctx.entityId,
+    callerIsGm: true,
+    regles,
+    spellKey: params.spellKey,
+    casterConditions: etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key)),
+    tour: "solo",
+  });
   // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
   const casterEffects = params.ctx.activeEffects.map((e) => e.effectId);
   const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles, ctx: params.ctx, lanceuse: lanceur, cibles: visees.map((v) => v.ligne) });
@@ -570,10 +585,16 @@ export async function castSoloSpell(
   const rituel = mode.ritual;
   // V4-197 (Sorcellerie psionique) : « par la sorcellerie » — un sort que l'option permet, payé par autant de points que
   // son niveau, à son niveau, sans emplacement ; faute de points, l'emplacement comme d'habitude (le fait le dit).
-  const offrePsi = spell.level > 0 && !rituel && !intervention && objet === null && params.campaignId && sorcellerieAuLieuDEmplacement(params.text ?? "") ? optionQuiRemplaceLEmplacement(ctx.sheet.features, spell.key) : null;
+  // V4-197 (Créatures fantasmagoriques) : « en illusion », la version Illusion sans emplacement (une fois par Repos long).
+  const offrePsi =
+    spell.level > 0 && !rituel && !intervention && objet === null && params.campaignId && (sorcellerieAuLieuDEmplacement(params.text ?? "") || illusionAuLieuDEmplacement(params.text ?? ""))
+      ? optionQuiRemplaceLEmplacement(ctx.sheet.features, spell.key)
+      : null;
+  // Le prix de l'option, en formule (« slot.level » : le niveau du sort) ; sans formule, autant que le niveau.
+  const prixPsi = offrePsi?.montant ? Math.max(0, Math.floor(evaluate(offrePsi.montant, { "slot.level": spell.level }, serverRng, "roll").value)) : spell.level;
   const utilisesPsi = offrePsi && params.campaignId ? (zRuntimeState.safeParse((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state).data?.resources[offrePsi.ressource] ?? 0) : 0;
   const maxPsi = offrePsi ? (ctx.sheet.resources.find((r) => r.key === offrePsi.ressource)?.max ?? 0) : 0;
-  const psionique = offrePsi && maxPsi - utilisesPsi >= spell.level ? offrePsi : null;
+  const psionique = offrePsi && maxPsi - utilisesPsi >= prixPsi ? offrePsi : null;
   const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention || psionique ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
@@ -608,7 +629,11 @@ export async function castSoloSpell(
   // V4-134 (Compagnon draconique) : Convocation de dragon sans composante matérielle.
   const compagnon = spell.key === "summon-dragon" && ctx.sheet.features.some((f) => f.key === "draconic-sorcery-dragon-companion");
   // V4-171 : l'Intervention divine se passe de composante matérielle.
-  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(psionique?.sansComposantes && (c === "V" || c === "S")));
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste, sans composante verbale ni somatique.
+  const sansVS = (psionique?.sansComposantes ?? false) || sansComposantesVS(ctx.sheet.features, { classLists: spell.listes ?? [], school: spell.school ?? null });
+  // V4-197 (Illusions améliorées) : la seule composante verbale peut tomber aussi.
+  const sansV = sansVS || sansComposanteVerbale(ctx.sheet.features, { classLists: spell.listes ?? [], school: spell.school ?? null, cle: spell.key });
+  const composantes = objet ? [] : (spell.components ?? []).filter((c) => !((compagnon || intervention) && c === "M") && !(sansVS && c === "S") && !(sansV && c === "V"));
   // V4-134 (Métamagie) : les options que la phrase nomme et que l'ensorceleur a choisies ; les autres mots sont du récit.
   const connuesMM = ctx.sheet.features.some((f) => f.key === METAMAGIC) ? metamagiesConnues(ctx.characterData.choices) : [];
   const nommeesMM = metamagiesDansLaPhrase(params.text ?? "").filter((id) => connuesMM.includes(id));
@@ -777,7 +802,7 @@ export async function castSoloSpell(
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
-  const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key) });
+  const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
   const castBase: Omit<Parameters<typeof castSpell>[1], "critical"> = {
     entityId: ctx.entityId,
     campaignId: params.campaignId,
@@ -788,6 +813,11 @@ export async function castSoloSpell(
     ...(rituel || params.dejaPaye || objet || psionique ? { free: true } : {}),
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
+    // V4-197 (Sorts psychiques) : « en dégâts psychiques » dans la phrase, si une aptitude le permet pour ce sort (castSpell revérifie).
+    ...(() => {
+      const vers = conversionDansLaPhrase(params.text ?? "", typesDeConversion(ctx.sheet.features, { classLists: spell.listes ?? [], inflige: true }));
+      return vers ? { convertirEn: vers } : {};
+    })(),
     // V4-134 : Sort ciblé se décide après un raté (plus bas) ; les autres options partent avec le lancer.
     // V4-134 (Compagnon draconique) : « sans concentration » — le dragon reste 1 minute.
     ...(sansConcentration ? { sansConcentration: true } : {}),
@@ -796,10 +826,13 @@ export async function castSoloSpell(
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
-  if (offrePsi && !psionique) facts.push(`${who} n'a plus assez de points de sorcellerie pour ${spell.label} : il faut un emplacement.`);
-  if (psionique && params.campaignId) {
-    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + spell.level } }, note: `Sorcellerie psionique : ${spell.label} (${spell.level} point${spell.level > 1 ? "s" : ""} de sorcellerie)`, actor: "player", actorUserId: params.callerId });
-    facts.push(`${who} lance ${spell.label} par ${spell.level} point${spell.level > 1 ? "s" : ""} de sorcellerie, sans emplacement${psionique.sansComposantes ? " ni composante verbale ou somatique" : ""}.`);
+  if (offrePsi && !psionique) facts.push(offrePsi.moitieDesPv ? `${who} a déjà lancé ${spell.label} en version Illusion depuis son dernier Repos long : il faut un emplacement.` : `${who} n'a plus assez de points de sorcellerie pour ${spell.label} : il faut un emplacement.`);
+  if (psionique && params.campaignId && psionique.moitieDesPv) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + prixPsi } }, note: `Version Illusion : ${spell.label}, sans emplacement`, actor: "player", actorUserId: params.callerId });
+    facts.push(`${who} lance ${spell.label} en version Illusion, sans emplacement : la créature, spectrale, n'a que la moitié de ses points de vie.`);
+  } else if (psionique && params.campaignId) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, patch: { resources: { [psionique.ressource]: utilisesPsi + prixPsi } }, note: `Sorcellerie psionique : ${spell.label} (${prixPsi} point${prixPsi > 1 ? "s" : ""} de sorcellerie)`, actor: "player", actorUserId: params.callerId });
+    facts.push(`${who} lance ${spell.label} par ${prixPsi} point${prixPsi > 1 ? "s" : ""} de sorcellerie, sans emplacement${psionique.sansComposantes ? " ni composante verbale ou somatique" : ""}.`);
   }
   const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, spell.level);
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
@@ -1009,6 +1042,19 @@ export async function castSoloSpell(
     // V4-195 (Discours captivant) : celles-là réussissent d'office.
     const siCombattue = mechanics?.save?.successIfFighting ? ("success" as const) : ("advantage" as const);
     const combattues = new Set((mechanics?.save?.advantageIfFighting || mechanics?.save?.successIfFighting) && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
+    // V4-247 (Amis) : la cible qui porte encore le souvenir du sort, posé par ce lanceur, réussit d'office.
+    // Coût (QUOTAS) : une lecture des effets des cibles, seulement pour un sort qui le demande.
+    const souvenu = mechanics?.save?.successIfBears;
+    const seSouviennent = souvenu && params.campaignId
+      ? ciblesQuiSeSouviennent(
+          (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: lues.map((l) => l.id), participantIds: lues.map((l) => l.id) })).flatMap((r) => {
+            const porteur = r.entity_id ?? r.combat_participant_id;
+            const e = porteur ? effectFromRow(r, porteur) : null;
+            return e ? [{ bearer: e.bearer, effectId: e.effectId, source: e.source }] : [];
+          }),
+          { effectId: souvenu, lanceur: ctx.entityId, cibles: lues.map((l) => l.id) },
+        )
+      : new Set<string>();
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
     let intensifiee: string | null = null;
     const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
@@ -1019,7 +1065,7 @@ export async function castSoloSpell(
         const selon = imposee === "fail" ? "fail" : imposee === "disadvantage" ? avecDesavantage(l.selonEtats) : l.selonEtats;
         const issueLue = l.id === intensifiee ? avecDesavantage(selon) : selon;
         // V4-180 (Domination) : en combat, la cible que le camp du lanceur combat fait son jet avec l'Avantage.
-        const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue, siCombattue) : issueLue;
+        const issue = seSouviennent.has(l.id) ? "success" : combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue, siCombattue) : issueLue;
         const etat: TriggerActorState = {
           conditions: [],
           features: [],
@@ -1297,7 +1343,7 @@ export async function castSoloSpell(
       if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
       if (e.action === "end_effect") {
         facts.push(
-          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng })),
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),
         );
       }
     }
@@ -1411,7 +1457,7 @@ export async function castSoloSpell(
       if (e.action === "end_effect" && params.campaignId) {
         const visee = nommees.find((c) => c.id === e.who) ?? null;
         facts.push(
-          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng })),
+          ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? visee.id : null, targetLabel: visee?.label ?? who, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),
         );
       }
     }
@@ -1482,7 +1528,7 @@ export async function castSoloSpell(
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
     // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
     // V4-195 : sauf Animation des morts, dont les morts-vivants ont leur page et suivent le personnage 24 heures (soloMortsAnimes).
-    const convocation = spell.key === APPEL_DE_FAMILIER || spell.key === ANIMATION_DES_MORTS || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    const convocation = spell.key === APPEL_DE_FAMILIER || spell.key === ANIMATION_DES_MORTS || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "", ...(psionique?.moitieDesPv ? { moitieDesPv: true } : {}) });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };
@@ -1498,7 +1544,7 @@ export async function castSoloSpell(
           repeatSave: null,
           ...(sansConcentration ? { concentration: false } : {}),
         });
-        if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : le dragon reste 1 minute (Compagnon draconique).`);
+        if (sansConcentration) facts.push(`${who} n'a pas à se concentrer : la créature reste 1 minute.`);
       }
     } else if (spell.key !== APPEL_DE_FAMILIER && !zonePosee) {
       // ADR 0059 §3 : le moteur ne sait pas jouer cet effet ; il le dit, au récit comme à l'écran.
@@ -1634,6 +1680,8 @@ export async function castSoloSpell(
         callerIsGm: true,
         locale: params.locale,
         skipBudget: true,
+        // V4-197 (Égide arcanique) : la suite lit le niveau de l'emplacement du sort.
+        apresUnSort: { niveau: slotLevel },
       });
       if (r.ok && r.changes.length > 0) facts.push(`${suite.label} : ${r.changes.join(" ")}`.trim());
     }
@@ -1673,6 +1721,7 @@ export async function castSoloSpell(
         locale: params.locale,
         skipBudget: true,
         ...(destination ? { destination } : {}),
+        apresUnSort: { niveau: slotLevel },
       });
       facts.push(r.ok ? `${nommee.label} : ${r.changes.join(" ")}`.trim() : `${nommee.label} : sans effet (${r.reason === "no_teleport" ? "aucune téléportation à prolonger" : r.reason}).`);
       // V4-197 (Magie envoûtante) : la suite téléporte (la foulée offerte) ; l'option qui suit cette téléportation, si la phrase la nomme.
@@ -1682,6 +1731,16 @@ export async function castSoloSpell(
         const o = await activateFeature(supabase, { entityId: ctx.entityId, campaignId: params.campaignId, ruleKey: option.ruleKey, activationId: option.activationId, variantId: null, targetParticipantIds: [], callerId: params.callerId, callerIsGm: true, locale: params.locale, skipBudget: true });
         if (o.ok) facts.push(`${option.label} : ${o.changes.join(" ")}`.trim());
       }
+    }
+  }
+  // V4-218 : un sort qui soigne agit aussi sur ce que les afflictions tiennent (sevrage, poison, peur).
+  if (params.campaignId && estUnRemede(spell.key)) {
+    const cible = !target || target.id === `entity:${ctx.entityId}` ? ctx.entityId : target.id;
+    try {
+      facts.push(...(await soignerParLeSort(supabase, { campaignId: params.campaignId, worldId: params.worldId, callerId: params.callerId, cible, sort: spell.key })));
+    } catch (e) {
+      // Le sort est joué et payé ; l'affliction, elle, n'a pas bougé.
+      console.error("V4-218 : affliction non soignée par un sort", spell.key, e);
     }
   }
   // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.
@@ -1938,6 +1997,7 @@ async function eclatsDuSortSolo(
   const lanceur = actors[p.ctx.entityId];
   actors[p.ctx.entityId] = lanceur ? { ...lanceur, numbers: { ...lanceur.numbers, ...nombresDuLanceur } } : { conditions: [], features: [], numbers: nombresDuLanceur };
   const joue = runEffectList({
+    parUnSort: true,
     effects: [{ ...p.eclats.effet, who: "target" }],
     durableEffects: [],
     actorId: p.ctx.entityId,

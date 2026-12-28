@@ -117,7 +117,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 ### 5.6 La politique et la guerre
 
 - **La stabilité** d'un État monte avec la paix, la prospérité, une succession sans heurt, l'unité de peuple ; elle baisse avec la famine, la défaite, l'épidémie, le trésor vide, les villes d'un autre peuple, l'éloignement de la capitale.
-- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte). Une alliance entraîne l'allié.
+- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte), convoitise d'une denrée altérée que le voisin tient et que l'attaquant n'a pas (cause `convoitise`, avec la ville, V4-103). Une alliance entraîne l'allié.
 - **La guerre se joue année par année** : chaque camp lève une armée selon sa population et son trésor ; les pertes, la lassitude et le pillage des villes frontalières s'accumulent ; un siège peut prendre une ville. La paix se signe quand un camp s'épuise.
 - **La paix a des effets** : villes cédées (frontières qui bougent), tribut, vassalité, rancune durable chez le perdant. La défaite rend l'usurpation plus probable (couche 3 existante).
 - **Les révoltes et sécessions** : une région lointaine, d'un autre peuple, dans un État instable, peut se soulever. Une révolte réussie fonde un nouvel État (nom tiré du peuple de la région).
@@ -387,6 +387,17 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
 
+**Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
+
+- La cible des consommateurs est `0,01 + 0,04 × misere + 0,02 si guerre depuis moins de dix ans + 0,5 × abondance × misere³`, multipliée par `1 − 0,5 × garde` sous un interdit, moins 0,03 pendant des soins. Avec la somme d'origine, toutes les villes d'Anteau se ressemblaient (de 5 à 13 %) et aucune ne passait 15 % : la drogue prend désormais là où elle arrive **et** où la vie est dure. La guerre pèse peu, parce qu'un État d'Anteau en a presque toujours une de moins de dix ans.
+- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année.
+- La couche passe tous les cinq ans, un cinquième des États chaque année.
+- La crise est celle d'un État : elle commence quand trois de ses villes sur dix sont au-dessus de 0,15 depuis cinq ans, finit quand moins de trois sur dix passent 0,12, et s'écrit à sa fin (`drug_crisis`). L'État répond au début, puis tous les dix ans, jamais deux fois de suite pareil (`vice_policy`). Un État qui s'endette peut aussi taxer ou prendre en régie un commerce, une fois en quarante ans.
+- Le statut de départ se tire d'après les mœurs de la capitale ; une ville libre laisse tout libre. Un interdit coûte au trésor `0,1 × part`.
+- **Mesuré** sur Anteau (six graines, 2 000 ans) : médiane 3,8 %, 2,9 % des villes au-dessus de 15 %, 0,7 crise par siècle pour vingt États. Temps : 2,5 % de l'histoire, 90 ms sur une machine où toute l'histoire en prend 3 400 au lieu des 1 500 prévues, donc une quarantaine à l'échelle du budget, pour 30 prévues.
+- **Au présent, les lieux** (`src/core/worldgen/lieuxDuVice.ts`) : fumerie, tripot, maison close et fosse de combat sont quatre types de lieu. Une ville en a `population × part × poids du commerce / 120`, au plus un dans un bourg, trois dans une ville, cinq dans une capitale, et 30 % de moins sous un interdit ; tout se retire de la graine, rien n'est gardé. La page d'un lieu naît quand le personnage en apprend le chemin (« je cherche un tripot ») : n'importe qui indique un lieu ouvert, et dans la rue on le trouve seul ; un lieu interdit, seulement une personne du milieu (revendeur·euse, malfrat, qui joue, qui consomme), et la marche dans les rues ne le remarque pas. Un lieu écrit au wiki passe d'abord.
+- **Au présent, les gens** (`occupants.ts`, `avecLeVice`) : dans une auberge, une taverne ou un marché, un malfrat habitué revend avec une chance de 8 × la part de consommateurs, un autre habitué avec la moitié de cette part ; chaque adulte consomme avec la part de la ville pour chance, et cela se voit (« le regard vitreux »). À la fumerie, tout le monde consomme, sauf le personnel et qui revend. Ces tirages sont à part : les gens d'une ville sans histoire ne changent pas. Dans les quatre lieux, il n'y a que des adultes. Une intrigue qui cherche un malfrat accepte un·e revendeur·euse.
+
 - **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
 - **Deux parts par ville**, gardées : `consommateurs[i]` (la part de la population qui consomme une drogue à dépendance moyenne ou sévère) et `vice[i]` (le poids des trois autres commerces). Elles suivent une cible, lentement : `part ← part + (cible − part) / 10`.
   - `cible des consommateurs = 0,02 + 0,06 × misere + 0,04 si guerre depuis moins de dix ans + 0,05 × abondance des drogues (0 à 1, V4-84) − 0,05 × garde si interdit`, bornée de 0 à 0,4.
@@ -643,3 +654,49 @@ Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou 
 2. **Le wiki** ouvre une page pour le fait, avec les seules versions entendues : « Selon Bran (Romnyvania) : … ». La vérité y est, dans un bloc réservé au MJ.
 3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
 4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.
+
+---
+
+## 21. Les artefacts jouables (V4-51, 28 décembre)
+
+Un artefact de l'histoire s'équipe et sert. Deux valeurs le décrivent, et l'une ne dit rien de l'autre : **ce qu'il est** (sa puissance) et **ce qu'on en dit** (sa renommée). Tout est dans `history/artefacts.ts` et `history/natureDesArtefacts.ts` ; rien n'est stocké, tout se redéduit du résumé à graine fixe.
+
+### 21.1 Combien, et de quels faits
+
+Le nombre suit la durée et la taille de l'histoire (`nombreDArtefacts`), 126 au plus et moins de 16 ko dans le résumé. Les genres prennent chacun leur tour, pour qu'aucun ne chasse les autres.
+
+| Genre | Né de |
+|---|---|
+| Épée | Une victoire |
+| Armure | La défaite qui a coûté sa capitale à un État |
+| Relique, livre | Une figure d'un fléau ; un livre si elle pratiquait la magie |
+| Couronne | Un royaume tombé |
+| Instrument, bâton | Une figure de révolte ; un bâton si elle pratiquait la magie |
+| Sceau | Une fondation |
+| Bâton | Une figure qui a mené un exode |
+
+### 21.2 Ce qu'il est, ce qu'on en dit
+
+- **La puissance** va de rien à légendaire. Une figure qui pratiquait la magie laisse presque toujours un objet magique, et plus fort ; un fait majeur et mille ans d'âge aident un peu. **Beaucoup n'ont aucune magie.** Qui pratiquait la magie se tire d'après le rôle (`pratiquaitLaMagie`) : V4-42 remplacera ce seul endroit.
+- **Le but** (vaincre, protéger, régner, guérir, sceller) vient du genre, avec une part de hasard. Il oriente le choix de la fiche.
+- **La renommée** va d'oublié à connu de tous : les légendes (§5.8), les récits gardés (§20.1), l'importance de la figure. Une maison effacée emporte ses objets dans l'oubli.
+
+Seul un artefact qui porte une vraie magie marque la terre (V4-99) ou maudit un lieu (V4-240).
+
+### 21.3 De l'origine aux propriétés
+
+La table `PROPRIETES` donne, par genre, des **clés de fiches** d'objets magiques du SRD et les buts qu'elles servent ; aucun chiffre. La rareté se lit sur la fiche **du ruleset de la partie**. Le moteur prend une fiche de la rareté voulue, qui sert le but si possible ; à défaut une plus modeste, jamais une plus forte ; sans aucune, l'objet est ordinaire.
+
+### 21.4 En jeu
+
+1. **On le trouve** dans un lieu d'aventure (§19) et on le prend. Il entre dans le sac sous son nom, avec l'apparence d'un objet ordinaire (« Épée de Marn (Épée longue) »), marqué non identifié, **qu'il soit magique ou non**. Son identité est rangée à part (V4-95).
+2. **Sa page** naît, avec « Ce qu'on en dit », vrai ou faux. Ce qu'il est, sa renommée et qui le veut sont dans l'infobox réservée au MJ.
+3. **Sa nature se découvre** comme pour tout objet : une heure d'étude, le sort Identification, ou en s'en servant. La page l'écrit alors, à la suite de la rumeur.
+
+### 21.5 Qui le veut
+
+`pretendantsDe`, d'après la renommée et jamais la puissance : personne pour un objet oublié, trois au plus. Dans l'ordre : la maison de la figure (pour une couronne, celle d'une figure du royaume tombé), le clergé pour ce qui guérit ou scelle, l'État, une personne qui collectionne dans une grande ville.
+
+### 21.6 La convoitise
+
+Le personnage qui porte **au vu de tous** un artefact connu de tout un pays, dans une ville où un prétendant a des gens, y laisse un tort (`intrigues/convoitise.ts`) : une dépossession, dont il est l'auteur, une fois par objet et par prétendant dans chaque ville. Les suites ordinaires (`intrigues.md` §13) font le reste : on se plaint, on demande réparation, on fait chanter, on se venge, et les attitudes suivent. Un objet caché ne se remarque pas.

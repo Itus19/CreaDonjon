@@ -161,5 +161,9 @@
   {"key": "tuna", "name": "Thon", "role": "fish", "biomes": ["marine"], "where": "mer", "source": "homebrew", "climates": ["temperate", "hot"]},
   {"key": "mussel", "name": "Moules", "role": "fish", "biomes": ["marine"], "where": "côtes, à marée basse", "source": "homebrew", "relief": ["coast"]},
   {"key": "oyster", "name": "Huîtres", "role": "fish", "biomes": ["marine"], "where": "côtes, à marée basse", "source": "homebrew", "relief": ["coast"]},
-  {"key": "cockle", "name": "Coques", "role": "fish", "biomes": ["marine"], "where": "côtes, à marée basse", "source": "homebrew", "relief": ["coast"]}
+  {"key": "cockle", "name": "Coques", "role": "fish", "biomes": ["marine"], "where": "côtes, à marée basse", "source": "homebrew", "relief": ["coast"]},
+  {"key": "sonoran-desert-toad", "name": "Crapaud du désert", "role": "vermin", "biomes": ["hot_desert"], "meatKg": 0, "hide": {"sells": false}, "wikidata": "Q10534901", "source": "wikidata"},
+  {"key": "rhododendron-bee", "name": "Abeille du rhododendron", "role": "vermin", "biomes": ["temperate_rainforest"], "meatKg": 0, "hide": {"sells": false}, "source": "homebrew", "relief": ["mountain"]},
+  {"key": "spanish-fly", "name": "Mouche cantharide", "role": "vermin", "biomes": ["grassland", "temperate_deciduous_forest"], "meatKg": 0, "hide": {"sells": false}, "wikidata": "Q624996", "source": "wikidata"},
+  {"key": "salema", "name": "Saupe des rêves", "role": "fish", "biomes": ["marine"], "where": "côtes des mers chaudes", "wikidata": "Q1130118", "source": "wikidata", "relief": ["coast"], "climates": ["hot"]}
 ]

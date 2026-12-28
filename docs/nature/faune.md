@@ -230,7 +230,18 @@ Sans fiche de combat : on ne se bat pas contre une perdrix. Pour une **traque** 
 | Écrevisse | ruisseaux | tempéré |
 | Hareng, morue | mer | froid, tempéré |
 | Dorade, thon | mer | tempéré, chaud |
+| Saupe des rêves (*Sarpa salpa*, Q1130118 ; V4-217) | côtes des mers chaudes | chaud |
 | Moules, huîtres, coques | côtes, à marée basse | tous |
+
+### Les bêtes dont on tire une drogue (V4-217)
+
+Liste de l'auteur, `docs/economie/substances.md` §2. Leur rôle est `vermin` : on ne les chasse pas, et aucune rencontre ne les tire.
+
+| Nom | Espèce | Wikidata | Biomes | Relief |
+|---|---|---|---|---|
+| Crapaud du désert | *Incilius alvarius* | Q10534901 | désert chaud |  |
+| Abeille du rhododendron | maison |  | forêt humide tempérée | montagne |
+| Mouche cantharide | *Lytta vesicatoria* | Q624996 | prairie, forêt tempérée de feuillus |  |
 
 ## 4. L'abondance de base, par biome et par famille
 

@@ -79,7 +79,7 @@ describe("les lieux d'aventure (V4-43)", () => {
     const c = contenuDuLieu(tombeau!, monde, avecCouronne);
     expect(c.artefacts.map((a) => a.name)).toEqual(["Couronne du Royaume de Sarn"]);
     const restes = blocDesRestes(c, new Map([["artefact:couronne:x-1", "page-couronne"]]));
-    expect(restes.items.at(-1)).toMatchObject({ concealed: true, ref: { kind: "entity", id: "page-couronne" } });
+    expect(restes.items.at(-1)).toMatchObject({ concealed: true, label: "Couronne du Royaume de Sarn", artefact: { id: "artefact:couronne:x-1", page: "page-couronne" } });
     expect(blocDesRestes(c, new Map()).items.at(-1)).toMatchObject({ concealed: true, label: "Couronne du Royaume de Sarn" });
 
     const [ville] = lieuxDAventureOf(monde, { events: [{ kind: "ruin", year: 700, siteId: "h-1", stateId: null, reason: "famine", foundedYear: 500 }], ruins: [["h-1", "Kisber", ["b-3", 21]]], pastStates: [] });
