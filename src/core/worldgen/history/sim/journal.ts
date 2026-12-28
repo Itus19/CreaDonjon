@@ -322,10 +322,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   const rupture = rompt(event) ? 2 : 0;
   // V4-44 : même loin de la carte, une couronne est en jeu.
   const couronne = event.kind === "succession" && rang === 0 ? 1 : 0;
-  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture) * 100) / 100);
   // V4-79 : on ne compte pas les morts d'un hiver des loups, mais un pays en garde la mémoire.
   const memoire = event.kind === "wolf_winter" ? 2 : 0;
-  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture + memoire) * 100) / 100);
+  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */
