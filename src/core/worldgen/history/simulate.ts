@@ -3,7 +3,9 @@ import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
-import { toHistoryEvent } from "./sim/journal";
+import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
+import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
+import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
@@ -57,6 +59,10 @@ export type HistoryEvent =
   | { kind: "climate_era"; year: number; endYear: number | null; tone: "froid" | "doux" }
   /** V3.2-187 — une famine dans une région ; `severity` de 0 à 1, le pire manque d'une de ses villes ; `endYear` `null` : elle dure encore. */
   | { kind: "famine"; year: number; endYear: number | null; regionId: string; siteIds: string[]; severity: number }
+  /** V4-79 — le gibier d'une région est décimé (faim, mauvaises années) ; `endYear` `null` : il l'est encore au présent. */
+  | { kind: "game_collapse"; year: number; endYear: number | null; regionId: string; siteIds: string[] }
+  /** V4-79 — un hiver des loups : gibier décimé et prédateurs encore nombreux ; ils viennent aux portes de `siteIds`. */
+  | { kind: "wolf_winter"; year: number; regionId: string; siteIds: string[] }
   /**
    * V3.2-188 — les catastrophes d'une année dans une région (crue, séisme,
    * sauterelles, tempête), ou d'une ville (incendie) ; `deathShare` : la pire
@@ -98,11 +104,13 @@ export type HistoryEvent =
       siteIds: string[];
       tribute: boolean;
       vassal: boolean;
+      /** V4-45 — les morts des attaquants et des défenseurs (les deux chefs) ; absents d'une guerre ouverte avant ce ticket. */
+      deaths?: [number, number];
     }
   /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
   /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
-  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
+  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string; /** V4-48 — la ville créancière de l'État en prend le pouvoir : rien n'est perdu. */ byLender?: true }
   /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`, `reglement`). */
   | { kind: "state_fall"; year: number; stateId: string; reason: string }
   /**
@@ -134,7 +142,19 @@ export type HistoryEvent =
   /** V4-215 — une ville marchande prend sa foire annuelle ; `stateId` : son maître. */
   | { kind: "fair_founded"; year: number; siteId: string; stateId: string | null }
   /** V4-215 — une foire née en `since` ne se tient plus. */
-  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number };
+  | { kind: "fair_lost"; year: number; siteId: string; stateId: string | null; since: number }
+  /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
+  | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
+  /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
+  | { kind: "debasement"; year: number; stateId: string }
+  /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
+  | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
+  /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
+  | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
+  /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
+  | { kind: "vice_policy"; year: number; stateId: string; trade: number; from: number; to: number };
 
 export interface Chronicle {
   startYear: number;
@@ -202,30 +222,38 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   locusts: 6,
   drought: 7,
   famine: 8,
-  epidemic: 9,
-  founding: 10,
-  refounding: 11,
-  exodus: 12,
-  ruin: 13,
-  war: 14,
-  town_taken: 15,
-  war_end: 16,
-  capital_moved: 17,
-  state_fall: 18,
-  state_birth: 19,
-  treaty: 20,
-  rallying: 21,
-  independence: 22,
-  uprising: 23,
-  economic_era: 24,
-  ruler_death: 25,
-  state_religion: 26,
-  schism: 27,
-  played_fact: 28,
-  road_built: 29,
-  road_lost: 30,
-  fair_founded: 31,
-  fair_lost: 32,
+  game_collapse: 9,
+  wolf_winter: 10,
+  epidemic: 11,
+  founding: 12,
+  refounding: 13,
+  exodus: 14,
+  ruin: 15,
+  war: 16,
+  town_taken: 17,
+  war_end: 18,
+  capital_moved: 19,
+  state_fall: 20,
+  state_birth: 21,
+  treaty: 22,
+  rallying: 23,
+  independence: 24,
+  uprising: 25,
+  economic_era: 26,
+  ruler_death: 27,
+  state_religion: 28,
+  schism: 29,
+  debt: 30,
+  debasement: 31,
+  bankruptcy: 32,
+  tax_revolt: 33,
+  drug_crisis: 34,
+  vice_policy: 35,
+  played_fact: 36,
+  road_built: 37,
+  road_lost: 38,
+  fair_founded: 39,
+  fair_lost: 40,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -283,7 +311,14 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
       peakYear: s.etendueMaxAnnee,
       peakSiteIds: [...s.etendueMaxVilles],
     }));
-  const artefacts = artefactsOf(figures, pastStates);
+  const artefacts = artefactsOf(figures, pastStates, { seed: world.seed, annees: presentYear - sim.startYear, villes: world.sites.length });
+  const resume = resumeDeLHistoire(sim, world, climate);
+  // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
+  const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
+  // V4-45 — les faits que deux camps se racontent autrement (ceux de la frise, et ceux dont une légende est née), et les noms effacés.
+  const enLegende = new Set(legends.map((l) => l.factId));
+  const accounts = faitsDesDeuxCamps([...new Map([...kept, ...sim.journal.filter((e) => enLegende.has(idOf(e))).map(toHistoryEvent)].map((e) => [idOf(e), e])).values()], enLegende);
+  const erased = effacementsOf(world, { events: kept, lineages, places });
   return {
     startYear: sim.startYear,
     presentYear,
@@ -294,7 +329,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume), accounts, erased },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

@@ -16,7 +16,8 @@ import {
 } from "@/src/core/rules/legendaires";
 import { idDeCreature } from "@/src/core/rules/actionDeCreature";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { zLegendaryActionsBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import { zLegendaryActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import { entreesDeLaVariante, varianteDeLEtiquette } from "@/src/core/rules/convocation";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
@@ -66,8 +67,13 @@ export async function lireFicheDeCreature(supabase: TypedClient, row: CombatPart
     const entree = await getRuleEntryForWorld(supabase, p.worldId, row.rule_key, p.locale);
     if (!entree) return null;
     const bloc = (type: string) => entree.blocks.find((b) => b.blockType === type)?.data;
-    const traits = zTraitsBlockData.safeParse(bloc("traits"));
+    const lus = zTraitsBlockData.safeParse(bloc("traits"));
     const leg = zLegendaryActionsBlockData.safeParse(bloc("legendary_actions"));
+    // V4-197 (Convocation d'aberration) : une créature convoquée sous une forme n'a que les traits de sa forme (la
+    // Régénération du slaad, pas celle du tyrannoeillidé), lue de son étiquette.
+    const stat = zStatBlockBlockData.safeParse(bloc("stat_block"));
+    const forme = row.summoned_by && stat.success ? varianteDeLEtiquette(stat.data, row.label) : null;
+    const traits = lus.success && stat.success && forme ? { success: true as const, data: { traits: entreesDeLaVariante(lus.data.traits, stat.data, forme) } } : lus;
     return {
       traits: traits.success ? traits.data.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description, ...(t.usage ? { usage: t.usage } : {}) })) : [],
       legendaires: leg.success ? leg.data.actions.map((a) => ({ id: a.id ?? idDeCreature(a.name), name: a.name, text: a.description, ...(a.play ? { play: a.play } : {}) })) : [],

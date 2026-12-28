@@ -48,6 +48,7 @@ export const NPC_GEAR_BY_ARCHETYPE: Readonly<Record<string, readonly GearEntry[]
   saltimbanque: [always(label("Vêtements voyants")), maybe(label("Balles de jonglage"), 0.6), maybe(label("Flûte de bois"), 0.4), maybe(rule("dagger"), 0.3, true)],
   refugie: [always(label("Vêtements usés")), always(label("Baluchon noué")), maybe(rule("waterskin"), 0.5)],
   malfrat: [always(label("Vêtements sombres")), always(rule("leather-armor")), always(rule("shortsword")), always(rule("dagger"), true)],
+  revendeur: [always(label("Vêtements sombres")), always(label("Petits sachets de papier"), true), always(rule("dagger"), true)],
   noble: [always(rule("clothes-fine")), maybe(rule("perfume"), 0.5), maybe(rule("longsword"), 0.4), maybe(label("Chevalière"), 0.7)],
 };
 
@@ -61,6 +62,7 @@ const PURSE_CP: Readonly<Record<string, readonly [number, number]>> = {
   artisan: [50, 300],
   garde: [30, 200],
   malfrat: [20, 200],
+  revendeur: [100, 500],
   personnel_de_lieu: [20, 150],
   pretre: [20, 150],
   messager: [20, 100],

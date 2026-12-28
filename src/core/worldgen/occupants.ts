@@ -28,7 +28,7 @@ import { deriveSeed } from "./seed";
  * tirés du personnel, dans l'ordre (décision 4 de la spec).
  */
 
-export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage"] as const;
+export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit"] as const;
 export type OccupantPlaceType = (typeof OCCUPANT_PLACE_TYPES)[number];
 
 export interface OccupantPlace {
@@ -65,6 +65,8 @@ export interface Occupant {
   places: Partial<Record<PlaceKind, string>>;
   /** Séjour d'un logé ou d'une personne de passage : `fromDay` inclus, `toDay` exclu. */
   stay?: { fromDay: number; toDay: number };
+  /** V4-217 : consomme une drogue, à hauteur de la part de la ville ; jamais une personne jeune. */
+  consomme?: true;
   /** L'entité du wiki qui tient cette place (`works_at`). */
   entityId?: string;
 }
@@ -196,6 +198,71 @@ const TEMPLATES: Record<OccupantPlaceType, PlaceTemplate> = {
     lodgers: NONE,
     passing: { count: NONE, pool: NO_POOL },
   },
+  // V4-217 — les lieux du vice : on y passe ses soirées comme à la taverne.
+  smoking_den: {
+    kind: "tavern",
+    head: { trade: "den_keeper", archetype: "personnel_de_lieu", lives: true },
+    staff: { trade: "den_staff", archetype: "personnel_de_lieu", max: { modeste: 1, correcte: 1, reputee: 2 } },
+    regulars: {
+      count: { bourg: 2, ville: 4, capitale: 6 },
+      pool: [
+        { key: "pilier_de_bar", share: 3 },
+        { key: "revendeur", share: 2 },
+        { key: "journalier", share: 2 },
+        { key: "artisan", share: 2 },
+        { key: "vieillard", share: 1 },
+      ],
+    },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 2 }, pool: TRAVELLERS },
+  },
+  gambling_house: {
+    kind: "tavern",
+    head: { trade: "den_keeper", archetype: "personnel_de_lieu", lives: true },
+    staff: { trade: "croupier", archetype: "personnel_de_lieu", max: { modeste: 1, correcte: 2, reputee: 3 } },
+    regulars: {
+      count: { bourg: 3, ville: 5, capitale: 6 },
+      pool: [
+        { key: "joueur", share: 6 },
+        { key: "malfrat", share: 1 },
+        { key: "journalier", share: 2 },
+        { key: "artisan", share: 1 },
+      ],
+    },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 2 }, pool: TRAVELLERS },
+  },
+  brothel: {
+    kind: "tavern",
+    head: { trade: "den_keeper", archetype: "personnel_de_lieu", lives: true },
+    staff: { trade: "courtesan", archetype: "personnel_de_lieu", max: { modeste: 2, correcte: 3, reputee: 5 } },
+    regulars: {
+      count: { bourg: 1, ville: 2, capitale: 3 },
+      pool: [
+        { key: "journalier", share: 2 },
+        { key: "artisan", share: 2 },
+        { key: "malfrat", share: 1 },
+      ],
+    },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 2 }, pool: TRAVELLERS },
+  },
+  fighting_pit: {
+    kind: "tavern",
+    head: { trade: "pit_master", archetype: "personnel_de_lieu", lives: false },
+    staff: { trade: "pit_fighter", archetype: "personnel_de_lieu", max: { modeste: 1, correcte: 2, reputee: 3 } },
+    regulars: {
+      count: { bourg: 3, ville: 5, capitale: 6 },
+      pool: [
+        { key: "joueur", share: 4 },
+        { key: "malfrat", share: 2 },
+        { key: "journalier", share: 2 },
+        { key: "pilier_de_bar", share: 1 },
+      ],
+    },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 1 }, pool: TRAVELLERS },
+  },
 };
 
 /**
@@ -230,6 +297,8 @@ function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType
   }
   return { count: base.count[settlement.zone] + plus, plus, pool };
 }
+/** V4-217 — les lieux du vice : des adultes seulement, au service comme parmi les habitués. */
+const LIEUX_D_ADULTES: ReadonlySet<OccupantPlaceType> = new Set(["smoking_den", "gambling_house", "brothel", "fighting_pit"]);
 
 const AGE_BANDS: readonly SettlementShare[] = [
   { key: "young", share: 25 },
@@ -278,6 +347,26 @@ function personFrom(
   const archetype = fixed.archetype ?? pickWeighted(fixed.pool ?? NO_POOL, rng) ?? "voyageur";
   const drawnAge = pickWeighted(AGE_BANDS, rng) as AgeBand;
   return { role, rank, seed, people, trade, ageBand: AGE_OF_ARCHETYPE[archetype] ?? drawnAge, archetype, places };
+}
+
+/** Combien de fois la part de la ville vaut la chance qu'un malfrat vende des drogues ; un autre habitué, la moitié de cette part. */
+const REVENDEURS_PARMI_LES_MALFRATS = 8;
+const OU_L_ON_REVEND: ReadonlySet<OccupantPlaceType> = new Set(["inn", "tavern", "market"]);
+
+/**
+ * V4-217 — ce que le vice de la ville fait d'une personne déjà tirée : qui
+ * revend, qui consomme. Des tirages à part, dérivés de sa graine : les gens
+ * d'une ville sans histoire, et l'ordre de `personFrom`, ne changent pas.
+ */
+function avecLeVice(settlement: SettlementBlockData, type: OccupantPlaceType, o: Occupant): Occupant {
+  const adulte = LIEUX_D_ADULTES.has(type) && o.ageBand === "young" ? { ...o, ageBand: "adult" as const } : o;
+  const part = settlement.history_present?.vice?.users ?? 0;
+  if (adulte.ageBand === "young") return adulte;
+  const tire = (nom: string, chance: number) => new SeededRng(deriveSeed(o.seed, nom)).nextInt(10_000) < chance * 10_000;
+  const revend = o.role === "regular" && OU_L_ON_REVEND.has(type) && tire("revend", o.archetype === "malfrat" ? part * REVENDEURS_PARMI_LES_MALFRATS : part / 2);
+  // À la fumerie, on vient pour ça ; le personnel, lui, travaille.
+  const consomme = type === "smoking_den" && o.role !== "head" && o.role !== "staff" ? o.archetype !== "revendeur" : !revend && part > 0 && tire("consomme", part);
+  return { ...adulte, ...(revend ? { archetype: "revendeur" } : {}), ...(consomme ? { consomme: true as const } : {}) };
 }
 
 /**
@@ -370,7 +459,8 @@ export function attachedPeople(settlement: SettlementBlockData, place: OccupantP
   }
 
   // V3.2-45 : une personne calculée ancrée dans le wiki garde sa graine ; là où elle aurait été, c'est elle.
-  return people.map((p) => {
+  return people.map((q) => {
+    const p = avecLeVice(settlement, place.type, q);
     const worker = seeded.get(p.seed);
     if (!worker) return p;
     const archetype = worker.archetype && archetypeParCle(worker.archetype) ? worker.archetype : null;
@@ -385,7 +475,7 @@ const PATRONS_PER_DAY: ByZone = { bourg: 3, ville: 6, capitale: 10 };
 const PATRON_ARRIVAL: readonly number[] = [1, 0, 0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 5, 4, 3, 3, 4, 6, 9, 10, 9, 6, 3, 2];
 
 /** Les lieux où passent des clients d'un soir. */
-const HAS_PATRONS: ReadonlySet<OccupantPlaceType> = new Set(["inn", "tavern"]);
+const HAS_PATRONS: ReadonlySet<OccupantPlaceType> = new Set(["inn", "tavern", "smoking_den", "gambling_house", "brothel", "fighting_pit"]);
 
 /**
  * Les clients d'un soir présents à cette heure : chacun a son heure
@@ -402,7 +492,7 @@ function patronsAt(settlement: SettlementBlockData, place: OccupantPlace, moment
     const from = Number(pickWeighted(arrivals, rng));
     const hours = between(1, 3, rng);
     if (moment.hour < from || moment.hour >= from + hours) continue;
-    patrons.push(personFrom(settlement, "patron", patrons.length, seed, { trade: null, archetype: "voyageur" }, {}));
+    patrons.push(avecLeVice(settlement, place.type, personFrom(settlement, "patron", patrons.length, seed, { trade: null, archetype: "voyageur" }, {})));
   }
   return patrons;
 }

@@ -210,3 +210,8 @@ export function attunementByDuTexteFr(texte: string | undefined): AttunementBy |
   if (classes.length === 0 || classes.length !== noms.length) return null;
   return { classes };
 }
+
+/** V4-102 : un consommable, pour son coût comme pour sa valeur : une potion, ou un objet que son propre usage consume. */
+export function estConsommable(categorie: string | null | undefined, activation: ActivationBlockData | null, itemKey: string): boolean {
+  return /potion/i.test(categorie ?? "") || (activation ? lancersDeLObjet(activation, { itemKey }).some((l) => l.consomme) : false);
+}

@@ -86,6 +86,7 @@ const MOTIVES_OF: Partial<Record<string, readonly Motive[]>> = {
   garde: ["duty", "protection"],
   pretre: ["faith", "knowledge", "serenity"],
   malfrat: ["wealth", "revenge", "conquest"],
+  revendeur: ["wealth", "comfort"],
   pilier_de_bar: ["comfort", "revenge"],
   joueur: ["wealth", "comfort"],
   saltimbanque: ["reputation", "comfort"],

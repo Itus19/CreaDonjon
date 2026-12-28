@@ -8,7 +8,7 @@ import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/r
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
-import { artefactsANaitre, histoireDArtefact, infoboxDArtefact } from "@/src/core/worldgen/history/artefacts";
+import { artefactsANaitre } from "@/src/core/worldgen/history/artefacts";
 import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
@@ -17,6 +17,7 @@ import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities"
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
 import { updateBlockContent } from "@/src/server/services/blocks";
 import { createImportedEntities } from "@/src/server/services/entities";
+import { blocsDesArtefacts } from "@/src/server/services/artefactsJouables";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 
 type TypedClient = SupabaseClient<Database>;
@@ -86,7 +87,7 @@ export async function revealPlacesAround(
  *
  * V3.2-199 — les artefacts dont le dernier lieu connu est l'un de ces lieux
  * naissent aussi (`ARTEFACTS_PAR_ARRIVEE` au plus) : page d'objet masquée,
- * infobox et « Histoire » réservées au MJ, lien vers leur lieu, et la figure
+ * ses blocs (`blocsDesArtefacts`, V4-51), lien vers leur lieu, et la figure
  * dont ils naissent les possède. Aucun chiffre de jeu (règles, pas l'IA).
  */
 export async function creerLesPagesDesVilles(
@@ -144,8 +145,6 @@ export async function creerLesPagesDesVilles(
   const pageDeRoyaume = (k: number) => created[sites.length + ruines.length + k];
   const pageDeFigure = (k: number) => created[sites.length + ruines.length + royaumes.length + k];
   const pageDArtefact = (k: number) => created[sites.length + ruines.length + royaumes.length + figures.length + k];
-  // Le nom d'un lieu de la carte ou d'une ruine, pour dire où un artefact a été vu la dernière fois.
-  const nomDuLieu = new Map([...map.world.sites, ...(map.world.freeSites ?? [])].map((s) => [s.id, s.name]));
 
   // V3.2-194 : chaque page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
   type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
@@ -166,11 +165,8 @@ export async function creerLesPagesDesVilles(
       const lignes = histoireDeFigure(f, entries);
       blocsHistoire.push({ entityId: pageDeFigure(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
     });
-    const nomDeFigure = new Map((resume.figures ?? []).map((f) => [`figure:${f[9][0]}`, f[0]]));
-    artefacts.forEach((a, k) => {
-      const lignes = histoireDArtefact(a, nomDuLieu.get(a.siteId) ?? a.siteId, a.figureId ? (nomDeFigure.get(a.figureId) ?? null) : null);
-      blocsHistoire.push({ entityId: pageDArtefact(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
-    });
+    // V3.2-199, V4-51 — ce qu'on dit de chaque artefact se lit ; ce qu'il est, qui le veut et son histoire sont au MJ.
+    blocsHistoire.push(...(await blocsDesArtefacts(supabase, { worldId: params.worldId, userId: params.userId, map, nes: artefacts.map((artefact, k) => ({ artefact, entityId: pageDArtefact(k).id })) })));
     royaumes.forEach((roy, k) => {
       const entityId = pageDeRoyaume(k).id;
       blocsHistoire.push(...histoire(entityId, { kind: "etat", stateId: roy.stateId }));
@@ -205,16 +201,6 @@ export async function creerLesPagesDesVilles(
           createdBy: params.userId,
         }))
       : []),
-    // V3.2-199 — l'infobox de chaque artefact, réservée au MJ ; aucun chiffre de jeu (ceux d'un objet viennent des règles).
-    ...artefacts.map((a, k) => ({
-      entityId: pageDArtefact(k).id,
-      blockType: "infobox",
-      display: defaultBlockDisplay("infobox", "Artefact") as unknown as Json,
-      data: infoboxDArtefact(a, nomDuLieu.get(a.siteId) ?? a.siteId) as unknown as Json,
-      displayOrder: 0,
-      visibilityLevel: "gm",
-      createdBy: params.userId,
-    })),
   ]);
 
   const factionOf = new Map(map.factions.map((f) => [f.stateId, f.entity.id]));

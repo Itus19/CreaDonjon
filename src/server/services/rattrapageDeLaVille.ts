@@ -9,7 +9,7 @@ import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { entreesDesEvenements, fusionnerEntrees, presentApres } from "@/src/core/worldgen/history/absence";
-import { presentDe, presentPourLaVille, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
+import { avecLaNatureDe, presentDe, presentPourLaVille, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
 import { rattraper } from "@/src/core/worldgen/history/rattrapage";
 import { laVisite, phraseDuChangement, type VisiteDeVille } from "@/src/core/worldgen/history/visite";
 import { VISITES_GARDEES } from "@/src/core/worldgen/history/visiteDeVille";
@@ -87,11 +87,13 @@ export async function rattraperLaVilleDeLaScene(
     // V4-220 : une famine ou une épidémie qui commence ou finit pendant ces saisons change le présent de la ville, et de elle seule.
     const etat = depuisInstantane(r.instantane);
     const resume = g.history ? resumeApresLeRattrapage(g.history, siteId, presentApres(g.world, etat, r.events), etat.year) : null;
+    const base = resume ?? g.history;
+    const histoire = base ? avecLaNatureDe(base, siteId, r.changements.nature) : null;
     const ecrit = await updateBlockContent(supabase, {
       id: blocGenere.id,
       expectedVersion: blocGenere.version,
       display: blocGenere.display,
-      data: { ...g, simulation: await compresserInstantane(r.instantane), ...(resume ? { history: resume } : {}) },
+      data: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) },
       visibilityLevel: blocGenere.visibility_level,
       visibilityScopeId: blocGenere.visibility_scope_id,
       changedBy: p.userId,
@@ -103,7 +105,7 @@ export async function rattraperLaVilleDeLaScene(
     }
     instantane = r.instantane;
     await ecrireLaFrise(supabase, { userId: p.userId, blocs, r, world: g.world, siteId, annee: instantane.etat.year });
-    const present = resume ? presentDe(siteId, resume, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
+    const present = resume && histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
     if (present) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: presentPourLaVille(present) });
   }
 

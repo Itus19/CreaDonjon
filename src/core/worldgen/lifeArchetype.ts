@@ -33,6 +33,7 @@ const RACINES: readonly (readonly [string, readonly string[]])[] = [
   ["saltimbanque", ["saltimbanque", "jongleu", "acrobate", "bateleu", "montreur"]],
   ["refugie", ["refugie", "exile"]],
   ["noble", ["noble", "baron", "comte", "duc", "duchesse", "marquis", "seigneur", "dame de", "chevalier", "roi", "reine", "prince", "bourgmestre"]],
+  ["revendeur", ["revendeu", "dealer", "trafiquant de drogue", "trafiquante de drogue", "marchand d opium", "marchande d opium"]],
   ["malfrat", ["voleu", "brigand", "bandit", "contrebandie", "receleu", "assassin", "malfrat", "coupe-jarret", "tire-laine", "pickpocket"]],
   ["messager", ["messager", "messagere", "coursier", "coursiere", "heraut", "crieu"]],
   ["marchand_etabli", ["marchand", "commercant", "negociant", "boutiquie", "epicie", "drapier", "changeu", "preteu", "banquie", "apothicaire", "libraire"]],
@@ -91,6 +92,7 @@ export const VIE_COULEURS: Readonly<Record<string, string>> = {
   pilier_de_bar: "--vie-loisir",
   joueur: "--vie-loisir",
   malfrat: "--vie-ombre",
+  revendeur: "--vie-ombre",
   enfant: "--vie-age",
   vieillard: "--vie-age",
 };

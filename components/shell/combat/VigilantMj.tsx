@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
-import { CLE_DEMANDE_VIGILANT, CLE_OFFRE_VIGILANT, partenairesVigilant, type LigneVigilant } from "@/src/core/rules/vigilant";
+import { CLE_DEMANDE_VIGILANT, CLE_OFFRE_VIGILANT, offreAMontrer, partenairesVigilant, type LigneVigilant } from "@/src/core/rules/vigilant";
 import { envoyerVigilantTable, type GesteVigilantTable } from "@/lib/ui/vigilantApi";
 
 const PUCE = "min-h-11 rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50";
@@ -14,10 +14,10 @@ function enLigneVigilant(l: CombatParticipantRow): LigneVigilant {
   return { id: l.id, label: l.label, initiative: l.initiative, isAlly: l.is_ally, conditions: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [], hidden: l.hidden_from_players };
 }
 
-/** Cette ligne a-t-elle quelque chose à dire de Vigilant (une offre ou une demande reçue) ? */
-export function aVigilant(l: CombatParticipantRow): boolean {
+/** Cette ligne a-t-elle quelque chose à dire de Vigilant (une offre qui a avec qui échanger, ou une demande reçue) ? */
+export function aVigilant(l: CombatParticipantRow, lignes: readonly CombatParticipantRow[]): boolean {
   const once = turnUsageOf(l.turn_usage).once;
-  return Boolean(once[CLE_OFFRE_VIGILANT] || once[CLE_DEMANDE_VIGILANT]);
+  return Boolean(once[CLE_DEMANDE_VIGILANT]) || (Boolean(once[CLE_OFFRE_VIGILANT]) && offreAMontrer(lignes.map(enLigneVigilant), l.id));
 }
 
 /**

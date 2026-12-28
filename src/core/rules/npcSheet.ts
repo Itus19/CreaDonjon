@@ -63,6 +63,7 @@ export const NPC_SHEET_BY_ARCHETYPE: Readonly<Record<string, NpcSheetKey>> = {
   saltimbanque: "commoner",
   refugie: "commoner",
   malfrat: "bandit",
+  revendeur: "bandit",
   noble: "noble",
   // V3.2-200 — les figures de l'histoire vivantes au présent.
   figure_general: "veteran",
