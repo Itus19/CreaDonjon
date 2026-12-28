@@ -1,6 +1,6 @@
 import * as Co from "./couches";
 import type { WorldSimState } from "./etat";
-import type { Cause } from "./journal";
+import { idOf, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -163,7 +163,7 @@ function fairNaitre(state: WorldSimState, e: number, year: number, monde: MondeS
       }
     }
   }
-  naitre(state, e, year, monde, tp, "secession", emit);
+  naitre(state, e, year, monde, tp, { kind: "limite", because: [] }, emit);
   for (const i of groupe) changerDeMaitre(state, i, e, year, tp);
 }
 
@@ -229,6 +229,8 @@ function regler(state: WorldSimState, year: number, graine: number, monde: Monde
       // Ses villes réglées la même année, chacune par un événement : partagées entre les États de la carte, ou libres.
       const e = ec.etat;
       const parts = new Map<number, number[]>();
+      // V4-231 : la chute découle du partage de ses villes, écrit juste avant elle.
+      const partages: string[] = [];
       for (let i = 0; i < monde.siteIds.length; i++) {
         if (state.politique.maitre[i] !== e || !state.sites[i].founded) continue;
         const due = carte.etat[i];
@@ -237,9 +239,11 @@ function regler(state: WorldSimState, year: number, graine: number, monde: Monde
       }
       for (const [due, villes] of [...parts].sort((x, y) => x[0] - y[0])) {
         const cedees = villes.filter((i) => changerDeMaitre(state, i, due, year, tp));
-        emit({ kind: "treaty", year, fromStateId: ids(e), toStateId: ids(due), siteIds: cedees.map((i) => monde.siteIds[i]), motive: "partage" }, { kind: "reglement", because: plausible(state, due, e) });
+        const partage: HistoryEvent = { kind: "treaty", year, fromStateId: ids(e), toStateId: ids(due), siteIds: cedees.map((i) => monde.siteIds[i]), motive: "partage" };
+        emit(partage, { kind: "reglement", because: plausible(state, due, e) });
+        partages.push(idOf(partage));
       }
-      tomber(state, e, year, "reglement", monde, tp, tg, emit);
+      tomber(state, e, year, "reglement", { kind: "reglement", because: partages }, monde, tp, tg, emit);
     }
   }
   // 2. Les guerres inventées encore ouvertes : la paix.

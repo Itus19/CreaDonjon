@@ -189,6 +189,8 @@ export default function TriggerSandbox() {
         return `${effect.who} prend la forme « ${effect.form} » (${effect.mode === "overlay" ? "physique" : "entière"})`;
       case "summon":
         return `${effect.who} invoque ${effect.count} × « ${effect.creature} »`;
+      case "fill_reservoir":
+        return `${effect.who} : réservoir ${effect.key} ${effect.mode === "set" ? "à" : "+"} ${effect.amount} (max ${effect.max})`;
       case "restore_resource":
         return `${effect.who} regagne ${effect.all ? "toutes ses utilisations" : effect.amount} (${effect.key})`;
     }

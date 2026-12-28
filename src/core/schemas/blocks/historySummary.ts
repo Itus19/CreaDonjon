@@ -12,6 +12,7 @@ import { zMores } from "../../worldgen/moeurs";
  */
 
 const zId = z.string().min(1).max(120);
+const zStatutLegal = z.number().int().min(0).max(4);
 const zAnnee = z.number().int();
 
 /** `[année, État]` : un maître successif ; `null` : la ville est libre. */
@@ -111,6 +112,31 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /**
+   * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le
+   * niveau de leurs prix (1 : l'ordinaire, non écrit), et l'événement où ils
+   * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
+   */
+  money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
+   * V4-217 (spec §13.5) — par État, le statut de ses quatre commerces de
+   * l'ombre (rangs de `STATUTS_LEGAUX`, dans l'ordre de
+   * `COMMERCES_DE_L_OMBRE`) ; par ville qui s'écarte de l'ordinaire, la part
+   * de ceux qui consomment et le poids du vice, en centièmes. Absent d'un
+   * résumé écrit avant.
+   */
+  vice: z
+    .object({
+      states: z.array(z.tuple([zId, z.tuple([zStatutLegal, zStatutLegal, zStatutLegal, zStatutLegal])])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(40), z.number().int().min(0).max(40)])).max(5_000),
+    })
+    .optional(),
+  /**
+   * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
+   * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
+   * une ville absente est à l'ordinaire. Absent d'un résumé écrit avant.
+   */
+  nature: z.array(z.tuple([zId, z.number().int().min(0).max(20), z.number().int().min(0).max(20)])).max(5_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 
@@ -153,11 +179,13 @@ export const zResumeLegende = z.tuple([
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
 
 /**
- * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne), nom,
- * dernier lieu connu (une ville ou une ruine), année du fait, figure, État.
+ * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne ; V4-51 :
+ * 3 bâton, 4 armure, 5 livre, 6 instrument, 7 sceau), nom, dernier lieu connu
+ * (une ville ou une ruine), année du fait, figure, État. Sa puissance et sa
+ * renommée ne se gardent pas : elles se redéduisent (`natureDesArtefacts.ts`).
  */
 export const zResumeArtefact = z.tuple([
-  z.number().int().min(0).max(2),
+  z.number().int().min(0).max(7),
   z.string().min(1).max(300),
   zId,
   zAnnee,
@@ -165,6 +193,49 @@ export const zResumeArtefact = z.tuple([
   zId.nullable(),
 ]);
 export type ResumeArtefact = z.infer<typeof zResumeArtefact>;
+
+/**
+ * V4-43 — un lieu d'aventure : genre (`GENRES_DE_LIEU`), nom, ville de la
+ * carte d'où l'on y va, distance en km, fait de la frise qui l'a vidé
+ * (`idOf`), emplacement d'une ville morte, État du fait. Son contenu ne se
+ * garde pas : il se redéduit, à graine fixe (`contenuDuLieu`).
+ */
+export const zResumeLieu = z.tuple([
+  z.number().int().min(0).max(7),
+  z.string().min(1).max(200),
+  zId,
+  z.number().nonnegative(),
+  z.string().min(1).max(200),
+  zId.nullable(),
+  zId.nullable(),
+]);
+export type ResumeLieu = z.infer<typeof zResumeLieu>;
+
+/**
+ * V4-45 — un fait entre deux camps, tel qu'il s'est passé : l'événement
+ * (`idOf`), le premier camp (qui attaque, qui prend, la foi qui naît), le
+ * second, l'issue (0 : personne ne gagne, 1 : le premier, 2 : le second), les
+ * morts de chacun, la ville en cause, l'État et le nom de la foi d'un schisme.
+ * La version de chaque peuple ne se garde pas : elle se redéduit (`recits.ts`).
+ */
+export const zResumeRecit = z.tuple([
+  z.string().min(1).max(400),
+  z.array(zId).min(1).max(200),
+  z.array(zId).min(1).max(200),
+  z.number().int().min(0).max(2),
+  z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]).nullable(),
+  zId.nullable(),
+  z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200)]).nullable(),
+]);
+export type ResumeRecit = z.infer<typeof zResumeRecit>;
+
+/**
+ * V4-45 — un nom qu'un État a effacé : 0 une maison déchue, 1 un culte
+ * interdit ; son identifiant, son nom, l'État, l'année, et ce qui en garde la
+ * trace (une ville d'un autre État, ou un lieu d'aventure).
+ */
+export const zResumeEfface = z.tuple([z.union([z.literal(0), z.literal(1)]), zId, z.string().min(1).max(200), zId, zAnnee, zId.nullable(), z.string().min(1).max(160).nullable()]);
+export type ResumeEfface = z.infer<typeof zResumeEfface>;
 
 export const zHistorySummary = z.object({
   __v: z.literal(1),
@@ -183,6 +254,12 @@ export const zHistorySummary = z.object({
   legends: z.array(zResumeLegende).max(500).optional(),
   /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */
   artefacts: z.array(zResumeArtefact).max(200).optional(),
+  /** V4-43 — les lieux d'aventure ; absents d'un résumé écrit avant ce ticket. */
+  places: z.array(zResumeLieu).max(5_000).optional(),
+  /** V4-45 — les faits dont chaque camp garde sa version ; absents d'un résumé écrit avant ce ticket. */
+  accounts: z.array(zResumeRecit).max(500).optional(),
+  /** V4-45 — les noms effacés, et qui s'en souvient ; absents d'un résumé écrit avant ce ticket. */
+  erased: z.array(zResumeEfface).max(500).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;

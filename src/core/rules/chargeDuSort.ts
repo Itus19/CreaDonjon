@@ -25,6 +25,8 @@ export function chargeDuSort(p: {
   level: number;
   /** Une variante (son `id`, l'énergie choisie), sinon le type de dégâts qui remplace celui du sort. */
   damageType?: string | null;
+  /** V4-197 (Sorts psychiques) : tous les dégâts du sort, variante comprise, passent dans ce type. */
+  convertirEn?: string | null;
 }): EffectsBlockData {
   const resume = spellSummary(p.effects);
   const variante = p.damageType ? p.effects.variants?.find((v) => v.id === p.damageType) : undefined;
@@ -33,6 +35,10 @@ export function chargeDuSort(p: {
     const de = resume.damageType;
     const vers = p.damageType;
     effects = surLesMontants(effects, (m) => (m.action === "deal_damage" && m.damage_type === de ? { ...m, damage_type: vers } : m));
+  }
+  if (p.convertirEn) {
+    const vers = p.convertirEn;
+    effects = surLesMontants(effects, (m) => (m.action === "deal_damage" ? { ...m, damage_type: vers } : m));
   }
   const base = resume.formula;
   if (p.scaling && base) {
