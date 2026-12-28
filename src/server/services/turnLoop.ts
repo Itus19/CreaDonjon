@@ -2171,8 +2171,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...faitsDeLaJustice, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...faitsDeLaJustice, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.
