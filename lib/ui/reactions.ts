@@ -35,6 +35,8 @@ export const zChoixReaction = z.object({
   autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
   /** V4-197 (Manœuvre tactique) : ces autres cibles sont des alliés qui reçoivent un ordre. */
   autres_allies: z.literal(true).optional(),
+  /** V4-197 (Échappatoire brumeuse) : les options qui peuvent suivre la téléportation de la suite ; une au choix, ou aucune. */
+  options_apres: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
 });
 export type ChoixReaction = z.infer<typeof zChoixReaction>;
 

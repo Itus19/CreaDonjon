@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ActionsMenu from "@/components/shared/ActionsMenu";
 import AnneauPv from "@/components/shell/initiative/AnneauPv";
 import { CROIX } from "@/components/blocks/EtatsEnCours";
 import { Bouclier, JaugeCirculaire } from "@/components/solo/FicheJouableEnTete";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
-import { fractionsAnneauPv, libelleMetres, visibiliteDuGeste, type CapsuleTour, type DroitsVolet } from "@/lib/ui/voletDeCombat";
+import { fractionsAnneauPv, visibiliteDuGeste, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 
 /**
  * V4-157 — le haut du volet de combat : le bandeau fusionné choisi par l'auteur
@@ -132,8 +132,10 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
           <div className="flex flex-col items-center gap-0.5">
             <div className="relative h-12 w-12" title={libellePv}>
               {anneau && <AnneauPv fractions={anneau} taille="h-12 w-12" />}
-              <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-ink">
-                {p.pv.current}/{p.pv.max}
+              {/* V4-166 : à trois chiffres, « 135/135 » déborde de l'anneau ; il passe sur deux lignes, sans descendre sous 12 px. */}
+              <span className={`absolute inset-0 flex items-center justify-center text-xs font-medium text-ink ${p.pv.max > 99 ? "flex-col leading-none" : ""}`}>
+                <span>{p.pv.current}{p.pv.max > 99 ? "" : `/${p.pv.max}`}</span>
+                {p.pv.max > 99 && <span className="text-ink-soft">/{p.pv.max}</span>}
               </span>
             </div>
             <span className="text-xs text-ink-muted">
@@ -170,38 +172,6 @@ export default function BandeauDeCombat(p: BandeauDeCombatProps) {
         )}
       </div>
     </div>
-  );
-}
-
-/**
- * La capsule du tour : Action, Bonus, Réaction (un point plein tant qu'ils sont
- * disponibles), les attaques restantes de l'action Attaque ouverte, et le
- * mouvement restant (barre et « 7,5 / 10,5 m »). Le budget vient du serveur,
- * déjà lu par l'appelant : la capsule ne charge rien.
- */
-export function CapsuleDuTour({ tour, reactionDepensee }: { tour: CapsuleTour; reactionDepensee: boolean | undefined }) {
-  const t = useTranslations("voletCombat");
-  const locale = useLocale();
-  const point = (libelle: string, disponible: boolean) => (
-    <span className={`inline-flex items-center gap-1 ${disponible ? "text-ink" : "text-ink-muted line-through"}`}>
-      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border ${disponible ? "border-accent bg-accent" : "border-edge"}`} />
-      {libelle}
-      {!disponible && <span className="sr-only"> ({t("depensee")})</span>}
-    </span>
-  );
-  return (
-    <section aria-label={t("tourAria")} className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-edge bg-panel-sunken px-3 py-1.5 text-xs">
-      {point(t("action"), tour.action)}
-      {tour.attaques > 0 && <span className="rounded-full border border-accent px-2 text-accent">{t("attaques", { n: tour.attaques })}</span>}
-      {point(t("bonus"), tour.bonus)}
-      {reactionDepensee !== undefined && point(t("reaction"), !reactionDepensee)}
-      {point(t("interaction"), tour.interaction)}
-      <span className="flex-1" />
-      <span role="img" aria-label={t("mouvement")} className="h-1.5 w-12 overflow-hidden rounded-full bg-panel">
-        <span className="block h-full rounded-full bg-accent" style={{ width: `${tour.fraction}%` }} />
-      </span>
-      <b className="font-medium tabular-nums text-ink">{libelleMetres(tour.metresRestants, tour.metresTotal, locale)}</b>
-    </section>
   );
 }
 

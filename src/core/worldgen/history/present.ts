@@ -1,6 +1,7 @@
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Mores } from "../moeurs";
+import { LIBRE, PART_ORDINAIRE } from "../vice";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -30,6 +31,10 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
+  monnaie: { prix: number; source: string } | null;
+  /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
+  vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -41,6 +46,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const touchee = present.towns.find((t) => t[0] === siteId);
   const maitre = ville?.masters[ville.masters.length - 1]?.[1] ?? null;
   const etat = maitre !== null ? present.states.find((s) => s[0] === maitre) : undefined;
+  const monnaie = maitre !== null ? present.money?.find((m) => m[0] === maitre) : undefined;
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
@@ -54,7 +60,39 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
+}
+
+/** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
+function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, siteId: string, maitre: string | null): NonNullable<PresentDeVille["vice"]> {
+  const ville = v.towns.find((t) => t[0] === siteId);
+  const etat = maitre !== null ? v.states.find((s) => s[0] === maitre) : undefined;
+  return {
+    consommateurs: ville ? ville[1] / 100 : PART_ORDINAIRE.consommateurs,
+    poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
+    statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
+  };
+}
+
+/** V4-79 — ce que l'histoire a laissé de bêtes autour d'une ville : 1, l'ordinaire du pays. */
+export interface NatureDuPresent {
+  gibier: number;
+  predateurs: number;
+}
+
+/** `null` : comme à l'ordinaire, ou une histoire plus ancienne. */
+export function natureDuPresent(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): NatureDuPresent | null {
+  const n = resume?.present?.nature?.find((t) => t[0] === siteId);
+  return n ? { gibier: n[1] / 10, predateurs: n[2] / 10 } : null;
+}
+
+/** Le résumé après le rattrapage d'une ville (V3.2-201) : seule sa ligne change. */
+export function avecLaNatureDe(resume: HistorySummary, siteId: string, nature: readonly [number, number] | null): HistorySummary {
+  if (!resume.present) return resume;
+  const autres = (resume.present.nature ?? []).filter((t) => t[0] !== siteId);
+  return { ...resume, present: { ...resume.present, nature: nature ? [...autres, [siteId, nature[0], nature[1]]] : autres } };
 }
 
 export const FAMINE_PRIX_MIN = 1.15;
@@ -81,5 +119,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

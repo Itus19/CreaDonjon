@@ -85,10 +85,24 @@ describe("le bilan alimentaire (V3.2-187)", () => {
     expect(stock[1]).toBe(150);
   });
 
-  it("les greniers ne gardent pas plus d'un an et demi de besoin", () => {
+  it("les greniers ne gardent pas plus de deux ans de besoin", () => {
     const stock = [150, 150];
     bilanAlimentaire(stock, [300, 300], besoin, voisins, tout, [0, 0]);
-    expect(stock).toEqual([150, 150]);
+    expect(stock).toEqual([200, 200]);
+  });
+
+  it("V4-232 : ce qu'une grosse voisine à court ne donne pas, une petite voisine aux greniers pleins le donne", () => {
+    // Presque tout le commerce passe par la ville 1, qui n'a rien ; la ville 2 a deux ans d'avance.
+    const etoile = [[1, 2], [0], [0]];
+    const commerce = { debut: Int32Array.from([0, 2, 3, 4]), volume: Float64Array.from([100, 1, 100, 1]) };
+    const stock = [0, 25, 200];
+    const manque = [0, 0, 0];
+    bilanAlimentaire(stock, [40, 100, 100], [100, 100, 100], etoile, [1, 1, 1], manque, commerce);
+    expect(manque[0]).toBe(0);
+    // Un lien fermé ne secourt toujours personne.
+    const ferme = [0, 25, 200];
+    bilanAlimentaire(ferme, [40, 100, 100], [100, 100, 100], etoile, [1, 1, 1], manque, { ...commerce, volume: Float64Array.from([100, 0, 100, 0]) });
+    expect(manque[0]).toBeGreaterThan(SEUIL_FAMINE);
   });
 });
 

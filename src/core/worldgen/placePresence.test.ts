@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occupantId, occupantLabel, occupantRoom, placeTypeOf, presenceDiff, settlementOf } from "./placePresence";
+import { etalDuLieu, occupantId, occupantLabel, occupantRoom, placeTypeOf, presenceDiff, settlementOf } from "./placePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 
 const entry = (label: string, value: string) => ({ label, value });
@@ -77,5 +77,19 @@ describe("personnes calculées dans la scène (V3.2-31)", () => {
   it("qui arrive et qui part entre deux heures", () => {
     expect(presenceDiff(["a", "b", "c"], ["b", "d"])).toEqual({ arrived: ["d"], left: ["a", "c"] });
     expect(presenceDiff(["a"], ["a"])).toEqual({ arrived: [], left: [] });
+  });
+});
+
+describe("etalDuLieu (V4-80)", () => {
+  it("reconnaît un marché et une herboristerie, à l'infobox ou au nom", () => {
+    expect(etalDuLieu("La place", [entry("Type", "Marché")])).toBe("market");
+    expect(etalDuLieu("Le marché aux poissons", [])).toBe("market");
+    expect(etalDuLieu("Le marché aux herbes", [])).toBe("herbalist");
+    expect(etalDuLieu("Chez Maëlle", [entry("Type", "Herboristerie")])).toBe("herbalist");
+  });
+
+  it("une auberge reste une table, même « de l'herboriste », et une forge ne tient pas d'étal", () => {
+    expect(etalDuLieu("L'auberge de l'Herboriste", [])).toBeNull();
+    expect(etalDuLieu("La Forge de Brann", [])).toBeNull();
   });
 });

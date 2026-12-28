@@ -15,7 +15,7 @@ import { cleanupCreated } from "../testUtils/cleanupCreated";
  * qui a déjà une carte la garde, rien n'est réécrit.
  *
  * Coût (docs/QUOTAS.md T1-T2) : un monde, une campagne, une scène, une fiche,
- * un bloc, six appels.
+ * un bloc, un marché et son bloc, sept appels.
  * Se saute sans `.env.local`.
  */
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -101,6 +101,18 @@ describe.skipIf(!hasCreds)("tirage de la carte d'un lieu (integration, base reel
   it("laisse passer la propriétaire, qui apprend que le monde n'a pas de générateurs", async () => {
     const result = await drawPriceListForBlock(owner.client, { blockId, userId: owner.id, locale: "fr" });
     expect(result).toEqual({ error: "no_generators" });
+  });
+
+  it("un marché n'a pas besoin des tables de la taverne : il garde seulement ce qu'il est (V4-80)", async () => {
+    const { data: marche, error } = await admin.from("entities").insert({ world_id: worldId, slug: `marche-${Date.now()}`, name: "Le marché du Fanal", entity_kind: "location", created_by: owner.id }).select("id").single();
+    if (error || !marche) throw new Error(error?.message ?? "creation marche echouee");
+    const { data: bloc, error: blocError } = await admin
+      .from("blocks")
+      .insert({ entity_id: marche.id, block_type: "price_list", display: { label: "Carte et tarifs", layout: "table" }, visibility_level: "public", created_by: owner.id, data: { __v: 1, wealth: null, seed: null, offers: [] } })
+      .select("id")
+      .single();
+    if (blocError || !bloc) throw new Error(blocError?.message ?? "creation bloc echouee");
+    expect(await drawPriceListForBlock(owner.client, { blockId: bloc.id, userId: owner.id, locale: "fr" })).toMatchObject({ data: { shop: "market", offers: [] } });
   });
 
   it("solo : sans scène posée, le motif le dit", async () => {

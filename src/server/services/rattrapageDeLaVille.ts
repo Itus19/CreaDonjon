@@ -8,6 +8,7 @@ import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWor
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { entreesDesEvenements, fusionnerEntrees } from "@/src/core/worldgen/history/absence";
+import { avecLaNatureDe } from "@/src/core/worldgen/history/present";
 import { rattraper } from "@/src/core/worldgen/history/rattrapage";
 import { laVisite, phraseDuChangement, type VisiteDeVille } from "@/src/core/worldgen/history/visite";
 import { VISITES_GARDEES } from "@/src/core/worldgen/history/visiteDeVille";
@@ -83,7 +84,7 @@ export async function rattraperLaVilleDeLaScene(
       id: blocGenere.id,
       expectedVersion: blocGenere.version,
       display: blocGenere.display,
-      data: { ...g, simulation: await compresserInstantane(r.instantane) },
+      data: { ...g, ...(g.history ? { history: avecLaNatureDe(g.history, siteId, r.changements.nature) } : {}), simulation: await compresserInstantane(r.instantane) },
       visibilityLevel: blocGenere.visibility_level,
       visibilityScopeId: blocGenere.visibility_scope_id,
       changedBy: p.userId,

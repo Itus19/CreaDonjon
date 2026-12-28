@@ -55,7 +55,7 @@ Ce qui **reste du tour** et la façon de se déplacer : action, action bonus, r�
 - Une pastille dépensée reste visible, barrée. « Finir le tour » est à droite du nom.
 - Un budget accordé par une règle (Sursaut d'action) ajoute une pastille, il n'ouvre rien d'autre.
 - **Où** : en tête du volet de combat à la table ; au-dessus de la barre « Que fais-tu ? » en solo. Le même composant.
-- **Composants d'aujourd'hui** : la capsule de `BandeauDeCombat`, `SelecteurDAllure`, `OrdreDesEffets` ; en solo `BandeauDuTour`.
+- **Composant commun** : `CapsuleDuTour` (V4-207), à la table et sous `BandeauDuTour` en solo. À côté d'elle à la table : `SelecteurDAllure`, `OrdreDesEffets`.
 
 ### 2.5 L'option au jet
 
@@ -114,6 +114,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.

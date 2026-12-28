@@ -4,6 +4,8 @@
 
 ## 1. Les bêtes du SRD 2024
 
+Le champ `xp` de `faune.json` (V4-78) recopie les points d'expérience de la fiche du SRD, ou de la fiche modèle ; un test les compare.
+
 Les clés sont celles de `data/srd/srd-2024.json`. Les 91 bêtes et nuées y sont, ce qu'un test vérifie (V4-74) : six manquaient à la liste du 9 décembre (allosaure, ankylosaure, archélon, hippopotame, mouche géante, ptéranodon).
 
 | Clé du SRD | Nom | Rôle | Biomes | Relief | Viande (kg) | Peau à vendre |
@@ -228,7 +230,18 @@ Sans fiche de combat : on ne se bat pas contre une perdrix. Pour une **traque** 
 | Écrevisse | ruisseaux | tempéré |
 | Hareng, morue | mer | froid, tempéré |
 | Dorade, thon | mer | tempéré, chaud |
+| Saupe des rêves (*Sarpa salpa*, Q1130118 ; V4-217) | côtes des mers chaudes | chaud |
 | Moules, huîtres, coques | côtes, à marée basse | tous |
+
+### Les bêtes dont on tire une drogue (V4-217)
+
+Liste de l'auteur, `docs/economie/substances.md` §2. Leur rôle est `vermin` : on ne les chasse pas, et aucune rencontre ne les tire.
+
+| Nom | Espèce | Wikidata | Biomes | Relief |
+|---|---|---|---|---|
+| Crapaud du désert | *Incilius alvarius* | Q10534901 | désert chaud |  |
+| Abeille du rhododendron | maison |  | forêt humide tempérée | montagne |
+| Mouche cantharide | *Lytta vesicatoria* | Q624996 | prairie, forêt tempérée de feuillus |  |
 
 ## 4. L'abondance de base, par biome et par famille
 
@@ -259,6 +272,6 @@ De 0 (rien) à 4 (foisonnant), avant la saison, la météo, l'année et la press
 
 ## 5. À relire par l'auteur
 
-1. La table des bêtes altérées (§1) : en particulier, faut-il que les formes géantes ne vivent **que** dans les terres marquées, ou seulement qu'elles y soient plus nombreuses ? Proposé : plus nombreuses, et rares ailleurs.
+1. La table des bêtes altérées (§1) : en particulier, faut-il que les formes géantes ne vivent **que** dans les terres marquées, ou seulement qu'elles y soient plus nombreuses ? Proposé : plus nombreuses, et rares ailleurs. C'est ce que V4-100 a codé (une rencontre de bêtes sur vingt dans un pays ordinaire).
 2. Les fiches modèles du gros gibier (§3) : simples, mais un phoque avec la fiche d'un sanglier peut te gêner.
 3. La table d'abondance (§4) : c'est elle qui fera dire au jeu « ici, le gibier foisonne ».

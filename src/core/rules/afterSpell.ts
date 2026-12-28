@@ -15,6 +15,14 @@ export interface CastSpellInfo {
   slotLevel: number;
   /** V4-197 : le sort rend des points de vie ; absent : non. */
   heals?: boolean;
+  /** V4-197 : les listes de classes du sort (`spell_casting.classes`) ; absentes, un filtre de liste refuse. */
+  classLists?: readonly string[];
+  /** V4-197 (Foulée des fées) : la clé du sort ; absente, un filtre de sorts refuse. */
+  spellKey?: string;
+  /** V4-197 (Magie envoûtante) : le sort se lance par l'action ; absent : non (un filtre d'action refuse). */
+  castByAction?: boolean;
+  /** V4-197 (Âme radiante) : les types des dégâts du sort (`radiant`) ; absents, un filtre de types refuse. */
+  damageTypes?: readonly string[];
 }
 
 /** Les écoles telles que les traductions françaises les écrivent (`ruleset_entry_translations`), vers leur nom anglais. */
@@ -42,6 +50,10 @@ export function spellCastMatches(trigger: SpellCastTrigger, cast: CastSpellInfo)
   if (trigger.with_slot && cast.slotLevel <= 0) return false;
   if (trigger.cantrip && cast.slotLevel !== 0) return false;
   if (trigger.heals && cast.heals !== true) return false;
+  if (trigger.class_list && !(cast.classLists ?? []).includes(trigger.class_list)) return false;
+  if (trigger.spells && (cast.spellKey === undefined || !trigger.spells.includes(cast.spellKey))) return false;
+  if (trigger.action_cast && cast.castByAction !== true) return false;
+  if (trigger.damage_types && !(cast.damageTypes ?? []).some((t) => trigger.damage_types!.includes(t.toLowerCase()))) return false;
   if (!trigger.schools) return true;
   const ecole = canonicalSchool(cast.school);
   return ecole !== null && trigger.schools.includes(ecole);
@@ -54,6 +66,8 @@ export interface SpellCastProposal {
   featureLabel: string;
   /** V4-197 (Coupe de vie) : l'utilisation suit un sort de soin (`heals`) ; elle se joue d'office en solo. */
   apresUnSoin?: true;
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : jouée d'office en solo après tout sort qui lui convient (`automatic`). */
+  dOffice?: true;
   /** V4-197 (esquisse A) : elle vise une créature, à `porteeM` mètres au plus (absente : sans limite connue). */
   cible?: { porteeM: number | null; soiFauteDeCible: boolean };
 }
@@ -66,8 +80,9 @@ export function proposalsAfterSpell(
   for (const f of features) {
     for (const a of f.activation?.activations ?? []) {
       if (a.trigger?.on !== "spell_cast" || !spellCastMatches(a.trigger, cast)) continue;
-      const visee = a.targets.kind === "creature" ? { cible: { porteeM: a.targets.range?.value ?? null, soiFauteDeCible: a.targets.self_if_none === true } } : {};
-      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...visee });
+      // V4-197 : une cible tirée au hasard ne se choisit pas.
+      const visee = a.targets.kind === "creature" && a.targets.random !== true ? { cible: { porteeM: a.targets.range?.value ?? null, soiFauteDeCible: a.targets.self_if_none === true } } : {};
+      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...(a.trigger.automatic ? { dOffice: true as const } : {}), ...visee });
     }
   }
   return out;
@@ -91,4 +106,24 @@ export function ciblesDeLaSuite(creatures: readonly CreatureAPortee[], acteurId:
   const autres = creatures.filter((c) => c.id !== acteurId);
   const aPortee = moi?.pos && porteeM !== null ? autres.filter((c) => c.pos !== null && Math.hypot(c.pos.x - moi.pos!.x, c.pos.y - moi.pos!.y) <= porteeM) : autres;
   return [...(moi ? [moi] : []), ...aPortee.filter((c) => c.camp === "ally"), ...aPortee.filter((c) => c.camp !== "ally")];
+}
+
+const motsDe = (s: string) => sansAccents(s).split(/[^a-z0-9]+/).filter((m) => m.length >= 4);
+
+/**
+ * V4-197 (Foulée des fées) — en solo, la suite d'un sort que la phrase choisit (« foulée brumeuse, provocatrice ») :
+ * chaque libellé compte ses mots (4 lettres ou plus) présents dans la phrase, hors ceux que toutes les suites partagent
+ * (« foulée ») ; la plus haute l'emporte, à égalité la plus courte. Aucun mot : aucune suite (le sort se joue seul). Pur.
+ */
+export function suiteNommeeDansLaPhrase<T extends { label: string }>(texte: string, suites: readonly T[]): T | null {
+  const phrase = new Set(motsDe(texte));
+  const listes = suites.map((s) => motsDe(s.label));
+  const communs = new Set(suites.length > 1 ? (listes[0] ?? []).filter((m) => listes.every((l) => l.includes(m))) : []);
+  let meilleure: { suite: T; score: number } | null = null;
+  for (const [i, suite] of suites.entries()) {
+    const score = new Set(listes[i]!.filter((m) => !communs.has(m) && phrase.has(m))).size;
+    if (score === 0) continue;
+    if (!meilleure || score > meilleure.score || (score === meilleure.score && suite.label.length < meilleure.suite.label.length)) meilleure = { suite, score };
+  }
+  return meilleure?.suite ?? null;
 }

@@ -186,6 +186,12 @@ export interface TurnContextInput {
    */
   weather: string | null;
   /**
+   * V4-81 — ce qui pousse et vit là, pour une scène dehors (`natureARaconter`),
+   * du plus utile au moins utile. Porteur de noms du monde : encadré. Absent
+   * dedans, en ville, en mer ou en combat.
+   */
+  nature?: string[];
+  /**
    * V3.2-231 (ADR 0139) — où en est le voyage (`ligneDeRoute`) : calculé par
    * le moteur, mais porteur de noms de la carte, donc encadré ; sa consigne
    * suit hors balise. Absent hors voyage.
@@ -295,6 +301,10 @@ export const NPC_ROLE_INSTRUCTION =
 export const QUEST_INSTRUCTION =
   "Consigne sur les quêtes : quand un PNJ présent confie au personnage une vraie tâche (retrouver, livrer, escorter, enquêter), propose-la dans new_quest : son donneur, un titre court, une à cinq étapes concrètes et l'enjeu. Si c'est une quête de quetes-a-confier, utilise quest_offer avec son id au lieu de new_quest. Le PNJ ne cite jamais de somme ni de récompense chiffrée : le moteur la fixe et l'affiche. La quête attend ensuite la réponse du joueur : ne raconte pas qu'il l'a acceptée.";
 
+/** V4-81 — un modèle ne sait pas ce qui pousse dans une taïga en automne : le moteur le dit, il n'y ajoute rien. */
+export const NATURE_INSTRUCTION =
+  "Glisse un de ces détails quand la scène s'y prête, sans le répéter d'un récit à l'autre. Ne nomme aucune autre plante ni aucun autre animal sauvage que ceux donnés ; une plante que le personnage ne sait pas nommer reste décrite, jamais nommée.";
+
 /** V3.2-100 — sans elle, le récit disait le personnage « frais et dispos » à 2 PV. */
 /** V3.2-170 — la réaction de la rue vient du moteur ; la narration la montre parfois, sans la changer. */
 export const STANDING_INSTRUCTION =
@@ -353,6 +363,7 @@ export function buildTurnContext(input: TurnContextInput): string {
     input.weather ? `Météo (calculée par le moteur, ne la change pas) :\n${input.weather}\n\n${WEATHER_INSTRUCTION}` : null,
     // V3.2-231 : la route, calculée par le moteur ; elle porte des noms de la carte, donc encadrée. Sa consigne, hors balise.
     input.road ? `${fenceUntrustedData("en-route", input.road)}\n\n${ROAD_INSTRUCTION}` : null,
+    (input.nature?.length ?? 0) > 0 ? `${fenceUntrustedData("nature-alentour", (input.nature ?? []).map((n) => `- ${n}`).join("\n"))}\n\nConsigne : ${NATURE_INSTRUCTION}` : null,
     input.locationDescription ? fenceUntrustedData("description-du-lieu", input.locationDescription) : null,
     wikiPart(input.wikiPassages),
     input.player
