@@ -128,7 +128,7 @@ export default function EcranDeBataille({
     <div className="@container flex h-[calc(100dvh-9rem)] min-h-[34rem] flex-col gap-2" data-testid="ecran-bataille" aria-label={t("aria")}>
       {barre}
       {messages}
-      <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
+      <div className="grid min-h-0 flex-1 grid-cols-[clamp(15rem,20cqi,17rem)_minmax(0,1fr)_clamp(20rem,32cqi,23rem)] gap-2">
         <aside className="min-h-0 overflow-y-auto rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" aria-label={t("ordreDuTour")}>
           <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => camps.get(id) ?? false} onSelection={onSelection} aRepondre={participantsARepondre(demandes)} />
         </aside>
@@ -136,7 +136,7 @@ export default function EcranDeBataille({
         <div ref={centre} className="flex min-h-0 min-w-0 flex-col">
           {barrePlan}
           <section className="flex min-h-0 flex-col gap-2 rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" style={{ flex: `${fraction} 1 0` }} data-testid="plan-mj">
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="zone-defilante flex-1">
             <PlanCombat
               remplir
               jetons={jetonsDepuisLignes(participants, actifId)}

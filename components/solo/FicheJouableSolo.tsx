@@ -631,7 +631,7 @@ export default function FicheJouableSolo({
 
   if (replie) return <BandeFiche jauges={jauges} variante="colonne" />;
   // V3.2-281 : le corps de la fiche (armes, jets, sorts) se calcule sur les règles ; il attend qu'elles arrivent.
-  if (blocks === "loading" || jauges === null || !rulesetPret) return <p className="text-sm text-ink-muted">Chargement…</p>;
+  if (blocks === "loading" || jauges === null || !rulesetPret) return <p className="truncate text-sm text-ink-muted">Chargement…</p>;
   if (blocks === "error" || !character) {
     return <p className="text-sm text-ink-muted">Aucune fiche de personnage — ouvre l&apos;onglet Personnage pour la créer.</p>;
   }

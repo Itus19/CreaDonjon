@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { fermerAuRedimensionnement, placeDuMenu } from "@/lib/ui/placeDuMenu";
 
 export interface ActionsMenuItem {
   label: string;
@@ -28,9 +29,7 @@ export default function ActionsMenu({
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(
-    null
-  );
+  const [rect, setRect] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -50,7 +49,9 @@ export default function ActionsMenu({
     }
     document.addEventListener("mousedown", onDocMouseDown);
     document.addEventListener("keydown", onKeyDown);
+    const nePlusEcouter = fermerAuRedimensionnement(() => setOpen(false));
     return () => {
+      nePlusEcouter();
       document.removeEventListener("mousedown", onDocMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -58,15 +59,8 @@ export default function ActionsMenu({
 
   function toggle() {
     if (!open && triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      const estimatedHeight = Math.min(200, items.length * 32 + 8);
-      const spaceBelow = window.innerHeight - r.bottom;
-      const openUpward = spaceBelow < estimatedHeight && r.top > spaceBelow;
-      setRect({
-        left: r.right - 160,
-        width: 160,
-        ...(openUpward ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
-      });
+      const hauteur = items.length * 32 + 8;
+      setRect(placeDuMenu(triggerRef.current.getBoundingClientRect(), { largeur: window.innerWidth, hauteur: window.innerHeight }, { hauteur, largeur: 160, aligne: "fin" }));
     }
     setOpen((v) => !v);
   }
@@ -95,8 +89,8 @@ export default function ActionsMenu({
           <div
             ref={panelRef}
             role="menu"
-            className="fixed z-[1000] overflow-hidden rounded-[14px] border border-edge-strong bg-panel-raised shadow-2xl backdrop-blur-[var(--blur)]"
-            style={{ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width }}
+            className="fixed z-[1000] overflow-y-auto overflow-x-hidden rounded-[14px] border border-edge-strong bg-panel-raised shadow-2xl backdrop-blur-[var(--blur)]"
+            style={rect}
           >
             {items.map((item) => (
               <button

@@ -335,13 +335,29 @@ export default function IntentBar({
 
   // Grandit avec son CONTENU (1 a 8 lignes) — colle a `scrollHeight`,
   // que le texte vienne de la frappe ou d'une valeur posee par du code.
-  useEffect(() => {
+  const ajusterHauteur = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     const maxHeight = LINE_HEIGHT_PX * MAX_LINES + FIELD_PADDING_PX;
-    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-  }, [text]);
+    // `scrollHeight` ne compte pas la bordure : sans elle, le champ manque de 2 px et montre un ascenseur pour rien (V4-253).
+    const bordure = el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.min(el.scrollHeight + bordure, maxHeight)}px`;
+  }, []);
+  useEffect(ajusterHauteur, [text, ajusterHauteur]);
+  // V4-253 : un volet qui s'ouvre ou une fenêtre rétrécie font passer la phrase à la ligne ; seule la largeur compte, sinon le champ s'observerait lui-même.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    let largeur = el.clientWidth;
+    const observateur = new ResizeObserver(() => {
+      if (el.clientWidth === largeur) return;
+      largeur = el.clientWidth;
+      ajusterHauteur();
+    });
+    observateur.observe(el);
+    return () => observateur.disconnect();
+  }, [ajusterHauteur]);
 
   // `actions` melange plusieurs familles sous le meme identifiant (« dex »
   // est a la fois un test et une sauvegarde) : la cle d'option porte donc

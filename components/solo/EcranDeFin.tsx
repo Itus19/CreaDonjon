@@ -161,8 +161,8 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
           {erreur ?? t("chargement")}
         </p>
       ) : (
-        // Sur grand écran, tout tient dans la hauteur (choix de l'auteur) ; sur petit écran, la page défile.
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-5 md:px-9 lg:h-dvh">
+        // Sur grand écran, tout tient dans la hauteur (choix de l'auteur) ; dans une fenêtre basse ou étroite, la page défile au lieu de couper les chiffres (V4-253).
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-5 md:px-9 grand-ecran:h-dvh">
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs uppercase tracking-[0.12em] text-danger">{t("etiquette")}</p>
@@ -214,7 +214,7 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
             )}
           </article>
 
-          <div className="grid gap-3 md:grid-cols-2 lg:min-h-0 lg:flex-1 xl:grid-cols-4">
+          <div className="grid gap-3 md:grid-cols-2 grand-ecran:min-h-0 grand-ecran:flex-1 xl:grid-cols-4">
             <Colonne titre={t("colCombat")} graphe={<Anneau gagnes={fin.chiffres.combatsGagnes} livres={fin.chiffres.combatsLivres} legende={t("combatsGagnes")} />}>
               <Ligne nom={t("armeFavorite")} valeur={v.armeFavorite?.nom ?? "–"} />
               <Ligne nom={t("coupsAuBut")} valeur={`${v.touches} / ${v.attaques}`} />
@@ -356,10 +356,10 @@ export default function EcranDeFin({ campaignId, onRevenu }: { campaignId: strin
 
 function Colonne({ titre, graphe, children }: { titre: string; graphe: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-edge bg-panel px-4 py-3 lg:min-h-0">
+    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-edge bg-panel px-4 py-3 grand-ecran:min-h-0">
       <h2 className="text-xs uppercase tracking-[0.12em] text-ink-soft">{titre}</h2>
       <div className="shrink-0">{graphe}</div>
-      <dl className="flex flex-col lg:min-h-0 lg:overflow-hidden">{children}</dl>
+      <dl className="flex flex-col grand-ecran:min-h-0 grand-ecran:overflow-hidden">{children}</dl>
     </section>
   );
 }

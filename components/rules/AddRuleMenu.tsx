@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { fermerAuRedimensionnement, placeDuMenu } from "@/lib/ui/placeDuMenu";
 import Link from "next/link";
 import { CLASSE_LIGNE, ContenuLigne, useRail } from "@/components/shell/Rail";
 
@@ -41,7 +42,7 @@ export default function AddRuleMenu({
 }) {
   const { replie } = useRail();
   const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<{ left: number; width: number; bottom: number } | null>(null);
+  const [rect, setRect] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -57,7 +58,9 @@ export default function AddRuleMenu({
     }
     document.addEventListener("mousedown", onDocMouseDown);
     document.addEventListener("keydown", onKeyDown);
+    const nePlusEcouter = fermerAuRedimensionnement(() => setOpen(false));
     return () => {
+      nePlusEcouter();
       document.removeEventListener("mousedown", onDocMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -65,8 +68,8 @@ export default function AddRuleMenu({
 
   function toggle() {
     if (!open && triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      setRect({ left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4 });
+      const hauteur = items.length * 45 + 8;
+      setRect(placeDuMenu(triggerRef.current.getBoundingClientRect(), { largeur: window.innerWidth, hauteur: window.innerHeight }, { hauteur, vers: "haut" }));
     }
     setOpen((v) => !v);
   }
@@ -96,8 +99,8 @@ export default function AddRuleMenu({
           <div
             ref={panelRef}
             role="menu"
-            className="fixed z-[1000] overflow-hidden rounded-md border border-edge-strong bg-panel-raised shadow-2xl"
-            style={{ bottom: rect.bottom, left: rect.left, minWidth: rect.width }}
+            className="fixed z-[1000] overflow-y-auto overflow-x-hidden rounded-md border border-edge-strong bg-panel-raised shadow-2xl"
+            style={rect}
           >
             {items.map((item) => [
               item.separateurAvant ? <div key={`${item.href}-trait`} role="separator" className="my-1 h-px bg-edge" /> : null,

@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { fermerAuRedimensionnement, placeDuMenu } from "@/lib/ui/placeDuMenu";
 import { useEditCommit } from "./EditCommitContext";
 
 export interface DropdownOption {
@@ -128,9 +129,7 @@ export default function Dropdown({
 }) {
   const [open, setOpen] = useState(false);
   const commit = useEditCommit();
-  const [rect, setRect] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(
-    null
-  );
+  const [rect, setRect] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -146,7 +145,9 @@ export default function Dropdown({
     }
     document.addEventListener("mousedown", onDocMouseDown);
     document.addEventListener("keydown", onKeyDown);
+    const nePlusEcouter = fermerAuRedimensionnement(() => setOpen(false));
     return () => {
+      nePlusEcouter();
       document.removeEventListener("mousedown", onDocMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -154,15 +155,9 @@ export default function Dropdown({
 
   function toggle() {
     if (!open && triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      const estimatedHeight = Math.min(240, options.length * 32 + 8);
-      const spaceBelow = window.innerHeight - r.bottom;
-      const openUpward = spaceBelow < estimatedHeight && r.top > spaceBelow;
-      setRect({
-        left: r.left,
-        width: r.width,
-        ...(openUpward ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
-      });
+      const groupes = new Set(options.flatMap((o) => o.groupe ?? [])).size;
+      const hauteur = Math.min(240, (options.length + groupes) * 32 + 8);
+      setRect(placeDuMenu(triggerRef.current.getBoundingClientRect(), { largeur: window.innerWidth, hauteur: window.innerHeight }, { hauteur }));
     }
     setOpen((v) => !v);
   }
@@ -207,8 +202,8 @@ export default function Dropdown({
           <div
             ref={panelRef}
             role="listbox"
-            className="fixed z-[1200] max-h-60 overflow-auto rounded-md border border-edge-strong bg-panel-raised shadow-2xl"
-            style={{ top: rect.top, bottom: rect.bottom, left: rect.left, minWidth: rect.width }}
+            className="fixed z-[1200] overflow-auto rounded-md border border-edge-strong bg-panel-raised shadow-2xl"
+            style={rect}
           >
             {options.map((opt, i) => (
               <Fragment key={opt.value}>
