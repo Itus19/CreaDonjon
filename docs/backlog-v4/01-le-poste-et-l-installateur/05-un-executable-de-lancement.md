@@ -43,3 +43,5 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 | Processus restants après la fermeture | aucun à 5 s | aucun |
 
 À refaire sur la Surface avec une partie solo ouverte et LM Studio allumé : l'app note elle-même sa mémoire dans `journal.log`, après une minute et à la fermeture.
+
+**Après le premier essai de l'auteur** (29 décembre 2026). Sur la Surface, le tout premier lancement a échoué, le second s'est ouvert en 7,4 s. Le serveur avait mis 10 s à démarrer et sa première page n'arrivait pas dans les 10 s laissées à chaque demande : l'app l'interrompait, la redemandait, puis renonçait après une minute. Cause la plus probable, non reproduite : des fichiers tout juste installés que l'antivirus lit un à un, et 1,6 Go de mémoire libre. Désormais (`poste/src/noyau/patience.ts`) l'app attend jusqu'à cinq minutes tant que son serveur vit, sans interrompre la première page ; elle dit à l'écran que ce lancement est plus long, note au journal chaque raison d'attendre, et redemande une fois la base avant de la dire injoignable.
