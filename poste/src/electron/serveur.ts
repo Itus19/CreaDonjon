@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { utilityProcess, type UtilityProcess } from "electron";
+import { attendreLeServeur } from "../noyau/patience";
 import { noter } from "./journal";
 
 /**
@@ -9,8 +10,6 @@ import { noter } from "./journal";
  * tombe, le système ferme aussi son fils.
  */
 export type Serveur = { readonly origine: string; arreter(): Promise<void>; readonly arrete: Promise<number> };
-
-const DELAI_DE_DEMARRAGE_MS = 60_000;
 
 function essayerPort(port: number): Promise<number | null> {
   return new Promise((rendre) => {
@@ -36,7 +35,7 @@ export async function choisirPort(prefere: number | null): Promise<number> {
   return port;
 }
 
-export async function demarrerServeur(dossierDeLApp: string, port: number, env: Record<string, string>): Promise<Serveur> {
+export async function demarrerServeur(dossierDeLApp: string, port: number, env: Record<string, string>, auRetard: () => void): Promise<Serveur> {
   const origine = `http://127.0.0.1:${port}`;
   const fils: UtilityProcess = utilityProcess.fork(join(__dirname, "depart.js"), [dossierDeLApp], {
     env,
@@ -63,22 +62,20 @@ export async function demarrerServeur(dossierDeLApp: string, port: number, env: 
     await Promise.race([arrete, new Promise((r) => setTimeout(r, 3000))]);
   };
 
-  const limite = Date.now() + DELAI_DE_DEMARRAGE_MS;
-  while (Date.now() < limite) {
-    if (!enVie) throw new Error(`Le serveur s'est arrêté (code ${await arrete}).`);
-    try {
-      const reponse = await fetch(`${origine}/login`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      if (reponse.status < 500) {
-        await reponse.body?.cancel();
-        pret = true;
-        return { origine, arreter, arrete };
-      }
-      noter(`serveur : /login répond ${reponse.status}`);
-    } catch {
-      // catch-attendu : le serveur n'écoute pas encore.
-    }
-    await new Promise((r) => setTimeout(r, 100));
+  const issue = await attendreLeServeur({
+    demander: async (delaiMs) => {
+      const reponse = await fetch(`${origine}/login`, { redirect: "manual", signal: AbortSignal.timeout(delaiMs) });
+      await reponse.body?.cancel();
+      return reponse.status;
+    },
+    enVie: () => enVie,
+    noter,
+    auRetard,
+  });
+  if (issue === "prete") {
+    pret = true;
+    return { origine, arreter, arrete };
   }
   await arreter();
-  throw new Error("Le serveur n'a pas répondu en une minute.");
+  throw new Error(issue === "arrete" ? `Le serveur s'est arrêté (code ${await arrete}).` : "Le serveur n'a pas répondu en cinq minutes.");
 }
