@@ -401,7 +401,7 @@ export default function EncounterBuilder({
             {savedEncounters.length === 0 ? (
               <p className="text-xs italic text-ink-muted">Aucune rencontre sauvegardée pour cette campagne.</p>
             ) : (
-              <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
+              <div className="zone-defilante flex max-h-64 flex-col gap-1.5">
                 {savedEncounters.map((e) => (
                   <button
                     key={e.id}

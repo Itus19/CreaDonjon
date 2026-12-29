@@ -104,7 +104,7 @@ export default function PageCahier({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-edge/60 pt-3">
+      <div className="zone-defilante flex-1 border-t border-edge/60 pt-3">
         {page.mode === "autre" ? (
           <LecturePage segments={page.segments} otherEntities={otherEntities} onOuvrirFiche={onOuvrirFiche} onOuvrirRegle={onOuvrirRegle} />
         ) : (

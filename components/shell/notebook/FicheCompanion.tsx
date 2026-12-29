@@ -82,7 +82,7 @@ export default function FicheCompanion({
           </button>
         </div>
       )}
-      <div className={`min-h-0 flex-1 overflow-y-auto ${dansFeuille ? "" : "p-4"}`}>
+      <div className={`min-h-0 flex-1 ${dansFeuille ? "zone-defilante" : "overflow-y-auto p-4"}`}>
         {error ? (
           <p className="text-sm text-danger">Fiche introuvable ou plus visible.</p>
         ) : !data ? (

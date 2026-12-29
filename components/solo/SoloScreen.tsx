@@ -539,7 +539,7 @@ export default function SoloScreen({
           />
         </div>
       )}
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} onScroll={onScroll} className="zone-defilante flex-1">
         {/* Sans scène posée, le panneau reste en tête : sans elle, le temps n'avance pas. */}
         {sansRecit && scene && <div className="mb-3"><LieuSansRecit scene={scene} /></div>}
         {sceneView === null && <ScenePanel campaignId={campaignId} scene={null} locations={locations} candidates={candidates} onChanged={apresChangementDeScene} />}

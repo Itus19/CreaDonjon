@@ -161,7 +161,7 @@ export default function EntityHistoryPanel({ entityId }: { entityId: string }) {
                 Sélectionnez deux révisions pour les comparer, ou restaurez-en une directement.
               </p>
 
-              <div className="flex flex-col gap-1 overflow-y-auto">
+              <div className="zone-defilante flex flex-col gap-1">
                 {revisions === null && <p className="text-xs text-ink-muted">Chargement…</p>}
                 {revisions?.length === 0 && <p className="text-xs text-ink-muted">Aucune révision.</p>}
                 {revisions?.map((revision) => (

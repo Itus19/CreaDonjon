@@ -89,7 +89,7 @@ export default function SommaireCahier({
 }) {
   return (
     <nav aria-label={titreSection} className="flex h-full min-h-0 flex-col gap-1 p-3">
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+      <div className="zone-defilante flex flex-1 flex-col gap-0.5">
         <div className="flex items-center justify-between px-2 pb-1">
           <Titre>{titreSection}</Titre>
           <span role="status" className="text-xs text-ink-muted">

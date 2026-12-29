@@ -44,7 +44,7 @@ export default function PeuplesDeLaCarte({
         </div>
       </div>
       <span className="text-xs text-ink-muted">{t("aide")}</span>
-      <ul className="grid max-h-72 grid-cols-1 gap-x-6 gap-y-1.5 overflow-y-auto sm:grid-cols-2">
+      <ul className="zone-defilante grid max-h-72 grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
         {peuples.map((p) => (
           <li key={p.id} className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 flex-col">

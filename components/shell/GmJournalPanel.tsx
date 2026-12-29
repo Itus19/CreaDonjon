@@ -183,7 +183,7 @@ export default function GmJournalPanel({ worldSlug }: { worldSlug: string }) {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="zone-defilante flex-1">
             {resultats.length === 0 ? (
               <p className="py-6 text-center text-sm text-ink-muted">{t("aucunResultat")}</p>
             ) : vue === "fiches" ? (

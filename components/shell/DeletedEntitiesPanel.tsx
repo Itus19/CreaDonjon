@@ -65,7 +65,7 @@ export default function DeletedEntitiesPanel({ worldSlug }: { worldSlug: string 
       {entities === null && <p className="text-xs text-ink-muted">…</p>}
       {entities && entities.length === 0 && <p className="text-xs text-ink-muted">{t("aucune")}</p>}
       {entities && entities.length > 0 && (
-        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-sm">
+        <ul className="zone-defilante flex flex-1 flex-col gap-1 text-sm">
           {entities.map((entity) => (
             <li key={entity.id} className="flex items-center justify-between gap-2 border-b border-edge/30 pb-1">
               <span className="min-w-0 text-ink">

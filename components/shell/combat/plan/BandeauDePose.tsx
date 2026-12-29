@@ -211,7 +211,7 @@ function ReglagesDeZone({ pose, jetons, onChanger }: { pose: PoseDeZone; jetons:
         </div>
       )}
       {pris.length > 0 && (
-        <ul className="flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-y-auto text-sm text-ink" aria-label={t("dedansTitre", { n: pris.length })}>
+        <ul className="zone-defilante flex max-h-28 flex-wrap gap-x-4 gap-y-1 text-sm text-ink" aria-label={t("dedansTitre", { n: pris.length })}>
           {pris.map((id) => (
             <li key={id} className="flex items-center gap-2">
               {choisir && (

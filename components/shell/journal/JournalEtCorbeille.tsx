@@ -12,7 +12,7 @@ import DeletedEntitiesPanel from "@/components/shell/DeletedEntitiesPanel";
 export default function JournalEtCorbeille({ worldSlug }: { worldSlug: string }) {
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto @5xl:flex-row @5xl:overflow-visible">
+      <div className="zone-defilante flex flex-1 flex-col gap-4 @5xl:m-0 @5xl:flex-row @5xl:overflow-visible @5xl:p-0">
         <div className="h-[75dvh] shrink-0 @5xl:h-auto @5xl:min-h-0 @5xl:flex-[2] @5xl:shrink">
           <GmJournalPanel worldSlug={worldSlug} />
         </div>

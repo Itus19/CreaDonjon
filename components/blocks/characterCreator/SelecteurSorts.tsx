@@ -109,7 +109,7 @@ export default function SelecteurSorts({
       {visibles.length === 0 ? (
         <p className="rounded-md border border-dashed border-edge px-3 py-2 text-sm text-ink-muted">{t("aucunSort")}</p>
       ) : (
-        <div className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2 overflow-y-auto pr-1">
+        <div className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] zone-defilante gap-2">
           {visibles.map((c) => {
             const estChoisi = choisis.includes(c.cle);
             const ecole = ecoleDuSort(blocs[c.cle]);
