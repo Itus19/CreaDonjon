@@ -155,66 +155,68 @@ export default function Sidebar({
           s'etire a la hauteur de sa rangee, marges comprises. */}
       <Rail ouvert={open} replie={replie} onBasculer={basculer} onFermer={() => setOpen(false)} titreFeuille={t("entitesDuMonde")}>
         <RailPart className="md:min-h-0 md:flex-1">
-          {/* `overflow-x-hidden` avec `overflow-y-auto` : sans lui, une barre
+          {/* `.zone-defilante` masque ce qui dépasse en largeur : sans cela, une barre
               horizontale apparait pendant l'animation de largeur du rail. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:gap-0.5 md:overflow-x-hidden md:p-2">
-            <EnTeteRail worldSlug={worldSlug} worldName={worldName} replie={replie} />
-            {/* V3.1-30 : la bascule Monde/Regles/MJ n'est plus dans la feuille (la
-                barre du telephone la remplace) ; « Recemment » prend la tete. */}
-            <div className="md:hidden">
-              <SectionRecemment worldSlug={worldSlug} espace="mj-monde" onNavigate={() => setOpen(false)} />
-            </div>
-            <SectionRailRows worldSlug={worldSlug} />
-            <RailFilet />
-            <CommandPalette
-              worldId={worldId}
-              worldSlug={worldSlug}
-              entities={entities}
-              declencheurRail={(ouvrir) => (
-                <RailRow icone={<IconeRail nom="loupe" />} libelle={t("rechercher")} onClick={ouvrir} />
-              )}
-            />
-            <Link
-              href={`/m/${worldSlug}/chronologie`}
-              onClick={() => setOpen(false)}
-              className="rounded px-2 py-1.5 text-sm text-ink-soft transition-colors hover:bg-panel-raised hover:text-ink md:hidden"
-            >
-              {t("chronologie")}
-            </Link>
-            <div className="hidden md:block">
-              <RailRow
-                href={`/m/${worldSlug}/chronologie`}
-                icone={<IconeRail nom="frise" />}
-                libelle={t("chronologie")}
-                actif={pathname === `/m/${worldSlug}/chronologie`}
+          <div className="flex min-h-0 flex-1 flex-col p-4 md:p-2">
+            <div className="zone-defilante zone-du-rail flex flex-1 flex-col gap-4 md:gap-0.5">
+              <EnTeteRail worldSlug={worldSlug} worldName={worldName} replie={replie} />
+              {/* V3.1-30 : la bascule Monde/Regles/MJ n'est plus dans la feuille (la
+                  barre du telephone la remplace) ; « Recemment » prend la tete. */}
+              <div className="md:hidden">
+                <SectionRecemment worldSlug={worldSlug} espace="mj-monde" onNavigate={() => setOpen(false)} />
+              </div>
+              <SectionRailRows worldSlug={worldSlug} />
+              <RailFilet />
+              <CommandPalette
+                worldId={worldId}
+                worldSlug={worldSlug}
+                entities={entities}
+                declencheurRail={(ouvrir) => (
+                  <RailRow icone={<IconeRail nom="loupe" />} libelle={t("rechercher")} onClick={ouvrir} />
+                )}
               />
-            </div>
-            {replie ? (
-              // Replie : une ligne par groupe, dont le menu flottant liste les
-              // entrees de premier niveau (liens identiques a ceux de l'arbre).
-              tree.map((groupe) => (
+              <Link
+                href={`/m/${worldSlug}/chronologie`}
+                onClick={() => setOpen(false)}
+                className="rounded px-2 py-1.5 text-sm text-ink-soft transition-colors hover:bg-panel-raised hover:text-ink md:hidden"
+              >
+                {t("chronologie")}
+              </Link>
+              <div className="hidden md:block">
                 <RailRow
-                  key={groupe.kind}
-                  icone={<IconeGroupe kind={groupe.kind} />}
-                  libelle={kindLabels[groupe.kind] ?? groupe.kind}
-                  actif={contientSlug(groupe.items, slugActif)}
-                  menu={(fermer) =>
-                    groupe.items.map((node) => (
-                      <LienEntiteMenu key={node.id} node={node} worldSlug={worldSlug} actif={node.slug === slugActif} fermer={fermer} />
-                    ))
-                  }
-                />
-              ))
-            ) : (
-              <div onClick={() => setOpen(false)}>
-                <EntityTree
-                  groups={tree}
-                  worldSlug={worldSlug}
-                  editable
-                  collapseStorageKey={`creadonjon:collapsed:entityTree:${worldSlug}`}
+                  href={`/m/${worldSlug}/chronologie`}
+                  icone={<IconeRail nom="frise" />}
+                  libelle={t("chronologie")}
+                  actif={pathname === `/m/${worldSlug}/chronologie`}
                 />
               </div>
-            )}
+              {replie ? (
+                // Replie : une ligne par groupe, dont le menu flottant liste les
+                // entrees de premier niveau (liens identiques a ceux de l'arbre).
+                tree.map((groupe) => (
+                  <RailRow
+                    key={groupe.kind}
+                    icone={<IconeGroupe kind={groupe.kind} />}
+                    libelle={kindLabels[groupe.kind] ?? groupe.kind}
+                    actif={contientSlug(groupe.items, slugActif)}
+                    menu={(fermer) =>
+                      groupe.items.map((node) => (
+                        <LienEntiteMenu key={node.id} node={node} worldSlug={worldSlug} actif={node.slug === slugActif} fermer={fermer} />
+                      ))
+                    }
+                  />
+                ))
+              ) : (
+                <div onClick={() => setOpen(false)}>
+                  <EntityTree
+                    groups={tree}
+                    worldSlug={worldSlug}
+                    editable
+                    collapseStorageKey={`creadonjon:collapsed:entityTree:${worldSlug}`}
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="border-t border-edge p-4 md:border-0 md:p-2">

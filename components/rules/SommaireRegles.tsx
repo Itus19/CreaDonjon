@@ -284,7 +284,7 @@ export default function SommaireRegles({ worldSlug, joueur = false, rail = false
         className="w-full rounded-full border border-edge bg-panel px-3 py-1.5 text-[12.5px] text-ink outline-none placeholder:text-ink-muted"
       />
 
-      <nav aria-label={t("sommaireRegles")} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
+      <nav aria-label={t("sommaireRegles")} className={`zone-defilante flex flex-1 flex-col gap-1 ${rail ? "zone-du-rail" : ""}`}>
         {recentes.length > 0 && (
           <section className="flex flex-col gap-1 pb-1">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{tLecteur("recemment")}</h2>

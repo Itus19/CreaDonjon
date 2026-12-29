@@ -105,7 +105,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
         className="rounded-md border border-edge bg-panel-raised px-3 py-1.5 text-sm text-ink outline-none placeholder:text-ink-muted"
       />
 
-      <nav aria-label={t("reglesDuMonde")} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <nav aria-label={t("reglesDuMonde")} className="zone-defilante flex flex-1 flex-col gap-3">
         {groups.length === 0 && <p className="px-1 text-sm text-ink-muted">{t("aucuneRegleTrouvee")}</p>}
         {groups.map(([entryType, items]) => (
           <RuleTypeGroup

@@ -95,6 +95,23 @@ body {
   padding: 6px;
 }
 
+/*
+ * V4-250 — la même zone dans le cadre étroit du rail (`p-2`, coins de 24 px) :
+ * 12 px libres n'y existent pas, et ses lignes n'ont qu'une barre intérieure au
+ * survol. L'ascenseur va dans la marge droite du cadre, à 2 px du bord, et sa
+ * course s'arrête avant l'arrondi. En bas, le dé déborde sur le cadre : la
+ * dernière ligne doit pouvoir monter au-dessus.
+ */
+@media (min-width: 768px) {
+  .zone-defilante.zone-du-rail {
+    margin: 0 -6px 0 0;
+    padding: 0 0 12px;
+  }
+  .zone-du-rail::-webkit-scrollbar-track {
+    margin-block: 14px;
+  }
+}
+
 /* Zone scrollable sans ascenseur visible (retour utilisateur, coquille
    joueur : sommaire Wiki/Regles) — reste scrollable a la molette/au
    toucher, seule l'apparence de la barre disparait. */

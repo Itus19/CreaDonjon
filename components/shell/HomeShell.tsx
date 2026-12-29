@@ -100,18 +100,20 @@ export default function HomeShell({
 
             <nav
               aria-label={t("navigation")}
-              className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-2 md:flex"
+              className="hidden min-h-0 flex-1 flex-col p-2 md:flex"
             >
-              {destinations.map((d) => (
-                <RailRow
-                  key={d}
-                  icone={<Icon name={d} />}
-                  libelle={libelles[d]}
-                  actif={destination === d}
-                  href={adresse(d)}
-                  onClick={adresse(d) === undefined ? () => choisir(d) : undefined}
-                />
-              ))}
+              <div className="zone-defilante zone-du-rail flex flex-1 flex-col gap-0.5">
+                {destinations.map((d) => (
+                  <RailRow
+                    key={d}
+                    icone={<Icon name={d} />}
+                    libelle={libelles[d]}
+                    actif={destination === d}
+                    href={adresse(d)}
+                    onClick={adresse(d) === undefined ? () => choisir(d) : undefined}
+                  />
+                ))}
+              </div>
             </nav>
 
             <form

@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
  * porte `.zone-defilante` (`app/globals.css`). Le compte ne peut que baisser ;
  * chaque ticket V4-250 à 257 abaisse le plafond dans le même commit.
  */
-const PLAFOND = 61;
+const PLAFOND = 57;
 
 function fichiers(dossier: string): string[] {
   return readdirSync(dossier).flatMap((nom) => {
