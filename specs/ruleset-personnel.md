@@ -58,7 +58,7 @@ Ce qui change :
 - le bloc `description` d'une fiche personnelle porte le texte complet (la transcription de l'auteur, ou la mécanique reformulée des fichiers de `data/personnel/`) ; `page_ref` reste possible, il n'est plus la règle ;
 - l'import se fait par `scripts/importer-regles-personnelles.ts`, qui lit un dossier hors de Git et écrit les fiches dans la variante personnelle, avec un `source_raw` de même forme que le SRD (la création de personnage les propose alors comme une règle du SRD).
 
-Ce qui ne change pas : **les garde-fous du §3 restent tous en place**, et ils comptent davantage puisque la prose est en base. Rien n'entre dans Git (§3.4, vérifié par `lib/regles-personnelles/horsGit.test.ts`) ; pas de lien public ni d'export (§3.1, §3.2) ; un lien de partage créé avant qu'une variante devienne personnelle ne montre plus aucune carte de règle (`resolveRuleRefPreviews`, audience `public`).
+Ce qui ne change pas : **les garde-fous du §3 restent tous en place**, et ils comptent davantage puisque la prose est en base. Rien n'entre dans Git (§3.4, vérifié par `lib/regles-personnelles/horsGit.test.ts`) ; pas d'export (§3.2) ; le wiki du monde peut être partagé (amendement du 29 décembre, ADR 0194), mais il ne montre aucune carte de règle (`resolveRuleRefPreviews`, audience `public`).
 
 Le reste de cette section décrit la position d'origine, pour mémoire.
 
@@ -106,6 +106,8 @@ Ce ne sont pas des avertissements dans l'interface. Ce sont des refus.
 
 ### 3.1 En base
 
+**Amendé le 29 décembre 2026 (ADR 0194)** : un lien `public_only` passe désormais (migration `20261229200000`). Le SQL ci-dessous est la forme d'origine.
+
 ```sql
 -- Un monde dont le ruleset par défaut est personnel ne peut pas être partagé.
 create or replace function app.forbid_share_personal_ruleset()
@@ -136,7 +138,8 @@ Traduction technique :
 | Action | Statut | Raison |
 |---|---|---|
 | Jouer une campagne avec des membres nommés | **autorisé** | un joueur qui voit un profil de créature à l'écran, c'est le MJ qui lit son livre à voix haute |
-| Lien de partage public ou anonyme | **refusé** | sortie du cercle privé |
+| Lien de partage du wiki (`public_only`) | **autorisé, sans aucune carte de règle** (ADR 0194) | le wiki est le texte de la table, les règles ne sortent pas |
+| Tout autre lien de partage anonyme | **refusé** | sortie du cercle privé |
 | Export contenant le ruleset | **refusé** | produit une copie transférable |
 | Transfert du ruleset vers un autre compte | **refusé** | idem |
 | Téléchargement du contenu par un joueur | **refusé** | chacun repartirait avec son exemplaire |
@@ -218,7 +221,7 @@ Après V1-D4 (l'éditeur manuel), dont il dépend.
 - Champ `page_ref` sur le bloc `description`, affiché comme référence et non comme contenu.
 
 **Critères d'acceptation**
-- [ ] Créer un lien de partage sur un monde en ruleset personnel lève une exception en base, pas seulement un message d'interface.
+- [ ] Un lien de partage autre que `public_only` sur un monde en ruleset personnel lève une exception en base ; le wiki partagé ne montre aucune carte de règle (ADR 0194).
 - [ ] Inviter un membre dans une campagne fondée sur un ruleset personnel est **autorisé**, avec un rappel explicite du cadre.
 - [ ] Un joueur ne peut ni exporter, ni télécharger le contenu du ruleset personnel — il le consulte en session, rien de plus.
 - [ ] L'export d'un tel monde ne contient aucune entrée de règle du ruleset personnel.
