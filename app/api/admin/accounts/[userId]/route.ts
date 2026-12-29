@@ -22,8 +22,12 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
 
   const result = await adminDeleteAccount(supabase, { callerId: user.id, targetUserId });
   if (!result.ok) {
-    const messages = { not_authorized: "Réservé au superadmin.", not_found: "Compte introuvable." };
-    const status = result.reason === "not_authorized" ? 403 : 404;
+    const messages = {
+      not_authorized: "Réservé au superadmin.",
+      not_found: "Compte introuvable.",
+      has_content: "Ce compte a écrit du contenu (fiches, blocs ou journal) : il ne peut pas être supprimé. Rien n'a été modifié.",
+    };
+    const status = { not_authorized: 403, not_found: 404, has_content: 409 }[result.reason];
     return NextResponse.json({ error: messages[result.reason] }, { status });
   }
   return NextResponse.json({ ok: true }, { status: 200 });

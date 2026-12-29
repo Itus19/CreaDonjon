@@ -15,7 +15,7 @@ import type { AppLogoKey } from "@/src/core/brand/identity";
 import type { CampaignInviteAdminSummary } from "@/src/server/services/campaignInvites";
 import type { AdminAccountRow } from "@/src/server/repos/account";
 import { delaiEcoule } from "@/lib/ui/accueil";
-import { aTraiter, compteurs, filtrerComptes, pourMemoire, tuileInitiale, type TuileAdmin } from "@/lib/ui/administration";
+import { aTraiter, compteurs, filtrerComptes, nomAvecNumero, pourMemoire, tuileInitiale, type TuileAdmin } from "@/lib/ui/administration";
 
 const ROLE_LABELS: Record<string, string> = { gm: "MJ", player: "Joueur" };
 
@@ -105,7 +105,7 @@ function LigneATraiter({
   );
 }
 
-/** Une ligne de compte : gestes d'`AccountAdminRow` inchangés. Jamais `handle_tag`. */
+/** Une ligne de compte : gestes d'`AccountAdminRow` inchangés ; le numéro suit le nom (ADR 0195). */
 function LigneCompte({
   account,
   allAccounts,
@@ -197,7 +197,7 @@ function LigneCompte({
 
   const targetOptions = [
     { value: "", label: "Choisir un compte…" },
-    ...allAccounts.filter((a) => a.id !== account.id).map((a) => ({ value: a.id, label: a.handle_name })),
+    ...allAccounts.filter((a) => a.id !== account.id).map((a) => ({ value: a.id, label: nomAvecNumero(a) })),
   ];
   const rulesetOptions = [
     { value: "", label: ownedRulesets === null ? "Chargement…" : "Choisir un ruleset…" },
@@ -216,7 +216,10 @@ function LigneCompte({
           {account.handle_name.charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-semibold text-ink">{account.handle_name}</span>
+          <span className="block truncate font-semibold text-ink">
+            {account.handle_name}
+            <span className="text-accent tabular-nums">#{account.handle_tag}</span>
+          </span>
           <small className="text-xs text-ink-muted">
             {t("depuisLe", {
               date: new Date(account.created_at).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }),
@@ -239,13 +242,13 @@ function LigneCompte({
           </span>
         )}
         <span className="col-start-3 row-start-1 justify-self-end lg:col-start-4">
-          <ActionsMenu items={actions} aria-label={`Actions sur le compte ${account.handle_name}`} />
+          <ActionsMenu items={actions} aria-label={`Actions sur le compte ${nomAvecNumero(account)}`} />
         </span>
       </div>
       <ConfirmDialog
         open={confirmingDelete}
         title="Supprimer ce compte ?"
-        message={`Le compte ${account.handle_name} est définitivement supprimé, ainsi que son accès à tous les mondes. Les fiches créées depuis ce compte sont conservées.`}
+        message={`Le compte ${nomAvecNumero(account)} est définitivement supprimé, ainsi que son accès à tous les mondes. Les fiches créées depuis ce compte sont conservées.`}
         confirmLabel="Supprimer le compte"
         danger
         onConfirm={deleteAccount}
@@ -510,7 +513,10 @@ export default function PageAdministration({
   const demandes = aTraiter(comptes);
   const memoire = pourMemoire(comptes);
   const comptesVisibles = filtrerComptes(comptes, recherche);
-  const nomDe = (id: string) => comptes.find((c) => c.id === id)?.handle_name ?? "";
+  const nomDe = (id: string) => {
+    const compte = comptes.find((c) => c.id === id);
+    return compte ? nomAvecNumero(compte) : "";
+  };
 
   const ilYa = useIlYa(maintenant);
 
@@ -605,7 +611,7 @@ export default function PageAdministration({
                 <LigneATraiter
                   key={c.id}
                   account={c}
-                  texte={t("demandeReinit", { nom: c.handle_name, delai: ilYa(c.password_reset_requested_at ?? "") })}
+                  texte={t("demandeReinit", { nom: nomAvecNumero(c), delai: ilYa(c.password_reset_requested_at ?? "") })}
                   onForced={apresForcer}
                 />
               ))}
@@ -618,7 +624,7 @@ export default function PageAdministration({
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-panel-raised font-bold text-ink" aria-hidden="true">
                     {c.handle_name.charAt(0).toUpperCase()}
                   </span>
-                  <span className="min-w-0 flex-1">{t("pourMemoire", { nom: c.handle_name })}</span>
+                  <span className="min-w-0 flex-1">{t("pourMemoire", { nom: nomAvecNumero(c) })}</span>
                 </li>
               ))}
             </ul>
