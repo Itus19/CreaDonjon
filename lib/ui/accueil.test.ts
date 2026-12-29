@@ -124,7 +124,7 @@ describe("premier onglet du téléphone (V3.1-35)", () => {
   });
 });
 
-describe("colonnesMondes (V4-248)", () => {
+describe("colonnesMondes (V4-249)", () => {
   const colonnes = (jeMene: number, jeJoue: number, enSolo: number) =>
     colonnesMondes({ jeMene: Array(jeMene).fill(0), jeJoue: Array(jeJoue).fill(0), enSolo: Array(enSolo).fill(0) });
 

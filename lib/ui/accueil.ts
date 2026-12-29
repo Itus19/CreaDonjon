@@ -51,7 +51,7 @@ export function premierOnglet(repartition: RepartitionMondes<unknown>): OngletMo
 }
 
 /**
- * Les colonnes de l'accueil sur grand écran (V4-248) : « En solo » sous « Je
+ * Les colonnes de l'accueil sur grand écran (V4-249) : « En solo » sous « Je
  * mène », « Je joue » à côté. Un groupe vide ne prend pas de place ; quand
  * « Je joue » est vide, « En solo » prend sa colonne plutôt que de laisser un trou.
  */

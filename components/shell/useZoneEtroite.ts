@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 
 /**
- * Vrai quand l'élément observé fait moins de `seuil` px de large (V4-248).
+ * Vrai quand l'élément observé fait moins de `seuil` px de large (V4-249).
  * `useMatchMedia` lit la fenêtre ; ici on lit la place qui reste une fois le
  * rail déplié ou replié. À réserver aux écrans qui changent de composants
  * (onglets, feuille du bas) : une simple affaire de colonnes se règle en CSS

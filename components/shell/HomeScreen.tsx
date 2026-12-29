@@ -411,7 +411,7 @@ export default function HomeScreen({
 
   const liste = (mondes: HomeWorldCard[]) => <ListeMondes mondes={mondes} selectedId={selectedId} onSelect={setSelectedId} />;
 
-  // V4-248 : la place que l'accueil a vraiment (rail déduit), pas la largeur de l'écran.
+  // V4-249 : la place que l'accueil a vraiment (rail déduit), pas la largeur de l'écran.
   // Étroit : la version à onglets du téléphone, à n'importe quelle taille de fenêtre.
   if (estTelephone || etroit) {
     return (

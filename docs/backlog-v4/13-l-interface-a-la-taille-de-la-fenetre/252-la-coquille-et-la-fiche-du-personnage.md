@@ -1,4 +1,4 @@
-# ☐ V4-251 — La coquille de la personne qui joue et la fiche du personnage · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V4-252 — La coquille de la personne qui joue et la fiche du personnage · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [13-l-interface-a-la-taille-de-la-fenetre](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,4 +15,4 @@ Thème : [13-l-interface-a-la-taille-de-la-fenetre](00-contexte.md) · Index : [
 - [ ] Au survol et au clavier, aucun contour coupé ; l'ascenseur ne touche ni ne recouvre rien.
 - [ ] Le téléphone n'a pas changé.
 
-**Dépend de.** V4-249.
+**Dépend de.** V4-250.

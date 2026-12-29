@@ -1,12 +1,12 @@
-# ☐ V4-249 — Le rail et les sommaires, dans une fenêtre basse · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☐ V4-256 — Le jeu à distance · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [13-l-interface-a-la-taille-de-la-fenetre](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
 **Objectif.** Ces écrans restent lisibles et complets à toute taille de fenêtre, sans changer de style.
 
 **À faire.**
-- Zones concernées : Le rail (`Rail.tsx`), `Sidebar.tsx`, `MjSidebar.tsx`, `RulesSidebar.tsx`, `SommaireRegles.tsx`.
-- Mesuré le 29 décembre à 1024 × 600 et 800 × 560 : l'ascenseur du monde se colle au bord arrondi du rail et passe sur le bouton de repli ; celui des règles touche le compteur de la catégorie ; dans une fenêtre basse, le dernier outil du MJ passe sous le dé.
+- Zones concernées : `components/distance/`.
+- Les dispositions choisies par l'auteur le 23 novembre restent ; elles s'appliquent selon la place mesurée.
 - Remplacer chaque `overflow-y-auto` nu par `.zone-defilante` (ADR 0192) et baisser le plafond de `lib/zonesDefilantes.test.ts` d'autant.
 - Remplacer les paliers d'écran (`md:`, `lg:`, `xl:`) par des paliers de place (`@container`) là où la largeur utile dépend du rail ou d'un volet.
 
@@ -15,4 +15,4 @@ Thème : [13-l-interface-a-la-taille-de-la-fenetre](00-contexte.md) · Index : [
 - [ ] Au survol et au clavier, aucun contour coupé ; l'ascenseur ne touche ni ne recouvre rien.
 - [ ] Le téléphone n'a pas changé.
 
-**Dépend de.** V4-248.
+**Dépend de.** V4-250.

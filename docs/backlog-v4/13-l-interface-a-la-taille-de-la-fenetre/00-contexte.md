@@ -4,4 +4,4 @@ Demande de l'auteur (29 décembre 2026, en essayant l'app installée) : « je me
 
 Le constat : la mise en place lit la largeur de la fenêtre (`md:`, `lg:`, `xl:`), pas la place qui reste une fois le rail et les volets ouverts. Et une zone qui défile coupe ce qui dépasse, dont le contour doré du survol (V3.2-207).
 
-La règle commune est l'ADR 0192. Ordre : V4-248, V4-249 (le rail, présent partout), puis les écrans, puis V4-256.
+La règle commune est l'ADR 0192. Ordre : V4-249, V4-250 (le rail, présent partout), puis les écrans, puis V4-257.

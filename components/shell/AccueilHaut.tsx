@@ -47,7 +47,7 @@ export default function AccueilHaut({
     return t("ilYaMaintenant");
   }
 
-  // V4-248 : une case sans contenu n'existe pas, sa place revient aux autres.
+  // V4-249 : une case sans contenu n'existe pas, sa place revient aux autres.
   if (seances.length === 0 && !reprise) return null;
   const classeCase = `min-w-0 rounded-lg border border-edge bg-panel p-3 ${enCases ? "flex h-full min-h-0 flex-col justify-center overflow-hidden" : "flex-1"}`;
 

@@ -1,4 +1,4 @@
-# ☑ V4-248 — L'accueil suit la fenêtre, et la zone qui défile ne coupe plus rien · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-249 — L'accueil suit la fenêtre, et la zone qui défile ne coupe plus rien · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [13-l-interface-a-la-taille-de-la-fenetre](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 

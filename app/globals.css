@@ -75,7 +75,7 @@ body {
 }
 
 /*
- * V4-248 — la zone qui défile. Un `overflow-y-auto` nu a deux défauts :
+ * V4-249 — la zone qui défile. Un `overflow-y-auto` nu a deux défauts :
  * l'ascenseur se colle au contenu, et le contour du survol (3,5 px hors du
  * bouton) ou du focus (4 px) est coupé au bord. Ici, 6 px de marge intérieure
  * tout autour, repris par une marge négative : le contenu reste aligné avec
