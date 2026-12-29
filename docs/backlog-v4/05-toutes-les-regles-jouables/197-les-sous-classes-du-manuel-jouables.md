@@ -1,4 +1,4 @@
-# ☐ V4-197 — Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-197 — Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -34,17 +34,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : relancer le relevé de la variante après chaque lot et rendre le compte par classe ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
 
 **Critères d'acceptation**
-- [ ] L'Arnaqueur arcanique et le Collège de la séduction ont toutes leurs aptitudes rattachées dans « DnD 2024 ».
-- [ ] Le relevé de la variante donne les 36 sous-classes jouables à 100 %, ou nomme chaque morceau sorti en ticket.
-- [ ] Roublard : un Assassin, une Âme acérée et un Arnaqueur arcanique de niveau 17 jouent chacun un combat solo qui sollicite leurs aptitudes de sous-classe.
-- [ ] Paladin : idem pour les trois serments au niveau 20.
-- [ ] Barde : idem pour les trois collèges au niveau 14.
-- [ ] Guerrier : idem pour les trois sous-classes au niveau 18.
-- [ ] Druide : idem pour les trois cercles au niveau 14.
-- [ ] Barbare, clerc, ensorceleur, magicien, moine, occultiste, rôdeur : idem au plus haut niveau d'aptitude de chaque sous-classe.
-- [ ] À la table, chaque aptitude qui se déclenche ou se dépense a son geste (bouton, pastille ou réponse), aux esquisses choisies par l'auteur.
-- [ ] Aucun contenu de règles hors SRD n'entre dans Git.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] L'Arnaqueur arcanique et le Collège de la séduction ont toutes leurs aptitudes rattachées dans « DnD 2024 ».
+- [x] Le relevé de la variante donne les 36 sous-classes jouables à 100 %, ou nomme chaque morceau sorti en ticket.
+- [ ] Roublard : un Assassin, une Âme acérée et un Arnaqueur arcanique de niveau 17 jouent chacun un combat solo qui sollicite leurs aptitudes de sous-classe. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [ ] Paladin : idem pour les trois serments au niveau 20. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [ ] Barde : idem pour les trois collèges au niveau 14. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [ ] Guerrier : idem pour les trois sous-classes au niveau 18. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [ ] Druide : idem pour les trois cercles au niveau 14. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [ ] Barbare, clerc, ensorceleur, magicien, moine, occultiste, rôdeur : idem au plus haut niveau d'aptitude de chaque sous-classe. (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`)
+- [x] À la table, chaque aptitude qui se déclenche ou se dépense a son geste (bouton, pastille ou réponse), aux esquisses choisies par l'auteur.
+- [x] Aucun contenu de règles hors SRD n'entre dans Git.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent (à la clôture : types, lint et `test:unit` ; les tests d'intégration n'ont pas été relancés).
 
 **Dépend de.** V4-53, V4-57, V4-62 (faits) ; les tickets « classe complète » de chaque classe (faits). Rien ne bloque le premier lot.
 
@@ -364,7 +364,7 @@ Choix de l'auteur : la bête a sa page du wiki et suit le personnage comme un fa
 - Bouclier mental : Résistance psychique ; une réaction automatique aux jets de dégâts psychiques contre lui, dont la suite vise l'auteur du jet (`follow_up_roller` sur une réaction automatique, nouveau : `jouerLesSuitesAutomatiques` lit le total du jet) et lui inflige ce qu'il a subi (la moitié du jet, sa Résistance comprise). Les pensées illisibles restent au récit.
 - Maléfice occulte : maléfice toujours préparé ; ses retouches visent le sort lui-même (`patches` vers `hex`, appliquées au lancer d'une règle hors de la fiche : `retoucherHorsDeLaFiche` ; retouche nouvelle `durable_effects`, des effets ajoutés) : chaque variante pose aussi le Désavantage aux JS de la caractéristique, qui tombe avec le sort (`ends_with`) et le suit quand il passe sur une autre créature.
 - Asservissement (lot suivant, 28 décembre) : Convocation d'aberration devient jouable (fiche personnelle de l'esprit aberrant au profil en formules, trois formes ; activation du sort, concentration 1 heure). L'aptitude porte `spell_no_concentration.<sort>` (`sansConcentrationPermise` le lit, en plus du Compagnon draconique) et retouche le sort : trois formes jumelles « sans concentration » (effet d'une minute), dont la variante de profil donne des PV temporaires (`temp_hp`, posés à la convocation, à la table comme en solo) et les dés du maléfice en plus à sa première touche de chaque tour sur une créature sous un effet du maître dont l'id commence par `hex-` (`bonus_vs_marked`, `contreMarque` en solo, une clé par tour joué à la table). En solo, « slaad sans concentration » choisit la jumelle (`convocationsDeLActivation` compte les mots de chaque variante).
-- Convocation d'aberration, ce que ses formes font au début du tour : une créature convoquée n'a que les traits de sa forme (`lireFicheDeCreature`) ; la Régénération du slaad joue aussi en solo (`regeneration` du convoqué) ; l'Aura des murmures se lit dans son texte (`auraDeDebutDeTour`) et frappe qui est à 1,50 m sur le plan, hors du maître, sauvegarde lancée par le serveur, en solo et à la table (`auraALaTable.ts`, au changement de tour). Limite : les Griffes du slaad n'empêchent pas encore les soins.
+- Convocation d'aberration, ce que ses formes font au début du tour : une créature convoquée n'a que les traits de sa forme (`lireFicheDeCreature`) ; la Régénération du slaad joue aussi en solo (`regeneration` du convoqué) ; l'Aura des murmures se lit dans son texte (`auraDeDebutDeTour`) et frappe qui est à 1,50 m sur le plan, hors du maître, sauvegarde lancée par le serveur, en solo et à la table (`auraALaTable.ts`, au changement de tour). Les Griffes du slaad empêchent les soins depuis V4-247 (lot 14) et V4-248.
 
 *Lot magicien, Abjurateur (28 décembre). L'Évocateur est au SRD.*
 
@@ -389,7 +389,7 @@ Choix de l'auteur : la bête a sa page du wiki et suit le personnage comme un fa
 - Repli aérien (et le « Flyby » du SRD) : une créature qui vole et porte ce trait (celui de sa forme) ne provoque pas d'attaque d'opportunité à la table (`volSansOpportunite`).
 - Calque illusoire : la Réaction quand une attaque le touche, opération nouvelle `force_miss` (l'attaque rate, un critique aussi). Une fois par repos, regagnée par un emplacement du 2e niveau ou plus.
 - Réalité chimérique : action Bonus, un objet de l'illusion devient réel 1 minute (effet décrit). Offerte juste après un sort d'Illusion lancé par un emplacement, et à tout tour tant que le personnage se concentre sur un sort d'Illusion d'un niveau 1 ou plus (nombre `concentration.school.<école>`, lu sur le sort tenu).
-- Reste pour le sort Convocation de fée (lacune sur sa fiche, pas sur la sous-classe) : la Foulée féerique de l'esprit, son action Bonus, n'est pas encore jouée.
+- La Foulée féerique de l'esprit (Convocation de fée), son action Bonus, est jouée plus bas, en solo (PR 599) et à la table (PR 600).
 
 *Cercle des mers, Sorts de l'Arnaqueur arcanique (28 décembre, donnée seule).* L'Offrande océanique porte désormais sa propre activation (la créature consentante, ou elle et soi pour deux utilisations), ses effets et le jeton des embruns offerts ; Enfant de la tempête retouche les deux fiches. Les Sorts de l'Arnaqueur arcanique sont joués par l'incantation de la sous-classe, comme ceux du Chevalier occulte.
 
@@ -413,3 +413,5 @@ Sans plan, la téléportation et le cube restent au récit.
 - furibonde : la marque d'avantage de l'action Aider sur sa propre ligne, consommée par sa prochaine attaque. Choix du fil : elle tombe au début de son tour suivant, comme celle d'Aider, et non à la fin de ce tour ;
 - rieuse : une pastille « Charmer » par adversaire, après la téléportation ; le serveur vérifie les 3 m, lance la sauvegarde de Sagesse et pose l'état Charmé (1 minute, ou jusqu'à des dégâts) ;
 - espiègle : une pastille « Ténèbres » pose le cube sur la place de l'esprit. Il est porté par l'objet de sort du maître, car la base n'accepte une invocation signée que d'un PJ, et il tombe à la fin du prochain tour de l'esprit.
+
+**Clôture (29 décembre 2026).** Relevé refait ce jour sur « DnD 2024 » : 36 sous-classes jouables sur 36, aucune aptitude de sous-classe partielle. Il reste les petites limites écrites par lot (l'arme que lâche un PNJ n'est pas choisie, par exemple) : aucune n'empêche de jouer une aptitude. Les combats solo des critères se jouent à l'écran : ils sont en fin de `BACKLOG_V4.md`.

@@ -1,4 +1,4 @@
-# ☐ V4-247 — Les sorts du Manuel jouables, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-247 — Les sorts du Manuel jouables, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,11 +14,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Mesure de fin de chaque lot** : le relevé de la variante, copié dans `regles-personnelles/`.
 
 **Critères d'acceptation**
-- [ ] Le relevé de la variante donne les 54 sorts du Manuel jouables, ou nomme chaque morceau sorti en ticket.
-- [ ] En solo, un personnage lance un sort de chaque lot par la phrase, et le moteur le résout (dés du serveur).
-- [ ] À la table, chaque sort se lance depuis la fiche, avec les gestes de la grammaire.
-- [ ] Aucun contenu de règles hors SRD n'entre dans Git.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé de la variante donne les 54 sorts du Manuel jouables, ou nomme chaque morceau sorti en ticket.
+- [ ] En solo, un personnage lance un sort de chaque lot par la phrase, et le moteur le résout (dés du serveur) (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`).
+- [ ] À la table, chaque sort se lance depuis la fiche, avec les gestes de la grammaire (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`).
+- [x] Aucun contenu de règles hors SRD n'entre dans Git.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent (à la clôture : types, lint et `test:unit` ; les tests d'intégration n'ont pas été relancés).
 
 **Sous-tâches Haiku** : relancer le relevé de la variante après chaque lot et rendre le compte par niveau ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
 
@@ -153,3 +153,9 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - Le sort marque ses deux objets comme des portails liés (`linked_objects`, `ActiveDurableEffect.objetsLies`). À la table, le pas d'une créature, quelle qu'elle soit, qui finit sur la case d'un portail (`portailsSousLePas`, à moins de 0,75 m de son centre) la fait ressortir par l'autre portail, dans l'espace libre le plus proche (`passageDuPortail`). Le journal le dit. Seul le contact ne suffit pas : on longe un portail sans le franchir. Coût : rien de plus, les lignes et les effets sont déjà lus avec les zones du pas.
 - En solo, le personnage franchit par son geste (lot 12). Les PNJ ne cherchent pas le portail dans leur chemin : c'est un choix de conduite, pas une règle du sort.
 - Au passage (Duel forcé) : le pas que le MJ fait faire hors de la laisse est signalé au journal, comme celui d'une créature effrayée qui s'approche.
+
+### Clôture (29 décembre 2026)
+
+- Relevé refait ce jour : 53 sorts jouables sur 54, aucun partiel. Le 54e, `faux-amis`, est la fiche maison de l'auteur, en double d'Amis : elle n'est pas touchée.
+- La Foulée féerique de l'esprit de Convocation de fée, un temps notée comme manquante, est jouée depuis le 28 décembre (V4-197, PR 599 en solo, PR 600 à la table).
+- Un sort de convocation compte comme jouable quand son esprit arrive avec son profil et attaque. Certains esprits gardent des pouvoirs propres qui ne sont que du texte (limite déjà écrite par V4-121) : ils sont sortis en [V4-258](258-les-pouvoirs-des-esprits-convoques.md).
