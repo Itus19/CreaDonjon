@@ -12,7 +12,9 @@ import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import AccueilHaut from "./AccueilHaut";
 import NouveauMonde from "./NouveauMonde";
 import PanneauSauvegarde from "@/components/solo/PanneauSauvegarde";
-import { formaterSeance, monPersonnage, ongletsMondes, premierOnglet, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
+import { colonnesMondes, formaterSeance, monPersonnage, ongletsMondes, premierOnglet, prochainesSeances, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
+import { useZoneEtroite } from "./useZoneEtroite";
+import { useDerniereVisite } from "./useRecents";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
 
 export interface HomeWorldCard {
@@ -45,6 +47,9 @@ function formatDate(iso: string): string {
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+
+/** Sous cette largeur (px), deux colonnes ne tiennent plus : l'accueil passe aux onglets. */
+const LARGEUR_ETROITE = 640;
 
 type DetailTab = "personnage" | "sauvegarde" | "journal" | "joueurs" | "acces" | "reglages";
 
@@ -175,7 +180,7 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
       {/* Cote joueur, pas de classeur : il n'a qu'une seule vue. Un
           classeur a un onglet est un cadre, pas des onglets. */}
       {isPlayer ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        <div className="zone-defilante flex flex-1 flex-col gap-3">
           <VoletJoueur world={world} aUneTable />
         </div>
       ) : (
@@ -190,85 +195,87 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
 
           {/* Seul le panneau defile : Rejoindre reste toujours visible,
               jamais au fond d'une zone qui defile. */}
-          <TabPanel idPrefix="accueil" value={tab} className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-edge bg-panel p-3">
-            {tab === "personnage" && (
-              <div className="flex flex-col gap-3">
-                <VoletJoueur world={world} aUneTable={false} />
-              </div>
-            )}
+          <TabPanel idPrefix="accueil" value={tab} className="mt-2 flex min-h-0 flex-1 flex-col rounded-lg border border-edge bg-panel p-3">
+            <div className="zone-defilante flex-1">
+              {tab === "personnage" && (
+                <div className="flex flex-col gap-3">
+                  <VoletJoueur world={world} aUneTable={false} />
+                </div>
+              )}
 
-            {tab === "journal" && (
-              <>
-                {loadError && <p className="text-xs text-danger">{loadError}</p>}
-                {entries === null && !loadError && <p className="text-xs text-ink-muted">…</p>}
-                {entries && entries.length === 0 && <p className="text-xs text-ink-muted">Aucune activité pour l&apos;instant.</p>}
-                {entries && entries.length > 0 && (
-                  <ul className="flex flex-col gap-1.5 text-xs">
-                    {entries.slice(0, 30).map((entry, i) => (
-                      <li key={i} className="border-b border-edge/30 pb-1">
-                        <span className={entry.source === "wiki" ? "text-accent" : "text-ink"}>
-                          {entry.source === "wiki" ? "wiki" : "jeu"}
-                        </span>{" "}
-                        <span className="text-ink-muted">
-                          {entry.label}
-                          {entry.entityName && <> — {entry.entityName}</>}
-                          {entry.blockLabel && <> ({entry.blockLabel})</>}
-                        </span>
-                        <div className="text-ink-muted">
-                          {entry.accountName} · {formatDateTime(entry.createdAt)}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
+              {tab === "journal" && (
+                <>
+                  {loadError && <p className="text-xs text-danger">{loadError}</p>}
+                  {entries === null && !loadError && <p className="text-xs text-ink-muted">…</p>}
+                  {entries && entries.length === 0 && <p className="text-xs text-ink-muted">Aucune activité pour l&apos;instant.</p>}
+                  {entries && entries.length > 0 && (
+                    <ul className="flex flex-col gap-1.5 text-xs">
+                      {entries.slice(0, 30).map((entry, i) => (
+                        <li key={i} className="border-b border-edge/30 pb-1">
+                          <span className={entry.source === "wiki" ? "text-accent" : "text-ink"}>
+                            {entry.source === "wiki" ? "wiki" : "jeu"}
+                          </span>{" "}
+                          <span className="text-ink-muted">
+                            {entry.label}
+                            {entry.entityName && <> — {entry.entityName}</>}
+                            {entry.blockLabel && <> ({entry.blockLabel})</>}
+                          </span>
+                          <div className="text-ink-muted">
+                            {entry.accountName} · {formatDateTime(entry.createdAt)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
 
-            {/* Memes donnees que la carte de la colonne de gauche
-                (`HomeWorldCard.players`), au large. La carte les garde pour
-                l'instant : les alleger est une decision de l'auteur, pas une
-                traine de ce lot. */}
-            {tab === "joueurs" && (
-              <>
-                {world.gmNames.length > 0 && (
-                  <p className="text-xs text-ink-muted">MJ : {world.gmNames.join(", ")}</p>
-                )}
-                {world.players.length === 0 ? (
-                  <p className="mt-1 text-xs text-ink-muted">Aucun joueur.</p>
-                ) : (
-                  <ul className="mt-1 flex flex-col gap-1 text-sm">
-                    {world.players.map((pc) => (
-                      <li key={pc.entityId} className="border-b border-edge/30 pb-1 text-ink-muted">
-                        <span className="text-ink">{pc.name}</span>
-                        {(pc.speciesLabel || pc.classesLabel) && (
-                          <> — {[pc.speciesLabel, pc.classesLabel].filter(Boolean).join(" · ")}</>
-                        )}
-                        {pc.claimedByDisplayName && <> · jouée par {pc.claimedByDisplayName}</>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
+              {/* Memes donnees que la carte de la colonne de gauche
+                  (`HomeWorldCard.players`), au large. La carte les garde pour
+                  l'instant : les alleger est une decision de l'auteur, pas une
+                  traine de ce lot. */}
+              {tab === "joueurs" && (
+                <>
+                  {world.gmNames.length > 0 && (
+                    <p className="text-xs text-ink-muted">MJ : {world.gmNames.join(", ")}</p>
+                  )}
+                  {world.players.length === 0 ? (
+                    <p className="mt-1 text-xs text-ink-muted">Aucun joueur.</p>
+                  ) : (
+                    <ul className="mt-1 flex flex-col gap-1 text-sm">
+                      {world.players.map((pc) => (
+                        <li key={pc.entityId} className="border-b border-edge/30 pb-1 text-ink-muted">
+                          <span className="text-ink">{pc.name}</span>
+                          {(pc.speciesLabel || pc.classesLabel) && (
+                            <> — {[pc.speciesLabel, pc.classesLabel].filter(Boolean).join(" · ")}</>
+                          )}
+                          {pc.claimedByDisplayName && <> · jouée par {pc.claimedByDisplayName}</>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
 
-            {/* `InviteLinkPanel` existait deja (V2-M4) et ne prend qu'un
-                `campaignId` : aucune route serveur ajoutee pour cet onglet,
-                il tape le GET `/api/campaigns/[id]/invites` deja en place. */}
-            {tab === "acces" && world.campaignId && <InviteLinkPanel campaignId={world.campaignId} />}
+              {/* `InviteLinkPanel` existait deja (V2-M4) et ne prend qu'un
+                  `campaignId` : aucune route serveur ajoutee pour cet onglet,
+                  il tape le GET `/api/campaigns/[id]/invites` deja en place. */}
+              {tab === "acces" && world.campaignId && <InviteLinkPanel campaignId={world.campaignId} />}
 
-            {tab === "sauvegarde" && world.campaignId && <PanneauSauvegarde campaignId={world.campaignId} />}
+              {tab === "sauvegarde" && world.campaignId && <PanneauSauvegarde campaignId={world.campaignId} />}
 
-            {tab === "reglages" && (
-              <WorldCardActions
-                worldId={world.id}
-                worldSlug={world.slug}
-                worldName={world.name}
-                campaignId={world.campaignId}
-                campaignName={world.campaignName}
-                isOwner={world.ownerId === currentUserId}
-                canUseSoloMode={canUseSoloMode}
-              />
-            )}
+              {tab === "reglages" && (
+                <WorldCardActions
+                  worldId={world.id}
+                  worldSlug={world.slug}
+                  worldName={world.name}
+                  campaignId={world.campaignId}
+                  campaignName={world.campaignName}
+                  isOwner={world.ownerId === currentUserId}
+                  canUseSoloMode={canUseSoloMode}
+                />
+              )}
+            </div>
           </TabPanel>
         </div>
       )}
@@ -385,7 +392,11 @@ export default function HomeScreen({
   const repartition = repartirMondes(worlds);
   const [onglet, setOnglet] = useState<OngletMondes>(() => premierOnglet(repartition));
   const onglets = ongletsMondes(repartition, canUseSoloMode);
-  const afficheSolo = onglets.includes("solo");
+  const [zone, etroit] = useZoneEtroite(LARGEUR_ETROITE);
+  const seances = prochainesSeances(worlds);
+  const visite = useDerniereVisite();
+  const mondeVisite = visite && worlds.find((m) => m.slug === visite.worldSlug);
+  const reprise = visite && mondeVisite ? { visite, monde: mondeVisite } : null;
 
   const detail = selected && (
     // `key` force un remontage complet a chaque changement de monde
@@ -398,21 +409,24 @@ export default function HomeScreen({
     <WorldDetail key={selected.id} world={selected} currentUserId={currentUserId} canUseSoloMode={canUseSoloMode} />
   );
 
-  const nouveauMonde = <NouveauMonde menerPartie={menerPartie} jouerSolo={jouerSolo} pleineLargeur={estTelephone} />;
+  const liste = (mondes: HomeWorldCard[]) => <ListeMondes mondes={mondes} selectedId={selectedId} onSelect={setSelectedId} />;
 
-  if (estTelephone) {
-    const liste = onglet === "mene" ? repartition.jeMene : onglet === "joue" ? repartition.jeJoue : repartition.enSolo;
+  // V4-248 : la place que l'accueil a vraiment (rail déduit), pas la largeur de l'écran.
+  // Étroit : la version à onglets du téléphone, à n'importe quelle taille de fenêtre.
+  if (estTelephone || etroit) {
     return (
-      <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
-        {nouveauMonde}
-        <AccueilHaut mondes={worlds} />
-        <Tabs<OngletMondes>
-          aria-label={t("mondesAria")}
-          value={onglet}
-          onChange={setOnglet}
-          items={onglets.map((o) => ({ value: o, label: t(o === "mene" ? "colMene" : o === "joue" ? "colJoue" : "colSolo") }))}
-        />
-        <ListeMondes mondes={liste} selectedId={selectedId} onSelect={setSelectedId} />
+      <div ref={zone} className="flex h-full min-h-0 flex-col">
+        <div className="zone-defilante flex flex-1 flex-col gap-3">
+          <NouveauMonde menerPartie={menerPartie} jouerSolo={jouerSolo} pleineLargeur />
+          <AccueilHaut seances={seances} reprise={reprise} />
+          <Tabs<OngletMondes>
+            aria-label={t("mondesAria")}
+            value={onglet}
+            onChange={setOnglet}
+            items={onglets.map((o) => ({ value: o, label: t(o === "mene" ? "colMene" : o === "joue" ? "colJoue" : "colSolo") }))}
+          />
+          {liste(onglet === "mene" ? repartition.jeMene : onglet === "joue" ? repartition.jeJoue : repartition.enSolo)}
+        </div>
         {selected && (
           <FeuilleDuBas titre={selected.name} titreVisible onFermer={() => setSelectedId(null)}>
             <div className="flex min-h-[55dvh] flex-col">{detail}</div>
@@ -422,40 +436,60 @@ export default function HomeScreen({
     );
   }
 
-  // AG-17 : la bande du haut et le contenu partagent la même grille à trois
-  // colonnes (même écart, mêmes bords) ; les trois cases du haut ont la même hauteur.
-  const colonnes = "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]";
+  const colonnes = colonnesMondes(repartition);
+  const nouveauMonde = <NouveauMonde menerPartie={menerPartie} jouerSolo={jouerSolo} enCase />;
+  const avecBande = seances.length > 0 || reprise !== null;
+  // Moyen : les listes l'une sous l'autre, le détail à côté. Large : une colonne par groupe.
+  const deuxGroupes = colonnes.length === 2;
+  const troisPistes = "@5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]";
+  const pistes = `grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] ${deuxGroupes ? troisPistes : ""}`;
+  // Les cases du haut tombent sur les colonnes du dessous ; une case seule prend la place des deux.
+  const pistesBande =
+    seances.length > 0 && reprise
+      ? `grid-cols-3 ${deuxGroupes ? troisPistes : ""}`
+      : `${pistes} ${deuxGroupes ? "@5xl:[&>:last-child]:col-span-2" : ""}`;
+  // Une fenêtre basse garde la place pour le contenu.
+  const hauteurCase = "h-[88px] [@media(max-height:640px)]:h-16";
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto xl:overflow-hidden">
-      <div className={`grid shrink-0 gap-4 md:grid-cols-2 xl:h-[88px] ${colonnes}`}>
-        <NouveauMonde menerPartie={menerPartie} jouerSolo={jouerSolo} enCase />
-        <AccueilHaut mondes={worlds} enCases />
-      </div>
-
-      {/* `min-w-0` sur les pistes : le contenu le plus large ne doit pas pousser la colonne au-dela du cadre. */}
-      <div className={`grid min-h-0 gap-4 md:grid-cols-2 xl:flex-1 xl:overflow-hidden ${colonnes}`}>
-        <div className="flex min-h-0 min-w-0 flex-col gap-2 xl:overflow-y-auto">
-          <TitreColonne>{t("colMene")}</TitreColonne>
-          <ListeMondes mondes={repartition.jeMene} selectedId={selectedId} onSelect={setSelectedId} />
-          {afficheSolo && (
-            <>
-              <div className="mt-2">
-                <TitreColonne>{t("colSolo")}</TitreColonne>
+    <div ref={zone} className="@container flex h-full min-h-0 flex-col gap-4">
+      {/* Les cases du haut n'existent que si elles ont quelque chose à dire ; sinon
+          « Nouveau monde » coiffe la première colonne et le reste monte. */}
+      {avecBande && (
+        <div className={`grid shrink-0 gap-4 ${pistesBande} ${hauteurCase}`}>
+          {nouveauMonde}
+          <AccueilHaut seances={seances} reprise={reprise} enCases />
+        </div>
+      )}
+      <div className={`grid min-h-0 flex-1 gap-4 ${pistes}`}>
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          {!avecBande && <div className={`shrink-0 ${hauteurCase}`}>{nouveauMonde}</div>}
+          {/* Moyen : cette zone porte toutes les listes. Large : la première colonne seulement. */}
+          <div className="zone-defilante flex flex-1 flex-col gap-4">
+            {colonnes.map((groupes, i) => (
+              <div key={i} className={`flex flex-col gap-4 ${i > 0 ? "@5xl:hidden" : ""}`}>
+                {groupes.map(groupe)}
               </div>
-              <ListeMondes mondes={repartition.enSolo} selectedId={selectedId} onSelect={setSelectedId} />
-            </>
-          )}
+            ))}
+          </div>
         </div>
-
-        <div className="flex min-h-0 min-w-0 flex-col gap-2 xl:overflow-y-auto">
-          <TitreColonne>{t("colJoue")}</TitreColonne>
-          <ListeMondes mondes={repartition.jeJoue} selectedId={selectedId} onSelect={setSelectedId} />
-        </div>
-
-        <div className="min-h-48 min-w-0 rounded-lg border border-edge bg-panel-sunken p-4 md:col-span-2 xl:col-span-1 xl:h-full xl:min-h-0">
+        {deuxGroupes && (
+          <div className="zone-defilante hidden flex-col gap-4 @5xl:flex">{colonnes[1].map(groupe)}</div>
+        )}
+        <div className="min-h-0 min-w-0 rounded-lg border border-edge bg-panel-sunken p-4">
           {detail ?? <p className="text-sm text-ink-muted">{t("selectionner")}</p>}
         </div>
       </div>
     </div>
   );
+
+  function groupe(cle: OngletMondes) {
+    const mondes = cle === "mene" ? repartition.jeMene : cle === "joue" ? repartition.jeJoue : repartition.enSolo;
+    return (
+      <section key={cle} className="flex flex-col gap-2">
+        <TitreColonne>{t(cle === "mene" ? "colMene" : cle === "joue" ? "colJoue" : "colSolo")}</TitreColonne>
+        {liste(mondes)}
+      </section>
+    );
+  }
 }

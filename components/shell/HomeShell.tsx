@@ -184,13 +184,13 @@ export default function HomeShell({
           )}
           {destination === "compte" && (
             // V3.1-80 : la page Compte a un sommaire de 200 px à gauche des cartes, d'où une borne plus large.
-            <div className="mx-auto h-full min-h-0 w-full max-w-4xl overflow-y-auto">
-              {compte}
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col">
+              <div className="zone-defilante flex-1">{compte}</div>
             </div>
           )}
           {destination === "admin" && (
-            <div className="mx-auto h-full min-h-0 w-full max-w-[1600px] overflow-y-auto">
-              {admin}
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col">
+              <div className="zone-defilante flex-1">{admin}</div>
             </div>
           )}
         </div>

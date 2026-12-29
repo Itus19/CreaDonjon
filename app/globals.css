@@ -74,6 +74,27 @@ body {
   background: var(--edge-strong);
 }
 
+/*
+ * V4-248 — la zone qui défile. Un `overflow-y-auto` nu a deux défauts :
+ * l'ascenseur se colle au contenu, et le contour du survol (3,5 px hors du
+ * bouton) ou du focus (4 px) est coupé au bord. Ici, 6 px de marge intérieure
+ * tout autour, repris par une marge négative : le contenu reste aligné avec
+ * ses voisins. À droite, 6 px de plus pour l'ascenseur, dont la place est
+ * toujours réservée : rien ne bouge quand il paraît. Il faut donc 12 px libres
+ * à droite et 6 ailleurs (une gouttière `gap-4`, un `p-3`), et aucun parent
+ * `overflow-hidden` collé à la zone. L'espace entre voisins vient du `gap` du
+ * parent, jamais d'une classe `m-*` ou `p-*` posée sur la zone.
+ */
+.zone-defilante {
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin: -6px -12px -6px -6px;
+  padding: 6px;
+}
+
 /* Zone scrollable sans ascenseur visible (retour utilisateur, coquille
    joueur : sommaire Wiki/Regles) — reste scrollable a la molette/au
    toucher, seule l'apparence de la barre disparait. */

@@ -45,6 +45,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`10-une-grammaire-pour-les-mecaniques/`](backlog-v4/10-une-grammaire-pour-les-mecaniques/00-contexte.md) | Les mêmes boutons aux mêmes endroits : sept formes d'interface pour toutes les mécaniques, et la convergence de l'existant (V4-200 à V4-211), après les règles jouables |
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
+| [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-248 à 256) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -291,6 +292,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-239](backlog-v4/12-les-intrigues-qui-s-enchainent/239-les-querelles-de-maisons.md) | ☑ | Opus | sans | Les querelles de maisons : successions, mariages et enfants cachés (lignes directrices : Fable) | — |
 | [V4-240](backlog-v4/12-les-intrigues-qui-s-enchainent/240-les-menaces-nees-de-l-histoire.md) | ☑ | Opus | sans | Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux (lignes directrices : Fable) | — |
 | [V4-241](backlog-v4/12-les-intrigues-qui-s-enchainent/241-de-nouveaux-gabarits-d-intrigue.md) | ☑ | Opus | sans | De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang (lignes directrices : Fable) | — |
+| [V4-248](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/248-l-accueil-et-la-zone-qui-defile.md) | ☑ | Opus | sans | L'accueil suit la fenêtre, et la zone qui défile ne coupe plus rien | — |
+| [V4-249](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/249-le-rail-et-les-sommaires.md) | ☐ | Sonnet | sans | Le rail et les sommaires, dans une fenêtre basse | — |
+| [V4-250](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/250-le-wiki-les-regles-et-les-fenetres.md) | ☐ | Sonnet | sans | Le wiki, les règles et leurs fenêtres | — |
+| [V4-251](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/251-la-coquille-et-la-fiche-du-personnage.md) | ☐ | Sonnet | sans | La coquille de la personne qui joue et la fiche du personnage | — |
+| [V4-252](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/252-l-ecran-solo.md) | ☐ | Sonnet | sans | L'écran du solo | — |
+| [V4-253](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/253-les-outils-du-mj.md) | ☐ | Sonnet | sans | Les outils du MJ | — |
+| [V4-254](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/254-les-ecrans-de-combat.md) | ☐ | Sonnet | sans | Les écrans de combat | — |
+| [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-le-jeu-a-distance.md) | ☐ | Sonnet | sans | Le jeu à distance | — |
+| [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-listes-menus-et-dialogues.md) | ☐ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
 
 ---
 
