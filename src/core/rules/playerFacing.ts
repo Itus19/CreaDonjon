@@ -1,3 +1,4 @@
+import { phraseDeSoinBloque } from "./soinsBloques";
 import type { TurnChange } from "./turn";
 import { conditionLabel } from "./weaponMastery";
 import type { WoundState } from "./combatPlayerView";
@@ -42,6 +43,9 @@ export function describeChangeForPlayer(change: TurnChange, actorOf: (who: strin
     // V4-197 (Égide arcanique) : l'égide qui prend les coups se voit, pas ce qui lui reste.
     case "absorbed":
       return `${change.label} de ${actorOf(change.who).name} prend ${change.amount} dégâts à la place de ${actorOf(change.pour).name}.`;
+    // V4-248 : le soin qui ne prend pas se voit, sur tout le monde.
+    case "heal_blocked":
+      return phraseDeSoinBloque(actorOf(change.who).name);
     case "budget":
     case "resource":
     case "roll":

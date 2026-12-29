@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { candidatsAuSoin, CIBLE_RAYON_DU_SOIN, CIBLE_SOIN_DE_FIN, clesDuSoinEnAttente, regleDeSoin, sansLeSoinEnAttente, soigneALaFin, soinNommeDansLaPhrase, soinsEnAttente, type CandidatAuSoin } from "@/src/core/rules/soinDeFin";
 import { metresDeLEffet } from "@/src/core/rules/fauvesDuCoup";
+import { phraseDeSoinBloque, soinsBloques } from "@/src/core/rules/soinsBloques";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { cleDOffre, poserOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -16,6 +17,8 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
 
 type TypedClient = SupabaseClient<Database>;
+/** V4-248 : cette ligne ne peut pas regagner de PV pour l'instant. */
+const empeche = (l: CombatParticipantRow) => Array.isArray(l.conditions) && soinsBloques(l.conditions.filter((c): c is string => typeof c === "string"));
 const posDe = (l: CombatParticipantRow) => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
 
 /**
@@ -45,7 +48,7 @@ export async function soignerALaFin(
     const ligne = effet.bearer.startsWith("participant:") ? p.participants.find((l) => `participant:${l.id}` === effet.bearer) : p.participants.find((l) => l.entity_id === effet.bearer);
     if (!ligne) continue;
     const objet = p.participants.find((o) => estObjetDeSort(o) && o.summoned_by === ligne.id && o.rule_key === effet.ruleKey);
-    const allies = objet ? p.participants.filter((l) => l.id !== ligne.id && l.is_ally === ligne.is_ally && !estObjetDeSort(l) && posDe(l) !== null) : [];
+    const allies = objet ? p.participants.filter((l) => l.id !== ligne.id && l.is_ally === ligne.is_ally && !estObjetDeSort(l) && !empeche(l) && posDe(l) !== null) : [];
     const entree = { porteur: await candidat(ligne), allies: await Promise.all(allies.map(candidat)), objet: objet ? posDe(objet) : null, rayonM: metresDeLEffet(effet.modifiers, CIBLE_RAYON_DU_SOIN) ?? 1.5 };
     const soin = Math.round(montant);
     campagne ??= await getCampaignById(supabase, p.campaignId);
@@ -71,18 +74,20 @@ export async function soignerALaFin(
     const choisi = nomme && nomme.effet === effet.instanceId ? p.participants.find((l) => possibles.has(l.id) && l.label === nomme.nom) : undefined;
     const soigne = choisi ?? (parDefaut ? p.participants.find((l) => l.id === parDefaut) : undefined);
     if (!soigne) continue;
-    await soignerUneLigne(supabase, { campaignId: p.campaignId, ligne: soigne, soin, estPj: estPj(soigne), direct: p.gm || (soigne.entity_id !== null && soigne.entity_id === p.ownEntityId), callerId: p.callerId, note: `${effet.label} prend fin : ${soin} PV rendus` });
-    phrases.push(`${effet.label} prend fin : ${soigne.label} récupère ${soin} PV.`);
+    const pris = await soignerUneLigne(supabase, { campaignId: p.campaignId, ligne: soigne, soin, estPj: estPj(soigne), direct: p.gm || (soigne.entity_id !== null && soigne.entity_id === p.ownEntityId), callerId: p.callerId, note: `${effet.label} prend fin : ${soin} PV rendus` });
+    phrases.push(pris ? `${effet.label} prend fin : ${soigne.label} récupère ${soin} PV.` : `${effet.label} prend fin. ${phraseDeSoinBloque(soigne.label)}`);
   }
   return phrases;
 }
 
-/** Rend `soin` PV à une ligne, sans dépasser son maximum : directement (MJ, son personnage) ou par un changement signé. */
+/** Rend `soin` PV à une ligne, sans dépasser son maximum : directement (MJ, son personnage) ou par un changement signé. `false` : ses soins sont bloqués. */
 export async function soignerUneLigne(
   supabase: TypedClient,
   p: { campaignId: string; ligne: CombatParticipantRow; soin: number; estPj: boolean; direct: boolean; callerId: string; note: string },
-): Promise<void> {
+): Promise<boolean> {
   const signes: EngineChangeLine[] = [];
+  // V4-248 : ses soins sont bloqués, rien ne lui est rendu.
+  if (empeche(p.ligne)) return false;
   if (p.estPj && p.ligne.entity_id) {
     const etat = await getEntityRuntimeState(supabase, p.ligne.entity_id, p.campaignId);
     const apres = Math.min(p.ligne.hp_max ?? Number.MAX_SAFE_INTEGER, etat.hp.current + p.soin);
@@ -96,6 +101,7 @@ export async function soignerUneLigne(
     else signes.push({ kind: "participant", id: p.ligne.id, hp: apres });
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
+  return true;
 }
 
 /**
@@ -123,8 +129,8 @@ export async function soinsSansReponse(
     for (const s of echus) {
       const soigne = p.lignes.find((l) => l.id === s.ids[0]);
       if (!soigne) continue;
-      await soignerUneLigne(supabase, { campaignId: p.campaignId, ligne: soigne, soin: s.montant, estPj: soigne.entity_id !== null && p.pcIds.has(soigne.entity_id), direct: true, callerId: p.callerId, note: `${ligne.label} : ${s.montant} PV rendus` });
-      phrases.push(`${ligne.label} n'a pas choisi : ${soigne.label} récupère ${s.montant} PV.`);
+      const pris = await soignerUneLigne(supabase, { campaignId: p.campaignId, ligne: soigne, soin: s.montant, estPj: soigne.entity_id !== null && p.pcIds.has(soigne.entity_id), direct: true, callerId: p.callerId, note: `${ligne.label} : ${s.montant} PV rendus` });
+      phrases.push(`${ligne.label} n'a pas choisi : ${pris ? `${soigne.label} récupère ${s.montant} PV.` : phraseDeSoinBloque(soigne.label)}`);
     }
   }
   return phrases;

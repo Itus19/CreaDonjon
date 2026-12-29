@@ -263,6 +263,8 @@ export type TurnChange =
   | { kind: "hint"; text: string }
   /** V4-109 (A10) : la chute à 0 PV tranchée par sa règle ; `depense` : la ressource à écrire. */
   | { kind: "drop_to_zero"; who: string; stayed: boolean; text: string | null; depense: string | null; /** V4-138 : l'entité qui paie `depense` ; absente, celle qui tombe. */ depensePar?: string }
+  /** V4-248 : un soin qui ne prend pas (`soinsBloques.ts`). */
+  | { kind: "heal_blocked"; who: string }
   | { kind: "ignored"; action: ResolvedEffect["action"]; who?: string; reason: string };
 
 export interface ApplyResult {
@@ -335,7 +337,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         // V4-247 (Griffes du slaad) : une marque de soins bloqués, et le soin ne prend pas.
         if (effect.action === "heal" && soinsBloques(actor.conditions)) {
-          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: "Ne peut pas regagner de points de vie pour l'instant (soins bloqués)." });
+          changes.push({ kind: "heal_blocked", who: effect.who });
           break;
         }
         const from = actor.hp;

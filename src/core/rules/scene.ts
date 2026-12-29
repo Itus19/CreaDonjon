@@ -350,6 +350,8 @@ export interface SceneState {
     critique: boolean;
     ca: number;
     phrase: string;
+    /** V4-248 : le nom de l'attaque arrêtée, pour ce que sa touche fait de plus à la reprise (soins bloqués). */
+    action?: string;
     types: string;
     /** V4-167 : les parts typées des dégâts du coup, pour les défenses du personnage à la reprise. */
     parts?: { type: string; amount: number }[];
@@ -818,6 +820,7 @@ export const zSceneState = z.object({
       critique: z.boolean(),
       ca: z.number().int(),
       phrase: z.string().max(400),
+      action: z.string().max(120).optional(),
       types: z.string().max(120),
       parts: z.array(z.object({ type: z.string().max(30), amount: z.number().int().min(0) })).max(8).optional(),
       parBouclier: z.boolean().optional(),
