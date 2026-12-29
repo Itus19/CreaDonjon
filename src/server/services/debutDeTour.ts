@@ -1,5 +1,5 @@
 import "server-only";
-import { marqueDeSoinsBloques, sansLesSoinsBloquesDe } from "@/src/core/rules/soinsBloques";
+import { marquesDeSoinsEteintes, soinsBloques } from "@/src/core/rules/soinsBloques";
 import { eteindreLesFeuxDe } from "@/src/server/services/toileEnFeu";
 import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
@@ -262,17 +262,22 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       console.error("Offre des Branches de l'arbre impossible", combat.id, err);
     }
   }
-  // V4-247 (Griffes du slaad) : au début de son tour, les soins que l'entrant bloquait reprennent (sa marque tombe des autres lignes).
+  // V4-247 (Griffes du slaad) : au début de son tour, les soins que l'entrant bloquait reprennent (sa marque tombe des autres
+  // lignes). V4-248 : de même ceux que bloquait une créature tombée ou partie, dont le tour ne viendra plus.
   const entrantDesSoins = orderParticipants(participants)[combat.turn_index];
   if (entrantDesSoins && combat.status === "running") {
-    const marque = marqueDeSoinsBloques(entrantDesSoins.id);
-    const porteuses = participants.filter((l) => Array.isArray(l.conditions) && l.conditions.includes(marque));
+    const enJeu = (id: string) => participants.some((l) => l.id === id && (l.hp_current === null || l.hp_current > 0));
     try {
-      for (const l of porteuses) {
+      let ecrites = 0;
+      for (const l of participants) {
         const etats = Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [];
-        await patchCombatParticipant(supabase, { participantId: l.id, patch: { conditions: sansLesSoinsBloquesDe(etats, entrantDesSoins.id) }, actorUserId: params.actorUserId, note: `${l.label} peut de nouveau regagner des points de vie (début du tour de ${entrantDesSoins.label}).` });
+        const eteintes = marquesDeSoinsEteintes(etats, { entrant: entrantDesSoins.id, enJeu });
+        if (eteintes.length === 0) continue;
+        const restent = etats.filter((c) => !eteintes.includes(c));
+        await patchCombatParticipant(supabase, { participantId: l.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: soinsBloques(restent) ? `${l.label} : un blocage des soins prend fin, un autre tient encore.` : `${l.label} peut de nouveau regagner des points de vie.` });
+        ecrites += 1;
       }
-      if (porteuses.length > 0) participants = await listCombatParticipants(supabase, combat.id);
+      if (ecrites > 0) participants = await listCombatParticipants(supabase, combat.id);
     } catch (err) {
       console.error("Fin des soins bloqués impossible", combat.id, err);
     }

@@ -182,6 +182,18 @@ describe("V4-150 — réagir aux dégâts d'un PNJ", () => {
     expect(appels).toEqual([]);
   });
 
+  it("V4-248 : le coup qui bloque les soins les bloque aussi après la réaction", async () => {
+    actionsDuGarde = [{ name: "Griffes", text: `${epee.text} The target can't regain Hit Points until the start of the guard's next turn.` }];
+    fenetreDegats = "window";
+    lignes = [pj(), garde()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(pauseEcrite).toMatchObject({ action: "Griffes" });
+    expect(effetsAppliques.filter((e) => e.action === "apply_condition")).toEqual([]);
+    pauseEnBase = pauseEcrite;
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, degats: 5 } });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "soins_bloques:p-garde" });
+  });
+
   it("sans réaction possible, le coup s'applique d'un trait", async () => {
     lignes = [pj(), garde()];
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });

@@ -1,5 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
-import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
@@ -260,6 +260,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
     case "drop_to_zero":
       return change.text;
+    case "heal_blocked":
+      return phraseDeSoinBloque(nameOf(change.who));
     case "absorbed":
       return `${change.label} de ${nameOf(change.who)} prend ${change.amount} dégâts à la place de ${nameOf(change.pour)}`;
     case "hint":

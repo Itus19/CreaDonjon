@@ -266,5 +266,47 @@ describe("V4-197 (Convocation de fée) — la Foulée féerique de l'esprit, san
   });
 });
 
+describe("V4-248 — les Griffes du slaad bloquent les soins", () => {
+  const marque = "soins_bloques:p-esprit";
+  const griffes = { ...saignee, name: "Griffes", soinsBloques: true as const };
+  const appel = (ordre: boolean): ConvoqueEnScene => ({ ...convoque(ordre ? { cibleId: "p-garde" } : undefined), attaques: [griffes], parTour: 2 });
+  const surLeGarde = () => effetsAppliques.filter((e) => e.who === "participant:p-garde" && e.key === marque).map((e) => e.action);
+  const jouer = () => jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+
+  it("deux touches ne posent qu'une marque", async () => {
+    lignes = [pj, esprit(), garde];
+    convoques = [appel(true)];
+    const faits = await jouer();
+    expect(surLeGarde()).toEqual(["apply_condition"]);
+    expect(faits).toContain("le garde ne peut plus regagner de points de vie avant le début du prochain tour d'Esprit draconique.");
+  });
+  it("au round suivant, la marque tombe au début de son tour ; une nouvelle touche la repose", async () => {
+    lignes = [pj, esprit(), { ...garde, conditions: [marque] }];
+    convoques = [appel(true)];
+    await jouer();
+    expect(surLeGarde()).toEqual(["remove_condition", "apply_condition"]);
+  });
+  it("sans nouvelle touche, elle tombe seulement", async () => {
+    lignes = [pj, esprit(), { ...garde, conditions: [marque] }];
+    convoques = [appel(false)];
+    await jouer();
+    expect(surLeGarde()).toEqual(["remove_condition"]);
+  });
+  it("sa source n'est plus en jeu : la marque tombe quand même", async () => {
+    lignes = [pj, { ...garde, conditions: [marque] }];
+    convoques = [];
+    await jouer();
+    expect(surLeGarde()).toEqual(["remove_condition"]);
+  });
+  it("un allié ne gaspille pas son soin sur qui ne peut pas en recevoir", async () => {
+    const monture: Ligne = { ...esprit(), id: "p-monture", label: "Monture d'outre-monde (céleste)" };
+    const slaad: Ligne = { ...garde, id: "p-slaad", entity_id: "slaad", label: "le slaad", initiative: 5 };
+    lignes = [{ ...pj, hp_current: 8, conditions: ["soins_bloques:p-slaad"] }, monture, slaad];
+    convoques = [{ combatId: "c1", participantId: "p-monture", maitreId: "pj", noms: ["monture"], attaques: [saignee], parTour: 1, ordre: { cibleId: "p-slaad" }, bonus: [{ kind: "soin", nom: "Contact guérisseur", cle: "monture:contact-guerisseur", count: 2, faces: 8, bonus: 2, portee: 1.5 }] }];
+    await jouer();
+    expect(effetsAppliques.some((e) => e.action === "heal")).toBe(false);
+  });
+});
+
 // V4-198 : le repos long des PNJ lit leur agenda complet.
 vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

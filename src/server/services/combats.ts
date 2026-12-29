@@ -46,6 +46,7 @@ import { EvenementRefuse, nextEventSeq, insertSessionEvent } from "@/src/server/
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCampaignById, getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { expiredMasteryMarkers } from "@/src/core/rules/weaponMastery";
+import { sansSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { DODGE_MARKER, parseAideMarker } from "@/src/core/rules/actionsCommunes";
 import { lireSelle, MARQUE_SELLE_SECOUEE, montureControlee, porteurDeLEsquive } from "@/src/core/rules/combatsParticuliers";
 import { avecHauteur } from "@/src/core/rules/enVol";
@@ -614,10 +615,11 @@ export async function endCombat(supabase: TypedClient, params: { combatId: strin
       const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       // V4-68 : une empoignade ne survit pas au combat (sa source n'y est plus), et chacun se relève.
       // V4-182 : et qui était en l'air se pose (la marque de hauteur ne sert qu'au plan du combat).
+      // V4-248 : des soins bloqués « jusqu'au prochain tour » de quelqu'un reprennent : ce tour ne viendra plus.
       // V4-188 : le lien cavalier-monture nomme des lignes du combat : il tombe avec lui (le récit garde le personnage en selle).
-      const restent = avecHauteur(etats, null).filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)) && !lireSelle([c]) && c !== MARQUE_SELLE_SECOUEE);
+      const restent = sansSoinsBloques(avecHauteur(etats, null)).filter((c) => c !== DODGE_MARKER && parseAideMarker(c) === null && !ETATS_DU_COMBAT_SEUL.has(cleDEtat(c)) && !lireSelle([c]) && c !== MARQUE_SELLE_SECOUEE);
       if (restent.length === etats.length) continue;
-      await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Fin de l'esquive, de l'aide ou de la lutte : le combat est terminé" });
+      await patchCombatParticipant(supabase, { participantId: p.id, patch: { conditions: restent }, actorUserId: params.actorUserId, note: "Le combat est terminé : ce qui ne tenait que par lui tombe" });
     }
   } catch (erreur) {
     console.error("Esquives non retirées à la fin du combat", params.combatId, erreur);
