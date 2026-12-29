@@ -14,7 +14,7 @@
 //   --write                écrit vraiment
 //   --remplacer=k1,k2      fiches maison (saisies à la main dans la variante) que l'import remplace ;
 //                          leurs briques jouables que l'import n'écrit pas restent
-//   --rendre-personnel     passe la variante en `personal_reference` (irréversible) et révoque ses liens de partage
+//   --rendre-personnel     passe la variante en `personal_reference` (irréversible)
 //
 // V4-197 — Un fichier `mecanique-*.json` du dossier ne porte pas de fiches mais
 // leurs briques jouables, par clé de fiche (même forme que les fichiers de
@@ -152,24 +152,6 @@ function readFolder(folder: string): {
   return out;
 }
 
-async function revokeShareLinks(rulesetId: string): Promise<number> {
-  const [{ data: worlds, error: wErr }, { data: campaigns, error: cErr }] = await Promise.all([
-    supabase.from("worlds").select("id").eq("default_ruleset_id", rulesetId),
-    supabase.from("campaigns").select("world_id").eq("ruleset_id", rulesetId),
-  ]);
-  if (wErr || cErr) throw new Error(`Lecture des mondes : ${(wErr ?? cErr)?.message}`);
-  const worldIds = [...new Set([...(worlds ?? []).map((w) => w.id), ...(campaigns ?? []).map((c) => c.world_id)])];
-  if (worldIds.length === 0) return 0;
-  const { data, error } = await supabase
-    .from("share_links")
-    .update({ revoked_at: new Date().toISOString() })
-    .in("world_id", worldIds)
-    .is("revoked_at", null)
-    .select("id");
-  if (error) throw new Error(`Révocation des liens : ${error.message}`);
-  return (data ?? []).length;
-}
-
 async function main(): Promise<void> {
   console.log(`${WRITE ? "ÉCRITURE" : "SIMULATION (ajoute --write pour écrire)"} — dossier ${FOLDER}`);
 
@@ -179,7 +161,7 @@ async function main(): Promise<void> {
   if (target.content_origin !== "personal_reference" && !MAKE_PERSONAL) {
     throw new Error(
       `Refusé : « ${target.name} » est en « ${target.content_origin} ». Le contenu d'un livre ne va que dans un ruleset personal_reference ` +
-        "(specs/ruleset-personnel.md §2). Relance avec --rendre-personnel pour la convertir (irréversible, révoque ses liens de partage)."
+        "(specs/ruleset-personnel.md §2). Relance avec --rendre-personnel pour la convertir (irréversible)."
     );
   }
 
@@ -249,8 +231,6 @@ async function main(): Promise<void> {
     if (error) throw new Error(`Conversion en personal_reference : ${error.message}`);
     console.log(`\n« ${target.name} » est maintenant en personal_reference.`);
   }
-  const revoked = await revokeShareLinks(target.id);
-  if (revoked > 0) console.log(`Liens de partage révoqués : ${revoked}`);
 
   // Une fiche maison remplacée perd sa ligne `add_entry` et les blocs que
   // l'import réécrit ; ses autres blocs (briques jouables : effets, montée en

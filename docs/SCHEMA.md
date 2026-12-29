@@ -1371,6 +1371,8 @@ create table share_links (
 );
 ```
 
+**Ruleset personnel** (ADR 0194, migration `20261229200000`) : sur un monde ou une campagne en `personal_reference`, seul un lien `public_only` s'insère ; le wiki public n'y montre aucune carte de règle.
+
 **`token` en clair, conservé par choix explicite.** Un lien de partage n'ouvre jamais qu'une vue en lecture seule du contenu public d'un monde — jamais une capacité de modification — donc pas le même profil de risque qu'un mot de passe ou une clé d'API : le conserver permet de le retrouver et de le recopier depuis l'interface à tout moment, plutôt que de le perdre définitivement s'il n'a pas été copié au moment de la création. `token_hash` reste la colonne utilisée pour la résolution, inchangée. Colonne `token` nullable : les liens créés avant cette décision n'ont jamais eu leur jeton en clair conservé nulle part, impossible de le reconstituer après coup.
 
 **Une image est effacée quand plus rien ne la désigne** (ADR 0057). `app.asset_reference_count(asset_id)`, `security definer` avec `row_security = off`, compte dans tout le monde de l'image : les blocs dont les données contiennent l'identifiant (fiches à la corbeille comprises), `block_images`, `entity_assets`, `background_images`. Elle ne répond qu'à un membre de ce monde, et seulement par un nombre ; sinon `null`. L'historique des fiches ne compte pas. Enveloppe `public.asset_reference_count` pour PostgREST (migration `20261012120000`). Depuis `20261012130000`, le compte des blocs se fait dans **tous** les mondes : une copie de monde faite avant l'ADR 0058 partage ses images de carte avec l'original.
