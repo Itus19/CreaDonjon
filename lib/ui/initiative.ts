@@ -215,6 +215,8 @@ export interface ActionAffichee {
   degats: string | null;
   /** Le DD d'une sauvegarde que la description annonce ; `null` sinon. */
   dd: number | null;
+  /** V4-258 : un soin au contact donné par l'action, une fois par jour (`play.effects` : `heal`). */
+  soin?: true;
 }
 
 const MOTIF_DD = /\b(?:DD|DC)\s*(\d{1,2})\b/i;
@@ -230,6 +232,7 @@ export function actionsDeMonstre(caracteristiques: ParticipantCharacteristics): 
     // V4-166 : le type de dégâts en français (« tranchants »), la donnée du SRD l'écrit en anglais (« Slashing »).
     degats: a.damage && a.damage.length > 0 ? a.damage.map((d) => `${formatFormulaNode(d.dice)}${d.type ? ` ${(DAMAGE_TYPE_LABELS_FR[d.type.toLowerCase()] ?? d.type).toLowerCase()}` : ""}`).join(" + ") : null,
     dd: a.attack_bonus === undefined ? ddDeLaDescription(a.description) : null,
+    ...(a.play?.cost === "action" && a.play.usage?.kind === "per_day" && a.play.effects?.some((e) => e.action === "heal") ? { soin: true as const } : {}),
   }));
 }
 

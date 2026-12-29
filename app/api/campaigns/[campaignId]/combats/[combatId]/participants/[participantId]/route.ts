@@ -7,6 +7,7 @@ import type { Locale } from "@/src/i18n/request";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { patchParticipantSchema } from "@/lib/combats/schemas";
 import { patchCombatParticipant, removeParticipant } from "@/src/server/services/combats";
+import { eclatApresCorrection } from "@/src/server/services/gestesDuConvoqueTable";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 
 /** PV/PV-temp/conditions/concentration d'un participant (V1-E4) — pour un PJ, synchronise aussi entity_runtime_state (la fiche jouable lit la meme ligne). MJ seulement (V3.1-101). */
@@ -60,6 +61,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       await chutesDeSelleALaTable(supabase, { campaignId: guard.params.campaignId, combatId: combat.id, userId, callerIsGm: true, locale: (await getLocale()) as Locale });
     }
   }
+  // V4-258 (Spasmes d'agonie) : une créature convoquée que le MJ met à 0 PV à la main explose aussi (rien à lire pour les autres).
+  if (parsed.data.hpCurrent !== undefined && participant.summoned_by && (participant.hp_current ?? 1) <= 0) await eclatApresCorrection(supabase, { campaignId: guard.params.campaignId, ligne: participant, userId });
   return NextResponse.json(participant, { status: 200 });
 }
 

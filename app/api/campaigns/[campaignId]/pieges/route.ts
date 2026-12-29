@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { jouerUnGesteDePiege, vueDesPiegesDuMj, zCorpsDePiege } from "@/src/server/services/piegesDuMj";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 /**
  * V4-96 — les pièges d'un lieu, pour le MJ seul : GET lit les pièges posés

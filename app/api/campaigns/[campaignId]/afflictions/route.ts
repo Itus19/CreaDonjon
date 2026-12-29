@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { jouerLAffliction, vueDesAfflictions, zCorpsDAffliction } from "@/src/server/services/afflictionsDuMj";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 /**
  * V4-94 — les afflictions de la table, pour le MJ seul : GET lit les porteurs

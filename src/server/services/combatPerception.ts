@@ -8,7 +8,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
 import { attackSight, canSee, lightAt, lumiereQuiRegne, perceptionConditions, porteeDansLeNoir, porteeDeLInvisible, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
-import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { traitsDeLaLigne } from "@/src/server/services/participantSave";
+import { porteeDansLeNoirDesTraits } from "@/src/core/rules/pouvoirsDuConvoque";
+import { zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { getCombatById, listCombatParticipants, listCombatsForCampaign, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -87,16 +89,20 @@ function passiveContre(v: { passive: number; ctx: CharacterActionContext }, cibl
 /** Une créature vue par le moteur : ses sens lus dans son bloc de stats (règle ou wiki) ; sans bloc, aucun sens. */
 async function perceiverFromStatBlock(supabase: TypedClient, row: CombatParticipantRow, worldId: string, locale: Locale): Promise<{ who: Perceiver; passive: number | null }> {
   let lus: ReturnType<typeof sensesFromStatBlock> = { senses: {}, passivePerception: null };
+  let dansLeNoir: number | undefined;
   if (row.rule_key) {
     const entry = await getRuleEntryForWorld(supabase, worldId, row.rule_key, locale);
     const stat = zStatBlockBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "stat_block")?.data);
     if (stat.success) lus = sensesFromStatBlock(stat.data.senses);
+    // V4-258 (Vision du diable d'une créature convoquée) : ce que les traits de sa forme lui font voir dans les ténèbres.
+    const traits = zTraitsBlockData.safeParse(entry?.blocks.find((b) => b.blockType === "traits")?.data);
+    if (stat.success && traits.success) dansLeNoir = porteeDansLeNoirDesTraits(traitsDeLaLigne({ statBlock: stat.data, traits: traits.data.traits }, row.label));
   } else if (row.source_kind === "entity" && row.entity_id) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [row.entity_id], "statblock");
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (lu?.success) lus = sensesFromStatBlock(lu.data.senses);
   }
-  return { who: { id: row.id, pos: posOf(row), conditions: conditionsOf(row), senses: lus.senses, hiddenTotal: row.stealth_total }, passive: lus.passivePerception };
+  return { who: { id: row.id, pos: posOf(row), conditions: conditionsOf(row), senses: lus.senses, hiddenTotal: row.stealth_total, ...(dansLeNoir !== undefined ? { seesInDarkness: dansLeNoir } : {}) }, passive: lus.passivePerception };
 }
 
 /**

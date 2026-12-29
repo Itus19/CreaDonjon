@@ -283,6 +283,11 @@ export function jouerFouleeFeerique(campaignId: string, combatId: string, corps:
   return post<ReponseFouleeFeerique>(`${base(campaignId)}/${combatId}/fey-step`, corps, parDefaut);
 }
 
+/** V4-258 : le soin au contact d'une créature convoquée, une fois ; `fait` : la phrase du résultat. */
+export function soignerParLaCreature(campaignId: string, combatId: string, corps: { participantId: string; cibleId: string }, parDefaut: string): Promise<{ ok: true; fait: string }> {
+  return post<{ ok: true; fait: string }>(`${base(campaignId)}/${combatId}/summon-heal`, corps, parDefaut);
+}
+
 // ---- V4-188 : le combat monté (esquisse 1A) ---------------------------------------------
 
 export type GesteDeSelle = "monter" | "descendre" | "dash" | "disengage" | "dodge" | "controlee" | "libre";

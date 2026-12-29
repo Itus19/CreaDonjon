@@ -28,6 +28,9 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { desDEjection, lancerDes, traverseLesObjets } from "@/src/core/rules/pouvoirsDuConvoque";
+import { sortieDeLObjet } from "@/src/core/rules/obstaclesDuCombat";
+import { lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { effectFromRow, finissentEnPleineLumiere, traverseLesCreatures } from "@/src/core/rules/durableEffects";
 import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour, placeHorsDesEspaces } from "@/src/core/rules/clignotement";
 import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
@@ -408,6 +411,19 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
           if (place) {
             await updateCombatParticipant(supabase, ligneDuSortant.id, { position: place });
             await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: `${ligneDuSortant.label} finit son tour dans l'espace d'une autre créature : il passe dans l'espace libre le plus proche.`, actorUserId: params.actorUserId, actor: "gm" });
+          }
+        }
+        // V4-258 (Passage intangible) : finie dans une case pleine peinte, il en est éjecté et subit 1d10 de force par 1,50 m.
+        if (ici && traverseLesObjets(sesEffets)) {
+          const autres = participants.flatMap((l) => (l.id !== ligneDuSortant.id && !estObjetDeSort(l) && l.pos_x !== null && l.pos_y !== null ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }] : []));
+          const place = sortieDeLObjet(await lireObstacles(supabase, combat.id), ici, autres);
+          if (place) {
+            const degats = lancerDes(desDEjection(ici, place), serverRng);
+            await updateCombatParticipant(supabase, ligneDuSortant.id, { position: place });
+            const note = `${ligneDuSortant.label} finit son tour dans un objet : la matière l'en éjecte, ${degats} dégâts de force.`;
+            await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note, actorUserId: params.actorUserId, actor: "gm" });
+            const { applyResolvedEffects } = await import("@/src/server/services/targetedRoll");
+            await applyResolvedEffects(supabase, { campaignId: avant.campaign_id, callerId: params.actorUserId, actor: null, scene: null, spend: null, effects: [{ action: "deal_damage", who: `participant:${ligneDuSortant.id}`, amount: degats, damage_type: "force" }], note, fromEventId: null, combatId: combat.id, participants: await listCombatParticipants(supabase, combat.id), gmJournal: true });
           }
         }
         participants = await listCombatParticipants(supabase, combat.id);

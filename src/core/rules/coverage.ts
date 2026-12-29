@@ -47,7 +47,7 @@ export interface RawGap {
 export type CoverageFacts =
   | { category: "feature" | "spell" | "magic_item" | "weapon" | "armor" | "class"; blockTypes: readonly string[]; gaps: readonly RawGap[] }
   | { category: "species" | "subclass"; parts: readonly CoverageResult[] }
-  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean; /** V4-60 : le moteur la joue (briques, texte lu, incantation). */ played?: boolean }[]; traits: readonly { name: string }[] }
+  | { category: "monster"; actions: readonly { name: string; attack: boolean; damage: boolean; /** V4-60 : le moteur la joue (briques, texte lu, incantation). */ played?: boolean }[]; traits: readonly { name: string; /** V4-258 : le moteur le joue (ses briques, son texte ou son nom). */ played?: boolean }[] }
   | { category: "condition"; key: string; /** V4-124 : la fiche porte ses briques (`condition_effects.effect`) : un état maison est alors joué. */ briques?: boolean }
   | { category: "out_of_scope" };
 
@@ -222,7 +222,7 @@ export function coverageOf(f: CoverageFacts): CoverageResult {
     case "monster": {
       const gaps: CoverageGapOf[] = [
         ...f.actions.filter((a) => !a.played && !a.attack && !a.damage).map((a) => ({ brick: "monster_action" as const, text: a.name })),
-        ...f.traits.map((t) => ({ brick: "monster_trait" as const, text: t.name })),
+        ...f.traits.filter((t) => !t.played).map((t) => ({ brick: "monster_trait" as const, text: t.name })),
       ];
       return { state: gaps.length > 0 ? "partial" : "playable", gaps };
     }

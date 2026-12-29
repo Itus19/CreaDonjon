@@ -200,7 +200,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-197](backlog-v4/05-toutes-les-regles-jouables/197-les-sous-classes-du-manuel-jouables.md) | ☑ | Opus | sans | Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table | — |
 | [V4-247](backlog-v4/05-toutes-les-regles-jouables/247-les-sorts-du-manuel-jouables.md) | ☑ | Opus | sans | Les sorts du Manuel jouables, en solo comme à la table | V4-197 |
 | [V4-248](backlog-v4/05-toutes-les-regles-jouables/248-les-soins-bloques-sans-trou.md) | ☑ | Opus | sans | Les soins bloqués (Griffes du slaad), sans trou, en solo comme à la table | V4-247 |
-| [V4-258](backlog-v4/05-toutes-les-regles-jouables/258-les-pouvoirs-des-esprits-convoques.md) | ☐ | Opus | sans | Les pouvoirs propres des esprits convoqués | V4-121, V4-247 |
+| [V4-258](backlog-v4/05-toutes-les-regles-jouables/258-les-pouvoirs-des-esprits-convoques.md) | ☑ | Opus | sans | Les pouvoirs propres des esprits convoqués | V4-121, V4-247 |
 | [V4-198](backlog-v4/05-toutes-les-regles-jouables/198-le-monde-repond-aux-sorts-les-restes.md) | ☑ | Opus | sans | Le monde répond aux sorts, les restes : PNJ illusionnistes | V4-196 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☑ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
@@ -361,6 +361,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Imposer une conduite, tirer sur une table : V4-114 (en combat solo, lancer Injonction sur un garde en disant « Fuis ! » : il s'enfuit à son tour ; Confusion sur deux gardes : chaque tour, le fil dit le d10 et ce qu'il fait ; Suggestion « arrête de te battre » : il n'attaque plus personne de ton camp).
 - Les sous-classes du Manuel : V4-197 (pour chaque classe que tu joues, un personnage au plus haut niveau d'aptitude de sa sous-classe, en combat solo puis à la table : chaque aptitude se propose et fait ce que dit sa fiche).
 - Les sorts du Manuel : V4-247 (en solo, lancer par la phrase un sort mineur, un châtiment, une zone et une convocation ; lancer Convocation de fée et choisir l'humeur : l'esprit se téléporte puis joue son humeur à chaque tour ; à la table, les mêmes depuis la fiche, la pastille de téléportation sous les attaques de l'esprit).
+- Les pouvoirs des esprits : V4-258 (en solo, convoquer un esprit mort-vivant putride et un esprit fiélon démon : l'aura au début du tour des ennemis, l'explosion à la chute ; à la table, frapper un esprit artificiel de métal, répondre à l'offre de riposte d'un esprit d'argile, donner le soin d'un esprit céleste depuis sa carte).
 
 ---
 

@@ -19,7 +19,8 @@ import { combinerTous, type Avantage } from "@/src/core/rules/etats";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import type { CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
+import { entreesDeLaVariante, varianteDeLEtiquette } from "@/src/core/rules/convocation";
+import type { CreatureActionPlay, CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
 import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 
 type TypedClient = SupabaseClient<Database>;
@@ -32,7 +33,7 @@ type TypedClient = SupabaseClient<Database>;
 
 export interface MonsterBlocks {
   statBlock: StatBlockBlockData | null;
-  actions: { name: string; description?: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[] }[];
+  actions: { name: string; description?: string; attack_bonus?: number; damage?: { dice: Parameters<typeof formatFormulaNode>[0]; type?: string }[]; /** V4-258 : ce que l'action fait, en briques. */ play?: CreatureActionPlay }[];
   /** V4-119 : ses traits (le trait « Maîtrise des armes » donne les bottes), lus dans la même entrée. */
   traits: { id?: string; name: string; description?: string; usage?: CreatureUsage }[];
 }
@@ -50,6 +51,11 @@ export async function loadMonsterBlocks(supabase: TypedClient, params: { worldId
     statBlock: stat.success ? stat.data : null,
     actions: [...(actions.success ? actions.data.actions : []), ...(legendary.success ? legendary.data.actions : [])],
   };
+}
+
+/** V4-258 : ses traits, moins ceux des autres formes quand c'est une créature convoquée sous une forme (l'étiquette de sa ligne la dit). */
+export function traitsDeLaLigne<T extends { name: string }>(monstre: { statBlock: StatBlockBlockData | null; traits: T[] }, label: string): T[] {
+  return monstre.statBlock?.profile_formulas ? entreesDeLaVariante(monstre.traits, monstre.statBlock, varianteDeLEtiquette(monstre.statBlock, label)) : monstre.traits;
 }
 
 /** V4-106 (E6) : ce que les modificateurs en situation de la cible font à sa sauvegarde ; `normal` sans source connue. */
@@ -87,7 +93,7 @@ export async function targetSaveBonus(
   if (params.target.rule_key) {
     const monster = await loadMonsterBlocks(supabase, { worldId: params.worldId, ruleKey: params.target.rule_key, locale: params.locale });
     if (monster?.statBlock) {
-      const situation = faits ? jetEnSituation(modificateursDesTraits(monster.traits), ["save", `save.${ability}`], faits) : SANS_SITUATION;
+      const situation = faits ? jetEnSituation(modificateursDesTraits(traitsDeLaLigne(monster, params.target.label)), ["save", `save.${ability}`], faits) : SANS_SITUATION;
       const legendaire = resistancesDeLaLigne(params.target.resources_used, monster.traits.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name, text: t.description ?? "", ...(t.usage ? { usage: t.usage } : {}) })), dansSonAntre(params.target.conditions));
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
       const epuisement =

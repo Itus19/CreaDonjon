@@ -26,7 +26,8 @@ export default function DemandesDuCombatJoueuse({ campaignId, combat, participan
       opportunites: (enCours ? participants : [])
         .filter((p) => p.id === moiId || p.mine)
         .flatMap((p) => p.opportunites.flatMap((moverId) => ((partant) => (partant === undefined ? [] : [{ reactorId: p.id, moverId, attaquant: p.label, partant }]))(nom(moverId)))),
-      reactions: moi.flatMap((p) => (p.reactions ?? []).flatMap((r) => ((source) => (source === undefined ? [] : [{ reactorId: p.id, sourceId: r.sourceId, regle: r.regle, reacteur: p.label, source }]))(nom(r.sourceId)))),
+      // V4-258 : et la riposte de la créature qu'elle pilote.
+      reactions: [...moi, ...(enCours ? participants : []).filter((p) => p.mine && p.id !== moiId)].flatMap((p) => (p.reactions ?? []).flatMap((r) => ((source) => (source === undefined ? [] : [{ reactorId: p.id, sourceId: r.sourceId, regle: r.regle, reacteur: p.label, source }]))(nom(r.sourceId)))),
       chutes: moi.flatMap((p) => ((c) => (c ? [{ id: p.id, label: p.label, ...c }] : []))(chuteALaTable(p.conditions))),
     };
   }, [participants, moiId, enCours]);

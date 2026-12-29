@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { zCorrection } from "@/src/core/rules/correctionsALaMain";
 import { corrigerALaMain } from "@/src/server/services/correctionsALaMain";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 type Params = { params: Promise<{ campaignId: string; combatId: string; participantId: string }> };
 

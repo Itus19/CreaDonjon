@@ -7,6 +7,9 @@ import type { Locale } from "@/src/i18n/request";
 import { auraDeDebutDeTour, fouleeDeLEsprit, moitieDesPv, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import { riposteDuConvoque, soinDuConvoque } from "@/src/core/rules/pouvoirsDuConvoque";
+import { vitesseDeDeplacement, vitessesAvecVariante } from "@/src/core/rules/vitessesCreature";
+import { lignesDesPassifs, poserLesPassifs } from "@/src/server/services/passifsDuConvoque";
 import { regenerationDesTraits } from "@/src/core/rules/legendaires";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
@@ -88,14 +91,24 @@ export async function convoquerEnSolo(
       ...(regen && regen.brique.amount.op === "num" ? { regeneration: { nom: regen.label, pv: regen.brique.amount.value } } : {}),
       ...(aura && profil.save_dc !== null ? { aura: { ...aura, dc: profil.save_dc } } : {}),
     };
-    const { attaques: attaquesLues, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
+    const sesActions = entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant);
+    // V4-258 : ses traits par leur nom, sa riposte et sa Vitesse, lus à son tour ; son soin par son action.
+    const vitesses = vitessesAvecVariante(stat.data.speed, variante?.speed);
+    const riposte = riposteDuConvoque(sesActions);
+    const soin = soinDuConvoque(sesActions, refs);
+    const pouvoirs = {
+      ...(traitsDeLaForme.length > 0 ? { traits: traitsDeLaForme.map((t) => t.name).slice(0, 8) } : {}),
+      vitesse: { metres: Math.min(100, vitesseDeDeplacement(vitesses)), ...((vitesses.fly?.value ?? 0) > 0 ? { vol: true as const } : {}) },
+      ...(riposte ? { riposte } : {}),
+    };
+    const { attaques: attaquesLues, parTour } = attaquesDuConvoque(sesActions, profil, refs, variante);
     // V4-184 : les actions bonus réservées à un genre (la monture d'outre-monde : céleste, fée ou fiélon), le genre nommé par la phrase.
     const entrees = actions.success ? actions.data.actions : [];
     const reservees = entrees.some((a) => /\b(?:Fiend|Fey|Celestial) Only\b|\b(?:Fiélon|Fée|Céleste) uniquement\b/i.test(a.name));
     const genre = reservees ? genreDeMonture(params.text) : null;
     // V4-197 (Convocation de fée) : la Foulée féerique de l'esprit, avec l'humeur de sa forme.
     const foulee = fouleeDeLEsprit(entrees, c.variant, profil.save_dc);
-    const bonus = [...(genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : []), ...(foulee ? [foulee] : [])];
+    const bonus = [...(genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : []), ...(foulee ? [foulee] : []), ...(soin ? [{ kind: "soin" as const, ...soin, action: true as const }] : [])];
     // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
     const attaques = attaquesLues.map((a) => {
       const texte = entrees.find((e) => e.name === a.name)?.description ?? "";
@@ -115,11 +128,16 @@ export async function convoquerEnSolo(
       if (pj.initiative !== null) await updateCombatParticipant(supabase, id, { initiative: pj.initiative });
       // V4-197 (Asservissement) : les PV temporaires que la forme choisie donne à la convocation.
       if (profil.temp_hp) await updateCombatParticipant(supabase, id, { tempHp: profil.temp_hp });
-      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour), ...(bonus.length > 0 ? { bonus: bonus.slice(0, 4) } : {}), ...(profil.bonus_vs_marked ? { contreMarque: profil.bonus_vs_marked } : {}), ...debutDeTour });
+      // V4-258 : ce que les traits de sa forme lui font porter (auras, brûlure à la touche, explosion).
+      await poserLesPassifs(supabase, { campaignId: params.campaignId, participantId: id, rows: lignesDesPassifs(fiche.blocks, { stat: stat.data, varianteId: c.variant, refs, participantId: id, maitreCle: ctx.entityId, round: running.round }) });
+      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour), ...(bonus.length > 0 ? { bonus: bonus.slice(0, 4) } : {}), ...(profil.bonus_vs_marked ? { contreMarque: profil.bonus_vs_marked } : {}), ...debutDeTour, ...pouvoirs });
     }
+    const enBonus = bonus.filter((b) => !(b.kind === "soin" && b.action));
     const jeu =
       (attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer") +
-      (bonus.length > 0 ? `, en action bonus ${bonus.map((b) => b.nom).join(", ")} (une fois, jusqu'à un Repos long)` : "");
+      (enBonus.length > 0 ? `, en action bonus ${enBonus.map((b) => b.nom).join(", ")} (une fois, jusqu'à un Repos long)` : "") +
+      (soin ? `, ${soin.nom} à la place de ses attaques (une fois)` : "") +
+      (riposte ? `, et ${riposte.nom} par sa réaction quand on la blesse` : "");
     facts.push(`${c.count > 1 ? `${c.count} × ` : ""}${nom} apparaît aux côtés de ${pj.label} : CA ${profil.armor_class}, ${profil.hit_points} PV, ${jeu}. Elle agit juste après ${pj.label}, selon ses ordres (sans ordre, elle esquive).`);
   }
   if (nouveaux.length > 0) {
