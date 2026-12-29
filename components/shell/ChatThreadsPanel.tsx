@@ -327,7 +327,7 @@ function ChatJoueur({ campaignId }: { campaignId: string }) {
   ];
   return (
     <div className="flex h-full min-h-0 gap-4">
-      <nav aria-label={t("conversations")} className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-edge/60 pr-3">
+      <nav aria-label={t("conversations")} className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-edge/60 p-1.5 pr-3">
         <h2 className="px-2 pb-1 text-xs font-bold uppercase tracking-widest text-ink-muted">{t("conversations")}</h2>
         {entrees.map((e) => (
           <button

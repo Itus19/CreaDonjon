@@ -295,10 +295,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-241](backlog-v4/12-les-intrigues-qui-s-enchainent/241-de-nouveaux-gabarits-d-intrigue.md) | ☑ | Opus | sans | De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang (lignes directrices : Fable) | — |
 | [V4-249](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/249-l-accueil-et-la-zone-qui-defile.md) | ☑ | Opus | sans | L'accueil suit la fenêtre, et la zone qui défile ne coupe plus rien | — |
 | [V4-250](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/250-le-rail-et-les-sommaires.md) | ☑ | Sonnet | sans | Le rail et les sommaires, dans une fenêtre basse | — |
-| [V4-251](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/251-le-wiki-les-regles-et-les-fenetres.md) | ☐ | Sonnet | sans | Le wiki, les règles et leurs fenêtres | — |
-| [V4-252](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/252-la-coquille-et-la-fiche-du-personnage.md) | ☐ | Sonnet | sans | La coquille de la personne qui joue et la fiche du personnage | — |
+| [V4-251](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/251-le-wiki-les-regles-et-les-fenetres.md) | ☑ | Sonnet | sans | Le wiki, les règles et leurs fenêtres | — |
+| [V4-252](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/252-la-coquille-et-la-fiche-du-personnage.md) | ☑ | Sonnet | sans | La coquille de la personne qui joue et la fiche du personnage | — |
 | [V4-253](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/253-l-ecran-solo.md) | ☐ | Sonnet | sans | L'écran du solo | — |
-| [V4-254](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/254-les-outils-du-mj.md) | ☐ | Sonnet | sans | Les outils du MJ | — |
+| [V4-254](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/254-les-outils-du-mj.md) | ☑ | Sonnet | sans | Les outils du MJ | — |
 | [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☐ | Sonnet | sans | Les écrans de combat | — |
 | [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☐ | Sonnet | sans | Le jeu à distance | — |
 | [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☐ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |

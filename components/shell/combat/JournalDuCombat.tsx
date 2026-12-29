@@ -59,7 +59,7 @@ export default function JournalDuCombat({ entrees, erreur, saisie }: { entrees: 
           {erreur}
         </p>
       )}
-      <ol ref={liste} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label={t("saisie")}>
+      <ol ref={liste} className="zone-defilante flex flex-1 flex-col gap-1" aria-label={t("saisie")}>
         {entrees.length === 0 && <li className="px-1 py-2 text-xs italic text-ink-muted">{t("vide")}</li>}
         {entrees.map((e) => (
           <LigneDuJournal key={e.id} entree={e} />

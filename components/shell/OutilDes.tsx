@@ -1271,7 +1271,7 @@ function ListeJets({ jets, etat, onReessayer }: { jets: JetAffiche[]; etat: Etat
     corps = <p className="text-xs text-ink-muted">{t("aucunJet")}</p>;
   } else {
     corps = (
-      <ul className="flex min-h-0 max-h-36 flex-col overflow-y-auto pr-1">
+      <ul className="zone-defilante flex max-h-36 flex-col">
         {jets.map((jet) => (
           <li key={jet.id} className="flex items-center justify-between gap-2 border-b border-edge/60 py-1 text-xs last:border-0">
             <span className="min-w-0 truncate text-ink-soft">

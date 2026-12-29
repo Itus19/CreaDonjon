@@ -138,7 +138,7 @@ export default function TelephoneCahier({
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="zone-defilante flex-1">
         {enPage ? (
           <div className={`${PANNEAU} h-full p-3`}>{page}</div>
         ) : estMj ? (

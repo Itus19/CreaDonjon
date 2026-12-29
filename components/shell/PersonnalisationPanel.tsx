@@ -106,7 +106,7 @@ export default function PersonnalisationPanel({
             role="switch"
             aria-checked={contrasteActif}
             onClick={toggleContrast}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            className="flex min-w-48 flex-1 items-center gap-3 text-left"
           >
             <span className="flex min-w-0 flex-1 flex-col text-sm text-ink">
               {t("theme.contrasteEleve")}

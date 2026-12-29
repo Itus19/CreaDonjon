@@ -76,7 +76,7 @@ export default function ZoneAOnglets({
         aria-label={t("onglets.aria")}
         items={liste.map((value) => ({ value, label: libelles[value] }))}
       />
-      <TabPanel idPrefix={PREFIXE} value={actif} className="min-h-0 flex-1 overflow-y-auto">
+      <TabPanel idPrefix={PREFIXE} value={actif} className="zone-defilante flex-1">
         {/* Le volet reste monté sous un autre onglet : sa fiche ne se relit pas à chaque va-et-vient.
             V4-166 : `min-h-full`, pas `h-full` : la fiche garde sa hauteur et c'est cet onglet qui défile ; bornée à
             la hauteur de l'onglet, elle écrasait ses propres onglets (Actions, Sac…) à zéro sur téléphone. */}

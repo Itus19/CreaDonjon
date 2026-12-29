@@ -47,7 +47,7 @@ export default function FilMele({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+      <div className="zone-defilante flex flex-1 flex-col gap-2">
         {erreur && (
           <p role="alert" className="text-xs text-danger">
             {erreur}

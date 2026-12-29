@@ -83,16 +83,18 @@ body {
  * toujours réservée : rien ne bouge quand il paraît. Il faut donc 12 px libres
  * à droite et 6 ailleurs (une gouttière `gap-4`, un `p-3`), et aucun parent
  * `overflow-hidden` collé à la zone. L'espace entre voisins vient du `gap` du
- * parent, jamais d'une classe `m-*` ou `p-*` posée sur la zone.
+ * parent : une classe `m-*` ou `p-*` posée sur la zone l'emporte et défait la marge.
  */
-.zone-defilante {
-  min-height: 0;
-  min-width: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  margin: -6px -12px -6px -6px;
-  padding: 6px;
+@layer components {
+  .zone-defilante {
+    min-height: 0;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    margin: -6px -12px -6px -6px;
+    padding: 6px;
+  }
 }
 
 /*
@@ -102,13 +104,15 @@ body {
  * course s'arrête avant l'arrondi. En bas, le dé déborde sur le cadre : la
  * dernière ligne doit pouvoir monter au-dessus.
  */
-@media (min-width: 768px) {
-  .zone-defilante.zone-du-rail {
-    margin: 0 -6px 0 0;
-    padding: 0 0 12px;
-  }
-  .zone-du-rail::-webkit-scrollbar-track {
-    margin-block: 14px;
+@layer components {
+  @media (min-width: 768px) {
+    .zone-defilante.zone-du-rail {
+      margin: 0 -6px 0 0;
+      padding: 0 0 12px;
+    }
+    .zone-du-rail::-webkit-scrollbar-track {
+      margin-block: 14px;
+    }
   }
 }
 

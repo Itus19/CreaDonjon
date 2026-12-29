@@ -58,7 +58,7 @@ export default function VueJoueuseDistance({ worldSlug, entityId, entityName, re
       )}
       <div className={vue === "recit" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>{recit}</div>
       {vue === "bataille" && partage && vueCombat?.kind === "ok" && entityId !== null && (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="zone-defilante flex-1">
           <EcranDeCombatJoueuse
             worldSlug={worldSlug}
             campaignId={partage.campaignId}

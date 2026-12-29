@@ -288,7 +288,7 @@ export default function SommaireRegles({ worldSlug, joueur = false, rail = false
         {recentes.length > 0 && (
           <section className="flex flex-col gap-1 pb-1">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{tLecteur("recemment")}</h2>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1 p-1">
               {recentes.map((r) => (
                 <PastilleRecente key={r.href} worldSlug={worldSlug} href={r.href} titre={r.titre} joueur={joueur} />
               ))}

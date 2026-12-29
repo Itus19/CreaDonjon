@@ -74,7 +74,7 @@ export default function SujetsDeConversation({
         )}
       </div>
       {sujets.length > 0 && (
-        <ul className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+        <ul className="zone-defilante flex max-h-36 flex-wrap gap-1.5">
           {sujets.map((sujet) => {
             const neuf = sujet.etat === "neuf";
             return (

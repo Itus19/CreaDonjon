@@ -58,7 +58,7 @@ export default function FriseEres({
         </button>
       </div>
       <p className="text-xs text-ink-muted">{t("aide")}</p>
-      <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <ul className="zone-defilante flex flex-1 flex-col gap-3">
         {brouillon.eras.length === 0 && <li className="text-xs text-ink-muted">{t("aucune")}</li>}
         {brouillon.eras.map((ere, i) => {
           const plage = plageEre(brouillon.eras, i, todayYear);

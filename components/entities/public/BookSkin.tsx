@@ -9,6 +9,7 @@ import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { SectionRecemment } from "@/components/shell/ListeRecents";
 import { ArbreLecteurProvider } from "@/components/shell/ArbreLecteurContext";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "@/components/shell/useMatchMedia";
+import { useZoneEtroite } from "@/components/shell/useZoneEtroite";
 import type { EspaceRecents } from "@/lib/ui/recents";
 import { useWikiBackgroundDisplay } from "./WikiBackgroundProvider";
 
@@ -90,6 +91,9 @@ export default function BookSkin({
   // V3.1-30 : sous 768 px le tiroir de gauche devient une feuille du bas ; a
   // partir de 768 px l'`aside` est inchange.
   const estTelephone = useMatchMedia(WINDOWS_MOBILE_QUERY);
+  // V4-252 : à côté du rail, une fenêtre étroite laisse trop peu de place au texte ; le sommaire passe en feuille.
+  const [zone, etroit] = useZoneEtroite(640);
+  const enFeuille = estTelephone || etroit;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   // V2.1-12 : ce composant LIT le fond, il ne l'enregistre plus. Il vit
@@ -166,7 +170,7 @@ export default function BookSkin({
           Une largeur MAXIMALE, pas une regle conditionnelle : sous le seuil,
           elle cesse simplement de mordre et la disposition redevient celle
           d'avant. Rien a tester en dessous, aucun cas particulier a ecrire. */}
-      <div className="mx-auto flex h-full w-full min-w-0 max-w-[calc(16rem+70ch+4rem)]">
+      <div ref={zone} className="relative mx-auto flex h-full w-full min-w-0 max-w-[calc(16rem+70ch+4rem)]">
       {/* Sommaire replie par defaut sous md (retour utilisateur : "les
           images de portrait ne s'affichent pas toujours sur smartphone" —
           en realite le sommaire, fixe a 256px, ne se repliait jamais et
@@ -180,7 +184,9 @@ export default function BookSkin({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("ouvrirSommaire")}
-        className="fixed left-3 top-3 z-40 rounded-md border border-edge bg-panel-raised p-2 text-sm text-ink shadow-md print:hidden md:hidden"
+        className={`left-3 top-3 z-40 rounded-md border border-edge bg-panel-raised p-2 text-sm text-ink shadow-md print:hidden ${
+          estTelephone ? "fixed" : etroit ? "absolute md:left-0 md:top-0" : "fixed md:hidden"
+        }`}
       >
         ☰
       </button>
@@ -189,7 +195,7 @@ export default function BookSkin({
           et la fermeture sont ceux de `FeuilleDuBas`), et commence par
           « Recemment » quand cet espace en tient une liste. L'`aside` n'est
           alors pas rendu : l'arbre ne se monte qu'une fois. */}
-      {estTelephone && open && (
+      {enFeuille && open && (
         <FeuilleDuBas titre={t("sommaire")} onFermer={() => setOpen(false)}>
           <div className="flex flex-col gap-4">
             {recents && <SectionRecemment worldSlug={worldSlug} espace={recents} onNavigate={() => setOpen(false)} />}
@@ -208,14 +214,14 @@ export default function BookSkin({
           parlait d'un `h-screen` qui n'a jamais existe la) : sans sa propre
           zone de defilement, un contenu plus long que l'ecran resterait
           simplement coupe, sans barre ni molette pour l'atteindre. */}
-      {!estTelephone && (
+      {!enFeuille && (
         <aside className="w-64 shrink-0 overflow-y-auto px-6 pb-10 pt-16 max-md:hidden print:hidden">
           {entete}
           {champRecherche}
           {sommaire}
         </aside>
       )}
-      <main className="min-w-0 flex-1 overflow-y-auto px-4 py-10 pt-16 md:px-8 md:pt-10">
+      <main className={`min-w-0 flex-1 overflow-y-auto px-4 py-10 pt-16 ${etroit ? "" : "md:px-8 md:pt-10"}`}>
         <div className="mx-auto max-w-[70ch]">
           {banner}
           {/* V3.1-30 : l'arbre sert aussi a la recherche locale de l'accueil du telephone. */}
