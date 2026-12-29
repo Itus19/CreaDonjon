@@ -40,7 +40,7 @@ import { MARQUE_SPECTRE_LEVE, corpsALever, leveeDe, type ProfilDeLevee } from "@
 import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, marquesDeSoinsEteintes, phraseDeSoinBloque, soinsBloques } from "@/src/core/rules/soinsBloques";
 import { bornerALaLaisse, horsDeLaLaisse, MARQUE_EN_LAISSE } from "@/src/core/rules/laisse";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
@@ -918,6 +918,17 @@ async function jouerTourDesPnjSansSelles(
     marquesRetirees.add(cle);
     effets.push({ action: "remove_condition", who: `participant:${p.id}`, key });
   };
+  /** V4-248 : les marques de soins bloqués posées pendant ce passage (la ligne lue n'en sait rien encore). */
+  const soinsBloquesPoses = new Map<string, Set<string>>();
+  const etatsDesSoins = (p: CombatParticipantRow): string[] => [...etatsDe(p).filter((c) => !marquesRetirees.has(`participant:${p.id}|${c}`)), ...(soinsBloquesPoses.get(p.id) ?? [])];
+  /** Cette créature ne peut pas regagner de PV pour l'instant : personne ne gaspille un soin sur elle. */
+  const soinsEmpeches = (p: CombatParticipantRow): boolean => soinsBloques(etatsDesSoins(p));
+  const rouvrirLesSoins = (p: CombatParticipantRow, marques: readonly string[]) => {
+    for (const m of marques) {
+      soinsBloquesPoses.get(p.id)?.delete(m);
+      retirerMarque(p, m);
+    }
+  };
   /** V4-66 : les esquives posées pendant ce tour des PNJ (la ligne lue n'en sait rien encore). */
   const esquivesPosees = new Set<string>();
   /** Les états d'un participant tels que ce tour les a laissés : sans les marques retirées, avec les esquives posées. */
@@ -1104,6 +1115,7 @@ async function jouerTourDesPnjSansSelles(
     // V4-177 : en action, un allié tombé à 0 PV (encore au combat, pas mort) se relève aussi d'un soin.
     const blesses = [pnj, ...allies]
       .filter((l) => ((pv.get(l.id) ?? 0) > 0 || (cout === "action" && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l))) && l.hp_max !== null && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
+      .filter((l) => !soinsEmpeches(l))
       .filter((l) => !auContact || l.id === pnj.id || (contactEntre(pnj, l) ?? true))
       .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1));
     const cible = blesses[0];
@@ -1120,7 +1132,7 @@ async function jouerTourDesPnjSansSelles(
   const soinParAptitude = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[], cout: ActivationDeSoin["cout"]): Promise<boolean> => {
     const lu = pnj.entity_id ? compagnons.get(pnj.entity_id) : undefined;
     if (!lu || !pnj.entity_id || (cout === "bonus" && bonusJoues.has(pnj.id))) return false;
-    const enPeril = (l: CombatParticipantRow) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max;
+    const enPeril = (l: CombatParticipantRow) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && !soinsEmpeches(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max;
     for (const a of lu.profil.soins.filter((x) => x.cout === cout)) {
       const cibles = a.surSoi ? (enPeril(pnj) ? [pnj] : []) : [pnj, ...allies].filter(enPeril);
       if (cibles.length === 0) continue;
@@ -2570,6 +2582,7 @@ async function jouerTourDesPnjSansSelles(
             critique: jet.critique,
             ca,
             phrase,
+            action: attaque.name,
             types,
             parts: jet.parts,
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
@@ -2622,6 +2635,7 @@ async function jouerTourDesPnjSansSelles(
             critique: jet.critique,
             ca: ca ?? 0,
             phrase: `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}`,
+            action: attaque.name,
             types,
             parts: jet.parts,
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
@@ -2669,6 +2683,7 @@ async function jouerTourDesPnjSansSelles(
             critique: jet.critique,
             ca: ca ?? 0,
             phrase: `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}`,
+            action: attaque.name,
             types,
             parts: jet.parts,
             surLesDegats: true,
@@ -3045,7 +3060,10 @@ async function jouerTourDesPnjSansSelles(
       if ((pv.get(pnj.id) ?? 0) <= 0) break;
       const lu = effetDuPeriodique(du, `participant:${pnj.id}`, serverRng);
       if (lu.effet.action === "deal_damage") await toucher(pnj, lu.montant, [], lu.effet.damage_type ? [lu.effet.damage_type] : []);
-      else if (lu.effet.action === "heal") {
+      else if (lu.effet.action === "heal" && soinsEmpeches(pnj)) {
+        dits.push(`${du.label} : ${phraseDeSoinBloque(pnj.label)}`);
+        continue;
+      } else if (lu.effet.action === "heal") {
         pv.set(pnj.id, Math.min(pnj.hp_max ?? Number.MAX_SAFE_INTEGER, (pv.get(pnj.id) ?? 0) + lu.montant));
         effets.push(lu.effet);
       } else effets.push(lu.effet);
@@ -3864,7 +3882,7 @@ async function jouerTourDesPnjSansSelles(
     const soin = libres.find((b) => b.kind === "soin");
     if (soin?.kind === "soin") {
       const blesse = lignes
-        .filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && !estObjetDeSort(l) && l.hp_max !== null && (pv.get(l.id) ?? 0) <= l.hp_max / 2 && (contactEntre(pnj, l) ?? true))
+        .filter((l) => l.id !== pnj.id && l.is_ally === pnj.is_ally && !estObjetDeSort(l) && l.hp_max !== null && (pv.get(l.id) ?? 0) <= l.hp_max / 2 && !soinsEmpeches(l) && (contactEntre(pnj, l) ?? true))
         .sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id) || (pv.get(a.id) ?? 0) - (pv.get(b.id) ?? 0))[0];
       if (blesse) {
         depenserActionBonus(pnj, soin.cle);
@@ -4242,8 +4260,12 @@ async function jouerTourDesPnjSansSelles(
     const bloque = action ? bloqueLesSoinsALaTouche(action.text) : convoques.find((x) => x.participantId === source.id)?.attaques.find((a) => a.name === nomDeLAction)?.soinsBloques === true;
     if (!bloque) return;
     const marque = marqueDeSoinsBloques(source.id);
-    marquesRetirees.delete(`participant:${cible.id}|${marque}`);
-    if (!etatsActuels(cible).includes(marque)) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marque });
+    // V4-248 : la marque du round d'avant, tombée au début de ce tour, se repose ; son retrait est déjà dans la file.
+    if (!etatsDesSoins(cible).includes(marque)) {
+      marquesRetirees.delete(`participant:${cible.id}|${marque}`);
+      soinsBloquesPoses.set(cible.id, new Set([...(soinsBloquesPoses.get(cible.id) ?? []), marque]));
+      effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marque });
+    }
     faits.push(`${cible.label} ne peut plus regagner de points de vie avant le début du prochain tour ${deNom(source.label)}.`);
   };
   const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
@@ -4278,7 +4300,8 @@ async function jouerTourDesPnjSansSelles(
     if (drain.soigneLaSource) {
       const avant = pv.get(source.id) ?? 0;
       const apres = Math.min(source.hp_max ?? avant + montant, avant + montant);
-      if (apres > avant) {
+      if (apres > avant && soinsEmpeches(source)) faits.push(phraseDeSoinBloque(source.label));
+      else if (apres > avant) {
         pv.set(source.id, apres);
         effets.push({ action: "heal", who: `participant:${source.id}`, amount: apres - avant });
         faits.push(`${source.label} regagne ${apres - avant} PV.`);
@@ -4743,7 +4766,7 @@ async function jouerTourDesPnjSansSelles(
     pjMourant = false;
     const soin = rollDice(profil.soin.count, profil.soin.faces, serverRng).total + profil.soin.bonus;
     const avant = pv.get(pnj.id) ?? 0;
-    const apres = Math.min(pnj.hp_max ?? avant + soin, avant + soin);
+    const apres = soinsEmpeches(pnj) ? avant : Math.min(pnj.hp_max ?? avant + soin, avant + soin);
     pv.set(pnj.id, apres);
     if (apres > avant) effets.push({ action: "heal", who: `participant:${pnj.id}`, amount: apres - avant });
     faits.push(`${pnj.label} consume la vie de ${pj.label} (${abilityName(profil.nom)}, action bonus) : ${lu}. ${pj.label} meurt ; ${pnj.label} regagne ${apres - avant} points de vie.`);
@@ -5053,7 +5076,9 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${l.label} perd sa dernière tête et meurt (${abilityName(fiche.profil.nom)}).`);
       } else if (r.teteMorte) faits.push(`Une tête de ${l.label} meurt (${fiche.profil.seuil} dégâts ou plus ce tour) : ${etat.vivantes} ${etat.vivantes > 1 ? "têtes restent" : "tête reste"}.`);
       if (l.id === finissantId && !r.morte) {
-        const f = finDeSonTour(etat, fiche.profil, { feu: feuAvantSonTour.has(l.id) || typesSubis([...(subisDuPassage.get(l.id) ?? [])].map(marqueDeDegats)).some((t) => fiche.profil.arretePar.includes(t)), pv: pv.get(l.id) ?? 0, pvMax: l.hp_max ?? 0 });
+        const pousse = finDeSonTour(etat, fiche.profil, { feu: feuAvantSonTour.has(l.id) || typesSubis([...(subisDuPassage.get(l.id) ?? [])].map(marqueDeDegats)).some((t) => fiche.profil.arretePar.includes(t)), pv: pv.get(l.id) ?? 0, pvMax: l.hp_max ?? 0 });
+        // V4-248 : ses têtes repoussent, mais aucun PV ne revient tant que ses soins sont bloqués.
+        const f = soinsEmpeches(l) ? { ...pousse, soin: 0 } : pousse;
         if (f.poussees > 0) {
           pv.set(l.id, (pv.get(l.id) ?? 0) + f.soin);
           if (f.soin > 0) effets.push({ action: "heal", who: `participant:${l.id}`, amount: f.soin });
@@ -5537,6 +5562,7 @@ async function jouerTourDesPnjSansSelles(
             ` ${pj.label} ${reussi ? "réussit finalement" : "rate, même après sa réaction,"} sa sauvegarde de ${ABILITY_LABELS[sc.ability]}${etatsCoup.length > 0 ? ` : ${etatsCoup.map(etatFr).join(", ")}` : ""}.`
         );
         await toucher(pj, degatsCoup, etatsCoup, clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+        if (enAttente.action) bloquerLesSoins(pnj, pj, enAttente.action);
         const restantesCoup = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
         if (restantesCoup.length > 0 && (await frapper(pnj, pj, restantesCoup, "", enAttente.abri ?? 0))) break;
         continue;
@@ -5578,6 +5604,7 @@ async function jouerTourDesPnjSansSelles(
         gardeDuCoup = params.reprise!.prisPar.key;
       }
       if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+      if (touche && enAttente.action) bloquerLesSoins(pnj, frappe, enAttente.action);
       gardeProjeteeSur = null;
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
@@ -5623,12 +5650,12 @@ async function jouerTourDesPnjSansSelles(
       const aZero = (pv.get(pnj.id) ?? 0) <= 0;
       if (regen && (!aZero || etatsDebut.includes(MARQUE_REGENERE_A_ZERO)) && etat(pnj) === "combat") {
         const subis = typesSubis(etatsDebut);
-        const d = regenererAuDebutDuTour(regen, { qui: pnj.label, pv: pv.get(pnj.id) ?? 0, pvMax: pnj.hp_max ?? 0, subis });
+        const d = regenererAuDebutDuTour(regen, { qui: pnj.label, pv: pv.get(pnj.id) ?? 0, pvMax: pnj.hp_max ?? 0, subis, soinsBloques: soinsEmpeches(pnj) });
         if (d.soin > 0) {
           pv.set(pnj.id, (pv.get(pnj.id) ?? 0) + d.soin);
           effets.push({ action: "heal", who: `participant:${pnj.id}`, amount: d.soin });
         }
-        if (d.soin > 0 || d.meurt || periodiqueEmpeche(regen.brique, subis)) faits.push(d.fait);
+        if (d.soin > 0 || d.meurt || soinsEmpeches(pnj) || periodiqueEmpeche(regen.brique, subis)) faits.push(d.fait);
       }
       for (const m of [...marquesDeDegats(etatsDebut), ...(etatsDebut.includes(MARQUE_REGENERE_A_ZERO) ? [MARQUE_REGENERE_A_ZERO] : [])]) retirerMarque(pnj, m);
       // V4-115 (F3) : son budget d'actions légendaires revient entier, ses verrous tombent.
@@ -5682,7 +5709,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-184 : la Protection qu'il a donnée au porteur de son amulette tombe au début de son tour.
       for (const key of protectionsDuGardien(etatsDe(l), pnj.id)) retirerMarque(l, key);
       // V4-247 : les soins qu'il bloquait reprennent au début de son tour.
-      if (etatsDe(l).includes(marqueDeSoinsBloques(pnj.id))) retirerMarque(l, marqueDeSoinsBloques(pnj.id));
+      rouvrirLesSoins(l, marquesDeSoinsEteintes(etatsDesSoins(l), { entrant: pnj.id, enJeu: () => true }));
       for (const key of etatsDe(l)) {
         const m = parseMasteryMarker(key);
         if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
@@ -6624,7 +6651,7 @@ async function jouerTourDesPnjSansSelles(
       });
       const enPeril = sortTotal
         ? [pnj, ...allies]
-            .filter((l) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
+            .filter((l) => l.hp_max !== null && etat(l) === "combat" && !etatsDe(l).includes("dead") && !estObjetDeSort(l) && !soinsEmpeches(l) && (pv.get(l.id) ?? 0) * 2 <= l.hp_max)
             .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1))[0]
         : undefined;
       if (sortTotal && enPeril) {
@@ -7533,6 +7560,11 @@ async function jouerTourDesPnjSansSelles(
   // V4-188 : l'esquive d'une monture contrôlée tombe au début du tour de son cavalier (elle agit à son tour).
   const porteur = (l: CombatParticipantRow) => (montureControlee(etatsDe(l)) && lireSelle(etatsDe(l))?.autreId === pj.id ? pj.id : l.id);
   if (pause === null && !fini) for (const l of lignes) for (const key of expiredMasteryMarkers(etatsDe(l), { startingSource: pj.id, endingSource: null, round: combat.round, bearer: porteur(l) })) retirerMarque(l, key);
+  // V4-248 : la source tombée, partie ou en fuite ne jouera plus de tour : les soins qu'elle bloquait reprennent.
+  if (pause === null) {
+    const enJeu = (id: string) => lignes.some((l) => l.id === id && (pv.get(l.id) ?? 0) > 0 && etat(l) === "combat");
+    for (const l of lignes) rouvrirLesSoins(l, marquesDeSoinsEteintes(etatsDesSoins(l), { entrant: null, enJeu }));
+  }
   // V4-66 : l'aide du personnage à un allié dure jusqu'au début de son prochain tour ; celle qu'il reçoit (du familier) reste pour son tour.
   if (pause === null && aideRecue.some((id) => id !== pj.entity_id)) {
     aideRecue = aideRecue.filter((id) => id === pj.entity_id);

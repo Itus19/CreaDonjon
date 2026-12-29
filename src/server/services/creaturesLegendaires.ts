@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { soinsBloques } from "@/src/core/rules/soinsBloques";
 import {
   MARQUE_REGENERE_A_ZERO,
   budgetEntame,
@@ -109,9 +110,9 @@ export async function debutDeTourDeCreature(supabase: TypedClient, p: { row: Com
   const regen = fiche ? regenerationDesTraits(fiche.traits) : null;
   if (regen && (pv > 0 || etats.includes(MARQUE_REGENERE_A_ZERO))) {
     const subis = typesSubis(etats);
-    const d = regenererAuDebutDuTour(regen, { qui: p.row.label, pv, pvMax, subis });
+    const d = regenererAuDebutDuTour(regen, { qui: p.row.label, pv, pvMax, subis, soinsBloques: soinsBloques(etats) });
     soin = d.soin;
-    if (d.soin > 0 || d.meurt || periodiqueEmpeche(regen.brique, subis)) faits.push(d.fait);
+    if (d.soin > 0 || d.meurt || soinsBloques(etats) || periodiqueEmpeche(regen.brique, subis)) faits.push(d.fait);
   }
   const budgetRendu = fiche && fiche.legendaires.length > 0 && budgetEntame(usages);
   if (soin === 0 && marques.length === 0 && !budgetRendu) return faits;

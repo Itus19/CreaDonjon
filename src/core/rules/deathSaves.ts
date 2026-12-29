@@ -1,6 +1,7 @@
 import { applyDamageToHp, type HpPool } from "./tempHp";
 import type { Modifier } from "./sheet";
 import { reveilDeLAssomme } from "./armesEtArmures";
+import { soinsBloques } from "./soinsBloques";
 
 /**
  * Jets contre la mort, regles 2024 (V3.1-24, ADR 0036 §8). Fonctions pures :
@@ -93,7 +94,10 @@ export function applyDamageWithDeath(state: DeathState, amount: number, options:
 export function rollDeathSave(state: DeathState, d20: number, options: { critFrom?: number; /** V4-94 : l'Épuisement (négatif), ajouté au dé pour le seuil de 10. */ modificateur?: number } = {}): DeathState {
   if (state.hp.current > 0 || isDead(state) || isStabilized(state)) return state;
   // V4-70 (Survivant) : « un 18 à 20 compte comme un 20 ».
-  if (d20 >= Math.min(20, options.critFrom ?? 20)) {
+  // V4-248 : le 20 fait regagner 1 PV ; soins bloqués, il ne reste qu'une réussite.
+  const vautUnVingt = d20 >= Math.min(20, options.critFrom ?? 20);
+  const bloque = soinsBloques(state.conditions);
+  if (vautUnVingt && !bloque) {
     return {
       hp: { ...state.hp, current: 1 },
       conditions: withoutCondition(state.conditions, UNCONSCIOUS),
@@ -101,7 +105,7 @@ export function rollDeathSave(state: DeathState, d20: number, options: { critFro
     };
   }
   if (d20 <= 1) return { ...state, deathSaves: addFails(state.deathSaves, 2) };
-  if (d20 + (options.modificateur ?? 0) >= 10) return { ...state, deathSaves: { ...state.deathSaves, success: Math.min(THRESHOLD, state.deathSaves.success + 1) } };
+  if (vautUnVingt || d20 + (options.modificateur ?? 0) >= 10) return { ...state, deathSaves: { ...state.deathSaves, success: Math.min(THRESHOLD, state.deathSaves.success + 1) } };
   return { ...state, deathSaves: addFails(state.deathSaves, 1) };
 }
 

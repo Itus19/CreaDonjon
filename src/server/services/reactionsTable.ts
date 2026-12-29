@@ -33,6 +33,7 @@ import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 import { regleQuiAttire, regleQuiRattrape, regleQuiVenge } from "@/src/core/rules/reactionsAuxEvenements";
 import { vengerALaTable } from "@/src/server/services/vengeanceAveuglante";
 import { regleQuiSoigne, sansLeSoinEnAttente, soinsEnAttente } from "@/src/core/rules/soinDeFin";
+import { phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
 import { soignerUneLigne } from "@/src/server/services/soinDeFin";
 import { attirerALaTable } from "@/src/server/services/branchesDeLArbreTable";
 import { rattrapeursPossibles } from "@/src/server/services/chuteAZero";
@@ -85,8 +86,8 @@ export async function repondreReactionALaTable(
     if (!params.reagir) return { ok: true, faits: [`${reacteur.label} ne soigne personne.`] };
     const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
     const estPj = choisie.entity_id !== null && pcIds.has(choisie.entity_id);
-    await soignerUneLigne(supabase, { campaignId: params.campaignId, ligne: choisie, soin: attente.montant, estPj, direct: callerIsGm || (choisie.entity_id !== null && choisie.entity_id === reacteur.entity_id), callerId: params.userId, note: `${reacteur.label} : ${attente.montant} PV rendus` });
-    const faits = [`${reacteur.label} soigne ${choisie.label} : ${attente.montant} PV rendus.`];
+    const pris = await soignerUneLigne(supabase, { campaignId: params.campaignId, ligne: choisie, soin: attente.montant, estPj, direct: callerIsGm || (choisie.entity_id !== null && choisie.entity_id === reacteur.entity_id), callerId: params.userId, note: `${reacteur.label} : ${attente.montant} PV rendus` });
+    const faits = [pris ? `${reacteur.label} soigne ${choisie.label} : ${attente.montant} PV rendus.` : phraseDeSoinBloque(choisie.label)];
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
     return { ok: true, faits };
   }
