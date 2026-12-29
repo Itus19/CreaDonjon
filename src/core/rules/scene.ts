@@ -131,6 +131,17 @@ const zAttaqueDeConvoque = z.object({
   drain: z.object({ type: z.string().max(40).nullable(), soigneLaSource: z.boolean() }).optional(),
   /** V4-247 (Griffes du slaad) : la touche empêche la cible de regagner des PV jusqu'au début du prochain tour de la créature. */
   soinsBloques: z.literal(true).optional(),
+  /** V4-258 : ce que la touche fait en plus (`play.riders`, chiffré au lancer). */
+  cavaliers: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("condition"), condition: z.string().min(1).max(40), siEtat: z.string().min(1).max(40).optional() }),
+        z.object({ kind: z.literal("temp_hp"), count: z.number().int().min(0).max(20), faces: z.number().int().min(0).max(20), bonus: z.number().int(), metres: z.number().min(0).max(30) }),
+        z.object({ kind: z.literal("teleport"), metres: z.number().positive().max(60) }),
+      ]),
+    )
+    .max(3)
+    .optional(),
 });
 export const zConvoqueEnScene = z.object({
   combatId: z.string().min(1),
@@ -167,12 +178,18 @@ export const zConvoqueEnScene = z.object({
   contreMarque: z.object({ effectPrefix: z.string().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), damageType: z.string().min(1).max(40) }).optional(),
   /** V4-197 (Charge de la bête des terres) : le coup à élan de sa frappe, lu dans son texte (`chargeDuTexte`). */
   charge: z.object({ minM: z.number().min(0).max(60), des: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(1).max(20) }), renverseJusqua: z.enum(TAILLES).nullable() }).optional(),
+  /** V4-258 : les noms des traits de sa forme, lus par le moteur (Tactique de meute, Résistance à la magie, Repli aérien). */
+  traits: z.array(z.string().min(1).max(80)).max(8).optional(),
+  /** V4-258 : ses vitesses de la forme, en mètres (au sol, en vol), pour rejoindre sa cible sur le plan. */
+  vitesse: z.object({ metres: z.number().min(0).max(100), vol: z.literal(true).optional() }).optional(),
+  /** V4-258 : sa riposte à qui la blesse, par sa réaction (`play.riposte`). */
+  riposte: z.object({ nom: z.string().min(1).max(80), attaque: z.string().min(1).max(80), part: z.number().min(0).max(1) }).optional(),
   /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
   bonus: z
     .array(
       z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
-        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0), /** V4-258 : son action, pas une action bonus. */ action: z.literal(true).optional() }),
         /** V4-197 (Convocation de fée) : la Foulée féerique et son humeur. */
         z.object({ kind: z.literal("foulee"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), portee: z.number().min(0).max(60), humeur: z.enum(HUMEURS_DE_FOULEE).nullable(), dc: z.number().int().nullable() }),
       ]),

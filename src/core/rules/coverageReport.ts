@@ -3,7 +3,11 @@ import { estIncantation, incantationDuPnj } from "./npcSpells";
 import { reactionDeCa } from "./opportunite";
 import { actionADeclencheur, capaciteJusquAuProchainTourJouee } from "./declencheursDeMonstre";
 import { abilityKey } from "./creatureRecharge";
-import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
+import { zCreatureActionPlay, type CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
+import { auraDeDebutDeTour, estVolSansOpportunite, fouleeDeLEsprit } from "./convocation";
+import { regenerationDesTraits } from "./legendaires";
+import { riposteDuConvoque, soinDuConvoque } from "./pouvoirsDuConvoque";
+import { modificateursDesTraits } from "./situation";
 import {
   COVERAGE_BRICKS,
   coverageCategoryOf,
@@ -111,6 +115,31 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
 /** V4-176 : les sorts qu'un PNJ lance en action bonus en solo (le soin de `soinBonus`, les renforts de `renfortBonus`). */
 const SORTS_DE_RENFORT_JOUES: readonly string[] = ["bless", "sanctuary", "cure-wounds", "healing-word", "spiritual-weapon"];
 
+/** V4-258 : respirer sous l'eau. Le moteur ne noie aucune créature : le trait est respecté sans rien jouer. */
+const RESPIRE_SOUS_L_EAU = /^(?:amphibious|water breathing|respiration aquatique|amphibie)\b/i;
+
+/** V4-258 — le moteur joue-t-il ce trait : ses briques (`passive`), son texte (régénération, aura de début de tour) ou son nom (avantage en situation, vol sans attaque d'opportunité) ? */
+function traitJoue(t: Record<string, unknown>): boolean {
+  const name = chaine(t.name) ?? "";
+  const lu = { name, text: chaine(t.description) ?? "" };
+  return (
+    liste(t.passive).length > 0 ||
+    modificateursDesTraits([lu]).length > 0 ||
+    regenerationDesTraits([{ ...lu, ...(chaine(t.id) ? { id: chaine(t.id)! } : {}) }]) !== null ||
+    auraDeDebutDeTour([lu]) !== null ||
+    estVolSansOpportunite(name) ||
+    RESPIRE_SOUS_L_EAU.test(name)
+  );
+}
+
+/** V4-258 — ce que le moteur joue d'une créature à profil en formules (une convocation) : ses attaques multiples comptées par la formule, sa Foulée féerique, son soin, sa riposte. */
+function actionDeConvoqueJouee(a: { name: string; description: string; play?: CreatureActionPlay }, stat: unknown): boolean {
+  const formules = estObjet(stat) && estObjet(stat.profile_formulas) ? stat.profile_formulas : null;
+  if (!formules) return false;
+  if (formules.multiattack_count !== undefined && /^(?:attaques multiples|multiattack)\b/i.test(a.name.trim())) return true;
+  return fouleeDeLEsprit([a], null, null) !== null || soinDuConvoque([a], { "slot.level": 1 }) !== null || riposteDuConvoque([a]) !== null;
+}
+
 function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
     case "monster": {
@@ -131,6 +160,7 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
             // V4-135 : une réaction qui ajoute à la CA contre l'attaque (Parade) est jouée par `paradeDuPnj`.
             played:
               actionJouee(jeuDe(fiches[i]!, fiches, "action", base)) ||
+              actionDeConvoqueJouee({ name: chaine(a.name) ?? "", description: chaine(a.description) ?? "", ...(fiches[i]!.play ? { play: fiches[i]!.play } : {}) }, blocDe(e, "stat_block")) ||
               (incantation !== null && estIncantation(fiches[i]!.name)) ||
               (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
               // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.
@@ -141,7 +171,7 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
               (incantation !== null && incantation.sorts.some((s) => s.cout === "bonus" && s.cleUsage === abilityKey(fiches[i]!.name) && SORTS_DE_RENFORT_JOUES.includes(s.key))),
           }));
         })(),
-        traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),
+        traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "", played: traitJoue(t) })),
       };
     }
     case "condition": {

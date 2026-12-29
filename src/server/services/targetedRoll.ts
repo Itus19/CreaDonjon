@@ -95,6 +95,9 @@ import {
   type CharacterActionContext,
 } from "@/src/server/services/characterActions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
+import { brulureALaTouche, proposerLaRiposte, suiteDeLaTouche, type SuiteDeLaTouche } from "@/src/server/services/pouvoirsDuConvoqueTable";
+import { ecrireLaTenue } from "@/src/server/services/tenueDEtat";
+import { jouerLesEclats } from "@/src/server/services/eclatsDesConvoques";
 import { proposerReactionsALaTable, suspendrePourContresort } from "@/src/server/services/reactionsTableOffre";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
@@ -160,7 +163,7 @@ import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import type { TenueDEtat } from "@/src/core/rules/saveRequest";
-import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { loadMonsterBlocks, targetSaveBonus, traitsDeLaLigne, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { revientDeZero } from "@/src/server/services/creaturesLegendaires";
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
@@ -780,6 +783,18 @@ export async function applyResolvedEffects(
         if (faits.length > 0) hintsRompues.push(...faits);
       } catch (err) {
         console.error("Fureur du berserker aux dégâts impossible", err);
+      }
+    }
+  }
+
+  // V4-258 (Spasmes d'agonie) : une créature convoquée qui tombe à 0 PV explose. Coût : rien sans une telle chute.
+  if (params.combatId) {
+    const tombees = participants.filter((l) => l.summoned_by && !estObjetDeSort(l) && (actors[`participant:${l.id}`]?.hp.current ?? 0) > 0 && (applied.state.actors[`participant:${l.id}`]?.hp.current ?? 1) <= 0);
+    if (tombees.length > 0) {
+      try {
+        hintsRompues.push(...(await jouerLesEclats(supabase, { campaignId: params.campaignId, combatId: params.combatId, ids: tombees.map((l) => l.id), lignes: participants, pcEntityIds, callerId: params.callerId, callerIsGm: !params.signedWrites, ...(params.signedWrites ? { ownEntityId: [...params.signedWrites.ownEntityIds][0] } : {}) })));
+      } catch (err) {
+        console.error("Explosion d'une créature convoquée impossible", err);
       }
     }
   }
@@ -1595,6 +1610,8 @@ export async function resolveTargetedRoll(
   let reserveDeZone: ReserveARepartir | null = null;
   /** V4-144 : les effets qui durent des cibles qui ont raté (état tenu par la concentration, sauvegarde répétée), posés après les dégâts. */
   const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
+  /** V4-258 : ce que la touche d'une créature convoquée fait en plus ; la tenue de ses états s'écrit après les dégâts. */
+  let suiteTouche: SuiteDeLaTouche | null = null;
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
@@ -1912,7 +1929,7 @@ export async function resolveTargetedRoll(
     const soleilDeZone =
       !enPleinSoleil(combat.lighting) &&
       attaquant !== undefined &&
-      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(monster.traits), ["attack"])) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"])))
+      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(traitsDeLaLigne(monster, actorParticipant?.label ?? "")), ["attack"])) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"])))
         ? await enPleinSoleilParUneZone(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, ligne: attaquant, callerIsGm: !joueur })
         : false;
     const faitsDuJet: FaitsDuJet = {
@@ -1937,7 +1954,7 @@ export async function resolveTargetedRoll(
         : {}),
     };
     // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
-    const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;
+    const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(traitsDeLaLigne(monster, actorParticipant?.label ?? "")), ["attack", "attack.weapon"], faitsDuJet) : null;
     const ficheEnSituation = action.kind === "weapon" && ctx ? jetEnSituation(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], faitsDuJet) : null;
     for (const s of [traitsEnSituation, ficheEnSituation]) {
       if (s && s.avantage !== "normal") hintsBefore.push(`${s.raisons.join(", ")} : ${s.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
@@ -2761,6 +2778,27 @@ export async function resolveTargetedRoll(
       for (const r of represaillesDesEffets(lus, target.temp_hp ?? 0)) {
         effects.push({ action: "deal_damage", who: `participant:${actorParticipant.id}`, amount: r.amount, damage_type: r.type, critical: false });
         fait(`${r.label} : ${actorParticipant.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
+    }
+    // V4-258 (Corps brûlant) : qui touche au corps à corps une créature convoquée qui brûle subit sa brûlure.
+    const armeDuCoup = action.kind === "weapon" && ctx ? armeDuPersonnage(ctx, action.itemId) : null;
+    const coupAuCorpsACorps = coupAuContactDeMonstre || (armeDuCoup !== null && !("error" in armeDuCoup) && !armeDuCoup.weapon.isRanged);
+    if (coupAuCorpsACorps && target.summoned_by) {
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId);
+      if (auteur) {
+        const rendu = await brulureALaTouche(supabase, { campaignId: params.campaignId, combatId: combat.id, cible: target, attaquant: auteur, pcEntityIds, callerIsGm: !joueur });
+        effects.push(...rendu.effects);
+        for (const f of rendu.faits) fait(f);
+      }
+    }
+    // V4-258 : ce que la touche d'une créature convoquée fait en plus (un état, des PV temporaires, une téléportation).
+    if (action.kind === "monster_action" && monsterAction?.play?.riders && actorParticipant) {
+      suiteTouche = await suiteDeLaTouche(supabase, { play: monsterAction.play, nom: monsterAction.name, attaquant: actorParticipant, cible: target, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), combat, campaignId: params.campaignId, pcEntityIds, locale: params.locale });
+      if (suiteTouche) {
+        effects.push(...suiteTouche.effects);
+        for (const f of suiteTouche.faits) fait(f);
+        if (suiteTouche.annonce) annonces.push(suiteTouche.annonce);
       }
     }
     // V4-197 (Égide projetée) : le réservoir de celui qui a réagi prend ces dégâts (toutes leurs parts) à la place de la cible.
@@ -3638,6 +3676,11 @@ export async function resolveTargetedRoll(
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
   await poserTenues(supabase, { campaignId: params.campaignId, callerIsGm: !joueur, tenues });
+  // V4-258 : les états de la touche tiennent jusqu'à la fin du prochain tour de la cible, s'ils ont pris (une immunité les refuse).
+  const tenueDeTouche = suiteTouche?.tenue ?? null;
+  if (tenueDeTouche && tenueDeTouche.etats.some((k) => outcome.applied.state.actors[`participant:${target.id}`]?.conditions.includes(k))) {
+    await ecrireLaTenue(supabase, { campaignId: params.campaignId, callerIsGm: !joueur, ligne: target, estPj: targetIsPc, effet: tenueDeTouche.effet });
+  }
   // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
   let saveRequestIdDeZone: string | null = null;
   if (demandesDeZone.length > 0) {
@@ -3661,6 +3704,16 @@ export async function resolveTargetedRoll(
     (targetAfter?.hp.current ?? 0) > 0
   ) {
     facts.push(...(await proposerReactionsALaTable(supabase, { campaignId: params.campaignId, combat, reacteur: target, source: actorParticipant, locale: params.locale })));
+  }
+  // V4-258 (Riposte rageuse) : les créatures convoquées blessées et encore debout peuvent répondre à l'auteur des dégâts.
+  const blessees = [target, ...(ciblesDeZone ?? [])].filter((l, i, tous) => l.summoned_by && tous.findIndex((x) => x.id === l.id) === i).filter((l) => {
+    const apres = outcome.applied.state.actors[`participant:${l.id}`];
+    return apres && apres.hp.current > 0 && outcome.applied.changes.some((c) => c.kind === "hp" && c.who === `participant:${l.id}` && c.to.current + c.to.temp < c.from.current + c.from.temp);
+  });
+  if (blessees.length > 0) {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId);
+    if (auteur) for (const l of blessees) facts.push(...(await proposerLaRiposte(supabase, { campaignId: params.campaignId, combat, convoque: lignes.find((x) => x.id === l.id) ?? l, source: auteur, lignes, callerIsGm: !joueur, locale: params.locale })));
   }
 
   return {

@@ -5,7 +5,8 @@ import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import type { Point } from "@/src/core/rules/geometry";
+import { distance, type Point } from "@/src/core/rules/geometry";
+import { coupsALaTouche, liesParUneEmpoignade } from "@/src/core/rules/pouvoirsDuConvoque";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { sauvegardeSelonEtats } from "@/src/core/rules/etats";
 import type { Ability } from "@/src/core/rules/abilities";
@@ -33,6 +34,7 @@ import {
   pointADistance,
   pointDEntree,
   resoudreCoup,
+  zonesDuPorteurADistance,
   zonesDissipees,
   type CoupDue,
   type ZonePosee,
@@ -40,13 +42,15 @@ import {
   type CoupFige,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
-import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { feuxEteintsParLesZones } from "@/src/core/rules/flammesEteintes";
 import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { applySignedEngineChange, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { applySignedEngineChange, readCombatParticipantsSigned, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { ecrireLaTenue } from "@/src/server/services/tenueDEtat";
+import { enregistrerLeJoueurDEclats, type EclatsAJouer } from "@/src/server/services/eclatsDesConvoques";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
@@ -56,7 +60,6 @@ import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
 import { fenetresApresDegatsALaTable, type DegatsSurUnPj } from "@/src/server/services/reactionApresDegatsTable";
-import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
@@ -314,19 +317,7 @@ async function ecrireLesSuites(supabase: TypedClient, p: ParamsDesCoups, r: Pick
   const { employees, datees, refermees } = r;
   const phrases: string[] = [];
   // V4-181 : les tenues, posées après les états (le MJ directement, une joueuse par un changement signé).
-  for (const t of r.tenues) {
-    const row = effectToRow(t.effet, t.effet.effectId);
-    const entite = t.estPj ? t.ligne.entity_id : null;
-    const bearer: { entityId: string } | { participantId: string } = entite ? { entityId: entite } : { participantId: t.ligne.id };
-    if (p.callerIsGm) {
-      await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
-    } else {
-      await applySignedEngineChange(supabase, {
-        campaignId: p.campaignId,
-        changes: [{ kind: "effect_add", id: "entityId" in bearer ? bearer.entityId : bearer.participantId, bearer: "entityId" in bearer ? "entity" : "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload as Record<string, unknown> } }],
-      });
-    }
-  }
+  for (const t of r.tenues) await ecrireLaTenue(supabase, { campaignId: p.campaignId, callerIsGm: p.callerIsGm, ...t });
 
   // V4-115 (F3) : les Résistances employées, décomptées sur la ligne du monstre (journal du MJ, ou écriture signée).
   if (employees.size > 0) {
@@ -571,7 +562,9 @@ export async function zonesALaBascule(
   const aDesAurasDites = scene.effets.some((e) => e.zone?.aura === true) && p.lignes.some((l) => Array.isArray(l.in_aura_of) && l.in_aura_of.length > 0);
   // V4-195 (Malédiction) : un JS au début du tour, sans effet de chaque tour (l'action perdue sur un échec).
   const aDesJetsDeDebut = scene.effets.some((e) => e.repeatSave?.on === "turn_start");
-  if (scene.zones.length === 0 && !aDesPeriodiques && !aDesAurasDites && !aDesJetsDeDebut) return [];
+  // V4-258 (Corps brûlant) : qui commence son tour lié par une empoignade à une créature qui brûle à la touche, même sans plan.
+  const aDesTouches = scene.effets.some((e) => e.zone?.hits?.some((h) => h.when.includes("touched")));
+  if (scene.zones.length === 0 && !aDesPeriodiques && !aDesAurasDites && !aDesJetsDeDebut && !aDesTouches) return [];
   const phrases: string[] = [];
   const moments: { ligne: CombatParticipantRow | undefined; moment: "turn_end" | "turn_start"; stamp: string }[] = [
     { ligne: p.sortant, moment: "turn_end", stamp: turnStamp(p.combat.round, p.combat.turn_index) },
@@ -637,7 +630,8 @@ export async function zonesALaBascule(
     const surLePlan = coupsDuMoment({ zones: scene.zones, creature: { ...creature, pos: posOf(ligne) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
     // V4-149 : sans plan, les zones d'aura où le MJ l'a dite (« Dans l'aura de… ») ; une zone déjà jouée sur le plan ne frappe pas deux fois.
     const dites = coupsDuMoment({ zones: zonesDitesPour(scene, ligne, lignes, p.pcEntityIds), creature: { ...creature, pos: pointADistance(0) }, moment: m.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, m.stamp) });
-    const dus = [...surLePlan, ...dites.filter((d) => !surLePlan.some((x) => x.zone.instanceId === d.zone.instanceId))];
+    const tenus = m.moment === "turn_start" && aDesTouches ? coupsDEmpoignade(scene.effets, cle) : [];
+    const dus = [...surLePlan, ...dites.filter((d) => !surLePlan.some((x) => x.zone.instanceId === d.zone.instanceId)), ...tenus];
     phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes, pcEntityIds: p.pcEntityIds, scene, coups: dus.map((du) => ({ ligne, du })), stamp: m.stamp, callerId: p.callerId, callerIsGm: true })));
     if (periodiques.length > 0 || dus.length > 0) {
       lignes = await listCombatParticipants(supabase, p.combat.id);
@@ -645,6 +639,61 @@ export async function zonesALaBascule(
   }
   return phrases;
 }
+
+/** V4-258 — les coups `touched` que subit, au début de son tour, une créature liée à leur porteur par une empoignade. */
+export function coupsDEmpoignade(effets: readonly ActiveDurableEffect[], cle: string): CoupDue[] {
+  return liesParUneEmpoignade(effets, cle).flatMap((porteur) => coupsALaTouche(effets, porteur).map(({ zone, coup }) => ({ zone, coup, cle: `touche:${zone.instanceId}` })));
+}
+
+/**
+ * V4-258 (Spasmes d'agonie) — des créatures convoquées tombent à 0 PV, ou ce qui les a convoquées prend fin : leurs
+ * coups `vanish` frappent une fois, autour d'elles. L'effet est retiré d'abord : une seconde fin du même porteur ne
+ * trouve plus rien. Sans place sur le plan, ceux que le MJ a dits près d'elle (« Dans l'aura de… ») ; personne de
+ * dit : une phrase le rappelle. `proches` (le solo sans plan) nomme ces lignes à la place.
+ *
+ * Coût (QUOTAS) : rien sans créature convoquée qui part ; sinon une lecture des effets du combat, puis, s'il y a
+ * une explosion, le combat, la campagne, un retrait et les écritures des coups.
+ */
+export async function eclaterLesConvoques(
+  supabase: TypedClient,
+  p: EclatsAJouer,
+): Promise<string[]> {
+  if (p.ids.length === 0) return [];
+  const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: p.combatId, participants: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  const phrases: string[] = [];
+  for (const id of p.ids) {
+    const ligne = p.lignes.find((l) => l.id === id);
+    const cle = `participant:${id}`;
+    const siens = effets.filter((e) => e.bearer === cle && e.zone?.hits?.some((h) => h.when.includes("vanish")));
+    if (!ligne || siens.length === 0) continue;
+    const combat = await getCombatById(supabase, p.combatId);
+    const worldId = (await getCampaignById(supabase, p.campaignId))?.world_id;
+    if (!combat || !worldId) continue;
+    if (p.callerIsGm) for (const e of siens) await deleteFeatureEffect(supabase, e.instanceId);
+    else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: siens.map((e) => ({ kind: "effect_remove" as const, id: e.instanceId })) });
+    // Relues : les PV viennent de changer, et un éclat peut en suivre un autre.
+    const lignes = p.callerIsGm ? await listCombatParticipants(supabase, p.combatId) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: p.combatId });
+    const autres = lignes.filter((l) => l.id !== id && !estObjetDeSort(l) && ((l.hp_current ?? 1) > 0 || (l.entity_id !== null && p.pcEntityIds.has(l.entity_id))));
+    const ici = posOf(ligne);
+    const nommes = new Set(p.proches?.(ligne) ?? autres.flatMap((l) => (Array.isArray(l.in_aura_of) && l.in_aura_of.includes(id) ? [l.id] : [])));
+    const zones = zonesDuPorteurADistance(siens, cle);
+    const campDe = (k: string) => ((l) => (l ? campDeLaLigne(l, p.pcEntityIds) : null))(lignes.find((l) => porteurDeLaLigne(l, p.pcEntityIds) === k));
+    const coups = autres.flatMap((l) => {
+      const la = posOf(l);
+      const pos = ici && la ? pointADistance(distance(ici, la)) : nommes.has(l.id) ? pointADistance(0) : null;
+      return coupsDuMoment({ zones, creature: { id: porteurDeLaLigne(l, p.pcEntityIds), team: campDeLaLigne(l, p.pcEntityIds), pos, etats: etatsBruts(l) }, moment: "vanish", campDe, dejaFrappe: () => false }).map((du) => ({ ligne: l, du }));
+    });
+    phrases.push(`${ligne.label} : ${[...new Set(siens.map((e) => e.label))].join(", ")}${coups.length > 0 ? "" : ici ? ", personne n'est assez près" : ", sans personne de dit près d'elle (« Dans l'aura de… ») : au MJ de lancer les sauvegardes"}.`);
+    phrases.push(...(await jouerLesCoups(supabase, { campaignId: p.campaignId, worldId, combat, lignes, pcEntityIds: p.pcEntityIds, coups, stamp: turnStamp(combat.round, combat.turn_index), callerId: p.callerId, callerIsGm: p.callerIsGm, ...(p.ownEntityId ? { ownEntityId: p.ownEntityId } : {}) })));
+  }
+  return phrases;
+}
+
+/** V4-258 : qui importe ce module a l'explosion ; une route qui ne l'importe pas appelle cette fonction (`eclatsDesConvoques.ts`). */
+export function brancherLesEclats(): void {
+  enregistrerLeJoueurDEclats(eclaterLesConvoques);
+}
+brancherLesEclats();
 
 /**
  * V4-132 — le pas d'un PNJ du solo, PENDANT son tour : le moteur des PNJ tient
@@ -912,14 +961,15 @@ export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur:
     activationId: `zone_hold:${du.zone.ruleKey ?? du.zone.instanceId}`,
     label: `${du.zone.label} (${conditions.join(", ")})`,
     bearer: porteur,
-    source: du.zone.source,
+    // V4-258 : « jusqu'au début de son prochain tour » : compté sur les tours de qui le subit.
+    source: h.until_next_turn_start ? porteur : du.zone.source,
     conditions: [...conditions],
     modifiers: [],
     concentration: false,
     // V4-197 (Ange vengeur) : « ou jusqu'à ce qu'elle subisse des dégâts ».
     endsOn: h.ends_on_damage ? [{ event: "damage_taken", subject: "bearer" }] : [],
     ...(h.attacks_against && h.attacks_against.length > 0 ? { rolls: { attacks_against: h.attacks_against.map((a) => ({ ...a })) } } : {}),
-    remainingRounds: h.rounds ?? null,
+    remainingRounds: h.until_next_turn_start ? 1 : (h.rounds ?? null),
     // V4-181 : « jusqu'à la fin du tour en cours » (Nuage nauséabond) : le tour de qui le subit.
     untilTurnEnd: h.until_turn_end ? { actor: ligneId ? `participant:${ligneId}` : porteur, left: 1 } : null,
     ...(h.restrictions && h.restrictions.length > 0 ? { restrictions: [...h.restrictions] } : {}),

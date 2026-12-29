@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-28.
+Généré le 2026-12-29.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -11,16 +11,16 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 228 | 16 | 95 | 339 | 67 % |
+| Sorts | 229 | 15 | 95 | 339 | 68 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
-| Monstres | 128 | 206 | 0 | 334 | 38 % |
+| Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 772 | 255 | 463 | 1490 | 52 % |
+| **Ensemble** | 827 | 200 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -39,8 +39,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
-| `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 29 |
+| `monster_trait` (Trait de monstre) | 231 |
+| `other` (Autre) | 28 |
 
 ## Règles concernées, par brique
 
@@ -64,39 +64,30 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 
 - Mimique (`mimic`) : Shape-Shift
 
-### `monster_trait` (Trait de monstre) — 339
+### `monster_trait` (Trait de monstre) — 231
 
-- Aboleth (`aboleth`) : Amphibious
 - Aboleth (`aboleth`) : Eldritch Restoration
 - Aboleth (`aboleth`) : Legendary Resistance
 - Aboleth (`aboleth`) : Mucous Cloud
 - Aboleth (`aboleth`) : Probing Telepathy
-- Dragon noir adulte (`adult-black-dragon`) : Amphibious
 - Dragon noir adulte (`adult-black-dragon`) : Legendary Resistance
 - Dragon bleu adulte (`adult-blue-dragon`) : Legendary Resistance
 - Dragon d’airain adulte (`adult-brass-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
-- Dragon de bronze adulte (`adult-bronze-dragon`) : Amphibious
 - Dragon de bronze adulte (`adult-bronze-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Dragon de cuivre adulte (`adult-copper-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
-- Dragon d’or adulte (`adult-gold-dragon`) : Amphibious
 - Dragon d’or adulte (`adult-gold-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
-- Dragon vert adulte (`adult-green-dragon`) : Amphibious
 - Dragon vert adulte (`adult-green-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Dragon rouge adulte (`adult-red-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Dragon d’argent adulte (`adult-silver-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Dragon blanc adulte (`adult-white-dragon`) : Ice Walk
 - Dragon blanc adulte (`adult-white-dragon`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Élémentaire de l’air (`air-elemental`) : Air Form
-- Dragon noir vénérable (`ancient-black-dragon`) : Amphibious
 - Dragon noir vénérable (`ancient-black-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Dragon bleu vénérable (`ancient-blue-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Dragon d’airain vénérable (`ancient-brass-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
-- Dragon de bronze vénérable (`ancient-bronze-dragon`) : Amphibious
 - Dragon de bronze vénérable (`ancient-bronze-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Dragon de cuivre vénérable (`ancient-copper-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
-- Dragon d’or vénérable (`ancient-gold-dragon`) : Amphibious
 - Dragon d’or vénérable (`ancient-gold-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
-- Dragon vert vénérable (`ancient-green-dragon`) : Amphibious
 - Dragon vert vénérable (`ancient-green-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Dragon rouge vénérable (`ancient-red-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Dragon d’argent vénérable (`ancient-silver-dragon`) : Legendary Resistance (4/Day, or 5/Day in Lair)
@@ -105,68 +96,46 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Sphinx valeureux (`androsphinx`) : Inscrutable
 - Sphinx valeureux (`androsphinx`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Ankheg (`ankheg`) : Tunneler
-- Archélon (`archelon`) : Amphibious
-- Archimage (`archmage`) : Magic Resistance
 - Assassin (`assassin`) : Evasion
 - Azer (`azer`) : Fire Aura
 - Azer (`azer`) : Illumination
-- Babouin (`baboon`) : Pack Tactics
 - Balor (`balor`) : Death Throes
 - Balor (`balor`) : Fire Aura
 - Balor (`balor`) : Legendary Resistance (3/Day)
-- Balor (`balor`) : Magic Resistance
 - Diable barbelé (`barbed-devil`) : Barbed Hide
 - Diable barbelé (`barbed-devil`) : Diabolical Restoration
-- Diable barbelé (`barbed-devil`) : Magic Resistance
-- Diable barbu (`bearded-devil`) : Magic Resistance
 - Berserker (`berserker`) : Bloodied Frenzy
-- Dragonnet noir (`black-dragon-wyrmling`) : Amphibious
 - Pouding noir (`black-pudding`) : Amorphous
 - Pouding noir (`black-pudding`) : Corrosive Form
 - Pouding noir (`black-pudding`) : Spider Climb
-- Faucon de sang (`blood-hawk`) : Pack Tactics
 - Sanglier (`boar`) : Bloodied Fury
 - Diable osseux (`bone-devil`) : Diabolical Restoration
-- Diable osseux (`bone-devil`) : Magic Resistance
-- Dragonnet de bronze (`bronze-dragon-wyrmling`) : Amphibious
 - Traqueur gobelours (`bugbear-stalker`) : Abduct
 - Combattant gobelours (`bugbear-warrior`) : Abduct
 - Chat (`cat`) : Jumper
 - Diable des chaînes (`chain-devil`) : Diabolical Restoration
-- Diable des chaînes (`chain-devil`) : Magic Resistance
-- Chtuul (`chuul`) : Amphibious
 - Chtuul (`chuul`) : Sense Magic
 - Golem d’argile (`clay-golem`) : Acid Absorption
 - Golem d’argile (`clay-golem`) : Berserk
 - Golem d’argile (`clay-golem`) : Immutable Form
-- Golem d’argile (`clay-golem`) : Magic Resistance
 - Manteleur (`cloaker`) : Light Sensitivity
 - Roturier (`commoner`) : Training
 - Couatl (`couatl`) : Shielded Mind
-- Crabe (`crab`) : Amphibious
 - Crocodile (`crocodile`) : Hold Breath
 - Petit cervidé (`deer`) : Agile
 - Déva (`deva`) : Exalted Restoration
-- Déva (`deva`) : Magic Resistance
-- Loup sanguinaire (`dire-wolf`) : Pack Tactics
 - Djinn (`djinni`) : Elemental Restoration
-- Djinn (`djinni`) : Magic Resistance
 - Djinn (`djinni`) : Wishes
 - Esprit draconique (`draconic-spirit`) : Shared Resistances
-- Dragon-tortue (`dragon-turtle`) : Amphibious
 - Drider (`drider`) : Spider Climb
-- Drider (`drider`) : Sunlight Sensitivity
 - Drider (`drider`) : Web Walker
-- Dryade (`dryad`) : Magic Resistance
 - Dryade (`dryad`) : Speak with Beasts and Plants
 - Méphite poussiéreux (`dust-mephit`) : Death Burst
 - Élémentaire de la terre (`earth-elemental`) : Earth Glide
 - Élémentaire de la terre (`earth-elemental`) : Siege Monster
 - Éfrit (`efreeti`) : Elemental Restoration
-- Éfrit (`efreeti`) : Magic Resistance
 - Éfrit (`efreeti`) : Wishes
 - Érinye (`erinyes`) : Diabolical Restoration
-- Érinye (`erinyes`) : Magic Resistance
 - Érinye (`erinyes`) : Magic Rope
 - Ettercap (`ettercap`) : Spider Climb
 - Ettercap (`ettercap`) : Web Walker
@@ -178,137 +147,88 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Golem de chair (`flesh-golem`) : Berserk
 - Golem de chair (`flesh-golem`) : Immutable Form
 - Golem de chair (`flesh-golem`) : Lightning Absorption
-- Golem de chair (`flesh-golem`) : Magic Resistance
-- Serpent volant (`flying-snake`) : Flyby
-- Grenouille (`frog`) : Amphibious
 - Grenouille (`frog`) : Standing Leap
-- Gargouille (`gargoyle`) : Flyby
 - Cube gélatineux (`gelatinous-cube`) : Ooze Cube
 - Cube gélatineux (`gelatinous-cube`) : Transparent
 - Blême (`ghast`) : Stench
 - Fantôme (`ghost`) : Ethereal Sight
 - Fantôme (`ghost`) : Incorporeal Movement
 - Sanglier géant (`giant-boar`) : Bloodied Fury
-- Crabe géant (`giant-crab`) : Amphibious
 - Crocodile géant (`giant-crocodile`) : Hold Breath
 - Scarabée de feu géant (`giant-fire-beetle`) : Illumination
-- Grenouille géante (`giant-frog`) : Amphibious
 - Grenouille géante (`giant-frog`) : Standing Leap
 - Lézard géant (`giant-lizard`) : Spider Climb
-- Pieuvre géante (`giant-octopus`) : Water Breathing
-- Chouette géante (`giant-owl`) : Flyby
-- Rat géant (`giant-rat`) : Pack Tactics
-- Hippocampe géant (`giant-sea-horse`) : Water Breathing
-- Requin géant (`giant-shark`) : Water Breathing
 - Araignée géante (`giant-spider`) : Spider Climb
 - Araignée géante (`giant-spider`) : Web Walker
-- Crapaud géant (`giant-toad`) : Amphibious
 - Crapaud géant (`giant-toad`) : Standing Leap
-- Vautour géant (`giant-vulture`) : Pack Tactics
-- Guêpe géante (`giant-wasp`) : Flyby
 - Araignée-loup géante (`giant-wolf-spider`) : Spider Climb
 - Babélien (`gibbering-mouther`) : Aberrant Ground
 - Babélien (`gibbering-mouther`) : Gibbering
 - Glabrezu (`glabrezu`) : Demonic Restoration
-- Glabrezu (`glabrezu`) : Magic Resistance
-- Dragonnet d’or (`gold-dragon-wyrmling`) : Amphibious
 - Vase grise (`gray-ooze`) : Amorphous
 - Vase grise (`gray-ooze`) : Corrosive Form
-- Dragonnet vert (`green-dragon-wyrmling`) : Amphibious
-- Guenaude verte (`green-hag`) : Amphibious
 - Guenaude verte (`green-hag`) : Coven Magic
 - Guenaude verte (`green-hag`) : Mimicry
 - Naga gardien (`guardian-naga`) : Celestial Restoration
 - Sphinx érudit (`gynosphinx`) : Inscrutable
 - Sphinx érudit (`gynosphinx`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Demi-dragon (`half-dragon`) : Draconic Origin
-- Molosse infernal (`hell-hound`) : Pack Tactics
 - Hezrou (`hezrou`) : Demonic Restoration
-- Hezrou (`hezrou`) : Magic Resistance
 - Hezrou (`hezrou`) : Stench
-- Hippogriffe (`hippogriff`) : Flyby
 - Hippopotame (`hippopotamus`) : Hold Breath
 - Capitaine hobgobelin (`hobgoblin-captain`) : Aura of Authority
-- Combattant hobgobelin (`hobgoblin-warrior`) : Pack Tactics
 - Homoncule (`homunculus`) : Telepathic Bond
 - Diable cornu (`horned-devil`) : Diabolical Restoration
-- Diable cornu (`horned-devil`) : Magic Resistance
-- Requin-chasseur (`hunter-shark`) : Water Breathing
 - Hydre (`hydra`) : Hold Breath
 - Hydre (`hydra`) : Multiple Heads
 - Hydre (`hydra`) : Reactive Heads
-- Hyène (`hyena`) : Pack Tactics
 - Diable gelé (`ice-devil`) : Diabolical Restoration
-- Diable gelé (`ice-devil`) : Magic Resistance
 - Méphite gelé (`ice-mephit`) : Death Burst
-- Diablotin (`imp`) : Magic Resistance
 - Incube (`incubus`) : Succubus Form
 - Traqueur invisible (`invisible-stalker`) : Air Form
 - Traqueur invisible (`invisible-stalker`) : Invisibility
 - Golem de fer (`iron-golem`) : Fire Absorption
 - Golem de fer (`iron-golem`) : Immutable Form
-- Golem de fer (`iron-golem`) : Magic Resistance
 - Épaulard (`killer-whale`) : Hold Breath
-- Kobold (`kobold`) : Pack Tactics
-- Kobold (`kobold`) : Sunlight Sensitivity
-- Kraken (`kraken`) : Amphibious
 - Kraken (`kraken`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Kraken (`kraken`) : Siege Monster
 - Lémure (`lemure`) : Hellish Restoration
 - Liche (`lich`) : Legendary Resistance (4/Day, or 5/Day in Lair)
 - Liche (`lich`) : Spirit Jar
-- Lion (`lion`) : Pack Tactics
 - Lion (`lion`) : Running Leap
 - Lézard (`lizard`) : Spider Climb
 - Méphite magmatique (`magma-mephit`) : Death Burst
 - Magmatique (`magmin`) : Death Burst
 - Marilith (`marilith`) : Demonic Restoration
-- Marilith (`marilith`) : Magic Resistance
 - Marilith (`marilith`) : Reactive
-- Thalasséen (homme-poisson) (`merfolk`) : Amphibious
-- Merrow (`merrow`) : Amphibious
 - Mimique (`mimic`) : Adhesive (Object Form Only)
 - Mule (`mule-monster`) : Beast of Burden
 - Momie auguste (`mummy-lord`) : Legendary Resistance (3/Day, or 4/Day in Lair)
-- Momie auguste (`mummy-lord`) : Magic Resistance
 - Momie auguste (`mummy-lord`) : Undead Restoration
 - Nalfeshnie (`nalfeshnee`) : Demonic Restoration
-- Nalfeshnie (`nalfeshnee`) : Magic Resistance
 - Guenaude nocturne (tormante) (`night-hag`) : Coven Magic
-- Guenaude nocturne (tormante) (`night-hag`) : Magic Resistance
 - Guenaude nocturne (tormante) (`night-hag`) : Soul Bag
 - Horriflamme (destrier noir) (`nightmare`) : Confer Fire Resistance
 - Horriflamme (destrier noir) (`nightmare`) : Illumination
 - Gelée ocre (`ochre-jelly`) : Amorphous
 - Gelée ocre (`ochre-jelly`) : Spider Climb
 - Pieuvre (`octopus`) : Compression
-- Pieuvre (`octopus`) : Water Breathing
 - Ogre zombi (`ogre-zombie`) : Undead Fortitude
-- Oni (`oni`) : Regeneration
 - Monture d’outre-monde (`otherworldly-steed`) : Life Bond
-- Chouette (`owl`) : Flyby
 - Araignée de phase (`phase-spider`) : Ethereal Sight
 - Araignée de phase (`phase-spider`) : Spider Climb
 - Araignée de phase (`phase-spider`) : Web Walker
-- Piranha (`piranha`) : Water Breathing
 - Diantrefosse (`pit-fiend`) : Diabolical Restoration
 - Diantrefosse (`pit-fiend`) : Fear Aura
 - Diantrefosse (`pit-fiend`) : Legendary Resistance (4/Day)
-- Diantrefosse (`pit-fiend`) : Magic Resistance
 - Planétar (`planetar`) : Divine Awareness
 - Planétar (`planetar`) : Exalted Restoration
-- Planétar (`planetar`) : Magic Resistance
 - Plésiosaure (`plesiosaurus`) : Hold Breath
-- Pseudodragon (`pseudodragon`) : Magic Resistance
-- Ptéranodon (`pteranodon`) : Flyby
 - Ver pourpre (`purple-worm`) : Tunneler
-- Quasit (`quasit`) : Magic Resistance
 - Rakshasa (`rakshasa`) : Greater Magic Resistance
 - Rakshasa (`rakshasa`) : Fiendish Restoration
 - Rat (`rat`) : Agile
 - Corbeau (`raven`) : Mimicry
-- Requin de récif (`reef-shark`) : Pack Tactics
-- Requin de récif (`reef-shark`) : Water Breathing
 - Remorhaz (`remorhaz`) : Heat Aura
 - Enlaceur (`roper`) : Spider Climb
 - Oxydeur (`rust-monster`) : Iron Scent
@@ -317,55 +237,39 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Sahuagin (`sahuagin`) : Limited Amphibiousness
 - Sahuagin (`sahuagin`) : Shark Telepathy
 - Salamandre (`salamander`) : Fire Aura
-- Satyre (`satyr`) : Magic Resistance
-- Guenaude marine (`sea-hag`) : Amphibious
 - Guenaude marine (`sea-hag`) : Coven Magic
 - Guenaude marine (`sea-hag`) : Vile Appearance
-- Hippocampe (`sea-horse`) : Water Breathing
 - Ombre (`shadow`) : Amorphous
 - Ombre (`shadow`) : Sunlight Weakness
 - Tertre errant (`shambling-mound`) : Lightning Absorption
 - Garde animé (`shield-guardian`) : Bound
-- Garde animé (`shield-guardian`) : Regeneration
 - Garde animé (`shield-guardian`) : Spell Storing
 - Solar (`solar`) : Divine Awareness
 - Solar (`solar`) : Exalted Restoration
 - Solar (`solar`) : Legendary Resistance (4/Day)
-- Solar (`solar`) : Magic Resistance
 - Spectre (`specter`) : Incorporeal Movement
-- Spectre (`specter`) : Sunlight Sensitivity
-- Sphinx merveilleux (`sphinx-of-wonder`) : Magic Resistance
 - Araignée (`spider`) : Spider Climb
 - Araignée (`spider`) : Web Walker
 - Naga corrupteur (`spirit-naga`) : Fiendish Restoration
 - Méphite vaporeux (`steam-mephit`) : Blurred Form
 - Méphite vaporeux (`steam-mephit`) : Death Burst
 - Golem de pierre (`stone-golem`) : Immutable Form
-- Golem de pierre (`stone-golem`) : Magic Resistance
-- Géant des tempêtes (`storm-giant`) : Amphibious
 - Succube (`succubus`) : Incubus Form
 - Nuée de chauves-souris (`swarm-of-bats`) : Swarm
 - Nuée de sénestres (`swarm-of-crawling-claws`) : Swarm
 - Nuée d’insectes (`swarm-of-insects`) : Spider Climb
 - Nuée d’insectes (`swarm-of-insects`) : Swarm
 - Nuée de piranhas (`swarm-of-piranhas`) : Swarm
-- Nuée de piranhas (`swarm-of-piranhas`) : Water Breathing
 - Nuée de rats (`swarm-of-rats`) : Swarm
 - Nuée de corbeaux (`swarm-of-ravens`) : Swarm
 - Nuée de serpents venimeux (`swarm-of-venomous-snakes`) : Swarm
 - Tarasque (`tarrasque`) : Legendary Resistance (6/Day)
-- Tarasque (`tarrasque`) : Magic Resistance
 - Tarasque (`tarrasque`) : Reflective Carapace
 - Tarasque (`tarrasque`) : Siege Monster
-- Gros-bras (`tough`) : Pack Tactics
-- Chef gros-bras (`tough-boss`) : Pack Tactics
 - Sylvanien (`treant`) : Siege Monster
 - Troll (`troll`) : Loathsome Limbs (4/Day)
-- Troll (`troll`) : Regeneration
-- Abattis de troll (`troll-limb`) : Regeneration
 - Abattis de troll (`troll-limb`) : Troll Spawn
 - Licorne (`unicorn`) : Legendary Resistance (3/Day)
-- Licorne (`unicorn`) : Magic Resistance
 - Vampire (`vampire`) : Legendary Resistance (3/Day, or 4/Day in Lair)
 - Vampire (`vampire`) : Misty Escape
 - Vampire (`vampire`) : Spider Climb
@@ -382,31 +286,19 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Vampirien (`vampire-spawn`) : Stake to the Heart
 - Vampirien (`vampire-spawn`) : Sunlight
 - Vrock (`vrock`) : Demonic Restoration
-- Vrock (`vrock`) : Magic Resistance
-- Vautour (`vulture`) : Pack Tactics
-- Fantassin (`warrior-infantry`) : Pack Tactics
 - Élémentaire de l’eau (`water-elemental`) : Freeze
 - Élémentaire de l’eau (`water-elemental`) : Water Form
-- Loup-garou (`werewolf`) : Pack Tactics
 - Dragonnet blanc (`white-dragon-wyrmling`) : Ice Walk
-- Nécronte (`wight`) : Sunlight Sensitivity
 - Feu follet (`will-o-wisp`) : Ephemeral
 - Feu follet (`will-o-wisp`) : Illumination
 - Feu follet (`will-o-wisp`) : Incorporeal Movement
-- Loup arctique (`winter-wolf`) : Pack Tactics
-- Loup (`wolf`) : Pack Tactics
 - Âme-en-peine (`wraith`) : Incorporeal Movement
-- Âme-en-peine (`wraith`) : Sunlight Sensitivity
 - Xorn (`xorn`) : Earth Glide
 - Xorn (`xorn`) : Treasure Sense
-- Jeune dragon noir (`young-black-dragon`) : Amphibious
-- Jeune dragon de bronze (`young-bronze-dragon`) : Amphibious
-- Jeune dragon d’or (`young-gold-dragon`) : Amphibious
-- Jeune dragon vert (`young-green-dragon`) : Amphibious
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 29
+### `other` (Autre) — 28
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
@@ -426,7 +318,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
-- Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
 - Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
@@ -443,7 +334,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 13
+### Sorts non jouables, niveaux 0 à 3 — 12
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Clignotement (`blink`), partielle
@@ -455,7 +346,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 0 : Lumière (`light`), partielle
-- niveau 3 : Tempête de neige (`sleet-storm`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
@@ -553,7 +443,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 74 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 75 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -576,7 +466,7 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 74 jouable(s) sur 111
 | 0 | 9 | 9 | 100 % |
 | 1 | 17 | 17 | 100 % |
 | 2 | 16 | 17 | 94 % |
-| 3 | 10 | 12 | 83 % |
+| 3 | 11 | 12 | 92 % |
 | 4 | 8 | 17 | 47 % |
 | 5 | 3 | 14 | 21 % |
 | 6 | 4 | 9 | 44 % |
@@ -715,7 +605,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 100 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 101 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -738,7 +628,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 0 | 15 | 16 | 94 % |
 | 1 | 20 | 20 | 100 % |
 | 2 | 20 | 24 | 83 % |
-| 3 | 16 | 20 | 80 % |
+| 3 | 17 | 20 | 85 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
 | 6 | 4 | 9 | 44 % |
@@ -779,7 +669,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 48 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 134 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 135 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -800,7 +690,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 134 jouable(s) sur 214
 | 0 | 14 | 15 | 93 % |
 | 1 | 30 | 30 | 100 % |
 | 2 | 29 | 34 | 85 % |
-| 3 | 23 | 28 | 82 % |
+| 3 | 24 | 28 | 86 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
 | 6 | 5 | 19 | 26 % |

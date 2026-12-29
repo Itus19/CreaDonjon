@@ -5,6 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { monsterCastSchema } from "@/lib/combats/schemas";
 import { lancerPourUnMonstre } from "@/src/server/services/monstresALaTable";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 const zParams = z.object({
   campaignId: z.string().uuid(),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { npcAttacks } from "@/src/core/rules/npcRolls";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 
 /**
@@ -60,7 +61,7 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (l: CombatParticipantRow[]) => l,
   checkCombatAccess: async () => (estMj ? "ok" : "forbidden"),
-  getParticipantCharacteristics: async () => ({ kind: "none" }),
+  getParticipantCharacteristics: async (_s: unknown, p: { participant: { summoned_by: string | null } }) => (p.participant.summoned_by ? { kind: "monster", statBlock: { speed: {} }, actions: { actions: [] } } : { kind: "none" }),
   journalCombatEvent: async (_s: unknown, _c: unknown, e: { note: string }) => {
     journal.push(e);
   },
@@ -92,6 +93,9 @@ vi.mock("@/src/server/services/rollWindows", () => ({
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (n: number) => Math.min(naturel, n) - 1 } }));
 
+let convoque: { attaques: unknown[] } | null = null;
+vi.mock("@/src/server/services/pouvoirsDuConvoqueTable", () => ({ lireLeConvoque: async () => convoque }));
+
 const { proposerOpportunitesALaTable, repondreOpportuniteALaTable, reprendreOpportuniteTable } = await import("./opportunitesTable");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -101,6 +105,7 @@ const gobelin = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lg", ent
 beforeEach(() => {
   lignes = [kaelis(), gobelin()];
   estMj = true;
+  convoque = null;
   vueJoueuse = [{ id: "lk", side: "ally", entity_id: "kaelis", mine: false }];
   ecritures.length = 0;
   signes.length = 0;
@@ -123,6 +128,16 @@ describe("V4-65 (table) — l'offre posée au déplacement d'un jeton", () => {
     await proposerOpportunitesALaTable(supabase, { campaignId: "camp", combat, moverId: "lk", avant: { x: 5, y: 5 }, apres: { x: 1, y: 5 }, callerIsGm: false });
     expect(ecritures).toEqual([]);
     expect(signes).toEqual([{ kind: "turn_usage", id: "lg", turn_usage: { reaction_at: null, once: { "opportunite:lk": "2:0" } } }]);
+  });
+
+  it("V4-258 : une créature convoquée, dont la fiche est en formules, reçoit l'offre d'après les nombres de son maître", async () => {
+    const totem = gobelin({ id: "lt", source_kind: "statblock", entity_id: null, rule_key: "totem", label: "le totem", summoned_by: "ln" });
+    lignes = [kaelis(), totem];
+    const pas = { campaignId: "camp", combat, moverId: "lk", avant: { x: 5, y: 5 }, apres: { x: 1, y: 5 }, callerIsGm: true };
+    expect(await proposerOpportunitesALaTable(supabase, pas)).toEqual([]);
+    convoque = { attaques: npcAttacks(GOBELIN.actions) };
+    expect(await proposerOpportunitesALaTable(supabase, pas)).toHaveLength(1);
+    expect(ecritures.map((e) => e.id)).toEqual(["lt"]);
   });
 
   it("traverser l'allonge du gobelin sans s'y arrêter : l'offre est posée aussi", async () => {

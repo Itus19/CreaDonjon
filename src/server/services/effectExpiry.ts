@@ -212,6 +212,8 @@ export async function expireFeatureEffects(
       ? await soignerALaFin(supabase, { campaignId: params.campaignId, finis: partis.map((x) => x.effect), participants, pcIds, gm, callerId: params.callerId, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) })
       : [];
 
+  // V4-258 (Spasmes d'agonie) : ce qu'une créature renvoyée fait en disparaissant, dit avec la fin de l'effet.
+  const eclats: string[] = [];
   // V3.1-183 (ADR 0078) : la fin d'un effet d'une règle ôte la forme qu'elle donnait et renvoie les créatures qu'elle avait invoquées.
   if (combatId) {
     for (const { effect } of partis) {
@@ -220,7 +222,7 @@ export async function expireFeatureEffects(
         ? participants.find((x) => `participant:${x.id}` === effect.bearer)
         : participants.find((x) => x.entity_id === effect.bearer);
       if (!ligne) continue;
-      await endFormsAndSummons(supabase, { campaignId: params.campaignId, combatId, bearerParticipantId: ligne.id, sourceRuleKey: effect.ruleKey, callerIsGm: gm });
+      await endFormsAndSummons(supabase, { campaignId: params.campaignId, combatId, bearerParticipantId: ligne.id, sourceRuleKey: effect.ruleKey, callerIsGm: gm, callerId: params.callerId, dites: eclats, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) });
     }
   }
 
@@ -249,7 +251,7 @@ export async function expireFeatureEffects(
   }
 
   const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: consumees.has(effect.instanceId) ? `${effect.label} (consumée)` : effect.label, reason }));
-  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}${soins.length > 0 ? `. ${soins.join(" ")}` : ""}`;
+  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}${soins.length > 0 ? `. ${soins.join(" ")}` : ""}${eclats.length > 0 ? `. ${eclats.join(" ; ")}` : ""}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // V4-195 (Hâte) : ce qui suit la fin d'un effet (la léthargie), posé sur le même porteur ; ses états s'ajoutent plus bas.

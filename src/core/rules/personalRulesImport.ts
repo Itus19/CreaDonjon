@@ -811,6 +811,8 @@ export interface MecaniqueSaisie {
    */
   stat_block?: unknown;
   creature_actions?: unknown[];
+  /** V4-258 : ses traits, avec ce qu'ils font durer sur elle une fois convoquée (`passive`). */
+  creature_traits?: unknown[];
   /**
    * V4-247 : un sort, sa charge d'effets entière (bloc `effects`, forme 2, comme `payload` de `spell-effects-2024.json`),
    * sa montée en puissance (`scaling` : la table, par l'emplacement ou, pour un sort mineur, par le niveau du personnage)
@@ -846,6 +848,7 @@ function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
   }
   if (m.granted_spells !== undefined) blocs.push(block("granted_spells", "Sorts toujours préparés", "table", m.granted_spells, 140));
   if (m.stat_block !== undefined) blocs.push(block("stat_block", "Profil", "key_values", m.stat_block, 150));
+  if (plein(m.creature_traits)) blocs.push(block("traits", "Traits", "key_values", { traits: m.creature_traits }, 250));
   if (plein(m.creature_actions)) blocs.push(block("actions", "Actions", "key_values", { actions: m.creature_actions }, 300));
   if (m.effects !== undefined) blocs.push(block("effects", "Effets", "formula_list", m.effects, 300));
   if (m.scaling !== undefined) {

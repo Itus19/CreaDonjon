@@ -2,6 +2,8 @@ import { additiveTerms, evaluate, substituteRefs, UnknownReferenceError, type Fo
 import { chiffrerLeTexte } from "./compagnonPrimitif";
 import type { Rng } from "@/src/core/dice/rng";
 import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import type { CreatureActionPlay } from "@/src/core/schemas/rule-blocks/creatureBlocks";
+import { figerCavaliers } from "./pouvoirsDuConvoque";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
 import { zCreatureChoices, type CreatureChoices, type EffectNode } from "./triggers";
 import { varianteDansLaPhrase } from "./varianteDansLaPhrase";
@@ -96,6 +98,11 @@ export function creatureProfile(stat: StatBlockBlockData, refs: Readonly<Record<
 
 const nomPlat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
+/** Le trait « Repli aérien » (« Flyby »), par son nom. */
+export function estVolSansOpportunite(nom: string): boolean {
+  return ["flyby", "repli aerien"].includes(nomPlat(nom));
+}
+
 /**
  * V4-197 (Repli aérien ; « Flyby » du SRD) — une créature qui vole et porte ce trait (celui de sa forme, pour une
  * convocation) ne provoque pas d'attaque d'opportunité en quittant une allonge. Sur un plan qui ne dit pas le mode du
@@ -105,7 +112,7 @@ export function volSansOpportunite(stat: StatBlockBlockData, traits: readonly { 
   const variante = varianteDuProfil(stat, varianteDeLEtiquette(stat, libelle));
   const vole = (variante?.speed?.fly ?? stat.speed.fly) !== undefined;
   if (!vole) return false;
-  return entreesDeLaVariante(traits, stat, variante?.id).some((t) => ["flyby", "repli aerien"].includes(nomPlat(t.name)));
+  return entreesDeLaVariante(traits, stat, variante?.id).some((t) => estVolSansOpportunite(t.name));
 }
 
 /** V4-197 (Créatures fantasmagoriques) : la moitié des points de vie, arrondie à l'inférieur, jamais sous 1. */
@@ -183,6 +190,7 @@ export interface ActionDeConvoque {
   description: string;
   attack_bonus?: number;
   damage?: readonly { dice: FormulaNode; type?: string }[];
+  play?: CreatureActionPlay;
 }
 
 const SAUVEGARDE_DANS_LE_TEXTE = /\b(?:JS|Saving Throw|sauvegarde)\b/i;
@@ -243,7 +251,9 @@ export function attaquesDuConvoque(
     if (damage.some((d) => d === null)) continue;
     const ranged = A_DISTANCE.test(action.description);
     const melee = AU_CONTACT.test(action.description) || !ranged;
-    attaques.push({ name: action.name, melee, ranged, attackBonus, damage: damage as NpcDamage[] });
+    // V4-258 : ce que la touche fait en plus (un état, des PV temporaires, une téléportation).
+    const cavaliers = figerCavaliers(action.play?.riders, refs);
+    attaques.push({ name: action.name, melee, ranged, attackBonus, damage: damage as NpcDamage[], ...(cavaliers.length > 0 ? { cavaliers } : {}) });
   }
   return { attaques, parTour: Math.max(1, profil.multiattack_count ?? 1) };
 }
@@ -446,7 +456,7 @@ export function genreDeMonture(texte: string): { genre: GenreDeMonture; nomme: b
 /** Une action bonus de créature convoquée que le tour solo sait jouer, chiffrée au lancer. */
 export type ActionBonusDeConvoque =
   | { kind: "regard"; nom: string; cle: string; ability: "wis"; dc: number; portee: number; etat: "frightened" }
-  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number }
+  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number; action?: true }
   /** V4-197 (Convocation de fée) : la Foulée féerique, à chaque tour, puis ce que fait son humeur. */
   | { kind: "foulee"; nom: string; cle: string; portee: number; humeur: HumeurDeFoulee | null; dc: number | null };
 

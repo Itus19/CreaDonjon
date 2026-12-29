@@ -14,6 +14,8 @@ import { getCombatById, listCombatParticipants, listPlayerCombatViewRows, update
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
+import { RIPOSTE_DU_CONVOQUE } from "@/src/core/rules/pouvoirsDuConvoque";
+import { riposterALaTable } from "@/src/server/services/gestesDuConvoqueTable";
 import { usageDe } from "@/src/server/services/opportunite";
 import { prendreOffre } from "@/src/server/services/opportunitesTable";
 import { applyResolvedEffects, resolveTargetedRoll } from "@/src/server/services/targetedRoll";
@@ -119,6 +121,8 @@ export async function repondreReactionALaTable(
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: "gm", restoreTurnUsage: true });
     return { ok: true, faits };
   }
+  // V4-258 (Riposte rageuse) : une créature convoquée répond à qui l'a blessée ; le MJ, ou la personne qui la pilote.
+  if (params.regle === RIPOSTE_DU_CONVOQUE) return riposterALaTable(supabase, { campaignId: params.campaignId, userId: params.userId, reagir: params.reagir, locale: params.locale, combat, callerIsGm, lignes, convoque: reacteur, source, usage, stamp, offre });
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
   // V4-197 (Revitalisation, proposée) : rattraper la créature tombée (la source de l'offre), encore à 0 PV.
   const regleRattrape = regleQuiRattrape(params.regle);
@@ -203,7 +207,9 @@ async function lireOffreALaTable(supabase: TypedClient, params: { campaignId: st
     const mien = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
     const ligne = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.reactorId);
     if (!ligne) return { ok: false as const, reason: "not_found" as const };
-    if (ligne.side !== "ally" || mien === null || ligne.entity_id !== mien) return { ok: false as const, reason: "forbidden" as const };
+    // V4-258 : la riposte d'une créature convoquée se répond par la personne qui la pilote.
+    const pilotee = params.regle === RIPOSTE_DU_CONVOQUE && ligne.mine === true;
+    if (ligne.side !== "ally" || (!pilotee && (mien === null || ligne.entity_id !== mien))) return { ok: false as const, reason: "forbidden" as const };
   }
   const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
   const reacteur = lignes.find((l) => l.id === params.reactorId);

@@ -9,6 +9,7 @@ import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { volSansOpportunite } from "@/src/core/rules/convocation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { lireLeConvoque } from "@/src/server/services/pouvoirsDuConvoqueTable";
 import type { Locale } from "@/src/i18n/request";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { allongeDuPnj, cleDOpportunite, offresOuvertes, poserOffre, reactionLibreCeRound, retirerOffre, sortDeLAllongeEnChemin } from "@/src/core/rules/opportunite";
@@ -95,8 +96,17 @@ function distanceAuPas(q: Point, a: Point, b: Point): number {
   return distance(q, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
 }
 
-const meilleureAuContact = (actions: readonly { name: string; text: string }[]): NpcAttack | null =>
-  [...npcAttacks(actions).filter((a) => a.melee)].sort((a, b) => moyenneDegats(b) - moyenneDegats(a))[0] ?? null;
+const laPlusForte = (attaques: readonly NpcAttack[]): NpcAttack | null => attaques.filter((a) => a.melee).sort((a, b) => moyenneDegats(b) - moyenneDegats(a))[0] ?? null;
+
+/**
+ * Sa meilleure attaque au contact. V4-258 : une créature convoquée, dont la fiche est en formules, la tire des nombres
+ * de son maître (`lireLeConvoque`, les deux fiches lues) ; les autres, du texte de leurs actions.
+ */
+async function attaqueAuContactDe(supabase: TypedClient, p: { ligne: CombatParticipantRow; lignes: readonly CombatParticipantRow[]; actions: readonly { name: string; text: string }[]; campaignId: string; locale?: Locale }): Promise<NpcAttack | null> {
+  const lue = laPlusForte(npcAttacks(p.actions));
+  if (lue || !p.ligne.summoned_by) return lue;
+  return laPlusForte((await lireLeConvoque(supabase, { ligne: p.ligne, lignes: p.lignes, campaignId: p.campaignId, locale: p.locale ?? "fr" }))?.attaques ?? []);
+}
 
 /**
  * Après un déplacement de jeton (`moveParticipant`) : les offres posées, et la phrase du journal.
@@ -148,7 +158,7 @@ export async function proposerOpportunitesALaTable(
     if (distanceAuPas(ou, params.avant, params.apres) > 3 + 0.01) continue;
     const pj = p.entity_id !== null && pjs.has(p.entity_id);
     const actions = pj ? null : await actionsDe(supabase, p, params.campaignId);
-    if (!pj && (!actions || meilleureAuContact(actions) === null)) continue;
+    if (!pj && (!actions || (await attaqueAuContactDe(supabase, { ligne: p, lignes, actions, campaignId: params.campaignId })) === null)) continue;
     const allonge = actions ? allongeDuPnj(actions) : CONTACT_METRES;
     if (!sortDeLAllongeEnChemin({ depuis: params.avant, vers: params.apres, ennemi: ou, allonge })) continue;
     offres.push({ ligne: p, usage: poserOffre(usage, partant.id, stamp) });
@@ -192,7 +202,7 @@ export async function repondreOpportuniteALaTable(
   let degats = 0;
   // Lu avant de prendre l'offre : sans attaque au contact ni fiche, rien à frapper, l'offre reste.
   const actions = params.frapper ? await actionsDe(supabase, attaquant, params.campaignId, params.locale) : null;
-  const attaque = actions ? meilleureAuContact(actions) : null;
+  const attaque = actions ? await attaqueAuContactDe(supabase, { ligne: attaquant, lignes, actions, campaignId: params.campaignId, locale: params.locale }) : null;
   if (params.frapper && !attaque && !attaquant.entity_id) return { ok: false, reason: "plus_en_attente" };
   // V4-169 (ADR 0168) : l'offre se prend avant tout jet, en une fois dans la base ; la seconde réponse reçoit « plus en attente ».
   const apres = retirerOffre(usage, partant.id, params.frapper ? stamp : undefined);

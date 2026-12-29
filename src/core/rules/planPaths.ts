@@ -28,6 +28,8 @@ export interface TerrainDuPlan {
   surcout?: number;
   /** Des points qu'on ne traverse pas, en plus des meubles (l'espace d'un ennemi, `peutTraverser`). */
   bloque?: (p: Point) => boolean;
+  /** V4-258 : les meubles ne l'arrêtent pas, il les traverse à double coût (une créature intangible). */
+  traverseLesMeubles?: true;
 }
 
 /** Le facteur de terrain d'un meuble qu'on enjambe (un tas, des gravats) : un terrain difficile, pas un obstacle. */
@@ -46,9 +48,9 @@ function parcours(plan: SpacePlan, from: Point, terrain?: TerrainDuPlan) {
   const blocked = new Uint8Array(cols * rows);
   const facteurs = new Float64Array(cols * rows).fill(1);
   // On peut partir d'un meuble (monté sur la table) : celui où l'on se tient ne barre rien, on en descend.
-  const obstacles = plan.furniture.filter((f) => !f.difficult && !f.broken && !dans(from, f));
+  const obstacles = terrain?.traverseLesMeubles ? [] : plan.furniture.filter((f) => !f.difficult && !f.broken && !dans(from, f));
   // Un tas, ou un meuble brisé (ses débris) : on le traverse, à double coût.
-  const enjambes = plan.furniture.filter((f) => f.difficult || f.broken);
+  const enjambes = plan.furniture.filter((f) => f.difficult || f.broken || terrain?.traverseLesMeubles);
   const surcout = Math.max(0, terrain?.surcout ?? 0);
   for (let r = 0; r < rows; r++) {
     const y = (r + 0.5) * STEP;

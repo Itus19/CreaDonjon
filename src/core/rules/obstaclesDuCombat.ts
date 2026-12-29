@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Point } from "./geometry";
+import { distance, type Point } from "./geometry";
 import { coverBetweenRects } from "./planCover";
 import type { CoverLevel } from "../worldgen/spacePlan";
 
@@ -120,6 +120,31 @@ export function obstaclesSousLeSaut(obstacles: readonly Obstacle[], avant: Point
     }
   }
   return { haut, retour };
+}
+
+/** V4-258 : les cases pleines, qu'une créature intangible traverse sans pouvoir y finir son tour. */
+const CASES_PLEINES: readonly ObstacleKind[] = ["wall", "sheer", "high"];
+
+/**
+ * V4-258 (Passage intangible) — une créature finit son tour dans la matière : l'espace libre le plus proche, au centre
+ * d'une case ni pleine, ni au-dessus du vide, ni occupée. `null` : elle n'est dans aucun objet (ou nulle part où sortir).
+ */
+export function sortieDeLObjet(obstacles: readonly Obstacle[], ici: Point, autres: readonly Point[]): Point | null {
+  if (!CASES_PLEINES.some((k) => surLaCase(obstacles, ici, k))) return null;
+  const { c, r } = caseDe(ici);
+  const prises = new Set(obstacles.filter((o) => CASES_PLEINES.includes(o.k) || o.k === "void").map((o) => `${o.c}:${o.r}`));
+  for (let anneau = 1; anneau <= 40; anneau += 1) {
+    const libres: Point[] = [];
+    for (let i = -anneau; i <= anneau; i += 1)
+      for (let j = -anneau; j <= anneau; j += 1) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== anneau || prises.has(`${c + i}:${r + j}`)) continue;
+        const p = { x: (c + i + 0.5) * CASE_DU_PLAN_M, y: (r + j + 0.5) * CASE_DU_PLAN_M };
+        if (autres.every((o) => distance(o, p) >= CASE_DU_PLAN_M / 2)) libres.push(p);
+      }
+    const mieux = libres.sort((a, b) => distance(a, ici) - distance(b, ici))[0];
+    if (mieux) return mieux;
+  }
+  return null;
 }
 
 /** Les cases où l'on ne court pas pour prendre son élan (l'eau, la paroi, les obstacles, le vide, le mur). */

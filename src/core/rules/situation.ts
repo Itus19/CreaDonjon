@@ -233,7 +233,8 @@ const nomNet = (s: string) =>
 export function modificateursDesTraits(traits: readonly { name: string }[] | undefined): ModificateurEnSituation[] {
   const out: ModificateurEnSituation[] = [];
   for (const t of traits ?? []) {
-    const net = nomNet(t.name);
+    // V4-258 : une fiche de créature à formes dit la forme entre parenthèses (« Résistance à la magie (diable) »).
+    const net = nomNet(t.name).replace(/ ?\([^)]*\)$/, "");
     const connu = TRAITS_EN_SITUATION.find((x) => x.noms.includes(net));
     if (connu) out.push(...connu.modifiers.map((m) => ({ ...m, label: t.name })));
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abriParLesObstacles, auDessusDuVide, caseDe, surDeLEau, metresSurLesCases, obstaclesSousLeSaut, traceDElan, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
+import { abriParLesObstacles, auDessusDuVide, caseDe, surDeLEau, metresSurLesCases, obstaclesSousLeSaut, sortieDeLObjet, traceDElan, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
 import { coutDuPas } from "./zones";
 
 /**
@@ -126,5 +126,19 @@ describe("V4-224 — sur une case d'eau peinte", () => {
     expect(surDeLEau(eau, { x: 3.2, y: 2 })).toBe(true);
     expect(surDeLEau(eau, { x: 1, y: 2 })).toBe(false);
     expect(surDeLEau([{ c: 2, r: 1, k: "difficult" }], { x: 3.2, y: 2 })).toBe(false);
+  });
+});
+
+describe("sortir de la matière (V4-258)", () => {
+  const mur = [o(2, 2, "wall"), o(3, 2, "wall")];
+  it("hors d'une case pleine, rien ; dedans, l'espace libre le plus proche, ni plein ni pris", () => {
+    expect(sortieDeLObjet(mur, centre(0, 0), [])).toBeNull();
+    expect(sortieDeLObjet([o(2, 2, "half")], centre(2, 2), [])).toBeNull();
+    const sortie = sortieDeLObjet(mur, centre(2, 2), []);
+    expect(sortie && caseDe(sortie)).not.toEqual({ c: 3, r: 2 });
+    expect(Math.hypot(sortie!.x - centre(2, 2).x, sortie!.y - centre(2, 2).y)).toBeCloseTo(1.5);
+    const prises = [centre(1, 2), centre(2, 1), centre(2, 3)];
+    expect(Math.hypot(sortieDeLObjet(mur, centre(2, 2), prises)!.x - centre(2, 2).x)).toBeCloseTo(1.5);
+    expect(prises).not.toContainEqual(sortieDeLObjet(mur, centre(2, 2), prises));
   });
 });

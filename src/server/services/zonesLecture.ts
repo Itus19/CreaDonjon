@@ -8,6 +8,7 @@ import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry"
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
 import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, quadrillageDe, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { zoneSansSurface } from "@/src/core/rules/pouvoirsDuConvoque";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -466,7 +467,8 @@ export function zonesDuPlan(
       }
       continue;
     }
-    const ancreId = ancreDeLaZone({ ...e, zone: e.zone }, lignes, pcEntityIds);
+    // V4-258 : ce qui ne frappe qu'à la touche ou à la chute de son porteur n'est pas une surface à peindre.
+    const ancreId = zoneSansSurface(e.zone) ? null : ancreDeLaZone({ ...e, zone: e.zone }, lignes, pcEntityIds);
     if (!ancreId || (visibles && !visibles.has(ancreId))) continue;
     const carre = e.zone.area.shape === "cube";
     const epargnes = (e.zone.spared ?? []).flatMap((cle) => {

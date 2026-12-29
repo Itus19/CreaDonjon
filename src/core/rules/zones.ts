@@ -62,6 +62,8 @@ export interface CoupFige {
 export interface TenueFigee {
   rounds?: number;
   until_turn_end?: boolean;
+  /** V4-258 : jusqu'au début du prochain tour de qui le subit. */
+  until_next_turn_start?: true;
   restrictions?: ActionRestriction[];
   /** V4-197 : l'état tombe aussi aux dégâts subis. */
   ends_on_damage?: boolean;
@@ -177,6 +179,7 @@ export const zZoneFigee = z.object({
           .object({
             rounds: z.number().int().positive().optional(),
             until_turn_end: z.boolean().optional(),
+            until_next_turn_start: z.literal(true).optional(),
             restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
             repeat_save: z
               .object({
@@ -310,6 +313,7 @@ export function figerZone(
                   hold: {
                     ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
                     ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
+                    ...(h.hold.until_next_turn_start ? { until_next_turn_start: true as const } : {}),
                     ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
                     ...(h.hold.ends_on_damage ? { ends_on_damage: true } : {}),
                     ...(h.hold.attacks_against ? { attacks_against: h.hold.attacks_against.map((a) => ({ ...a })) } : {}),
@@ -1296,7 +1300,8 @@ export function coupsDeLaZoneQuiArrive(p: {
 export function coupsDuMoment(p: {
   zones: readonly ZonePosee[];
   creature: CreatureEnZone & { pos: Point | null };
-  moment: "turn_start" | "turn_end";
+  /** V4-258 : `vanish`, l'explosion d'une créature qui tombe ou s'en va. */
+  moment: "turn_start" | "turn_end" | "vanish";
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {

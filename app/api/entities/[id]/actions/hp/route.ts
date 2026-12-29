@@ -4,6 +4,10 @@ import { hpChangeSchema } from "@/lib/characterActions/schemas";
 import { getLocale } from "next-intl/server";
 import type { Locale } from "@/src/i18n/request";
 import { changeHp } from "@/src/server/services/characterActions";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await guardSheetActionRoute(request, params, hpChangeSchema, "hp");
