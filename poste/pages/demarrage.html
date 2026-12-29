@@ -26,6 +26,7 @@
   a.fort { background: #dea645; color: #100a03; box-shadow: none; font-weight: 600; }
   a.fort:hover { background: #e9b75f; }
   a:focus-visible { outline: 2px solid #dea645; outline-offset: 2px; }
+  #retard { margin: 24px 0 0; font-size: 13px; }
   footer { margin-top: 32px; font-size: 12px; color: #a9a290; }
   [hidden] { display: none; }
 </style>
@@ -38,6 +39,7 @@
     <li>Connexion à la base en ligne</li>
     <li>Ouverture de tes mondes</li>
   </ol>
+  <p id="retard" role="status" hidden>Le premier lancement est plus long : Windows vérifie les fichiers de l'app. Les suivants seront plus rapides.</p>
   <section id="panne" role="alert" hidden>
     <h2></h2>
     <p></p>
@@ -56,6 +58,7 @@
     document.getElementById("version").textContent = "Version " + etat.version;
     const panne = document.getElementById("panne");
     panne.hidden = !etat.panne;
+    document.getElementById("retard").hidden = !!etat.panne || !etat.retard;
     document.getElementById("etapes").hidden = !!etat.panne;
     if (etat.panne) {
       panne.querySelector("h2").textContent = etat.panne.titre;
