@@ -12,6 +12,7 @@ import { cibleDepuisAdresse, type CibleLecture } from "@/lib/ui/railJeu";
 import type { SceneView } from "@/lib/solo/types";
 import type { GameTime } from "@/src/core/rules/scene";
 import { useMatchMedia } from "@/components/shell/useMatchMedia";
+import { useZoneEtroite } from "@/components/shell/useZoneEtroite";
 import type { ConversationVue, PendingRequest } from "@/lib/solo/types";
 import { adresseVue, jaugesEgales, memeDemande, vueDepuisAdresse, type JaugesBande } from "@/lib/ui/solo";
 import { ecouterGestes } from "@/lib/ui/signalGeste";
@@ -119,8 +120,8 @@ function OngletVolet({
       aria-expanded={!repliee}
       aria-label={libelle}
       title={libelle}
-      // `-left-5` / `-right-5` = la largeur du couloir (`lg:gap-5`) : l'onglet touche le bord du volet, pas celui du fil.
-      className={`absolute top-3 z-10 hidden h-11 w-4 items-center justify-center border border-edge-strong bg-panel-raised text-sm leading-none text-ink-soft shadow-lg transition-colors hover:bg-panel hover:text-ink motion-reduce:transition-none lg:flex ${
+      // `-left-5` / `-right-5` = la largeur du couloir (`@min-[880px]:gap-5`) : l'onglet touche le bord du volet, pas celui du fil.
+      className={`absolute top-3 z-10 hidden h-11 w-4 items-center justify-center border border-edge-strong bg-panel-raised text-sm leading-none text-ink-soft shadow-lg transition-colors hover:bg-panel hover:text-ink motion-reduce:transition-none @min-[880px]:flex ${
         cote === "gauche" ? "-left-5 rounded-r-xl border-l-0" : "-right-5 rounded-l-xl border-r-0"
       }`}
     >
@@ -162,17 +163,38 @@ export default function SoloShell({
   const [droiteRepliee, basculerDroite] = usePliMemorise(`creadonjon:solo:${worldSlug}:droite`);
   const [colonne, setColonne] = useState<Colonne>("jeu");
   const vue = vueDepuisAdresse(useSearchParams().get("vue"));
-  const ordinateur = useMatchMedia("(min-width: 1024px)");
+  // V4-253 : les trois colonnes suivent la place laissée par le rail, pas la fenêtre. 880 px : le même palier que les `@min-[880px]:` plus bas.
+  // La requête d'écran sert avant le premier relevé (rendu serveur, téléphone).
+  const fenetreLarge = useMatchMedia("(min-width: 880px)");
+  const [mesurerColonnes, sansColonnes] = useZoneEtroite(880);
+  // Sous 1120 px, le volet ouvert (380 px), le fil et la fiche entière ne tiennent pas ensemble : la fiche passe en bande.
+  const [mesurerTrio, sansTrio] = useZoneEtroite(1120);
+  const mesurer = useCallback(
+    (element: HTMLElement | null) => {
+      mesurerColonnes(element);
+      mesurerTrio(element);
+    },
+    [mesurerColonnes, mesurerTrio]
+  );
+  const ordinateur = fenetreLarge && !sansColonnes;
   const [jauges, setJauges] = useState<JaugesBande | null>(null);
   const publier = useCallback((suivantes: JaugesBande | null) => setJauges((precedentes) => (jaugesEgales(precedentes, suivantes) ? precedentes : suivantes)), []);
 
   // Le pli de la Fiche (bande de 64 px) n'existe que sur ordinateur : un pli memorise sur grand ecran ne doit pas reduire la fiche d'un telephone.
-  const ficheRepliee = droiteRepliee && ordinateur;
   // Meme chose pour la bande du Monde : sur tablette, le Monde reste entier dans son onglet.
   const mondeReplie = gaucheRepliee && ordinateur;
   const [ongletMonde, choisirOngletMonde] = useState<OngletMonde>("wiki");
   const emplacementRail = useEmplacementRailJeu();
   const voletDeJeu = railJeu !== undefined && emplacementRail !== null;
+  const ficheSerree = voletDeJeu && !gaucheRepliee && sansTrio;
+  const droiteEnBande = droiteRepliee || ficheSerree;
+  const ficheRepliee = droiteEnBande && ordinateur;
+  /** Fiche serrée par le volet : la déplier referme le volet, au lieu de ne rien faire. */
+  function basculerFiche() {
+    if (!ficheSerree) return basculerDroite();
+    basculerGauche();
+    if (droiteRepliee) basculerDroite();
+  }
   // V3.2-57 : la fiche ou la règle lue en entier dans le volet ; `null` : le volet montre l'entrée du rail.
   const [lecture, setLecture] = useState<CibleLecture | null>(null);
   // V3.2-60 : la personne présente ouverte dans le volet (identifiant de fiche ou d'esquisse) ; `null` : aucune.
@@ -317,11 +339,11 @@ export default function SoloShell({
     : gaucheRepliee
       ? "minmax(64px,0fr)"
       : "minmax(200px,1fr)";
-  const colDroite = droiteRepliee ? "minmax(64px,0fr)" : "minmax(280px,1.2fr)";
+  const colDroite = droiteEnBande ? "minmax(64px,0fr)" : "minmax(300px,1.2fr)";
 
-  // Visibilite par largeur : `max-md:` = telephone (la vue de l'adresse), `md:max-lg:` = tablette (l'onglet), `lg:` = tout est la.
+  // Visibilite par largeur : `max-md:` = telephone (la vue de l'adresse), `md:@max-[880px]:` = tablette (l'onglet), `@min-[880px]:` = tout est la.
   const cachee = (telephone: boolean, tablette: boolean) =>
-    `${telephone ? "" : "max-md:hidden"} ${tablette ? "" : "md:max-lg:hidden"}`;
+    `${telephone ? "" : "max-md:hidden"} ${tablette ? "" : "md:@max-[880px]:hidden"}`;
 
   return (
     <SoloContexteProvider value={contexte}>
@@ -335,7 +357,7 @@ export default function SoloShell({
         />
       )}
       {/* V3.2-57 : capture les clics sur les liens qu'il contient ; Entrée sur un lien déclenche aussi un `click`. */}
-      <div className="flex h-full min-h-0 flex-col gap-3" onClickCapture={intercepterLien}>
+      <div ref={mesurer} className="@container flex h-full min-h-0 flex-col gap-3" onClickCapture={intercepterLien}>
         {/* Sous 768 px, le bandeau lieu / heure est celui de la vue Jeu seulement. */}
         <header
           className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-edge bg-panel px-3 py-2 ${vue === "jeu" ? "" : "max-md:hidden"}`}
@@ -355,9 +377,9 @@ export default function SoloShell({
           )}
         </header>
 
-        {/* De 768 a 1024 px, les trois colonnes deviennent trois onglets, et
+        {/* Au-dessus du téléphone et sous 880 px de place, les trois colonnes deviennent trois onglets, et
             « Jeu » s'ouvre par defaut : c'est la que se joue le tour. */}
-        <div className="hidden md:block lg:hidden">
+        <div className="hidden md:block @min-[880px]:hidden">
           <Tabs
             aria-label={t("colonneAffichee")}
             value={colonne}
@@ -371,13 +393,13 @@ export default function SoloShell({
         </div>
 
         <div
-          className={`grid min-h-0 flex-1 grid-cols-1 gap-3 lg:gap-5 transition-[grid-template-columns] ${voletDeJeu ? "duration-[320ms] ease-[cubic-bezier(.4,0,.2,1)]" : "duration-200"} motion-reduce:transition-none lg:grid-cols-[var(--col-gauche)_minmax(0,2fr)_var(--col-droite)]`}
+          className={`grid min-h-0 flex-1 grid-cols-1 gap-3 @min-[880px]:gap-5 transition-[grid-template-columns] ${voletDeJeu ? "duration-[320ms] ease-[cubic-bezier(.4,0,.2,1)]" : "duration-200"} motion-reduce:transition-none @min-[880px]:grid-cols-[var(--col-gauche)_minmax(0,2fr)_var(--col-droite)]`}
           style={{ "--col-gauche": colGauche, "--col-droite": colDroite } as React.CSSProperties}
         >
-          <section aria-label={voletDeJeu ? t("railJeu.voletAria") : t("aria.monde")} className={`min-h-0 ${voletDeJeu ? "lg:overflow-hidden" : ""} ${cachee(false, colonne === "monde")} lg:block`}>
+          <section aria-label={voletDeJeu ? t("railJeu.voletAria") : t("aria.monde")} className={`min-h-0 ${voletDeJeu ? "@min-[880px]:overflow-hidden" : ""} ${cachee(false, colonne === "monde")} @min-[880px]:block`}>
             {voletDeJeu ? (
               // Largeur fixe à l'intérieur : le contenu ne se recompose pas pendant que la colonne s'ouvre ou se ferme.
-              <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-edge bg-panel lg:w-[380px]" inert={ordinateur && gaucheRepliee ? true : undefined}>
+              <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-edge bg-panel @min-[880px]:w-[380px]" inert={ordinateur && gaucheRepliee ? true : undefined}>
                 <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-edge pl-4 pr-2">
                   {lecture ? (
                     <button type="button" onClick={() => setLecture(null)} className="min-w-0 truncate py-1 text-xs text-ink-muted hover:text-ink">
@@ -393,7 +415,7 @@ export default function SoloShell({
                     onClick={basculerGauche}
                     aria-label={t("railJeu.fermerVolet")}
                     title={t("railJeu.fermerVolet")}
-                    className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-edge text-sm text-ink-soft transition-colors hover:text-ink motion-reduce:transition-none lg:flex"
+                    className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-edge text-sm text-ink-soft transition-colors hover:text-ink motion-reduce:transition-none @min-[880px]:flex"
                   >
                     ×
                   </button>
@@ -438,7 +460,7 @@ export default function SoloShell({
           {/* V3.2-67 : en combat, la zone de jeu se cerne de rouge. */}
           <section
             aria-label={t("aria.fil")}
-            className={`relative min-h-0 rounded-lg ${combatActif !== null ? "ring-2 ring-danger/60" : ""} ${cachee(vue === "jeu", colonne === "jeu")} lg:block`}
+            className={`relative min-h-0 rounded-lg ${combatActif !== null ? "ring-2 ring-danger/60" : ""} ${cachee(vue === "jeu", colonne === "jeu")} @min-[880px]:block`}
           >
             {!voletDeJeu && (
             <OngletVolet
@@ -450,17 +472,17 @@ export default function SoloShell({
             )}
             <OngletVolet
               cote="droite"
-              repliee={droiteRepliee}
-              libelle={droiteRepliee ? t("deplierFiche") : t("replierFiche")}
-              onBasculer={basculerDroite}
+              repliee={droiteEnBande}
+              libelle={droiteEnBande ? t("deplierFiche") : t("replierFiche")}
+              onBasculer={basculerFiche}
             />
-            {/* V3.2-12 : plus de plafond a 80 caracteres, le fil s'etale (le plafond vit sur le paragraphe de narration, `Fil.tsx`). `lg:pr-1` rentre la barre de defilement d'un cran. */}
-            <div className="flex h-full min-h-0 flex-col lg:pr-1">{jeu}</div>
+            {/* V3.2-12 : plus de plafond a 80 caracteres, le fil s'etale (le plafond vit sur le paragraphe de narration, `Fil.tsx`). `@min-[880px]:pr-1` rentre la barre de defilement d'un cran. */}
+            <div className="flex h-full min-h-0 flex-col @min-[880px]:pr-1">{jeu}</div>
           </section>
 
           <section
             aria-label={t("aria.fiche")}
-            className={`min-h-0 overflow-hidden ${cachee(vue === "fiche", colonne === "fiche")} lg:block`}
+            className={`min-h-0 overflow-hidden ${cachee(vue === "fiche", colonne === "fiche")} @min-[880px]:block`}
           >
             {fiche}
           </section>

@@ -40,6 +40,8 @@ export default function WindowsDesktop({
   const desktop = useDesktop();
   const pathname = usePathname();
   const state = useDesktopWindowsState();
+  // V4-256 : le jeu à distance du MJ a ses trois colonnes et sa propre hauteur ; dans le panneau de lecture (860 px), elles ne tenaient jamais.
+  const pleinePage = /^\/m\/[^/]+\/mj\/distance$/.test(pathname);
   const isMobile = useMatchMedia(WINDOWS_MOBILE_QUERY);
   const enregistrerZone = state?.enregistrerZone;
   const refZone = useCallback((el: HTMLDivElement | null) => enregistrerZone?.(el), [enregistrerZone]);
@@ -91,8 +93,8 @@ export default function WindowsDesktop({
       {!state.primary && (
         // Recouvert par les volets quand des fiches `avec` sont ouvertes :
         // masque, pour ne pas deborder dans l'ecart autour d'eux.
-        <div className={`h-full overflow-y-auto p-8 ${state.disposition.volets.length > 0 ? "invisible" : ""}`}>
-          <Panel>{children}</Panel>
+        <div className={`h-full overflow-y-auto ${pleinePage ? "" : "p-8"} ${state.disposition.volets.length > 0 ? "invisible" : ""}`}>
+          {pleinePage ? children : <Panel>{children}</Panel>}
         </div>
       )}
 

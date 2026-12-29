@@ -6,6 +6,9 @@
    l'application. scripts/catalogue/build-css.mjs l'ajoute explicitement. */
 @source not "../docs";
 
+/* Une page qui tient sans défiler : seulement si la fenêtre est large ET haute (écran de fin du solo, V4-253). */
+@custom-variant grand-ecran (@media (min-width: 1280px) and (min-height: 800px));
+
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
