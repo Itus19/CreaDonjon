@@ -36,6 +36,7 @@ export async function getOwnHandle(supabase: TypedClient, userId: string): Promi
 export interface AdminAccountRow {
   id: string;
   handle_name: string;
+  handle_tag: string;
   account_role: string;
   must_change_password: boolean;
   password_reset_requested_at: string | null;
@@ -43,16 +44,16 @@ export interface AdminAccountRow {
 }
 
 /**
- * Tous les comptes de la plateforme (V3.1-10, panneau superadmin) — jamais
- * `handle_tag` (critère du ticket : "invisible partout sauf dans les
- * réglages du compte concerné"). RLS (`profiles_select`) laisse déjà
- * `is_superadmin()` traverser toutes les lignes, aucun client service-role
- * nécessaire pour une simple lecture.
+ * Tous les comptes de la plateforme (V3.1-10, panneau superadmin), avec leur
+ * numéro (`handle_tag`, ADR 0195) pour distinguer deux comptes de même nom.
+ * **À n'appeler qu'après `isSuperadmin`** : la RLS (`profiles_select`) laisse
+ * déjà `is_superadmin()` traverser toutes les lignes, aucun client
+ * service-role nécessaire pour une simple lecture.
  */
 export async function listAllAccountsForAdmin(supabase: TypedClient): Promise<AdminAccountRow[]> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, handle_name, account_role, must_change_password, password_reset_requested_at, created_at")
+    .select("id, handle_name, handle_tag, account_role, must_change_password, password_reset_requested_at, created_at")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return data;

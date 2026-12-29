@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { aTraiter, compteurs, filtrerComptes, pourMemoire, tuileInitiale, type CompteAdmin } from "./administration";
+import { aTraiter, compteurs, filtrerComptes, pourMemoire, nomAvecNumero, tuileInitiale, type CompteAdmin } from "./administration";
 
 function compte(id: string, nom: string, extra: Partial<CompteAdmin> = {}): CompteAdmin {
-  return { id, handle_name: nom, must_change_password: false, password_reset_requested_at: null, ...extra };
+  return { id, handle_name: nom, handle_tag: "0000", must_change_password: false, password_reset_requested_at: null, ...extra };
 }
 
 describe("aTraiter", () => {
@@ -50,5 +50,16 @@ describe("filtrerComptes", () => {
     expect(filtrerComptes(comptes, "noe").map((c) => c.id)).toEqual(["a"]);
     expect(filtrerComptes(comptes, "elodie").map((c) => c.id)).toEqual(["c"]);
     expect(filtrerComptes(comptes, "TAM").map((c) => c.id)).toEqual(["b"]);
+  });
+});
+
+describe("nomAvecNumero", () => {
+  const comptes = [compte("a", "Tamara", { handle_tag: "4821" }), compte("b", "Tamara", { handle_tag: "0377" })];
+  it("écrit « Nom#0000 »", () => {
+    expect(nomAvecNumero(comptes[0])).toBe("Tamara#4821");
+  });
+  it("départage deux comptes de même nom par la recherche", () => {
+    expect(filtrerComptes(comptes, "tamara#03").map((c) => c.id)).toEqual(["b"]);
+    expect(filtrerComptes(comptes, "4821").map((c) => c.id)).toEqual(["a"]);
   });
 });

@@ -102,7 +102,7 @@ export async function resolveResetToken(token: string): Promise<ResolveResetToke
   return { ok: true, userId: data.user_id };
 }
 
-export type DeleteAnyAccountResult = { ok: true } | { ok: false; reason: "not_found" };
+export type DeleteAnyAccountResult = { ok: true } | { ok: false; reason: "not_found" | "has_content" };
 
 /**
  * Suppression generalisee (superadmin, V3.1-10) : meme sequence que
@@ -116,16 +116,31 @@ export async function deleteAnyAccount(userId: string): Promise<DeleteAnyAccount
   const { data: userData } = await admin.auth.admin.getUserById(userId);
   if (!userData?.user) return { ok: false, reason: "not_found" };
 
+  // Ces deux liens bloquent la suppression : on les note avant de les défaire,
+  // pour les rendre si la base refuse quand même.
+  const personnages = await admin.from("campaign_characters").select("campaign_id, entity_id").eq("user_id", userId);
+  if (personnages.error) throw new Error(personnages.error.message);
+  const invitations = await admin.from("campaign_invites").select("id, revoked_at").eq("claimed_by_user_id", userId);
+  if (invitations.error) throw new Error(invitations.error.message);
+
   await admin.from("campaign_characters").update({ user_id: null }).eq("user_id", userId);
   await admin.from("campaign_invites").update({ claimed_by_user_id: null, revoked_at: new Date().toISOString() }).eq("claimed_by_user_id", userId);
 
-  // `auth.admin.deleteUser` peut echouer si ce compte a lui-meme cree du
-  // contenu (entities.created_by, rulesets.created_by...) sans cascade —
-  // le journal doit survivre a la suppression d'un compte. Accepte comme
-  // pour `deleteInvitedAccount` : les etapes ci-dessus ont deja retire tout
-  // acces reel, un echec silencieux ici n'est jamais un echec de securite.
-  await admin.auth.admin.deleteUser(userId);
-  return { ok: true };
+  // La base refuse de supprimer un compte qui a écrit du contenu
+  // (entities.created_by, blocks.created_by, session_events… sans cascade) :
+  // le journal doit lui survivre. Ce refus se dit, il ne s'avale pas.
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (!error) return { ok: true };
+
+  for (const p of personnages.data) {
+    const rendu = await admin.from("campaign_characters").update({ user_id: userId }).eq("campaign_id", p.campaign_id).eq("entity_id", p.entity_id);
+    if (rendu.error) throw new Error(rendu.error.message);
+  }
+  for (const i of invitations.data) {
+    const rendue = await admin.from("campaign_invites").update({ claimed_by_user_id: userId, revoked_at: i.revoked_at }).eq("id", i.id);
+    if (rendue.error) throw new Error(rendue.error.message);
+  }
+  return { ok: false, reason: "has_content" };
 }
 
 export interface OwnedRulesetSummary {
