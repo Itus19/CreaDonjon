@@ -50,6 +50,20 @@ export function premierOnglet(repartition: RepartitionMondes<unknown>): OngletMo
   return "mene";
 }
 
+/**
+ * Les colonnes de l'accueil sur grand écran (V4-249) : « En solo » sous « Je
+ * mène », « Je joue » à côté. Un groupe vide ne prend pas de place ; quand
+ * « Je joue » est vide, « En solo » prend sa colonne plutôt que de laisser un trou.
+ */
+export function colonnesMondes(repartition: RepartitionMondes<unknown>): OngletMondes[][] {
+  const pleins = (groupes: OngletMondes[]) =>
+    groupes.filter((g) => (g === "mene" ? repartition.jeMene : g === "joue" ? repartition.jeJoue : repartition.enSolo).length > 0);
+  const colonnes = [pleins(["mene", "solo"]), pleins(["joue"])].filter((c) => c.length > 0);
+  if (colonnes.length === 0) return [["mene"]];
+  if (colonnes.length === 1) return colonnes[0].map((g) => [g]);
+  return colonnes;
+}
+
 export interface SeanceAVenir<M> {
   monde: M;
   startsAt: string;

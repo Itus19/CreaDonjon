@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  colonnesMondes,
   delaiEcoule,
   formaterSeance,
   monPersonnage,
@@ -120,5 +121,22 @@ describe("premier onglet du téléphone (V3.1-35)", () => {
   });
   it("aucun monde : « Je mène »", () => {
     expect(premierOnglet(vide)).toBe("mene");
+  });
+});
+
+describe("colonnesMondes (V4-249)", () => {
+  const colonnes = (jeMene: number, jeJoue: number, enSolo: number) =>
+    colonnesMondes({ jeMene: Array(jeMene).fill(0), jeJoue: Array(jeJoue).fill(0), enSolo: Array(enSolo).fill(0) });
+
+  it("garde « En solo » sous « Je mène » quand « Je joue » a des mondes", () => {
+    expect(colonnes(1, 1, 1)).toEqual([["mene", "solo"], ["joue"]]);
+    expect(colonnes(0, 1, 1)).toEqual([["solo"], ["joue"]]);
+  });
+  it("donne à « En solo » la colonne de « Je joue » quand celle-ci serait vide", () => {
+    expect(colonnes(1, 0, 3)).toEqual([["mene"], ["solo"]]);
+  });
+  it("n'a qu'une colonne pour un seul groupe, ou sans aucun monde", () => {
+    expect(colonnes(0, 2, 0)).toEqual([["joue"]]);
+    expect(colonnes(0, 0, 0)).toEqual([["mene"]]);
   });
 });
