@@ -40,3 +40,11 @@ describe("avecHumeurs — V3.2-64", () => {
     expect(avecHumeurs(scene, [{ id: "mabelle", humeur: "affable" }, { id: "absent", humeur: "gai" }])).toBe(scene);
   });
 });
+
+describe("la voix (V4-309)", () => {
+  it("se dit avec la façon de parler, et suffit à en avoir une", () => {
+    expect(texteDeParole({ register: "sec", tics: ["hein ?"], voice: "stutter" })).toBe("sec, en bégayant ; tics : « hein ? »");
+    expect(texteDeParole({ register: "", tics: [], voice: "nasal" })).toBe("du nez");
+    expect(texteDeParole({ register: "", tics: [], voice: null })).toBeNull();
+  });
+});

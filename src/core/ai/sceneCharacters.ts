@@ -1,4 +1,6 @@
 import { CONDITION_LABELS_FR, PERSONALITY_POLES_FR } from "@/src/i18n/fr";
+import { FACONS_FR } from "@/src/i18n/plume/voixFr";
+import type { FaconDePrononcer } from "../plume/voix";
 import { bandTierFor } from "../psyche/bands";
 import type { PersonalityPoleKey } from "../psyche/keys";
 import { poleBandLabel } from "../psyche/poles";
@@ -56,7 +58,7 @@ const TICS_KEPT = 2;
 
 export interface NpcTemperamentInput {
   poles: readonly { key: PersonalityPoleKey; value: number }[];
-  speech: { register: string; tics: readonly string[] };
+  speech: { register: string; tics: readonly string[]; voice?: FaconDePrononcer | null };
 }
 
 /**
@@ -72,7 +74,8 @@ export function npcTemperamentText(input: NpcTemperamentInput): string | null {
     .map((p) => poleBandLabel(PERSONALITY_POLES_FR[p.key], p.value));
   const parts: string[] = [];
   if (marques.length > 0) parts.push(`tempérament : ${marques.join(", ")}`);
-  if (input.speech.register.trim() !== "") parts.push(`parle : ${input.speech.register.trim()}`);
+  const parle = [input.speech.register.trim(), input.speech.voice ? FACONS_FR[input.speech.voice] : ""].filter((t) => t !== "").join(", ");
+  if (parle !== "") parts.push(`parle : ${parle}`);
   const tics = input.speech.tics.slice(0, TICS_KEPT);
   if (tics.length > 0) parts.push(`tics : ${tics.join(", ")}`);
   return parts.length > 0 ? parts.join(" ; ") : null;

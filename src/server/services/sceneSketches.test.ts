@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { emptyScene, addSketch, type SceneState } from "@/src/core/rules/scene";
+import { faconDeParler } from "@/src/core/rules/presentsDuTour";
 import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
 
 /**
@@ -80,12 +81,14 @@ vi.mock("@/src/server/repos/relations", () => ({
   },
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => isAdmin }));
+const paroles: { entityId: string; parle: unknown }[] = [];
 const npcSheets: { entityId: string; archetype?: string; seed: number }[] = [];
 vi.mock("@/src/server/services/npcSheet", () => ({
   giveNpcSheet: async (_s: unknown, params: { entityId: string; archetype?: string; seed: number }) => {
     npcSheets.push({ entityId: params.entityId, ...(params.archetype !== undefined ? { archetype: params.archetype } : {}), seed: params.seed });
     return { ok: true, templateKey: "commoner", fallback: params.archetype === undefined };
   },
+  giveNpcSpeech: async (_s: unknown, params: { entityId: string; parle: unknown }) => (paroles.push(params), { ok: true }),
   giveNpcGear: async (_s: unknown, params: { entityId: string; wealth: string }) => {
     npcGears.push({ entityId: params.entityId, wealth: params.wealth });
     return { ok: true };
@@ -289,6 +292,12 @@ describe("ancrer une personne calculée (V3.2-45)", () => {
     expect(fiche?.archetype).toBeDefined();
     // V3.2-48 : son équipement aussi, à la richesse de la ville du lieu.
     expect(npcGears.at(-1)?.entityId).toBe("e-aubergiste");
+  });
+
+  it("V4-309 — la personne ancrée garde la façon de parler et la voix de son esquisse", async () => {
+    const aubergiste = await aubergeAvecVie();
+    await promoteSketch(supabase, { ...base, sketchId: aubergiste.id });
+    expect(paroles.at(-1)).toMatchObject({ entityId: "e-aubergiste", parle: faconDeParler(0, aubergiste.id, npcSheets.at(-1)!.archetype ?? null) });
   });
 
   it("V3.2-266 — sans générateur, le vrai nom vient du tirage de secours", async () => {

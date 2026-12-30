@@ -3,6 +3,7 @@ import { PERSONALITY_POLE_KEYS } from "@/src/core/psyche/keys";
 import { MOTIVES } from "@/src/core/psyche/motives";
 import { INTEREST_KEYS, INTEREST_POSTURES, interestsAsShown } from "@/src/core/psyche/interests";
 import { EMPTY_ORIENTATION, zOrientation } from "@/src/core/psyche/orientation";
+import { FACONS_DE_PRONONCER } from "@/src/core/plume/voix";
 import { archetypeParCle } from "@/src/core/worldgen/archetypes";
 
 /**
@@ -111,8 +112,10 @@ export const zPersonalityBlockData = z.object({
     .object({
       register: z.string().default(""),
       tics: z.array(z.string().min(1)).default([]),
+      /** V4-309 : sa façon de prononcer ; `null` : rien de particulier. Facultatif, donc sans changement de version. */
+      voice: z.enum(FACONS_DE_PRONONCER).nullable().default(null),
     })
-    .default({ register: "", tics: [] }),
+    .default({ register: "", tics: [], voice: null }),
 });
 export type PersonalityBlockData = z.infer<typeof zPersonalityBlockData>;
 export type PersonalityPole = z.infer<typeof zPersonalityPole>;
