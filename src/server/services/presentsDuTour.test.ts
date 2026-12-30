@@ -4,6 +4,8 @@ import type { Database } from "@/src/types/database";
 import { defaultRuntimeState } from "@/src/core/schemas/runtimeState";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+import { ref, type FaitNarrable } from "@/src/core/plume/fait";
+import { echangeDit } from "./echangeDit";
 import { lireLaSceneDite } from "@/src/core/rules/texteDeScene";
 import { DEFAULT_CALENDAR } from "@/src/core/calendar/defaultCalendar";
 import { DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
@@ -117,6 +119,23 @@ describe("presentsDuTour", () => {
     ecritures.reglages.length = 0;
     expect((await texte({ text: "Frobnique." }, 1)) ?? "").not.toMatch(/Edran|frobnique/i);
     expect(ecritures.reglages).toHaveLength(0);
+  });
+
+  it("V4-315 — un achat marchandé se raconte, et son prix exact reste dans la ligne du dessous", async () => {
+    scene.present = [{ entityId: PJ, zone: "engaged" }];
+    const { facts, types } = echangeDit({ acteur: ref(PJ, "Edran", { estLePersonnage: true }), aQui: "", direction: "buy", label: "une cape de laine", qty: 1, priceCp: 475, status: "settled", missing: [], bourseCp: 2000, raisonDuPrix: "C'est cher ici : la laine manque." });
+    expect(facts).toEqual(["Edran achète une cape de laine pour 4 po 7 pa 5 pc. C'est payé.", "C'est cher ici : la laine manque."]);
+    const detail = { trade: { direction: "buy", label: "une cape de laine", status: "settled" } };
+    const marchande: FaitNarrable = { id: "m", sorte: "marchandage", moyen: { cle: "achat", nom: "reussite" }, issue: "reussite", mesures: { pourcent: 5 }, texte: "Le marchandage aboutit : tout coûte 5 % de moins ici, jusqu'à demain." };
+    for (let i = 0; i < 20; i++) {
+      evenements = [];
+      await presentsDuTour(supabase, { ...base, eventId: `a-${i}`, text: "Je marchande, puis j'achète la cape.", detail, tempsLong: [marchande, ...types] });
+      const texte = lireLaSceneDite(evenements[0]!.payload.scene)!.texte!;
+      expect(texte).toMatch(/cape de laine/);
+      expect(texte).toContain("C'est cher ici : la laine manque.");
+      expect(texte).not.toMatch(/\d/);
+      expect(lireLaSceneDite(evenements[0]!.payload.scene)!.tournures.some((t) => t.startsWith("marchandage"))).toBe(true);
+    }
   });
 
   it("fait réagir la personne à qui l'on parle, sous le nom que le personnage lui connaît", async () => {

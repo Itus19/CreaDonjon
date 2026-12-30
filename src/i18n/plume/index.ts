@@ -6,6 +6,7 @@ import { NIVEAUX } from "./niveauxFr";
 import { PREMIERE_VUE } from "./premiereVueFr";
 import { ATTITUDES, REPLIQUES } from "./repliquesFr";
 import { ROUTE } from "./routeFr";
+import { COMMERCE } from "./commerceFr";
 import { REPOS } from "./reposFr";
 import { SCENE } from "./sceneFr";
 
@@ -20,4 +21,4 @@ export const TOURNURES_DU_PERSONNAGE = [...GESTES_DU_PERSONNAGE, ...ISSUES_DU_GE
 export const TOURNURES_DU_COMBAT = COMBAT;
 
 /** Le temps long (V4-315), aux trois personnes : la route, le repos, le commerce (`tempsLong.ts`). */
-export const TOURNURES_DU_TEMPS_LONG = [...ROUTE, ...REPOS];
+export const TOURNURES_DU_TEMPS_LONG = [...ROUTE, ...REPOS, ...COMMERCE];

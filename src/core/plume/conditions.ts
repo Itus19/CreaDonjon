@@ -5,6 +5,7 @@ import type { WeatherCue } from "../weather/perceived";
 import type { Exposure } from "../weather/perceived";
 import type { Season } from "../weather/season";
 import type { Feel, Precipitation, Sky, Wind } from "../weather/weather";
+import type { PalierDeVie } from "../rules/servicesSrd";
 import type { Visee } from "../nature/lexique";
 import type { TempsDuVoyage } from "../voyage/etat";
 import type { TravelTerrain } from "../voyage/terrain";
@@ -23,6 +24,7 @@ import type { NiveauDeLangue } from "./niveauDeLangue";
  * ouvrir une condition, l'ajouter ici ET la donner là où le contexte se lit.
  */
 export type MomentDuJour = "aube" | "matin" | "midi" | "apres_midi" | "soir" | "nuit";
+export type Atelier = "forge" | "etabli" | "alambic" | "ecritoire";
 export type Foule = "vide" | "seul" | "peu" | "du_monde" | "plein";
 
 export type TypeDeDegats = "acid" | "bludgeoning" | "cold" | "fire" | "force" | "lightning" | "necrotic" | "piercing" | "poison" | "psychic" | "radiant" | "slashing" | "thunder";
@@ -76,6 +78,10 @@ export interface Axes {
   temps_du_voyage: TempsDuVoyage;
   /** Ce que la cueillette cherchait (V4-315). */
   visee: Visee;
+  /** Le commerce (V4-315) : ce qu'a donné un marchandage, où l'on travaille, comment la semaine s'est vécue. */
+  negoce: "belle" | "reussite" | "tenu" | "vexe";
+  atelier: Atelier;
+  palier: PalierDeVie;
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -105,6 +111,8 @@ export const DRAPEAUX = [
   "mer", "longue",
   // Le repos (V4-315) : pris en chemin, à la belle étoile.
   "dehors",
+  // Une semaine vécue plus bas que voulu (V4-315).
+  "descendu",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -155,6 +163,9 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   etat: { prone: true, poisoned: true, grappled: true, restrained: true, frightened: true, charmed: true, stunned: true, paralyzed: true, blinded: true, unconscious: true },
   terrain: { arctic: true, coastal: true, desert: true, forest: true, grassland: true, hill: true, mountain: true, swamp: true },
   trafic: { desert: true, peu_frequente: true, ordinaire: true, frequente: true, grand_axe: true },
+  negoce: { belle: true, reussite: true, tenu: true, vexe: true },
+  atelier: { forge: true, etabli: true, alambic: true, ecritoire: true },
+  palier: { mendiant: true, miserable: true, pauvre: true, modeste: true, confortable: true, riche: true, aristocratique: true },
   visee: { nourriture: true, eau: true, fruits: true, roots: true, mushrooms: true, herbs: true, wood: true, fish: true, small_game: true, big_game: true, predators: true },
   temps_du_voyage: { beau: true, gris: true, pluie: true, neige: true },
 };

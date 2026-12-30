@@ -27,6 +27,8 @@ import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import type { FaitADire } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { CoursQuiFaitParler } from "@/src/core/plume/vieDuLieu";
 import type { ContactDuMilieu } from "@/src/core/economie/memoire";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
@@ -274,14 +276,14 @@ export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: s
 }
 
 /** Le jet est tombé : sa marge fixe le facteur du jour ici. Rend le fait à raconter ; `null` si rien n'était à marchander. */
-export async function marchander(supabase: TypedClient, p: { campaignId: string; callerId: string; phrase: string; marge: number }): Promise<string | null> {
+export async function marchander(supabase: TypedClient, p: { campaignId: string; callerId: string; phrase: string; marge: number }): Promise<FaitADire | null> {
   const lu = marchandageDansLaPhrase(p.phrase);
   const scene = lu ? await getSceneState(supabase, p.campaignId) : null;
   if (!lu || !scene || scene.activeCombatId) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return null;
   const { issue, facteur } = issueDuMarchandage(lu.sens, p.marge);
   await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, marchandage: { lieu: scene.locationId, jour: scene.time.day, sens: lu.sens, facteur } }, updatedBy: p.callerId });
-  return issueDuMarchandageFr(lu.sens, issue, facteur);
+  return { sorte: "marchandage", moyen: { cle: lu.sens, nom: issue }, issue: issue === "belle" || issue === "reussite" ? "reussite" : "echec", mesures: { pourcent: Math.round(Math.abs(facteur - 1) * 100) }, texte: issueDuMarchandageFr(lu.sens, issue, facteur) };
 }
 
 // ——— Apprendre et entendre ———
@@ -433,11 +435,11 @@ export async function negoceApresTour(
 ): Promise<{ facts: string[]; sceneARelire: boolean }> {
   const facts: string[] = [];
   let sceneARelire = false;
-  if (p.marchandage === "deja") facts.push("Les prix ont déjà été discutés ici aujourd'hui : ils ne bougeront plus avant demain.");
+  if (p.marchandage === "deja") facts.push(dire({ sorte: "note", texte: "Les prix ont déjà été discutés ici aujourd'hui : ils ne bougeront plus avant demain." }));
   if (p.marchandage === "automatique") {
     const fait = await marchander(supabase, { campaignId: p.campaignId, callerId: p.callerId, phrase: p.text, marge: 0 });
     if (fait) {
-      facts.push(fait);
+      facts.push(dire(fait));
       sceneARelire = true;
     }
   }
@@ -451,7 +453,7 @@ export async function negoceApresTour(
   }
   if (demandeLesPrix(p.text) && quelquUnIci(scene, p.entityId)) {
     const phrase = await entendreUneRumeur(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, scene, siteId });
-    facts.push(phrase ?? "Personne ici n'a de nouvelle d'une denrée qui manquerait ailleurs.");
+    facts.push(dire(phrase ? { sorte: "nouvelle_apprise", texte: phrase } : { sorte: "note", texte: "Personne ici n'a de nouvelle d'une denrée qui manquerait ailleurs." }));
     if (phrase) sceneARelire = true;
   }
   return { facts, sceneARelire };

@@ -20,6 +20,7 @@ import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBo
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
+import { echangeDit } from "@/src/server/services/echangeDit";
 import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { fait, genreDeLaFiche, rangerLesFaits, ref, type FaitNarrable, type Ref } from "@/src/core/plume/fait";
 import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
@@ -992,37 +993,13 @@ async function executeTrade(
     await putSceneState(supabase, { campaignId: params.campaignId, state: sceneAfter, updatedBy: params.callerId });
   }
 
-  const facts: string[] = [];
-  const price = priceCp === null || priceCp === 0 ? "" : formatCpFr(priceCp);
-  if (status === "short") {
-    const purseCp = before ? totalValueCp(before.currency, system) : 0;
-    for (const line of missing) {
-      if (line.kind === "coins") {
-        const cost = price ? ` (${price})` : "";
-        facts.push(
-          purseCp > 0
-            ? `${who} tend ${formatCpFr(purseCp)}${to} ; il manque ${formatCpFr(line.missingCp)} pour ${label}${cost}. Rien n'est payé.`
-            : `${who} n'a aucune pièce pour payer ${label}${cost}${to}. Rien n'est payé.`
-        );
-      } else {
-        facts.push(qty > 1 ? `${who} n'a pas ${label} sur soi. Rien n'est échangé.` : `${who} n'a plus ${label} sur soi. Rien n'est échangé.`);
-      }
-    }
-  } else if (status === "tab") {
-    facts.push(`${who} prend ${label}${to}, sur l'ardoise${price ? ` (${price})` : ""}. Rien n'est payé pour l'instant.`);
-  } else {
-    const forPrice = price ? ` pour ${price}` : "";
-    if (choice.direction === "settle") facts.push(`${who} règle l'ardoise${to} : ${price}. C'est payé, plus rien n'est dû ici.`);
-    else if (choice.direction === "buy") facts.push(`${who} achète ${label}${to}${forPrice}. C'est payé.`);
-    else if (choice.direction === "sell") facts.push(`${who} vend ${label}${to}${forPrice}. C'est payé.`);
-    else facts.push(`${who} donne ${label}${to}.`);
-  }
-  if (raisonDuPrix) facts.push(raisonDuPrix);
+  const { facts, types } = echangeDit({ acteur: ref(params.entityId, who, { estLePersonnage: true }), aQui: to, direction: choice.direction, label, qty, priceCp, status, missing, bourseCp: before ? totalValueCp(before.currency, system) : 0, raisonDuPrix });
 
   const resolution = { settled: "échange réglé", short: "échange court", tab: "mis sur l'ardoise" }[status];
   const payload = {
     intent: params.intent,
     facts,
+    types: rangerLesFaits(types, facts),
     resolution,
     trade: {
       direction: choice.direction,
@@ -1081,7 +1058,8 @@ async function executeService(
   const sceneBefore = await getSceneState(supabase, params.campaignId);
   if (!sceneBefore) return { error: "offer_not_found" };
   const services = await servicesDuLieu(supabase, { scene: sceneBefore, campaignId: params.campaignId, pcEntityId: params.entityId, userId: params.callerId, locale: params.locale });
-  const facts: string[] = [];
+  const lignes: string[] = [];
+  let raisonDuPrix: string | null = null;
   let effects: ResolvedEffect[] = [];
   let sceneAfter: SceneState | null = null;
   let inventoryBefore: InventoryBlockData | null | undefined;
@@ -1096,17 +1074,17 @@ async function executeService(
     const issue = engagerIci({ services, entityId: entree.id, nom: entree.label, amitie: typeof axe === "number" ? axe : null, jour: sceneBefore.time.day, engages });
     if (issue.ok) {
       sceneAfter = { ...sceneBefore, gages: { ...(sceneBefore.gages ?? {}), [params.entityId]: [...engages, issue.engagement] } };
-      facts.push(`${who} engage ${entree.label} pour ${entree.tache}, à ${formatCpFr(issue.engagement.parJourCp)} par jour, payés chaque soir. C'est entendu.`);
+      lignes.push(`${who} engage ${entree.label} pour ${entree.tache}, à ${formatCpFr(issue.engagement.parJourCp)} par jour, payés chaque soir. C'est entendu.`);
     } else {
       const pourquoi = { metier: "ce n'est pas son métier", hostile: `${entree.label} ne veut pas servir ${who}`, deja: "c'est déjà fait", trop: "la troupe est déjà au complet" }[issue.raison];
-      facts.push(`${who} propose à ${entree.label} de l'engager : refusé, ${pourquoi}.`);
+      lignes.push(`${who} propose à ${entree.label} de l'engager : refusé, ${pourquoi}.`);
     }
     detail = { service: { kind: "hire", entity_id: entree.id, label: entree.label, price_cp: entree.parJourCp, status: issue.ok ? "hired" : "refused" } };
   } else if (choice.direction === "dismiss") {
     const engage = engages.find((e) => e.entityId === choice.entryId);
     if (!engage) return { error: "offer_not_found" };
     sceneAfter = { ...sceneBefore, gages: { ...(sceneBefore.gages ?? {}), [params.entityId]: engages.filter((e) => e.entityId !== engage.entityId) } };
-    facts.push(`${who} congédie ${engage.nom}. Ses gages sont payés jusqu'à ce soir ; plus rien n'est dû.`);
+    lignes.push(`${who} congédie ${engage.nom}. Ses gages sont payés jusqu'à ce soir ; plus rien n'est dû.`);
     detail = { service: { kind: "dismiss", entity_id: engage.entityId, label: engage.nom, status: "dismissed" } };
   } else {
     const entree = services.spellServices.find((s) => s.id === choice.entryId);
@@ -1118,13 +1096,13 @@ async function executeService(
     const cleUsage = sortDuLanceur ? cleDUsage(sortDuLanceur) : `spell:${cle}`;
     const restants = usagesRestants({ usages: sortDuLanceur?.usages ?? null, cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day });
     if (restants === 0) {
-      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
+      lignes.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "spent" } };
     } else if (entree.refus) {
-      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : refusé, ${entree.refus}. Rien n'est payé.`);
+      lignes.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : refusé, ${entree.refus}. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "refused" } };
     } else if (entree.priceCp === null) {
-      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
+      lignes.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "unavailable" } };
     } else {
       const system = await readCurrencySystemForEntity(supabase, { entityId: params.entityId, campaignId: params.campaignId });
@@ -1137,7 +1115,7 @@ async function executeService(
       if ("status" in paye) {
         const bourse = inventoryBefore ? totalValueCp(inventoryBefore.currency, system) : 0;
         const manque = paye.missing.find((m) => m.kind === "coins");
-        facts.push(
+        lignes.push(
           bourse > 0
             ? `${who} tend ${formatCpFr(bourse)} à ${lanceur} pour ${entree.label} (${formatCpFr(entree.priceCp)}) ; il manque ${formatCpFr(manque?.kind === "coins" ? manque.missingCp : entree.priceCp)}. Rien n'est payé, le sort n'est pas lancé.`
             : `${who} n'a aucune pièce pour payer ${entree.label} à ${lanceur} (${formatCpFr(entree.priceCp)}). Le sort n'est pas lancé.`
@@ -1146,8 +1124,8 @@ async function executeService(
       } else {
         const m = services.mecaniques.get(cle);
         const inc = services.incantations.get(lanceurId);
-        facts.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
-        if (entree.raisonDuPrix) facts.push(entree.raisonDuPrix);
+        lignes.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
+        raisonDuPrix = entree.raisonDuPrix ?? null;
         effects = m && inc ? lancerUnSortPaye({ m, niveau: entree.niveau, modIncantation: services.modsIncantation.get(lanceurId) ?? 0, incantation: inc, pjId: params.entityId }) : [];
         sceneAfter = { ...sceneBefore, sortsVendus: { ...(sceneBefore.sortsVendus ?? {}), [lanceurId]: compterUnLancer({ cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day }) } };
         detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, level: entree.niveau, status: "cast" } };
@@ -1156,7 +1134,12 @@ async function executeService(
   }
 
   if (sceneAfter) await putSceneState(supabase, { campaignId: params.campaignId, state: sceneAfter, updatedBy: params.callerId });
-  const payload = { intent: params.intent, facts, resolution: "service", ...detail };
+  const types: FaitNarrable[] = [];
+  const facts = [
+    ...lignes.map((texte) => fait(types, { sorte: "service", acteur: ref(params.entityId, who, { estLePersonnage: true }), moyen: { cle: choice.direction, nom: "" }, texte })),
+    ...(raisonDuPrix ? [fait(types, { sorte: "prix_explique", texte: raisonDuPrix })] : []),
+  ];
+  const payload = { intent: params.intent, facts, types: rangerLesFaits(types, facts), resolution: "service", ...detail };
   const eventId = await journalTurn(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
@@ -2742,7 +2725,7 @@ async function finishResolution(
       ...(verdict === null ? {} : { issue: verdict === "success" ? ("reussite" as const) : ("echec" as const) }),
     }),
     ...(cache ? [cache] : []),
-    ...(marchandage ? [marchandage] : []),
+    ...(marchandage ? [fait(types, marchandage)] : []),
     ...(estimation ? [estimation] : []),
     ...marcheNoir,
   ];

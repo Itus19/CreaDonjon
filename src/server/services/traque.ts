@@ -118,7 +118,7 @@ export async function approcherLaBete(
   const ouvert = await ouvrirLeCombat(supabase, {
     campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: ids, noms: [bete.name], but: fuit ? "survivre" : "vaincre", surpris: false, creaturesSurprises: issue === "surprise", ...(fuit ? { proies: true } : {}),
   });
-  const signe = p.piste.signe ? [phraseDuSigne(p.piste.signe, 1)] : [];
+  const signe = p.piste.signe ? [dire({ sorte: "note", texte: phraseDuSigne(p.piste.signe, 1) })] : [];
   return { faits: [dire(issue === "surprise" ? { sorte: "approche_reussie", issue: "reussite", mesures } : { sorte: "approche_face", issue: "echec", mesures }), ...signe, ...ouvert.faits], combat: ouvert.combat };
 }
 
@@ -154,7 +154,7 @@ export async function rangerLaCarcasse(
       const avecPeau = peau ? ajouterUnePeau(avec.inv, bete, nouvelId()) : avec.inv;
       return { sac: { ...avec, inv: restes ? ajouterDesRestes(avecPeau, restes, nouvelId()) : avecPeau }, rendu: true };
     });
-    if (!range) return { fait: "La viande n'a pas pu être rangée dans le sac : la carcasse reste là.", carcasses: p.scene.carcasses ?? [] };
+    if (!range) return { fait: dire({ sorte: "note", texte: "La viande n'a pas pu être rangée dans le sac : la carcasse reste là." }), carcasses: p.scene.carcasses ?? [] };
     await ecrireLesPages(supabase, { ...p, trouvailles: [{ ...viande, nom: bete.name, edible: (bete.meatKg ?? 0) > 0 }], especes: await blocsDEspece(supabase, p.worldId) });
   }
   return { fait: depecageDit(p.depecage), carcasses: p.depecage.carcasses };

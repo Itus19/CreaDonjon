@@ -405,7 +405,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☑ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
 | [V4-313](backlog-v4/15-la-plume-du-moteur/313-le-combat-raconte.md) | ☑ | Opus | sans | Le combat raconté : un coup, un raté, une parade et une mort ont leurs tournures (tournures : Fable) | — |
 | [V4-314](backlog-v4/15-la-plume-du-moteur/314-ecrire-les-tournures.md) | ☐ | Fable | sans | Écrire les tournures, lot par lot, jusqu'à tenir trois cents heures | — |
-| [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |
+| [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☑ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |
 | [V4-316](backlog-v4/15-la-plume-du-moteur/316-regler-la-plume.md) | ☐ | Sonnet | sans | Régler la plume : richesse du texte, registre, voix écrites (esquisses d'abord) | — |
 | [V4-317](backlog-v4/15-la-plume-du-moteur/317-la-plume-nourrit-le-recit-de-l-ia.md) | ☐ | Opus | **avec** | La plume nourrit le récit de l'IA : un modèle minuscule reformule, un garde vérifie | — |
 | [V4-318](backlog-v4/15-la-plume-du-moteur/318-le-niveau-de-langue.md) | ☑ | Opus | sans | Le niveau de langue : chacun parle selon son rang, et selon la personne à qui il parle (tournures : Fable) | — |

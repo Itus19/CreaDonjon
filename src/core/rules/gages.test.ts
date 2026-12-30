@@ -30,7 +30,7 @@ describe("personnes à gages (V4-97)", () => {
     const r = payerLesGages({ engages: [brann], jour: 4, bourseCp: 1000, amities: new Map() });
     expect(r.payeCp).toBe(60);
     expect(r.engages).toEqual([{ ...brann, payeJusqua: 4 }]);
-    expect(r.faits).toEqual(["Brann reçoit ses gages : 6 pa."]);
+    expect(r.faits.map((f) => f.texte)).toEqual(["Brann reçoit ses gages : 6 pa."]);
   });
 
   it("des gages impayés font partir ; une hostilité aussi", () => {
@@ -39,10 +39,10 @@ describe("personnes à gages (V4-97)", () => {
     expect(court.payeCp).toBe(200);
     expect(court.engages).toEqual([]);
     expect(court.partis).toEqual(["aude"]);
-    expect(court.faits).toEqual(["Aude reçoit ses gages : 2 po.", "Aude s'en va : ses gages ne sont plus payés."]);
+    expect(court.faits.map((f) => f.texte)).toEqual(["Aude reçoit ses gages : 2 po.", "Aude s'en va : ses gages ne sont plus payés."]);
     const fache = payerLesGages({ engages: [brann], jour: 2, bourseCp: 1000, amities: new Map([["brann", -50]]) });
     expect(fache.partis).toEqual(["brann"]);
-    expect(fache.faits).toEqual(["Brann s'en va : plus question de servir."]);
+    expect(fache.faits.map((f) => f.texte)).toEqual(["Brann s'en va : plus question de servir."]);
   });
 });
 

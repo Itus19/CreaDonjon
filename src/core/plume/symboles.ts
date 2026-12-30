@@ -164,6 +164,13 @@ export const SYMBOLES_DU_TEMPS_LONG = {
   pc_approche_face: ["sujet"],
   pc_approche_fuite: ["sujet"],
   pc_depecage: ["sujet", "@bete"],
+  pc_marchandage: ["sujet"],
+  pc_ouvrage: ["sujet", "jours", "ouvrage"],
+  pc_ouvrage_fini: ["sujet", "jours", "ouvrage"],
+  pc_semaine: ["sujet"],
+  pc_gages_finis: ["sujet", "@qui"],
+  pc_nouvelle: ["sujet"],
+  pc_annonce: ["sujet"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type SymboleDuTempsLong = keyof typeof SYMBOLES_DU_TEMPS_LONG;
 

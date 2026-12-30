@@ -18,7 +18,7 @@ describe("train de vie (V4-97)", () => {
     expect(bilan.payeCp + bilan.etat.dusCp).toBe(10 * MODESTE);
     expect(bilan.payeCp).toBe(JOURS_PAR_REGLEMENT * MODESTE);
     expect(bilan.etat).toMatchObject({ jour: 11, jours: 3, dusCp: 3 * MODESTE, vecu: "modeste" });
-    expect(bilan.faits).toEqual(["Sept nuits passent : le train de vie modeste est réglé, 7 po."]);
+    expect(bilan.faits.map((f) => f.texte)).toEqual(["Sept nuits passent : le train de vie modeste est réglé, 7 po."]);
   });
 
   it("rien ne se compte tant que le jour ne change pas", () => {
@@ -39,7 +39,7 @@ describe("train de vie (V4-97)", () => {
     // Pauvre : 7 × 2 pa = 1 po 4 pa, payable ; misérable aussi, mais pauvre est plus haut.
     expect(bilan.payeCp).toBe(140);
     expect(bilan.etat.vecu).toBe("pauvre");
-    expect(bilan.faits[0]).toBe("Sept nuits passent : pas de quoi vivre en modeste ; la semaine se vit pauvre, 1 po 4 pa.");
+    expect(bilan.faits[0]?.texte).toBe("Sept nuits passent : pas de quoi vivre en modeste ; la semaine se vit pauvre, 1 po 4 pa.");
   });
 
   it("sans un sou, la semaine se vit en mendiant", () => {

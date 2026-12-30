@@ -46,7 +46,7 @@ type Lecture = (f: FaitNarrable, tous: readonly FaitNarrable[]) => Lu[];
 const nomDe = (f: FaitNarrable): { lieu: Accordable } | Record<string, never> => (f.cible ? { lieu: accordableDe(f.cible) } : {});
 const jours = (n: number) => compter(n, "jour")!;
 /** Une clé du moteur, si la plume la connaît sur cet axe. */
-const surLAxe = (axe: "terrain" | "trafic" | "temps_du_voyage" | "visee", cle: string | undefined): Situation => (cle && estUneCondition(`${axe}:${cle}`) ? ({ [axe]: cle } as Situation) : {});
+const surLAxe = (axe: "terrain" | "trafic" | "temps_du_voyage" | "visee" | "negoce" | "atelier" | "palier", cle: string | undefined): Situation => (cle && estUneCondition(`${axe}:${cle}`) ? ({ [axe]: cle } as Situation) : {});
 /** Un voyage de deux jours ou plus se raconte à l'arrivée : ce qu'il a fait ce jour-là s'y fond. */
 const longVoyageFini = (tous: readonly FaitNarrable[]) => tous.some((f) => f.sorte === "route_arrivee" && (f.mesures?.jours ?? 1) > 1);
 /** Une journée de marche : au-delà, ce qui reste se compte en jours. */
@@ -94,7 +94,9 @@ const LECTURES: Partial<Record<FaitNarrable["sorte"], Lecture>> = {
   },
 
   // --- le repos : la fin du jour vient après la route ---
-  repos_long: (f) => {
+  repos_long: (f, tous) => {
+    // Plusieurs journées d'atelier passent aussi leurs nuits : l'ouvrage les raconte.
+    if (tous.some((x) => x.sorte === "ouvrage")) return [];
     const symbole = NUITS[f.moyen?.cle ?? ""];
     return symbole ? [{ symbole, ordre: 8, poids: INDISPENSABLE, situation: { dehors: estDehors(f), ...(f.mesures?.heure === undefined ? {} : { moment: momentDuJour(f.mesures.heure) }) } }] : [];
   },
@@ -120,6 +122,20 @@ const LECTURES: Partial<Record<FaitNarrable["sorte"], Lecture>> = {
   approche_face: () => [{ symbole: "pc_approche_face", ordre: 2, poids: INDISPENSABLE }],
   approche_fuite: () => [{ symbole: "pc_approche_fuite", ordre: 2, poids: INDISPENSABLE }],
   depecage: (f) => [{ symbole: "pc_depecage", ordre: 1, poids: INDISPENSABLE, situation: { issue: f.issue ?? null }, noms: laBete(f) }],
+
+  // --- le commerce, l'ouvrage, les nouvelles ---
+  marchandage: (f) => [{ symbole: "pc_marchandage", ordre: 0, poids: INDISPENSABLE, situation: surLAxe("negoce", f.moyen?.nom) }],
+  prix_explique: (f) => (f.texte ? [{ texte: f.texte, ordre: 1, poids: 8 }] : []),
+  ouvrage: (f) => {
+    const n = f.mesures?.jours ?? 1;
+    const cases = { ...(f.moyen?.nom ? { ouvrage: f.moyen.nom } : {}), ...(n > 1 ? { jours: jours(n) } : {}) };
+    return [{ symbole: f.issue === "reussite" ? "pc_ouvrage_fini" : "pc_ouvrage", ordre: 1, poids: INDISPENSABLE, situation: { ...surLAxe("atelier", f.moyen?.cle), longue: n > 1 }, cases }];
+  },
+  // Un mois de rattrapage ne fait qu'une phrase : la dernière semaine, celle qui compte encore.
+  train_de_vie: (f, tous) => (tous.findLast((x) => x.sorte === "train_de_vie") === f ? [{ symbole: "pc_semaine", ordre: 10, poids: 5, situation: { ...surLAxe("palier", f.moyen?.cle), descendu: f.issue === "echec" } }] : []),
+  gages_finis: (f): Lu[] => (f.acteur ? [{ symbole: "pc_gages_finis", ordre: 11, poids: 8, situation: { issue: f.issue ?? null }, noms: { qui: accordableDe(f.acteur) } }] : []),
+  nouvelle_apprise: (f): Lu[] => (f.texte ? [{ symbole: "pc_nouvelle", ordre: 12, poids: 8 }, { texte: f.texte, ordre: 13, poids: 8 }] : []),
+  nouvelle_annoncee: () => [{ symbole: "pc_annonce", ordre: 12, poids: INDISPENSABLE }],
 };
 
 /** Ce fait peut-il donner une phrase ? Le service s'épargne une lecture quand aucun ne le peut. */

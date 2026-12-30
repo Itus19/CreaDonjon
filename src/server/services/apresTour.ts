@@ -25,8 +25,8 @@ import { piegesApresTour } from "@/src/server/services/piegesSolo";
 import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
-import type { FaitNarrable } from "@/src/core/plume/fait";
-import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
+import { relireLesFaits, type FaitNarrable } from "@/src/core/plume/fait";
+import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
 type TypedClient = SupabaseClient<Database>;
@@ -253,6 +253,8 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
 
   // V4-86 — le marchandage sans dé, les cours d'ici retenus devant un comptoir, les nouvelles de prix demandées.
   // Seule chaîne de cette phase à écrire la scène, et le bloc « Cours connus » n'est écrit que par elle.
+  /** V4-315 : une rencontre d'affaires a déjà sa phrase, avec ses prix : la plume la laisse telle quelle. */
+  const uneLigne = (texte: string) => dire({ sorte: "note", texte });
   const chaineNegoce = async (): Promise<SortieChaine> => {
     let sortie: SortieChaine = { facts: [], sceneARelire: false };
     try {
@@ -264,7 +266,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     if (p.aTerre) return sortie;
     try {
       const rares = await connaisseursApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, estimation: p.estimation ?? null });
-      sortie = { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
+      sortie = { facts: [...sortie.facts, ...rares.facts.map(uneLigne)], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
     } catch (erreur) {
       console.error("Marché des connaisseurs impossible à suivre", erreur);
     }
@@ -273,7 +275,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     if (result.record.detail.marche_noir === true) return { ...sortie, sceneARelire: true };
     try {
       const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? null });
-      return { facts: [...sortie.facts, ...noir.facts], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
+      return { facts: [...sortie.facts, ...noir.facts.map(uneLigne)], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
     } catch (erreur) {
       console.error("Marché noir impossible à suivre", erreur);
       return sortie;
@@ -363,7 +365,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
   const echange = echangeDuDetail(result.record.detail);
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, detail: result.record.detail, tempsLong: p.duMonde?.types ?? [], monde: { slug: world.slug, locale }, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, detail: result.record.detail, tempsLong: [...(p.duMonde?.types ?? []), ...relireLesFaits(result.record.detail.types), ...faitsRecueillis()], monde: { slug: world.slug, locale }, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
       // V4-230 : la liste des sujets repart avec la réponse du tour, sans seconde requête de l'écran (docs/QUOTAS.md).
