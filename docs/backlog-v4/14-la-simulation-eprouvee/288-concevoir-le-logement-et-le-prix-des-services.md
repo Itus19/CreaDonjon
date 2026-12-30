@@ -20,12 +20,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À rendre.** Une section de spec, le catalogue fermé, ce que le personnage en voit et peut en faire, et le découpage du code en tickets (numéros libres à ce moment-là ; ils attendent le banc V4-262).
 
 **Critères d'acceptation**
-- [ ] Une nuitée, un repas et une journée de gages n'ont pas le même prix dans une ville riche et une ville ruinée, dans des bornes écrites.
-- [ ] Le gage d'une personne engagée, le gain du personnage qui travaille et la condition d'un PNJ sortent du même chiffre.
-- [ ] Un loyer existe par quartier, et ne plus le payer a une suite que V4-273 peut lire.
-- [ ] Les denrées, le train de vie et la négociation existants sont repris, pas doublés.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Une nuitée, un repas et une journée de gages n'ont pas le même prix dans une ville riche et une ville ruinée, dans des bornes écrites.
+- [x] Le gage d'une personne engagée, le gain du personnage qui travaille et la condition d'un PNJ sortent du même chiffre.
+- [x] Un loyer existe par quartier, et ne plus le payer a une suite que V4-273 peut lire.
+- [x] Les denrées, le train de vie et la négociation existants sont repris, pas doublés.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-281. À lire avec V4-273.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §10 : un facteur des services borné de 0,6 à 2, produit de cinq termes (richesse, taille, vivres amortis, affluence, quartier), et la table de ce que chaque service lit ; les objets et les sorts payants n'en dépendent pas.
+- Le gage du jour : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ ; le rapport de vie, seule porte par laquelle les prix atteignent la condition des gens.
+- Le logement : à qui sont les murs (six crans déduits), sept toits, le loyer par quartier retiré du train de vie, les quatre marches de qui ne paie plus, le prix d'achat.
+- Le plafond d'une récompense d'après la bourse de qui l'offre ; deux villes avec les mêmes services, chiffrées.
+- ADR 0208 (proposée). Le code : V4-349, V4-350, V4-351.
+- **Sources.** Allen 2001 relu ce jour par ses résumés (on en prend l'idée du rapport, pas les chiffres). Braudel, Beveridge et les jeux : de mémoire. Toutes les bornes et les parts sont des choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré ; les bornes sont à vérifier en partie réelle. Tenir, louer et entretenir un bien : V4-292.
