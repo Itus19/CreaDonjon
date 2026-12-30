@@ -1812,3 +1812,88 @@ Même monde, même graine d'année, même tirage : deux histoires. Sur cent souv
 
 - **Le code** : V4-362 (les sièges, les titulaires déduits, le mobile après coup et ses versions : ne change aucune histoire) puis V4-268 (les huit décisions penchent, les rancunes : attend le banc et le oui de l'auteur).
 - **Les sources.** Grinblat et Bucklew, « Subverting historical cause and effect: generation of mythic biographies in Caves of Qud » (2017) : cité d'après le ticket et de mémoire, **non relu** ce jour. Les bornes du facteur, les durées de génération et le budget sont des **choix maison**.
+
+---
+
+## 34. Un monde généré dont le présent sort de l'histoire (V4-265, 30 décembre)
+
+Constat de l'audit du 30 décembre (§5.3) : la couche de convergence plie les deux derniers siècles pour retomber sur la carte (§6). C'était juste pour une carte **importée**, que l'auteur a dessinée (choix H1 du 7 décembre). Pour une carte **générée dans l'app** (V4-244 à 246), personne n'a dessiné ce présent : le tenir n'a plus de raison, et la période pliée est justement celle dont les PNJ se souviennent. **Cette section change les histoires des mondes générés : elle attend le oui de l'auteur avant tout code.** Décision : ADR 0214. Code : V4-266.
+
+### 34.1 Ce qui existe
+
+| Sujet | Ce qui existe |
+|---|---|
+| La convergence | une fenêtre (les 15 derniers pour cent de la durée, trente ans au moins) où les couches `population`, `politique` et `guerres` **penchent** vers la carte ; puis un règlement dans les dix dernières années : traités, ralliements, indépendances, chutes, transferts de capitale, paix (`sim/convergence.ts`). Au présent, `ecartAuPresent` est vide |
+| La carte à une date | `carteADate.ts` et `mapViewALaDate.ts` redessinent déjà les frontières d'une année passée d'après l'histoire |
+| Le dessin | la carte est dessinée depuis une géométrie gardée, cellule par cellule (ADR 0133), pas depuis une image |
+| Les États nés en chemin | l'histoire fait naître, tomber et nomme des États qui ne sont pas sur la carte (`sim/politique.ts`, `noms.ts`) |
+| Les villes | la simulation n'en crée pas : les sites viennent de la carte ; une ville peut être fondée, ruinée, refondée |
+
+### 34.2 Ce que la carte garde, ce que l'histoire écrit
+
+Pour un monde au **présent libre** :
+
+| La carte garde (la géographie) | L'histoire écrit (le présent) |
+|---|---|
+| les terres et les eaux, le relief | qui est maître de chaque ville |
+| les biomes, le climat de départ | les États vivants, leurs noms, leurs capitales |
+| les fleuves, les volcans, les côtes | la population de chaque ville |
+| **les emplacements de villes** | lesquelles sont habitées, lesquelles sont des ruines |
+| les routes, tant qu'elles ne naissent pas du commerce (V5-16, V5-18) | les peuples et les lignées de chaque ville |
+| | les fois, leurs centres, leurs courants |
+
+Rien d'autre ne change : les couches, leurs taux et leurs causes restent ceux d'aujourd'hui.
+
+### 34.3 Trois options
+
+Aucune n'est mesurée : les tailles sont celles des tickets, et le nombre d'événements de règlement d'Anteau reste à compter (première mesure de V4-266).
+
+| | **A. Le présent libre, départ inchangé** (recommandée) | **B. Le présent libre, départ de rien** | **C. La convergence allégée** |
+|---|---|---|---|
+| Ce que deviennent les États, peuples et fois de la carte générée | ce qu'ils sont déjà pour la simulation : **le point de départ**. L'histoire part comme aujourd'hui ; la fenêtre et le règlement ne tournent pas | rien : la carte ne donne que la géographie ; les peuples naissent par région, les États par les règles de naissance qui existent | ils restent le présent pour les **populations** seulement ; frontières, capitales et fois sont libres |
+| Le présent | celui que l'histoire a produit | de même | un mélange |
+| Ce qu'il faut écrire | un drapeau, trois couches qui ne penchent plus, une couche sautée, la carte redessinée | tout A, plus une règle de peuplement initial et un nouveau réglage du banc | le règlement retiré, la pente gardée pour une couche |
+| Taille | `M` (c'est V4-266 tel qu'il est écrit) | `L`, et le banc à refaire | `S` à `M` |
+| Risque | un monde qui se vide ou se fige : tenu par les fourchettes du §34.5 | le même, plus des débuts d'histoire jamais réglés | le plus faible ; mais les deux derniers siècles restent en partie pliés |
+| Ce que l'on gagne | les deux derniers siècles sont vrais | de même, et un monde sans État « de naissance » | peu |
+
+**On recommande A.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
+
+### 34.4 Ce que l'écran doit redessiner
+
+- **Les frontières** : au présent libre, l'État d'une cellule n'est plus celui que la carte générée a écrit. La carte du présent se dessine **par la fonction qui dessine déjà une année passée** (`carteADate`), appelée à l'année du présent. Aucun dessin nouveau.
+- **Les noms et les capitales** : ceux de l'histoire. Un État né en chemin porte le nom que l'histoire lui a donné.
+- **Les villes** : un site vide au présent est une ruine, dessinée comme les ruines d'aujourd'hui.
+- **Le wiki** : les pages des États, des villes et des fois naissent du présent de l'histoire, pas de la carte générée. La page d'un État de la carte qui est tombé est une page d'État disparu.
+- **La carte générée d'origine** n'est pas perdue : c'est la carte de l'an zéro, que l'écran des dates sait déjà montrer.
+
+### 34.5 Les fourchettes du banc, sans convergence
+
+Un monde ne doit **ni se vider ni se figer**. Sept invariants, joués dans les deux modes (carte importée : convergence ; carte générée : présent libre). Les bornes sont des propositions, à régler sur dix graines.
+
+| Invariant | Borne proposée |
+|---|---|
+| la population totale au présent | entre 0,4 et 2,5 fois celle de l'an zéro |
+| les États vivants | deux au moins ; entre la moitié et le double de ceux de l'an zéro |
+| le plus grand État | pas plus de sept villes sur dix |
+| les villes qui ont changé de maître dans les deux derniers siècles | entre une sur dix et sept sur dix |
+| les sites en ruine | pas plus d'un sur trois |
+| les événements de règlement dans les dix dernières années | **aucun** |
+| les faits des deux derniers siècles qui ont une cause au journal | tous |
+
+**Le garde-fou du pire monde.** Sur dix graines, la plus mauvaise doit encore tenir les deux premiers invariants. Et à la création d'une partie, un monde qui sort des bornes n'est pas livré tel quel : l'histoire est rejouée avec la graine suivante (trois essais au plus, de façon déterministe), et l'écran dit ce qui a été fait. Au troisième échec, le monde est livré avec la convergence, et le dit.
+
+### 34.6 Les parties déjà commencées, et le réglage
+
+- **Rien ne change pour une partie existante.** Le drapeau `presentLibre` est écrit dans le monde abstrait à sa création ; absent, la convergence tourne comme aujourd'hui, et le journal est le même à l'octet près.
+- **Une carte importée garde toujours la convergence** (choix H1) : son présent a été dessiné.
+- **Une carte générée** reçoit un réglage à l'écran « Nouvelle partie », `present` : `carte` (le comportement d'aujourd'hui) ou `histoire`. On recommande `histoire` comme valeur proposée pour une carte générée, une fois V4-266 passé au banc ; d'ici là, `carte`.
+- Ce réglage ne se change pas en cours de partie : il décide de l'histoire entière.
+
+### 34.7 Le poids, le code, les sources
+
+- **Le poids** : rien de plus. Un drapeau dans le monde abstrait ; l'instantané et le résumé gardent leur taille.
+- **Le temps** : une couche de moins à passer dans la fenêtre ; non mesuré.
+- **Aucune couche nouvelle** : une couche est sautée.
+- **Le code** : V4-266, d'après les lignes directrices écrites dans ce ticket. Il attend le oui de l'auteur et un banc qui retient (V4-264).
+- **Les sources** : aucune. Les bornes du §34.5 sont des **choix maison**, à régler.
