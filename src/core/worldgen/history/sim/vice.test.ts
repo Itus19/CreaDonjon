@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COMMERCES_DE_L_OMBRE, ENCADRE, INTERDIT, LIBRE, STATUTS_LEGAUX, TAXE, TENU, forceDuMarcheNoir } from "../../vice";
 import { initialRegime } from "../../regime";
+import { deriveSeed } from "../../seed";
 import { grandMonde } from "../grandMondeEssai";
 import { MONDE_ESSAI } from "../mondeEssai";
 import { presentDe, presentPourLaVille } from "../present";
@@ -132,6 +133,15 @@ describe("vingt graines d'un grand monde", () => {
     }
     expect(crises).toBeGreaterThan(0);
   }, 90_000);
+});
+
+describe("un État né dans l'année", () => {
+  it("n'a pas de recette tant que l'économie ne l'a pas compté, et son trésor reste un nombre (V4-341)", () => {
+    const base = grandMonde();
+    // Cette graine fait naître un État d'une bande, juste avant le tour du vice.
+    const s = runSimulation({ ...base, seed: deriveSeed(base.seed, "finances", 3) }, { years: 800 });
+    expect(s.state.economie.tresor.every(Number.isFinite)).toBe(true);
+  });
 });
 
 describe("au présent", () => {
