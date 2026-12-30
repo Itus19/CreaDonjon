@@ -55,4 +55,15 @@ La cible des dix heures est tenue **sur la partie d'essai du banc** (une seule g
 
 **Ce qui reste.** 280 situations sur 366 sont encore sous leurs 12 moules, presque toutes des répliques (par niveau de langue et par manière de parler) : c'est le lot 2. Restent aussi 72 phrases relues à moins de vingt tours, que l'écriture seule ne supprimera pas : un temps qui dure ou une lumière qui ne change pas se redisent, et c'est au moteur de les taire (plan du récit, V4-306).
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lot 1.
+### Lot 2, première moitié — les répliques par niveau de langue (30 décembre 2026)
+
+348 répliques de plus dans `src/i18n/plume/niveauxFr.ts` : chaque sorte de réplique reçoit, à chacun des quatre niveaux (populaire, courant, soigné, soutenu), un second lot de six (`sorte:niveau:2`), dans l'ordre que le test exige (deux qui tutoient, deux qui vouvoient, deux sans adresse). Six de ces lots étaient déjà partis avec la suite du lot 1. Aucune réplique n'ajoute un fait ni ne laisse entendre un mensonge ; aucune n'est accordée en genre.
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| Situations sous leur cible | 280 sur 366 | 158 sur 366 | 0 |
+| Phrase relue au mot près en dix heures | 4,8 % | 4,7 % | moins de 5 % |
+
+**Ce qui reste.** Les 158 situations pauvres sont les répliques par manière de parler (3 moules pour 12) et les croisements d'un niveau et d'une manière (2 moules) : seconde moitié du lot 2.
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 et 2.

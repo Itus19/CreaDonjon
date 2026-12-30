@@ -27,6 +27,7 @@ import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import type { CoursQuiFaitParler } from "@/src/core/plume/vieDuLieu";
 import type { ContactDuMilieu } from "@/src/core/economie/memoire";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
@@ -351,6 +352,20 @@ async function retenirLesCoursDIci(supabase: TypedClient, p: { worldId: string; 
   const appris = coursDeLaVille(commerceVuDIci(marches, p.scene, p.siteId), p.siteId).map((c): CoursConnu => ({ good: c.denree.cle, level: c.niveau, price_cp: priceCp(c.prix), day: jour, date, source: "seen" }));
   await apprendreLesEdits(supabase, { campaignId: p.campaignId, cityId: page, politiques: politiquesDIci(marches, p.scene, p.siteId) });
   return retenir(supabase, { entityId: page, userId: p.userId, appris });
+}
+
+/** V4-321 — ce que les gens d'ici disent du marché d'ici : ce qui manque ou abonde, et que « Cours connus » ne dit pas déjà. */
+export async function coursQuiFontParler(supabase: TypedClient, p: { worldId: string; scene: SceneState; cityId: string }): Promise<CoursQuiFaitParler[]> {
+  const siteId = villeDeLaScene(p.scene);
+  const [marches, [bloc]] = siteId ? await Promise.all([marchesDe(supabase, p.worldId), listBlocksByTypeForEntities(supabase, [p.cityId], "known_prices")]) : [null, []];
+  if (!siteId || !marches) return [];
+  const sus = new Set((bloc ? lireLesCours(p.cityId, bloc.data).entries : []).map((e) => `${e.good}:${e.level}`));
+  return coursDeLaVille(commerceVuDIci(marches, p.scene, siteId), siteId).flatMap(({ denree, niveau }) => (niveau === "ordinaire" || sus.has(`${denree.cle}:${niveau}`) ? [] : [{ good: denree.cle, level: niveau }]));
+}
+
+export async function retenirUneRumeurDIci(supabase: TypedClient, p: { worldId: string; userId: string; cityId: string; jour: number; cours: CoursQuiFaitParler }): Promise<boolean> {
+  const date = dateDuJour(p.jour, await getCalendar(supabase, p.worldId));
+  return retenir(supabase, { entityId: p.cityId, userId: p.userId, appris: [{ ...p.cours, price_cp: null, day: p.jour, date, source: "rumour" }] });
 }
 
 /** La rumeur du moment dans cette ville, et la page de la ville dont elle parle (née au besoin). */

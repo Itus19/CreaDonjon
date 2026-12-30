@@ -36,6 +36,7 @@ import { estDuTempsLong } from "@/src/core/plume/tempsLong";
 import { direLaSceneDuTour, direLeTempsDuTour } from "@/src/server/services/sceneDite";
 import { lireLaPiece, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
+import { ecouterLeLieu } from "@/src/server/services/vieDuLieu";
 import { direLaParole } from "@/src/server/services/parolesDuTour";
 
 type TypedClient = SupabaseClient<Database>;
@@ -183,6 +184,10 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   if (parole) phrases.push(parole.texte);
   faits.push(...phrases);
 
+  // V4-321 : personne ne s'adresse au personnage ni n'arrive, on entend la table voisine.
+  const surpris = p.entre || p.echange || p.seTaisent || parole || appele || issue || derniers.entendu ? null : await surprendre(supabase, p, { scene: aGarder, graine, presents, adresseId: npcAddressedBy(p.text, presents) });
+  if (surpris) faits.push(surpris.fait);
+
   const reprises = reprisesConnues(presents.map((x) => ({ id: x.id, nom: x.name, ...x.su })));
   let dite: SceneAuJournal | null = null;
   try {
@@ -200,6 +205,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       plan,
       piece,
       phrases,
+      ...(surpris ? { surpris: surpris.vue } : {}),
       avant: derniers.scene,
       tempsLong: { faits: p.tempsLong ?? [], dejaDites: derniers.tempsLong },
     });
@@ -225,6 +231,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
         faits: issue ? [...faits, issue] : faits,
         ...(types ? { types } : {}),
         gestes: Object.fromEntries(tires.faits.map((f) => [f.id, f.geste])),
+        ...(surpris ? { entendu: true } : {}),
         ...(parole?.annonce ? { annonce: parole.annonce } : {}),
         ...(echange ? { conversation: echange.auJournal } : {}),
         ...(dite ? { scene: dite } : {}),
@@ -272,6 +279,16 @@ async function repondre(supabase: TypedClient, p: ParamsPresentsDuTour, echange:
   }
 }
 
+/** Un échec n'ôte que cette phrase au tour. */
+async function surprendre(supabase: TypedClient, p: ParamsPresentsDuTour, t: Parameters<typeof ecouterLeLieu>[2]): ReturnType<typeof ecouterLeLieu> {
+  try {
+    return await ecouterLeLieu(supabase, p, t);
+  } catch (erreur) {
+    console.error("Vie du lieu impossible à écouter", erreur);
+    return null;
+  }
+}
+
 /** Les faits des présents d'un tour déjà joué, relus du journal (« raconter », « raconter autrement »). */
 export async function faitsDesPresents(supabase: TypedClient, sessionId: string, eventId: string): Promise<string[]> {
   const event = await findEventDuTour(supabase, sessionId, "rule_application", eventId);
@@ -285,24 +302,26 @@ function combatRaconte(detail: Record<string, unknown> | undefined): boolean {
 
 const phrases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
 
-/** Ce que les derniers tours ont montré : les gestes de chacun, les rendez-vous annoncés, et la dernière scène dite. */
-async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string>; scene: SceneAuJournal | null; tempsLong: string[] }> {
+/** Ce que les derniers tours ont montré : les gestes de chacun, les rendez-vous annoncés, la dernière scène dite, si une table voisine a déjà parlé, et les tournures du temps long. */
+async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string>; scene: SceneAuJournal | null; entendu: boolean; tempsLong: string[] }> {
   const vus: Record<string, string[]> = {};
   const annonces = new Set<string>();
   let scene: SceneAuJournal | null = null;
+  let entendu = false;
   const tempsLong: string[] = [];
   for (const e of await listRecentEventsByKind(supabase, sessionId, "rule_application", EVENEMENTS_RELUS)) {
-    const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown; scene?: unknown } | null;
+    const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown; scene?: unknown; entendu?: unknown } | null;
     if (payload?.source !== PRESENTS_SOURCE) continue;
     // Du plus récent au plus ancien : la première lue est la dernière dite.
     const dite = lireLaSceneDite(payload.scene);
     scene ??= dite;
     tempsLong.push(...(dite?.tournures ?? []).filter(estDuTempsLong));
+    if (payload.entendu === true) entendu = true;
     if (typeof payload.annonce === "string") annonces.add(payload.annonce);
     if (typeof payload.gestes !== "object" || payload.gestes === null) continue;
     for (const [id, geste] of Object.entries(payload.gestes)) if (typeof geste === "string") (vus[id] ??= []).push(geste);
   }
-  return { gestes: vus, annonces, scene, tempsLong };
+  return { gestes: vus, annonces, scene, entendu, tempsLong };
 }
 
 /** Ce que le personnage voit et entend entre au wiki : l'objet montré, la façon de parler. Un échec n'ôte rien au tour. */

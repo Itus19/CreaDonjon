@@ -4,7 +4,7 @@ import { SeededRng } from "../dice/rng";
 import { isFacetKey } from "../rules/facets";
 import { direLaScene, type SceneADire } from "../rules/texteDeScene";
 import { encadreDesTraits, lireLesTraits, repartitionDuPeuple, tirerLesTraits, VALEURS_DES_TRAITS, type TraitsPhysiques } from "../worldgen/traits";
-import { creatureVue, traitsMarquants, vueDuLieu, vuesADire, type LieuVu, type VuDansLaPiece } from "./premiereVue";
+import { creatureVue, sansCouleur, traitsMarquants, vueDuLieu, vuesADire, type LieuVu, type VuDansLaPiece } from "./premiereVue";
 
 const lus = (traits: TraitsPhysiques) => lireLesTraits(encadreDesTraits(traits).entries);
 const quelquUn = (id: string, plus: Partial<VuDansLaPiece> = {}): VuDansLaPiece => ({
@@ -33,6 +33,20 @@ describe("une personne", () => {
       for (const cas of [dits.trait, dits.autre]) for (const mot of cas!.replace(/^(?:une?|des?|de) /, "").replace(/^(?:cheveux|yeux) /, "").split(", ")) expect(page).toContain(mot);
       expect(voir([v])!.texte).toContain("Mabelle");
     }
+  });
+
+  it("vue dans le noir se décrit sans aucune couleur", () => {
+    const couleur = /^(?:des yeux|un teint|une peau) |\b(?:roux|blonds?|bruns?|noirs?|gris|châtains|cuivre|verts?)\b/;
+    let dites = 0;
+    for (let i = 0; i < 60; i++) {
+      for (const { cases } of vuesADire({ graine: 42, vus: [quelquUn(`n${i}`)], entre: false, adresseId: null, gris: true })[0]?.phrases ?? []) {
+        dites++;
+        for (const dit of [cases.trait, cases.autre]) expect(dit ?? "").not.toMatch(couleur);
+      }
+    }
+    expect(dites).toBeGreaterThan(50);
+    expect(sansCouleur("Cape rouge à capuche verte")).toBe("Cape à capuche");
+    expect(sansCouleur("Noirceau, bottes de cuir")).toBe("Noirceau, bottes de cuir");
   });
 
   it("dont la page ne montre rien ne se décrit pas", () => {

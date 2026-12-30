@@ -23,6 +23,8 @@ let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 let effets: { payload: unknown }[];
 let atre: boolean;
+let nyctalope: boolean;
+let torche: boolean;
 let connues: Map<string, Set<string>>;
 let surnom: string | null;
 let personne: "tu" | "vous" | "il";
@@ -58,6 +60,7 @@ vi.mock("@/src/server/services/scenePlan", () => ({
   planDeLaPiece: async () => ({ plan: { width: 6, depth: 5, exits: [{ to: "dehors", side: "south", at: 2, width: 1 }], furniture: [{ id: "c", landmark: "le comptoir", x: 1, y: 1, w: 2, d: 1 }, ...(atre ? [{ id: "a", landmark: "l'âtre", x: 3, y: 1, w: 2, d: 1, light: { bright: 6, dim: 6 } }] : [])], unplaced: [] }, spaceKey: "@lieu", rooms: [] }),
   positionDuPj: () => null,
 }));
+vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ sheet: { light: torche ? { bright: 6, dim: 6 } : null, senses: nyctalope ? { darkvision: { value: 18 } } : {} }, activeEffects: [] }) }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: async (_s: unknown, p: unknown) => (ecritures.tires.push(p), { ok: true, anchored: false, sketch: { name: "La personne à la cicatrice", trait: "garde, une cicatrice" } }) }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { data: { speech?: unknown } }) => (ecritures.blocs.push(p), { ok: true }),
@@ -69,6 +72,9 @@ vi.mock("@/src/server/repos/sessions", () => ({
   insertSessionEvent: async (_s: unknown, p: { payload: Record<string, unknown> }) => (evenements.push(p), { id: "ev" }),
   findEventDuTour: async (_s: unknown, _session: string, _kind: string, id: string) => evenements.find((e) => e.payload.du_tour === id) ?? null,
 }));
+
+let surpris: { fait: string; vue: unknown } | null = null;
+vi.mock("@/src/server/services/vieDuLieu", () => ({ ecouterLeLieu: async () => surpris }));
 
 const { faitsDesPresents, presentsDuTour } = await import("./presentsDuTour");
 const supabase = {} as SupabaseClient<Database>;
@@ -85,6 +91,8 @@ beforeEach(() => {
   etats = [];
   effets = [];
   atre = false;
+  nyctalope = false;
+  torche = false;
   connues = new Map();
   surnom = "Le vieux buveur";
   personne = "tu";
@@ -276,6 +284,16 @@ describe("presentsDuTour", () => {
     // Dans le noir, rien ne se voit ; ce qui a été décrit ne l'est plus.
     scene.lighting = "dark";
     expect(await lire()).not.toMatch(/vairons|roux/);
+    // Sauf pour qui voit dans le noir : en gris, sans la couleur des yeux ; ou avec une torche.
+    blocs = [{ ...encadre("players"), data: { __v: 1, entries: [{ label: "Yeux", value: "vairons" }, { label: "Coiffure", value: "tressés serré" }] } }, inventaire];
+    nyctalope = true;
+    const enGris = await lire();
+    expect(enGris).toMatch(/gris/);
+    expect(enGris).toMatch(/tressés serré/);
+    expect(enGris).not.toMatch(/vairons/);
+    nyctalope = false;
+    torche = true;
+    expect(await lire()).toMatch(/vairons/);
     scene.lighting = "bright";
     connues.set(ODON, new Set(["seen", "seen:i_cape"]));
     expect(await lire()).not.toMatch(/vairons|roux|cape/);
@@ -324,6 +342,22 @@ describe("presentsDuTour", () => {
     expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
     expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
+  });
+
+  it("V4-321 — la table voisine se cite dans la scène dite, jamais deux tours de suite ni par-dessus quelqu'un qui parle", async () => {
+    surpris = { fait: "Le personnage surprend ces mots.", vue: { id: "v", phrases: [{ symbole: "entendu", situation: { lieu: "tavern" }, cases: { nom: "Joss", dit: "Le sel manque." } }], facettes: [] } };
+    try {
+      const r = await presentsDuTour(supabase, { ...base, text: "J'attends." });
+      expect(r.faits).toContain("Le personnage surprend ces mots.");
+      expect(lireLaSceneDite(evenements[0]?.payload.scene)?.texte).toMatch(/Joss[^]*« Le sel manque\. »|« Le sel manque\. »[^]*Joss/);
+      expect(evenements[0]?.payload.entendu).toBe(true);
+      expect((await presentsDuTour(supabase, { ...base, text: "J'attends.", eventId: "tour-2" })).faits).not.toContain("Le personnage surprend ces mots.");
+      evenements = [];
+      parole = { texte: "Odon dit bonjour." };
+      expect((await presentsDuTour(supabase, { ...base, text: "J'attends." })).faits).not.toContain("Le personnage surprend ces mots.");
+    } finally {
+      surpris = null;
+    }
   });
 
   describe("V4-228 — l'échange du tour", () => {

@@ -46,6 +46,7 @@ const SCENE = {
   "geste.ensemble": ["@qui", "geste", "@autre", "suite"],
   voix: ["voix"],
   // La première vue (V4-320), et ce qui a changé quand on revoit.
+  "vue.gris": [],
   "vue.personne": ["nom", "trait", "autre"],
   "vue.allure": ["nom", "allure"],
   "vue.porte": ["nom", "porte"],
@@ -57,6 +58,8 @@ const SCENE = {
   "revoir.blesse": ["nom"],
   "revoir.porte": ["nom", "porte"],
   "revoir.saison": [],
+  // Ce que dit la table voisine (V4-321), entre guillemets.
+  entendu: ["nom", "dit"],
 } as const;
 
 const REPLIQUES = {
