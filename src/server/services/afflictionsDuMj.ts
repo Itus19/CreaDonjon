@@ -1,4 +1,5 @@
 import "server-only";
+import { echeancesALaTable } from "@/src/server/services/mortsAnimesALaTable";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -157,8 +158,12 @@ export async function jouerLAffliction(
 
   if (g.kind === "jour") {
     if (!scene) return { erreur: "La campagne n'a pas encore d'horloge de scène." };
-    await putSceneState(supabase, { campaignId: p.campaignId, state: advanceSceneTime(scene, MINUTES_PAR_JOUR), updatedBy: p.userId });
+    const apres = advanceSceneTime(scene, MINUTES_PAR_JOUR);
+    await putSceneState(supabase, { campaignId: p.campaignId, state: apres, updatedBy: p.userId });
     const faits = await avancerLesAfflictionsEnBase(supabase, { campaignId: p.campaignId, callerId: p.userId, moment: { kind: "temps", jusqua: maintenant + MINUTES_PAR_JOUR }, note: "Un jour passe : poisons et maladies", moteur: MOTEUR_DES_AFFLICTIONS });
+    // V4-195 (Animation des morts) : l'emprise de 24 heures des morts-vivants animés à la table prend fin.
+    const pjs = (await porteursDeLaCampagne(supabase, p.campaignId)).porteurs.filter((x) => x.estPj && x.entityId);
+    for (const x of pjs) faits.push(...(await echeancesALaTable(supabase, { campaignId: p.campaignId, entityId: x.entityId!, entityName: x.nom, callerIsGm: true, callerId: p.userId, scene: apres })));
     return { faits: ["Un jour passe.", ...faits] };
   }
 

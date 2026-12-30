@@ -57,6 +57,29 @@ export function aReprendre(liste: readonly MortAnime[], maintenant: GameTime, ma
     .map((m) => ({ ...m, jusqua: nouvelleEcheance }));
 }
 
+/**
+ * À la table (V4-195) : les morts animés n'ont pas de page ; chacun garde le nom de sa ligne de combat (« Squelette 2 »)
+ * comme identifiant, la numérotation continuant après ceux qui obéissent déjà.
+ */
+export function animesALaTable(deja: readonly MortAnime[], p: { cle: string; nomDeBase: string; total: number; jusqua: number }): MortAnime[] {
+  const pris = new Set(deja.map((m) => m.entityId));
+  const out: MortAnime[] = [];
+  let n = 1;
+  while (out.length < p.total) {
+    const nom = `${p.nomDeBase} ${n}`;
+    if (!pris.has(nom)) out.push({ entityId: nom, jusqua: p.jusqua, cle: p.cle });
+    n += 1;
+  }
+  return out;
+}
+
+/** Une minute du monde en clair : « jour 3, 14 h 05 ». */
+export function echeanceEnClair(minute: number): string {
+  const jour = Math.floor(minute / 1440);
+  const reste = minute - jour * 1440;
+  return `jour ${jour}, ${Math.floor(reste / 60)} h ${String(reste % 60).padStart(2, "0")}`;
+}
+
 const sansAccents = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** La phrase relance-t-elle le sort pour garder l'emprise, plutôt que pour animer un nouveau mort ? */

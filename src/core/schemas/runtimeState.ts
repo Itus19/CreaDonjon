@@ -226,6 +226,12 @@ export const zRuntimeState = z.object({
    */
   companion_hp: z.number().int().nonnegative().nullable().optional(),
   /**
+   * V4-195 (Animation des morts) — à la table, les morts-vivants que la fiche a animés : le nom de chacun (celui de sa
+   * ligne de combat), sa sorte et la minute du monde où l'emprise prend fin (24 heures). Le solo les garde dans la
+   * scène (`mortsAnimes`). Facultatif (jsonb) : aucune migration.
+   */
+  morts_animes: z.array(z.object({ entityId: z.string().min(1).max(80), jusqua: z.number().int(), cle: z.string().min(1).max(60) }).strict()).max(60).optional(),
+  /**
    * V4-197 (Chaos maîtrisé) : un double tirage de table en attente du choix — l'activation qui l'a lancé, la table,
    * les deux dés du serveur et leurs entrées ; `tour_des_pnj` : le tour du solo s'est arrêté là, les PNJ jouent après
    * la réponse. Facultatif (jsonb) : aucune migration.
