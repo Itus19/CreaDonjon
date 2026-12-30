@@ -44,6 +44,8 @@ Jeux à lire pour cette partie : **Victoria 3** (lois de gouvernement, de vote e
 
 **2. Une loi a des gagnants et des perdants.** Pour chaque loi du catalogue (les sept politiques d'édit, les traces qui sont des lois, la succession, la servitude, les interdits de V4-88, les statuts du vice) : ce qu'elle change pour chaque groupe (bourse, sûreté, rang, liberté), et non un seul chiffre pour l'État. Une loi peut aussi être **réclamée** : un groupe organisé pousse pour elle ; le pouvoir la donne, la refuse ou la vend. Dire ce qui reste aux crises.
 
+**2 bis. La loi et le personnage.** Une loi qui ne touche jamais la personne qui joue n'existe pas. Dire, pour chaque famille de loi, ce que le personnage peut en subir ou en tirer : un interdit qu'il enfreint, un impôt à la porte, un droit qu'il n'a pas faute d'être des nôtres, une charge qu'il peut briguer, un vote. Les normes du bloc « Régime » (V3.2-40) et les interdits de V4-88 sont le début ; la justice elle-même (qui juge, quelles peines) n'a pas de ticket et se signale ici.
+
 **3. La contestation.** Ce que la recherche dit, à vérifier à la source avant d'écrire la spec :
 - le grief vient d'une **norme violée**, pas de la faim seule : « l'économie morale » (E. P. Thompson sur les émeutes du pain ; James C. Scott) ; un prix juste rompu soulève plus qu'une disette acceptée ;
 - grief = dureté vécue × illégitimité du pouvoir, et l'on agit selon le risque d'être pris (Epstein 2002, « Modeling civil violence », PNAS : un modèle à agents simple, la meilleure base de calcul) ;
@@ -76,7 +78,7 @@ La conception en tire une **échelle** fermée (murmure, résistance du quotidie
 - [ ] Ce qu'on prend à chaque jeu cité, et ce qu'on ne prend pas.
 - [ ] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
 
-**Dépend de.** Rien pour concevoir. À lire avec V4-269 et V4-273.
+**Dépend de.** V4-269 pour les valeurs : ce ticket n'ajoute pas d'axes de mœurs, il lit ceux de 269 (voir « Cohérence entre les conceptions » du [contexte](00-contexte.md)). À lire avec V4-273.
 
 **Sources ouvertes le 30 décembre.** [Journal n° 14 de Victoria 3](https://forum.paradoxplaza.com/forum/threads/victoria-3-dev-diary-14-political-movements.1490045/) · [Epstein 2002](https://pmc.ncbi.nlm.nih.gov/articles/PMC128592) · [*The Dawn of Everything*](https://en.wikipedia.org/wiki/The_Dawn_of_Everything). Les autres références sont citées de mémoire et se vérifient pendant le ticket.
 
