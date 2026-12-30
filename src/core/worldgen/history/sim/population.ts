@@ -445,9 +445,10 @@ function fonder(
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
   }
   fonderLignees(p, monde, i, mere, PART_DU_PAYS);
-  heriterDesTraces(state, i, mere, year);
   const refondation = p.ruinee[i] !== null;
   p.pop[i] = colons;
+  // V4-343 : après les colons comptés, pour que la nouvelle ville sache ce qu'elle peut tenir.
+  heriterDesTraces(state, i, mere, year, monde);
   p.fondeeEn[i] = year;
   if (p.refondee) p.refondee[i] = refondation;
   p.ruinee[i] = null;

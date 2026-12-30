@@ -1,0 +1,201 @@
+import type { FormeDeSociete } from "./groupes";
+import type { Ressource } from "./milieu";
+import type { CleDeTrace } from "./reponses";
+import type { Owner, Secteur } from "./travail";
+
+/**
+ * V4-343 (`specs/societes.md` §8.2, §8.3, ADR 0206) — les seize savoirs : ce
+ * que chacun exige, qui le tient, qui lit. Un savoir reste une trace de la
+ * famille « inventer » (`reponses.ts`) ; rien n'est gardé de plus : qui le tient
+ * (`keeper`) et qui lit (`lettres`) se déduisent à chaque lecture. Pas d'arbre :
+ * aucun savoir n'est le palier d'un autre (seuls les comptes demandent l'écrit,
+ * comme une condition et non un rang). Module PUR, que des données et des tables.
+ */
+
+/** Le réglage de monde : `simple` (défaut), les onze savoirs d'avant, sans exigence ; `alive`, les seize et ce qu'ils exigent. */
+export const CRANS_DE_SAVOIRS = ["simple", "alive"] as const;
+export type CranDeSavoirs = (typeof CRANS_DE_SAVOIRS)[number];
+
+/** Les cinq savoirs ajoutés par V4-343, dans l'ordre où ils sont à la fin de `TRACES`. */
+export const NOUVEAUX_SAVOIRS = ["shipwrights", "fine_metal", "writing", "accounts", "road_building"] as const satisfies readonly CleDeTrace[];
+export const SAVOIRS = ["medicine", "crop_rotation", "irrigation", "sturdy_building", "fortification", "new_trades", "terraces", "healing_circle", "conjured_bread", "called_rain", "magic_school", ...NOUVEAUX_SAVOIRS] as const satisfies readonly CleDeTrace[];
+export type Savoir = (typeof SAVOIRS)[number];
+const EST_UN_SAVOIR: ReadonlySet<string> = new Set(SAVOIRS);
+export const estUnSavoir = (cle: string): cle is Savoir => EST_UN_SAVOIR.has(cle);
+const EST_NOUVEAU: ReadonlySet<string> = new Set(NOUVEAUX_SAVOIRS);
+export const estUnNouveauSavoir = (cle: string): boolean => EST_NOUVEAU.has(cle);
+
+// ——— Ce qu'un savoir exige (§8.2) ——————————————————————————————————————————
+
+export interface Exigence {
+  /** Des champs. */
+  champs?: true;
+  /** Une eau à retenir (une rivière). */
+  eau?: true;
+  /** Un port. */
+  port?: true;
+  /** Des ressources à portée : chaque groupe en demande une au moins. */
+  ressources?: readonly (readonly Ressource[])[];
+  /** Tant d'âmes au moins. */
+  population?: number;
+  /** Un temple suffit, à la place de la taille. */
+  ouTemple?: true;
+  /** De la magie dans la ville, et une loi qui l'admet. */
+  magie?: true;
+  /** D'autres savoirs déjà là. */
+  savoirs?: readonly Savoir[];
+  /** Un commerce. */
+  commerce?: true;
+  /** Un État qui tient deux villes au moins. */
+  deuxVilles?: true;
+}
+
+const MAGIE: Exigence = { magie: true };
+/** Choix maison, d'après la table du §8.2. Le charbon n'existe pas dans les ressources : le bois en tient lieu. */
+const EXIGENCES: Readonly<Record<Savoir, Exigence>> = {
+  crop_rotation: { champs: true },
+  irrigation: { champs: true, eau: true },
+  terraces: { champs: true },
+  sturdy_building: { ressources: [["stone", "timber"]] },
+  fortification: { ressources: [["stone", "timber"]] },
+  medicine: { population: 2_000 },
+  new_trades: { population: 3_000 },
+  healing_circle: MAGIE,
+  conjured_bread: MAGIE,
+  called_rain: MAGIE,
+  magic_school: MAGIE,
+  shipwrights: { port: true, ressources: [["timber"]] },
+  fine_metal: { ressources: [["metal"], ["timber"]], population: 1_000 },
+  writing: { population: 1_000, ouTemple: true },
+  accounts: { savoirs: ["writing"], commerce: true },
+  road_building: { ressources: [["stone"]], deuxVilles: true },
+};
+export const exigencesDe = (s: Savoir): Exigence => EXIGENCES[s];
+
+/** Ce que la ville réunit, tel que les exigences le lisent. */
+export interface VilleDuSavoir {
+  population: number;
+  ressources: ReadonlySet<Ressource>;
+  champs: boolean;
+  eau: boolean;
+  port: boolean;
+  temple: boolean;
+  /** De 0 à 1. */
+  magie: number;
+  magieInterdite: boolean;
+  commerce: boolean;
+  /** Les villes que tient son État (1 pour une ville libre). */
+  villesDeLEtat: number;
+  savoirs: ReadonlySet<string>;
+}
+
+/** La ville réunit-elle ce que le savoir exige ? Sans cela il ne naît pas ici, et n'y arrive pas. */
+export function peutTenir(v: VilleDuSavoir, s: Savoir): boolean {
+  const x = EXIGENCES[s];
+  if (x.champs && !v.champs) return false;
+  if (x.eau && !v.eau) return false;
+  if (x.port && !v.port) return false;
+  if (x.ressources && !x.ressources.every((groupe) => groupe.some((r) => v.ressources.has(r)))) return false;
+  if (x.population !== undefined && v.population < x.population && !(x.ouTemple && v.temple)) return false;
+  if (x.magie && (v.magie <= 0 || v.magieInterdite)) return false;
+  if (x.savoirs && !x.savoirs.every((k) => v.savoirs.has(k))) return false;
+  if (x.commerce && !v.commerce) return false;
+  if (x.deuxVilles && v.villesDeLEtat < 2) return false;
+  return true;
+}
+
+// ——— Qui le tient (§8.3) ————————————————————————————————————————————————————
+
+export const KEEPERS = ["state", "guild_secret", "clergy", "people", "trade", "everyone"] as const;
+export type Keeper = (typeof KEEPERS)[number];
+
+/** Le secteur qui vit de chaque savoir (§5.3) ; sans secteur, le savoir ne fait vivre aucun métier. Choix maison. */
+export const SECTEUR_DU_SAVOIR: Readonly<Partial<Record<Savoir, Secteur>>> = {
+  crop_rotation: "land",
+  irrigation: "land",
+  terraces: "land",
+  sturdy_building: "workshops",
+  new_trades: "workshops",
+  shipwrights: "workshops",
+  fine_metal: "workshops",
+  accounts: "trade",
+};
+
+export interface VilleDuDetenteur {
+  forme: FormeDeSociete;
+  /** Qui possède chaque secteur (V4-332) ; vide là où le travail ne se lit pas. */
+  proprietaires: Partial<Record<Secteur, Owner>>;
+  /** Le poids de chaque secteur ; un secteur absent ne fait vivre personne. */
+  poids: Partial<Record<Secteur, number>>;
+  temple_order: boolean;
+  /** Le savoir est venu d'ailleurs (la trace le dit). */
+  venuDAilleurs: boolean;
+  /** La ville a un peuple minoritaire à quartier (§2.2). */
+  peupleAQuartier: boolean;
+}
+
+const D_ETAT_CHEZ_LES_SCRIBES: ReadonlySet<Savoir> = new Set(["writing", "accounts", "fortification", "road_building"]);
+const SECRETS_DE_GUILDE: ReadonlySet<Savoir> = new Set(["fine_metal", "shipwrights", "new_trades", "sturdy_building"]);
+const DU_CLERGE: ReadonlySet<Savoir> = new Set(["medicine", "writing", "called_rain"]);
+
+/** La table du §8.3, dans son ordre : la première ligne vraie l'emporte. */
+const TABLE_DES_KEEPERS: readonly (readonly [Keeper, (v: VilleDuDetenteur, s: Savoir) => boolean])[] = [
+  ["state", (v, s) => proprietaireDe(v, s) === "crown" || (v.forme === "scribal" && D_ETAT_CHEZ_LES_SCRIBES.has(s))],
+  ["guild_secret", (v, s) => proprietaireDe(v, s) === "guild" && SECRETS_DE_GUILDE.has(s)],
+  ["clergy", (v, s) => v.forme === "temple" || (v.temple_order && DU_CLERGE.has(s))],
+  ["people", (v) => v.venuDAilleurs && v.peupleAQuartier],
+  ["trade", (v, s) => (v.poids[SECTEUR_DU_SAVOIR[s] ?? "trade"] ?? 0) > 0 && SECTEUR_DU_SAVOIR[s] !== undefined],
+];
+function proprietaireDe(v: VilleDuDetenteur, s: Savoir): Owner | undefined {
+  const secteur = SECTEUR_DU_SAVOIR[s];
+  return secteur === undefined ? undefined : v.proprietaires[secteur];
+}
+
+/** Qui tient le savoir `s` dans cette ville. */
+export function keeperDe(v: VilleDuDetenteur, s: Savoir): Keeper {
+  for (const [k, quand] of TABLE_DES_KEEPERS) if (quand(v, s)) return k;
+  return "everyone";
+}
+/** Un savoir gardé : il ne passe pas aux voisines, et le livrer est un délit là où il est gardé (§8.3, §6.2). */
+export const estGarde = (k: Keeper): boolean => k === "state" || k === "guild_secret";
+
+// ——— Qui lit (§8.3) ——————————————————————————————————————————————————————————
+
+export const LETTRES = ["none", "few", "trades", "many"] as const;
+export type Lettres = (typeof LETTRES)[number];
+
+export interface VilleQuiLit {
+  /** Qui tient l'écrit ; `null` : il n'est pas là. */
+  ecrit: Keeper | null;
+  forme: FormeDeSociete;
+  /** Les comptes sont là. */
+  comptes: boolean;
+  /** Une école (`school`). */
+  ecole: boolean;
+  /** La valeur `knowledge` est haute. */
+  savoirHaut: boolean;
+}
+
+/** Le cran de lecture de la ville : la première ligne vraie, du plus large au plus étroit. */
+export function lettres(v: VilleQuiLit): Lettres {
+  if (v.ecrit === null) return "none";
+  const atous = v.ecrit === "everyone" || v.ecrit === "trade" || v.ecrit === "people";
+  if (v.ecole && v.savoirHaut && atous) return "many";
+  if (v.forme === "merchant" || v.comptes || atous) return "trades";
+  return "few";
+}
+
+export const LANGUES_DE_L_ECRIT = ["people", "state", "faith"] as const;
+export type LangueDeLEcrit = (typeof LANGUES_DE_L_ECRIT)[number];
+
+/**
+ * En quelle langue on lit : celle de la foi quand un clergé tient l'écrit ; celle
+ * de l'État quand l'écrit est venu d'ailleurs ; sinon celle du peuple. Un monde
+ * à une seule langue lit partout la même. `null` : personne ne lit.
+ */
+export function langueDeLEcrit(v: { ecrit: Keeper | null; venuDAilleurs: boolean; distinctes: boolean }): LangueDeLEcrit | null {
+  if (v.ecrit === null) return null;
+  if (!v.distinctes) return "people";
+  if (v.ecrit === "clergy") return "faith";
+  return v.venuDAilleurs ? "state" : "people";
+}
