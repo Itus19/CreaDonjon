@@ -48,15 +48,20 @@ export function niveauApresRequisition(niveau: NiveauDAbondance): NiveauDAbondan
   return NIVEAUX_D_ABONDANCE[Math.max(0, NIVEAUX_D_ABONDANCE.indexOf(niveau) - CRANS_REQUISITIONNES)]!;
 }
 
-/** Ce qu'une politique rapporte au trésor de l'État chaque année, en années de recette ; et ce qu'elle coûte à sa stabilité et à ses villes. */
-export const EFFETS_DANS_L_HISTOIRE: Readonly<Record<Politique, { recette: number; stabilite: number; richesse: number }>> = {
-  price_cap: { recette: 0, stabilite: 0.005, richesse: -0.002 },
-  monopoly: { recette: 0.04, stabilite: -0.002, richesse: -0.002 },
-  tax: { recette: 0.03, stabilite: -0.003, richesse: -0.001 },
-  ban: { recette: 0, stabilite: -0.002, richesse: -0.001 },
-  requisition: { recette: 0.05, stabilite: -0.008, richesse: -0.003 },
-  licensed: { recette: 0.02, stabilite: 0, richesse: 0 },
-  state_run: { recette: 0.06, stabilite: -0.003, richesse: -0.003 },
+/**
+ * Ce qu'une politique rapporte au trésor de l'État chaque année, en années de
+ * recette : un fait de caisse. V4-277 (`specs/societes.md` §2.7) : aucune loi
+ * ne coûte de la stabilité ou de la richesse par nature ; ce qu'elle fait aux
+ * gens est dans `worldgen/lois.ts`, groupe par groupe.
+ */
+export const RECETTE_DANS_L_HISTOIRE: Readonly<Record<Politique, number>> = {
+  price_cap: 0,
+  monopoly: 0.04,
+  tax: 0.03,
+  ban: 0,
+  requisition: 0.05,
+  licensed: 0.02,
+  state_run: 0.06,
 };
 
 /** La politique d'une famille dans cette liste. */
