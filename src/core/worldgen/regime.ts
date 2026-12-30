@@ -1,3 +1,4 @@
+import { estUnPeuple } from "./bandes";
 import { PART_ORDINAIRE, PART_QUI_PESE } from "./vice";
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
@@ -263,7 +264,7 @@ function ajouterLHeritage(eq: RegimeValues, h: SettlementHistoryPresent, populat
   }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
   // V4-216 (§13.8) : une bande vit des routes de la ville ; une compagnie qui attend un contrat n'y prend rien.
-  if (h.bands?.some((b) => b.genre !== "mercenaires")) add("crime", 8);
+  if (h.bands?.some((b) => b.genre !== "mercenaires" && !estUnPeuple(b.genre))) add("crime", 8);
   // V4-217 (spec §13.8) : une ville où la drogue pèse a plus de crime et travaille moins ; le vice corrompt, au plus de 10.
   if (h.vice) {
     if (h.vice.users > PART_QUI_PESE) {

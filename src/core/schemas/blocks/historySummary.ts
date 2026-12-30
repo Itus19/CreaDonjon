@@ -178,7 +178,7 @@ export const zHistoryPresent = z.object({
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
   /** V4-216 — absent d'un résumé écrit avant ce ticket. */
-  bands: z.array(zPresentBande).max(64).optional(),
+  bands: z.array(zPresentBande).max(80).optional(),
   /**
    * V4-289 — ce que chaque bande qui pille prend des routes qu'elle tient, en
    * centièmes (`[bande, part prise]`), et les paires d'États dont l'un ne laisse

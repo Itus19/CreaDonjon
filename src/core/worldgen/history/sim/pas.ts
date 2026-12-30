@@ -23,6 +23,7 @@ import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { foiresInitiales } from "./foires";
+import { estUnPeuple } from "../../bandes";
 import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
@@ -528,7 +529,10 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.edits ??= editsDeDepart(state.states.length);
   // V4-277 : le réglage peut changer en cours de partie. Éteint, tout ce qu'il gardait s'efface ; allumé, chaque État lit son régime.
   if (monde.politique === "alive") state.regimes ??= regimesInitiaux();
-  else delete state.regimes;
+  else {
+    delete state.regimes;
+    state.bandes = state.bandes.filter((b) => !estUnPeuple(b.genre));
+  }
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

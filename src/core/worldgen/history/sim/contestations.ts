@@ -4,6 +4,7 @@ import { vestigeDonneRaison } from "../../deplacements";
 import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDesGroupes } from "../../groupes";
 import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
+import { estUnPeuple } from "../../bandes";
 import { NB_INTIMES } from "../../intime";
 import { aVoix, empriseDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
@@ -117,7 +118,7 @@ export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: Trava
     asservis: state.servitude?.asservis[i] ?? 0,
     servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
     traces: new Set((state.reponses?.traces[i] ?? []).map((x) => CLES_DE_TRACES[x[0]]!)),
-    bandes: (state.bandes ?? []).filter((b) => b.origine === i || b.liens.includes(i)).map((b) => ({ cle: b.id, effectif: b.effectif })),
+    bandes: (state.bandes ?? []).filter((b) => !estUnPeuple(b.genre) && (b.origine === i || b.liens.includes(i))).map((b) => ({ cle: b.id, effectif: b.effectif })),
     maisons: [],
   };
 }

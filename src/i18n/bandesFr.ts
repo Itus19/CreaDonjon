@@ -1,4 +1,4 @@
-import type { CauseDeBande, GenreDeBande } from "@/src/core/worldgen/bandes";
+import { estUnPeuple, type CauseDeBande, type GenreDeBande, type GenreDePeuple } from "@/src/core/worldgen/bandes";
 
 /** V4-216 — Les mots des bandes et des compagnies : la frise, la route et les rumeurs puisent ici. */
 
@@ -8,6 +8,9 @@ export const BANDE_FR: Readonly<Record<GenreDeBande, { une: string; la: string; 
   mercenaires: { une: "une compagnie de mercenaires", la: "la compagnie de mercenaires", membres: "mercenaires" },
   contrebandiers: { une: "une bande de contrebandiers", la: "la bande de contrebandiers", membres: "contrebandiers" },
   pillards: { une: "une troupe de pillards", la: "la troupe de pillards", membres: "pillards" },
+  herders: { une: "un peuple de pasteurs", la: "le peuple de pasteurs", membres: "pasteurs" },
+  hunters: { une: "un peuple de chasseurs", la: "le peuple de chasseurs", membres: "chasseurs" },
+  seafarers: { une: "un peuple de la mer", la: "le peuple de la mer", membres: "gens de mer" },
 };
 
 /** D'où viennent ces gens. */
@@ -16,6 +19,7 @@ export const CAUSE_DE_BANDE_FR: Readonly<Record<CauseDeBande, string>> = {
   famine: "des gens que la faim a jetés sur les routes",
   route_mal_gardee: "des gens attirés par une route riche et mal gardée",
   ruine: "des gens dont la ville est tombée en ruine",
+  mode_de_vie: "des gens qui n'ont jamais voulu de murs",
 };
 
 export const FIN_DE_BANDE_FR = {
@@ -23,6 +27,7 @@ export const FIN_DE_BANDE_FR = {
   detruite: "Les soldats finissent par l'anéantir.",
   seigneur: "Elle finit par prendre une ville, et son chef par la gouverner.",
   engagee: "Un État en guerre finit par l'engager.",
+  fixee: "Ses gens finissent par s'installer en ville.",
   personnage: "Quelqu'un de passage en vient à bout.",
 } as const;
 
@@ -48,12 +53,13 @@ export const REPAIRE_EN_RUINE_FR = (ville: string): string => `les ruines ${elid
 export function rumeurDeBande(b: { genre: GenreDeBande; cause: CauseDeBande; chef: string; ville: string; vers: readonly string[] }): string {
   const routes = b.vers.slice(0, 2).join(" et ");
   if (b.genre === "mercenaires") return `La compagnie de ${b.chef} attend un contrat du côté ${elider(b.ville)} : ${CAUSE_DE_BANDE_FR[b.cause]}.`;
+  if (estUnPeuple(b.genre)) return `${{ herders: "Des pasteurs mènent leurs bêtes", hunters: "Des chasseurs suivent le gibier", seafarers: "Des gens de mer vont de rade en rade" }[b.genre]} entre ${b.ville} et ${routes} et troquent à leur passage ; c'est ${b.chef} qu'on écoute, chez ces gens qui n'ont jamais voulu de murs.`;
   const ou = b.genre === "pirates" ? `en mer entre ${b.ville} et ${routes}` : `sur la route entre ${b.ville} et ${routes}`;
   return `On parle ${elider(BANDE_FR[b.genre].une)} ${ou}, sous les ordres de ${b.chef} : ${CAUSE_DE_BANDE_FR[b.cause]}.`;
 }
 
 /** Ce que voit le personnage quand la bande lui barre le chemin. */
-export const EMBUSCADE_DE_BANDE_FR: Readonly<Record<Exclude<GenreDeBande, "mercenaires">, (chef: string) => string>> = {
+export const EMBUSCADE_DE_BANDE_FR: Readonly<Record<Exclude<GenreDeBande, "mercenaires" | GenreDePeuple>, (chef: string) => string>> = {
   brigands: (c) => `Des brigands barrent le chemin : ce sont les gens de ${c}.`,
   pirates: (c) => `Un navire pirate fond sur le vôtre, grappins parés : c'est l'équipage de ${c}.`,
   contrebandiers: (c) => `Des gens qui n'aiment pas les témoins barrent le chemin : ce sont les contrebandiers de ${c}.`,

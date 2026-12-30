@@ -1,7 +1,7 @@
 import { cranDuTrafic } from "./crans";
 import { tirage } from "./couches";
 import type { TravailEconomie } from "./economie";
-import type { CauseDeBande, GenreDeBande } from "../../bandes";
+import { estUnPeuple, type CauseDeBande, type GenreDeBande } from "../../bandes";
 import type { BandeSim, WorldSimState } from "./etat";
 import type { TravailGuerres } from "./guerres";
 import { eventId, type Cause } from "./journal";
@@ -9,6 +9,7 @@ import { garde, gardeDuLien, trafic } from "./mesures";
 import type { TravailMigrations } from "./migrations";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
+import { naitreSansVille, vivreSansVille } from "./peuplesSansVille";
 import { fonder, peutFonder, peuplePremier } from "./revoltes";
 import { bandeEntre, demiLien, EFFECTIF_MIN, enMer, evenementDeBande, pille } from "./territoires";
 import type { HistoryEvent } from "../simulate";
@@ -32,7 +33,7 @@ const LIENS_MAX = 4;
 /** La chance par région et par an, avant les conditions ; jamais plus de `CHANCE_MAX`, même quand tout va mal. */
 const NAISSANCE = 0.0018;
 const CHANCE_MAX = 0.05;
-const POIDS: Readonly<Record<CauseDeBande, number>> = { licenciement: 6, famine: 3, route_mal_gardee: 3, ruine: 2 };
+const POIDS: Readonly<Record<Exclude<CauseDeBande, "mode_de_vie">, number>> = { licenciement: 6, famine: 3, route_mal_gardee: 3, ruine: 2 };
 const APRES_LA_GUERRE_ANS = 5;
 const APRES_LA_RUINE_ANS = 10;
 const GARDE_FAIBLE = 0.4;
@@ -85,8 +86,13 @@ function finir(state: WorldSimState, b: BandeSim, monde: MondeSim, fin: FinDeBan
 
 export function stepBandes(state: WorldSimState, year: number, graine: number, c: ContexteDesBandes): void {
   if (state.bandes === undefined) return;
-  for (const b of [...state.bandes]) vivre(state, b, year, graine, c);
-  for (let r = 0; r < c.monde.regionVilles.length && state.bandes.length < BANDES_MAX; r++) naissance(state, year, graine, r, c);
+  const armees = () => state.bandes!.reduce((n, b) => n + (estUnPeuple(b.genre) ? 0 : 1), 0);
+  for (const b of [...state.bandes]) {
+    if (estUnPeuple(b.genre)) vivreSansVille(state, b, graine, (fin) => finir(state, b, c.monde, fin, year, c.emit), armees() < BANDES_MAX);
+    else vivre(state, b, year, graine, c);
+  }
+  for (let r = 0; r < c.monde.regionVilles.length && armees() < BANDES_MAX; r++) naissance(state, year, graine, r, c);
+  if (state.regimes) naitreSansVille(state, year, graine, c);
 }
 
 /** Un État qui tient un bout du territoire se bat et a de quoi payer une compagnie. */
@@ -161,7 +167,7 @@ function seigneurie(state: WorldSimState, b: BandeSim, year: number, c: Contexte
 
 /** Ce qui, dans la région cette année, peut jeter des gens sur les routes ; la plus lourde d'abord, avec la ville qui la porte. */
 interface Condition {
-  cause: CauseDeBande;
+  cause: Exclude<CauseDeBande, "mode_de_vie">;
   because: string[];
   /** Les villes d'où la bande peut partir. */
   villes: number[];
@@ -225,7 +231,7 @@ function naissance(state: WorldSimState, year: number, graine: number, r: number
   let liens: Array<{ j: number; mer: boolean; appat: number }> = [];
   let mieux = 0;
   for (const i of premiere.villes) {
-    if (state.bandes!.some((b) => b.origine === i)) continue;
+    if (state.bandes!.some((b) => b.origine === i && !estUnPeuple(b.genre))) continue;
     const siens = c.monde.voisins[i]
       .map((j, v) => ({ j, mer: c.monde.voisinsMer[i][v] === 1, d: c.monde.debutLiens[i] + v }))
       .filter(({ j, mer }) => state.sites[j].founded && bandeEntre(state, i, j, mer) === null)
