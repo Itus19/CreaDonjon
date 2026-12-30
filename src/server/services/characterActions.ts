@@ -1,4 +1,5 @@
 import "server-only";
+import { echeancesALaTable } from "@/src/server/services/mortsAnimesALaTable";
 import { maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -1709,6 +1710,8 @@ export async function takeShortRest(
   });
   if (params.advanceClock !== false) {
     await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
+    // V4-195 (Animation des morts, à la table) : l'heure a pu passer l'échéance de l'emprise.
+    if (params.campaignId) await echeancesALaTable(supabase, { campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, callerIsGm: false, callerId: params.actorUserId });
     // V4-111 : l'heure a pu passer l'aube. Le tour solo le fait lui-même (son horloge avance ailleurs).
     await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.actorUserId });
   }
@@ -1805,6 +1808,8 @@ export async function takeLongRest(
   });
   if (params.advanceClock !== false) {
     await advanceSceneClockForRest(supabase, params.campaignId, LONG_REST_MINUTES, params.actorUserId);
+    // V4-195 (Animation des morts, à la table) : l'heure a pu passer l'échéance de l'emprise.
+    if (params.campaignId) await echeancesALaTable(supabase, { campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, callerIsGm: false, callerId: params.actorUserId });
     // V4-111 : la nuit a passé l'aube ; sans horloge (table sans scène), le repos long en compte une.
     await rendreLesChargesDeLAube(supabase, { ctx, campaignId: params.campaignId, actorUserId: params.actorUserId, reposLongSansHorloge: true });
   }
