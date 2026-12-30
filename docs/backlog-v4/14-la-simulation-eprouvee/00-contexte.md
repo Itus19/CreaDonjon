@@ -138,7 +138,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-325](325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
 | [V4-326](326-chaque-foi-a-son-lieu.md) | ☑ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
 | [V4-327](327-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
-| [V4-328](328-la-parente-deduite.md) | ☐ | Opus | sans | La parenté déduite : unions, filiation, héritage, âges de la vie (lignes directrices : Fable) |
+| [V4-328](328-la-parente-deduite.md) | ☑ | Opus | sans | La parenté déduite : unions, filiation, héritage, âges de la vie (lignes directrices : Fable) |
 | [V4-329](329-le-foyer-suit-la-parente.md) | ☐ | Opus | sans | Le foyer suit la parenté : conjoints, toit, héritier (lignes directrices : Fable) |
 | [V4-330](330-la-parente-dans-l-histoire.md) | ☐ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
 | [V4-331](331-la-parente-en-jeu.md) | ☐ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |

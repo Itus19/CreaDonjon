@@ -1,3 +1,4 @@
+import { faitsDeLaParente, travailParente } from "./parente";
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
 import { societeDeLaVille } from "./societe";
@@ -276,6 +277,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return since === null ? [] : [[siteId, monde.nature[i], since] as [string, number, number]];
   });
 
+  // V4-328 : ce qui décide des maisons et que la page d'une ville ne sait pas trouver seule.
+  const loin = monde.parente === "alive" ? travailParente(world, monde) : null;
+  const kinship: NonNullable<HistorySummary["present"]>["kinship"] = loin === null ? undefined : monde.siteIds.flatMap((siteId, i) => {
+    if (!state.sites[i].founded) return [];
+    const f = faitsDeLaParente(state, monde, loin, i, present);
+    return Object.keys(f).length === 0 ? [] : [[siteId, f.land === "short" ? 1 : f.land === "ample" ? 2 : 0, f.away ? 1 : 0, f.hungry ? 1 : 0] as [string, number, 0 | 1, 0 | 1]];
+  });
+
   // V4-44 : qui monte sur chaque trône, et ce qui s'y passe.
   const thrones: NonNullable<HistorySummary["present"]>["thrones"] = state.successions && state.states.flatMap((s, e) => {
     const trone = state.successions!.trones[e];
@@ -364,7 +373,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

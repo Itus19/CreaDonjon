@@ -95,6 +95,8 @@ export type Cause =
   | { kind: "tribut" | "dette" | "alteration"; because: string[] }
   /** V4-87 — un édit levé ; `because` : l'édit. Un édit pris a pour cause sa famine, sa guerre ou sa dette. */
   | { kind: "edit"; because: string[] }
+  /** V4-328 — un axe de la parenté a basculé : la condition est dans l'événement ; `because` : le fait du journal qui l'a portée, quand il y en a un. */
+  | { kind: "parente"; because: string[] }
   /** V4-277 — une loi contestée : la contestation qui a fait lever ou adoucir un édit, ou l'édit que visait la contestation. */
   | { kind: "contestation"; because: string[] }
   /** V4-277 — un régime déplacé par un fait de l'année ; une loi qu'un groupe a obtenue ; ce que vise une demande. */
@@ -204,6 +206,8 @@ export function idOf(event: HistoryEvent): string {
     case "institution_founded":
     case "institution_ended":
       return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
+    case "kinship_shift":
+      return eventId(event.kind, event.year, event.siteId);
     case "contest":
       return eventId(event.kind, event.year, `${event.siteId}:${event.group}:${event.law}`);
     case "law_demand":
@@ -312,6 +316,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "contest":
     case "law_demand":
     case "regime_change":
+    case "kinship_shift":
       return "societe";
   }
 }
@@ -349,6 +354,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "institution_founded":
     case "institution_ended":
+    case "kinship_shift":
       return { etats: [], villes: [event.siteId] };
     case "contest":
     case "law_demand":
@@ -518,6 +524,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "fair_founded" || event.kind === "fair_lost") return ctx?.estCapitale(event.siteId) ? 2 : ctx?.estCite(event.siteId) ? 1.5 : 1;
   // V4-216 — une bande compte par son plus grand effectif et par sa fin : un repris de justice de plus ne vaut pas une guerre, un seigneur né de la route, si.
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
+  // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
+  if (event.kind === "kinship_shift") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);

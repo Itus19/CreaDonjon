@@ -207,6 +207,12 @@ export const zHistoryPresent = z.object({
   /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
   land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
   /**
+   * V4-328 (`specs/societes.md` §4) — les villes dont les maisons vivent un cas qui sort de l'ordinaire :
+   * `[ville, terre (0 suffit, 1 manque, 2 abonde), 1 si les hommes sont au loin, 1 si l'on y a faim depuis cinq ans]`.
+   * Présent, même vide, dans un monde où la parenté vit ; absent sinon.
+   */
+  kinship: z.array(z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])])).max(5_000).optional(),
+  /**
    * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
    */

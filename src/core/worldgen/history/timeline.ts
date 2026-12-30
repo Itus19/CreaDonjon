@@ -4,6 +4,8 @@ import { demandeDeLaCle } from "../demandes";
 import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
+import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
+import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -486,6 +488,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "society",
         title: `Demande au pouvoir à ${siteName.get(event.siteId) ?? event.siteId}`,
         summary: `${capitalize(direLeGroupe(genre as GenreDeGroupe, cle.join(":"), event.groupName))} réclament ${demande ? direLaDemande(demande) : "une loi"}. ${PHRASE_DE_LA_REPONSE[event.answer]}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-328 — un usage des maisons change : ce qu'on y fait désormais, et ce qui l'a changé.
+    if (event.kind === "kinship_shift") {
+      const cause: CauseDeBascule = event.reason in LOIS_DE_FAMILLE ? { loi: event.reason as LoiDeFamille, tombee: event.fallen } : { condition: event.reason as ConditionDeParente, tombee: event.fallen };
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Les maisons changent d'usage à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${phraseDeParente(event.axis, event.to)} ${phraseDeLaBascule(cause)}`,
         visibility,
         scope: "detail",
       };

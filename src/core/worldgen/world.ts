@@ -4,6 +4,7 @@ import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
 import { CRANS_DE_GUILDE } from "./guilde";
+import { REGLAGES_DE_PARENTE } from "./parente";
 import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
@@ -157,6 +158,8 @@ export const zAbstractWorld = z
     guilde: z.enum(CRANS_DE_GUILDE).optional(),
     /** V4-277 — des régimes qui bougent et des lois contestées ; absent : simple. */
     politique: z.enum(CRANS_DE_POLITIQUE).optional(),
+    /** V4-328 — des maisons qui n'héritent, ne s'unissent et ne vivent pas partout pareil ; absent : simple. */
+    parente: z.enum(REGLAGES_DE_PARENTE).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),

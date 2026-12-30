@@ -28,6 +28,7 @@ import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
+import { stepParente, travailParente, type TravailParente } from "./parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
@@ -103,6 +104,7 @@ interface Context {
   travailSociete: TravailSociete;
   travailPuissances: TravailPuissances;
   travailContestations: TravailContestations;
+  travailParente: TravailParente;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -213,7 +215,11 @@ const convergence: Step = (state, year, { world, monde, travailPolitique, travai
 const religions: Step = (state, year, { world, monde, travailReligions: t, emit }) => stepReligions(state, year, graineDeLAnnee(world.seed, "religions", year), monde, t, emit);
 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
-const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
+const moeurs: Step = (state, year, { world, monde, travailMoeurs: t, travailParente, travailPolitique: tp, emit }) => {
+  stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
+  // V4-328 : ce que les valeurs et la vie de la ville font à ses maisons ; rien si le monde est au réglage simple.
+  stepParente(state, year, monde, travailParente, tp.enGuerre, emit);
+};
 
 // V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
 const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
@@ -388,6 +394,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailSociete: travailSociete(monde),
     travailPuissances: travailPuissances(world, monde),
     travailContestations: travailContestations(world, monde),
+    travailParente: travailParente(world, monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
