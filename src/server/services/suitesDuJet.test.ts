@@ -37,11 +37,11 @@ describe("jouerLesSuitesDuJet (V4-242)", () => {
   });
 
   it("V4-303 : ce que le monde a fait part au journal, jamais en double à l'écran", async () => {
-    const duMonde = ["Fin du jour 2 : la soif coûte 1 niveau d'Épuisement."];
+    const duMonde = { faits: ["Fin du jour 2 : la soif coûte 1 niveau d'Épuisement."], types: [] };
     const fini = await jouer(tour({ kind: "skill_check", action_id: "stealth", text: "j'attends" }, { duMonde }));
     expect(apres.mock.calls[0]![1]).toMatchObject({ duMonde });
     const enchaine = await jouer(tour({ kind: "weapon_attack", text: "j'attaque" }, { duMonde, chained: { kind: "weapon_damage" } }));
-    expect(noter.mock.calls.at(-1)![1]).toMatchObject({ eventId: "ev", faits: duMonde });
+    expect(noter.mock.calls.at(-1)![1]).toMatchObject({ eventId: "ev", ...duMonde });
     for (const rendu of [fini, enchaine]) expect(rendu).not.toHaveProperty("duMonde");
   });
 

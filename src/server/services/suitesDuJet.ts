@@ -39,7 +39,7 @@ export interface ParamsDesSuitesDuJet {
  * lui (le texte des indices d'intrigue) en est retiré (règle 5).
  */
 export async function jouerLesSuitesDuJet(supabase: TypedClient, tour: TourEncaisse, p: ParamsDesSuitesDuJet): Promise<EncashedTurnOutcome> {
-  const { indicesRemarques = [], duMonde = [], sceneARelire, ...result } = tour;
+  const { indicesRemarques = [], duMonde, sceneARelire, ...result } = tour;
   const eventId = result.record.eventId;
   const intent = result.record.detail.intent as { text?: string; kind?: string; action_id?: string } | undefined;
   if (!eventId) return result;
@@ -54,7 +54,7 @@ export async function jouerLesSuitesDuJet(supabase: TypedClient, tour: TourEncai
         indicesRemarques.length > 0 ? ouvrirQuetesDIntrigue(supabase, { ...commun, sessionId, sessionEventId: eventId, playerEntityId: p.entityId, clues: indicesRemarques }) : [],
       ]);
       result.record.facts.push(...pistes);
-      await noterLesSuites(supabase, { sessionId, eventId, faits: duMonde, sansRecit: p.sansRecit });
+      await noterLesSuites(supabase, { sessionId, eventId, faits: duMonde?.faits ?? [], types: duMonde?.types ?? [], sansRecit: p.sansRecit });
       return result;
     }
     await jouerApresTour(supabase, {
@@ -73,7 +73,7 @@ export async function jouerLesSuitesDuJet(supabase: TypedClient, tour: TourEncai
       // Le marchandage au dé fixe ses prix en résolvant le jet (`turnIntent.ts`).
       marchandage: null,
       indicesRemarques,
-      duMonde,
+      ...(duMonde ? { duMonde } : {}),
       sceneARelire: sceneARelire === true,
       sansRecit: p.sansRecit,
       ...(p.marque ? { marque: p.marque } : {}),

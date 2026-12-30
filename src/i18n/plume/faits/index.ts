@@ -1,0 +1,9 @@
+import { JETS } from "./jetsFr";
+
+/**
+ * V4-303 — La phrase par défaut de chaque sorte de fait : celle que les
+ * services écrivaient en dur, un fichier par famille. Elle porte TOUS les
+ * chiffres, sans rien romancer, et l'écran sait en retirer le seuil et l'issue
+ * d'un jet (`factSansIssue`).
+ */
+export const PHRASES_DES_FAITS = { ...JETS };

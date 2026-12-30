@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { factSansIssue } from "../rules/rollFactDisplay";
 import { conditionsVraies } from "./conditions";
-import { fait, genreDeLaFiche, margeDe, phraseParDefaut, rangerLesFaits, ref, relireLesFaits, situationDuFait, SORTES_DE_FAIT, type FaitNarrable } from "./fait";
+import { fait, genreDeLaFiche, margeDe, phraseParDefaut, rangerLesFaits, ref, relireLesFaits, situationDuFait, type FaitADire, type FaitNarrable } from "./fait";
+import { PHRASES_DES_FAITS } from "@/src/i18n/plume/faits";
 
 const edran = ref("pj", "Edran", { genre: "m", estLePersonnage: true });
 const mabelle = ref("pnj", "Mabelle", { reprises: ["l'aubergiste"] });
 const discretion = { cle: "stealth", nom: "Dextérité (Discrétion)" };
 
-type SansId = Omit<FaitNarrable, "id">;
 /** Chaque sorte, avec la phrase que les services écrivaient en dur avant V4-303. */
-const DORES: [SansId, string][] = [
+const DORES: [FaitADire, string][] = [
   [{ sorte: "action_libre", acteur: edran, texte: "je m'assois près du feu" }, "Edran : je m'assois près du feu"],
   [{ sorte: "jet", acteur: edran, moyen: discretion, mesures: { total: 17, de: 14, dd: 13 }, chiffres: "Dextérité +3", issue: "reussite" }, "Edran — Dextérité (Discrétion) : 17 (dé : 14, Dextérité +3) contre DD 13 — réussite."],
   [{ sorte: "jet", acteur: edran, cible: mabelle, moyen: { cle: "insight", nom: "Sagesse (Intuition)" }, mesures: { total: 9, de: 9, dd: 15 }, seuil: "porte solide 13, pluie +2", issue: "echec" }, "Edran — Sagesse (Intuition) sur Mabelle : 9 (dé : 9) contre DD 15 (porte solide 13, pluie +2) — échec."],
@@ -39,7 +39,7 @@ const faits = (): { types: FaitNarrable[]; phrases: string[] } => {
 describe("la phrase par défaut (V4-303)", () => {
   it.each(DORES)("redonne la phrase d'avant au caractère près (%#)", (f, phrase) => expect(phraseParDefaut(f)).toBe(phrase));
 
-  it("chaque sorte a sa phrase dorée", () => expect(new Set(DORES.map(([f]) => f.sorte))).toEqual(new Set(SORTES_DE_FAIT)));
+  it("chaque sorte a sa phrase dorée", () => expect(new Set(DORES.map(([f]) => f.sorte))).toEqual(new Set(Object.keys(PHRASES_DES_FAITS))));
 
   it("aucun chiffre du fait ne manque à la phrase", () => {
     for (const [f, phrase] of DORES) {
@@ -79,23 +79,24 @@ describe("au journal", () => {
     expect(relus.map((f) => phraseParDefaut(f))).toEqual(phrases);
   });
 
-  it("deux phrases identiques gardent chacune son rang ; une phrase absente n'en a pas", () => {
+  it("deux phrases identiques gardent chacune son rang ; une phrase prise dans une autre se retrouve ; un fait sans sa phrase appartient à un autre événement", () => {
     const types: FaitNarrable[] = [];
     const p = fait(types, { sorte: "sans_jet" });
     fait(types, { sorte: "sans_jet" });
     expect(relireLesFaits(rangerLesFaits(types, [p, p])).map((f) => f.phrase)).toEqual([0, 1]);
-    expect(relireLesFaits(rangerLesFaits(types, [])).map((f) => f.phrase)).toEqual([null, null]);
+    expect(relireLesFaits(rangerLesFaits(types, ["Avant.", `Le soir tombe. ${p}`])).map((f) => f.phrase)).toEqual([1, 1]);
+    expect(rangerLesFaits(types, ["Avant."])).toBeNull();
   });
 
   it("un événement d'avant, une forme abîmée ou une sorte inconnue ne cassent rien", () => {
     expect(rangerLesFaits([], ["Une phrase."])).toBeNull();
     for (const brut of [undefined, null, "x", {}, { v: 2, r: [], f: [] }]) expect(relireLesFaits(brut)).toEqual([]);
-    expect(relireLesFaits({ v: 1, r: [], f: [{ s: "sorte_de_demain" }, { s: "sans_jet", o: ["inconnue"], a: 9 }] })).toEqual([{ id: "1", sorte: "sans_jet", phrase: null }]);
+    expect(relireLesFaits({ v: 1, r: [], f: [{ s: "sorte_de_demain" }, { s: "sans_jet", o: ["inconnue"], a: 9, n: { zz: 4 } }] })).toEqual([{ id: "1", sorte: "sans_jet", phrase: null }]);
   });
 
   it("tient le plafond : l'événement d'un jet pèse moins de deux fois son poids d'avant", () => {
     const octets = (o: unknown) => new TextEncoder().encode(JSON.stringify(o)).length;
-    const mesurer = (f: SansId) => {
+    const mesurer = (f: FaitADire) => {
       const types: FaitNarrable[] = [];
       const facts = [fait(types, f)];
       const check = { what: f.moyen?.nom, expression: "1d20 + 3", total: 17, dc: 13, verdict: "success", trace: [{ text: "volet de dés", value: 14 }, { text: "Dextérité", value: 3 }] };

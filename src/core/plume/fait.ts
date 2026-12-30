@@ -1,25 +1,20 @@
 import { z } from "zod";
 import type { Situation } from "./conditions";
-import { PHRASES_DES_FAITS } from "@/src/i18n/plume/faitsFr";
+import { PHRASES_DES_FAITS } from "@/src/i18n/plume/faits";
 
 /**
  * V4-303 (ADR 0198, `specs/plume-du-moteur.md` §2) — Le fait typé : le moteur
  * dit ce qui s'est passé en DONNÉES (qui, quoi, à qui, avec quoi, quelle
  * issue, quels chiffres), et la phrase vient après.
  *
- * Un service écrit `facts.push(fait(types, { sorte: "jet", … }))` : la phrase
- * d'aujourd'hui part où elle partait, le fait se range à côté (`rangerLesFaits`
- * dans le `payload` de l'événement). Module PUR.
+ * Un service écrit `facts.push(fait(types, { sorte: "jet", … }))`, ou `dire(…)`
+ * pendant un tour (`recueilDesFaits.ts`) : la phrase d'aujourd'hui part où elle
+ * partait, le fait se range à côté (`rangerLesFaits`, `payload` de l'événement). Module PUR.
  */
 
-/** Liste fermée, ouverte famille par famille. Une sorte de plus : l'ajouter ici ET lui écrire sa phrase (`faitsFr.ts`). */
-export const SORTES_DE_FAIT = [
-  // Les jets et les gestes hors combat.
-  "action_libre", "jet", "reussite_evidente", "reussite_automatique", "echec_automatique", "sans_jet",
-  "tentative", "tentative_secrete", "piste_effacee",
-  "desamorcage", "desamorcage_vain", "rien_a_desamorcer", "degagement",
-] as const;
-export type SorteDeFait = (typeof SORTES_DE_FAIT)[number];
+/** Liste fermée, ouverte famille par famille : une sorte de plus, c'est sa phrase par défaut écrite dans `src/i18n/plume/faits/`. */
+export type SorteDeFait = keyof typeof PHRASES_DES_FAITS;
+export const estUneSorte = (s: string): s is SorteDeFait => Object.hasOwn(PHRASES_DES_FAITS, s);
 
 export const ISSUES = ["reussite", "echec", "critique", "fumble", "partielle"] as const;
 export type Issue = (typeof ISSUES)[number];
@@ -41,13 +36,20 @@ export interface Ref {
   estLePersonnage: boolean;
 }
 
-/** `marge` ne se donne pas : `mesuresDe` la calcule (règle 16). */
-export type Mesure = "total" | "dd" | "de" | "part_pv";
+/** Les mesures, et leur clé courte au journal. Une clé ne change plus de sens une fois écrite. La marge ne se donne pas : `margeDe` la calcule (règle 16). */
+const COURTES = {
+  total: "t", dd: "d", de: "x", part_pv: "v",
+  /** Dégâts, niveaux d'Épuisement, points de vie rendus : ce que le fait coûte ou rend. */
+  degats: "b", epuisement: "e", soin: "s",
+  /** « 2 sur 3 » : des réussites comptées, et combien il en faut. */
+  compte: "k", sur: "o",
+  minutes: "m", heures: "h", jour: "j", jours: "y", metres: "l", quantite: "q",
+} as const;
+export type Mesure = keyof typeof COURTES;
+export const MESURES = Object.keys(COURTES) as Mesure[];
 
-export interface FaitNarrable {
-  /** Unique dans l'événement. */
-  id: string;
-  sorte: SorteDeFait;
+/** Ce que porte un fait, hors sa sorte et son rang. */
+export interface CorpsDuFait {
   acteur?: Ref;
   cible?: Ref;
   /** Une compétence, une arme, un sort, un geste. */
@@ -58,11 +60,19 @@ export interface FaitNarrable {
   circonstances?: readonly Circonstance[];
   /** La ligne lisible du dé : « dé : 12, Dextérité +3 ». */
   chiffres?: string;
+  /** La sauvegarde que le jet demandait, en mots : « Constitution ». */
+  sauvegarde?: string;
   /** Ce qui explique le seuil : « porte solide 15, pluie +2 ». */
   seuil?: string;
   /** Ce que la personne qui joue a écrit, ou la raison donnée par une règle : cité tel quel. */
   texte?: string;
 }
+export interface FaitNarrable extends CorpsDuFait {
+  /** Unique dans l'événement. */
+  id: string;
+  sorte: SorteDeFait;
+}
+export type FaitADire = Omit<FaitNarrable, "id">;
 
 export const ref = (id: string, nom: string, plus: Partial<Omit<Ref, "id" | "nom">> = {}): Ref => ({ id, nom, genre: "inconnu", nombre: "s", reprises: [], estLePersonnage: false, ...plus });
 
@@ -71,10 +81,10 @@ const GENRES: Readonly<Record<string, Genre>> = { feminine: "f", masculine: "m",
 export const genreDeLaFiche = (gender: unknown): Genre => (typeof gender === "string" ? (GENRES[gender] ?? "inconnu") : "inconnu");
 
 /** La phrase d'aujourd'hui, recalculée du fait : le repli quand aucune tournure ne convient. */
-export const phraseParDefaut = (f: Omit<FaitNarrable, "id">): string => PHRASES_DES_FAITS[f.sorte](f);
+export const phraseParDefaut = (f: FaitADire): string => PHRASES_DES_FAITS[f.sorte](f);
 
 /** L'assistant unique des services : range le fait dans `types` et rend sa phrase. */
-export function fait(types: FaitNarrable[], f: Omit<FaitNarrable, "id">): string {
+export function fait(types: FaitNarrable[], f: FaitADire): string {
   types.push({ id: String(types.length), ...f });
   return phraseParDefaut(f);
 }
@@ -100,8 +110,8 @@ export function situationDuFait(f: Pick<FaitNarrable, "issue" | "mesures">): Pic
 
 /**
  * La forme gardée : clés courtes, une personne écrite une seule fois, jamais la
- * phrase (elle se recalcule). `p` : le rang de la phrase montrée dans les
- * `facts` de l'événement. Une clé ne change plus de sens une fois écrite.
+ * phrase (elle se recalcule). `p` : le rang de la phrase montrée parmi celles
+ * de l'événement. Une clé ne change plus de sens une fois écrite.
  */
 const zRange = z.object({
   v: z.literal(1),
@@ -115,23 +125,25 @@ const zRange = z.object({
       c: z.number().int().optional(),
       m: z.tuple([z.string(), z.string()]).optional(),
       i: z.enum(ISSUES).optional(),
-      n: z.object({ t: z.number().optional(), d: z.number().optional(), x: z.number().optional(), v: z.number().optional() }).optional(),
+      n: z.record(z.string(), z.number()).optional(),
       l: z.tuple([z.string(), z.enum(["cause", "opposition", "suite", "simultane"])]).optional(),
       o: z.array(z.string()).optional(),
       h: z.string().optional(),
       e: z.string().optional(),
+      w: z.string().optional(),
       q: z.string().optional(),
     })
   ),
 });
 export type FaitsRanges = z.infer<typeof zRange>;
 
-const COURTES = { total: "t", dd: "d", de: "x", part_pv: "v" } as const satisfies Record<Mesure, string>;
 const sansVide = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-/** Les faits d'un événement, à poser sous `types` dans son `payload` ; `null` : rien à garder. `phrases` : les `facts` montrés. */
+/**
+ * Les faits d'un événement, à poser sous `types` dans son `payload` ; `null` : rien à garder. Un fait se garde avec
+ * sa phrase, montrée seule ou au milieu d'une autre ; celui dont `phrases` ne dit rien appartient à un autre événement.
+ */
 export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly string[]): FaitsRanges | null {
-  if (types.length === 0) return null;
   const r: FaitsRanges["r"] = [];
   const rangs = new Map<string, number>();
   const personne = (x: Ref | undefined): number | undefined => {
@@ -144,19 +156,22 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
     r.push(sansVide({ i: x.id, n: x.nom, g: x.genre === "inconnu" ? undefined : x.genre, p: x.nombre === "p" ? (1 as const) : undefined, r: x.reprises.length > 0 ? [...x.reprises] : undefined, j: x.estLePersonnage ? (1 as const) : undefined }));
     return r.length - 1;
   };
-  let depuis = 0;
-  const f = types.map((t) => {
-    // Les phrases sont dans l'ordre des faits : deux phrases identiques gardent chacune son rang.
-    const p = phrases.indexOf(phraseParDefaut(t), depuis);
-    if (p >= 0) depuis = p + 1;
-    const n = t.mesures ? sansVide(Object.fromEntries((Object.keys(COURTES) as Mesure[]).map((m) => [COURTES[m], t.mesures![m]]))) : undefined;
+  const prises = new Set<number>();
+  const f = types.flatMap((t) => {
+    const phrase = phraseParDefaut(t);
+    // Deux phrases identiques gardent chacune son rang.
+    const seule = phrases.findIndex((x, i) => x === phrase && !prises.has(i));
+    const p = seule >= 0 ? seule : phrases.findIndex((x) => x !== phrase && x.includes(phrase));
+    if (p < 0) return [];
+    if (seule >= 0) prises.add(p);
+    const n = t.mesures ? (sansVide(Object.fromEntries(MESURES.map((m) => [COURTES[m], t.mesures![m]]))) as Record<string, number>) : undefined;
     return sansVide({
-      s: t.sorte, p: p >= 0 ? p : undefined, a: personne(t.acteur), c: personne(t.cible), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
+      s: t.sorte, p, a: personne(t.acteur), c: personne(t.cible), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
       l: t.lien ? ([t.lien.vers, t.lien.sorte] as [string, NonNullable<FaitNarrable["lien"]>["sorte"]]) : undefined,
-      o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, q: t.texte,
+      o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, w: t.sauvegarde, q: t.texte,
     });
   });
-  return { v: 1, r, f };
+  return f.length > 0 ? { v: 1, r, f } : null;
 }
 
 /** Relire `payload.types`. Un événement d'avant, une forme ou une sorte inconnue : rien, ou un fait de moins. `phrase` : son rang dans `facts`. */
@@ -169,13 +184,13 @@ export function relireLesFaits(brut: unknown): (FaitNarrable & { phrase: number 
     return x && ref(x.i, x.n, { genre: x.g ?? "inconnu", nombre: x.p ? "p" : "s", reprises: x.r ?? [], estLePersonnage: x.j === 1 });
   };
   return f.flatMap((x, rang) => {
-    if (!(SORTES_DE_FAIT as readonly string[]).includes(x.s)) return [];
+    if (!estUneSorte(x.s)) return [];
     const circonstances = (x.o ?? []).filter((c): c is Circonstance => (CIRCONSTANCES as readonly string[]).includes(c));
     return [
       sansVide({
-        id: String(rang), sorte: x.s as SorteDeFait, acteur: personne(x.a), cible: personne(x.c), moyen: x.m && { cle: x.m[0], nom: x.m[1] }, issue: x.i,
-        mesures: x.n && sansVide({ total: x.n.t, dd: x.n.d, de: x.n.x, part_pv: x.n.v }), lien: x.l && { vers: x.l[0], sorte: x.l[1] },
-        circonstances: circonstances.length > 0 ? circonstances : undefined, chiffres: x.h, seuil: x.e, texte: x.q, phrase: x.p ?? null,
+        id: String(rang), sorte: x.s, acteur: personne(x.a), cible: personne(x.c), moyen: x.m && { cle: x.m[0], nom: x.m[1] }, issue: x.i,
+        mesures: x.n && sansVide(Object.fromEntries(MESURES.map((m) => [m, x.n![COURTES[m]]]))), lien: x.l && { vers: x.l[0], sorte: x.l[1] },
+        circonstances: circonstances.length > 0 ? circonstances : undefined, chiffres: x.h, seuil: x.e, sauvegarde: x.w, texte: x.q, phrase: x.p ?? null,
       }),
     ];
   });

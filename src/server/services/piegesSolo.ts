@@ -1,5 +1,6 @@
 import "server-only";
-import { fait, genreDeLaFiche, ref, type FaitNarrable } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
+import { genreDeLaFiche, ref } from "@/src/core/plume/fait";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -69,9 +70,8 @@ function nommeLObjet(reste: string, objet: string): boolean {
  */
 export async function piegesApresTour(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; entityId: string; text: string; eventId: string | null; aBouge: boolean; /** V4-242 : le détail du tour ; un jet déjà lancé pour ce geste sert, aucun second dé. */ detail?: unknown; /** V4-303 : les faits typés du tour s'y rangent. */ types?: FaitNarrable[] },
+  p: { campaignId: string; callerId: string; entityId: string; text: string; eventId: string | null; aBouge: boolean; /** V4-242 : le détail du tour ; un jet déjà lancé pour ce geste sert, aucun second dé. */ detail?: unknown },
 ): Promise<string[]> {
-  const types = p.types ?? [];
   const lePersonnage = (c: CharacterActionContext) => ref(c.entityId, c.entityName, { genre: genreDeLaFiche(c.characterData?.gender), estLePersonnage: true });
   const tournure = premiereTournure(p.text, PIEGES_FR, ["ouvrir", "desarmer", "caler", "couper", "boucher", "effacer", "liberer"]);
   if (!tournure && !p.aBouge) return [];
@@ -82,7 +82,7 @@ export async function piegesApresTour(
   const rienANeutraliser = async (): Promise<string[]> => {
     if (tournure?.cle !== "desarmer") return [];
     const c = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, "fr");
-    return c ? [fait(types, { sorte: "rien_a_desamorcer", acteur: lePersonnage(c) })] : [];
+    return c ? [dire({ sorte: "rien_a_desamorcer", acteur: lePersonnage(c) })] : [];
   };
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene?.locationId) return rienANeutraliser();
@@ -127,11 +127,11 @@ export async function piegesApresTour(
       sorte: "degagement" as const, acteur: lePersonnage(c), cible: ref(piege.cle, piege.nom.toLowerCase()),
       moyen: { cle: liberation.competence, nom: "Force (Athlétisme)" }, mesures: { total, dd: liberation.dd },
     };
-    if (total < liberation.dd) return [fait(types, { ...effort, issue: "echec" })];
+    if (total < liberation.dd) return [dire({ ...effort, issue: "echec" })];
     const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
     const pj = porteurs.find((x) => x.cle === c.entityId) ?? { cle: c.entityId, nom: c.entityName, entityId: c.entityId, participant: null, estPj: true };
     await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [pj], consequence: { ...consequenceVide(), retirer: [prise.instanceId] }, avant: [prise], note: piege.nom, moteur: MOTEUR_DES_AFFLICTIONS });
-    return [fait(types, { ...effort, issue: "reussite" })];
+    return [dire({ ...effort, issue: "reussite" })];
   }
 
   if (tournure?.cle === "ouvrir") {
@@ -154,13 +154,13 @@ export async function piegesApresTour(
       const objets = (c.inventoryData?.items ?? []).flatMap((it) => ("ref" in it && it.ref.kind === "rule" && it.qty > 0 ? [it.ref.key] : []));
       const total = n.facon !== "test" ? undefined : jet?.competence === n.competence ? jet.total : serverRng.nextInt(20) + 1 + c.sheet.skills[n.competence].mod;
       const issue = tenterDeNeutraliser(i.piege, n, { qui: lePersonnage(c), connu, objets, ...(total !== undefined ? { total } : {}) });
-      if (issue.kind === "impossible") return [fait(types, { sorte: "desamorcage_vain", acteur: lePersonnage(c), texte: issue.raison })];
-      if (issue.kind === "rate") return [fait(types, issue.fait)];
+      if (issue.kind === "impossible") return [dire({ sorte: "desamorcage_vain", acteur: lePersonnage(c), texte: issue.raison })];
+      if (issue.kind === "rate") return [dire(issue.fait)];
       if (issue.kind === "neutralise") {
         await ecrireLePiege(supabase, { bloc, instance: { ...i.instance, etat: "neutralise" }, callerId: p.callerId });
-        return [fait(types, issue.fait)];
+        return [dire(issue.fait)];
       }
-      return [fait(types, issue.fait), ...(await subir(i))];
+      return [dire(issue.fait), ...(await subir(i))];
     }
     // Rien de remarqué à neutraliser ici : la même réponse qu'il y ait un piège ou non.
     return rienANeutraliser();

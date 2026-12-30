@@ -25,6 +25,7 @@ import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import type { FaitNarrable } from "@/src/core/plume/fait";
+import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
 type TypedClient = SupabaseClient<Database>;
@@ -92,7 +93,7 @@ export interface ParamsApresTour {
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-303 — ce que le monde a fait du tour, qu'aucun événement ne garde encore (`ServerTurnOutcome.duMonde`). */
-  duMonde?: readonly string[];
+  duMonde?: { faits: readonly string[]; types: readonly FaitNarrable[] };
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
   sceneARelire?: boolean;
   /** V4-21 — la partie se joue sans récit : ce que font les présents se lit dans la ligne du tour. */
@@ -107,7 +108,10 @@ interface SortieChaine {
   sceneARelire: boolean;
 }
 
-export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour): Promise<void> {
+/** Un recueil à elles : ce que les suites disent se garde avec elles (V4-303). */
+export const jouerApresTour = (supabase: TypedClient, p: ParamsApresTour): Promise<void> => recueillir(() => jouerLesSuites(supabase, p));
+
+async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promise<void> {
   const { campaignId, world, locale, callerId, entityId, sessionId, result, eventId } = p;
   const marque = p.marque ?? (() => {});
   // V4-96 : le tour a déplacé le personnage (la scène d'après est dans la réponse) ; lu avant toute relecture de la scène ici.
@@ -237,11 +241,9 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   };
 
   // V4-96 — les pièges de la pièce : entrer sur un piège au sol, ouvrir un objet piégé, neutraliser, se dégager d'un filet.
-  /** V4-303 : les suites qui ont un fait typé, rangées au journal avec leurs phrases. */
-  const typesDesSuites: FaitNarrable[] = [];
   const chainePieges = async (): Promise<string[]> => {
     try {
-      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge, detail: result.record.detail, types: typesDesSuites });
+      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge, detail: result.record.detail });
     } catch (erreur) {
       console.error("Pièges du tour impossibles à jouer", erreur);
       return [];
@@ -345,7 +347,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {
-    await noterLesSuites(supabase, { sessionId, eventId, faits: [...(p.duMonde ?? []), ...suites], types: typesDesSuites, sansRecit: p.sansRecit === true });
+    await noterLesSuites(supabase, { sessionId, eventId, faits: [...(p.duMonde?.faits ?? []), ...suites], types: [...(p.duMonde?.types ?? []), ...faitsRecueillis()], sansRecit: p.sansRecit === true });
   } catch (erreur) {
     console.error("Suites du tour non gardées au journal", erreur);
   }

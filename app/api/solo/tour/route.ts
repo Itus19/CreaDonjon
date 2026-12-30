@@ -549,7 +549,7 @@ export async function POST(request: NextRequest) {
   const indicesRemarques = serveur.indicesRemarques ?? [];
   delete serveur.indicesRemarques;
   // V4-303 : l'écran l'a déjà dans `changes` ; il part au journal avec les suites du tour.
-  const duMonde = serveur.duMonde ?? [];
+  const duMonde = serveur.duMonde;
   delete serveur.duMonde;
   // V4-20 : un déplacement lu dans la phrase fait relire la scène, avec les suites du tour.
   const sceneARelire = serveur.sceneARelire === true;
@@ -584,7 +584,7 @@ export async function POST(request: NextRequest) {
       estimation: estimationSansDe,
       marcheNoir: typeof marcheNoir === "string" ? marcheNoir : marcheNoir !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "reussie" : null,
       indicesRemarques,
-      duMonde,
+      ...(duMonde ? { duMonde } : {}),
       sceneARelire,
       sansRecit,
       marque,

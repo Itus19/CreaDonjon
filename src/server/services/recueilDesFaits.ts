@@ -1,0 +1,26 @@
+import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { fait, type FaitADire, type FaitNarrable } from "@/src/core/plume/fait";
+
+/**
+ * V4-303 — Le recueil des faits typés d'un tour.
+ *
+ * Un tour appelle des dizaines de services qui rendent leurs faits en phrases
+ * (`string[]`), à travers autant de signatures. Plutôt que de doubler chacune,
+ * le recueil accompagne l'exécution du tour (`AsyncLocalStorage`, de Node) : où
+ * que l'on soit dedans, `dire(…)` rend la phrase et y range le fait. À la fin,
+ * l'événement garde les faits dont il montre la phrase (`rangerLesFaits`).
+ *
+ * Deux tours joués en même temps ont chacun le leur. Hors d'un recueil, `dire`
+ * rend la phrase et rien d'autre : un service reste appelable seul, à la table.
+ */
+const recueil = new AsyncLocalStorage<FaitNarrable[]>();
+
+/** Joue `jouer` avec un recueil neuf. */
+export const recueillir = <T>(jouer: () => Promise<T>): Promise<T> => recueil.run([], jouer);
+/** Rend la phrase du fait, et le range. */
+export const dire = (f: FaitADire): string => fait(recueil.getStore() ?? [], f);
+/** Range des faits que le noyau a déjà mis en phrases. */
+export const recevoir = (types: readonly FaitNarrable[]): void => void recueil.getStore()?.push(...types);
+/** Ce qui a été dit jusqu'ici. */
+export const faitsRecueillis = (): readonly FaitNarrable[] => [...(recueil.getStore() ?? [])];
