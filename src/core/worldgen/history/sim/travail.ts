@@ -106,4 +106,3 @@ export function possedantsDeLHistoire(state: WorldSimState, monde: MondeSim, i: 
   const t = villeDuTravailDeLHistoire(state, monde, i, v, forme);
   return t === null ? undefined : Math.round(100 * partDesPossedants(t)) / 100;
 }
-

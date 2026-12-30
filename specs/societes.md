@@ -2265,6 +2265,8 @@ Ce même chiffre sert à trois endroits, et à eux seuls :
 
 C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages atteint les gens : aucun autre effet sur la condition n'est ajouté. Les seuils sont un choix maison.
 
+*Fait (V4-349) :* `economie/services.ts` ; la ville garde au présent (`history_present.services`) sa richesse, ses vivres et le prix du travail, rapportés à l'ordinaire du monde ; tout prix s'en déduit à la lecture. Le prix du travail se rapporte à celui de la ville du milieu : *mesuré* sur Anteau, neuf villes sur dix d'un vieux monde sont pleines, et sans cela presque toutes auraient payé moins que la table. L'aisance d'une personne qui vit de ses bras suit ce rapport **à la place** de la richesse de la ville et de la disette, pour qu'aucune ne compte deux fois ; au-dessus de 1,3 elle monte d'un cran, jusqu'à « juste assez ». L'embauche et la condition lisent le gage d'ici ; le travail du personnage le lira avec V4-334, les cartes de prix et le train de vie avec V4-351.
+
 ### 10.4 Le logement
 
 **À qui sont les murs** : un axe fermé par ville, `landlord`, déduit comme les axes du §5.

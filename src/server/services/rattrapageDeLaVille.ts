@@ -7,6 +7,7 @@ import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/schemas/blocks/settlement";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
+import { avecLesVivres } from "@/src/core/economie/vivres";
 import { entreesDesEvenements, fusionnerEntrees, presentApres } from "@/src/core/worldgen/history/absence";
 import { avecLaNatureDe, presentDe, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
 import { rattraperLesVilles, villesAuMemePas } from "@/src/core/worldgen/history/rattrapage";
@@ -98,6 +99,7 @@ export async function rattraperLaVilleDeLaScene(
       if (c.saisons === 0 || !histoire || !frais) continue;
       histoire = avecLaNatureDe(resumeApresLeRattrapage(histoire, c.siteId, frais, etat.year) ?? histoire, c.siteId, c.nature);
     }
+    if (histoire) histoire = avecLesVivres(g.world, histoire);
     // V4-285 : une saison ne change que le présent et l'instantané : seul le bloc de la saison s'écrit, une fois pour toutes les villes.
     const ecrit = await ecrireLeMonde(supabase, { carte, suivant: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) }, parties: ["saison"], userId: p.userId });
     if (!ecrit.ok) {
