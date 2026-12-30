@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §2 · ADR 0198.
+
 **Objectif.** Environ 680 faits sont aujourd'hui des phrases françaises écrites en dur dans les services (`faits.push`). On ne peut ni les varier, ni les fondre, ni les accorder. Une fois le ticket fait, un fait est une donnée (qui, fait quoi, à qui, avec quoi, quelle issue, quels chiffres), et sa phrase actuelle n'est plus que sa tournure par défaut.
 
 **À faire.**

@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §2, §3 et §13 c · ADR 0198.
+
 **Objectif.** Le combat garde ses phrases d'origine (« touche (17 contre CA 15), 8 dégâts tranchants »). Une fois le ticket fait, la plume raconte le coup d'après ce que le moteur sait : l'arme, le type de dégâts, la marge du jet, la part de points de vie perdue, l'état de la cible, et les chiffres restent dessous.
 
 **À faire.**

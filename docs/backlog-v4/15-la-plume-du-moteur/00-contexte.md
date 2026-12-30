@@ -75,7 +75,7 @@ Licences et tailles lues sur le registre npm ; les licences des données sont à
 ## Ordre
 
 ```
-Concevoir   V4-302 (spec et ADR)
+Concevoir   V4-302 (spec et ADR) : fait, `specs/plume-du-moteur.md`, ADR 0198
 Le socle    V4-304 (grammaire) ─▶ V4-312 (atelier et banc)
             V4-303 (fait typé, famille par famille)      V4-305 (accord)
 Raconter    V4-306 (plan du récit) ─▶ V4-307 (déductions sensibles) ─▶ V4-308 (registres) ─▶ V4-311 (mémoire)

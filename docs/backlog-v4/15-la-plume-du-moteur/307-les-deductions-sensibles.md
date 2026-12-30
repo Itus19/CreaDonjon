@@ -2,12 +2,14 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §5 · ADR 0198.
+
 **Objectif.** Le texte de scène n'a le droit à aucun détail d'ambiance, par peur d'inventer. Une fois le ticket fait, la plume **déduit** ce qu'on voit, entend et sent de ce que le moteur sait déjà : nuit et une flamme donnent « pénombre », « lueur », « ombres » ; pluie sous un toit donne un tambourinement ; une salle pleine, un brouhaha ; un étal de poisson, son odeur.
 
 **À faire.**
 - `src/core/plume/sensible.ts`, pur, tests d'abord : des règles « état du jeu, donc champ lexical », lues sur la lumière (`Lighting`, sources de lumière portées et posées), la météo perçue, le nombre de présents, la sorte de lieu et de pièce, le biome, la saison, l'heure, les denrées de l'étal, les blessures.
 - Chaque déduction porte sa cause : la plume peut la montrer (survol ou mode de vérification), et un test refuse une déduction sans cause.
-- Les champs lexicaux (`src/i18n/plume/champsFr.ts`) : noms, adjectifs, verbes et images par champ et par sens (vue, ouïe, odorat, toucher), rangés par registre. Écrits pendant le développement, avec l'aide d'un réseau d'associations libre comme source d'idées (JeuxDeMots, licence à confirmer par V4-302), relus à la main.
+- Les champs lexicaux (`src/i18n/plume/champsFr.ts`) : noms, adjectifs, verbes et images par champ et par sens (vue, ouïe, odorat, toucher), rangés par registre. Écrits pendant le développement, relus à la main. JeuxDeMots et le thésaurus de Grammalecte peuvent servir de lecture ; aucune de leurs données n'est copiée (spec §15).
 - Les champs se branchent dans les tournures par symbole (« {lumiere.nom} », « {foule.bruit} »), V4-304.
 - Au plus une ou deux touches sensibles par texte, et pas la même que la fois d'avant (V4-311).
 

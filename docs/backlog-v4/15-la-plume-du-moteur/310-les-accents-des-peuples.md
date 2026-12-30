@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §9 · ADR 0198.
+
 **Objectif.** Après V4-309, une personne peut avoir un défaut de prononciation, mais tout le monde parle sans accent. Une fois le ticket fait, chaque peuple (ou contrée) a deux ou trois règles d'accent tirées de la graine du monde (les r roulés écrits « rr », les finales avalées, un « ch » pour « s »), quelques mots de son parler, et une personne loin de chez elle les garde.
 
 **À faire.**

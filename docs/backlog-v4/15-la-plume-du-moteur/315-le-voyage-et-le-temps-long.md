@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §2 et §8 · ADR 0198.
+
 **Objectif.** Hors de la scène et du combat, les faits restent des lignes de journal : une étape de route, une nuit, un achat, une semaine qui passe. Une fois le ticket fait, ces familles passent au fait typé et la plume les raconte, avec le résumé qui convient à une longue durée.
 
 **À faire.**
