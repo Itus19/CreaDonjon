@@ -295,7 +295,7 @@ export default function EcranDeCombatJoueuse({
     <>
       {/* V4-166 : le plan tient dans son panneau (il en débordait sous le bouton « Plan ▾ » sur téléphone). */}
       <section className={`flex min-h-0 flex-col ${PANNEAU}`} style={{ flex: `${fraction} 1 0` }} data-testid="plan-joueuse">
-        <div className="min-h-0 flex-1 overflow-hidden">{plan}</div>
+        <div className="zone-defilante flex-1">{plan}</div>
       </section>
       {basculePlan}
       {poignee}
@@ -337,7 +337,7 @@ export default function EcranDeCombatJoueuse({
         </p>
       )}
       {colonnes ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)_23rem] gap-2">
+        <div className="grid min-h-0 flex-1 grid-cols-[clamp(15rem,20cqi,17rem)_minmax(0,1fr)_clamp(20rem,32cqi,23rem)] gap-2">
           <aside className={`min-h-0 overflow-y-auto ${PANNEAU}`} aria-label={tb("ordreDuTour")}>
             <OrdreDuTourCompact lignes={lignes} selectionId={selectionId} campDe={(id) => participants.find((p) => p.id === id)?.side === "ally"} onSelection={setSelectionId} />
           </aside>

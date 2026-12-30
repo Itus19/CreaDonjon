@@ -39,7 +39,7 @@ export default function JeuMjDistance() {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="zone-defilante flex-1">
         <FilADistance
           feed={view.feed}
           requests={view.requests}

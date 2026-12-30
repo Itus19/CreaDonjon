@@ -1,6 +1,8 @@
 import { figureDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { InfoboxBlockData } from "../../schemas/blocks/infobox";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
+import { encadreDesTraits, generationsEntre, tirerLesTraits, traitsDeLaMaison, type PersonneATirer } from "../traits";
+import { facteurDeVie, type EspeceDePeuple } from "../longevite";
 import type { AbstractWorld } from "../world";
 import type { LigneHistoire } from "./histoire";
 
@@ -66,6 +68,27 @@ export function infoboxDeFigure(f: FigureDuResume, resume: HistorySummary, world
   if (f.houseName) entries.push({ label: "Maison", value: f.houseName });
   if (etat) entries.push({ label: "État", value: etat });
   return { __v: 1, entries };
+}
+
+/** Une figure vivante passé cet âge a les cheveux de son âge ; un peuple qui vit huit fois plus longtemps blanchit huit fois plus tard (V4-41). */
+const AGE_DES_CHEVEUX_BLANCS = 65;
+
+/**
+ * V4-33 — Le physique d'une figure, à graine fixe : tiré chez les gens de sa
+ * ville (`peuples`) et, si elle est d'une maison, dans les traits que cette
+ * maison se transmet de génération en génération depuis sa souche. Deux
+ * figures d'une même maison, à un siècle d'écart, ont un air de famille.
+ * `especes` : celles des peuples de la carte ; une figure d'un peuple elfe est
+ * elfe, où qu'elle ait vécu.
+ */
+export function traitsDeFigure(f: FigureDuResume, resume: HistorySummary, gens: { graine: number; peuples: PersonneATirer["peuples"]; especes?: ReadonlyMap<string, EspeceDePeuple> }): InfoboxBlockData {
+  const espece = f.cultureId === null ? undefined : gens.especes?.get(f.cultureId);
+  const especes = espece ? { species: espece.key, ancestries: [] } : undefined;
+  const age = (f.deathYear ?? resume.presentYear) - f.birthYear;
+  const texte = age >= AGE_DES_CHEVEUX_BLANCS * facteurDeVie(espece) ? "âgé" : "";
+  const ainee = f.houseId === null ? f.birthYear : Math.min(...(resume.figures ?? []).map(figureDuResume).filter((g) => g.houseId === f.houseId).map((g) => g.birthYear), f.birthYear);
+  const lignee = f.houseId === null ? null : traitsDeLaMaison(gens.graine, f.houseId, generationsEntre(ainee, f.birthYear), gens.peuples, especes);
+  return encadreDesTraits(tirerLesTraits({ id: f.id, texte, peuples: gens.peuples, ...(especes ? { especes } : {}), ...(lignee ? { parents: [lignee, lignee] } : {}) }));
 }
 
 /** Ce que l'identifiant d'un événement dit quand la frise ne l'a pas gardé. */

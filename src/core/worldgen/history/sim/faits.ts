@@ -3,6 +3,7 @@ import type { HistoryEvent } from "../simulate";
 import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
 
 /**
  * V4-220 (ADR 0182 points 3 et 4, specs/histoire-du-monde.md §13.8) — les
@@ -51,6 +52,8 @@ export const zFaitQuiPese = z.object({
   source: z.enum(["personnage", "vie_du_monde"]),
   rang: z.enum(RANGS_DE_NOTABLE).optional(),
   agregat: z.enum(AGREGATS_QUI_REMONTENT).optional(),
+  /** V4-216 — `bande_touchee` : les chefs que le personnage a tués, en plus des morts que compte `force`. */
+  chefs: z.number().int().min(1).max(10).optional(),
   /** Ce que la frise en dira, écrit par le moteur. */
   titre: z.string().min(1).max(300).optional(),
 });
@@ -108,7 +111,7 @@ function poids(f: FaitQuiPese): number {
 /** Ajoute un fait à la liste : même identifiant, un seul fait. Au-delà de `FAITS_MAX`, les plus légers tombent. */
 export function cumuler(liste: readonly FaitQuiPese[], fait: FaitQuiPese): FaitQuiPese[] {
   const deja = liste.find((f) => f.id === fait.id);
-  const suite = deja ? liste.map((f) => (f === deja ? { ...f, ...fait, force: reunir(f.genre, f.force, fait.force) } : f)) : [...liste, fait];
+  const suite = deja ? liste.map((f) => (f === deja ? { ...f, ...fait, force: reunir(f.genre, f.force, fait.force), ...(f.chefs || fait.chefs ? { chefs: Math.min(10, (f.chefs ?? 0) + (fait.chefs ?? 0)) } : {}) } : f)) : [...liste, fait];
   if (suite.length <= FAITS_MAX) return suite;
   const gardes = new Set([...suite].sort((a, b) => poids(b) - poids(a) || a.id.localeCompare(b.id)).slice(0, FAITS_MAX));
   return suite.filter((f) => gardes.has(f));
@@ -215,10 +218,25 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
         // Une frise et rien d'autre : ce que le personnage a fait se retient.
         case "haut_fait":
           break;
-        // Les bandes (V4-216) et les captifs (V4-219) n'ont pas encore d'état dans l'histoire : le fait se jette.
-        case "bande_touchee":
-        case "captifs_liberes":
-          continue;
+        // V4-219 : les gens délivrés rejoignent la population libre ; sans personne à délivrer, le fait se jette.
+        case "captifs_liberes": {
+          const tenus = i < 0 ? 0 : (state.servitude?.asservis[i] ?? 0);
+          if (tenus <= 0 || pop <= 0 || force <= 0) continue;
+          state.servitude!.asservis[i] = Math.max(0, tenus - force / pop);
+          break;
+        }
+        // V4-216 : ses morts, puis la moitié du reste qui la quitte quand son chef tombe ; un autre prend la suite, ou il n'y a plus de bande.
+        case "bande_touchee": {
+          const bande = state.bandes?.find((b) => b.id === f.bande);
+          if (!bande) continue;
+          bande.effectif = apresLesPertes(bande.effectif, force, f.chefs ?? 0);
+          bande.chefs += f.chefs ?? 0;
+          if (bande.effectif < EFFECTIF_MIN) {
+            state.bandes = state.bandes!.filter((b) => b !== bande);
+            emit(evenementDeBande(bande, monde, "personnage", year), { kind: bande.cause, because: [...bande.because] });
+          }
+          break;
+        }
       }
       if (ville !== undefined) comptes.set(f.id, f.force);
       emit(

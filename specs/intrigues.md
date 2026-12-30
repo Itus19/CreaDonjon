@@ -371,7 +371,7 @@ Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la r
 |---|---|
 | Les maisons régnantes du passé (`lineages.ts`), leurs usurpations et exils | Les familles de **toute** personne au présent, notables ou non |
 | Les règles de succession par peuple (V4-44) | Les querelles qui en naissent à hauteur de personne ; sans V4-44, l'aînesse |
-| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes |
+| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes. V4-49 est fait : le foyer calculé suit `situationIntimeDe` (`specs/histoire-du-monde.md` §29.4), le gabarit `secret_d_amour` et sa condition `hidden_love` |
 | L'hérédité des traits (V4-33) | Rien : l'air de famille la suit quand elle est faite |
 | Le bloc de généalogie et les relations écrites à la main | Rien ne les contredit : le wiki l'emporte toujours |
 
@@ -484,6 +484,9 @@ Tout reste une liste fermée, lue par du code (règle 7).
 | Condition `absent` (V4-241) | `{ kind: "absent", in: [...] }` : `dead`, `missing`, `imprisoned`, `fled`, `away` (vit ailleurs) | Le prisonnier d'une évasion, la personne dont on prend le nom |
 | Condition `knows_wrong_of` (V4-241) | `{ kind: "knows_wrong_of", author }` : dans `knownBy` d'un tort vivant de ce rôle, sans en être la victime | Le témoin gênant |
 | Condition `wronged` (V4-241) | `{ kind: "wronged", bearer }` : auteur d'un tort vivant que ce rôle porte, et dont il connaît l'auteur | La cible d'une dette de sang |
+| Condition `in_need` (V4-221) | `{ kind: "in_need" }` : une pression matérielle de 50 au moins (`specs/vie-du-monde.md` §16) | La besogne du manque |
+| Condition `tempted_by_band` (V4-221, V4-216) | `{ kind: "tempted_by_band" }` : le manque et le caractère la poussent vers une bande qui tient une route de la ville ; ni ligne rouge, ni enfant | L'appel de la bande |
+| Condition `institution` (V4-39) | `{ kind: "institution", in: [clés] }` : une personne qui est d'une de ces institutions de la ville (`specs/histoire-du-monde.md` §27) | La mainmise |
 | Effet `release` (V4-241) | `{ kind: "release", role }` : la personne disparue ou emprisonnée est rendue à la ville | La fin d'un enlèvement |
 | Effet `reveal` (V4-241) | `{ kind: "reveal", witness, author }` : les porteurs des torts de l'auteur que ce témoin connaît entrent dans `knownBy` | Le témoin qu'on n'a pas fait taire |
 
@@ -545,8 +548,11 @@ Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize a
 | `evasion_d_un_prisonnier` | `love`, `protection`, `duty` | prisonnier (état `imprisoned`), geôlier, complice | le geôlier approché (taverne) · la clé (travail) · la nuit | `betrayal` du geôlier / `imprisonment` |
 | `dette_de_sang` | `duty`, `protection` | créancier (à qui l'on doit la vie), cible du service exigé | le rappel de la dette (logis) · le service demandé · l'acte | celui de l'acte exigé / `broken_oath` |
 | `temoin_genant` | `serenity`, `comfort` | témoin (dans `knownBy` d'un tort de l'instigateur), complice ? | l'argent offert (taverne) · la menace (logis) · le silence imposé | `death` ou `abduction`, ou la fuite du témoin (état `fled`, sans tort) / le témoin parle : il entre dans `knownBy` des porteurs |
+| `besogne_du_manque` (V4-221) | `wealth`, `equipment` | une personne adulte dans le besoin (`in_need`), qui sera volé (marchand, noble, prêtre, artisan) | l'offre (taverne) · la besogne · le prix du silence (logis) | la crainte de l'exécutant·e et `crime` +3 / l'exécutant·e en prison |
+| `l_appel_de_la_bande` (V4-221) | `wealth`, `conquest`, `equipment`, `comfort` ; malfrat, pilier de bar, joueur, mercenaire ou marchand ambulant | qui pense à partir (`tempted_by_band`, adulte), un proche facultatif | la tournée offerte (taverne) · la promesse · la nuit du départ (logis) | la personne part (`fled`) et `crime` +3 / la confiance retombe, `cohesion` +2 |
+| `la_mainmise` (V4-39) | `wealth`, `reputation`, `duty`, `faith` ; membre d'une guilde marchande, d'un ordre ou du tribunal | qui tient tête (membre du conseil, des corps de métiers, d'une école, d'une maison de secours ou d'une confrérie), un témoin facultatif | la visite (logis) · la pression · le jour du vote (taverne) | la cible plie, `corruption` +4 / la ville se resserre, `cohesion` +4 |
 
-**Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur trente-six ont ainsi une issue qui tue.
+**Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur quarante ont ainsi une issue qui tue.
 - `enlevement_contre_rancon` rend la victime à ses deux issues (effet `release`) ; `disparition`, déjouée, la rend aussi.
 - `lynchage` : l'instigateur est le meneur, puisque c'est contre lui que les proches portent la mort ; la première voix de la foule est un complice facultatif.
 - `corruption_d_un_juge`, déjouée : le déshonneur est subi par le juge, contre qui l'a acheté. `evasion_d_un_prisonnier` : la trahison est subie par le geôlier.

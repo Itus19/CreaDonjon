@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import CarteDeDemande from "@/components/shared/demande/CarteDeDemande";
 import DieIcon from "@/components/shared/DieIcon";
 import Dropdown from "@/components/shared/Dropdown";
+import { POUR_FAIRE_PARLER } from "@/src/core/rules/conversation";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { CarreDe, useBruit } from "@/components/shared/DeAnime";
 import { DIE_SHAPES, type DieSides } from "@/src/core/dice/dieSides";
@@ -107,8 +108,10 @@ export default function PastilleJet({
   const attaque = demande.kind === "weapon_attack";
   const test = demande.kind === "skill_check" || demande.kind === "ability_check" || demande.kind === "saving_throw";
   const [rejoue, setRejoue] = useState(false);
+  /** V4-230 : quelqu'un hésite à répondre ; l'Influence le fait parler, et renoncer ne coûte pas de tour. */
+  const hesite = demande.influence?.sujet !== undefined;
   const optionsTest = actions
-    .filter((a) => a.kind in GROUPES)
+    .filter((a) => (hesite ? a.kind === "skill_check" && POUR_FAIRE_PARLER.has(a.id) : a.kind in GROUPES))
     .map((a) => ({ value: `${a.kind}:${a.id}`, label: a.label, groupe: GROUPES[a.kind] }));
 
   async function rejouer(choice: Parameters<typeof rejouerDemande>[0]["choice"]) {

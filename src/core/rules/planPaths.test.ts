@@ -24,6 +24,12 @@ describe("la distance à pied sur le plan (V3.2-127)", () => {
     expect(d(enFace)).toBeGreaterThan(12);
   });
 
+  it("V4-258 : qui traverse les meubles passe tout droit, à double coût dans la matière", () => {
+    const plan = { ...vide, furniture: [meuble("le comptoir", 0, 2.5, 8, 1)] };
+    const d = walkDistances(plan, { x: 1.25, y: 1.25 }, { traverseLesMeubles: true });
+    expect(d({ x: 1.25, y: 4.75 })).toBeCloseTo(4.5, 5);
+  });
+
   it("un endroit enclos est hors d'atteinte", () => {
     const plan = { ...vide, furniture: [meuble("mur-n", 6, 0, 4, 0.5), meuble("mur-o", 6, 0, 0.5, 6)] };
     const d = walkDistances(plan, { x: 1.25, y: 1.25 });

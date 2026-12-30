@@ -4,6 +4,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { seLibererDeLaZone } from "@/src/server/services/liberationDeZone";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
 const zCorps = z.object({ participantId: z.string().uuid(), zoneId: z.string().min(1).max(300) }).strict();

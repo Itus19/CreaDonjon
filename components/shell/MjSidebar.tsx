@@ -158,51 +158,53 @@ export default function MjSidebar({
               ailleurs. `min-h-0` est ce qui autorise cet enfant a descendre
               sous la taille de son contenu — sans lui, `flex-1` ne borne rien
               et l'imposerait a son parent. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto md:gap-0.5 md:overflow-x-hidden md:p-2">
-            {jeuADistance && !replie && (
-              <Link
-                href={hrefDistance}
-                className={`flex items-center justify-between rounded px-2 py-1.5 text-sm font-medium transition-colors hover:bg-panel-raised ${
-                  pathname === hrefDistance ? "bg-panel-raised text-accent" : "text-ink"
-                }`}
-              >
-                {tDistance("navMj")}
-              </Link>
-            )}
-            {replie ? (
-              // Replie : une seule ligne « Outils », dont le menu flottant liste les outils.
-              <RailRow
-                icone={<IconeRail nom="outils" />}
-                libelle={tShell("outils")}
-                badge={unreadCount + demandesAFixer + devoirsAValider}
-                actif={tools.some((tool) => pathname === mjToolHref(worldSlug, tool.key))}
-                menu={(fermer) =>
-                  tools.map((tool) => (
-                    <MjToolLink
-                      key={tool.key}
-                      worldSlug={worldSlug}
-                      toolKey={tool.key}
-                      label={tool.label}
-                      active={pathname === mjToolHref(worldSlug, tool.key)}
-                      badge={badgeDe(tool.key)}
-                      onNavigate={fermer}
-                      dansMenu
-                    />
-                  ))
-                }
-              />
-            ) : (
-              tools.map((tool) => (
-                <MjToolLink
-                  key={tool.key}
-                  worldSlug={worldSlug}
-                  toolKey={tool.key}
-                  label={tool.label}
-                  active={pathname === mjToolHref(worldSlug, tool.key)}
-                  badge={badgeDe(tool.key)}
+          <div className="flex min-h-0 flex-1 flex-col md:p-2">
+            <div className="zone-defilante zone-du-rail flex flex-1 flex-col gap-1 md:gap-0.5">
+              {jeuADistance && !replie && (
+                <Link
+                  href={hrefDistance}
+                  className={`flex items-center justify-between rounded px-2 py-1.5 text-sm font-medium transition-colors hover:bg-panel-raised ${
+                    pathname === hrefDistance ? "bg-panel-raised text-accent" : "text-ink"
+                  }`}
+                >
+                  {tDistance("navMj")}
+                </Link>
+              )}
+              {replie ? (
+                // Replie : une seule ligne « Outils », dont le menu flottant liste les outils.
+                <RailRow
+                  icone={<IconeRail nom="outils" />}
+                  libelle={tShell("outils")}
+                  badge={unreadCount + demandesAFixer + devoirsAValider}
+                  actif={tools.some((tool) => pathname === mjToolHref(worldSlug, tool.key))}
+                  menu={(fermer) =>
+                    tools.map((tool) => (
+                      <MjToolLink
+                        key={tool.key}
+                        worldSlug={worldSlug}
+                        toolKey={tool.key}
+                        label={tool.label}
+                        active={pathname === mjToolHref(worldSlug, tool.key)}
+                        badge={badgeDe(tool.key)}
+                        onNavigate={fermer}
+                        dansMenu
+                      />
+                    ))
+                  }
                 />
-              ))
-            )}
+              ) : (
+                tools.map((tool) => (
+                  <MjToolLink
+                    key={tool.key}
+                    worldSlug={worldSlug}
+                    toolKey={tool.key}
+                    label={tool.label}
+                    active={pathname === mjToolHref(worldSlug, tool.key)}
+                    badge={badgeDe(tool.key)}
+                  />
+                ))
+              )}
+            </div>
           </div>
         </RailPart>
         <OutilsDalle worldSlug={worldSlug} />

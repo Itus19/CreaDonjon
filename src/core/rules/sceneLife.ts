@@ -19,6 +19,11 @@ import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi"
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
+import { bandeQuiRecrute, conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
+import type { InstitutionPresente } from "../worldgen/societe";
+import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
+import { maturiteParDefaut, phraseDeLaSituation, phraseDeLIntime, situationAuSecret, situationIntimeDe, type PersonneIntime } from "../worldgen/intimeEnVille";
+import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
@@ -308,6 +313,9 @@ interface GensDIci {
   age: number;
   seed: number | null;
   people: string | null;
+  /** Tient le lieu où il se trouve. */
+  chef: boolean;
+  archetype: string | null;
 }
 
 /** Les présents qui vivent ici : les gens calculés (personnel, habitués), et les PNJ du wiki qui y travaillent et dont l'âge est connu. */
@@ -317,7 +325,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
   const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
   const calcules = gens
     .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
-    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people }] : []));
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head", archetype: o.archetype }] : []));
   // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
   const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
   const duWiki = pnj.flatMap((p) => {
@@ -325,7 +333,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
     const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
     if (o && (o.role === "lodger" || o.role === "passing")) return [];
     const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
-    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null }];
+    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head", archetype: o?.archetype ?? null }];
   });
   return [...duWiki, ...calcules];
 }
@@ -333,6 +341,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
 /** Au plus tant de présents dont le passé se dit en un tour, et tant de marques de la ville. */
 const PASSES_DITS = 2;
 const MARQUES_DITES = 2;
+const STATUTS_DITS = 2;
 
 /**
  * V4-50 (specs/histoire-du-monde.md §24) — la violence du lieu, réservée au
@@ -347,16 +356,140 @@ export function secretDeLaViolence(scene: SceneState | null, annee: number | nul
   const regime = regimeDeLaVie(life);
   const violence = violenceDeLaVille(life.settlement, regime, loiDeLaVille(life.settlement, regime), annee);
   const marques = (present.scars ?? []).slice(0, MARQUES_DITES).map((m) => direLaMarque(m, reglages));
-  const passes = annee === null ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
-    if (g.seed === null) return [];
-    const adulte = especeDe({ people: g.people }, present.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  // V4-219 : ce que la loi du lieu fait de la servitude, et le statut de deux présents.
+  const { bondage } = present;
+  const adulteDe = (g: GensDIci) => especeDe({ people: g.people }, present.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  const gens = gensDIci(scene, life, present, pnj);
+  const statuts = new Map(gens.flatMap((g) => {
+    const statut = g.seed === null ? null : statutDeLaPersonne({ seed: g.seed, age: g.age, adulte: adulteDe(g), chef: g.chef }, life.settlement);
+    return statut === null ? [] : [[g, statut] as const];
+  }));
+  const servitude = bondage === undefined || (bondage.share === 0 && bondage.market === "none") ? [] : [{ name: "La servitude dans la ville", text: phraseDeLaServitude(bondage, reglages) }];
+  const passes = annee === null ? [] : gens.flatMap((g) => {
+    if (g.seed === null || statuts.has(g)) return [];
+    const adulte = adulteDe(g);
     const passe = passeViolent({ seed: g.seed, age: g.age, adulte, people: g.people }, life.settlement, violence, annee);
     return passe === null ? [] : [{ name: g.name, text: `Son passé, que cette personne ne dit pas d'elle-même : ${direLePasse(passe, reglages)} Cela se devine à un geste, un silence ou une colère.` }];
   });
   return [
     { name: "La violence dans la ville", text: `${phraseDeLaViolence(violence)} Montre-la par ce que les gens évitent ou tolèrent ; une agression n'a lieu que quand un fait du tour le dit.` },
     ...(marques.length > 0 ? [{ name: "Ce qui a marqué la ville", text: `${marques.join(" ")} Les murs, les noms des rues et les vieilles rancunes le rappellent encore.` }] : []),
+    ...servitude,
+    ...(bondage === undefined ? [] : [...statuts].slice(0, STATUTS_DITS).map(([g, statut]) => ({ name: g.name, text: `Son statut : ${direLeStatut(statut, bondage, reglages)}` }))),
     ...passes.slice(0, PASSES_DITS),
+  ];
+}
+
+/** V4-221 — ce qu'une fiche du wiki dit d'une personne pour juger de sa condition. */
+export interface FicheDeCondition {
+  entityId: string;
+  /** Son âge, s'il est connu. */
+  age: number | null;
+  /** L'archétype de sa fiche (choisi à la main, ou suggéré par son métier) ; `null` : celui de la place qu'elle tient ici. */
+  archetype: string | null;
+  psyche: PsycheDeCondition;
+  /** Ce que les intrigues ont fait d'elle (`manqueDesIntrigues`). */
+  ruinee?: boolean;
+  demunie?: boolean;
+  /** Sa dose lui manque en ce moment (V4-218). */
+  enManque?: boolean;
+}
+
+const attachesDuLieu = (life: SceneLife, day: number): Occupant[] => attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, day, life.workers);
+
+/** L'âge, sous la forme que la condition attend : un âge connu, face à l'âge adulte de son espèce. */
+function ageDeCondition(age: number | null, people: string | null, life: SceneLife): Pick<PersonneDeCondition, "age" | "adulte"> {
+  const adulte = especeDe({ people }, life.settlement.history_present?.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  return age === null ? { adulte } : { age, adulte };
+}
+
+/** La personne calculée d'une place du lieu, telle que la condition la lit. */
+const personneDuLieu = (o: Occupant, life: SceneLife): PersonneDeCondition => ({
+  seed: o.seed,
+  archetype: o.archetype,
+  chef: o.role === "head",
+  ...ageDeCondition(ageDeLOccupant(o, life.settlement.history_present?.species), o.people, life),
+});
+
+/** La condition d'un PNJ du wiki dans la ville de la scène : une personne ancrée garde celle qu'elle avait avant d'avoir une page. */
+export function conditionDuPnj(life: SceneLife, day: number, f: FicheDeCondition): { personne: PersonneDeCondition; condition: Condition } {
+  const place = attachesDuLieu(life, day).find((o) => o.entityId === f.entityId);
+  const personne: PersonneDeCondition = {
+    seed: life.workers.find((w) => w.entityId === f.entityId)?.seed ?? graineDeLaCondition(life.settlement, f.entityId),
+    archetype: f.archetype ?? place?.archetype ?? null,
+    chef: place?.role === "head",
+    ...(f.ruinee ? { ruinee: true } : {}),
+    ...(f.demunie ? { demunie: true } : {}),
+    ...(f.enManque ? { enManque: true } : {}),
+    ...ageDeCondition(f.age, place?.people ?? null, life),
+  };
+  return { personne, condition: conditionDe(personne, life.settlement) };
+}
+
+/** Au plus tant de présents dont le manque se dit en un tour. */
+const MANQUES_DITS = 2;
+
+/**
+ * V4-221 (specs/vie-du-monde.md §16) — les présents que le manque tient le
+ * plus, réservés au MJ : ce qui se voit d'eux, la dette qu'ils cachent, et ce
+ * que ce manque pourrait leur faire faire. `apparence` : l'aisance que montre
+ * le personnage ; `enManque` : ceux à qui leur dose manque (V4-218). Une personne qu'on tient n'y est pas : son statut se dit déjà (V4-219).
+ */
+export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (FicheDeCondition & { name: string })[], apparence: Aisance, enManque: ReadonlySet<string> = new Set()): { name: string; text: string }[] {
+  const life = scene?.life;
+  if (!scene || !life || life.locationId !== scene.locationId) return [];
+  const vus = visibles(scene);
+  const calcules = attachesDuLieu(life, scene.time.day)
+    .filter((o) => !o.entityId && vus.has(occupantId(o)))
+    .map((o) => {
+      const personne = { ...personneDuLieu(o, life), enManque: enManque.has(occupantId(o)) };
+      return { name: vus.get(occupantId(o)) || occupantLabel(o), personne, condition: conditionDe(personne, life.settlement), psyche: psycheCalculee(o.seed) };
+    });
+  const duWiki = pnj.map((f) => ({ name: f.name, psyche: f.psyche, ...conditionDuPnj(life, scene.time.day, { ...f, enManque: enManque.has(f.entityId) }) }));
+  return [...duWiki, ...calcules]
+    .filter((x) => x.condition.statut !== "enslaved" && pression(x.condition) >= DANS_LE_BESOIN)
+    .sort((a, b) => pression(b.condition) - pression(a.condition))
+    .slice(0, MANQUES_DITS)
+    .map((x) => ({
+      name: x.name,
+      text: [
+        // V4-39 : sa classe, quand c'est celle qu'on tient à l'écart.
+        classeDeLaPersonne(personneDeSociete(x.personne, life.settlement), x.condition.aisance) === "outcasts" ? "Cette personne est de celles qu'on tient à l'écart." : "",
+        phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence, bandeQuiRecrute(life.settlement)),
+      ]
+        .filter((t) => t !== "")
+        .join(" "),
+    }));
+}
+
+/** V4-39 — l'institution de la ville dont est cette personne calculée ; quelqu'un qui passe n'est d'aucune. */
+export function institutionDuPresent(life: SceneLife, o: Occupant): InstitutionPresente | null {
+  if (o.role !== "head" && o.role !== "staff" && o.role !== "regular") return null;
+  return institutionDeLaPersonne(personneDeSociete(personneDuLieu(o, life), life.settlement), life.settlement);
+}
+
+/** Au plus tant de présents dont l'appartenance se dit en un tour. */
+const APPARTENANCES_DITES = 2;
+
+/**
+ * V4-39 (specs/histoire-du-monde.md §27) — ce qui tient la ville, réservé au
+ * MJ : ses classes, ses institutions et ce qu'elles veulent, et qui, parmi les
+ * présents, en est. Celle qui se cache se dit d'abord : on ne la devine pas.
+ */
+export function secretDeLaSociete(scene: SceneState | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present?.society) return [];
+  const ville = phraseDeLaSociete(present.society);
+  const gens = present.society.institutions.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    if (g.seed === null) return [];
+    const x = institutionDeLaPersonne(personneDeSociete({ seed: g.seed, archetype: g.archetype, chef: g.chef, ...ageDeCondition(g.age, g.people, life) }, life.settlement), life.settlement);
+    return x === null ? [] : [{ name: g.name, x }];
+  });
+  const cachees = (a: { x: InstitutionPresente }) => (estCachee(a.x.key) ? 0 : 1);
+  return [
+    ...(ville === "" ? [] : [{ name: "Ce qui tient la ville", text: ville }]),
+    ...[...gens].sort((a, b) => cachees(a) - cachees(b)).slice(0, APPARTENANCES_DITES).map(({ name, x }) => ({ name, text: direLAppartenance(x) })),
   ];
 }
 
@@ -387,6 +520,66 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
 }
 
+/** V4-49 — ce qu'une fiche du wiki dit d'une personne pour juger de sa situation intime. */
+export interface FicheIntime {
+  entityId: string;
+  age: number | null;
+  archetype: string | null;
+  penchants: NonNullable<PersonneIntime["penchants"]>;
+  style: PersonneIntime["style"];
+  unionEcrite: "married" | "couple" | null;
+  amourCache?: boolean;
+}
+
+const maturiteDe = (people: string | null, life: SceneLife): number => especeDe({ people }, life.settlement.history_present?.species)?.adult ?? maturiteParDefaut(life.settlement);
+
+/** La personne d'une fiche, telle que l'intime la lit : une personne ancrée garde l'âge et la graine qu'elle avait avant d'avoir une page. */
+export function personneIntime(life: SceneLife, day: number, f: FicheIntime): PersonneIntime {
+  const place = attachesDuLieu(life, day).find((o) => o.entityId === f.entityId);
+  const seed = life.workers.find((w) => w.entityId === f.entityId)?.seed;
+  return {
+    seed: seed ?? graineDeLaCondition(life.settlement, f.entityId),
+    age: f.age ?? (place && seed !== undefined ? ageDeLOccupant(place, life.settlement.history_present?.species) : null),
+    adulte: maturiteDe(place?.people ?? null, life),
+    archetype: f.archetype ?? place?.archetype ?? null,
+    penchants: f.penchants,
+    style: f.style,
+    unionEcrite: f.unionEcrite,
+    ...(f.amourCache ? { amourCache: true } : {}),
+  };
+}
+
+/** Au plus tant de présents dont l'intime se dit en un tour. */
+const INTIMES_DITS = 2;
+
+/**
+ * V4-49 (specs/histoire-du-monde.md §29) — l'intime du lieu, réservé au MJ :
+ * les usages de la ville qui frappent, et les présents adultes que ces usages
+ * gênent. Des faits sobres, les mêmes quel que soit le réglage « scènes
+ * intimes » ; il dit seulement ce que le récit peut en montrer.
+ */
+export function secretDeLIntime(scene: SceneState | null, scenesIntimes: boolean, pnj: readonly (FicheIntime & { name: string })[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  if (!scene || !life || life.locationId !== scene.locationId) return [];
+  const usages = phraseDeLIntime(life.settlement);
+  const vus = visibles(scene);
+  const calcules = attachesDuLieu(life, scene.time.day)
+    .filter((o) => !o.entityId && vus.has(occupantId(o)))
+    .map((o) => ({ name: vus.get(occupantId(o)) || occupantLabel(o), personne: { seed: o.seed, age: ageDeLOccupant(o, life.settlement.history_present?.species), adulte: maturiteDe(o.people, life), archetype: o.archetype } }));
+  const gens = [...pnj.map((f) => ({ name: f.name, personne: personneIntime(life, scene.time.day, f) })), ...calcules]
+    .flatMap((g) => {
+      const s = situationIntimeDe(g.personne, life.settlement);
+      return s !== null && situationAuSecret(s) ? [{ name: g.name, s }] : [];
+    })
+    .sort((a, b) => Number(b.s.liaison !== null) - Number(a.s.liaison !== null))
+    .slice(0, INTIMES_DITS);
+  const ton = scenesIntimes ? "" : " À dire sobrement, sans rien montrer.";
+  return [
+    ...(usages === null ? [] : [{ name: "Les couples et les unions dans la ville", text: `${usages} Cela se voit à ce que les gens montrent ou cachent.${ton}` }]),
+    ...gens.map(({ name, s }) => ({ name, text: `${phraseDeLaSituation(s)} Cette personne n'en parle pas d'elle-même.${ton}` })),
+  ];
+}
+
 /**
  * V4-42 (specs/histoire-du-monde.md §26) — la puissance qui tient le pays, la
  * place de la magie et la terre marquée, réservées au MJ : le récit les fait
@@ -406,6 +599,27 @@ export function secretDesPuissances(scene: SceneState | null): { name: string; t
 export function secretDeLaTerre(scene: SceneState | null): { name: string; text: string }[] {
   const terre = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.land : undefined;
   return terre === undefined ? [] : [{ name: "La terre autour de la ville", text: `${RUINES_DE_TERRE[terre.nature].usage} C'est ainsi depuis l'an ${terre.since} ; on le voit aux champs, au marché et aux conversations.` }];
+}
+
+/** Les faits de ville où quelqu'un prend ce qui n'est pas à lui. */
+const VOLS: ReadonlySet<string> = new Set(["vol_a_la_tire", "cambriolage", "client_qui_ne_paie_pas"]);
+
+/**
+ * V4-221 — celles de ces personnes calculées qui voleraient : la pente cède,
+ * ou c'est leur métier. À défaut, les gens de passage : d'eux, on ne sait rien,
+ * et la pègre d'une ville dure vit aussi de visages inconnus. Jamais une
+ * personne d'ici que rien n'y pousse : sans personne d'autre, liste vide.
+ */
+function voleursParmi(graines: readonly number[], life: SceneLife, day: number): number[] {
+  if (graines.length === 0) return [];
+  const places = new Map(attachesDuLieu(life, day).map((o) => [o.seed, o]));
+  const pousses = graines.filter((seed) => {
+    const o = places.get(seed);
+    return o !== undefined && volerait(personneDuLieu(o, life), life.settlement);
+  });
+  // Un client d'un soir n'a pas de place : il est de passage lui aussi.
+  const dePassage = (seed: number) => ["passing", "lodger", undefined].includes(places.get(seed)?.role);
+  return pousses.length > 0 ? pousses : graines.filter(dePassage);
 }
 
 /**
@@ -430,17 +644,25 @@ export function vivreLesHeures(scene: SceneState, life: SceneLife, depuis: { day
   const calcules = scene.sketches.filter((sk) => sk.locationId === scene.locationId && graineCalculee(sk.id) !== null).map((sk) => graineCalculee(sk.id)!);
   const dejaDites = new Set(life.news.map((n) => n.id));
   const vus: CityEvent[] = [];
+  /** Le genre de chaque fait de ces heures : une arrestation renvoie à son crime, même s'il n'a pas été vu. */
+  const genres = new Map<string, string>();
   for (let h = premiere; h <= a; h++) {
     const t = enInstant(h);
-    for (const ev of eventsAt(ville, regime, t.day, t.hour)) if (perceivedBy(ev, ici, ville) && !dejaDites.has(ev.id)) vus.push(ev);
+    for (const ev of eventsAt(ville, regime, t.day, t.hour)) {
+      genres.set(ev.id, ev.key);
+      if (perceivedBy(ev, ici, ville) && !dejaDites.has(ev.id)) vus.push(ev);
+    }
   }
   if (vus.length === 0) return scene;
 
   const coupables = new Map<string, number>();
   const coupableDe = (ev: CityEvent): number | null => {
-    if (ev.culpritSeed === undefined || calcules.length === 0) return null;
+    if (ev.culpritSeed === undefined) return null;
     const cle = ev.causeId ?? ev.id;
-    if (!coupables.has(cle)) coupables.set(cle, calcules[ev.culpritSeed % calcules.length]!);
+    // V4-221 : un vol a pour auteur quelqu'un que le manque ou le métier y pousse, sinon un visage de passage.
+    const candidats = VOLS.has(genres.get(cle) ?? "") ? voleursParmi(calcules, life, scene.time.day) : calcules;
+    if (candidats.length === 0) return null;
+    if (!coupables.has(cle)) coupables.set(cle, candidats[ev.culpritSeed % candidats.length]!);
     return coupables.get(cle)!;
   };
   let agenda = life.agenda ?? [];
@@ -458,7 +680,9 @@ export function vivreLesHeures(scene: SceneState, life: SceneLife, depuis: { day
 /**
  * V3.2-39 — Les vols tentés contre le personnage pendant les heures qui
  * viennent de passer dans ce lieu (`pickpocket.ts`). Le voleur est l'une
- * des personnes calculées que le personnage a près de lui maintenant ; au-delà
+ * des personnes calculées que le personnage a près de lui maintenant, parmi
+ * celles que le manque ou le métier y pousse, sinon les gens de passage
+ * (V4-221) ; au-delà
  * de deux heures d'un coup, seule la dernière compte, comme pour ce qu'il voit.
  */
 export function tentativesContreLePersonnage(scene: SceneState, depuis: { day: number; hour: number }): TentativeDeVol[] {
@@ -467,9 +691,11 @@ export function tentativesContreLePersonnage(scene: SceneState, depuis: { day: n
   const de = enHeures(depuis);
   const a = enHeures(scene.time);
   if (a <= de) return [];
-  const voleurs = [...visibles(scene)]
+  const presents = [...visibles(scene)]
     .map(([id, label]) => ({ seed: graineCalculee(id), label }))
     .filter((v): v is { seed: number; label: string } => v.seed !== null && v.label !== "");
+  const capables = new Set(voleursParmi(presents.map((v) => v.seed), life, scene.time.day));
+  const voleurs = presents.filter((v) => capables.has(v.seed));
   return tentativesDeVol({ city: villeDe(life), regime: regimeDeLaVie(life), placeType: life.placeType, placeKey: life.locationId, depuis: a - de > HEURES_VUES_MAX ? a - 1 : de, jusqua: a, voleurs });
 }
 

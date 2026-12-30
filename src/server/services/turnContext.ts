@@ -1,8 +1,8 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
-import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
@@ -35,7 +35,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
-import { signesDesConsommateurs } from "@/src/server/services/consommateurs";
+import { humeursIci, idsEnManque, signesDe } from "@/src/server/services/consommateurs";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
@@ -46,6 +46,11 @@ import { phrasesDesGages } from "@/src/core/rules/gages";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets } from "@/src/core/intrigues/contact";
+import { manqueDesIntrigues } from "@/src/core/intrigues/manque";
+import { usagesDeLIntime } from "@/src/core/worldgen/intime";
+import { fichesIntimes } from "@/src/server/services/intime";
+import { aisanceApparente } from "@/src/core/worldgen/condition";
+import { BLOCS_DE_CONDITION, fichesDeCondition } from "@/src/server/services/conditionDesGens";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -146,7 +151,7 @@ function sansSignesCaches<T extends { concealed?: unknown }>(segments: readonly 
  * `text` dans l'ordre d'affichage) : la même lecture que la description du
  * lieu (`resolveLocationPage`). Un secret de MJ n'y entre jamais (règle 11).
  */
-function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
+export function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
   const out = new Map<string, string>();
   for (const bloc of filtrerBlocsVisibles(blocks, viewer).sort((a, b) => a.display_order - b.display_order)) {
     if (out.has(bloc.entity_id)) continue;
@@ -206,7 +211,7 @@ export function lecteursDuTour(viewer: Viewer, campaignId: string): { joueur: Vi
 }
 
 /** Les secrets du MJ par entité : ce que `mj` lit et que `joueur` ne lit pas. */
-function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
+export function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
   const out = new Map<string, string>();
   if (lecteurs.joueur === lecteurs.mj) return out;
   const connus = paragraphsByEntity(blocks, lecteurs.joueur);
@@ -288,9 +293,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null> }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[]; blocsIntimes: { entity_id: string; block_type: string; data: unknown }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map() };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), blocsDeCondition: [], blocsIntimes: [] };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -306,11 +311,11 @@ async function resolvePresentNpcs(
       others.map((p) => p.entityId),
       "character"
     ),
-    // V3.2-100 : et leur bloc `personality`, dans la même lecture.
+    // V3.2-100 : et leur bloc `personality`, dans la même lecture. V4-221 : et leurs convictions et leur métier, pour leur condition matérielle.
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text", "personality", "inventory", "infobox"]
+      ["text", "inventory", ...BLOCS_DE_CONDITION]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
     listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
@@ -394,7 +399,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames, ages: ageById };
+  return { npcs, secrets, trueNames, ages: ageById, blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
 }
 
 /**
@@ -441,18 +446,27 @@ async function resolveLifeNews(
   supabase: TypedClient,
   params: { scene: SceneState; playerEntityId: string; npcs: TurnContextNpc[]; violenceCrue: () => Promise<boolean> }
 ): Promise<string[]> {
-  const news = nouvellesNonDites(params.scene);
+  const nommees = await nommerLesNouvelles(supabase, { news: nouvellesNonDites(params.scene), playerEntityId: params.playerEntityId, connus: params.npcs });
+  const crue = nommees.some((n) => n.change === "event") && (await params.violenceCrue());
+  return nommees.map((n) => phraseDeNouvelle(n.nom, n.change, crue));
+}
+
+/** Des allées et venues, sous le nom que le personnage connaît ; une entité que la RLS cache est tue. */
+export async function nommerLesNouvelles(
+  supabase: TypedClient,
+  params: { news: readonly SceneNews[]; playerEntityId: string; connus: readonly { id: string; name: string }[] }
+): Promise<{ nom: string; change: SceneNews["change"] }[]> {
+  const { news } = params;
   if (news.length === 0) return [];
-  const known = new Map(params.npcs.map((n) => [n.id, n.name]));
+  const known = new Map(params.connus.map((n) => [n.id, n.name]));
   const missing = news.filter((n) => n.name === null && !known.has(n.id)).map((n) => n.id);
   if (missing.length > 0) {
     const [entities, knownAs] = await Promise.all([listEntitiesByIds(supabase, missing), knownAsByTarget(supabase, params.playerEntityId)]);
     for (const e of entities) known.set(e.id, knownAs.get(e.id) ?? e.name);
   }
-  const crue = news.some((n) => n.change === "event") && (await params.violenceCrue());
   return news.flatMap((n) => {
-    const name = n.name ?? known.get(n.id);
-    return name ? [phraseDeNouvelle(name, n.change, crue)] : [];
+    const nom = n.name ?? known.get(n.id);
+    return nom ? [{ nom, change: n.change }] : [];
   });
 }
 
@@ -952,7 +966,7 @@ export async function buildSoloTurnContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), blocsDeCondition: [], blocsIntimes: [] }),
     listQuestsForWorld(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -1003,9 +1017,29 @@ export async function buildSoloTurnContext(
   const temoins = secretDesTemoins(scene, annee, pnjDIci);
   // V4-50 : le moteur a les mêmes faits quels que soient les réglages ; ils disent seulement jusqu'où on les montre.
   const violence = scene?.life ? secretDeLaViolence(scene, annee, await recit(), pnjDIci) : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
-  // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose.
-  const signes = scene ? await signesDesConsommateurs(supabase, { worldId: params.worldId, scene }) : new Map<string, string>();
+  // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose ; V4-221 : ce manque pèse aussi sur elle.
+  const humeurs = scene ? await humeursIci(supabase, { worldId: params.worldId, scene }) : [];
+  const signes = signesDe(humeurs);
+  // V4-221 : les présents que le manque tient le plus ; ils jugent le personnage à sa mise (train de vie vécu), jamais à sa bourse.
+  const manque = scene?.life
+    ? secretDeLaCondition(
+        scene,
+        fichesDeCondition(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsDeCondition, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
+        aisanceApparente(scene.trainDeVie?.[params.playerEntityId]?.vecu ?? null),
+        idsEnManque(humeurs),
+      )
+    : [];
+  // V4-49 : les usages de l'intime du lieu, et les présents adultes qu'ils gênent ; les unions du wiki ne se lisent que dans une ville qui en a.
+  const usagesIntimes = usagesDeLIntime(scene?.life?.settlement.history_present) !== null;
+  const unions = usagesIntimes ? await listUnionsOf(supabase, { worldId: params.worldId, entityIds: realNpcs.map((n) => n.id) }) : [];
+  const intime = usagesIntimes
+    ? secretDeLIntime(
+        scene,
+        await scenesIntimes(),
+        fichesIntimes(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsIntimes, unions, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
+      )
+    : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);

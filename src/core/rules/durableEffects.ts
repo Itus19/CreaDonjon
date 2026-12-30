@@ -118,6 +118,10 @@ export interface ActiveDurableEffect {
   doubles?: number;
   /** V4-195 (Lien de protection) : il tombe quand porteur et source sont à plus de ces mètres. */
   finAuDelaDe?: number;
+  /** V4-247 (Duel forcé) : le porteur ne s'éloigne pas volontairement à plus de ces mètres de la source. */
+  laisse?: number;
+  /** V4-247 (Portail arcanique) : les deux objets du sort de sa source sont des portails liés. */
+  objetsLies?: true;
   /** V4-197 (Rage du prédateur) : il tombe quand l'effet de cet id que porte le même porteur prend fin (`ends_with`). */
   finitAvec?: string;
   /** V4-247 (Couronne du dément) : il tombe quand sa source ne porte plus aucun effet de cet id (`ends_with_source`). */
@@ -363,6 +367,8 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
+    ...(def.leash_m ? { laisse: def.leash_m } : {}),
+    ...(def.linked_objects ? { objetsLies: true as const } : {}),
     ...(def.ends_with ? { finitAvec: def.ends_with } : {}),
     ...(def.ends_with_source ? { finitAvecLaSource: def.ends_with_source } : {}),
     ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
@@ -428,7 +434,16 @@ export type ExpiryEvent =
   | { kind: "rest"; rest: "short" | "long" }
   | { kind: "time"; minutes: number }
   /** V4-114 : `by`, l'auteur de l'événement et son camp (ses alliés), sous les clés des effets ; absent : inconnu. */
-  | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[]; /** V4-197 : l'attaque était au corps à corps. */ melee?: boolean }
+  | {
+      kind: "game_event";
+      event: TriggerEvent;
+      subject: string;
+      by?: readonly string[];
+      /** V4-197 : l'attaque était au corps à corps. */
+      melee?: boolean;
+      /** V4-247 (Duel forcé) : l'autre créature de l'événement, sous toutes ses clés (`participant:<id>`, l'entité) : la cible d'un geste, l'auteur d'un coup. */
+      autre?: readonly string[];
+    }
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
   /** V4-197 : la source vient d'être Neutralisée (fin `source_incapacitated`). */
@@ -487,7 +502,9 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
           // V4-197 (Foulée d'ombre) : une fin réservée au corps à corps ne tombe pas sur un tir.
           (!("melee" in f) || !f.melee || ev.melee === true) &&
           // V4-114 : d'un autre camp que la source, l'événement ne compte pas ; d'un auteur inconnu, si (comme avant).
-          (f.by !== "source_side" || !ev.by || ev.by.includes(e.source)),
+          (f.by !== "source_side" || !ev.by || ev.by.includes(e.source)) &&
+          // V4-247 (Duel forcé) : l'autre créature de l'événement, connue, n'est pas celle que la fin exclut.
+          (!("other" in f) || !f.other || (ev.autre !== undefined && !ev.autre.includes(f.other === "not_bearer" ? e.bearer : e.source))),
       );
       return fin ? { reason: `ends_on:${ev.event}` } : { next: e };
     }
@@ -800,6 +817,9 @@ export const zStoredEffectPayload = z.object({
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
   finAuDelaDe: z.number().positive().max(1000).optional(),
+  /** V4-247 : absent des lignes antérieures. */
+  laisse: z.number().positive().max(1000).optional(),
+  objetsLies: z.literal(true).optional(),
   /** V4-197 : absent des lignes antérieures. */
   finitAvec: z.string().min(1).max(60).optional(),
   /** V4-247 : absent des lignes antérieures. */
@@ -875,6 +895,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
+      ...(e.laisse !== undefined ? { laisse: e.laisse } : {}),
+      ...(e.objetsLies ? { objetsLies: true as const } : {}),
       ...(e.finitAvec ? { finitAvec: e.finitAvec } : {}),
       ...(e.finitAvecLaSource ? { finitAvecLaSource: e.finitAvecLaSource } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),

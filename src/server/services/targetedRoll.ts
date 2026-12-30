@@ -1,5 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
-import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
@@ -21,7 +21,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, faitsDeSauvegarde, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
 import { horsDAtteinteEthere, MARQUE_ETHERE } from "@/src/core/rules/clignotement";
@@ -71,7 +71,7 @@ import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDe
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
-import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone, reussiteSansDegatsParLesZones } from "@/src/server/services/zonesLecture";
 import { tirDuPjALaTable, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { lancerALaTable } from "@/src/server/services/armesEnJeuSolo";
 import { avecUneMunitionTiree } from "@/src/core/rules/armesEtArmures";
@@ -95,6 +95,9 @@ import {
   type CharacterActionContext,
 } from "@/src/server/services/characterActions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
+import { brulureALaTouche, proposerLaRiposte, suiteDeLaTouche, type SuiteDeLaTouche } from "@/src/server/services/pouvoirsDuConvoqueTable";
+import { ecrireLaTenue } from "@/src/server/services/tenueDEtat";
+import { jouerLesEclats } from "@/src/server/services/eclatsDesConvoques";
 import { proposerReactionsALaTable, suspendrePourContresort } from "@/src/server/services/reactionsTableOffre";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import {
@@ -160,7 +163,7 @@ import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
 import type { TenueDEtat } from "@/src/core/rules/saveRequest";
-import { loadMonsterBlocks, targetSaveBonus, type MonsterBlocks } from "@/src/server/services/participantSave";
+import { loadMonsterBlocks, targetSaveBonus, traitsDeLaLigne, type MonsterBlocks } from "@/src/server/services/participantSave";
 import { revientDeZero } from "@/src/server/services/creaturesLegendaires";
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { attaquesParActionDesActions } from "@/src/core/rules/multiattaque";
@@ -170,7 +173,7 @@ import { armesAvecBottes } from "@/src/server/services/bottesDesPnj";
 
 export { targetSaveBonus };
 import type { TargetedRollInput } from "@/lib/combats/schemas";
-import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { expirerLesEffetsDeLaSource, expireFeatureEffects, expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -260,6 +263,8 @@ function describeChange(change: TurnChange, nameOf: (id: string) => string): str
       return `${change.label} : ${change.value}${change.note ? ` — ${change.note}` : ""}`;
     case "drop_to_zero":
       return change.text;
+    case "heal_blocked":
+      return phraseDeSoinBloque(nameOf(change.who));
     case "absorbed":
       return `${change.label} de ${nameOf(change.who)} prend ${change.amount} dégâts à la place de ${nameOf(change.pour)}`;
     case "hint":
@@ -674,10 +679,18 @@ export async function applyResolvedEffects(
   // V4-114 : chaque coup dit son auteur et son camp (ses alliés au combat), pour les fins « du camp de la source » (Suggestion).
   const coups = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0);
   const blesses = [...new Map(coups.map((e) => { const by = e.by ?? params.actor?.entityId; return [`${e.who}|${by ?? ""}`, { who: e.who, by }] as const; })).values()];
+  const ligneDeLAuteur = (auteur: string) => participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+  // V4-247 : le camp des PJ compte leurs lignes (qui ne sont pas marquées alliées) avec leurs alliés.
+  const equipe = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pcEntityIds.has(p.entity_id));
   const campDe = (auteur: string): string[] => {
-    const ligne = participants.find((p) => `participant:${p.id}` === auteur || p.entity_id === auteur);
+    const ligne = ligneDeLAuteur(auteur);
     if (!ligne) return [auteur];
-    return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+    return participants.filter((p) => equipe(p) === equipe(ligne)).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
+  };
+  /** V4-247 (Duel forcé) : l'auteur d'un coup sous toutes ses clés, pour les fins « un allié de la source blesse le porteur ». */
+  const formesDe = (auteur: string): string[] => {
+    const ligne = ligneDeLAuteur(auteur);
+    return ligne ? [`participant:${ligne.id}`, ...(ligne.entity_id ? [ligne.entity_id] : [])] : [auteur];
   };
   // V4-197 (Voile psychique) : l'auteur des dégâts (`damage_dealt`) et celui qui impose une sauvegarde à une autre créature
   // (`forced_save`) font aussi tomber leurs effets qui finissent ainsi ; une lecture des effets seulement s'il y a l'un ou l'autre.
@@ -690,7 +703,7 @@ export async function applyResolvedEffects(
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })), ...evenementsDeLAuteur],
+        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by), autre: formesDe(by) } : {}) })), ...evenementsDeLAuteur],
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,
@@ -770,6 +783,18 @@ export async function applyResolvedEffects(
         if (faits.length > 0) hintsRompues.push(...faits);
       } catch (err) {
         console.error("Fureur du berserker aux dégâts impossible", err);
+      }
+    }
+  }
+
+  // V4-258 (Spasmes d'agonie) : une créature convoquée qui tombe à 0 PV explose. Coût : rien sans une telle chute.
+  if (params.combatId) {
+    const tombees = participants.filter((l) => l.summoned_by && !estObjetDeSort(l) && (actors[`participant:${l.id}`]?.hp.current ?? 0) > 0 && (applied.state.actors[`participant:${l.id}`]?.hp.current ?? 1) <= 0);
+    if (tombees.length > 0) {
+      try {
+        hintsRompues.push(...(await jouerLesEclats(supabase, { campaignId: params.campaignId, combatId: params.combatId, ids: tombees.map((l) => l.id), lignes: participants, pcEntityIds, callerId: params.callerId, callerIsGm: !params.signedWrites, ...(params.signedWrites ? { ownEntityId: [...params.signedWrites.ownEntityIds][0] } : {}) })));
+      } catch (err) {
+        console.error("Explosion d'une créature convoquée impossible", err);
       }
     }
   }
@@ -1585,6 +1610,8 @@ export async function resolveTargetedRoll(
   let reserveDeZone: ReserveARepartir | null = null;
   /** V4-144 : les effets qui durent des cibles qui ont raté (état tenu par la concentration, sauvegarde répétée), posés après les dégâts. */
   const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
+  /** V4-258 : ce que la touche d'une créature convoquée fait en plus ; la tenue de ses états s'écrit après les dégâts. */
+  let suiteTouche: SuiteDeLaTouche | null = null;
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
   const shown: { total: number; trace: TraceStep[] }[] = [];
 
@@ -1902,7 +1929,7 @@ export async function resolveTargetedRoll(
     const soleilDeZone =
       !enPleinSoleil(combat.lighting) &&
       attaquant !== undefined &&
-      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(monster.traits), ["attack"])) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"])))
+      ((action.kind === "monster_action" && monster !== null && litLeSoleil(modificateursDesTraits(traitsDeLaLigne(monster, actorParticipant?.label ?? "")), ["attack"])) || (action.kind === "weapon" && ctx !== null && litLeSoleil(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"])))
         ? await enPleinSoleilParUneZone(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, ligne: attaquant, callerIsGm: !joueur })
         : false;
     const faitsDuJet: FaitsDuJet = {
@@ -1927,7 +1954,7 @@ export async function resolveTargetedRoll(
         : {}),
     };
     // Un monstre : ses traits ; un personnage : sa fiche, lue par `rollWeaponAttack` avec ces faits.
-    const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(monster.traits), ["attack", "attack.weapon"], faitsDuJet) : null;
+    const traitsEnSituation = action.kind === "monster_action" && monster ? jetEnSituation(modificateursDesTraits(traitsDeLaLigne(monster, actorParticipant?.label ?? "")), ["attack", "attack.weapon"], faitsDuJet) : null;
     const ficheEnSituation = action.kind === "weapon" && ctx ? jetEnSituation(ctx.sheet.situationalModifiers, ["attack", "attack.weapon"], faitsDuJet) : null;
     for (const s of [traitsEnSituation, ficheEnSituation]) {
       if (s && s.avantage !== "normal") hintsBefore.push(`${s.raisons.join(", ")} : ${s.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
@@ -2736,7 +2763,8 @@ export async function resolveTargetedRoll(
     })() : false;
     if (action.kind === "weapon" && action.knockOut && !assommer) fait("Assommer : seulement d'un coup au corps à corps ; les dégâts s'appliquent normalement.");
     const premierCoup = effects.length;
-    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
+    // V4-247 (Duel forcé) : le coup d'une créature du combat dit son auteur (un allié du lanceur qui blesse la cible).
+    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}), ...(actorParticipant ? { by: `participant:${actorParticipant.id}` } : {}) });
     degatsAPart(extras, critique);
     // V4-247 (Armure d'Agathys) : le PJ touché au corps à corps par un monstre, tant qu'il a des PV temporaires, lui rend
     // des dégâts. Coût (QUOTAS) : une lecture des effets du PJ, seulement pour ce coup-là (MJ qui lance pour un monstre).
@@ -2750,6 +2778,27 @@ export async function resolveTargetedRoll(
       for (const r of represaillesDesEffets(lus, target.temp_hp ?? 0)) {
         effects.push({ action: "deal_damage", who: `participant:${actorParticipant.id}`, amount: r.amount, damage_type: r.type, critical: false });
         fait(`${r.label} : ${actorParticipant.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
+    }
+    // V4-258 (Corps brûlant) : qui touche au corps à corps une créature convoquée qui brûle subit sa brûlure.
+    const armeDuCoup = action.kind === "weapon" && ctx ? armeDuPersonnage(ctx, action.itemId) : null;
+    const coupAuCorpsACorps = coupAuContactDeMonstre || (armeDuCoup !== null && !("error" in armeDuCoup) && !armeDuCoup.weapon.isRanged);
+    if (coupAuCorpsACorps && target.summoned_by) {
+      const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+      const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId);
+      if (auteur) {
+        const rendu = await brulureALaTouche(supabase, { campaignId: params.campaignId, combatId: combat.id, cible: target, attaquant: auteur, pcEntityIds, callerIsGm: !joueur });
+        effects.push(...rendu.effects);
+        for (const f of rendu.faits) fait(f);
+      }
+    }
+    // V4-258 : ce que la touche d'une créature convoquée fait en plus (un état, des PV temporaires, une téléportation).
+    if (action.kind === "monster_action" && monsterAction?.play?.riders && actorParticipant) {
+      suiteTouche = await suiteDeLaTouche(supabase, { play: monsterAction.play, nom: monsterAction.name, attaquant: actorParticipant, cible: target, lignes: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), combat, campaignId: params.campaignId, pcEntityIds, locale: params.locale });
+      if (suiteTouche) {
+        effects.push(...suiteTouche.effects);
+        for (const f of suiteTouche.faits) fait(f);
+        if (suiteTouche.annonce) annonces.push(suiteTouche.annonce);
       }
     }
     // V4-197 (Égide projetée) : le réservoir de celui qui a réagi prend ces dégâts (toutes leurs parts) à la place de la cible.
@@ -3094,7 +3143,11 @@ export async function resolveTargetedRoll(
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
         // V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux créatures prises dans la zone.
         ...(/half|moiti/i.test(mechanics.save.effectOnSuccess ?? "")
-          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }) }
+          ? {
+              esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }),
+              // V4-247 (Cercle de pouvoir) : les créatures prises dans une émanation qui annule les dégâts d'une réussite.
+              sansDegats: await reussiteSansDegatsParLesZones(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), callerIsGm: true, faits: faitsDeSauvegarde({ sort: true }) }),
+            }
           : {}),
         spellName,
         ...(action.protectedIds && action.protectedIds.length > 0
@@ -3494,6 +3547,9 @@ export async function resolveTargetedRoll(
     if (ctx) {
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", "forced_save"], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
       for (const t of tombes) fait(`${t.label} : l'effet prend fin.`);
+      // V4-247 (Duel forcé) : viser d'un sort un autre ennemi fait tomber ce que le lanceur a posé sur un autre.
+      const liens = await expirerLesEffetsDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, gestes: ["spell_cast"], cibles: [`participant:${target.id}`], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+      for (const t of liens) fait(`${t.label} : l'effet prend fin.`);
     }
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
@@ -3587,6 +3643,18 @@ export async function resolveTargetedRoll(
     const auContact = input.kind === "attack" && armeDuJet !== null && !armeDuJet.properties.includes("ranged");
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, melee: auContact, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+    // V4-247 (Duel forcé) : attaquer ou viser d'un sort un autre ennemi fait tomber ce que le personnage a posé sur un autre.
+    const liens = await expirerLesEffetsDeLaSource(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      callerIsGm: !joueur,
+      entityId: ctx.entityId,
+      gestes: gestes.filter((g) => g !== "forced_save"),
+      cibles: [`participant:${target.id}`],
+      combatId: combat.id,
+      ...(participantsSignes ? { participants: participantsSignes } : {}),
+    });
+    for (const t of liens) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-133 (Entrechats dimensionnels) : un sort lancé à la table ne paie pas l'action Magie au compte du tour ; il la date,
   // seulement pour celui qui porte la faveur (une écriture de sa ligne), pour que la téléportation « aussitôt après » se permette.
@@ -3608,6 +3676,11 @@ export async function resolveTargetedRoll(
     ? isOutOfFight({ isPc: targetIsPc, hpCurrent: targetAfter.hp.current, hpMax: target.hp_max })
     : false;
   await poserTenues(supabase, { campaignId: params.campaignId, callerIsGm: !joueur, tenues });
+  // V4-258 : les états de la touche tiennent jusqu'à la fin du prochain tour de la cible, s'ils ont pris (une immunité les refuse).
+  const tenueDeTouche = suiteTouche?.tenue ?? null;
+  if (tenueDeTouche && tenueDeTouche.etats.some((k) => outcome.applied.state.actors[`participant:${target.id}`]?.conditions.includes(k))) {
+    await ecrireLaTenue(supabase, { campaignId: params.campaignId, callerIsGm: !joueur, ligne: target, estPj: targetIsPc, effet: tenueDeTouche.effet });
+  }
   // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
   let saveRequestIdDeZone: string | null = null;
   if (demandesDeZone.length > 0) {
@@ -3631,6 +3704,16 @@ export async function resolveTargetedRoll(
     (targetAfter?.hp.current ?? 0) > 0
   ) {
     facts.push(...(await proposerReactionsALaTable(supabase, { campaignId: params.campaignId, combat, reacteur: target, source: actorParticipant, locale: params.locale })));
+  }
+  // V4-258 (Riposte rageuse) : les créatures convoquées blessées et encore debout peuvent répondre à l'auteur des dégâts.
+  const blessees = [target, ...(ciblesDeZone ?? [])].filter((l, i, tous) => l.summoned_by && tous.findIndex((x) => x.id === l.id) === i).filter((l) => {
+    const apres = outcome.applied.state.actors[`participant:${l.id}`];
+    return apres && apres.hp.current > 0 && outcome.applied.changes.some((c) => c.kind === "hp" && c.who === `participant:${l.id}` && c.to.current + c.to.temp < c.from.current + c.from.temp);
+  });
+  if (blessees.length > 0) {
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId);
+    if (auteur) for (const l of blessees) facts.push(...(await proposerLaRiposte(supabase, { campaignId: params.campaignId, combat, convoque: lignes.find((x) => x.id === l.id) ?? l, source: auteur, lignes, callerIsGm: !joueur, locale: params.locale })));
   }
 
   return {

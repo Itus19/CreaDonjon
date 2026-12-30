@@ -3,6 +3,10 @@ import { getLocale } from "next-intl/server";
 import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { apercuDegagement, seDegagerALaTable, type RefusDegagement } from "@/src/server/services/degagementALaTable";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 /**
  * V4-156 (esquisse A, choix de l'auteur du 12 décembre 2026) — « Se dégager ▸ » : un monstre empoigné tente

@@ -241,7 +241,7 @@ export default function PlayerShell({
               pendant l'animation de largeur). `md:min-h-0` : necessaire pour
               qu'un enfant `flex-1` accepte de descendre sous sa taille de
               contenu (memes causes que le commentaire de hauteur plus haut). */}
-          <div className="flex flex-1 justify-around md:min-h-0 md:flex-col md:items-center md:justify-start md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden md:p-2">
+          <div className="flex flex-1 justify-around md:min-h-0 md:flex-col md:items-center md:justify-start md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden md:p-2 md:pb-5">
             {railDeJeu ? (
               <div className="hidden w-full flex-col gap-0.5 md:flex">
                 {/* En jeu : Quitter ramène à l'accueil, la liste des parties, comme l'écran de fin

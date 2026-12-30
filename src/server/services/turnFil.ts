@@ -9,6 +9,7 @@ import { summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
 import { etatDesOffres, type EtatOffre } from "@/src/core/rules/soloQuests";
 import { recompensesNegociees } from "@/src/core/rules/questReward";
 import type { GameTime } from "@/src/core/rules/scene";
+import { lireLaSceneDite } from "@/src/core/rules/texteDeScene";
 import { lireOuverture, texteDOuverture } from "@/src/core/rules/ouverture";
 
 type TypedClient = SupabaseClient<Database>;
@@ -50,6 +51,18 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
       ? { coupe: { raison: payload.coupe, tourId: typeof payload.from_event === "string" ? payload.from_event : null } }
       : {}),
   };
+}
+
+/** V4-226 — la scène que le moteur a dite de chaque tour, tant qu'aucun récit ne l'a raconté : le récit la remplace. */
+function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const e of events) {
+    const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; scene?: unknown } | null) : null;
+    if (typeof payload?.du_tour !== "string" || racontes.has(payload.du_tour)) continue;
+    const texte = lireLaSceneDite(payload.scene)?.texte;
+    if (texte) out.set(payload.du_tour, texte);
+  }
+  return out;
 }
 
 /** V4-18 — les récits coupés que « Raconter ce tour » a remplacés : seul le dernier d'un même tour se montre. */
@@ -358,6 +371,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret || payload.reprise_reaction) ? [{ seq: e.seq, payload }] : [];
   });
   const remplaces = recitsRemplaces(events);
+  const scenes = scenesDites(events, racontes);
   const items: FilItem[] = [];
   // V4-24 : le moteur pose l'offre avant le récit, qui la raconte ; la carte se lit après lui, quand il y en a un.
   const cartes: FilItem[] = [];
@@ -376,7 +390,11 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     else if (notesDeCombat && e.kind === "combat") {
       const n = noteDeCombat((e.payload as Record<string, unknown> | null) ?? {});
       if (n) items.push({ ...base, kind: "combat_note", note: n.note, byHand: n.byHand });
-    } else if (!replie) items.push(mapSessionEventToFilItem(e));
+    } else if (!replie) {
+      const item = mapSessionEventToFilItem(e);
+      const scene = scenes.get(e.id);
+      items.push(scene && (item.kind === "player_action" || item.kind === "roll") ? { ...item, scene } : item);
+    }
     // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
     const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
     if (opportunite) items.push(opportunite);

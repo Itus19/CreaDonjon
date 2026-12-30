@@ -183,6 +183,9 @@ export const placesDeDanseSchema = z.object({ reactorId: z.string().uuid(), sour
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 
 /** V4-66 — Esquiver, Se désengager, Foncer, Aider à la table ; Aider nomme l'allié aidé. */
+/** V4-258 — le soin au contact d'une créature convoquée : qui soigne, et qui est soigné. */
+export const summonHealSchema = z.object({ participantId: z.string().uuid(), cibleId: z.string().uuid() }).strict();
+
 /** V4-197 (Convocation de fée) : la Foulée féerique de l'esprit à la table, puis son humeur (rieuse : sur qui). */
 export const feyStepSchema = z
   .object({

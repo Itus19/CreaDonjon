@@ -212,6 +212,8 @@ export async function expireFeatureEffects(
       ? await soignerALaFin(supabase, { campaignId: params.campaignId, finis: partis.map((x) => x.effect), participants, pcIds, gm, callerId: params.callerId, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) })
       : [];
 
+  // V4-258 (Spasmes d'agonie) : ce qu'une créature renvoyée fait en disparaissant, dit avec la fin de l'effet.
+  const eclats: string[] = [];
   // V3.1-183 (ADR 0078) : la fin d'un effet d'une règle ôte la forme qu'elle donnait et renvoie les créatures qu'elle avait invoquées.
   if (combatId) {
     for (const { effect } of partis) {
@@ -220,7 +222,7 @@ export async function expireFeatureEffects(
         ? participants.find((x) => `participant:${x.id}` === effect.bearer)
         : participants.find((x) => x.entity_id === effect.bearer);
       if (!ligne) continue;
-      await endFormsAndSummons(supabase, { campaignId: params.campaignId, combatId, bearerParticipantId: ligne.id, sourceRuleKey: effect.ruleKey, callerIsGm: gm });
+      await endFormsAndSummons(supabase, { campaignId: params.campaignId, combatId, bearerParticipantId: ligne.id, sourceRuleKey: effect.ruleKey, callerIsGm: gm, callerId: params.callerId, dites: eclats, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) });
     }
   }
 
@@ -249,7 +251,7 @@ export async function expireFeatureEffects(
   }
 
   const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: consumees.has(effect.instanceId) ? `${effect.label} (consumée)` : effect.label, reason }));
-  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}${soins.length > 0 ? `. ${soins.join(" ")}` : ""}`;
+  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}${soins.length > 0 ? `. ${soins.join(" ")}` : ""}${eclats.length > 0 ? `. ${eclats.join(" ; ")}` : ""}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // V4-195 (Hâte) : ce qui suit la fin d'un effet (la léthargie), posé sur le même porteur ; ses états s'ajoutent plus bas.
@@ -332,6 +334,53 @@ async function journalParticipant(
     actor: "gm",
     actorUserId: params.actorUserId,
     payload: { combatId: params.combatId, target: "participant", targetId: params.before.id, before: params.before, after: params.after, note: params.note } as unknown as Json,
+  });
+}
+
+/**
+ * V4-247 (Duel forcé) — le personnage attaque ces créatures, ou les vise d'un sort : les effets qu'il a posés sur une
+ * autre et qui finissent ainsi (`other: "not_bearer"`, « si vous attaquez un autre ennemi ») tombent. Un événement par
+ * cible, chacune sous ses clés (`participant:<id>`, l'entité). Coût (QUOTAS) : son état de jeu (une ligne) ; rien de plus
+ * s'il ne se concentre pas, sinon les effets du combat, par `expireFeatureEffects`.
+ */
+export async function expirerLesEffetsDeLaSource(
+  supabase: TypedClient,
+  params: {
+    campaignId: string;
+    callerId: string;
+    callerIsGm?: boolean;
+    entityId: string;
+    gestes: readonly TriggerEvent[];
+    /** Les clés des créatures visées (`participant:<id>`, `entity:<id>`). */
+    cibles: readonly string[];
+    combatId?: string | null;
+    participants?: readonly CombatParticipantRow[];
+    /** Se concentre-t-il ? Dit par l'appelant qui le sait déjà (l'état de jeu lu pour le sort) ; absent, lu ici. */
+    concentre?: boolean;
+  },
+): Promise<ExpiredEffect[]> {
+  const visees = [...new Set(params.cibles)].filter((c) => c !== params.entityId && c !== `entity:${params.entityId}`);
+  if (visees.length === 0 || params.gestes.length === 0) return [];
+  const concentre = params.concentre ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).concentration !== null;
+  if (!concentre) return [];
+  // Les lignes du combat (le MJ les lit ; une joueuse passe les siennes, lues par une demande signée).
+  const combatId = params.combatId !== undefined ? params.combatId : ((await getActiveCombatForCampaign(supabase, params.campaignId))?.id ?? null);
+  const lignes = params.participants ?? (combatId && params.callerIsGm !== false ? await listCombatParticipants(supabase, combatId) : []);
+  // « Un autre ennemi » : une ligne alliée (un compagnon soigné, un familier) ne compte pas.
+  const cibles = visees.filter((c) => lignes.find((l) => `participant:${l.id}` === c)?.is_ally !== true);
+  if (cibles.length === 0) return [];
+  const formes = (cle: string): string[] => {
+    const ligne = cle.startsWith("participant:") ? lignes.find((l) => `participant:${l.id}` === cle) : undefined;
+    return [cle, ...(cle.startsWith("entity:") ? [cle.slice("entity:".length)] : []), ...(ligne?.entity_id ? [ligne.entity_id] : [])];
+  };
+  return expireFeatureEffects(supabase, {
+    campaignId: params.campaignId,
+    events: params.gestes.flatMap((event) => cibles.map((c) => ({ kind: "game_event" as const, event, subject: params.entityId, autre: formes(c) }))),
+    callerId: params.callerId,
+    ...(params.callerIsGm !== undefined ? { callerIsGm: params.callerIsGm } : {}),
+    combatId,
+    ...(lignes.length > 0 ? { participants: lignes } : {}),
+    ownEntityId: params.entityId,
   });
 }
 

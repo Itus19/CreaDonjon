@@ -292,7 +292,7 @@ export interface CibleDeSort {
   selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
   /** V4-125 : Esquive totale, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
   /** V4-118 (H1) : `evasion`, les caractéristiques protégées ; absent : la Dextérité. */
-  derobade?: { conditions: readonly string[]; evasion?: readonly string[] };
+  derobade?: { conditions: readonly string[]; evasion?: readonly string[]; /** V4-247 (Cercle de pouvoir) : une réussite pour moitié n'inflige rien. */ reussiteSansDegats?: boolean };
   /**
    * V4-154 (table) : la personne qui joue ce PJ fait elle-même sa sauvegarde (une demande, ADR 0044), où sa réaction
    * et celles des autres PJ s'offrent (Contre-charme). L'exécuteur la joue ratée, sans dé, pour figer ses dégâts.
@@ -364,6 +364,7 @@ export function resoudreSortDePnj(p: {
       },
       ...(sauvegarde && issue ? { saveOutcomes: { [sauvegarde.caracteristique]: issue } } : {}),
       ...(c.derobade && !c.demandee ? { evasion: c.derobade.evasion ?? true } : {}),
+      ...(c.derobade?.reussiteSansDegats && !c.demandee ? { reussiteSansDegats: true } : {}),
     };
   }
   const joue = charge

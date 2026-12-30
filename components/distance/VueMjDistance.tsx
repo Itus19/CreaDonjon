@@ -55,7 +55,7 @@ export default function VueMjDistance({ recit, bataille }: { recit: ReactNode; b
         </div>
       )}
       <div className={vue === "recit" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>{recit}</div>
-      {bataille !== null && <div className={vue === "bataille" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"}>{bataille}</div>}
+      {bataille !== null && <div className={vue === "bataille" ? "zone-defilante flex-1" : "hidden"}>{bataille}</div>}
     </Contexte.Provider>
   );
 }

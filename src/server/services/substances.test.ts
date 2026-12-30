@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import { minuteDeJeu } from "@/src/core/rules/minutesDeJeu";
 import { dependanceDe, type Consequence } from "@/src/core/rules/afflictions";
 import { advanceSceneTime, emptyScene, type SceneState } from "@/src/core/rules/scene";
-import { poserLaVie, gensDevantLui } from "@/src/core/rules/sceneLife";
+import { poserLaVie, gensDevantLui, secretDeLaCondition } from "@/src/core/rules/sceneLife";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { transformPersonalFile } from "@/src/core/rules/personalRulesImport";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -34,7 +34,7 @@ vi.mock("@/src/server/services/rules", () => ({ listRuleEntryBlocksByKeys: async
 
 const { effetDUneDose, substanceDuMonde } = await import("./substances");
 const { substancesDesFiches } = await import("./reglesDesSubstances");
-const { humeursDesConsommateurs, signesDesConsommateurs } = await import("./consommateurs");
+const { humeursDesConsommateurs, humeursIci, idsEnManque, signesDe } = await import("./consommateurs");
 const supabase = {} as SupabaseClient<Database>;
 const PJ = { cle: "pj", nom: "Brann", entityId: "pj", participant: null, estPj: true };
 const RATE = { sauvegarde: () => 1, de: () => 1 };
@@ -104,7 +104,13 @@ describe("V4-218 — les personnes qui consomment", () => {
     const toutes = scenes.flatMap((s) => humeursDesConsommateurs(s, monde));
     expect(toutes.some((h) => h.humeur === "en_manque")).toBe(true);
     expect(toutes.some((h) => h.humeur !== "en_manque")).toBe(true);
-    const signes = (await Promise.all(scenes.map((scene) => signesDesConsommateurs(supabase, { worldId: "m", scene })))).flatMap((m) => [...m.values()]);
+    const signes = (await Promise.all(scenes.map((scene) => humeursIci(supabase, { worldId: "m", scene })))).flatMap((h) => [...signesDe(h).values()]);
+    // V4-221 : ce manque les pousse ; le récit réservé au MJ le dit sans nommer la dépendance.
+    const pris = scenes.flatMap((s) => {
+      const ids = idsEnManque(humeursDesConsommateurs(s, monde));
+      return secretDeLaCondition(s, [], "enough", ids).map((x) => x.text);
+    });
+    expect(pris.some((t) => t.includes("Une dose lui manque"))).toBe(true);
     expect(signes.length).toBeGreaterThan(0);
     expect(signes.join(" ").toLowerCase()).not.toMatch(/opium|manque|dépend|drogue/);
   });

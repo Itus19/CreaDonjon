@@ -1,4 +1,4 @@
-# ☐ V4-49 — L'intime dans les sociétés : couples, mariages, désirs et normes · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-49 — L'intime dans les sociétés : couples, mariages, désirs et normes · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,19 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Deux villes de mœurs opposées n'ont pas les mêmes unions admises, et la même liaison n'y a pas la même suite (test).
-- [ ] La situation tirée d'un PNJ respecte son orientation, son âge et les usages de sa ville, à graine fixe (test).
-- [ ] Aucune situation intime n'est tirée pour une personne qui n'a pas la maturité de son espèce, ni pour une personne de moins de 18 ans, quelle que soit l'espèce (test).
-- [ ] La page d'une ville dit ses usages connus du personnage, en mots.
+- [x] Deux villes de mœurs opposées n'ont pas les mêmes unions admises, et la même liaison n'y a pas la même suite (test).
+- [x] La situation tirée d'un PNJ respecte son orientation, son âge et les usages de sa ville, à graine fixe (test).
+- [x] Aucune situation intime n'est tirée pour une personne qui n'a pas la maturité de son espèce, ni pour une personne de moins de 18 ans, quelle que soit l'espèce (test).
+- [x] La page d'une ville dit ses usages connus du personnage, en mots.
 
 **Dépend de.** V4-35 ; V4-41 pour l'âge adulte par espèce ; se lie à V4-44 et V4-47.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, règles dans `specs/histoire-du-monde.md` §29, à relire par Fable).
+- Quatre axes de l'intime dans la simulation (`src/core/worldgen/intime.ts`, `history/sim/moeurs.ts`) et huit usages qui s'en déduisent. Ils pèsent sur les naissances, les alliances, trois réponses aux crises et un délit.
+- La situation d'une personne (`intimeEnVille.ts`), jamais avant la maturité de son espèce ni avant dix-huit ans, ni sans âge connu. Son secret va au récit, au gabarit `secret_d_amour` et à l'envie de partir.
+- En partie : quatre événements, les coutumes demandées, la demande en mariage et les noces (`demandeEnMariage.ts`, `src/server/services/intime.ts`), les usages connus sur la page de la ville.
+- Au passage, la vie d'un lieu lit maintenant le présent de l'histoire pour ses événements (`villeDEvenements`), ce que V4-50 prévoyait déjà.
+- Aucune migration. Une partie commencée avant n'a pas d'usages : elle ne change pas.
+- La loi des maisons closes (V4-217) l'emporte sur l'usage du travail du sexe.
+- Le foyer calculé (V4-238) suit la même situation : un conjoint quand elle dit « mariée », mort quand elle dit « veuve ».
+- Reste : pas encore joué dans un navigateur ni avec un modèle.

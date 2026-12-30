@@ -1,6 +1,7 @@
 import type { useTranslations } from "next-intl";
 import type { ActionPrepareeKind, Declencheur } from "@/src/core/rules/actionPreparee";
 import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
+import { RIPOSTE_DU_CONVOQUE } from "@/src/core/rules/pouvoirsDuConvoque";
 import { regleQuiAttire, regleQuiRattrape, regleQuiVenge } from "@/src/core/rules/reactionsAuxEvenements";
 import { regleQuiSoigne } from "@/src/core/rules/soinDeFin";
 import type { FilItem, PendingRequest, QuestionVigilantSolo } from "@/lib/solo/types";
@@ -296,7 +297,7 @@ export interface ComplementDeReaction {
 /** V4-203 : ce que l'offre demande de lire avant de s'afficher, ou rien. */
 export function complementALire(regle: string): "danse" | "soin" | null {
   if (regleQuiSoigne(regle) !== null) return "soin";
-  return regle === "counterspell" || regleQuiAttire(regle) !== null || regleQuiRattrape(regle) !== null || regleQuiVenge(regle) !== null ? null : "danse";
+  return regle === "counterspell" || regleQuiAttire(regle) !== null || regleQuiRattrape(regle) !== null || regleQuiVenge(regle) !== null || regle === RIPOSTE_DU_CONVOQUE ? null : "danse";
 }
 
 /** Une réaction à un événement (V4-109) ; sans candidats lus, le soin de fin propose la créature d'origine. */
@@ -320,6 +321,9 @@ export function demandeDeReaction(r: ReactionDuCombat, vue: VueDeLaDemande, comp
   }
   if (regleQuiAttire(regle) !== null) return { ...commun, phrase: t("phrases.attirer", v), detail: t("details.attirer"), reponses: [agir(t("verbes.attirer"))] };
   if (regleQuiRattrape(regle) !== null) return { ...commun, phrase: t("phrases.rattraper", v), detail: t("details.rattraper"), reponses: [agir(t("verbes.relever"))] };
+
+  // V4-258 (Riposte rageuse) : la créature convoquée frappe qui l'a blessée, ou s'avance vers cette créature ; dés du serveur.
+  if (regle === RIPOSTE_DU_CONVOQUE) return { ...commun, phrase: t("phrases.riposteDeConvoque", v), detail: t("details.riposteDeConvoque"), reponses: [agir(t("verbes.riposter"))] };
 
   // V4-197 (Vengeance aveuglante) : relever la créature avant son jet contre la mort, puis l'éclat autour d'elle.
   if (regleQuiVenge(regle) !== null) return { ...commun, phrase: t("phrases.venger", v), detail: t("details.venger"), reponses: [agir(t("verbes.relever"))] };
@@ -509,9 +513,12 @@ export function demandeDeJet(d: PendingRequest, montrerIssue: boolean, t: Traduc
   const test = d.kind === "skill_check" || d.kind === "ability_check" || d.kind === "saving_throw";
   return {
     ...commun,
+    // V4-229 : ce que la personne dit en hésitant se lit avec la demande.
+    ...(d.influence?.replique ? { detail: d.influence.replique } : {}),
     jet: montrerIssue && d.dc !== null ? t(attaque ? "phrases.ca" : "phrases.dd", { dd: d.dc }) : null,
     reponses: [agir(t("verbes.lancer"))],
     // Le tour attend ce jet : on ne le remet pas, mais une phrase mal classée se joue sans dé (V3.2-24).
-    renoncer: test ? { cle: REPONSE.sansJet, libelle: t("mots.sansJet") } : null,
+    // V4-230 : devant quelqu'un qui hésite à répondre, on n'insiste pas, et cela ne coûte pas de tour.
+    renoncer: test ? { cle: REPONSE.sansJet, libelle: t(d.influence?.sujet !== undefined ? "mots.nePasInsister" : "mots.sansJet") } : null,
   };
 }

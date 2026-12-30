@@ -1820,8 +1820,8 @@
     "erreurEvaluationFormule": "Impossible d'évaluer cette formule — vérifiez la syntaxe.",
     "referencePersonnelle": "Référence personnelle",
     "referencePersonnelleOption": "Référence personnelle — contenu saisi depuis un ouvrage que je possède",
-    "referencePersonnelleAvertissement": "Ce contenu reste dans votre cercle de jeu privé : jamais de lien de partage, d'export, ni de bascule vers une règle maison ordinaire — votre table le consulte en session, sans repartir avec une copie.",
-    "referencePersonnelleFicheTitre": "Cette fiche provient d'un ruleset de référence personnelle — cercle de jeu privé uniquement, jamais partagée ni exportée.",
+    "referencePersonnelleAvertissement": "Ce contenu reste dans votre cercle de jeu privé : un lien de partage montre le wiki sans aucune carte de règle, jamais d'export ni de bascule vers une règle maison ordinaire — votre table le consulte en session, sans repartir avec une copie.",
+    "referencePersonnelleFicheTitre": "Cette fiche provient d'un ruleset de référence personnelle — cercle de jeu privé uniquement, jamais montrée sur le wiki partagé, ni exportée.",
     "refKinds": {
       "uses_rule": "utilise",
       "applies_condition": "applique",
@@ -2450,6 +2450,17 @@
       "acheter": "Écrire l'achat : {lot}",
       "vendre": "Écrire la vente : {lot}",
       "poids": "{kg} kg",
+      "noir": {
+        "titre": "Sous le manteau, chez {nom}",
+        "rien": "Rien à vendre en ce moment : le commerce est libre ici.",
+        "reprise": "sous le manteau",
+        "ecrire": "Écrire cette phrase",
+        "risque": {
+          "faible": "La garde regarde peu : le risque d'être vu est faible.",
+          "reel": "Chaque échange risque d'être vu ; plus il y a de lots, plus le risque monte.",
+          "eleve": "La garde veille : chaque échange risque fort d'être vu."
+        }
+      },
       "manque": "Introuvable ici : {denrees}.",
       "regles": "Ce que l'État règle ici",
       "sac": "Dans ton sac",
@@ -2474,6 +2485,25 @@
     "bandeauTour": {
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
+    },
+    "conversation": {
+      "parler": "Parler",
+      "parlerA": "Parler à {nom}",
+      "avec": "Parler avec {nom}",
+      "prendreConge": "Prendre congé",
+      "fermer": "Fermer",
+      "conge": "{nom} a pris congé",
+      "congeSuite": "Il faudra laisser passer un moment avant de reprendre.",
+      "sansTour": "De quoi veux-tu parler ? Aucun tour n'est passé.",
+      "appris": "Noté au wiki :",
+      "neuf": "sujet neuf",
+      "aborde": "déjà abordé",
+      "insister": "Déjà abordé : choisir ce sujet encore, c'est insister.",
+      "phrases": {
+        "aborder": "Je parle à {nom}.",
+        "neuf": "Je parle à {nom} : {sujet}.",
+        "aborde": "J'insiste auprès de {nom} : {sujet}."
+      }
     },
     "voyage": {
       "aria": "Voyage en cours",
@@ -3497,6 +3527,7 @@
       "plusTard": "Plus tard",
       "garderPrete": "Garder prête",
       "annuler": "Annuler",
+      "nePasInsister": "Ne pas insister",
       "sansJet": "Sans jet",
       "vraiDe": "Vrai dé",
       "valider": "Valider"
@@ -3509,6 +3540,7 @@
       "contrer": "Contrer",
       "soigner": "Soigner",
       "attirer": "Attirer",
+      "riposter": "Riposter",
       "relever": "Relever",
       "danser": "Danser",
       "seReplacer": "Se replacer",
@@ -3535,6 +3567,7 @@
       "soinSansMontant": "{vue, select, mj {L'effet de {reacteur} prend fin : qui soigne-t-il ?} other {Ton effet prend fin : qui soigne-t-il ?}}",
       "attirer": "{vue, select, mj {{source} commence son tour : {reacteur} peut l'attirer.} other {{source} commence son tour près de toi : l'attirer à tes côtés ?}}",
       "rattraper": "{vue, select, mj {{source} tombe à 0 PV : {reacteur} peut l'aider à se relever.} other {{source} tombe à 0 PV : tu peux l'aider à se relever.}}",
+      "riposteDeConvoque": "{vue, select, mj {{source} a blessé {reacteur} : sa réaction peut répondre.} other {{source} a blessé {reacteur}, que tu pilotes : sa réaction peut répondre.}}",
       "venger": "{vue, select, mj {{reacteur} peut relever {source} avant son jet contre la mort.} other {{source} va faire son jet contre la mort. Tu peux relever cette créature.}}",
       "danse": "{vue, select, mj {{source} finit son tour au contact de {reacteur}, qui peut danser.} other {{source} finit son tour à ton contact : tu peux danser.}}",
       "ordreFrapper": "{vue, select, mj {{reacteur} reçoit l'ordre de frapper {source} : +1d{faces} aux dégâts.} other {On t'ordonne de frapper {source} : +1d{faces} aux dégâts si tu touches.}}",
@@ -3554,6 +3587,7 @@
       "soin": "Sans réponse avant la fin du tour, la créature cochée est soignée.",
       "attirer": "La réaction : si sa sauvegarde échoue, elle arrive à 1,50 m et sa Vitesse tombe à 0 jusqu'à la fin du tour.",
       "rattraper": "La réaction et une utilisation de la ressource.",
+      "riposteDeConvoque": "À portée, elle frappe (dés du serveur) ; sinon elle peut avancer d'une partie de sa Vitesse vers cette créature, sans attaque d'opportunité. Une Réaction par round.",
       "venger": "Une fois par Repos long, sans Réaction : la créature se relève avec la moitié de ses PV ; les adversaires à 9 m d'elle subissent des dégâts radiants et restent aveuglés jusqu'à la fin du tour.",
       "danse": "La réaction et une Inspiration bardique.",
       "ordre": "La réaction. L'ordre tombe à la fin du tour.",
@@ -4086,6 +4120,9 @@
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
     "familierForce": "de force",
+    "soinCreaturePrendre": "Guérir {nom}",
+    "soinCreatureGroupe": "{nom} (une fois, à la place de ses attaques)",
+    "soinCreatureErreur": "Le soin de la créature n'a pas pu être joué.",
     "fouleeGroupe": "Action Bonus de la créature",
     "fouleePrendre": "{nom} : se téléporter",
     "fouleeCharmer": "Charmer {nom}",
@@ -4224,6 +4261,7 @@
       "peuples": "Peuples",
       "metiers": "Métiers",
       "moeurs": "Mœurs",
+      "unions": "Couples et unions",
       "traces": "Lois et coutumes",
       "ressources": "Ressources",
       "terre": "Terre",
@@ -4235,6 +4273,9 @@
       "marqueDeLaTerre": "Terre marquée",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
+      "servitude": "Servitude",
+      "classes": "Classes",
+      "institutions": "Institutions",
       "commerce": "Commerce",
       "commerceLibre": "L'État laisse le commerce libre.",
       "commerceLibreMj": "Rien n'est réglé ici, quoi que décide l'État.",

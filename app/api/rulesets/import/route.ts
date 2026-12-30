@@ -10,7 +10,7 @@ import { createRulesetFromImport } from "@/src/server/services/rules";
  * `baseSystem` (même forme que `GET /api/rulesets/[rulesetId]/export`),
  * jamais besoin de choisir une variante au préalable. Le ruleset créé est
  * `content_origin: 'personal_reference'` (`createRulesetVariant`,
- * `personalReference: true`) — les verrous de partage existent déjà en
+ * `personalReference: true`) — les verrous existent déjà en
  * base (triggers `forbid_share_personal_ruleset`/
  * `forbid_personal_reference_downgrade`), rien à réécrire ici.
  */

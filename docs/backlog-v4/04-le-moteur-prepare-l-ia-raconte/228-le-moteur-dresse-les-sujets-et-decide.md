@@ -1,4 +1,4 @@
-# ☐ V4-228 — Parler à un présent : le moteur dresse les sujets et décide de la réponse · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-228 — Parler à un présent : le moteur dresse les sujets et décide de la réponse · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,17 +25,24 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 *Repris de V4-238.* Les proches calculés d'un présent (`prochesDesPresents`, `src/server/services/famillesDeLaScene.ts`) deviennent un sujet « sa famille » : la réponse en vérité nomme un proche, qui reçoit sa page comme au témoignage (`pageDuProche`, `testimony.ts`). Le chemin du témoignage par l'appel structuré s'arrête alors pour eux.
 
 **Critères d'acceptation**
-- [ ] Un PNJ ne propose aucun sujet sur une personne que le personnage n'a jamais entendue nommer (test).
-- [ ] Un PNJ hostile refuse un sujet gardé ; amical, il le dit ; indifférent, un test d'Influence décide (tests).
-- [ ] « Je demande à Bran où est Mabelle » et le sujet « Mabelle » choisi dans la liste donnent la même réponse, sans appel d'IA (test).
-- [ ] Une phrase dont le sujet n'est pas reconnu ne coûte aucun tour et montre les sujets possibles (test).
-- [ ] Un nom appris d'un PNJ devient un sujet auprès d'un autre (test).
-- [ ] La même conversation rejouée donne les mêmes réponses (test).
-- [ ] Reposer un sujet demande la couche suivante ; une couche gardée ne se devine pas dans la liste (test).
-- [ ] Un PNJ qui a quelque chose à protéger refuse s'il est franc et ment s'il dissimule ; le mensonge rejoué est le même (tests).
-- [ ] La patience épuisée, la personne prend congé (test).
-- [ ] La charge envoyée au client ne contient rien de ce que le PNJ a tu (test).
+- [x] Un PNJ ne propose aucun sujet sur une personne que le personnage n'a jamais entendue nommer (test).
+- [x] Un PNJ hostile refuse un sujet gardé ; amical, il le dit ; indifférent, un test d'Influence décide (tests).
+- [x] « Je demande à Bran où est Mabelle » et le sujet « Mabelle » choisi dans la liste donnent la même réponse, sans appel d'IA (test).
+- [x] Une phrase dont le sujet n'est pas reconnu ne coûte aucun tour et montre les sujets possibles (test).
+- [x] Un nom appris d'un PNJ devient un sujet auprès d'un autre (test).
+- [x] La même conversation rejouée donne les mêmes réponses (test).
+- [x] Reposer un sujet demande la couche suivante ; une couche gardée ne se devine pas dans la liste (test).
+- [x] Un PNJ qui a quelque chose à protéger refuse s'il est franc et ment s'il dissimule ; le mensonge rejoué est le même (tests).
+- [x] La patience épuisée, la personne prend congé (test).
+- [x] La charge envoyée au client ne contient rien de ce que le PNJ a tu (test).
 
 **Dépend de.** V4-227, V4-22 ; V4-24 pour les quêtes.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, aucune migration).
+- **Noyau** : la liste, la table des issues, la patience et la réponse (`src/core/rules/conversation.ts`), ce qu'une personne sait de chaque sujet (`savoirDesSujets.ts`), la phrase tapée (`phraseDeConversation.ts`). Les mots vivent dans `src/i18n/conversationFr.ts`.
+- **Serveur** : `src/server/services/conversation.ts`, en deux temps. Avant le tour, la phrase ou le choix devient un sujet ; dans les suites du tour, la réponse et ses effets s'écrivent, à la place de la parole tirée de V4-22.
+- **La route du tour** accepte `sujet: { npcId, cle }`. Sans clé, ou pour un sujet non reconnu, elle répond 409 avec la liste, et aucun tour ne passe. Une hésitation devient une demande d'Influence ordinaire qui se souvient du sujet ; « Sans jet » y renonce sans jouer de tour.
+- **Tests** : l'exemple de §B4.9 se joue de bout en bout, puis une seconde fois avec les mêmes réponses.
+- **Les choix du code** sont écrits en §B4.11.
+- **Le sujet « Du travail »** est branché sur V4-24 depuis le 28 décembre : il paraît auprès de toute personne qui n'est pas fermée au personnage, et le choisir joue un tour ordinaire, où les quêtes du tour offrent, refusent ou n'ont rien à confier.
+- **Reste pour la suite** : les répliques qui parlent comme la personne (V4-229), l'écran de la liste (V4-230). Avant V4-230, une phrase non reconnue montre les sujets dans le message sous le champ.

@@ -1,4 +1,5 @@
 import "server-only";
+import { rumeurDeLaSemaine } from "@/src/core/voyage/bandes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { convoitiseDuPersonnage } from "@/src/server/services/artefactsJouables";
@@ -11,6 +12,8 @@ import { nomDuProche } from "@/src/core/family/family";
 import type { CastPerson, CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
+import { avecLesInstitutions } from "@/src/core/intrigues/appartenances";
+import { avecLeManque, manqueDesIntrigues } from "@/src/core/intrigues/manque";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { aDonnerUnePage, avecLesMoeurs, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, habitantsDeLaRancune, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
@@ -312,7 +315,8 @@ export async function faireVivreLesIntrigues(
     if (voisines.length > 0) famille = familleDeLaVille({ ...entreeFamille, voisines });
   }
   const vivierNu = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
-  const vivier: CastPool = { ...vivierNu, people: avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens) };
+  // V4-221 : et ce que le manque pèse sur chacun (condition `in_need`) ; V4-39 : et l'institution dont il est. Sans lecture de plus.
+  const vivier: CastPool = { ...vivierNu, people: avecLesInstitutions(avecLeManque(avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens), settlement, vivierNu.siteId, manqueDesIntrigues(stored.map((s) => s.state))), settlement, vivierNu.siteId, materialized) };
   // V4-51 : un artefact renommé, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
   const convoitise =
     player && torts && !caughtUp && settlement.siteId && rancunes.resume?.artefacts?.length
@@ -431,7 +435,10 @@ export async function faireVivreLesIntrigues(
   // V4-222 : ce que la semaine a produit attend dans la scène ; le tamis du présent choisira ce qui vient au personnage.
   const ici = { villeId: city.cityId, jour: scene.time.day, destiny: settings.solo_destiny };
   const enCours = [...stored.map((x, index) => resolved.changed.find((c) => c.index === index)?.state ?? x.state), ...resolved.changed.filter((c) => c.index === null).map((c) => c.state)];
+  // V4-216 : la bande dont on parle cette semaine, si l'histoire en connaît une par ici.
+  const bande = rumeurDeLaSemaine(settlement.history_present?.bands ?? [], { villeId: city.cityId, semaine: toWeek, faits: scene.faitsQuiPesent ?? [] });
   const locaux: FaitProche[] = [
+    ...(bande ? [bande] : []),
     ...semaines.events.filter((e) => e.day >= (toWeek - 1) * 7).flatMap((e) => {
       const fait = faitVuIci(e, city.cityId);
       const nouvelle = nouvelleDIci(e, city);
@@ -569,6 +576,7 @@ function familleDeLaVille(p: {
     relations: [...p.wikiRelations.map((r) => ({ from: r.source, type: r.type, to: r.target })), ...p.notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
     dejaAuVivier: new Set([...presents, ...habitants.map((h) => h.id)]),
     pages: p.materialized,
+    ville: p.settlement,
     lignees: p.rancunes.lignees,
     connues,
     ...(p.voisines ? { voisines: p.voisines } : {}),
@@ -626,7 +634,7 @@ async function maisonsVoisines(
   const pagesParVille = await Promise.all(retenues.map((v) => listNotablePagesForCity(supabase, p.worldId, v.cityId)));
   const relations = p.relations.map((r) => ({ from: r.source, type: r.type, to: r.target }));
   const voisines = retenues.flatMap((v, i) => {
-    const maison = maisonVoisine({ graine: p.gameSeed, cityId: v.cityId, population: v.settlement.population, stateId: v.stateId, notables: v.notables, relations, pages: pagesParVille[i]! });
+    const maison = maisonVoisine({ graine: p.gameSeed, cityId: v.cityId, population: v.settlement.population, stateId: v.stateId, notables: v.notables, relations, pages: pagesParVille[i]!, ville: v.settlement });
     return maison ? [maison] : [];
   });
   return { voisines, pages: new Map(pagesParVille.flatMap((m) => [...m])) };

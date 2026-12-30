@@ -25,7 +25,7 @@ export default function JeuJoueurDistance() {
           {moi.reason === "must_roll" ? t("onAttendTonJet") : t("onAttendTaReponse")}
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="zone-defilante flex-1">
         <FilADistance
           feed={view.feed}
           requests={view.requests}

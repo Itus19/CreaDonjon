@@ -122,7 +122,8 @@ function repetable(f: KnowledgeFact): string | null {
 const sansPoint = (s: string) => s.replace(/[.\s]+$/, "");
 const memeFait = (a: KnowledgeFact, b: KnowledgeFact) => (a.facet !== null ? a.facet === b.facet : b.facet === null && a.claim === b.claim);
 
-const rumeursConnues = (p: PresentQuiParle, dejaEntendus: ReadonlySet<string>) =>
+/** Les rumeurs sur le personnage que cette personne a entendues, moins celles qu'il connaît déjà. */
+export const rumeursConnues = (p: PresentQuiParle, dejaEntendus: ReadonlySet<string>) =>
   p.sait.flatMap((k) => {
     const deedId = k.facet?.startsWith("rumour:") ? k.facet.slice("rumour:".length) : null;
     return deedId !== null && k.claim && !dejaEntendus.has(deedId) ? [{ deedId, claim: sansPoint(k.claim.replace(/^par ouï-dire : /, "")) }] : [];
@@ -304,13 +305,23 @@ export interface VieDeLAbsent {
 export type Temoignage = { issue: "dit" | "ment"; claim: string; texte: string } | { issue: "refuse" | "ignore"; claim: null; texte: string };
 
 /** Les métiers où l'on voit passer tout le monde. */
-const CARREFOURS = new Set(["personnel_de_lieu", "garde", "marchand_etabli", "marchand_ambulant", "pretre"]);
+export const CARREFOURS: ReadonlySet<string> = new Set(["personnel_de_lieu", "garde", "marchand_etabli", "marchand_ambulant", "pretre"]);
 
 /** Le lieu où l'on trouve d'habitude cet archétype à ce moment : le créneau le plus probable. */
-function lieuHabituel(archetype: string | null, hour: number): PlaceKind {
+export function lieuHabituel(archetype: string | null, hour: number): PlaceKind {
   const creneaux = (archetype ? archetypeParCle(archetype)?.routine : undefined) ?? [];
   const bons = creneaux.filter((s) => (s.from < s.to ? hour >= s.from && hour < s.to : hour >= s.from || hour < s.to) && s.days !== "restday");
   return [...bons].sort((a, b) => b.chance - a.chance)[0]?.where ?? "home";
+}
+
+export const momentDuJour = (hour: number): string => MOMENTS_DU_JOUR.filter((m) => m.depuis <= hour).at(-1)!.texte;
+
+/** Où trouver quelqu'un, d'après la simulation : un état qui l'empêche, sinon sa routine à cette heure. */
+export function ouLaTrouver(p: { day: number; hour: number; vie: VieDeLAbsent }): string {
+  const maintenant = enHeures(p);
+  const etat = p.vie.agenda.find((l) => l.kind !== "agenda" && l.startsAt <= maintenant && (l.endsAt === null || l.endsAt > maintenant));
+  if (etat && etat.kind !== "agenda") return EMPECHEMENTS_FR[etat.kind];
+  return `${momentDuJour(p.hour)}, on trouve d'habitude cette personne ${OU_L_ON_TROUVE[lieuHabituel(p.vie.archetype, p.hour)]}.`;
 }
 
 /**
@@ -322,7 +333,7 @@ export function temoigner(p: { graine: number; day: number; hour: number; inform
   const rng = new SeededRng(deriveSeed(p.graine, "temoignage", i.id, absent.id));
   const de = absent.label;
   const proche = absent.deQui === i.id;
-  const moment = MOMENTS_DU_JOUR.filter((m) => m.depuis <= p.hour).at(-1)!.texte;
+  const moment = momentDuJour(p.hour);
   const chance = proche || absent.enVue ? 100 : (absent.deLaVille ? 50 : 25) + (i.archetype && CARREFOURS.has(i.archetype) ? 35 : 0);
   if (rng.nextInt(100) >= chance) return { issue: "ignore", claim: null, texte: `${i.name} ne sait pas où trouver ${de}.` };
 
@@ -335,9 +346,7 @@ export function temoigner(p: { graine: number; day: number; hour: number; inform
     const claim = fauxTemoignage(rng, { vrai, moment });
     return { issue: "ment", claim, texte: phraseDuTemoignage(i.name, de, claim) };
   }
-  const maintenant = enHeures(p);
-  const etat = p.vie.agenda.find((l) => l.kind !== "agenda" && l.startsAt <= maintenant && (l.endsAt === null || l.endsAt > maintenant));
-  const claim = etat && etat.kind !== "agenda" ? EMPECHEMENTS_FR[etat.kind] : `${moment}, on trouve d'habitude cette personne ${OU_L_ON_TROUVE[vrai]}.`;
+  const claim = ouLaTrouver({ day: p.day, hour: p.hour, vie: p.vie });
   return { issue: "dit", claim, texte: phraseDuTemoignage(i.name, de, claim) };
 }
 
@@ -382,14 +391,20 @@ export function legendesDeLHistoire(lignes: readonly LigneHistoire[], legendes: 
   });
 }
 
-export function raconterLaLegende(p: { graine: number; informateur: { id: string; name: string }; presentYear: number; legendes: readonly LegendeDeLaVille[] }): string {
-  if (p.legendes.length === 0) return `${p.informateur.name} ne connaît pas d'histoire d'autrefois à raconter.`;
-  const l = tirer(new SeededRng(deriveSeed(p.graine, "legende", p.informateur.id)), p.legendes);
+/** La légende que cette personne raconte, toujours la même ; `null` sans légende. */
+export function legendeDite(p: { graine: number; informateurId: string; presentYear: number; legendes: readonly LegendeDeLaVille[] }): string | null {
+  if (p.legendes.length === 0) return null;
+  const l = tirer(new SeededRng(deriveSeed(p.graine, "legende", p.informateurId)), p.legendes);
   const siecles = Math.max(2, Math.round((p.presentYear - (l.year + l.decalage)) / 100));
   const suite = [
     l.grossi >= 2 && ["epidemic", "war_end", "famine"].includes(l.genre) ? DEFORMATIONS_DE_LEGENDE.grossi : null,
     l.vainqueur === "intact" ? null : DEFORMATIONS_DE_LEGENDE[l.vainqueur],
     l.dieu ? DEFORMATIONS_DE_LEGENDE.dieu : null,
   ].filter((x): x is Exclude<typeof x, null> => x !== null);
-  return `${p.informateur.name} raconte une vieille légende du pays : « Il y a ${siecles} siècles : ${sansPoint(l.texte)}. ${suite.join(" ")}`.trimEnd() + " »";
+  return `Il y a ${siecles} siècles : ${sansPoint(l.texte)}. ${suite.join(" ")}`.trimEnd();
+}
+
+export function raconterLaLegende(p: { graine: number; informateur: { id: string; name: string }; presentYear: number; legendes: readonly LegendeDeLaVille[] }): string {
+  const dite = legendeDite({ ...p, informateurId: p.informateur.id });
+  return dite === null ? `${p.informateur.name} ne connaît pas d'histoire d'autrefois à raconter.` : `${p.informateur.name} raconte une vieille légende du pays : « ${dite} »`;
 }

@@ -17,7 +17,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => ({ rulesetId: "rs" }) }));
 vi.mock("@/src/server/services/encounters", () => ({
-  getEncounterBudgetTableForRuleset: async () => ({ rows: [{ level: 1, low: 50, moderate: 75, high: 100 }], isFallback: false }),
+  getEncounterBudgetTableForRuleset: async () => ({ rows: [{ level: 1, low: 50, moderate: 75, high: 100 }, { level: 6, low: 600, moderate: 1000, high: 1400 }], isFallback: false }),
 }));
 vi.mock("@/src/server/services/rules", () => ({
   getRuleEntryForWorld: async (_s: unknown, _w: string, key: string) => ({
@@ -141,5 +141,25 @@ describe("faireSurgirLaRencontre (V3.2-227)", () => {
     expect(base.scene.menace).toEqual({ blockId: "m", aLaSource: true, creatures: r.creatures });
     await faireSurgirLaRencontre(supabase, { ...params(10), genre: "menace" });
     expect(base.pages).toHaveLength(r.creatures.length);
+  });
+
+  it("V4-216 : des brigands sur la route d'une bande sont ses gens ; son chef garde son nom et sa page", async () => {
+    const bande = { id: "bande:780:v", genre: "brigands" as const, graine: 5, effectif: 40, chefs: ["Aude"], chef: "Aude", chefsTues: 0, repaire: "un moulin abandonné", ville: "Ostral" };
+    const avecChef = async () => {
+      for (let seed = 0; seed < 400; seed++) {
+        base.scene = { ...emptyScene("route"), ...(base.scene.chefsDeBande ? { chefsDeBande: base.scene.chefsDeBande } : {}) };
+        base.pages = [];
+        const r = await faireSurgirLaRencontre(supabase, { ...params(10, false), genre: "brigands", pcLevel: 6, seed, bande });
+        if (r.noms.includes("Aude")) return r;
+      }
+      throw new Error("aucun chef tiré");
+    };
+    const un = await avecChef();
+    expect(base.scene.bandeCroisee).toMatchObject({ id: bande.id, chef: "Aude", effectif: 40, creatures: un.creatures, chefId: "id-Aude" });
+    expect(base.pages).toContain("Aude");
+    const deux = await avecChef();
+    expect(base.pages).not.toContain("Aude");
+    expect(deux.creatures).toContain("id-Aude");
+    expect(deux.creatures).toHaveLength(deux.noms.length);
   });
 });

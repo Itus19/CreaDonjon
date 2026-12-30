@@ -8,6 +8,10 @@ import { getEntityById } from "@/src/server/repos/entities";
 import { sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await guardSheetActionRoute(request, params, longRestSchema);

@@ -16,6 +16,7 @@ import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDef
 import { lireMarqueDeLumiere, MARQUE_SOUFFLEE } from "./lumieres";
 import { libelleEnVol } from "./enVol";
 import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
+import { MARQUE_LETHARGIE } from "./lethargie";
 
 /**
  * V3.1-148 — Les bottes des armes maîtrisées (SRD 5.2.1, « Weapon Mastery
@@ -91,7 +92,9 @@ export function vitesseRalentie(vitesseMetres: number, conditions: readonly stri
   // V4-132 (SRD 5.1) : les pieds blessés par des chausse-trappes retirent 3 m, jusqu'à regagner un PV.
   const blesse = conditions.includes(MARQUE_PIEDS_BLESSES) ? PIEDS_BLESSES_METRES : 0;
   const epuise = Math.max(0, vitesseMetres - 1.5 * epuisementDesEtats(conditions) - blesse);
-  return vitesseAuJarret(ralenti ? Math.max(0, epuise - RALENTISSEMENT_METRES) : epuise, conditions);
+  const reste = vitesseAuJarret(ralenti ? Math.max(0, epuise - RALENTISSEMENT_METRES) : epuise, conditions);
+  // V4-258 : la léthargie d'une aura réduit la Vitesse de moitié.
+  return conditions.includes(MARQUE_LETHARGIE) ? reste / 2 : reste;
 }
 
 /** Ce que la botte de l'arme fait après un jet d'attaque. `mastery` : la clé de botte de l'arme, si elle est maîtrisée. */
@@ -233,6 +236,7 @@ const MARQUES_DE_MONSTRE: Readonly<Record<string, string>> = {
   sur_le_plan_ethere: "Sur le Plan Éthéré",
   dans_un_demi_plan: "Bannie dans un demi-plan",
   soins_bloques: "Ne peut pas regagner de points de vie",
+  en_laisse: "Tenue en duel",
   forme_gazeuse: "Forme gazeuse",
   arbre_anime: "Arbre animé",
   spectre_leve: "Esprit levé en spectre",
@@ -278,6 +282,7 @@ export function conditionLabel(condition: string): string {
   if (particulier) return particulier;
   if (lireDefenseMultiattaque(condition)) return "Défense contre les attaques multiples";
   if (condition === MARQUE_HESITATION) return "Hésitant";
+  if (condition === MARQUE_LETHARGIE) return "Léthargique (Vitesse de moitié)";
   if (condition === MARQUE_OUVERTURE) return "Ébranlé";
   const subi = libelleDeMarqueDeDegats(condition);
   if (subi) return subi;

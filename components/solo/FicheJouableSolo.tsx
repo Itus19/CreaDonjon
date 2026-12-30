@@ -50,6 +50,7 @@ import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
+import type { ConversationVue } from "@/lib/solo/types";
 import Link from "next/link";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
@@ -220,7 +221,7 @@ export default function FicheJouableSolo({
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
   // V3.1-36 : repliée (ordinateur), la fiche devient une bande de jauges ; sur téléphone, le Jeu relit les mêmes jauges.
-  const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, repereFil } = useSoloContexte();
+  const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, definirConversation, repereFil } = useSoloContexte();
 
   useEffect(() => {
     let cancelled = false;
@@ -578,6 +579,9 @@ export default function FicheJouableSolo({
         body: JSON.stringify({ entityId, campaignId, worldSlug, offrirInspiration: true }),
       });
       if (res.ok) {
+        // V4-230 : un jet d'Influence lancé d'ici fait aussi avancer la conversation.
+        const tour = (await res.json().catch(() => null)) as { conversation?: ConversationVue } | null;
+        if (tour?.conversation) definirConversation(tour.conversation);
         relireFil();
         await reloadRemote();
       }
@@ -627,7 +631,7 @@ export default function FicheJouableSolo({
 
   if (replie) return <BandeFiche jauges={jauges} variante="colonne" />;
   // V3.2-281 : le corps de la fiche (armes, jets, sorts) se calcule sur les règles ; il attend qu'elles arrivent.
-  if (blocks === "loading" || jauges === null || !rulesetPret) return <p className="text-sm text-ink-muted">Chargement…</p>;
+  if (blocks === "loading" || jauges === null || !rulesetPret) return <p className="truncate text-sm text-ink-muted">Chargement…</p>;
   if (blocks === "error" || !character) {
     return <p className="text-sm text-ink-muted">Aucune fiche de personnage — ouvre l&apos;onglet Personnage pour la créer.</p>;
   }
@@ -641,6 +645,8 @@ export default function FicheJouableSolo({
   const conditions = runtimeState?.conditions ?? [];
 
   const speciesName = character.species ? (buildChips.get(refIdentity(character.species))?.name ?? null) : null;
+  // V4-34 : l'autre espèce d'une personne de deux espèces.
+  const ancestryNames = (character.ancestries ?? []).flatMap((a) => buildChips.get(refIdentity(a))?.name ?? []);
   const backgroundName = character.background ? (buildChips.get(refIdentity(character.background))?.name ?? null) : null;
   const classSummary = character.classes
     .map((c) => `${buildChips.get(refIdentity(c.class))?.name ?? "?"} ${c.level}`)
@@ -655,7 +661,7 @@ export default function FicheJouableSolo({
       : character.age !== undefined
         ? String(character.age)
         : ageFromInfobox(infobox);
-  const identityLine = [speciesName, classSummary || null, backgroundName, age ? `${age} ans` : null].filter(Boolean).join(" · ");
+  const identityLine = [speciesName, ancestryNames.length > 0 ? `ascendance : ${ancestryNames.join(", ")}` : null, classSummary || null, backgroundName, age ? `${age} ans` : null].filter(Boolean).join(" · ");
 
   const weaponMasteryChoices = remainingChoices.filter((c) => c.kind === "weapon_mastery");
 

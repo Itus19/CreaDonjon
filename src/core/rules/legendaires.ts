@@ -379,11 +379,11 @@ export interface DebutDeTourRegenere {
 }
 
 /** Au début du tour de la créature : régénère-t-elle, et meurt-elle faute de régénérer ? Les PV ne dépassent pas le maximum. */
-export function regenererAuDebutDuTour(r: Regeneration, p: { qui: string; pv: number; pvMax: number; subis: readonly string[] }): DebutDeTourRegenere {
+export function regenererAuDebutDuTour(r: Regeneration, p: { qui: string; pv: number; pvMax: number; subis: readonly string[]; /** V4-248 : il ne peut pas regagner de PV pour l'instant. */ soinsBloques?: boolean }): DebutDeTourRegenere {
   const empeche = periodiqueEmpeche(r.brique, p.subis);
   const montant = r.brique.amount.op === "num" ? r.brique.amount.value : 0;
-  if (empeche || (r.auMoinsUnPv && p.pv <= 0)) {
-    const raison = empeche ? `il a subi des dégâts ${TYPES_FR_DE[empeche] ?? empeche}` : "il est à 0 PV";
+  if (empeche || p.soinsBloques || (r.auMoinsUnPv && p.pv <= 0)) {
+    const raison = empeche ? `il a subi des dégâts ${TYPES_FR_DE[empeche] ?? empeche}` : p.soinsBloques ? "ses soins sont bloqués" : "il est à 0 PV";
     const meurt = p.pv <= 0 && r.revientDeZero;
     return { soin: 0, meurt, fait: `${p.qui} ne régénère pas (${r.label} : ${raison})${meurt ? " et meurt" : ""}.` };
   }

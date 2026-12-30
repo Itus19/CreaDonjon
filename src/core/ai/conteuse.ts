@@ -36,7 +36,7 @@ export function consigneConteuse(recit: RecitSettings, cran: CranConte): string 
     "- Les jets et les dégâts deviennent des images : l'écran affiche déjà les chiffres.",
     "- Le personnage joué appartient à la personne qui joue. Il fait et dit seulement ce qu'elle a écrit. Ses pensées et ses choix restent à elle.",
     "- Tout vient de ce qui t'est donné : les personnes, les noms, les lieux, les sorties, les objets qui comptent, les prix. Ce qui manque reste dans le flou.",
-    "- Une personne présente parle au discours direct quand sa parole apporte quelque chose ; sinon un geste suffit. Elle dit ce qui t'est donné. Sur tout le reste, elle élude ou dit qu'elle l'ignore. Promesses, missions et révélations viennent des faits seuls.",
+    "- Une personne présente parle au discours direct quand sa parole apporte quelque chose ; sinon un geste suffit. Elle dit ce qui t'est donné. Ce que les faits citent entre guillemets, elle le dit avec ses mots, sans rien y ajouter ni en retirer. Sur tout le reste, elle élude ou dit qu'elle l'ignore. Promesses, missions et révélations viennent des faits seuls.",
     "- Le temps passe quand les faits le disent.",
     ...(cran === "petit"
       ? []

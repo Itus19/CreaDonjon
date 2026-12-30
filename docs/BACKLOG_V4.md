@@ -45,6 +45,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`10-une-grammaire-pour-les-mecaniques/`](backlog-v4/10-une-grammaire-pour-les-mecaniques/00-contexte.md) | Les mêmes boutons aux mêmes endroits : sept formes d'interface pour toutes les mécaniques, et la convergence de l'existant (V4-200 à V4-211), après les règles jouables |
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
+| [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -77,11 +78,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 | [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☑ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
 | [V4-225](backlog-v4/04-le-moteur-prepare-l-ia-raconte/225-jouer-sans-recit.md) | ☑ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls | — |
-| [V4-226](backlog-v4/04-le-moteur-prepare-l-ia-raconte/226-le-moteur-dit-la-scene.md) | ☐ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) | — |
+| [V4-226](backlog-v4/04-le-moteur-prepare-l-ia-raconte/226-le-moteur-dit-la-scene.md) | ☑ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) | — |
 | [V4-227](backlog-v4/04-le-moteur-prepare-l-ia-raconte/227-concevoir-la-conversation-par-sujets.md) | ☑ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification | — |
-| [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |
-| [V4-229](backlog-v4/04-le-moteur-prepare-l-ia-raconte/229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) | — |
-| [V4-230](backlog-v4/04-le-moteur-prepare-l-ia-raconte/230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse | — |
+| [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☑ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |
+| [V4-229](backlog-v4/04-le-moteur-prepare-l-ia-raconte/229-les-repliques-des-presents.md) | ☑ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) | — |
+| [V4-230](backlog-v4/04-le-moteur-prepare-l-ia-raconte/230-l-ecran-de-conversation.md) | ☑ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse | — |
 | [V4-242](backlog-v4/04-le-moteur-prepare-l-ia-raconte/242-les-suites-d-un-jet-encaisse.md) | ☑ | Opus | sans | Les suites du tour se jouent aussi après un jet | — |
 | [V4-30](backlog-v4/05-toutes-les-regles-jouables/30-inventorier-les-regles-jouables.md) | ☑ | Opus | sans | Inventorier les règles jouables et planifier le chantier, classe par classe | — |
 | [V4-53](backlog-v4/05-toutes-les-regles-jouables/53-les-regles-du-manuel-a-la-table.md) | ☑ | Opus | sans | Les règles du Manuel 2024 dans la variante de la table : fiches du wiki et création de personnage | — |
@@ -196,8 +197,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-194](backlog-v4/05-toutes-les-regles-jouables/194-les-sorts-de-classe-0-a-3-des-autres-listes.md) | ☑ | Opus | sans | Les sorts de classe des niveaux 0 à 3 des autres listes (barde, clerc, druide, ensorceleur, occultiste, magicien) et les restes partiels du paladin et du rôdeur | V4-192, V4-193 |
 | [V4-195](backlog-v4/05-toutes-les-regles-jouables/195-les-briques-qui-manquent-aux-sorts-0-a-3.md) | ☐ | Opus | sans | Les briques qui manquent aux sorts de classe des niveaux 0 à 3 : sorts non écrits, bonus négatif en dé, lumière portée, restes partiels | V4-194 |
 | [V4-196](backlog-v4/05-toutes-les-regles-jouables/196-le-monde-repond-aux-sorts-suite.md) | ☑ | Opus | sans | Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans | — |
-| [V4-197](backlog-v4/05-toutes-les-regles-jouables/197-les-sous-classes-du-manuel-jouables.md) | ☐ | Opus | sans | Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table | — |
-| [V4-247](backlog-v4/05-toutes-les-regles-jouables/247-les-sorts-du-manuel-jouables.md) | ☐ | Opus | sans | Les sorts du Manuel jouables, en solo comme à la table | V4-197 |
+| [V4-197](backlog-v4/05-toutes-les-regles-jouables/197-les-sous-classes-du-manuel-jouables.md) | ☑ | Opus | sans | Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table | — |
+| [V4-247](backlog-v4/05-toutes-les-regles-jouables/247-les-sorts-du-manuel-jouables.md) | ☑ | Opus | sans | Les sorts du Manuel jouables, en solo comme à la table | V4-197 |
+| [V4-248](backlog-v4/05-toutes-les-regles-jouables/248-les-soins-bloques-sans-trou.md) | ☑ | Opus | sans | Les soins bloqués (Griffes du slaad), sans trou, en solo comme à la table | V4-247 |
+| [V4-258](backlog-v4/05-toutes-les-regles-jouables/258-les-pouvoirs-des-esprits-convoques.md) | ☑ | Opus | sans | Les pouvoirs propres des esprits convoqués | V4-121, V4-247 |
 | [V4-198](backlog-v4/05-toutes-les-regles-jouables/198-le-monde-repond-aux-sorts-les-restes.md) | ☑ | Opus | sans | Le monde répond aux sorts, les restes : PNJ illusionnistes | V4-196 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☑ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
@@ -209,13 +212,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-173](backlog-v4/05-toutes-les-regles-jouables/173-le-rodeur-complet.md) | ☑ | Opus | sans | Le rôdeur complet, niveaux 1 à 20, Chasseur compris (absorbe V4-141) | V4-107, V4-109, V4-133 |
 | [V4-212](backlog-v4/05-toutes-les-regles-jouables/212-l-ecran-de-l-atelier.md) | ☑ | Sonnet | sans | L'écran de l'atelier : ce qu'on peut fabriquer, l'ouvrage en cours, les raisons d'un refus, les corrections du MJ (après esquisses) | V4-89 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☑ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
-| [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
-| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
+| [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☑ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
+| [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☑ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |
 | [V4-35](backlog-v4/07-un-monde-neuf-a-chaque-partie/35-les-moeurs-des-peuples.md) | ☑ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent | — |
 | [V4-36](backlog-v4/07-un-monde-neuf-a-chaque-partie/36-plusieurs-reponses-a-une-crise.md) | ☑ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse | — |
 | [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☑ | Opus | sans | Une langue de nommage par peuple | — |
 | [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☑ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
-| [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
+| [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☑ | Opus | sans | La société : classes, institutions et savoirs | — |
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☑ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☑ | Opus | sans | Les espèces ne vivent pas le même temps | — |
 | [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☑ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
@@ -225,7 +228,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-46](backlog-v4/07-un-monde-neuf-a-chaque-partie/46-la-vitesse-des-nouvelles.md) | ☑ | Opus | sans | Les nouvelles voyagent à la vitesse des routes | — |
 | [V4-47](backlog-v4/07-un-monde-neuf-a-chaque-partie/47-la-loi-et-le-crime.md) | ☑ | Opus | sans | La loi et le crime | — |
 | [V4-48](backlog-v4/07-un-monde-neuf-a-chaque-partie/48-la-monnaie-et-la-dette.md) | ☑ | Opus | sans | La monnaie et la dette | — |
-| [V4-49](backlog-v4/07-un-monde-neuf-a-chaque-partie/49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes | — |
+| [V4-49](backlog-v4/07-un-monde-neuf-a-chaque-partie/49-l-intime-dans-les-societes.md) | ☑ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes | — |
 | [V4-50](backlog-v4/07-un-monde-neuf-a-chaque-partie/50-la-violence-des-societes.md) | ☑ | Opus | sans | La violence des sociétés : admise, punie ou tue | — |
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☑ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☑ | Opus | sans | Les religions se ramifient en courants qui durent | — |
@@ -250,7 +253,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-85](backlog-v4/09-l-economie-des-denrees/85-les-prix-suivent-la-rarete.md) | ☑ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout | — |
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
 | [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☑ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
-| [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
+| [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☑ | Opus | sans | Le marché noir et la contrebande | — |
 | [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |
 | [V4-100](backlog-v4/08-la-faune-et-la-flore/100-les-betes-alterees.md) | ☑ | Opus | sans | Les bêtes altérées par la magie | — |
@@ -272,12 +275,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |
 | [V4-214](backlog-v4/11-les-flux-et-les-ombres/214-le-trafic-des-routes-dure-au-present.md) | ☑ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route (lignes directrices : Fable) | — |
 | [V4-215](backlog-v4/11-les-flux-et-les-ombres/215-les-gens-qui-passent.md) | ☑ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes (lignes directrices : Fable) | — |
-| [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |
+| [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☑ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |
 | [V4-217](backlog-v4/11-les-flux-et-les-ombres/217-les-drogues-et-leur-commerce.md) | ☑ | Opus | sans | Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société (lignes directrices : Fable) | — |
 | [V4-218](backlog-v4/11-les-flux-et-les-ombres/218-la-dependance.md) | ☑ | Opus | sans | La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ (lignes directrices : Fable) | — |
-| [V4-219](backlog-v4/11-les-flux-et-les-ombres/219-la-servitude-et-la-traite.md) | ☐ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend (lignes directrices : Fable) | — |
+| [V4-219](backlog-v4/11-les-flux-et-les-ombres/219-la-servitude-et-la-traite.md) | ☑ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend (lignes directrices : Fable) | — |
 | [V4-220](backlog-v4/11-les-flux-et-les-ombres/220-ce-qui-se-passe-en-jeu-revient-dans-la-simulation.md) | ☑ | Opus | sans | Ce qui se passe en jeu revient dans la simulation du monde (lignes directrices : Fable) | — |
-| [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
+| [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☑ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
 | [V4-222](backlog-v4/11-les-flux-et-les-ombres/222-le-tamis-du-present.md) | ☑ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage (lignes directrices : Fable) | — |
 | [V4-223](backlog-v4/11-les-flux-et-les-ombres/223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes | — |
 | [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☑ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |
@@ -291,6 +294,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-239](backlog-v4/12-les-intrigues-qui-s-enchainent/239-les-querelles-de-maisons.md) | ☑ | Opus | sans | Les querelles de maisons : successions, mariages et enfants cachés (lignes directrices : Fable) | — |
 | [V4-240](backlog-v4/12-les-intrigues-qui-s-enchainent/240-les-menaces-nees-de-l-histoire.md) | ☑ | Opus | sans | Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux (lignes directrices : Fable) | — |
 | [V4-241](backlog-v4/12-les-intrigues-qui-s-enchainent/241-de-nouveaux-gabarits-d-intrigue.md) | ☑ | Opus | sans | De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang (lignes directrices : Fable) | — |
+| [V4-249](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/249-l-accueil-et-la-zone-qui-defile.md) | ☑ | Opus | sans | L'accueil suit la fenêtre, et la zone qui défile ne coupe plus rien | — |
+| [V4-250](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/250-le-rail-et-les-sommaires.md) | ☑ | Sonnet | sans | Le rail et les sommaires, dans une fenêtre basse | — |
+| [V4-251](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/251-le-wiki-les-regles-et-les-fenetres.md) | ☑ | Sonnet | sans | Le wiki, les règles et leurs fenêtres | — |
+| [V4-252](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/252-la-coquille-et-la-fiche-du-personnage.md) | ☑ | Sonnet | sans | La coquille de la personne qui joue et la fiche du personnage | — |
+| [V4-253](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/253-l-ecran-solo.md) | ☑ | Sonnet | sans | L'écran du solo | — |
+| [V4-254](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/254-les-outils-du-mj.md) | ☑ | Sonnet | sans | Les outils du MJ | — |
+| [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☑ | Sonnet | sans | Les écrans de combat | — |
+| [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☑ | Sonnet | sans | Le jeu à distance | — |
+| [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☑ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
 
 ---
 
@@ -347,6 +359,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le magicien complet : V4-129 (un Évocateur de niveau 20 en combat solo : Boule de feu surchargée deux fois, contrecoup la seconde, « en épargnant » un allié ; un Trait de feu raté qui inflige la moitié ; un sort de prédilection sans emplacement puis « avec un emplacement » ; un sort maîtrisé à volonté ; après un repos court, un échange dans l'onglet Magie ; à la table, les pastilles Surcharge et épargne, et le bouton « Sans emplacement »). Avant : `npx tsx scripts/ingest-srd.ts --only=Features,Subclasses,Classes`, puis le relevé régénéré.
 - Révéler, relever, dissiper : V4-112 (en solo, lancer Détection du mal et du bien dans une pièce où se tient un mort-vivant, puis dans la pièce voisine : perçu, puis rien ; en combat, tuer un monstre puis lancer Retour à la vie sur lui dans le round : il revient avec 1 PV ; lancer Dissipation de la magie sur un allié Immobilisé : l'état tombe, le journal le dit).
 - Imposer une conduite, tirer sur une table : V4-114 (en combat solo, lancer Injonction sur un garde en disant « Fuis ! » : il s'enfuit à son tour ; Confusion sur deux gardes : chaque tour, le fil dit le d10 et ce qu'il fait ; Suggestion « arrête de te battre » : il n'attaque plus personne de ton camp).
+- Les sous-classes du Manuel : V4-197 (pour chaque classe que tu joues, un personnage au plus haut niveau d'aptitude de sa sous-classe, en combat solo puis à la table : chaque aptitude se propose et fait ce que dit sa fiche).
+- Les sorts du Manuel : V4-247 (en solo, lancer par la phrase un sort mineur, un châtiment, une zone et une convocation ; lancer Convocation de fée et choisir l'humeur : l'esprit se téléporte puis joue son humeur à chaque tour ; à la table, les mêmes depuis la fiche, la pastille de téléportation sous les attaques de l'esprit).
+- Les pouvoirs des esprits : V4-258 (en solo, convoquer un esprit mort-vivant putride et un esprit fiélon démon : l'aura au début du tour des ennemis, l'explosion à la chute ; à la table, frapper un esprit artificiel de métal, répondre à l'offre de riposte d'un esprit d'argile, donner le soin d'un esprit céleste depuis sa carte).
 
 ---
 

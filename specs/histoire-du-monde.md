@@ -235,7 +235,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15), les violences (§24), la servitude (§13.6), la société (§27), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -351,7 +351,7 @@ Trois mesures servent à plusieurs couches. Elles ont **une seule formule**, dan
 
 L'histoire ne connaît ni le crime ni l'emprise d'une ville (ce sont des agrégats du régime, qui n'existent qu'au présent, `specs/vie-du-monde.md` §6). `garde` et `misere` en tiennent lieu dans le pas annuel ; le §13.8 dit comment les deux côtés se rejoignent.
 
-**Les couches nouvelles** passent après l'économie et avant la politique, dans cet ordre : `… → economie → routes → bandes → vice → servitude → politique → regnes`. Chacune a sa graine (`history:routes`, `history:bandes`, `history:vice`, `history:servitude`), son morceau d'état **facultatif** dans l'instantané (comme `religions` : absent d'un instantané écrit avant, il part vide), ses colonnes à l'aperçu et ses vérifications au banc de cohérence (V4-223). Aucune n'a de famille nouvelle au tamis : les routes, les foires et les drogues se rangent dans `economie`, les bandes et la servitude dans `politique`.
+**Les couches nouvelles** passent après l'économie et avant la politique, dans cet ordre : `… → economie → routes → bandes → vice → politique → regnes`, sauf la servitude, qui passe **après les violences et avant la convergence** : elle lit les villes cédées, les paix et les réponses de l'année même (V4-219). Chacune a sa graine (`history:routes`, `history:bandes`, `history:vice`, `history:servitude`), son morceau d'état **facultatif** dans l'instantané (comme `religions` : absent d'un instantané écrit avant, il part vide), ses colonnes à l'aperçu et ses vérifications au banc de cohérence (V4-223). Aucune n'a de famille nouvelle au tamis : les routes, les foires et les drogues se rangent dans `economie`, les bandes et la servitude dans `politique`.
 
 ### 13.2 Le trafic d'un lien, et ce qu'il laisse (V4-214)
 
@@ -389,6 +389,8 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Les fins**, toutes écrites une fois, à la fin, avec leur cause (§12.2) : dispersée (effectif sous dix), détruite (répression, ou le personnage, §13.8), **devenue seigneur** (effectif de 150 ou plus, et une ville voisine de moins de 1 500 âmes, libre ou d'un État dont la stabilité est sous 0,3 : elle la prend, et fonde un État par la même porte qu'une sécession), engagée (une compagnie rejoint l'armée d'un État en guerre dont le trésor dépasse 1 ; sans contrat depuis trois ans, elle devient une bande de brigands, cause `licenciement`).
 - **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
 
+**Ce que V4-216 a fixé en codant.** Base de naissance 0,0018, conditions multipliées, jamais plus de 0,05 par région et par an. Répression : une chance sur cinq ; la bande battue perd la moitié de ses gens, son butin et son meilleur lien, et se disperse quand elle n'en a plus. Un lien n'a jamais deux bandes. Les pirates tiennent des liens de mer, les autres des liens de terre ; une compagnie sans contrat ne prend rien et ne pèse sur aucun lien. Un chef mène vingt-cinq ans au plus. La persécution attend V4-50.
+
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
 
 **Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
@@ -420,6 +422,28 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Une ville-marché** se recalcule : une ville d'un État qui admet l'esclavage-marchandise, port ou carrefour d'au moins trois liens fréquentés, de richesse au-dessus de 1,1. Là où c'est interdit, aucun marché ouvert : la traite passe au marché noir (V4-88).
 - **Les suites** : le revenu de la ville est multiplié par `1 + 0,3 × asservis` ; la stabilité de l'État perd 0,05 × la part moyenne par an au-dessus de 0,2. La **révolte servile** passe par la couche des révoltes, cause `servitude`, avec une probabilité `base × asservis × (1 − stabilité)`, doublée pendant une famine. L'**abolition** est une réponse à une crise (V4-36), après une révolte servile ou un changement de mœurs : la forme devient interdite, la part tombe en dix ans, et les maîtres ruinés pèsent sur la stabilité. Un peuple asservi garde une **rancune** contre l'État qui l'a pris (`rancunes`, V3.2-191).
 - **Bornes** : celles de V4-50. Les faits existent ; le récit les montre selon les réglages de contenu de la partie ; aucune violence sexuelle n'est mise en scène, aucune ne vise un enfant.
+
+**Tel que construit (V4-219, 28 décembre).** Le noyau commun à l'histoire et au jeu est `src/core/worldgen/servitude.ts` (les formes, la loi, le marché), la couche `sim/servitude.ts`, le jeu `servitudeEnVille.ts`. Les formules ci-dessus étaient des points de départ ; le banc sur Anteau a donné :
+
+| Ce qui a bougé | Départ | Retenu | Pourquoi |
+|---|---|---|---|
+| La dette et la peine, par an × `misere` | 0,1 % | 0,5 %, moitié moins là où elles sont tolérées | Les fers se vidaient plus vite qu'ils ne se remplissaient (1,8 % de gens tenus) |
+| Morts et affranchissements | 2 % partout | 2 %, mais 0,3 % là où l'esclavage-marchandise est admis | Il s'hérite |
+| Fuites, par an et par lien | 0,5 % | 0,3 %, trois liens au plus | Même raison |
+| Loi de départ | un tirage par forme dure | un tirage commun aux trois, à 0,08 près, déplacé par les mœurs | Qui possède des gens vend aussi ses captifs ; sinon, neuf États sur dix en admettaient une |
+| Budget | 40 ms | 110 à 140 ms mesurés, cible portée à 150 ms comme les autres couches | Vingt mille passages de gens d'une ville à l'autre, avec leurs peuples et leurs cultes ; le temps total est le sujet de V4-233 |
+
+- **Le pas** : les lois, les prises et les révoltes, chaque année ; tout ce qui est lent (morts, dette, raids, fuites, ventes, poids sur la stabilité), tous les cinq ans, de cinq ans d'un coup.
+- **Au départ**, une ville où l'on possède des gens en compte de 4 à 14 %. Une ville libre n'a pas de prince pour en décider : tout y est toléré.
+- **La vente** : une ville-marché revend par an 2 % de ses captifs à ses voisines qui admettent l'esclavage, avec leur origine.
+- **La révolte** est écrasée quatre fois sur cinq environ. Elle ouvre une crise (`servile_revolt`) dont une réponse est l'abolition (trace `abolition`, qui voyage comme les autres).
+- **Une cour abolit aussi d'elle-même** quand ses mœurs tiennent à la liberté et à l'entraide, d'autant plus que l'idée lui est venue d'ailleurs. Un vainqueur endetté qui avait aboli rétablit la servitude huit fois sur cent (`servitude_restored`).
+- **Au présent**, `present.bondage` garde la loi de chaque État et les villes où des gens sont tenus ou vendus ; `history_present.bondage` du bloc Ville en reçoit la sienne. Le marché est `open`, `hidden` (la loi l'interdit ou ferme les yeux, et des captifs y passent) ou `none`.
+- **De près**, `statutDeLaPersonne` tire à graine fixe, chez les adultes seulement : tenu·e par quelqu'un (à la part de la ville), serf, affranchi·e, ancien·ne captif·ve, marchand·e de gens, maître. Qui tient un lieu n'est jamais tenu par personne. Le récit reçoit, au MJ seul, la loi du lieu et le statut de deux présents au plus.
+- **Les raids** viennent des villes qui vivent de pillage (trace `raiding`) et des bandes (V4-216). Brigands, pirates et pillards enlèvent un dixième de personne par membre et par an autour des villes de leur territoire, jamais plus de 0,2 % d'une ville, et les vendent à la plus peuplée de celles où l'on en achète, au grand jour ou en cachette. Sans acheteur, ils n'enlèvent personne ; les mercenaires et les contrebandiers non plus. Sur dix graines d'Anteau, la part asservie passe de 9 à 12 % (cible : 5 à 30 %).
+- **Ce qui attend d'autres tickets** : V4-88 lira `market: "hidden"` ; V4-39 affinera la loi de départ par les classes . Le fait `captifs_liberes` (V4-220) fait baisser la part de gens tenus.
+
+**La drogue et la servitude.** La servitude enrichit la ville, pas les gens qu'elle tient : pour la consommation de drogues (§13.5), la part asservie s'ajoute à la misère de la ville. Sans cela, le banc trouvait deux fois moins de villes droguées.
 
 ### 13.7 Les substances : ce que l'histoire en retient
 
@@ -464,7 +488,7 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
 - **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
 - **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
-- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
+- **`bande_touchee`** s'applique depuis V4-216 (la route en tient compte dès la fin du combat). **Les captifs** sont dans la liste, sans effet avant V4-219.
 
 ### 13.9 Cibles de réglage et budget
 
@@ -486,7 +510,7 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Révoltes serviles, par siècle et pour vingt États | 0 à 2 |
 | Abolitions, sur 2 000 ans | au moins une dans trois mondes sur quatre |
 
-Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms, les quatre ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
+Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms (la servitude : 150 ms, §13.6), les autres ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
 
 ## 14. Les mœurs (V4-35, 27 décembre)
 
@@ -722,7 +746,7 @@ La couche `monnaie` (`sim/monnaie.ts`) passe après l'économie et avant la poli
 
 Une monnaie affaiblie appauvrit aussi les villes qui s'en servent (2 % par an quand les prix ont doublé). Une crise (`economic_era`) sans guerre ni fléau pendant ce temps a l'altération pour cause. La stabilité lisait déjà la dette ; sa cause remonte maintenant à l'emprunt.
 
-Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajouteront aux villes dans `chercherPreteuse`.
+Une guilde marchande ou un ordre du temple (§27) rend sa ville plus souvent prêteuse : leur effet `credit` s'ajoute dans `chercherPreteuse`.
 
 ### 18.2 En jeu
 
@@ -1096,7 +1120,7 @@ La couche `puissances` passe après les mœurs et avant les réponses : ce qu'el
 
 ### 26.3 La magie dans la société
 
-Chaque ville a sa **magie**, de 0 à 1 : la place qu'elle y tient, d'où l'on tire la part des gens qui la pratiquent (deux pour cent au plus). Elle se relit tous les dix ans et tend lentement vers ce que la ville est : ses mœurs (le goût du nouveau et l'ouverture la font monter, la piété la freine), une source naturelle sur place (`sourcesMagiques.ts`), une école de magie ou un interdit (§15), une foi première qui tient la magie pour un don ou pour une faute (§25), un archimage qui règne. V4-39 y ajoutera les institutions ; d'ici là, l'école et l'interdit en tiennent lieu.
+Chaque ville a sa **magie**, de 0 à 1 : la place qu'elle y tient, d'où l'on tire la part des gens qui la pratiquent (deux pour cent au plus). Elle se relit tous les dix ans et tend lentement vers ce que la ville est : ses mœurs (le goût du nouveau et l'ouverture la font monter, la piété la freine), une source naturelle sur place (`sourcesMagiques.ts`), une école de magie ou un interdit (§15), une foi première qui tient la magie pour un don ou pour une faute (§25), un archimage qui règne. L'école et le tribunal de la foi (§27.2) y comptent pour moitié d'une école de magie et d'un interdit.
 
 Elle ouvre des réponses à une crise, d'autant plus probables que la ville est magique, jamais sans magie :
 
@@ -1139,6 +1163,40 @@ Anteau (681 villes), 2 000 ans, dix graines au banc de cohérence : toutes les f
 
 Le banc a montré au passage un défaut plus ancien : quand deux États étaient liés par deux guerres nées la même année, la paix de l'une refermait la période de l'autre, et une ville pouvait s'enrichir pendant que sa guerre durait encore. Corrigé dans `guerres.ts` (`faireLaPaix`).
 
+## 27. La société : classes et institutions (V4-39, 28 décembre)
+
+Ce qui structure une ville de l'intérieur. Code : `src/core/worldgen/societe.ts` (les données), `history/sim/societe.ts` (la couche), `src/core/worldgen/societeEnVille.ts` (vue de près). Le §26 est celui des monstres et de la magie (V4-42).
+
+### 27.1 Les classes ne se gardent pas
+
+Cinq parts, de somme 1 : qui possède, qui travaille, qui prie, qui porte les armes, qu'on tient à l'écart. `classesDe` les recalcule (règle 16) de ce qui les fait : richesse, `misere` (§13.1), piété et goût de la guerre (§14), commerce (liens ouverts et port), garnison (guerre en cours, armée de métier, ordre militaire), force des guildes et du temple, part asservie (§13.6). Le travail est ce qui reste, et il en reste toujours 5 % au moins.
+
+`tensionDesClasses` monte quand beaucoup de gens sont à l'écart et que peu possèdent beaucoup ; des soldats la font baisser. Elle multiplie la chance d'une révolte, jusqu'à ×1,8.
+
+### 27.2 Les institutions ont une vie
+
+Dix, dans une liste fermée (`INSTITUTIONS`, on ajoute à la fin) : guilde marchande, corps de métiers, ordre du temple, ordre militaire, école, conseil de la ville, maison de secours, tribunal de la foi, confrérie de pénitence, compagnie de l'ombre. Une ville en tient quatre au plus.
+
+- **Elles naissent** d'une réponse à une crise (§15) qui les appelle, deux fois sur trois ; ou d'un terreau (taille, richesse, commerce, mœurs), quatre chances sur mille par an.
+- **Elles pèsent** de 0 à 1 : +0,01 par an tant qu'une trace ou un terreau les porte, −0,0065 sinon, trois fois plus vite dans la misère.
+- **Elles finissent** pour une cause écrite au journal : le prince (une loi contraire du royaume, 2 % par an, et la loi est nommée), la misère, une conquête (chaque prise coûte 0,35), l'oubli, la mort de la ville.
+- **Elles agissent** : richesse de la ville, crédit de l'État (§18), révoltes (§13), et **savoirs**. Un savoir est une trace de V4-36 (médecine, assolement, construction solide…) : il s'use, il se perd, et une école divise cette usure par trois. Il n'y a pas de second état des savoirs.
+
+La couche passe après la servitude. Tout ce qui est lent y passe tous les cinq ans.
+
+### 27.3 De près
+
+Rien n'est stocké : une personne est d'une institution d'après sa graine, son métier (`membres`) et le poids de l'institution. Jamais un enfant, une personne asservie, ni quelqu'un de passage.
+
+- **Sa classe** est celle de son métier, puis de ce qu'elle a. Une institution ne laisse pas un des siens dans la misère, sauf si une intrigue l'y a mis ; et l'on ne doit à une guilde que là où il y en a une (`specs/vie-du-monde.md` §16).
+- **Au récit** (réservé au MJ) : ce qui frappe dans les classes, chaque institution avec ce qu'elle fait et ce qu'elle veut, et deux présents au plus qui en sont.
+- **Au wiki** : la première personne découverte qui en est membre fait naître la page de l'institution (une faction, `located_in` vers la ville avec `metadata.institution`), et la rejoint (`member_of`). La réputation auprès d'une faction s'y applique donc. La compagnie de l'ombre se cache : ni page, ni lien, seul le MJ la connaît.
+- **Dans les intrigues** : la condition de rôle `institution`, et le gabarit « La mainmise » (`specs/intrigues.md`).
+
+### 27.4 Bornes et mesures
+
+Sur dix graines d'Anteau, 2 000 ans : 1,7 institution par ville, 57 % ont plus de deux siècles, 136 ms pour la couche. Le banc vérifie `institutions_par_ville` (1 à 3) et `institutions_seculaires` (10 à 60 %).
+
 ## 28. Les États règlent le commerce (V4-87, 28 décembre)
 
 La couche `edits` (`sim/edits.ts`) passe après la monnaie, dont elle lit la dette, et avant la politique. **Aucun dé ne décide d'un édit** : une crise l'ouvre, la poigne de l'État choisit la politique, sa terre la denrée. La graine ne départage que des denrées équivalentes.
@@ -1173,6 +1231,60 @@ Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, a
 
 Le banc de cohérence (cinq graines d'Anteau) garde toutes ses fourchettes du §12.8, avec et sans les édits. Les couches qui dépassaient déjà leur temps dans le conteneur le dépassent encore, au même niveau (4,8 s pour toute l'histoire, dans les deux cas) : V4-233 attend la mesure sur le portable.
 
+## 29. L'intime dans les sociétés (V4-49, 28 décembre)
+
+*Écrit avec le code, à relire par Fable.*
+
+Chaque ville a ses usages du couple, de l'union et du désir ; ils ont une histoire, et les gens vivent avec eux ou contre eux. L'intime ne concerne que des adultes (§29.4). Le moteur produit des faits sobres ; ce que le récit en montre suit le réglage « scènes intimes » de la partie.
+
+### 29.1 Quatre axes, huit usages
+
+Quatre axes s'ajoutent à côté des six des mœurs (§14), sans s'y mêler : `MORES_AXES` ne change pas.
+
+| Axe | De | À |
+|---|---|---|
+| `couple` | un seul lien | plusieurs liens, ou des unions libres |
+| `union_choice` | des unions arrangées | des unions choisies |
+| `acceptance` | les amours entre personnes de même genre réprimées | ordinaires |
+| `pleasure` | le plaisir suspect | célébré |
+
+`usagesDeLIntime` en déduit, avec les mœurs et les traces de la ville, huit usages en mots : le couple, qui arrange les unions (les personnes, les familles, le temple, le pouvoir), l'accueil des amours de même genre (ordinaire, toléré, tu, réprimé), la pudeur, la place du plaisir, la séparation, le statut des enfants nés hors union, le travail du sexe. Rien de cela n'est stocké (règle 16), et aucun nombre ne se montre.
+
+### 29.2 Dans la simulation
+
+- **Au départ** : 60 % d'un tirage du peuple, 40 % de ce que les mœurs de la ville font attendre, et un petit écart propre à la ville. Une société pieuse se méfie plutôt du plaisir, une société libre laisse plutôt choisir : un penchant, jamais une règle.
+- **Chaque année**, ils suivent les chemins des mœurs (voisinage, capitale, courants, inflexions, migrants au prorata), avec leurs propres tirages, et les mœurs les attirent de 0,2 % par an. La religion y pèse donc par la piété.
+- **Un instantané plus ancien** les reçoit au premier passage, d'après ses mœurs et ses peuples. Le présent d'une histoire déjà résumée n'en a pas : il ne dit rien, et rien ne se tire.
+
+| Ce qu'ils touchent | Comment |
+|---|---|
+| Naissances | ±4 % au plus : des unions arrangées se font plus tôt, un plaisir suspect en fait un peu moins |
+| Alliances entre trônes | ×0,7 à ×1,3 selon que les unions se choisissent ou s'arrangent |
+| Réponses aux crises (§15) | trois traces de plus : « Unions imposées », « Ordres chastes », « Unions libres » ; les unions libres chassent les deux autres, et inversement |
+| Loi (`vie-du-monde.md` §18) | un délit de plus, l'union hors de l'usage ; toléré presque partout, puni là où l'on réprime, jamais plus que le bannissement |
+
+### 29.3 Les unions admises et leurs suites
+
+`accueilDeLUnion` rend `wed` (on la célèbre), `together` (on vit ensemble, sans noces) ou `refused`. `suiteDUneLiaison` rend ce qui arrive quand une liaison se sait : rien, des bavardages, un scandale, ou la peine, si la loi de la ville en a une. La même liaison n'a donc pas la même suite partout.
+
+### 29.4 Une personne dans sa ville
+
+`situationIntimeDe` tire, à graine fixe, la situation d'une personne : seule, en couple, mariée, veuve ; une union qu'on lui a imposée ; une liaison cachée ; l'envie de partir. Elle suit son orientation, son âge, son métier et les usages de sa ville. Une union écrite au wiki l'emporte toujours.
+
+**Est adulte** qui a atteint la maturité de son espèce (§22) **et** dix-huit ans. En dessous, ou quand l'âge n'est pas connu, il n'y a aucun tirage, aucun secret, aucun rôle d'intrigue et aucune demande possible.
+
+Un écart qui coûterait cher devient un secret du MJ et ouvre le gabarit `secret_d_amour` (condition `hidden_love`, `specs/intrigues.md`). Qui a été pris pour ce secret le garde en devenant une page.
+
+### 29.5 En partie
+
+- **Le récit** reçoit, réservés au MJ, les quatre usages qui frappent le plus dans la ville et ce que cachent deux présents au plus. Réglage coupé : les mêmes faits, avec la consigne de les dire sobrement.
+- **Les événements** : noces, couple au grand jour, liaison découverte, union punie, à une fréquence que règlent les usages.
+- **Demander les coutumes** les apprend toutes. **Une demande en mariage** reçoit une réponse du moteur : l'orientation, ce que la personne ressent (34 d'amitié et d'attirance), les usages, puis un jet pour l'accord de qui arrange les unions, que l'aisance du personnage aide. Un oui écrit le lien au wiki ; les noces se célèbrent ensuite, si l'usage les admet. « Annuler ce tour » défait le lien.
+- **La page de la ville** ne montre à la personne qui joue que les usages appris (`custom:<usage>`, comme `law:<délit>`). Le bloc « Ville » les dit tous au MJ.
+- **La maison close** : l'usage `sex_work` dit ce que la ville en pense, et la loi des commerces de l'ombre (§13.5) l'emporte : interdite, elle l'est ; encadrée, taxée ou tenue par l'État, elle est reconnue.
+
+Limites connues : une personne dont l'âge n'est pas écrit écarte toute demande, et le vœu d'une société ne change pas l'orientation de qui y vit.
+
 ## 30. Le physique des peuples (V4-32, 28 décembre)
 
 Une ville née d'une migration ressemble à ceux qui l'ont peuplée. Code : `sim/lignees.ts` (ce qui voyage), `src/core/worldgen/traits.ts` (les répartitions et le tirage, V4-31).
@@ -1187,7 +1299,7 @@ Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répar
 
 - **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
 - **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
-- **son espèce**, quand son nom la dit ;
+- **son espèce**, celle que la carte lui donne (V4-41, `species` dans ses lignées), sinon quand son nom la dit. Une personne d'une autre espèce connue, humaine comprise, ne se tire pas dans ce peuple ;
 - **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
 
 ### 30.3 Ce qui voyage : les lignées
@@ -1204,11 +1316,31 @@ La répartition d'une ville est la somme de celles de ses lignées, au prorata. 
 - **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
 - **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
 
-### 30.5 Hors champ
+### 30.5 L'air de famille (V4-33, 28 décembre)
 
-Ni sélection, ni mutation, ni généalogie. Les enfants de parents connus sont V4-33, ceux de deux espèces V4-34.
+Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec les mêmes poids pour tous :
 
-### 30.6 Mesures et budget
+| Part | D'où vient le trait |
+|---|---|
+| 80 % | d'un des deux parents, tiré à pile ou face |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé), si les siens la portent |
+| 8 % | de la répartition du lieu : un aïeul qui ressort |
+
+Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.
+
+- **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
+- **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+
+### 30.6 De deux espèces (V4-34, 28 décembre)
+
+Pas d'espèce intermédiaire : l'enfant a les règles d'un de ses parents, tiré à graine fixe, et l'espèce de l'autre comme ascendance (`character.ancestries`), sans effet de jeu. Son physique mêle les deux : chaque trait vient de l'un ou de l'autre, et l'autre espèce laisse une marque visible (oreilles, canines, amorces de cornes). Une population mêlée reste comptée par peuple. Code : `especes.ts`.
+
+### 30.7 Hors champ
+
+Ni sélection, ni mutation.
+
+### 30.8 Mesures et budget
 
 Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
 

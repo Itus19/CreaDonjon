@@ -132,7 +132,7 @@ export default function VoletDeCombat(props: VoletDeCombatProps) {
     );
   }
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto" aria-label={t("aria", { nom: cible.ligne.label })}>
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-1.5 pr-2" aria-label={t("aria", { nom: cible.ligne.label })}>
       <EnTeteMonstre {...props} ligne={cible.ligne} combatId={cible.combatId} />
       {props.children}
       {actionsDeBase}

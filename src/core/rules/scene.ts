@@ -6,6 +6,7 @@ import type { CompagnonDuPj } from "./compagnonPrimitif";
 import { SKILLS, type Skill } from "./abilities";
 import { TAILLES } from "./tailles";
 import { DEMANDES, type InfluenceRatee } from "./influence";
+import { CONVERSATIONS_GARDEES, ETAPES_GARDEES, type ConversationEnCours } from "./conversation";
 import { z } from "zod";
 import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
 import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
@@ -36,6 +37,7 @@ import { zVoyage, type Voyage } from "../voyage/etat";
 import {
   CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
   type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+  CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
 import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
@@ -129,6 +131,17 @@ const zAttaqueDeConvoque = z.object({
   drain: z.object({ type: z.string().max(40).nullable(), soigneLaSource: z.boolean() }).optional(),
   /** V4-247 (Griffes du slaad) : la touche empêche la cible de regagner des PV jusqu'au début du prochain tour de la créature. */
   soinsBloques: z.literal(true).optional(),
+  /** V4-258 : ce que la touche fait en plus (`play.riders`, chiffré au lancer). */
+  cavaliers: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("condition"), condition: z.string().min(1).max(40), siEtat: z.string().min(1).max(40).optional() }),
+        z.object({ kind: z.literal("temp_hp"), count: z.number().int().min(0).max(20), faces: z.number().int().min(0).max(20), bonus: z.number().int(), metres: z.number().min(0).max(30) }),
+        z.object({ kind: z.literal("teleport"), metres: z.number().positive().max(60) }),
+      ]),
+    )
+    .max(3)
+    .optional(),
 });
 export const zConvoqueEnScene = z.object({
   combatId: z.string().min(1),
@@ -165,12 +178,18 @@ export const zConvoqueEnScene = z.object({
   contreMarque: z.object({ effectPrefix: z.string().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), damageType: z.string().min(1).max(40) }).optional(),
   /** V4-197 (Charge de la bête des terres) : le coup à élan de sa frappe, lu dans son texte (`chargeDuTexte`). */
   charge: z.object({ minM: z.number().min(0).max(60), des: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(1).max(20) }), renverseJusqua: z.enum(TAILLES).nullable() }).optional(),
+  /** V4-258 : les noms des traits de sa forme, lus par le moteur (Tactique de meute, Résistance à la magie, Repli aérien). */
+  traits: z.array(z.string().min(1).max(80)).max(8).optional(),
+  /** V4-258 : ses vitesses de la forme, en mètres (au sol, en vol), pour rejoindre sa cible sur le plan. */
+  vitesse: z.object({ metres: z.number().min(0).max(100), vol: z.literal(true).optional() }).optional(),
+  /** V4-258 : sa riposte à qui la blesse, par sa réaction (`play.riposte`). */
+  riposte: z.object({ nom: z.string().min(1).max(80), attaque: z.string().min(1).max(80), part: z.number().min(0).max(1) }).optional(),
   /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
   bonus: z
     .array(
       z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
-        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0), /** V4-258 : son action, pas une action bonus. */ action: z.literal(true).optional() }),
         /** V4-197 (Convocation de fée) : la Foulée féerique et son humeur. */
         z.object({ kind: z.literal("foulee"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), portee: z.number().min(0).max(60), humeur: z.enum(HUMEURS_DE_FOULEE).nullable(), dc: z.number().int().nullable() }),
       ]),
@@ -235,6 +254,9 @@ export interface SceneState {
   /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
   connaisseurs?: ConnaisseurConnu[];
   estimations?: EstimationTentee[];
+  /** V4-88 : les gens du milieu que le personnage a trouvés, et sa dernière recherche du marché noir. Facultatifs, sans changer `__v`. */
+  contactsDuMilieu?: ContactDuMilieu[];
+  marcheNoirCherche?: RechercheDuMarcheNoir;
   /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
   betes?: BetesDeLaScene;
   /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
@@ -312,6 +334,8 @@ export interface SceneState {
   aideRecue?: string[];
   /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
   influencesRatees?: InfluenceRatee[];
+  /** V4-228 : les conversations par sujets, la dernière à la fin (`conversation.ts`) : la patience de chacun et ce qui a déjà été dit. Facultative. */
+  conversations?: ConversationEnCours[];
   /**
    * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
    * par ligne de combat : leur maître, les noms qui les désignent dans une
@@ -343,6 +367,8 @@ export interface SceneState {
     critique: boolean;
     ca: number;
     phrase: string;
+    /** V4-248 : le nom de l'attaque arrêtée, pour ce que sa touche fait de plus à la reprise (soins bloqués). */
+    action?: string;
     types: string;
     /** V4-167 : les parts typées des dégâts du coup, pour les défenses du personnage à la reprise. */
     parts?: { type: string; amount: number }[];
@@ -601,6 +627,10 @@ export interface SceneState {
    * source, elle est détruite (`apresLeCombatDeLaMenace`).
    */
   menace?: { blockId: string; aLaSource: boolean; creatures: string[] };
+  /** V4-216 — les gens d'une bande que le personnage affronte : leurs morts pèseront sur elle (`apresLeCombatDeLaBande`). */
+  bandeCroisee?: { id: string; chef: string; effectif: number; repaire: string; creatures: string[]; chefId?: string };
+  /** V4-216 — les chefs de bande déjà croisés, par bande : les recroiser, c'est retrouver la même page. */
+  chefsDeBande?: Record<string, { entityId: string; nom: string }>;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -747,6 +777,8 @@ export const zSceneState = z.object({
   fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
   connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
   estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
+  contactsDuMilieu: z.array(zContactDuMilieu).max(CONTACTS_CONNUS_MAX).optional(),
+  marcheNoirCherche: zRechercheDuMarcheNoir.optional(),
   betes: zBetesDeLaScene.optional(),
   carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
   terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
@@ -764,6 +796,19 @@ export const zSceneState = z.object({
   influencesRatees: z
     .array(z.object({ cible: z.string().min(1), demande: z.enum(DEMANDES).nullable(), skill: z.enum(SKILLS as unknown as [Skill, ...Skill[]]), jusqua: zGameTime }))
     .max(20)
+    .optional(),
+  conversations: z
+    .array(
+      z.object({
+        avec: z.string().min(1).max(80),
+        echanges: z.number().int().min(0),
+        derniere: zGameTime,
+        dites: z.array(z.object({ cle: z.string().min(1).max(60), etape: z.number().int().min(0), menti: z.literal(true).optional() })).max(ETAPES_GARDEES),
+        abordes: z.array(z.string().min(1).max(60)).max(ETAPES_GARDEES).optional(),
+        tournure: z.string().max(60).optional(),
+      })
+    )
+    .max(CONVERSATIONS_GARDEES)
     .optional(),
   convoques: z.array(zConvoqueEnScene).max(12).optional(),
   actionsPreparees: z
@@ -792,6 +837,7 @@ export const zSceneState = z.object({
       critique: z.boolean(),
       ca: z.number().int(),
       phrase: z.string().max(400),
+      action: z.string().max(120).optional(),
       types: z.string().max(120),
       parts: z.array(z.object({ type: z.string().max(30), amount: z.number().int().min(0) })).max(8).optional(),
       parBouclier: z.boolean().optional(),
@@ -984,6 +1030,8 @@ export const zSceneState = z.object({
     })
     .optional(),
   menace: z.object({ blockId: z.string().min(1).max(64), aLaSource: z.boolean(), creatures: z.array(z.string().min(1).max(64)).min(1).max(16) }).optional(),
+  bandeCroisee: z.object({ id: z.string().min(1).max(200), chef: z.string().min(1).max(120), effectif: z.number().int().min(0), repaire: z.string().min(1).max(300), creatures: z.array(z.string().min(1).max(64)).min(1).max(16), chefId: z.string().min(1).max(64).optional() }).optional(),
+  chefsDeBande: z.record(z.string(), z.object({ entityId: z.string().min(1).max(64), nom: z.string().min(1).max(120) })).optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   hantises: z
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))

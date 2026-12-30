@@ -2,6 +2,7 @@ import { passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./pass
 import { SeededRng, type Rng } from "../dice/rng";
 import type { SettlementBlockData, SettlementShare, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle, type PlaceKind } from "./archetypes";
+import { conditionDe, routineTeintee } from "./condition";
 import { agendaDe, type LigneAgenda } from "./agenda";
 import { position, type LifeMoment } from "./position";
 import { deriveSeed } from "./seed";
@@ -283,6 +284,8 @@ const AFFLUX: Partial<Record<GenreDePassage, AffluxDansUnLieu>> = {
   refugies: { lieux: new Set(["inn", "tavern", "temple", "market"]), plus: { bourg: 1, ville: 2, capitale: 2 }, facteurs: {}, ajoute: [{ key: "refugie", share: 3 }] },
 };
 
+const COMPAGNIE: Omit<AffluxDansUnLieu, "facteurs"> = { lieux: new Set(["inn", "tavern"]), plus: { bourg: 1, ville: 2, capitale: 2 }, ajoute: [{ key: "mercenaire", share: 4 }] };
+
 /** Les gens de passage du lieu, avec ce que les passages de la semaine y amènent. */
 function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType, week: number, annee: RepereDeLAnnee | undefined): { count: number; plus: number; pool: ArchetypePool } {
   const base = TEMPLATES[type].passing;
@@ -294,6 +297,11 @@ function passantsDuLieu(settlement: SettlementBlockData, type: OccupantPlaceType
     if (!afflux?.lieux.has(type)) continue;
     plus += afflux.plus[settlement.zone];
     pool = [...pool.map((p) => ({ key: p.key, share: p.share * (afflux.facteurs[p.key] ?? 1) })), ...afflux.ajoute];
+  }
+  // V4-216 : une compagnie sans contrat attend là où l'on boit.
+  if (COMPAGNIE.lieux.has(type) && settlement.history_present?.bands?.some((b) => b.genre === "mercenaires")) {
+    plus += COMPAGNIE.plus[settlement.zone];
+    pool = [...pool, ...COMPAGNIE.ajoute];
   }
   return { count: base.count[settlement.zone] + plus, plus, pool };
 }
@@ -517,8 +525,10 @@ export function materializeOccupants(
   }
   const present: PresentOccupant[] = [];
   for (const o of attachedPeople(settlement, place, moment.day, workers, annee)) {
-    const archetype = archetypeParCle(o.archetype);
-    if (!archetype) continue;
+    const ordinaire = archetypeParCle(o.archetype);
+    if (!ordinaire) continue;
+    // V4-221 : le manque teinte la journée des gens d'ici ; qui tient le lieu ou y travaille garde sa place.
+    const archetype = o.role === "regular" ? routineTeintee(ordinaire, conditionDe({ seed: o.seed, archetype: o.archetype }, settlement)) : ordinaire;
     // V3.2-32 : l'agenda et les états de la personne écrasent sa routine.
     const exceptions = agendaDe(agenda, { seed: o.seed, ...(o.entityId ? { entityId: o.entityId } : {}) });
     const where = position({ seed: o.seed, archetype, places: o.places, ...(o.stay ? { stay: o.stay } : {}), ...exceptions }, moment);

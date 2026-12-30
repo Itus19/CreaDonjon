@@ -8,7 +8,7 @@ import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { gardeDeLEtat, misere } from "./garde";
 import type { MondeSim } from "./monde";
-import { voisinages, type TravailPolitique } from "./politique";
+import { assurerTaillePolitique, voisinages, type TravailPolitique } from "./politique";
 
 /**
  * V4-217 (specs/histoire-du-monde.md §13.5) — les drogues et les commerces du
@@ -198,8 +198,11 @@ function decreter(state: WorldSimState, monde: MondeSim, v: ViceSim, e: number, 
   emit({ kind: "vice_policy", year, stateId: state.states[e].id, trade: commerce, from: avant, to: apres }, cause);
   if (commerce !== 0 || apres !== INTERDIT) return;
   v.interditEn[e] = year;
-  // La politique ne relève les voisins que plus tard dans l'année : à la reprise d'un monde, ils ne sont pas encore connus.
-  if (tp.carteChangee) voisinages(state, monde, tp);
+  // La politique ne met ses tableaux à jour que plus tard dans l'année : à la reprise d'un monde les voisins ne sont pas
+  // encore connus, un État né l'an dernier n'y a pas sa place, une ville désertée y compte encore. On les relève donc
+  // toujours ici, pour que dix fois un an vaillent dix ans.
+  assurerTaillePolitique(state, monde, tp);
+  voisinages(state, monde, tp);
   const S = state.states.length;
   const rel = state.politique.relation;
   for (let f = 0; f < S; f++) {
@@ -264,10 +267,12 @@ export function stepVice(state: WorldSimState, year: number, graine: number, mon
       continue;
     }
     const m = misere(state, i);
+    // V4-219 : la servitude enrichit la ville, pas les gens qu'elle tient ; pour eux, la vie est dure quoi qu'il arrive.
+    const vecue = Math.min(1, m + (state.servitude?.asservis[i] ?? 0));
     const g = e >= 0 ? garde[e] : gardeLibre;
     let trafic = 0;
     for (let k = t.debut[i]; k < t.debut[i + 1]; k++) if (t.volume[k] > trafic) trafic = t.volume[k];
-    const cc = cibleDesConsommateurs({ misere: m, guerre: e >= 0 && recente[e] === 1, abondance: abondanceDe(state, monde, i), interdit: e >= 0 && v.statut[e][0] === INTERDIT, garde: g, soin: e >= 0 && (v.soinJusqua[e] ?? -Infinity) >= year });
+    const cc = cibleDesConsommateurs({ misere: vecue, guerre: e >= 0 && recente[e] === 1, abondance: abondanceDe(state, monde, i), interdit: e >= 0 && v.statut[e][0] === INTERDIT, garde: g, soin: e >= 0 && (v.soinJusqua[e] ?? -Infinity) >= year });
     const cv = cibleDuVice({ misere: m, trafic: cranDuTrafic(trafic), port: monde.port[i] === 1, interdits: e >= 0 ? interdits[e] : 0, garde: g });
     v.consommateurs[i] += (cc - v.consommateurs[i]) * RYTHME;
     v.vice[i] += (cv - v.vice[i]) * RYTHME;

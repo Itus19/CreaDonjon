@@ -61,6 +61,12 @@ describe("V4-115 — début du tour d'une créature à la table", () => {
     expect(patches[0]?.patch).toEqual({ conditions: [] });
   });
 
+  it("V4-248 : ses soins bloqués, il ne régénère pas, et rien n'est écrit", async () => {
+    const faits = await debut(ligne(40, ["soins_bloques:l-slaad"]));
+    expect(faits).toEqual(["Troll ne régénère pas (Regeneration : ses soins sont bloqués)."]);
+    expect(patches).toHaveLength(0);
+  });
+
   it("le budget légendaire revient entier, ses verrous tombent", async () => {
     traits = [];
     legendaires = [{ name: "Pounce", text: "The dragon moves up to half its Speed, and it makes one Rend attack." }];

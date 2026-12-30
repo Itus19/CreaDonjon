@@ -246,6 +246,8 @@ Quatre états, pas un. Un écran qui n'a que le cas nominal n'est pas fini.
 - [ ] Navigable au clavier : `Tab` atteint tout, `Échap` ferme ce qui est ouvert.
 - [ ] Les quatre états du §5 existent.
 - [ ] Lisible à 375 px de large.
+- [ ] Essayé dans une fenêtre de 1400 × 860, 1024 × 600 et 800 × 560 : les colonnes suivent la place (`@container`), pas l'écran (ADR 0192).
+- [ ] Toute zone qui défile porte `.zone-defilante` : contour du survol entier, ascenseur écarté.
 - [ ] Aucun émoji (§10) — icônes au trait ou glyphes de texte autorisés.
 - [ ] Chaque élément nouveau ou modifié a sa planche au catalogue (§9).
 

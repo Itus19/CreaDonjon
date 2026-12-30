@@ -1,4 +1,4 @@
-# ☐ V4-247 — Les sorts du Manuel jouables, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-247 — Les sorts du Manuel jouables, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,11 +14,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Mesure de fin de chaque lot** : le relevé de la variante, copié dans `regles-personnelles/`.
 
 **Critères d'acceptation**
-- [ ] Le relevé de la variante donne les 54 sorts du Manuel jouables, ou nomme chaque morceau sorti en ticket.
-- [ ] En solo, un personnage lance un sort de chaque lot par la phrase, et le moteur le résout (dés du serveur).
-- [ ] À la table, chaque sort se lance depuis la fiche, avec les gestes de la grammaire.
-- [ ] Aucun contenu de règles hors SRD n'entre dans Git.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Le relevé de la variante donne les 54 sorts du Manuel jouables, ou nomme chaque morceau sorti en ticket.
+- [ ] En solo, un personnage lance un sort de chaque lot par la phrase, et le moteur le résout (dés du serveur) (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`).
+- [ ] À la table, chaque sort se lance depuis la fiche, avec les gestes de la grammaire (à l'écran : essai de l'auteur, en fin de `BACKLOG_V4.md`).
+- [x] Aucun contenu de règles hors SRD n'entre dans Git.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent (à la clôture : types, lint et `test:unit` ; les tests d'intégration n'ont pas été relancés).
 
 **Sous-tâches Haiku** : relancer le relevé de la variante après chaque lot et rendre le compte par niveau ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
 
@@ -132,3 +132,30 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - Une marque de ligne de plus, `soins_bloques:<ligne de la source>` (`soinsBloques.ts`). Tant que la cible la porte, le compte du tour (`turn.ts`) ignore tout soin et dit pourquoi. La marque tombe au début du tour de sa source : en solo dans la boucle des PNJ, à la table à la bascule du tour (`debutDeTour.ts`).
 - La touche la pose quand le texte de l'action le dit, en français comme en anglais (« ne peut pas regagner de points de vie », « can't regain Hit Points »). Pour une convocation du solo, l'attaque chiffrée retient le drapeau `soinsBloques` à l'appel. À la table, la touche d'un monstre ou d'une convocation la pose à l'application des dégâts.
 - Toute créature dont l'action porte cette phrase en profite, pas seulement le slaad.
+
+### Lot 15 — Cercle de pouvoir, la réussite sans dégâts (28 décembre)
+
+- Une cible de modificateur de plus, `save.success_no_damage` (`situation.ts`, `reussiteSansDegatsEnSituation`). Le sort la pose avec la situation `save_vs_magic` : contre un sort ou un effet magique, une sauvegarde réussie qui ne réduirait les dégâts que de moitié n'en inflige aucun, et l'échec ne change pas. Le cœur la joue avec l'Esquive totale (`degatsAvecDerobade`, `brancheAvecDerobade`, `effectsForSaveOutcome`, `issueDeSauvegardeRefaite`), sous le drapeau `reussiteSansDegats` que l'appelant pose après avoir lu la situation.
+- Une zone figée garde maintenant la condition de ses modificateurs (`ModificateurDeZone.if`, stockée avec la zone, et transmise par `effetsDesZonesPour`). Avant, un modificateur de zone sous condition jouait toujours ; l'Avantage du Cercle ne joue plus que contre la magie.
+- Le porteur se lit sur sa fiche : le sort lui donne les deux modificateurs. Un allié se lit sur les zones où il se tient (`reussiteSansDegatsParLesZones`, une lecture des effets du combat pour toutes les cibles du même jet), qu'il soit sur le plan ou dit dans l'aura par le MJ. En solo, les sorts des PNJ lisent la fiche et les zones (`zonesAutourDe`, lecture déjà partagée par le tour). À la table, la lecture se fait sur les demandes de sauvegarde des PJ, sur les sorts des monstres dont le serveur joue les sauvegardes, et sur le sort de zone d'un PJ qui prend des créatures dans l'émanation.
+- Hors du moteur : en solo, le sort du personnage qui prend un compagnon (l'Esquive ne s'y lit pas non plus) et les capacités des monstres, qui ne sont pas magiques (un souffle).
+
+### Lot 16 — Duel forcé, la laisse et ses fins (28 décembre)
+
+- Une fin d'effet peut désormais dépendre de l'autre créature de l'événement (`ends_on.other`). Avec `not_bearer`, l'effet tombe quand la source attaque une autre créature que le porteur, ou la vise d'un sort. Avec `not_source`, il tombe quand un allié de la source blesse le porteur. L'événement porte l'autre créature sous toutes ses clés (`autre`). Le coup d'une créature du combat dit maintenant son auteur (`by`).
+- Le camp d'un auteur compte désormais les lignes des PJ avec leurs alliés (`campDe`, `targetedRoll.ts`). Avant, les lignes des PJ, qui ne sont pas marquées alliées, tombaient dans le camp des ennemis.
+- Les gestes du personnage (attaque, sort) préviennent les effets qu'il a posés sur d'autres (`expirerLesEffetsDeLaSource`), en solo comme à la table. Une ligne alliée visée (un soin) ne compte pas. Coût : l'état de jeu du personnage, puis les effets du combat seulement s'il se concentre.
+- La laisse (`leash_m`, avec la marque `en_laisse` sur la ligne, `laisse.ts`) borne un pas volontaire. Le pas s'arrête au bout de la laisse ; une créature déjà au-delà ne s'éloigne pas davantage. En solo, elle s'applique au pas des PNJ vers une cible, à la recherche d'un abri et au ramassage d'une arme. Un PNJ en laisse qui perd courage reste au combat. À la table, le pas d'une personne qui joue est refusé hors de la laisse ; le MJ déplace librement, comme pour les murs. La fin « finit son tour à plus de 9 m » reste `ends_beyond_m`.
+- Hors du moteur : un PNJ qui lance le sort sur le personnage (ses gestes à lui ne sont pas suivis pour ces fins).
+
+### Lot 17 — Portail arcanique, toute créature (28 décembre)
+
+- Le sort marque ses deux objets comme des portails liés (`linked_objects`, `ActiveDurableEffect.objetsLies`). À la table, le pas d'une créature, quelle qu'elle soit, qui finit sur la case d'un portail (`portailsSousLePas`, à moins de 0,75 m de son centre) la fait ressortir par l'autre portail, dans l'espace libre le plus proche (`passageDuPortail`). Le journal le dit. Seul le contact ne suffit pas : on longe un portail sans le franchir. Coût : rien de plus, les lignes et les effets sont déjà lus avec les zones du pas.
+- En solo, le personnage franchit par son geste (lot 12). Les PNJ ne cherchent pas le portail dans leur chemin : c'est un choix de conduite, pas une règle du sort.
+- Au passage (Duel forcé) : le pas que le MJ fait faire hors de la laisse est signalé au journal, comme celui d'une créature effrayée qui s'approche.
+
+### Clôture (29 décembre 2026)
+
+- Relevé refait ce jour : 53 sorts jouables sur 54, aucun partiel. Le 54e, `faux-amis`, est la fiche maison de l'auteur, en double d'Amis : elle n'est pas touchée.
+- La Foulée féerique de l'esprit de Convocation de fée, un temps notée comme manquante, est jouée depuis le 28 décembre (V4-197, PR 599 en solo, PR 600 à la table).
+- Un sort de convocation compte comme jouable quand son esprit arrive avec son profil et attaque. Certains esprits gardent des pouvoirs propres qui ne sont que du texte (limite déjà écrite par V4-121) : ils sont sortis en [V4-258](258-les-pouvoirs-des-esprits-convoques.md).

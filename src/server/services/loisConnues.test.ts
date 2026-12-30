@@ -43,3 +43,13 @@ describe("lireLesLoisConnues — V4-47", () => {
     expect(JSON.stringify(vue)).not.toMatch(/Sacrilège|corruption|zele|\d/);
   });
 });
+
+describe("les usages des couples et des unions (V4-49)", () => {
+  it("n'envoie que les usages appris, en mots ; une histoire plus ancienne n'en a pas", async () => {
+    facettes = new Set(["custom:arranged_by"]);
+    expect((await lire())?.usages ?? []).toEqual([]);
+    lireLeBloc.mockResolvedValueOnce([{ data: { ...VILLE, history_present: { ...VILLE.history_present, intimates: [-8, -8, -8, -8] } } }] as never);
+    const vue = await lire();
+    expect(vue?.usages).toEqual(["Le pouvoir a son mot à dire sur chaque union."]);
+  });
+});

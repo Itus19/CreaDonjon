@@ -98,6 +98,21 @@ describe("assembleCoverage", () => {
   it("lit un monstre : une action sans chiffre et un trait", () => {
     expect(de("orc").result.gaps.map((g) => g.brick)).toEqual(["monster_action", "monster_trait"]);
   });
+  it("V4-258 : une créature convoquée dont le moteur joue les traits et les actions n'a plus de lacune ; ce qu'il ne lit pas en reste une", () => {
+    const fiche = (traits: unknown[], actions: unknown[]): ReportEntry => ({
+      id: "e", key: "esprit-invente", type: "monster", name: "Esprit inventé", sourceRaw: null,
+      blocks: [
+        { block_type: "stat_block", data: { profile_formulas: { base_level: 3, multiattack_count: { op: "num", value: 2 } } } },
+        { block_type: "traits", data: { traits } },
+        { block_type: "actions", data: { actions } },
+      ],
+    });
+    const lacunes = (e: ReportEntry) => assembleCoverage([e])[0]!.result.gaps.map((g) => g.text);
+    const baume = { id: "baume", name: "Baume (1/jour)", description: "", play: { cost: "action", usage: { kind: "per_day", times: 1 }, effects: [{ action: "heal", who: "target", amount: { op: "dice", count: 1, faces: 8 } }] } };
+    const colere = { id: "colere", name: "Colère", description: "", play: { cost: "reaction", riposte: { attack: "Coup" } } };
+    expect(lacunes(fiche([{ name: "Tactique de meute", description: "" }, { name: "Repli aérien", description: "" }, { name: "Braise", description: "", passive: [{}] }], [{ name: "Attaques multiples", description: "deux coups" }, baume, colere]))).toEqual([]);
+    expect(lacunes(fiche([{ name: "Humeur sombre", description: "" }], [{ name: "Grimace", description: "Il grimace." }]))).toEqual(["Grimace", "Humeur sombre"]);
+  });
   it("une sous-classe compte les fiches qu'elle cite (V4-57) : mécanique ou sorts toujours préparés sur la fiche, jouable ; sans rien, non évaluée", () => {
     const lignes = assembleCoverage([
       fiche({

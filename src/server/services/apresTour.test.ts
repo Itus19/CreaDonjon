@@ -58,6 +58,7 @@ vi.mock("@/src/server/services/piegesSolo", () => ({
   },
 }));
 vi.mock("@/src/server/services/connaisseurs", () => ({ connaisseursApresTour: () => etape("connaisseurs", { facts: ["on indique une porte"], sceneARelire: false })() }));
+vi.mock("@/src/server/services/marcheNoir", () => ({ marcheNoirApresTour: () => etape("marcheNoir", { facts: [], sceneARelire: false })() }));
 vi.mock("@/src/server/services/pcConcealment", () => ({ applyPcConcealment: () => etape("dissimulation", "caché")() }));
 vi.mock("@/src/server/services/soloScene", () => ({
   discoverWhoIsHere: () => etape("decouverte", 2)(),
@@ -192,6 +193,17 @@ describe("jouerApresTour — le résultat du tour", () => {
     const p = params({ negociation: { marge: 0 } });
     await jouerApresTour(supabase, p);
     expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte", "Mira confie une tâche", "Mabelle essuie une chope"]);
+  });
+
+  it("V4-88 : le marché noir cherché au dé ne se rejoue pas après le jet, et le nouveau visage ne compte pas pour un déplacement", async () => {
+    await jouerApresTour(supabase, params());
+    expect(debut("marcheNoir")).toBeGreaterThan(-1);
+    journal.length = 0;
+    const p = params({ result: { record: { eventId: "ev", facts: ["fait du tour"], detail: { marche_noir: true } } } as unknown as TurnOutcome });
+    await jouerApresTour(supabase, p);
+    expect(debut("marcheNoir")).toBe(-1);
+    expect(p.result.scene).toEqual({ lu: true });
+    expect(piegesVus.at(-1)?.aBouge).toBe(false);
   });
 
   it("relit la scène une seule fois, à la fin", async () => {

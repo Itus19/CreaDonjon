@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ecartDesRepartitions, repartitionMelee, repartitionsDeLaVille, TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsEnMots, type Repartition } from "./traits";
+import { airDeFamille, ecartDesRepartitions, generationsEntre, repartitionMelee, repartitionsDeLaVille, TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsATransmettre, traitsDeLaMaison, traitsEnMots, type PersonneATirer, type Repartition, type TraitsPhysiques } from "./traits";
 import { zInfoboxBlockData } from "../schemas/blocks/infobox";
 
 const tirer = (id: string, texte = "", peuples: { repartition: Repartition; part: number }[] = []) => tirerLesTraits({ id, texte, peuples });
@@ -9,7 +9,7 @@ const part = <T>(liste: readonly T[], garde: (t: T) => boolean) => liste.filter(
 describe("tirerLesTraits — V4-31", () => {
   it("la même personne a toujours les mêmes traits, tous présents ; deux personnes rarement", () => {
     expect(tirer("a")).toEqual(tirer("a"));
-    expect(Object.keys(tirer("a")).sort()).toEqual([...TRAITS].sort());
+    expect(Object.keys(tirer("a")).sort()).toEqual(TRAITS.filter((t) => t !== "ancestry").sort());
     expect(new Set(foule(50).map((t) => JSON.stringify(t))).size).toBe(50);
   });
 
@@ -107,6 +107,33 @@ describe("repartitionsDeLaVille — V4-32", () => {
     expect(repartitionsDeLaVille({ peoples: [] }, repli)).toEqual([{ repartition: repartitionDuPeuple(7, "ville"), part: 1 }]);
   });
 
+  describe("l'espèce que la carte donne à un peuple", () => {
+    const ville = (history_present: object) => repartitionsDeLaVille({ peoples: [], history_present }, repli);
+    const tirage = (peuples: PersonneATirer["peuples"], reste: Partial<PersonneATirer> = {}) => Array.from({ length: 200 }, (_, i) => tirerLesTraits({ id: `g${i}`, texte: "", peuples, ...reste }));
+
+    it("ses gens en ont le physique, dit par la lignée ou, sur une page plus ancienne, par les peuples d'aujourd'hui", () => {
+      const nains = ville({ ancestry: { seed: 3, peoples: [{ key: "a", share: 100, climate: 5, species: "dwarf" }] } });
+      expect(nains).toEqual([{ repartition: repartitionDuPeuple(3, "a", { espece: "dwarf", climat: 5 }), part: 100, espece: "dwarf" }]);
+      expect(ville({ ancestry: { seed: 3, peoples: [{ key: "a", share: 100, climate: 5 }] }, species: [{ people: "a", name: "Nain" }] })).toEqual(nains);
+      expect(tirage(nains).every((t) => t.stature === "short")).toBe(true);
+    });
+
+    it("une humaine d'une ville naine n'a pas la stature d'une naine, qu'elle ait ou non une lignée humaine", () => {
+      const nains = { repartition: repartitionDuPeuple(3, "a", { espece: "dwarf" }), part: 90, espece: "dwarf" };
+      const autres = { repartition: repartitionDuPeuple(3, "b"), part: 10 };
+      for (const peuples of [[nains], [nains, autres]]) {
+        for (const qui of [{ especes: { species: "human", ancestries: [] } }, { texte: "Une humaine venue du port." }]) {
+          expect(part(tirage(peuples, qui), (t) => t.stature === "short")).toBeLessThan(0.6);
+        }
+      }
+    });
+
+    it("un peuple à écailles n'a pas de cheveux", () => {
+      const gens = tirage([{ repartition: repartitionDuPeuple(3, "a", { espece: "dragonborn" }), part: 1, espece: "dragonborn" }]);
+      for (const t of gens) expect([t.skin, t.hair_color, t.hair_style]).toEqual(["scaled", undefined, undefined]);
+    });
+  });
+
   it("un pays froid éclaircit, un pays chaud fonce, en moyenne", () => {
     const clairs = (climat: number) => {
       let somme = 0;
@@ -127,5 +154,81 @@ describe("repartitionsDeLaVille — V4-32", () => {
     expect(ecartDesRepartitions(a, a)).toBe(0);
     expect(ecartDesRepartitions(a, b)).toBeGreaterThan(0.1);
     expect(ecartDesRepartitions(a, b)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("l'hérédité — V4-33", () => {
+  const PALE: PersonneATirer["peuples"] = [{ repartition: repartitionDuPeuple(3, "nord", { climat: 0 }), part: 1 }];
+  const enfant = (id: string, parents: TraitsPhysiques[], texte = "") => tirerLesTraits({ id, texte, peuples: PALE, parents });
+  const enfants = (n: number, parents: TraitsPhysiques[], texte = "") => Array.from({ length: n }, (_, i) => enfant(`e${i}`, parents, texte));
+
+  it("deux parents aux yeux bruns ont surtout des enfants aux yeux bruns, parfois une couleur voisine, rarement autre chose (1 000 tirages)", () => {
+    const yeux = enfants(1000, [{ eyes: "brown" }, { eyes: "brown" }]).map((t) => t.eyes!);
+    expect(part(yeux, (y) => y === "brown")).toBeGreaterThan(0.75);
+    const voisines = part(yeux, (y) => y === "black" || y === "hazel");
+    const autres = part(yeux, (y) => !["brown", "black", "hazel"].includes(y));
+    expect(voisines).toBeGreaterThan(autres);
+    expect(autres).toBeGreaterThan(0);
+    expect(autres).toBeLessThan(0.08);
+  });
+
+  it("deux parents différents transmettent chacun à peu près la moitié ; les mêmes poids pour tous les traits", () => {
+    const fratrie = enfants(1000, [{ eyes: "amber", skin: "dark", stature: "short" }, { eyes: "green", skin: "pale", stature: "very_tall" }]);
+    for (const [trait, a, b] of [["eyes", "amber", "green"], ["skin", "dark", "pale"], ["stature", "short", "very_tall"]] as const) {
+      const [pa, pb] = [part(fratrie, (t) => t[trait] === a), part(fratrie, (t) => t[trait] === b)];
+      expect(pa).toBeGreaterThan(0.34);
+      expect(pb).toBeGreaterThan(0.34);
+      expect(pa + pb).toBeLessThan(0.93);
+    }
+  });
+
+  it("un parent inconnu compte comme la répartition du lieu", () => {
+    const [seul, deux, aucun] = [[{ eyes: "amber" as const }], [{ eyes: "amber" as const }, { eyes: "amber" as const }], []].map((p) => part(enfants(1000, p), (t) => t.eyes === "amber"));
+    expect(seul!).toBeGreaterThan(0.35);
+    expect(seul!).toBeLessThan(0.6);
+    expect(deux!).toBeGreaterThan(seul!);
+    expect(aucun!).toBeLessThan(0.1);
+  });
+
+  it("ne touche ni les traits d'une vie (allure, signe, coiffure), ni une personne sans parent connu", () => {
+    const [sans, avec] = [enfant("x", []), enfant("x", [{ eyes: "amber" }, { eyes: "amber" }])];
+    expect(sans).toEqual(tirerLesTraits({ id: "x", texte: "", peuples: PALE }));
+    for (const t of TRAITS) if (!(TRAITS_TRANSMIS as readonly string[]).includes(t)) expect(avec[t]).toBe(sans[t]);
+  });
+
+  it("l'âge et la page l'emportent sur l'hérédité", () => {
+    expect(part(enfants(60, [{ hair_color: "red" }, { hair_color: "red" }], "Une très vieille dame"), (t) => t.hair_color === "red")).toBe(0);
+    expect(enfant("x", [{ eyes: "amber" }, { eyes: "amber" }], "Des yeux verts.").eyes).toBeUndefined();
+  });
+
+  it("un parent transmet ses cheveux d'avant l'âge, et les couleurs que sa page nomme", () => {
+    for (const id of ["a", "b", "c"]) {
+      const jeune = tirerLesTraits({ id, texte: "", peuples: PALE });
+      const vieux = { id, texte: "Un vieillard", peuples: PALE };
+      expect(traitsATransmettre(vieux, tirerLesTraits(vieux)).hair_color).toBe(jeune.hair_color);
+    }
+    const heroine = { id: "pj", texte: "Rousse. Ses cheveux roux tombent sur un manteau noir ; ses yeux verts rient.", peuples: PALE };
+    expect(traitsATransmettre(heroine, {})).toMatchObject({ hair_color: "red", eyes: "green" });
+    expect(traitsATransmettre(heroine, { eyes: "blue" }).eyes).toBe("blue");
+    expect(Object.keys(traitsATransmettre(heroine, {})).every((t) => (TRAITS_TRANSMIS as readonly string[]).includes(t))).toBe(true);
+  });
+
+  it("une maison garde ses traits : un membre et son petit-enfant se ressemblent bien plus que deux inconnus, à graine fixe", () => {
+    const communs = (a: TraitsPhysiques, b: TraitsPhysiques) => part(TRAITS_TRANSMIS, (t) => a[t] === b[t]);
+    const maisons = Array.from({ length: 200 }, (_, i) => [0, 2].map((g) => traitsDeLaMaison(7, `m${i}`, g, PALE)));
+    const moyenne = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+    const parents = moyenne(maisons.map(([a, b]) => communs(a!, b!)));
+    const inconnus = moyenne(maisons.map(([a], i) => communs(a!, maisons[(i + 1) % 200]![1]!)));
+    expect(parents).toBeGreaterThan(inconnus + 0.25);
+    // Reconnaissable : un trait que les trois générations portent toutes, dans presque toutes les maisons.
+    const trois = Array.from({ length: 200 }, (_, i) => [0, 1, 2].map((g) => traitsDeLaMaison(7, `m${i}`, g, PALE)));
+    expect(part(trois, ([a, b, c]) => TRAITS_TRANSMIS.some((t) => a![t] === b![t] && b![t] === c![t]))).toBeGreaterThan(0.95);
+    expect(traitsDeLaMaison(7, "m1", 2, PALE)).toEqual(maisons[1]![1]);
+    expect([generationsEntre(1000, 1000), generationsEntre(1000, 1030), generationsEntre(1000, 1060)]).toEqual([0, 1, 2]);
+  });
+
+  it("dit l'air de famille sans nommer un trait ordinaire", () => {
+    expect(airDeFamille({ eyes: "green", hair_color: "red", stature: "tall" }, { eyes: "green", hair_color: "red", stature: "tall" }, "Mabelle")).toBe("les yeux et les cheveux de Mabelle");
+    expect(airDeFamille({ eyes: "green", stature: "average" }, { eyes: "blue", stature: "average" }, "Mabelle")).toBeNull();
   });
 });

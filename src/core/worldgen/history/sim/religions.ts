@@ -437,14 +437,18 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
   if ((year - state.startYear) % PAS_DES_PELERINS === 0) repandreParLesPelerins(state, r, monde, t);
 
   // 3. Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions.
-  if (year < t.convergence) return;
-  const derniere = state.presentYear - year <= 1;
-  for (let i = 0; i < n; i++) {
+  if (year >= t.convergence) reprendreLaCarte(state, r, t, state.presentYear - year <= 1);
+}
+
+/** La famille de la carte reprend `RELIGION_PAS` de son retard sur `PART_DE_LA_CARTE` dans chaque ville ; `entier`, tout son retard. */
+function reprendreLaCarte(state: WorldSimState, r: ReligionsSim, t: TravailReligions, entier: boolean): void {
+  const C = r.capacite;
+  for (let i = 0; i < t.carte.length; i++) {
     const kc = t.carte[i];
     if (kc < 0 || !state.sites[i].founded) continue;
     let avant = 0;
     for (let k = 0; k < r.ids.length; k++) if (r.racine[k] === kc) avant += r.parts[i * C + k];
-    if (avant < PART_DE_LA_CARTE) glisserLaFamille(r, i, kc, avant, (derniere ? 1 : RELIGION_PAS) * (PART_DE_LA_CARTE - avant));
+    if (avant < PART_DE_LA_CARTE) glisserLaFamille(r, i, kc, avant, (entier ? 1 : RELIGION_PAS) * (PART_DE_LA_CARTE - avant));
   }
 }
 
@@ -575,6 +579,8 @@ export function stepCourants(state: WorldSimState, year: number, graine: number,
   if (r === undefined) return;
   if ((year - state.startYear) % PAS_DU_BILAN === 0 && year > state.startYear) bilan(state, year, graine, t, emit);
   naissances(state, year, graine, monde, t, journal, emit);
+  // Des gens ont pu changer de ville après la couche des religions (exil, captifs) : la dernière année, la carte a le dernier mot.
+  if (year >= t.convergence && state.presentYear - year <= 1) reprendreLaCarte(state, r, t, true);
 }
 
 /** Les courants nés l'an dernier, relus de l'état (une histoire reprise au présent n'a plus le journal d'avant), là où ils sont les premiers. */

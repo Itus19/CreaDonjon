@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zEffect } from "../../rules/triggers";
+import { zFormulaNode } from "./primitives";
 import { zEffectTargets } from "./effectVocabulary";
 
 /**
@@ -109,6 +110,19 @@ export const zCreatureMove = z
   .refine((m) => (m.metres === undefined) !== (m.speed_fraction === undefined), { message: "Un déplacement dit ses mètres ou une part de la Vitesse, pas les deux." });
 export type CreatureMove = z.infer<typeof zCreatureMove>;
 
+/**
+ * V4-258 — ce que la touche d'une attaque fait en plus de ses dégâts, sans sauvegarde :
+ * - `condition` : la cible prend l'état jusqu'à la fin de son prochain tour ; `if_condition` : seulement si elle porte déjà celui-ci ;
+ * - `temp_hp` : la créature, ou l'un de ses alliés à `within` mètres ou moins de la cible, reçoit des PV temporaires ;
+ * - `teleport` : la créature peut se téléporter jusqu'à `metres`.
+ */
+export const zCreatureHitRider = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("condition"), condition: z.string().min(1).max(40), if_condition: z.string().min(1).max(40).optional() }).strict(),
+  z.object({ kind: z.literal("temp_hp"), amount: zFormulaNode, within: z.number().positive().max(30) }).strict(),
+  z.object({ kind: z.literal("teleport"), metres: z.number().positive().max(60) }).strict(),
+]);
+export type CreatureHitRider = z.infer<typeof zCreatureHitRider>;
+
 export const zCreatureActionPlay = z
   .object({
     cost: z.enum(CREATURE_ACTION_COSTS),
@@ -125,6 +139,13 @@ export const zCreatureActionPlay = z
     spellcasting: zCreatureSpellcasting.optional(),
     takes: z.array(z.enum(CREATURE_COMMON_ACTIONS)).min(1).max(4).optional(),
     moves: zCreatureMove.optional(),
+    /** V4-258 : ce que la touche fait en plus de ses dégâts. */
+    riders: z.array(zCreatureHitRider).min(1).max(3).optional(),
+    /**
+     * V4-258 : une réaction à qui lui inflige des dégâts : elle le frappe de l'attaque nommée s'il est à portée, sinon
+     * elle fait le déplacement `moves` vers lui.
+     */
+    riposte: z.object({ attack: z.string().min(1).max(80) }).strict().optional(),
     /**
      * V4-140 : une action sans effet sur le combat, que le récit dit (changer de forme quand le profil ne change
      * pas, s'allumer ou s'éteindre) : le moteur la sait jouée.

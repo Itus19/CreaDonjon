@@ -535,7 +535,7 @@ Blocs V1 : `description`, `spell_casting`, `effects`, `scaling`, `class_progress
 
 **Règles de personnage** (V3.1-115, ADR 0046). Chaque ruleset porte une fiche `character-rules` (type `rule`) avec un bloc `character_rules` : plafonds de niveau et de caractéristique, génération des caractéristiques, charge, revente, table du multiclassé, départ à haut niveau. Une variante la surcharge comme toute fiche. `assembleResolvedRuleset` la lit (`readCharacterRules`) et `characterSheet()` l'applique ; sans elle, rien n'est inventé, un avertissement le dit. Valeurs officielles : `data/srd/character-rules.json`, posées par l'import.
 
-**Identité et naissance** (V3.1-48, ADR 0063). Le bloc `character` porte `given_name`, `family_name` (le nom de l'entité est recomposé « Prénom Nom » à l'enregistrement) et `birth` (`GameDate`) ; l'âge est dérivé de `birth` et de `calendar.currentDate`, jamais stocké. L'ancien `age` reste lisible.
+**Identité et naissance** (V3.1-48, ADR 0063). Le bloc `character` porte `given_name`, `family_name` (le nom de l'entité est recomposé « Prénom Nom » à l'enregistrement) et `birth` (`GameDate`) ; l'âge est dérivé de `birth` et de `calendar.currentDate`, jamais stocké. L'ancien `age` reste lisible. `ancestries` (V4-34, facultatif, deux références au plus) garde l'autre espèce d'une personne de deux espèces : pour la page et le portrait seulement, le moteur ne lit que `species`.
 `death` (V3.1-74, `GameDate`, optionnel) : la mort. « Défunt » = `death` renseigné ; l'âge s'arrête à la mort ; la généalogie ne l'envoie qu'au lecteur qui voit le bloc `character` (ADR 0063).
 
 **Choix accordés** (V3.1-116, ADR 0046). Une fiche (trait d'espèce, don, historique, aptitude) porte un bloc `choices` : des `zChoiceGrant` (compétence, langue, outil, don, sort, caractéristique, type de dégâts, ou option nommée avec ses modificateurs, ses sorts par niveau et ses propres choix), et des `presets` (réponse imposée à un choix d'une autre fiche, ex. Acolyte → liste du clerc). La réponse vit dans `character.choices[<source>.<choix>]`, sous `<clé>.<option>.<choix>` ou `<clé>.<don>.<choix>` quand elle est imbriquée. `resolveChoices` (noyau) en tire les effets ; aucun n'est stocké. Valeurs SRD : `data/srd/choices-2024.json`, posées par l'import (SRD 2024 seulement).
@@ -1371,6 +1371,8 @@ create table share_links (
 );
 ```
 
+**Ruleset personnel** (ADR 0194, migration `20261229200000`) : sur un monde ou une campagne en `personal_reference`, seul un lien `public_only` s'insère ; le wiki public n'y montre aucune carte de règle.
+
 **`token` en clair, conservé par choix explicite.** Un lien de partage n'ouvre jamais qu'une vue en lecture seule du contenu public d'un monde — jamais une capacité de modification — donc pas le même profil de risque qu'un mot de passe ou une clé d'API : le conserver permet de le retrouver et de le recopier depuis l'interface à tout moment, plutôt que de le perdre définitivement s'il n'a pas été copié au moment de la création. `token_hash` reste la colonne utilisée pour la résolution, inchangée. Colonne `token` nullable : les liens créés avant cette décision n'ont jamais eu leur jeton en clair conservé nulle part, impossible de le reconstituer après coup.
 
 **Une image est effacée quand plus rien ne la désigne** (ADR 0057). `app.asset_reference_count(asset_id)`, `security definer` avec `row_security = off`, compte dans tout le monde de l'image : les blocs dont les données contiennent l'identifiant (fiches à la corbeille comprises), `block_images`, `entity_assets`, `background_images`. Elle ne répond qu'à un membre de ce monde, et seulement par un nombre ; sinon `null`. L'historique des fiches ne compte pas. Enveloppe `public.asset_reference_count` pour PostgREST (migration `20261012120000`). Depuis `20261012130000`, le compte des blocs se fait dans **tous** les mondes : une copie de monde faite avant l'ADR 0058 partage ses images de carte avec l'original.
@@ -1695,6 +1697,12 @@ scene_states
 - bloc `generated_world`, `history.present.passages` : `[genre, ville, semaines ou null, d'où ou quelle foi]` ; bloc `settlement`, `history_present.passages` : les mêmes, pour la ville (`genre`, `weeks` de 0 à 51 à partir du cœur de l'hiver, `from`).
 - `state.life.annee` et `state.voyage.annee` : où tombe l'année au lieu (`longueur`, `decalage`), lu une fois du calendrier.
 - `state.voyage.troncons[].passages` : ceux qui passent sur ce tronçon, figés pour le trajet ; `state.sketches[].archetype` : le métier d'une personne croisée.
+
+**Les bandes (V4-216).** Ajouts facultatifs, sans table ni colonne :
+- bloc `generated_world`, instantané, clé `bandes` : les bandes vivantes (soixante-quatre au plus), leur effectif, leur territoire, leur butin et leur graine. Le chef et le repaire n'y sont jamais : ils se recalculent.
+- bloc `generated_world`, `history.present.bands`, et bloc `settlement`, `history_present.bands` : les bandes dont une ville entend parler.
+- `state.voyage.troncons[].bande` : celle qui tient ce tronçon, figée pour le trajet (`null` : aucune ; absent : histoire plus ancienne).
+- `state.bandeCroisee` : les gens d'une bande que l'on affronte, jusqu'à la fin du combat ; `state.chefsDeBande` : la page des douze derniers chefs croisés. Jamais envoyés à l'écran.
 
 **Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
 

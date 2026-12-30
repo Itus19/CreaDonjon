@@ -5,7 +5,7 @@ import type { FormulaNode } from "../formula/ast";
 import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
 import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
-import { zFormulaNode } from "../schemas/rule-blocks/primitives";
+import { zFormulaNode, zModifierCondition, type ModifierCondition } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { caseBruleeAuPoint, enFeuAuPoint, type CaseBrulee, type Quadrillage } from "./toileQuiBrule";
 import { TAILLES, type Taille } from "./tailles";
@@ -62,6 +62,8 @@ export interface CoupFige {
 export interface TenueFigee {
   rounds?: number;
   until_turn_end?: boolean;
+  /** V4-258 : jusqu'au début du prochain tour de qui le subit. */
+  until_next_turn_start?: true;
   restrictions?: ActionRestriction[];
   /** V4-197 : l'état tombe aussi aux dégâts subis. */
   ends_on_damage?: boolean;
@@ -125,6 +127,8 @@ export interface ModificateurDeZone {
   target: string;
   op: "add" | "set" | "min" | "max" | "advantage" | "disadvantage";
   value?: number;
+  /** V4-247 (Cercle de pouvoir) : ne joue que dans cette situation (contre la magie), lue au jet. */
+  if?: ModifierCondition;
 }
 
 export interface PeriodiqueFige {
@@ -175,6 +179,7 @@ export const zZoneFigee = z.object({
           .object({
             rounds: z.number().int().positive().optional(),
             until_turn_end: z.boolean().optional(),
+            until_next_turn_start: z.literal(true).optional(),
             restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
             repeat_save: z
               .object({
@@ -200,13 +205,13 @@ export const zZoneFigee = z.object({
   level: z.number().int().min(0).max(9).optional(),
   flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
   modifiers: z
-    .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
+    .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() }))
     .max(20)
     .optional(),
   source_modifiers: z
     .object({
       within_m: z.number().positive().max(30),
-      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() })).min(1).max(20),
+      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() })).min(1).max(20),
     })
     .optional(),
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
@@ -264,7 +269,7 @@ export function figerZone(
     if (target === null || target.includes("{choice:")) return [];
     if (m.op !== "add" && m.op !== "set" && m.op !== "min" && m.op !== "max" && m.op !== "advantage" && m.op !== "disadvantage") return [];
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
-    return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
+    return [{ target, op: m.op, ...(value !== undefined ? { value } : {}), ...(m.if ? { if: m.if } : {}) }];
   };
   const modifiers = (zone.modifiers ?? []).flatMap(figer);
   const duLanceur = (zone.source_modifiers?.modifiers ?? []).flatMap(figer);
@@ -308,6 +313,7 @@ export function figerZone(
                   hold: {
                     ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
                     ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
+                    ...(h.hold.until_next_turn_start ? { until_next_turn_start: true as const } : {}),
                     ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
                     ...(h.hold.ends_on_damage ? { ends_on_damage: true } : {}),
                     ...(h.hold.attacks_against ? { attacks_against: h.hold.attacks_against.map((a) => ({ ...a })) } : {}),
@@ -1294,7 +1300,8 @@ export function coupsDeLaZoneQuiArrive(p: {
 export function coupsDuMoment(p: {
   zones: readonly ZonePosee[];
   creature: CreatureEnZone & { pos: Point | null };
-  moment: "turn_start" | "turn_end";
+  /** V4-258 : `vanish`, l'explosion d'une créature qui tombe ou s'en va. */
+  moment: "turn_start" | "turn_end" | "vanish";
   campDe: (id: string) => string | null;
   dejaFrappe: (cle: string) => boolean;
 }): CoupDue[] {

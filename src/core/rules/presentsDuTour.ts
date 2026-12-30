@@ -90,6 +90,12 @@ export interface FaitDePresent {
   id: string;
   texte: string;
   geste: string;
+  /** V4-226 — les mêmes choses en morceaux, pour la scène que le moteur dit lui-même. */
+  nom: string;
+  /** L'air qu'on lui voit, quand il vaut d'être dit. */
+  air: string | null;
+  /** Sa façon de parler, la première fois qu'on l'entend. */
+  voix: string | null;
 }
 
 export interface PresentsTires {
@@ -244,25 +250,31 @@ export function tirerLesPresents(t: TirageDesPresents): PresentsTires {
     pris.add(geste.texte);
     const { tient } = geste;
     if (tient !== undefined && p.aUneFiche && !p.objets.some((o) => memeObjet(o.nom, tient))) objetsAAjouter.push({ id: p.id, nom: tient });
-    let voix = "";
+    let voix: string | null = null;
     if (interpelle && !p.parlerDejaEntendu) {
       const parle = p.parle ?? faconDeParler(t.graine, p.id, p.archetype);
       parole = { id: p.id, parle, nouvelle: p.parle === null };
-      voix = ` Sa façon de parler : ${texteDeParole(parle)}.`;
+      voix = texteDeParole(parle);
     }
-    const air = airDe.get(p.id)!;
-    faits.push({ id: p.id, texte: `${p.name} ${geste.texte}${interpelle || air !== p.humeur ? `, l'air ${air}` : ""}.${voix}`, geste: geste.texte });
+    const montre = airDe.get(p.id)!;
+    const air = interpelle || montre !== p.humeur ? montre : null;
+    faits.push({ id: p.id, nom: p.name, air, voix, texte: `${p.name} ${geste.texte}${air ? `, l'air ${air}` : ""}.${voix ? ` Sa façon de parler : ${voix}.` : ""}`, geste: geste.texte });
   }
   return { faits, humeurs, parole, objetsAAjouter, fiches: t.presents.filter((p) => p.aUneFiche).map((p) => p.id), tentative };
 }
 
 /** Le décor en entrant : deux repères du plan au plus, et une sortie. Rien qui n'y soit. */
-export function decorEnEntrant(plan: { reperes: readonly string[]; sorties: readonly string[] }, graine: number): string | null {
+export function reperesEnEntrant(plan: { reperes: readonly string[]; sorties: readonly string[] }, graine: number): string[] {
   const rng = new SeededRng(graine);
   const reste = [...plan.reperes];
   const vus: string[] = [];
   while (vus.length < 2 && reste.length > 0) vus.push(...reste.splice(rng.nextInt(reste.length), 1));
   if (plan.sorties.length > 0) vus.push(`une sortie, ${tirer(rng, plan.sorties)}`);
+  return vus;
+}
+
+/** Le même décor, en un fait à raconter. */
+export function decorEnEntrant(vus: readonly string[]): string | null {
   return vus.length > 0 ? `Ce qui se remarque en entrant : ${vus.join(" ; ")}.` : null;
 }
 

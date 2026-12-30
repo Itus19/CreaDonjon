@@ -15,7 +15,7 @@ import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDema
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { daterVitaliteDuLanceur } from "@/src/server/services/vitalitePuissante";
 import { combinerTous, type Avantage } from "@/src/core/rules/etats";
-import { faitsDeSauvegarde, sauvegardeEnSituation } from "@/src/core/rules/situation";
+import { faitsDeSauvegarde, reussiteSansDegatsEnSituation, sauvegardeEnSituation } from "@/src/core/rules/situation";
 import type { Ability } from "@/src/core/rules/abilities";
 import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import { parseFormula } from "@/src/core/formula";
@@ -29,7 +29,7 @@ import {
 } from "@/src/server/repos/saveRequests";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { effetsDesZonesPour } from "@/src/server/services/zonesLecture";
+import { effetsDesZonesPour, reussiteSansDegatsParLesZones } from "@/src/server/services/zonesLecture";
 import { defensesAvecLesZones } from "@/src/core/rules/zones";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -171,6 +171,22 @@ export async function answerSaveRequest(
   let dice: readonly BonusDie[] = [];
   // V4-106 (E6) : la source figée de la demande (un sort, les états qu'il impose), lue avec la fiche de la cible.
   const source = sourceDeLaDemande(effect.data);
+  /**
+   * V4-247 (Cercle de pouvoir) — réussie contre un sort ou un effet magique, la sauvegarde pour moitié n'inflige rien :
+   * la fiche de la cible (le lanceur qui porte le sort), sinon les zones où sa ligne se tient (un allié dans l'émanation).
+   * Coût (QUOTAS) : rien hors de ce cas ; sinon les lignes du combat, les PJ de la campagne et les effets du combat.
+   */
+  const reussiteSansDegats = async (passee: boolean, fiche: CharacterActionContext | null): Promise<boolean> => {
+    if (!passee || !source || !(source.sort || source.magique) || effect.data.on_success.damage <= 0) return false;
+    const faits = faitsDeSauvegarde(source);
+    if (fiche && reussiteSansDegatsEnSituation(fiche.sheet.situationalModifiers, faits)) return true;
+    if (!request.combat_id) return false;
+    const lignes = answeringAsTarget ? await readCombatParticipantsSigned(supabase, { campaignId: request.campaign_id, combatId: request.combat_id }) : await listCombatParticipants(supabase, request.combat_id);
+    const cible = request.target_kind === "participant" ? lignes.find((l) => l.id === request.target_id) : lignes.find((l) => l.entity_id !== null && l.entity_id === request.target_entity_id);
+    if (!cible) return false;
+    const pcEntityIds = new Set((await listCampaignCharacters(supabase, request.campaign_id)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    return (await reussiteSansDegatsParLesZones(supabase, { campaignId: request.campaign_id, lignes, pcEntityIds, cibles: [cible], callerIsGm: !answeringAsTarget, faits })).has(cible.id);
+  };
   let situation: { avantage: Avantage; bonus: number; raisons: string[] } = { avantage: "normal", bonus: 0, raisons: [] };
   const hints: string[] = [];
   // V3.1-169 : la cible telle que le combat la porte (MJ), pour ses défenses aux dégâts.
@@ -293,7 +309,7 @@ export async function answerSaveRequest(
   const pjVise = request.target_entity_id !== null && request.target_user_id !== null ? { entityId: request.target_entity_id, userId: request.target_user_id } : null;
   const degatsSurLePj =
     params.preset?.degatsMultiplies === undefined && pjVise
-      ? effectsForSaveOutcome(effect.data, total >= request.dc, pjVise.entityId, { ability: request.ability, evasion: ctx?.sheet.evasionAbilities ?? false, conditions: [] }).find(
+      ? effectsForSaveOutcome(effect.data, total >= request.dc, pjVise.entityId, { ability: request.ability, evasion: ctx?.sheet.evasionAbilities ?? false, conditions: [], ...((await reussiteSansDegats(total >= request.dc, ctx)) ? { reussiteSansDegats: true } : {}) }).find(
           (e): e is Extract<ReturnType<typeof effectsForSaveOutcome>[number], { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0,
         )
       : undefined;
@@ -470,7 +486,7 @@ export async function answerSaveRequest(
     // Le joueur, sur SON PJ : l'état de jeu par le cœur commun…
     // V4-173 : les dégâts réduits par une réaction aux dégâts subis (Défense du chasseur supérieure).
     const effetsPj = multiplierLesDegats(
-      effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+      effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [], ...((await reussiteSansDegats(passed, ctx)) ? { reussiteSansDegats: true } : {}) }),
       params.preset?.degatsMultiplies ?? 1,
     );
     const outcome = await applyResolvedEffects(supabase, {
@@ -587,7 +603,13 @@ export async function answerSaveRequest(
       effect.data,
       passed,
       `participant:${request.target_id}`,
-      ctx ? { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: etatsCible } : esquiveDAura.length > 0 ? { ability: request.ability, evasion: esquiveDAura, conditions: etatsCible } : undefined,
+      // V4-247 (Cercle de pouvoir) : la réussite sans dégâts s'ajoute à l'Esquive (ou vient seule).
+      await (async () => {
+        const sansDegats = (await reussiteSansDegats(passed, ctx)) ? { reussiteSansDegats: true } : {};
+        if (ctx) return { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: etatsCible, ...sansDegats };
+        if (esquiveDAura.length > 0 || "reussiteSansDegats" in sansDegats) return { ability: request.ability, evasion: esquiveDAura, conditions: etatsCible, ...sansDegats };
+        return undefined;
+      })(),
     ),
     params.preset?.degatsMultiplies ?? 1,
   );

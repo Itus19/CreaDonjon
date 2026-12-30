@@ -147,7 +147,7 @@ export default function VoletDeLaSelection({
       >
         <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-ink-muted">{t("gestes")}</summary>
         <p className="py-1 text-xs text-ink-muted">{t("gestesAide")}</p>
-        <div className={`max-h-[45vh] overflow-y-auto ${occupe ? "opacity-70" : ""}`}>
+        <div className={`zone-defilante max-h-[45vh] ${occupe ? "opacity-70" : ""}`}>
           <ul>{gestes}</ul>
           {/* V4-94 (option C) : le même « Exposer à… » que la page Afflictions, pour cette créature seule. */}
           <div className="mt-2">

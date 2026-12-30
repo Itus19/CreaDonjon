@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
 import { cleanupCreated } from "../testUtils/cleanupCreated";
+import { resolveRuleRefPreviews } from "../services/refPreview";
 
 /**
  * V1-D5 : sans ce test, rien ne prouve que les garde-fous de
  * `specs/ruleset-personnel.md` §3.1/§3.3 sont de vrais refus en base — pas
  * de simples avertissements d'interface (CLAUDE.md, garde-fous en triggers).
  * Deux triggers testes ici : `share_links_forbid_personal_reference`
- * (partage refuse pour un monde OU une campagne fondes sur un ruleset
- * `personal_reference`) et `rulesets_forbid_personal_reference_downgrade`
+ * (seul le lien du wiki, `public_only`, passe pour un monde ou une campagne
+ * fondes sur un ruleset `personal_reference`, ADR 0194) et `rulesets_forbid_personal_reference_downgrade`
  * (aucune bascule hors de `personal_reference`, meme via `service_role`).
  *
  * Contact reel a Supabase : se saute silencieusement si .env.local n'est
@@ -114,12 +115,26 @@ describe.skipIf(!hasCreds)("content_origin et garde-fous de reference personnell
     expect(data?.content_origin).toBe("official_srd");
   });
 
-  it("refuse un lien de partage sur un monde dont le ruleset par defaut est personal_reference", async () => {
+  it("autorise le lien du wiki (public_only) sur un monde personal_reference (ADR 0194)", async () => {
     const { error } = await admin
       .from("share_links")
       .insert({ world_id: personalWorldId, token_hash: `test-${Date.now()}-a`, scope: "public_only", created_by: userId });
-    expect(error).not.toBeNull();
+    expect(error).toBeNull();
+  });
+
+  it("refuse tout autre lien sur un monde personal_reference", async () => {
+    const { error } = await admin
+      .from("share_links")
+      .insert({ world_id: personalWorldId, token_hash: `test-${Date.now()}-d`, scope: "players", created_by: userId });
     expect(error?.message).toContain("reference personnelle");
+  });
+
+  // La seule barrière des règles sur un wiki partagé : la même clé donne une
+  // carte à un membre, et rien au public.
+  it("n'envoie aucune carte de regle au public d'un monde personal_reference", async () => {
+    const membre = await resolveRuleRefPreviews(admin, personalWorldId, ["fireball"], "en", "member");
+    expect(Object.keys(membre)).toEqual(["fireball"]);
+    expect(await resolveRuleRefPreviews(admin, personalWorldId, ["fireball"], "en", "public")).toEqual({});
   });
 
   it("refuse un lien de partage scope a une campagne fondee sur personal_reference, meme si le monde par defaut ne l'est pas", async () => {

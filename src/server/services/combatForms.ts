@@ -11,9 +11,11 @@ import { pvGardesDuCompagnon } from "@/src/core/rules/compagnonPrimitif";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { sortByInitiative } from "@/src/core/rules/combat";
-import { CLE_PAS_OBJET, CLE_PLACEMENT_OBJET, pasDeLObjet } from "@/src/core/rules/targeting";
+import { CLE_PAS_OBJET, CLE_PLACEMENT_OBJET, estObjetDeSort, pasDeLObjet } from "@/src/core/rules/targeting";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import type { TurnUsage } from "@/src/core/rules/rollWindow";
+import { jouerLesEclats } from "@/src/server/services/eclatsDesConvoques";
+import { changementsDesPassifs, lignesDesPassifs, poserLesPassifs } from "@/src/server/services/passifsDuConvoque";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -116,17 +118,22 @@ export async function playFormsAndSummons(
     for (let i = 0; i < e.count; i++) {
       const nom = e.count > 1 ? `${nomDeBase} ${i + 1}` : nomDeBase;
       const id = randomUUID();
+      // V4-258 : ce que les traits de sa forme lui font porter (auras, brûlure à la touche, explosion), avec les nombres du lancer.
+      const maitreCle = ligne.entity_id && pjs.some((c) => c.is_pc && c.entity_id === ligne.entity_id) ? ligne.entity_id : `participant:${ligne.id}`;
+      const passifs = stat.success && !objet ? lignesDesPassifs(fiche.blocks, { stat: stat.data, varianteId: e.variant, refs: e.caster_numbers ?? {}, participantId: id, maitreCle, round: params.combat.round }) : [];
       if (params.callerIsGm) {
         await insertSummonedParticipant(supabase, { id, summoner: ligne, ruleKey: cle, label: nom, ac: ca, hpMax: pv, controlledBy: pilote, sourceRuleKey: params.ruleKey });
         if (pvGardes !== pv) await updateCombatParticipant(supabase, id, { hpCurrent: pvGardes });
         // V4-197 (Asservissement) : les PV temporaires que la forme choisie donne à la convocation.
         if (profil?.temp_hp) await updateCombatParticipant(supabase, id, { tempHp: profil.temp_hp });
         if (pose) await updateCombatParticipant(supabase, id, { turnUsage: pose as unknown as Json });
+        await poserLesPassifs(supabase, { campaignId: params.campaignId, participantId: id, rows: passifs });
       } else {
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
         if (pvGardes !== pv && pvGardes !== null) signes.push({ kind: "participant", id, hp: pvGardes });
         if (profil?.temp_hp) signes.push({ kind: "participant", id, temp_hp: profil.temp_hp });
         if (pose) signes.push({ kind: "turn_usage", id, turn_usage: pose });
+        signes.push(...changementsDesPassifs(id, passifs));
       }
     }
     phrases.push(`${ligne.label} invoque ${e.count > 1 ? `${e.count} × ` : ""}${nomDeBase}${renvoyees.length > 0 ? `, qui remplace ${renvoyees.map((r) => r.label).join(", ")}` : ""}.`);
@@ -142,7 +149,7 @@ export async function playFormsAndSummons(
  */
 export async function endFormsAndSummons(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; bearerParticipantId: string; sourceRuleKey: string; callerIsGm: boolean },
+  params: { campaignId: string; combatId: string; bearerParticipantId: string; sourceRuleKey: string; callerIsGm: boolean; /** V4-258 : qui met fin à la convocation ; sans lui, une créature qui explose en partant (Spasmes d'agonie) n'explose pas (un mur, une toile n'en sont pas). */ callerId?: string; ownEntityId?: string; /** Reçoit les phrases de ces explosions. */ dites?: string[] },
 ): Promise<number> {
   const rows = params.callerIsGm
     ? await listCombatParticipants(supabase, params.combatId)
@@ -151,6 +158,17 @@ export async function endFormsAndSummons(
   const forme = porteur?.form && typeof porteur.form === "object" && !Array.isArray(porteur.form) ? (porteur.form as { source_rule_key?: unknown }) : null;
   const finForme = porteur && forme?.source_rule_key === params.sourceRuleKey;
   const invoquees = rows.filter((r) => r.summoned_by === params.bearerParticipantId && r.source_rule_key === params.sourceRuleKey);
+  // V4-258 (Spasmes d'agonie) : ce qu'une créature debout fait en disparaissant, avant qu'elle ne parte.
+  const partent = params.callerId ? invoquees.filter((r) => !estObjetDeSort(r) && (r.hp_current ?? 1) > 0) : [];
+  if (params.callerId && partent.length > 0) {
+    try {
+      const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+      const eclats = await jouerLesEclats(supabase, { campaignId: params.campaignId, combatId: params.combatId, ids: partent.map((r) => r.id), lignes: rows, pcEntityIds, callerId: params.callerId, callerIsGm: params.callerIsGm, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) });
+      params.dites?.push(...eclats);
+    } catch (err) {
+      console.error("V4-258 : l'explosion d'une créature renvoyée n'a pas pu se jouer", err);
+    }
+  }
   if (params.callerIsGm) {
     if (finForme) await updateCombatParticipant(supabase, porteur.id, { form: null });
     for (const r of invoquees) await deleteCombatParticipant(supabase, r.id);

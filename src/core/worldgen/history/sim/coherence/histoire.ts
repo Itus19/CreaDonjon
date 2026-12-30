@@ -2,6 +2,7 @@ import type { SimEvent } from "../journal";
 import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
 import { ecartsDesMoeurs } from "../moeurs";
+import { admetUneFormeDure, ADMISE, RANG_DE_FORME } from "../../../servitude";
 import { aSaFoire } from "../foires";
 import { passagesDe } from "../passages";
 import type { CranDuTrafic } from "../crans";
@@ -36,6 +37,8 @@ export function racineAdmise(e: SimEvent, startYear: number): boolean {
 
 /** Les années d'avant-guerre où l'on cherche la richesse de référence d'une ville. */
 const AVANT_GUERRE = 10;
+/** Sous cette richesse, une ville qui remonte se relève : elle ne profite pas de la guerre. */
+const SORTIE_DE_LA_MISERE = 0.5;
 
 const par = (compte: number, total: number, detail?: string): Mesure => (detail ? { compte, total, detail } : { compte, total });
 const de = <K extends SimEvent["kind"]>(journal: readonly SimEvent[], kind: K) => journal.filter((e): e is Extract<SimEvent, { kind: K }> => e.kind === kind);
@@ -79,6 +82,19 @@ const partDuCran = (cran: CranDuTrafic, nom: string, min: number, max: number): 
     let n = 0;
     for (let l = 0; l < liens.a.length; l++) if (traficDuLien(sim.state, sim.monde, siteIds[liens.a[l]], siteIds[liens.b[l]])?.cran === cran) n += 1;
     return par(n, liens.a.length);
+  },
+});
+
+/** V4-216 — la part des bandes finies de cette façon. */
+const partDesFins = (fin: "dispersee" | "detruite" | "seigneur" | "engagee", nom: string, min?: number, max?: number): Verification => ({
+  cle: `bandes_${fin}`,
+  libelle: `Bandes ${nom}, parmi celles qui ont fini`,
+  ...(min === undefined ? {} : { min }),
+  ...(max === undefined ? {} : { max }),
+  pourcent: true,
+  mesure: ({ sim }) => {
+    const finies = de(sim.journal, "band").filter((b) => b.end !== null);
+    return par(finies.filter((b) => b.end === fin).length, finies.length);
   },
 });
 
@@ -175,7 +191,8 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
           vues += 1;
           const etat = sim.state.states[e]?.id;
           const dOr = ors.some((o) => o.stateId === etat && o.year <= fin.year && (o.endYear ?? Infinity) >= fin.warYear);
-          if (apres > 1.1 * avant && !dOr) enrichies += 1;
+          // Une ville encore à moins de la moitié de l'ordinaire sort de la misère, elle ne s'enrichit pas (V4-219 : un cas sur 240 000, de 0,38 à 0,43).
+          if (apres > 1.1 * avant && apres >= SORTIE_DE_LA_MISERE && !dOr) enrichies += 1;
         }
       }
       return par(enrichies, vues);
@@ -401,6 +418,82 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — La servitude (V4-219, §13.9) —
+  {
+    cle: "servitude_sans_entree",
+    libelle: "Hausses de la part asservie d'une ville sans entrée datée de l'année",
+    max: 0,
+    pourcent: true,
+    invariant: true,
+    mesure: (p) => par(p.releve.haussesSansEntree, p.releve.haussesDeServitude),
+  },
+  {
+    cle: "etats_qui_admettent_la_servitude",
+    libelle: "États qui ont admis une forme dure de servitude, à un moment de leur histoire",
+    min: 0.2,
+    max: 0.6,
+    pourcent: true,
+    mesure: (p) => {
+      const { states, servitude } = p.sim.state;
+      const revenus = new Set([...de(p.sim.journal, "abolition"), ...de(p.sim.journal, "servitude_restored")].map((e) => e.stateId));
+      const nes = states.map((s, e) => ({ s, e })).filter(({ s }) => s.naissance !== null);
+      return par(nes.filter(({ s, e }) => revenus.has(s.id) || admetUneFormeDure(servitude?.formes[e] ?? [])).length, servitude === undefined ? 0 : nes.length);
+    },
+  },
+  {
+    cle: "part_asservie",
+    libelle: "Part asservie d'une ville d'un État esclavagiste, au présent",
+    min: 0.05,
+    max: 0.3,
+    pourcent: true,
+    mesure: (p) => {
+      const { sites, politique, servitude: s } = p.sim.state;
+      const villes = sites.flatMap((x, i) => (x.founded && s?.formes[politique.maitre[i]]?.[RANG_DE_FORME.chattel] === ADMISE ? [i] : []));
+      return par(villes.reduce((a, i) => a + s!.asservis[i], 0), villes.length);
+    },
+  },
+  {
+    cle: "revoltes_serviles",
+    libelle: "Révoltes serviles, par siècle et pour vingt États",
+    max: 2,
+    mesure: (p) => {
+      const vivants = p.sim.state.states.reduce((a, s) => a + (s.naissance === null ? 0 : (s.mort ?? p.sim.state.presentYear) - s.naissance), 0);
+      return par(2_000 * de(p.sim.journal, "servile_revolt").length, vivants);
+    },
+  },
+  {
+    cle: "mondes_qui_ont_aboli",
+    libelle: "Mondes qui ont connu au moins une abolition",
+    long: { min: 0.75 },
+    court: {},
+    pourcent: true,
+    mesure: (p) => par(de(p.sim.journal, "abolition").length > 0 ? 1 : 0, 1),
+  },
+
+  // — La société (V4-39, §27) —
+  {
+    cle: "institutions_par_ville",
+    libelle: "Institutions d'une ville de 3 000 âmes ou plus, au présent",
+    min: 1,
+    max: 3,
+    mesure: (p) => {
+      const { sites, population, societe } = p.sim.state;
+      const villes = sites.flatMap((x, i) => (x.founded && population.pop[i] >= 3_000 ? [i] : []));
+      return par(villes.reduce((a, i) => a + (societe?.villes[i].length ?? 0), 0), societe === undefined ? 0 : villes.length);
+    },
+  },
+  {
+    cle: "institutions_seculaires",
+    libelle: "Institutions du présent qui ont plus de deux siècles",
+    long: { min: 0.1, max: 0.6 },
+    court: {},
+    pourcent: true,
+    mesure: (p) => {
+      const toutes = p.sim.state.societe?.villes.flat() ?? [];
+      return par(toutes.filter((x) => p.sim.state.presentYear - x[2] > 200).length, toutes.length);
+    },
+  },
+
   // — Les passages (V4-215, §13.3 et §13.9) —
   {
     cle: "villes_a_foire",
@@ -424,6 +517,67 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les bandes (V4-216, §13.4 et §13.9) —
+  {
+    cle: "bandes_vivantes",
+    libelle: "Bandes vivantes pour cent villes, moyenne sur les cinq cents dernières années",
+    min: 100 / 40,
+    max: 100 / 15,
+    mesure: (p) => {
+      const fin = p.sim.state.presentYear;
+      const debut = Math.max(p.sim.startYear, fin - 500);
+      const annees = de(p.sim.journal, "band").reduce((n, b) => n + Math.max(0, (b.endYear ?? fin) - Math.max(debut, b.year)), 0);
+      return par((100 * annees) / (fin - debut), p.sim.state.sites.filter((s) => s.founded).length);
+    },
+  },
+  {
+    cle: "duree_d_une_bande",
+    libelle: "Durée de vie médiane d'une bande (ans)",
+    min: 5,
+    max: 25,
+    mesure: (p) => {
+      const durees = de(p.sim.journal, "band").flatMap((b) => (b.endYear === null ? [] : [b.endYear - b.year])).sort((a, b) => a - b);
+      return par(durees[Math.floor(durees.length / 2)] ?? 0, durees.length > 0 ? 1 : 0);
+    },
+  },
+  partDesFins("dispersee", "dispersées", 0.5, 0.7),
+  partDesFins("detruite", "détruites", 0.2, 0.35),
+  partDesFins("seigneur", "devenues seigneurs", 0.01, 0.05),
+  partDesFins("engagee", "engagées par un État (lecture : le reste)"),
+  {
+    cle: "bandes_chez_les_vaincus",
+    libelle: "Naissances dans les cinq ans après une défaite, chez le vaincu, rapportées au taux de tous les États",
+    min: 2,
+    mesure: (p) => {
+      const { state, journal, startYear } = p.sim;
+      const bandes = de(journal, "band").filter((b) => b.stateId !== null);
+      const apres = new Map<string, Set<number>>();
+      for (const e of de(journal, "war_end")) {
+        if (e.winner === null) continue;
+        // Le chef vaincu : c'est lui que la défaite touche (`guerres.defaiteEn`).
+        const vaincu = (e.winner === "attackers" ? e.defenders : e.attackers)[0];
+        const annees = apres.get(vaincu) ?? new Set<number>();
+        for (let y = e.year + 1; y <= e.year + 5 && y < state.presentYear; y++) annees.add(y);
+        apres.set(vaincu, annees);
+      }
+      const chezLui = bandes.filter((b) => apres.get(b.stateId!)?.has(b.year)).length;
+      const anneesVaincues = [...apres.values()].reduce((n, s) => n + s.size, 0);
+      const anneesDEtat = state.states.reduce((n, s) => n + (s.naissance === null ? 0 : (s.mort ?? state.presentYear) - Math.max(startYear, s.naissance)), 0);
+      return par(anneesVaincues === 0 || bandes.length === 0 ? 0 : (chezLui / anneesVaincues) * (anneesDEtat / bandes.length), bandes.length === 0 ? 0 : 1);
+    },
+  },
+  {
+    cle: "famines_nees_d_une_bande",
+    libelle: "Famines dont la seule cause est une bande",
+    max: 0,
+    invariant: true,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const famines = de(sim.journal, "famine") as SimEvent[];
+      return par(famines.filter((f) => f.cause !== undefined && "because" in f.cause && f.cause.because.length > 0 && f.cause.because.every((id) => id.startsWith("band:"))).length, famines.length);
+    },
+  },
+
   // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
   budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
   budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
@@ -431,6 +585,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["routes"], 40, "temps_routes", "Temps de la couche des routes (ms, §13.9)"),
+  budget(["bandes"], 30, "temps_bandes", "Temps de la couche des bandes (ms, §13.4)"),
   budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
   budget(["edits"], 150, "temps_edits", "Temps des édits sur le commerce (ms)"),
   budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
@@ -442,6 +597,8 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["puissances"], 150, "temps_puissances", "Temps de la couche des puissances et de la magie (ms)"),
   budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["societe"], 150, "temps_societe", "Temps de la couche de la société (ms)"),
+  budget(["servitude"], 150, "temps_servitude", "Temps de la couche de la servitude (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];

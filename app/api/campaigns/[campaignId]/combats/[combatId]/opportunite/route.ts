@@ -5,6 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { opportuniteTableSchema } from "@/lib/combats/schemas";
 import { repondreOpportuniteALaTable } from "@/src/server/services/opportunitesTable";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
 

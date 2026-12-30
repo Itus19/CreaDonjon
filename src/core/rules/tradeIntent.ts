@@ -59,6 +59,8 @@ export interface TradeOfferEntry {
   wild?: NonNullable<PriceListOffer["wild"]>;
   /** V4-102 : la pièce unique que vend un connaisseur présent. */
   connaisseur?: string;
+  /** V4-88 : vendu sous le manteau, dans le dos de la loi : l'échange se risque. */
+  noir?: true;
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -82,6 +84,8 @@ export interface TradeItemEntry {
   lot?: string;
   /** V4-102 : le connaisseur présent qui l'achète ; sa bourse borne le total. */
   connaisseur?: { cle: string; plafondCp: number };
+  /** V4-88 : repris sous le manteau, dans le dos de la loi : l'échange se risque. */
+  noir?: true;
   /** V4-102 : ce qui explique l'offre, en une phrase prête pour les faits du tour. */
   raisonDuPrix?: string;
 }

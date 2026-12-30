@@ -97,7 +97,7 @@ export default function SelecteurGrimoire({
       {visibles.length === 0 ? (
         <p className="rounded-md border border-dashed border-edge px-3 py-2 text-sm text-ink-muted">{t("aucunSort")}</p>
       ) : (
-        <ul className="flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1">
+        <ul className="zone-defilante flex max-h-80 flex-col gap-1.5">
           {visibles.map((c) => {
             const auGrimoire = grimoire.includes(c.cle);
             const prepare = prepares.includes(c.cle);

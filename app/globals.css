@@ -6,6 +6,9 @@
    l'application. scripts/catalogue/build-css.mjs l'ajoute explicitement. */
 @source not "../docs";
 
+/* Une page qui tient sans défiler : seulement si la fenêtre est large ET haute (écran de fin du solo, V4-253). */
+@custom-variant grand-ecran (@media (min-width: 1280px) and (min-height: 800px));
+
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
@@ -72,6 +75,48 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--edge-strong);
+}
+
+/*
+ * V4-249 — la zone qui défile. Un `overflow-y-auto` nu a deux défauts :
+ * l'ascenseur se colle au contenu, et le contour du survol (3,5 px hors du
+ * bouton) ou du focus (4 px) est coupé au bord. Ici, 6 px de marge intérieure
+ * tout autour, repris par une marge négative : le contenu reste aligné avec
+ * ses voisins. À droite, 6 px de plus pour l'ascenseur, dont la place est
+ * toujours réservée : rien ne bouge quand il paraît. Il faut donc 12 px libres
+ * à droite et 6 ailleurs (une gouttière `gap-4`, un `p-3`), et aucun parent
+ * `overflow-hidden` collé à la zone. L'espace entre voisins vient du `gap` du
+ * parent : une classe `m-*` ou `p-*` posée sur la zone l'emporte et défait la marge.
+ */
+@layer components {
+  .zone-defilante {
+    min-height: 0;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    margin: -6px -12px -6px -6px;
+    padding: 6px;
+  }
+}
+
+/*
+ * V4-250 — la même zone dans le cadre étroit du rail (`p-2`, coins de 24 px) :
+ * 12 px libres n'y existent pas, et ses lignes n'ont qu'une barre intérieure au
+ * survol. L'ascenseur va dans la marge droite du cadre, à 2 px du bord, et sa
+ * course s'arrête avant l'arrondi. En bas, le dé déborde sur le cadre : la
+ * dernière ligne doit pouvoir monter au-dessus.
+ */
+@layer components {
+  @media (min-width: 768px) {
+    .zone-defilante.zone-du-rail {
+      margin: 0 -6px 0 0;
+      padding: 0 0 12px;
+    }
+    .zone-du-rail::-webkit-scrollbar-track {
+      margin-block: 14px;
+    }
+  }
 }
 
 /* Zone scrollable sans ascenseur visible (retour utilisateur, coquille

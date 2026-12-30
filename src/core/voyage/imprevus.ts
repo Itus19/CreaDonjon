@@ -54,6 +54,8 @@ export interface TypeImprevu {
   menace?: true;
   /** V4-215 — le passage qui le rend plus fréquent, et de combien ; `seul` : sans ce passage, il n'arrive pas. */
   passage?: { genre: GenreDePassage; facteur: number; seul?: true };
+  /** V4-216 — n'arrive que sur la route d'une compagnie qui attend un contrat. */
+  compagnie?: true;
   /** V4-78 — son taux suit les prédateurs et le gibier de la contrée (`LieuDeRoute.betes`). */
   betes?: true;
   /** V3.2-229 — n'arrive que pendant le sommeil (un bruit dans la nuit). */
@@ -83,6 +85,8 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   // V4-215 : ceux qu'on ne croise qu'à leur saison, sur le chemin de leur passage.
   { key: "troupeau", genre: "rencontre", base: 0.5, passage: { genre: "transhumance", facteur: 1, seul: true }, heures: [6, 20], sensitivity: {}, phrase: "Un troupeau et ses bergers emplissent le chemin." },
   { key: "saisonniers", genre: "rencontre", base: 0.5, passage: { genre: "saisonniers", facteur: 1, seul: true }, heures: [6, 20], sensitivity: {}, phrase: "Des gens à pied vont louer leurs bras aux moissons." },
+  // V4-216 : une compagnie que la paix a laissée sans solde.
+  { key: "mercenaires", genre: "rencontre", base: 0.4, compagnie: true, heures: [7, 20], sensitivity: {}, phrase: "Des mercenaires sans contrat remontent la route." },
   // V4-78 : des bêtes sans combat. En dernier : un signe ne prend la place d'aucun imprévu. La phrase du jour nomme la bête (`nature/betes.ts`).
   { key: "traces_de_bete", genre: "signe", base: 0.3, terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], liens: { road: 0.6, trail: 1.3 }, betes: true, sensitivity: {}, phrase: "Des empreintes fraîches croisent le chemin." },
   { key: "cri_nocturne", genre: "alerte", base: 0.25, terrains: ["forest", "hill", "mountain", "swamp", "arctic", "grassland", "desert"], sommeil: true, reveil: 12, betes: true, sensitivity: {}, phrase: "Des hurlements montent dans la nuit, au loin." },
@@ -120,6 +124,8 @@ export interface LieuDeRoute {
   trafic?: { cran: CranDuTrafic; garde: number };
   /** V4-215 — les genres de passage qui ont lieu là ce jour. */
   passages?: readonly GenreDePassage[];
+  /** V4-216 — qui tient ce tronçon, quand l'histoire le sait. */
+  tenue?: "bande" | "compagnie" | "personne";
   /** V4-240 — l'étape de la menace qui rôde sur ce tronçon (0 à 3) ; absente : aucune. */
   menace?: number;
   /** V4-78 — ce que la réserve fait au taux des bêtes (`facteurDesBetes`) ; absent : 1. */
@@ -146,6 +152,8 @@ const FOULE: Readonly<Record<CranDuTrafic, number>> = { desert: 0.2, peu_frequen
 const FUITE: Readonly<Record<CranDuTrafic, number>> = { desert: 1.6, peu_frequente: 1.3, ordinaire: 1, frequente: 0.6, grand_axe: 0.3 };
 /** Une route ordinaire à moitié gardée est la route neutre. */
 const PROIE_NEUTRE = 2;
+/** V4-216 (spec §13.4) — là où aucune bande ne tient la route, il ne reste que des rôdeurs sans nom. */
+const RODEURS = 0.3;
 
 function facteurRegime(type: TypeImprevu, regime: RegimeValues | null): number {
   if (!regime) return 1;
@@ -174,6 +182,7 @@ function possible(type: TypeImprevu, dort: boolean): boolean {
 export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDanger): number {
   if (type.terrains && !type.terrains.includes(lieu.terrain)) return 0;
   if (type.menace && lieu.menace === undefined) return 0;
+  if (type.compagnie && lieu.tenue !== "compagnie") return 0;
   const passe = type.passage !== undefined && (lieu.passages ?? []).includes(type.passage.genre);
   if (type.passage?.seul && !passe) return 0;
   const menace = type.menace ? FACTEUR_DE_LA_MENACE[Math.min(lieu.menace!, FACTEUR_DE_LA_MENACE.length - 1)]! : 1;
@@ -182,9 +191,10 @@ export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDa
   // On ne s'égare toujours pas sur une route, même déserte : l'égarement garde aussi le facteur du genre de lien.
   const lien = trafic && type.trafic ? (type.trafic === "fuite" ? FUITE[trafic.cran] * (type.genre === "egarement" ? genre : 1) : FOULE[trafic.cran]) : genre;
   const ordre = trafic && type.trafic === "proie" ? PROIE_NEUTRE * (1 - trafic.garde) : facteurRegime(type, lieu.regime);
+  const tenue = type.trafic === "proie" && lieu.tenue !== undefined && lieu.tenue !== "bande" ? RODEURS : 1;
   const eloignement = lieu.kind === "sea" ? 1 : facteurEloignement(lieu.kmDeLaVille);
   const betes = type.betes ? (lieu.betes ?? 1) : 1;
-  return (type.base / 8) * betes * lien * ordre * eloignement * menace * (passe ? type.passage!.facteur : 1) * DANGER_FACTOR[danger];
+  return (type.base / 8) * betes * lien * ordre * eloignement * menace * tenue * (passe ? type.passage!.facteur : 1) * DANGER_FACTOR[danger];
 }
 
 /**

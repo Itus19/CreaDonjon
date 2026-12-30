@@ -4,6 +4,10 @@ import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { deathSaveSchema } from "@/lib/characterActions/schemas";
 import type { Locale } from "@/src/i18n/request";
 import { rollDeathSaveForCharacter } from "@/src/server/services/characterActions";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 /**
  * V3.1-32 — jet contre la mort depuis la fiche. Meme garde que les autres

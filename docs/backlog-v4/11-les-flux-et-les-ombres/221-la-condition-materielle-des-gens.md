@@ -1,4 +1,4 @@
-# ☐ V4-221 — La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-221 — La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -33,10 +33,20 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Dans une ville en famine, la part de PNJ tirés dans la misère est plus haute qu'en temps normal (test).
-- [ ] Un PNJ endetté dans la misère accepte plus souvent un pot-de-vin qu'un PNJ aisé de même psyché (test).
-- [ ] Une intrigue peut demander un rôle « dans le besoin » et le trouver (test).
+- [x] Dans une ville en famine, la part de PNJ tirés dans la misère est plus haute qu'en temps normal (test).
+- [x] Un PNJ endetté dans la misère accepte plus souvent un pot-de-vin qu'un PNJ aisé de même psyché (test).
+- [x] Une intrigue peut demander un rôle « dans le besoin » et le trouver (test).
 
 **Dépend de.** V4-39. Avec V4-48, V4-218, V4-216.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026). Sans migration, et sans rien stocker de nouveau.
+
+- **Le noyau** : `worldgen/condition.ts`. Le tirage donne à chaque personne un rang fixe, qui ne dépend que de sa graine et de son archétype ; la ville du jour (sa richesse, sa famine) décale ce rang. Une personne ne change donc de condition que si sa ville change : inutile de retenir une date de découverte.
+- **Choix de rangement.** Aucun des deux rangements proposés n'a servi. La seule exception que la partie sait faire aujourd'hui, un PNJ ruiné, est déjà gardée par les intrigues : elle s'en relit (`intrigues/manque.ts`, règle 16). De même, qui a tenu un rôle « dans le besoin » garde ce manque, même une fois devenu une page.
+- **L'argent offert** : à la pose d'une Influence qui offre de l'argent, la pression abaisse le DD de 0 à 5 et la note du jet le dit ; une ligne rouge refuse sans jet. Une menace n'est pas une offre.
+- **Les vols** : le coupable d'un vol vu, et qui vole le personnage, se tire parmi les présents que le manque ou le métier y pousse ; à défaut, parmi les gens de passage ; jamais une personne d'ici que rien n'y pousse.
+- **Les intrigues** : la condition de rôle `in_need`, et un trente-septième gabarit qui s'en sert, « La besogne du manque ».
+- **La routine** des habitués : sans travail, on traîne dans la rue ; affamé, on est à la soupe du temple de 12 h à 14 h.
+- **Le récit** : les deux présents les plus démunis, en secret du MJ (ce qui se voit, la dette cachée, ce que le manque pourrait leur faire faire). Le personnage est jugé à son train de vie vécu, jamais à sa bourse.
+
+**Ce qui attend un autre ticket.** La dépendance (V4-218) pèse sur les personnes devant le personnage ; les intrigues et les vols, tirés pour toute la ville, l'ignorent. Rejoindre une bande est branché sur V4-216 depuis le 28 décembre (gabarit `l_appel_de_la_bande`). Partir, dénoncer et se vendre ne se lisent que dans le récit (aucun événement de dénonciation n'existe dans la table de la ville). Payer un PNJ ne change pas sa condition : aucun geste du jeu ne note aujourd'hui l'argent reçu par un PNJ. Les classes (V4-39) remplaceront les parts par archétype. Jamais essayé dans une vraie partie.

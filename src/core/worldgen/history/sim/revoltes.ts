@@ -7,6 +7,8 @@ import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from 
 import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
 import { effetDe } from "./reponses";
+import { facteurDeSociete } from "./societe";
+import { causeDeServitude, chanceDeRevolteServile } from "./servitude";
 
 /**
  * V3.2-191, troisième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -58,6 +60,11 @@ const SOULEVEMENT = 0.03;
 const ANNEXION_ANNEES = 50;
 const ANNEXION_CHANCE = 0.03;
 
+/** V4-219 — une révolte servile : la chance de l'emporter, et ce qu'y ajoute le nombre ; sinon, un tiers des gens tenus s'échappe ou meurt. */
+const SERVILE_VICTOIRE = 0.2;
+const SERVILE_RESTE = 0.67;
+const SERVILE_RICHESSE = 0.1;
+
 /** Ce que la couche garde d'une année à l'autre : les groupes de l'année (réutilisés). */
 export interface TravailRevoltes {
   /** Par ville : la clé de son groupe (0 : le cœur de l'État), et l'indice de son groupe cette année (−1 : aucun). */
@@ -75,7 +82,7 @@ export function travailRevoltes(monde: MondeSim): TravailRevoltes {
 }
 
 /** Le peuple premier d'une ville : la plus grosse part de sa population. */
-function peuplePremier(state: WorldSimState, i: number): number {
+export function peuplePremier(state: WorldSimState, i: number): number {
   const p = state.population;
   const K = p.nbParts;
   let best = 0;
@@ -139,6 +146,11 @@ function etatDeLaCarteANaitre(state: WorldSimState, villes: readonly number[], t
   return -1;
 }
 
+/** V3.2-192 : dans la fenêtre de convergence, seul un État de la carte peut encore naître. */
+export function peutFonder(state: WorldSimState, villes: readonly number[], year: number, tp: TravailPolitique): boolean {
+  return year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0;
+}
+
 /** V4-231 — l'État `e` vacille : ce qui pèse le plus sur sa stabilité (`null` si rien ne pèse), et depuis quand il est au plus bas. */
 function instabiliteDe(state: WorldSimState, e: number, year: number): Extract<Cause, { kind: "instabilite" }> | null {
   const facteur = state.states[e].causeStabilite;
@@ -163,7 +175,11 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
   return { kind: "capitale_perdue", because };
 }
 
-/** Les villes `villes` de l'État `de` forment un État (`cause` : au journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau ; rend son indice. */
+/**
+ * Les villes `villes` de l'État `de` (−1 : libres) forment un État (`cause` : au
+ * journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau.
+ * V4-216 : une bande qui prend une ville passe par ici. Rend son indice.
+ */
 export function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): number {
   const carte = etatDeLaCarteANaitre(state, villes, tp);
   let e: number;
@@ -180,9 +196,10 @@ export function fonder(state: WorldSimState, villes: readonly number[], de: numb
       { id: `x-${year}-${id}`, name: nomDEtatDuPasse(t.noms[cap], state.population.pop[cap]), cultureId: k < monde.peupleIds.length ? monde.peupleIds[k] : null, capitalSiteId: id },
       year,
     );
-    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: state.states[de].id }, cause);
+    emit({ kind: "state_birth", year, stateId: state.states[e].id, capitalSiteId: id, fromStateId: de >= 0 ? state.states[de].id : null }, cause);
   }
   for (const i of villes) changerDeMaitre(state, i, e, year, tp);
+  if (de < 0) return e;
   const rel = state.politique.relation;
   rel[e][de] = RELATION_SECESSION;
   rel[de][e] = RELATION_SECESSION;
@@ -202,7 +219,7 @@ function effondrer(state: WorldSimState, e: number, year: number, cause: Cause, 
     let total = 0;
     for (const i of villes) total += pop[i];
     // V3.2-192 : dans la fenêtre, seul un État de la carte peut naître d'un effondrement.
-    if (total > EFFONDREMENT_GROUPE && (year < tp.convergence || etatDeLaCarteANaitre(state, villes, tp) >= 0)) fonder(state, villes, e, year, chute, monde, tp, t, emit);
+    if (total > EFFONDREMENT_GROUPE && peutFonder(state, villes, year, tp)) fonder(state, villes, e, year, chute, monde, tp, t, emit);
     else restes.push(...villes);
   }
   // Le reste se donne au voisin le plus proche d'un même peuple (un lien vers une de ses villes), sinon devient libre.
@@ -284,12 +301,35 @@ function causeDuSoulevement(state: WorldSimState, villes: readonly number[], x: 
   return instabiliteDe(state, x, year) ?? { kind: "limite", because: [] };
 }
 
+/**
+ * V4-219 (spec §13.6) — les gens tenus se soulèvent, ville par ville : plus ils
+ * sont nombreux, plus l'État vacille, et deux fois plus pendant une famine.
+ */
+function revoltesServiles(state: WorldSimState, year: number, graine: number, monde: MondeSim, emit: Emit): void {
+  const s = state.servitude;
+  if (s === undefined) return;
+  for (let i = 0; i < monde.siteIds.length; i++) {
+    const chance = chanceDeRevolteServile(state, i);
+    if (chance === 0 || tirage(graine, 3_000_000 + i, 0) >= chance) continue;
+    const e = state.politique.maitre[i];
+    const cause = causeDeServitude(state, i);
+    const libres = tirage(graine, 3_000_000 + i, 1) < SERVILE_VICTOIRE + s.asservis[i];
+    const morts = (ECHEC_MORTS + ECHEC_MORTS_ECART * tirage(graine, 3_000_000 + i, 2)) * state.population.pop[i];
+    state.population.pop[i] -= morts;
+    state.economie.richesse[i] *= 1 - SERVILE_RICHESSE;
+    s.asservis[i] = libres ? 0 : s.asservis[i] * SERVILE_RESTE;
+    if (e >= 0) state.states[e].stabilite = Math.max(0, state.states[e].stabilite - ECHEC_STABILITE);
+    emit({ kind: "servile_revolt", year, siteId: monde.siteIds[i], stateId: state.states[e]?.id ?? null, freed: libres, deaths: Math.round(morts) }, cause);
+  }
+}
+
 export function stepRevoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
   const S = state.states.length;
   const pol = state.politique;
   const pop = state.population.pop;
   const K = state.population.nbParts;
   const enGuerre = (e: number) => state.guerres.enCours.some((w) => w.chefs[0] === e || w.chefs[1] === e);
+  revoltesServiles(state, year, graine, monde, emit);
   // Les États nés cette année (une sécession) attendent l'an prochain.
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
@@ -328,6 +368,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
     const nb = groupes(state, e, monde, tp, tr, false);
     const kc = peuplePremier(state, c);
     const liens = tp.liens[e];
+    const guerre = enGuerre(e);
     for (let g = 0; g < nb; g++) {
       const d = tr.debut[g];
       const f = tr.debut[g + 1];
@@ -340,7 +381,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
-        coutumes += pop[i] * effetDe(state, i, "revolte");
+        coutumes += pop[i] * effetDe(state, i, "revolte") * facteurDeSociete(state, monde, i, guerre);
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
         if (state.moeurs) {
           liberte += pop[i] * liberteDe(state, i);

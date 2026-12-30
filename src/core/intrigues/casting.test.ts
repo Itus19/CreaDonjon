@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { castIntrigue, chooseIntrigue, type CastPerson, type CastPool } from "./casting";
+import { INTRIGUE_TEMPLATES } from "./gabarits";
+import { VIVIER_DES_GABARITS } from "./vivierEssai";
 import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput } from "./template";
 
 /** Trois étapes minimales : le casting ne les lit pas, le schéma les exige. */
@@ -244,5 +246,20 @@ describe("le schéma du gabarit", () => {
       ],
     });
     expect(r.success).toBe(false);
+  });
+});
+
+describe("une personne dans le besoin (V4-221)", () => {
+  const besogne = INTRIGUE_TEMPLATES.find((t) => t.key === "besogne_du_manque")!;
+  const sansManque = { ...VIVIER_DES_GABARITS, people: VIVIER_DES_GABARITS.people.map((p) => ({ ...p, pression: 0 })) };
+
+  it("une intrigue peut demander un rôle « dans le besoin » et le trouver", () => {
+    for (let seed = 1; seed <= 10; seed++) expect(castIntrigue(besogne, VIVIER_DES_GABARITS, seed, { playerMayTakeRoles: false })?.roles.demuni).toBe("demunie_rena");
+  });
+
+  it("personne dans le besoin, pas d'intrigue ; un enfant n'est jamais pris", () => {
+    expect(castIntrigue(besogne, sansManque, 1, { playerMayTakeRoles: false })).toBeNull();
+    const enfant = { ...sansManque, people: sansManque.people.map((p) => (p.id === "demunie_rena" ? { ...p, pression: 90, age: 11 } : p)) };
+    expect(castIntrigue(besogne, enfant, 1, { playerMayTakeRoles: false })).toBeNull();
   });
 });

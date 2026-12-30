@@ -152,9 +152,11 @@ import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/s
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
-import { jugerLesActes, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
+import { suivreLIntime } from "@/src/server/services/intime";
+import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
+import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
 import { BIOMES } from "@/src/core/worldgen/biomes";
 import { mangerSurPlace } from "@/src/core/nature/recolte";
@@ -168,12 +170,13 @@ import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terre
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
-import { setScene } from "@/src/server/services/soloScene";
+import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { lotsDuTrafic } from "@/src/core/economie/marcheNoir";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
 
 /** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
@@ -645,7 +648,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts] };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -1205,6 +1208,8 @@ async function applyResolvedTurn(
   let route: TourDeRoute | null = null;
   // V4-20 : le déplacement lu dans la phrase, appliqué une fois la scène du tour écrite.
   let deplacementLu: LectureDuDeplacement | null = null;
+  // V4-228 : un échange par sujets a sa durée, et n'est pas un déplacement (« je lui demande le chemin de la forge »).
+  const echange = echangeDuDetail(record.detail);
   let sceneDeplacee = false;
   /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
   let lieuLointain: string | null = null;
@@ -1268,7 +1273,7 @@ async function applyResolvedTurn(
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
         const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
         const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, ruse: ctx.sheet.skills.sleight_of_hand.mod > ctx.sheet.skills.deception.mod ? "sleight_of_hand" : "deception", natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -1420,7 +1425,7 @@ async function applyResolvedTurn(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
+      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
         } catch (e) {
@@ -1431,7 +1436,7 @@ async function applyResolvedTurn(
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
       const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
+      const minutes = echange?.minutes ?? fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -1867,9 +1872,30 @@ async function applyResolvedTurn(
         scene = suite.scene;
         faitsDeLaJustice.push(...suite.faits);
       }
+      // V4-88 — un échange sous le manteau a pu être vu ; et la garde de la ville où le personnage arrive a pu le fouiller.
+      const lotsAuNoir = lotsDuTrafic(record.detail);
+      if (record.eventId && (lotsAuNoir > 0 || (route?.contrebande && route.lieu))) {
+        const ou = {
+          worldId: ctx.worldId, campaignId: params.campaignId, sessionEventId: record.eventId, callerId: params.callerId, pcEntityId: params.entityId, pcName: ctx.entityName,
+          placeId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, presentIds: presentsIci(scene).map((x) => x.entityId), anonymousWitnesses: esquissesIci(scene).length,
+        };
+        const suite = lotsAuNoir > 0 ? await risqueDuTrafic(supabase, { ou, scene, lots: lotsAuNoir }) : await prisALaPorte(supabase, { ou: { ...ou, presentIds: [], anonymousWitnesses: 1 }, scene, cityId: route!.lieu!, ...route!.contrebande! });
+        scene = suite.scene;
+        faitsDeLaJustice.push(...suite.faits);
+      }
     } catch (e) {
       // Le tour passe d'abord : l'affaire, si elle existe, suivra son cours au prochain.
       console.error("Loi du lieu non appliquée", e);
+    }
+    // V4-49 — les usages du lieu que le personnage demande, et sa demande en mariage : le moteur répond, le récit le dit.
+    if (params.choiceKind !== null) {
+      try {
+        const faits = await suivreLIntime(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, scene, texte: params.text });
+        faitsDeLaJustice.push(...faits);
+      } catch (e) {
+        // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
+        console.error("Intime du lieu non suivi", e);
+      }
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     // V4-196 — une mimique touchée se révèle : elle prend corps, ouvre le combat et tient le personnage Agrippé.
@@ -1952,8 +1978,9 @@ async function applyResolvedTurn(
     // des brigands se montrent et exigent la bourse (le combat s'ouvre si l'on refuse, attaque ou veut passer).
     // V3.2-234 — des brigands : leur cruauté et leur détermination, tirées à graine fixe, décident entre attaque et racket.
     if (route?.rencontre) {
+      const bande = route.rencontre.bande;
       try {
-        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
+        const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(bande?.graine ?? route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
         const surgie = await surgirSurLaRoute({
           worldId: ctx.worldId,
           campaignId: params.campaignId,
@@ -1971,7 +1998,7 @@ async function applyResolvedTurn(
           const lue = await getSceneState(supabase, params.campaignId);
           if (lue?.voyage) {
             await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
-            route = { ...route, faits: [...route.faits, `Le chef de la bande exige ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+            route = { ...route, faits: [...route.faits, `${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
           }
         }
       } catch (e) {

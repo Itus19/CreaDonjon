@@ -70,14 +70,16 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     const reglages = JSON.parse(readFileSync(join(RESSOURCES, "reglages-du-paquet.json"), "utf8")) as ReglagesDuPaquet;
     // Les deux ensemble : la base répond pendant que le serveur démarre.
     // `net.fetch` suit les réglages de proxy de Windows, que Node ignore.
-    const base = malgreLaBase
-      ? Promise.resolve({ etat: "prete" as const, manquants: [] })
-      : verifierLaBase((adresse, options) => net.fetch(adresse, options), reglages.base, reglages.portail, reglages.temoins);
+    const lireLaBase = () => verifierLaBase((adresse, options) => net.fetch(adresse, options), reglages.base, reglages.portail, reglages.temoins);
+    const base = malgreLaBase ? Promise.resolve({ etat: "prete" as const, manquants: [] }) : lireLaBase();
     if (!serveur) {
       const port = await choisirPort(portPrecedent());
       writeFileSync(fichierPort(), String(port));
       const env = environnementDuServeur(process.env, { port, base: reglages.base, portail: reglages.portail, dossier, cleMachine: ouvrirCleMachine(dossier) });
-      const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env);
+      const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env, () => {
+        noter("le démarrage dure");
+        if (fenetre && !onFerme) void montrerDemarrage(fenetre, { etape: 0, retard: true });
+      });
       serveur = neuf;
       void neuf.arrete.then((code) => {
         if (onFerme || serveur !== neuf) return;
@@ -89,7 +91,9 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     }
     if (onFerme) return await arreterServeur();
     await montrerDemarrage(fenetre, { etape: 1 });
-    const { etat, manquants } = await base;
+    let { etat, manquants } = await base;
+    // Demandée pendant que la machine peinait à démarrer le serveur : un silence se vérifie une seconde fois.
+    if (etat === "sans-internet" || etat === "base-injoignable") ({ etat, manquants } = await lireLaBase());
     if (etat !== "prete") {
       if (manquants.length > 0) noter(`la base n'a pas : ${manquants.map((t) => `${t.table}${t.colonne ? `.${t.colonne}` : ""} (${t.migration})`).join(", ")}`);
       return await panne(etat);

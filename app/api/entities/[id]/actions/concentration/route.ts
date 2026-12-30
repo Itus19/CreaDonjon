@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { breakConcentrationSchema } from "@/lib/characterActions/schemas";
 import { breakConcentration } from "@/src/server/services/concentration";
+import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
+
+// V4-258 : une créature convoquée qui part d'ici peut exploser (`eclatsDesConvoques.ts`).
+brancherLesEclats();
 
 /**
  * V3.1-34 (outil Table) : « Rompre » la concentration, par le point unique

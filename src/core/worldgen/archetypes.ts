@@ -242,6 +242,17 @@ export const ARCHETYPES_DE_DEPART: readonly LifeArchetype[] = [
     absence_days_per_10: 0,
   },
   {
+    // V4-216 — une personne d'une compagnie sans contrat : elle attend qu'on l'engage, là où l'on boit.
+    key: "mercenaire",
+    label: "Mercenaire",
+    routine: [
+      { where: "market", from: 9, to: 13, days: tous, chance: 0.5 },
+      { where: "tavern", from: 14, to: 24, days: tous, chance: 0.8 },
+    ],
+    jitter_minutes: 30,
+    absence_days_per_10: 0,
+  },
+  {
     key: "refugie",
     label: "Réfugié·e",
     routine: [

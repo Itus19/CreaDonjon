@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IntimateAxis } from "./intime";
 import type { MoresAxis } from "./moeurs";
 
 /**
@@ -12,7 +13,7 @@ import type { MoresAxis } from "./moeurs";
  */
 
 /** Les genres de crise que la simulation produit. L'ordre est celui des données gardées : on ajoute à la fin. */
-export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin", "magic_disaster"] as const;
+export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin", "magic_disaster", "servile_revolt"] as const;
 export type Crise = (typeof CRISES)[number];
 
 /** Les familles de réponses ; « subir » ne laisse aucune trace, c'est ne pas répondre. */
@@ -59,6 +60,8 @@ export interface TraceDef {
   effets: EffetsDeTrace;
   /** Où elle pousse les mœurs, en ±1 par axe. */
   moeurs?: Partial<Record<MoresAxis, number>>;
+  /** V4-49 — où elle pousse les usages de l'intime, en ±1 par axe. */
+  intimes?: Partial<Record<IntimateAxis, number>>;
   /** Une loi du royaume : la capitale l'impose à ses villes, et un conquérant l'apporte. */
   loi?: true;
   /** Une chose qu'on garde pour soi : elle ne passe pas aux voisines. */
@@ -123,6 +126,12 @@ export const TRACES = T({
   called_rain: { famille: "inventer", nom: "Pluies appelées", usage: "les années sèches, on y paie des mages pour appeler la pluie", effets: { secheresse: 0.5 }, moeurs: { novelty: 0.3 }, chasse: ["rain_sacrifice"] },
   magic_school: { famille: "inventer", nom: "École de magie", usage: "on y apprend la magie dès l'enfance, sous l'œil de maîtres sévères", effets: { richesse: 1.04 }, moeurs: { novelty: 0.6 }, chasse: ["magic_ban"] },
   magic_ban: { famille: "se_durcir", nom: "Interdit de la magie", usage: "la magie y est un crime, et l'on y dénonce qui la pratique", effets: { accueil: 0.9 }, moeurs: { novelty: -0.7, openness: -0.4 }, loi: true, chasse: ["magic_school", "healing_circle", "conjured_bread", "called_rain"] },
+  // — V4-219 : ce qu'une révolte servile oblige à regarder en face —
+  abolition: { famille: "s_organiser", nom: "Personne n'est à vendre", usage: "on y tient que personne n'appartient à personne, et l'on y cache qui s'est enfui de ses maîtres", effets: { accueil: 1.1 }, moeurs: { freedom: 0.8, mutual_aid: 0.4 }, loi: true },
+  // — V4-49 : ce qu'une crise fait des couples —
+  imposed_unions: { famille: "s_organiser", nom: "Unions imposées", usage: "le pouvoir y marie les gens d'office pour repeupler, et refuser se paie", effets: { croissance: 1.08, stabilite: -0.01 }, moeurs: { freedom: -0.5 }, intimes: { union_choice: -1, couple: -0.4 }, loi: true, chasse: ["free_unions"] },
+  chaste_orders: { famille: "croire", nom: "Ordres chastes", usage: "des adultes y font vœu de chasteté et vivent en communauté, à l'écart des familles", effets: { croissance: 0.94 }, moeurs: { piety: 0.5 }, intimes: { pleasure: -1 }, chasse: ["free_unions"] },
+  free_unions: { famille: "s_organiser", nom: "Unions libres", usage: "on s'y unit et on s'y sépare sans demander à personne", effets: { stabilite: 0.01, accueil: 1.05 }, moeurs: { freedom: 0.4 }, intimes: { union_choice: 1, couple: 0.6, pleasure: 0.4 }, loi: true, chasse: ["imposed_unions", "chaste_orders"] },
 });
 export type CleDeTrace = keyof typeof TRACES;
 export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
@@ -138,6 +147,8 @@ export interface ReponsePossible {
   trace: CleDeTrace;
   base: number;
   moeurs?: Partial<Record<MoresAxis, number>>;
+  /** V4-49 — ses usages de l'intime, comme les mœurs. */
+  intimes?: Partial<Record<IntimateAxis, number>>;
   richesse?: number;
   stabilite?: number;
   /** V4-40 — la terre de la ville (−1 ingrate, 1 grasse) : une terre pauvre pousse à partir, à commercer ou à prendre. */
@@ -193,6 +204,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "remembrance", base: 0.6, moeurs: { warlike: -1, mutual_aid: 0.6 } },
     { trace: "birth_reward", base: 0.4, moeurs: { warlike: 0.6, freedom: -0.5 } },
     { trace: "magic_school", base: 0.7, moeurs: { novelty: 0.8 }, richesse: 0.6, magie: 4 },
+    { trace: "imposed_unions", base: 0.35, moeurs: { freedom: -1.2, warlike: 0.4 }, intimes: { union_choice: -1 }, stabilite: 0.4 },
   ],
   conquest: [
     { trace: "conqueror_ways", base: 1.4, moeurs: { openness: 1.1, novelty: 0.8 } },
@@ -215,6 +227,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "lost_faith", base: 0.4, moeurs: { piety: -1.5 } },
     { trace: "persecution", base: 0.5, moeurs: { openness: -1.4 }, stabilite: -0.4 },
     { trace: "new_cult", base: 0.6, moeurs: { novelty: 1.2 } },
+    { trace: "chaste_orders", base: 0.5, moeurs: { piety: 1.3 }, intimes: { pleasure: -0.8 } },
   ],
   revolt: [
     { trace: "charter", base: 0.9, moeurs: { freedom: 1.4 }, stabilite: 0.3 },
@@ -224,6 +237,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "standing_army", base: 0.5, moeurs: { warlike: 1 }, richesse: 0.6 },
     { trace: "scapegoats", base: 0.5, moeurs: { openness: -1.2, piety: 0.4 } },
     { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.8 }, stabilite: -0.5 },
+    { trace: "free_unions", base: 0.35, moeurs: { freedom: 1.2, novelty: 0.8 }, intimes: { union_choice: 0.8, couple: 0.6 } },
   ],
   disaster: [
     { trace: "sturdy_building", base: 0.8, moeurs: { novelty: 1.1 }, richesse: 0.7 },
@@ -252,6 +266,14 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "remembrance", base: 0.7, moeurs: { mutual_aid: 0.6 } },
     { trace: "diaspora", base: 0.7, moeurs: { openness: 0.6 }, stabilite: -0.4 },
   ],
+  servile_revolt: [
+    { trace: "abolition", base: 2.2, moeurs: { freedom: 1.5, mutual_aid: 0.8, warlike: -0.4 } },
+    { trace: "remembrance", base: 0.4, moeurs: { mutual_aid: 0.6, piety: 0.4 } },
+    { trace: "strong_rule", base: 1, moeurs: { freedom: -1.4 } },
+    { trace: "standing_army", base: 0.6, moeurs: { warlike: 1 }, richesse: 0.6 },
+    { trace: "persecution", base: 0.5, moeurs: { openness: -1.3, mutual_aid: -0.4 } },
+    { trace: "charter", base: 0.4, moeurs: { freedom: 1.3 }, stabilite: 0.3 },
+  ],
 };
 
 /** « après une épidémie », pour la page d'une ville et la frise. */
@@ -267,6 +289,7 @@ export const APRES_LA_CRISE: Record<Crise, string> = {
   disaster: "après une catastrophe",
   land_ruin: "quand la terre a cédé",
   magic_disaster: "après un sortilège qui a mal tourné",
+  servile_revolt: "après une révolte d'esclaves",
 };
 
 /** Une trace au présent, telle que la page d'une ville la garde : ce que c'est, depuis quand, la crise d'origine, et si elle vient d'ailleurs. */

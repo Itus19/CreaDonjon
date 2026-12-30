@@ -47,12 +47,14 @@ export function poolFromWiki(input: WikiPoolInput): CastPool {
   // Ordre stable : le casting parcourt le vivier, sa graine doit donner le même résultat d'une lecture à l'autre.
   const people: CastPerson[] = [...ids].sort().map((id) => {
     const p = input.personalities.get(id);
+    const lignes = [...(p?.lines ?? []), ...(p?.limits ?? [])];
     return {
       id,
       siteId: input.siteId,
       motive: p?.motive ?? null,
       archetype: input.archetypes?.get(id) ?? p?.routine ?? null,
       poles: Object.fromEntries((p?.poles ?? []).map((pole) => [pole.key, pole.value])),
+      ...(lignes.length > 0 ? { lignes } : {}),
       isPlayer: id === input.playerId,
     };
   });

@@ -212,6 +212,21 @@ export async function listNotablePagesForCity(supabase: TypedClient, worldId: st
   return out;
 }
 
+/** V4-39 — la page d'une institution de cette ville : la plus ancienne dont le lien `located_in` porte sa clé (`metadata.institution`) ; `null` : pas encore née. */
+export async function trouverLaPageDUneInstitution(supabase: TypedClient, params: { worldId: string; cityId: string; institution: string }): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id")
+    .eq("world_id", params.worldId)
+    .eq("relation_type", "located_in")
+    .eq("target_entity_id", params.cityId)
+    .eq("metadata->>institution", params.institution)
+    .order("created_at")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data[0]?.source_entity_id ?? null;
+}
+
 /** V3.2-158 — les relations d'un type dont la source est l'une de ces fiches (une ville prise change de `part_of`). */
 export async function listRelationsOfTypeFromSources(
   supabase: TypedClient,
@@ -270,6 +285,24 @@ export async function listNotablePostsOf(supabase: TypedClient, params: { worldI
     .eq("relation_type", "located_in")
     .in("source_entity_id", params.personIds)
     .not("metadata->notable", "is", null);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
+ * V4-49 — les unions écrites de ces entités (`married_to`, `partner_of`), dans
+ * les deux sens : ces liens sont symétriques et stockés une seule fois.
+ * Une seule lecture, quel que soit le nombre d'entités.
+ */
+export async function listUnionsOf(supabase: TypedClient, params: { worldId: string; entityIds: string[] }): Promise<{ source_entity_id: string; target_entity_id: string; relation_type: string }[]> {
+  if (params.entityIds.length === 0) return [];
+  const ids = params.entityIds.join(",");
+  const { data, error } = await supabase
+    .from("relations")
+    .select("source_entity_id, target_entity_id, relation_type")
+    .eq("world_id", params.worldId)
+    .in("relation_type", ["married_to", "partner_of"])
+    .or(`source_entity_id.in.(${ids}),target_entity_id.in.(${ids})`);
   if (error) throw new Error(error.message);
   return data;
 }

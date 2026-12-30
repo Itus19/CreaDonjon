@@ -401,7 +401,7 @@ export default function ActionsTab({
 
   return (
     <div className="flex flex-col gap-3 pt-3">
-      <div className="flex items-center gap-1 text-xs">
+      <div className="flex flex-wrap items-center gap-1 text-xs">
         <span className="text-ink-muted">Prochain jet :</span>
         {(["disadvantage", "normal", "advantage"] as AdvantageState[]).map((a) => (
           <button

@@ -12,7 +12,7 @@ import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marques
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
-import { expirerApresGeste } from "@/src/server/services/effectExpiry";
+import { expirerApresGeste, expirerLesEffetsDeLaSource } from "@/src/server/services/effectExpiry";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { DiceRollKind } from "@/src/core/dice/rollAttribution";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -89,9 +89,11 @@ import {
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -697,7 +699,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-88 : ce jet cherche le marché noir de la ville. */ marcheNoir?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -714,7 +716,7 @@ export type IntentChoice =
       qty?: number;
     }
   /** V3.2-101 (ADR 0125) : `oracle`, posé par la route d'après le classement, jamais reçu du navigateur ; le d20 se lance ici. */
-  | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood };
+  | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood; /** V4-228 : le tour est un échange avec un présent, reconnu par la route (`preparerLaConversation`). */ echange?: EchangeDuTour };
 
 /**
  * V3.2-10 — les refus propres à un échange : l'offre a quitté la carte, l'objet
@@ -915,6 +917,8 @@ async function executeTrade(
   let group: string | null = null;
   /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
   let raisonDuPrix: string | null = null;
+  /** V4-88 : l'échange se fait dans le dos de la loi ; la boucle du tour lance le risque d'être vu. */
+  let noir = false;
   /** La scène à écrire si l'échange tient : l'ardoise allongée (crédit) ou soldée (règlement). */
   let sceneAfter: SceneState | null = null;
   if (choice.direction === "settle") {
@@ -931,6 +935,7 @@ async function executeTrade(
     priceCp = offer.priceCp * qty;
     group = offer.group ?? null;
     raisonDuPrix = offer.raisonDuPrix ?? null;
+    noir = offer.noir === true;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
       if (offer.ruleKey || offer.lot || offer.wild) return { error: "tab_services_only" };
@@ -950,6 +955,7 @@ async function executeTrade(
       if (priceCp === null) return { error: item.lot ? "no_buyer_here" : "no_resale_price" };
       trade = tradeForSale(item.id, priceCp, qty);
       raisonDuPrix = item.raisonDuPrix ?? null;
+      noir = item.noir === true;
       if (item.connaisseur && sceneBefore) sceneAfter = apresUneVenteRare(sceneBefore, item.connaisseur.cle, priceCp);
       // V4-86 : le marché d'ici s'en souvient quelques jours, et la prochaine se vendra moins cher.
       if (item.vente && sceneBefore) sceneAfter = { ...sceneBefore, ventes: noterDesVentes(sceneBefore.ventes ?? [], { ...item.vente, jour: sceneBefore.time.day, qty }) };
@@ -1015,6 +1021,7 @@ async function executeTrade(
       target_label: creditor,
       status,
       ...(group ? { group } : {}),
+      ...(noir ? { noir: true } : {}),
       ...(missing.length > 0 ? { missing } : {}),
     },
   };
@@ -1215,6 +1222,7 @@ export async function executeIntent(
     target_id: target?.id ?? null,
     target_label: target?.label ?? null,
     corrected: params.corrected,
+    ...(choice.kind === "free" && choice.echange ? { echange: choice.echange } : {}),
   };
 
   // Action libre : aucune resolution, et c'est un CHOIX consigne comme tel.
@@ -1624,6 +1632,7 @@ function buildPendingBasis(
       ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
       ...(choice.marchandage ? { marchandage: true as const } : {}),
       ...(choice.estimation ? { estimation: choice.estimation } : {}),
+      ...(choice.marcheNoir ? { marche_noir: true as const } : {}),
     };
   }
 
@@ -1717,6 +1726,10 @@ export async function proposeIntentRequest(
     text: string;
     corrected: boolean;
     choice: RollChoice;
+    /** V4-228 : le sujet sur lequel la cible hésite ; le test est alors l'action Influence, quoi que dise la phrase. */
+    sujet?: CleDeSujet;
+    /** V4-229 : ce qu'elle dit en hésitant, montré avec la demande. */
+    hesitation?: string;
   }
 ): Promise<ProposeIntentOutcome> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour la demande.
@@ -1771,8 +1784,8 @@ export async function proposeIntentRequest(
   // V4-90 (Influence, option A de l'auteur) : un test de Charisme ou de Dressage sur un présent : accord ou refus sans
   // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
   const influence =
-    !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
-      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
+    !cacheEnCombat && choice.kind === "skill_check" && (choice.dc === null || params.sujet) && target?.source === "scene" && target.id.startsWith("entity:")
+      ? await influenceALaPose(supabase, { worldId: params.world.id, campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}), ...(params.sujet ? { surUnSujet: true } : {}) })
       : null;
   if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
   if (influence?.kind === "refus") return { kind: "refus", fait: influence.fait };
@@ -1786,7 +1799,7 @@ export async function proposeIntentRequest(
     basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
   }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
-  const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
+  const ddInfluence = influence?.kind === "test" && (params.sujet || !(choice.kind === "skill_check" && choice.actionId === "deception")) ? influence.dd : null;
 
   // V4-173 (ex-V4-141) : chercher ou pister une créature (la cible, ou « ma proie ») : les modificateurs en situation
   // de la fiche contre elle (l'Avantage de la Marque du chasseur), posés avec le jet.
@@ -1963,7 +1976,7 @@ export async function proposeIntentRequest(
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
     ...(moine ? moine.pending : {}),
-    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande } } : {}),
+    ...(influence?.kind === "test" && target ? { influence: { npc_id: target.id.slice("entity:".length), demande: influence.demande, ...(params.sujet ? { sujet: params.sujet, ...(params.hesitation ? { replique: params.hesitation } : {}) } : {}) } } : {}),
     actor_name: data.actor.name,
     player_action_text: params.text,
     critical: false,
@@ -2441,6 +2454,9 @@ async function finishResolution(
       const auContact = !pending.ranged_shot && !pending.ammunition && tenue !== null && !("error" in tenue) && !tenue.weapon.isRanged;
       const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"], melee: auContact });
       for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
+      // V4-247 (Duel forcé) : attaquer un autre ennemi fait tomber ce que le personnage a posé sur un autre.
+      const liens = pending.target_id ? await expirerLesEffetsDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, gestes: [hit ? "attack_hit" : "attack_miss"], cibles: [pending.target_id] }) : [];
+      for (const t of liens) facts.push(`${t.label} : l'effet prend fin.`);
     }
     // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).
     const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
@@ -2649,11 +2665,22 @@ async function finishResolution(
   }
 
   // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
-  const sceneAvantMarchandage = pending.marchandage || pending.estimation ? await getSceneState(supabase, params.campaignId) : null;
+  const sceneAvantMarchandage = pending.marchandage || pending.estimation || pending.marche_noir ? await getSceneState(supabase, params.campaignId) : null;
   const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
 
   // V4-102 : ce que vaut un objet : su ou non, une fois pour toutes.
   const estimation = pending.estimation && verdict !== null ? await retenirLEstimation(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, objet: pending.estimation.objet, sait: verdict === "success", ctx, locale: params.locale }) : null;
+
+  // V4-88 : la recherche du marché noir : la personne qui le tient entre dans la scène, ou l'essai du jour est passé.
+  // Best-effort : le dé est tombé, une page qui ne naît pas ne perd pas le tour.
+  let marcheNoir: string[] = [];
+  if (pending.marche_noir && verdict !== null && ctx) {
+    try {
+      marcheNoir = (await marcheNoirApresTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, locale: params.locale, text: pending.player_action_text ?? "", recherche: verdict === "success" ? "reussie" : "ratee" })).facts;
+    } catch (erreur) {
+      console.error("Marché noir impossible à chercher", erreur);
+    }
+  }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
@@ -2668,6 +2695,7 @@ async function finishResolution(
     ...(cache ? [cache] : []),
     ...(marchandage ? [marchandage] : []),
     ...(estimation ? [estimation] : []),
+    ...marcheNoir,
   ];
   const intent = {
     text: pending.player_action_text,
@@ -2676,11 +2704,14 @@ async function finishResolution(
     target_id: pending.target_id,
     target_label: pending.target_label,
     corrected: false,
+    ...(pending.influence?.sujet && verdict ? { echange: { npcId: pending.influence.npc_id, cle: pending.influence.sujet as CleDeSujet, minutes: 1, influence: verdict === "success" ? "reussie" : "ratee" } satisfies EchangeDuTour } : {}),
   };
   const payload = {
     intent,
     facts,
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
+    // V4-88 : une personne est entrée dans la scène : l'écran la relit (`apresTour.ts`).
+    ...(marcheNoir.length > 0 ? { marche_noir: true } : {}),
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });

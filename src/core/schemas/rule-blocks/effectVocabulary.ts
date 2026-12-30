@@ -177,6 +177,12 @@ export const zEndsOn = z.union([
     by: z.literal("source_side").optional(),
     /** V4-197 (Foulée d'ombre) : seulement une attaque au corps à corps (`attack_hit`, `attack_miss`). */
     melee: z.literal(true).optional(),
+    /**
+     * V4-247 (Duel forcé) : l'autre créature de l'événement (la cible d'un geste, l'auteur d'un coup) doit être une autre
+     * que le porteur (`not_bearer` : la source attaque ou vise d'un sort un autre ennemi) ou que la source (`not_source` :
+     * un allié de la source blesse le porteur). L'autre inconnue, la fin ne tombe pas.
+     */
+    other: z.enum(["not_bearer", "not_source"]).optional(),
   }),
   z.object({ event: z.literal("dismissed") }),
   /** V4-195 — une créature à son contact y consacre une action (Motif hypnotique : « tirer de son hébétude ») : le geste « je secoue ». */
@@ -279,9 +285,12 @@ export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
 
 /**
  * Quand une zone agit sur une créature : à son entrée (une fois par tour), au début ou à la fin de son tour dedans ;
- * V4-179 : `appear`, quand un mur apparaît (sa première pose sur le plan) sur la créature (Mur de feu).
+ * V4-179 : `appear`, quand un mur apparaît (sa première pose sur le plan) sur la créature (Mur de feu) ;
+ * V4-258 : `touched`, qui touche le porteur d'une attaque au corps à corps, ou commence son tour lié à lui par une
+ * empoignade (où qu'il soit : la surface ne compte pas) ; `vanish`, quand le porteur tombe à 0 PV ou que ce qui l'a
+ * convoqué prend fin, une seule fois, sur qui est dans la surface.
  */
-export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end", "appear"] as const;
+export const ZONE_MOMENTS = ["enter", "turn_start", "turn_end", "appear", "touched", "vanish"] as const;
 
 /**
  * D5 — ce que la zone fait à une créature : une sauvegarde (DD figé à la pose,
@@ -342,6 +351,8 @@ export const zZoneHit = z
         rounds: z.number().int().positive().max(1000).optional(),
         /** V4-181 : l'état tient jusqu'à la fin du tour en cours de qui le subit (Nuage nauséabond). */
         until_turn_end: z.boolean().optional(),
+        /** V4-258 (auras de début de tour) : l'état tient jusqu'au début du prochain tour de qui le subit. */
+        until_next_turn_start: z.literal(true).optional(),
         /** V4-181 : ce que l'état interdit en plus (Nuage nauséabond : ni action ni action Bonus). */
         restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional(),
         /** V4-197 (Ange vengeur) : l'état tombe aussi quand la créature subit des dégâts (« ou jusqu'à ce qu'elle subisse des dégâts »). */
@@ -765,6 +776,10 @@ export const zDurableEffect = z.object({
    * (lus sur le plan ; sans positions, il tient). `separation.ts`.
    */
   ends_beyond_m: z.number().positive().max(1000).optional(),
+  /** V4-247 (Duel forcé) : le porteur ne s'éloigne pas volontairement à plus de ces mètres de la source (`laisse.ts`). */
+  leash_m: z.number().positive().max(1000).optional(),
+  /** V4-247 (Portail arcanique) : les deux objets que ce sort pose sont des portails liés ; qui entre dans l'un sort par l'autre. */
+  linked_objects: z.literal(true).optional(),
   /** V4-197 (Rage du prédateur) : l'effet tombe quand l'effet de cet id, porté par le même porteur, prend fin (la Rage). */
   ends_with: z.string().min(1).max(60).optional(),
   /**

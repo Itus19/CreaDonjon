@@ -1,5 +1,4 @@
-import { normalizeForMatching } from "../linker/normalize";
-import { traitsEnMots, type TraitsLus } from "../worldgen/traits";
+import { VALEURS_DES_TRAITS, couleursDites, traitsEnMots, type TraitsLus } from "../worldgen/traits";
 import { nettoyerRecit } from "./conteuse";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "./promptSafety";
 
@@ -30,6 +29,8 @@ export interface NpcPortraitInput {
   description?: string;
   /** Les objets portés à la vue de tous, tirés par le moteur (`seenAtAGlance`). */
   worn: readonly string[];
+  /** V4-33 — l'air de famille avec un parent que le personnage connaît (« les yeux de Mabelle ») : un fait du moteur. */
+  ressemblances?: readonly string[];
 }
 
 export interface PortraitMessage {
@@ -41,6 +42,7 @@ const SYSTEM = [
   "Tu écris le portrait d'une personne dans un jeu de rôle médiéval-fantastique, en français.",
   "Écris UN paragraphe de 60 à 120 mots, au présent, à la troisième personne, comme dans un roman : ce qu'un regard attentif voit, du général au détail.",
   "Reprends tous les traits donnés, tels quels : ce sont des faits. N'en change aucun, et n'ajoute aucune autre couleur de cheveux ou d'yeux.",
+  "Si un air de famille est donné, dis-le en quelques mots, avec le nom donné.",
   "Montre les objets portés, et n'ajoute aucune arme, armure ni objet notable qui n'y figure pas.",
   "N'écris jamais son nom, ni son histoire, ni ses pensées, ni ce qu'elle cache.",
   "Rends le paragraphe seul, en texte simple, sans titre ni liste.",
@@ -52,6 +54,7 @@ export function buildNpcPortraitMessages(input: NpcPortraitInput, erreurs: reado
     fenceDataOnly("personne", input.label),
     fenceDataOnly("traits", traitsEnMots(input.mots) ?? "Rien de particulier"),
     fenceDataOnly("porte", input.worn.length > 0 ? input.worn.join(", ") : "Rien de notable"),
+    input.ressemblances?.length ? fenceDataOnly("air-de-famille", input.ressemblances.join(" ; ")) : null,
     input.description?.trim() ? fenceDataOnly("description", input.description.trim()) : null,
     erreurs.length > 0 ? `Ton portrait précédent a été refusé : ${erreurs.join(" ; ")}. Réécris-le.` : null,
   ].filter((p): p is string => p !== null);
@@ -61,50 +64,21 @@ export function buildNpcPortraitMessages(input: NpcPortraitInput, erreurs: reado
   ];
 }
 
-/** Les mots qui nomment une couleur, rangés sous les libellés des traits. */
-const COULEURS: Record<"hair_color" | "eyes", readonly (readonly [string, RegExp])[]> = {
-  hair_color: [
-    ["noirs", /\b(noire?s?|jais|ebene|corbeau)\b/],
-    ["bruns", /\b(brune?s?|chocolat)\b/],
-    ["châtains", /\b(chatains?)\b/],
-    ["blonds", /\b(blonde?s?|dores?|dorees?|paille)\b/],
-    ["roux", /\b(roux|rousse?s?|cuivree?s?|auburn|flamboyante?s?)\b/],
-    ["gris", /\b(grise?s?|cendree?s?)\b/],
-    ["blancs", /\b(blancs?|blanches?|neige)\b/],
-    ["poivre et sel", /\b(poivre)\b/],
-  ],
-  eyes: [
-    ["bruns", /\b(brune?s?|marrons?)\b/],
-    ["noirs", /\b(noire?s?|jais)\b/],
-    ["noisette", /\bnoisettes?\b/],
-    ["gris", /\b(grise?s?|acier)\b/],
-    ["verts", /\b(verte?s?|emeraude)\b/],
-    ["bleus", /\b(bleue?s?|azur)\b/],
-    ["ambrés", /\b(ambre\w*|dores?)\b/],
-  ],
-};
 /** Des nuances voisines, qu'un portrait peut mêler sans mentir. */
-const VOISINES: Record<string, readonly string[]> = { "poivre et sel": ["gris", "noirs", "blancs"], gris: ["blancs"], blancs: ["gris"], bruns: ["châtains", "noisette"], châtains: ["bruns"], noisette: ["bruns"] };
-const SUJETS = { hair_color: /\b(?:cheveux|chevelure|tresses|tignasse|meches|criniere)\b([^.;:!?]{0,50})/g, eyes: /\b(?:yeux|iris|prunelles)\b([^.;:!?]{0,40})/g } as const;
-const AUTRE_SUJET = /\b(cheveux|chevelure|yeux|regard|iris|prunelles|barbe|sourcils|peau|teint|robe|tunique|manteau|chemise|cape|tablier|foulard|ruban|cuir|laine|encadre\w*)\b/;
+const NUANCES: Record<string, readonly string[]> = { "poivre et sel": ["gris", "noirs", "blancs"], gris: ["blancs"], blancs: ["gris"], bruns: ["châtains", "noisette"], châtains: ["bruns"], noisette: ["bruns"] };
 
 /**
  * V4-31 — Ce que le paragraphe dit de faux : une autre couleur de cheveux ou
- * d'yeux que le trait. On ne lit que les mots qui suivent « cheveux » ou
- * « yeux », jusqu'au sujet suivant : un manteau noir n'est pas une chevelure.
+ * d'yeux que le trait (`couleursDites`).
  * Un trait réécrit à la main, hors des listes, n'est pas contrôlé.
  */
 export function contredit(texte: string, mots: TraitsLus["mots"]): string[] {
-  const lu = normalizeForMatching(texte);
   return (["hair_color", "eyes"] as const).flatMap((trait) => {
-    const vrai = COULEURS[trait].find(([nom]) => nom === mots[trait])?.[0];
+    const noms: Record<string, string> = VALEURS_DES_TRAITS[trait];
+    const vrai = Object.values(noms).find((nom) => nom === mots[trait]);
     if (!vrai) return [];
-    const admises = new Set([vrai, ...(VOISINES[vrai] ?? [])]);
-    const dites = [...lu.matchAll(SUJETS[trait])].flatMap((m) => {
-      const suite = m[1]!.split(AUTRE_SUJET)[0]!;
-      return COULEURS[trait].filter(([, motif]) => motif.test(suite)).map(([nom]) => nom);
-    });
-    const fausse = dites.some((d) => d === vrai) ? undefined : dites.find((d) => !admises.has(d));
+    const dites = couleursDites(trait, texte).map((cle) => noms[cle]!);
+    const fausse = dites.includes(vrai) ? undefined : dites.find((d) => !(NUANCES[vrai] ?? []).includes(d));
     return fausse ? [`${trait === "eyes" ? "les yeux sont" : "les cheveux sont"} ${vrai}, pas ${fausse}`] : [];
   });
 }

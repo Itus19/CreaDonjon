@@ -3,6 +3,7 @@ import { MOTIVES } from "../psyche/motives";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { RELATION_TYPES } from "../relations/inverses";
 import { REGIME_AGGREGATES, type RegimeAggregate } from "../worldgen/regime";
+import { CLES_D_INSTITUTIONS, type CleDInstitution } from "../worldgen/societe";
 import { FOLLOW_UP_ANSWERS, WRONG_GRAVITIES, WRONG_KINDS } from "./wrongs";
 
 /**
@@ -91,6 +92,14 @@ export const zRoleCondition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("knows_wrong_of"), author: zKey }),
   // V4-241 — Elle a commis un tort que le rôle cité porte, et dont il connaît l'auteur.
   z.object({ kind: z.literal("wronged"), bearer: zKey }),
+  // V4-221 (specs/vie-du-monde.md §16.3) — Elle est dans le besoin : le manque la pousse à accepter ce qu'elle refuserait.
+  z.object({ kind: z.literal("in_need") }),
+  // V4-221 et V4-216 — Le manque la pousse à rejoindre une bande qui tient une route de la ville ; sans bande, personne.
+  z.object({ kind: z.literal("tempted_by_band") }),
+  // V4-49 (specs/histoire-du-monde.md §29) — Elle cache un amour que sa ville n'admet pas ; toujours une personne adulte.
+  z.object({ kind: z.literal("hidden_love") }),
+  // V4-39 (specs/histoire-du-monde.md §27) — Elle est d'une de ces institutions de la ville.
+  z.object({ kind: z.literal("institution"), in: z.array(z.enum(CLES_D_INSTITUTIONS as [CleDInstitution, ...CleDInstitution[]])).min(1) }),
   // V4-239 (specs/intrigues.md §18.1) — Les querelles de maisons : ce que la personne testée est pour le rôle cité.
   z.object({ kind: z.literal("kin"), degrees: z.array(z.enum(KIN_DEGREES)).min(1), to: zKey }),
   // `same: false` : elle a une maison, et pas celle du rôle cité (qui peut n'en avoir aucune, comme un enfant caché).

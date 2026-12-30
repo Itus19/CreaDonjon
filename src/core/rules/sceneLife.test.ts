@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaViolence, secretDesPuissances, secretDesTemoins, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaCondition, secretDeLIntime, secretDeLaViolence, secretDesTemoins, type FicheDeCondition, type FicheIntime, poserLaVie, rafraichirLaVie, roleCalcule, secretDesPuissances } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
+import { volerait } from "../worldgen/condition";
+import { attachedPeople } from "../worldgen/occupants";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 
@@ -254,6 +256,22 @@ describe("le vol qui vise le personnage (V3.2-39)", () => {
     expect(annoncerLesDecouvertes(scene, true).faits).toHaveLength(1);
   });
 
+  it("V4-221 : une personne d'ici que rien ne pousse au vol n'est jamais accusée ni voleuse", () => {
+    let scene = auMarche();
+    const voleurs = new Set<number>();
+    for (let h = 0; h < 24 * 60; h++) {
+      const avant = scene.time;
+      scene = advanceSceneTime(scene, 60);
+      const personnel = new Map(attachedPeople(port, { key: "marche", type: "market" }, scene.time.day).map((o) => [o.seed, o]));
+      for (const v of tentativesContreLePersonnage(scene, avant)) {
+        voleurs.add(v.thief.seed);
+        const o = personnel.get(v.thief.seed);
+        if (o && (o.role === "staff" || o.role === "regular")) expect(volerait({ seed: o.seed, archetype: o.archetype }, port)).toBe(true);
+      }
+    }
+    expect(voleurs.size).toBeGreaterThan(0);
+  });
+
   it("le voleur est une personne calculée présente : il a une graine, donc une routine", () => {
     const { scene } = jusquAuVol();
     const voleur = scene.deferredDiscoveries![0]!.thief;
@@ -372,5 +390,68 @@ describe("la violence passée (V4-50)", () => {
       vus += passes;
     }
     expect(vus).toBeGreaterThan(0);
+  });
+});
+
+describe("la condition matérielle des présents (V4-221)", () => {
+  const present = { stability: null, epidemic: null, refugees: 0, war: null, famine: { since: 995, end: null, force: 0.6, source: "famine" } };
+  const affamee: SettlementBlockData = { ...ville, wealth: "modeste", history_present: present };
+  const scene = (settlement: SettlementBlockData) =>
+    poserLaVie(enterScene(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), { entityId: "ada", zone: "near" }), { placeType: "inn", settlement, workers: [] });
+  const ada = (extra: Partial<FicheDeCondition> = {}) => ({ entityId: "ada", name: "Ada", age: 30, archetype: "artisan", psyche: { poles: {}, valeurs: { wealth_honor: -80 }, lignes: [] }, ruinee: true as boolean, ...extra });
+
+  it("une personne ruinée se dit au MJ : ce qui se voit, sa dette cachée, ce que le manque pourrait lui faire faire", () => {
+    const [dit] = secretDeLaCondition(scene(affamee), [ada()], "enough");
+    expect(dit!.name).toBe("Ada");
+    expect(dit!.text).toContain("misère");
+    expect(dit!.text).toContain("lourde dette");
+    expect(dit!.text).toContain("voler");
+  });
+
+  it("une ligne rouge retire le geste, jamais le manque", () => {
+    const [dit] = secretDeLaCondition(scene(affamee), [ada({ psyche: { poles: {}, valeurs: { wealth_honor: -80 }, lignes: ["Ne jamais voler"] } })], "enough");
+    expect(dit!.text).toContain("misère");
+    expect(dit!.text).not.toMatch(/faire voler|, voler/);
+  });
+
+  it("deux présents au plus, et seulement dans ce lieu", () => {
+    const s = scene(affamee);
+    const trois = ["ada", "bo", "cid"].map((entityId) => ({ ...ada({ entityId }), name: entityId }));
+    expect(secretDeLaCondition(s, trois, "enough")).toHaveLength(2);
+    expect(secretDeLaCondition({ ...s, locationId: "ailleurs" }, trois, "enough")).toEqual([]);
+  });
+
+  it("une personne à l'aise, dans une ville qui va bien, ne se remarque pas", () => {
+    const dits = secretDeLaCondition(scene({ ...ville, wealth: "reputee" }), [ada({ archetype: "noble", ruinee: false })], "enough");
+    expect(dits.map((d) => d.name)).not.toContain("Ada");
+  });
+});
+
+describe("l'intime du lieu (V4-49)", () => {
+  const present = { stability: null, famine: null, epidemic: null, refugees: 0, war: null };
+  const stricte: SettlementBlockData = { ...ville, history_present: { ...present, mores: [0, 0, 0, 0, 0, 0], intimates: [-8, -8, -8, -8] } };
+  const scene = (settlement: SettlementBlockData) =>
+    poserLaVie(enterScene(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), { entityId: "ada", zone: "near" }), { placeType: "inn", settlement, workers: [] });
+  const ada = (extra: Partial<FicheIntime> = {}) => ({ entityId: "ada", name: "Ada", age: 30, archetype: "artisan", penchants: { sexual: "same" as const, romantic: "same" as const }, style: null, unionEcrite: null, amourCache: true, ...extra });
+
+  it("dit les usages qui frappent, et ce que cache une personne qu'ils gênent", () => {
+    const dits = secretDeLIntime(scene(stricte), true, [ada()]);
+    expect(dits[0]!.name).toBe("Les couples et les unions dans la ville");
+    expect(dits.find((d) => d.name === "Ada")!.text).toContain("Cache une liaison");
+  });
+
+  it("réglage coupé, les mêmes faits se disent sobrement", () => {
+    const [franc, sobre] = [true, false].map((r) => secretDeLIntime(scene(stricte), r, [ada()]));
+    expect(sobre).toHaveLength(franc!.length);
+    expect(sobre!.every((d) => d.text.endsWith("À dire sobrement, sans rien montrer."))).toBe(true);
+  });
+
+  it("rien d'intime sur une personne mineure, ou dont l'âge n'est pas connu", () => {
+    for (const age of [12, 17, null]) expect(secretDeLIntime(scene(stricte), true, [ada({ age })]).some((d) => d.name === "Ada")).toBe(false);
+  });
+
+  it("un monde sans usages connus, ou un autre lieu, ne dit rien", () => {
+    expect(secretDeLIntime(scene({ ...ville, history_present: present }), true, [ada()])).toEqual([]);
+    expect(secretDeLIntime({ ...scene(stricte), locationId: "ailleurs" }, true, [ada()])).toEqual([]);
   });
 });

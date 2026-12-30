@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useModalKeyboard } from "./useModalKeyboard";
+
+const sansAbonnement = () => () => {};
 
 /**
  * Remplace `window.confirm` (V1-C4, bug de suppression de bloc) : la boite
@@ -39,9 +41,12 @@ export default function ConfirmDialog({
   // Avant tout `return` conditionnel : un hook ne peut pas etre appele
   // derriere une condition. `open` est passe au hook, qui ne fait rien
   // quand la boite est fermee.
-  useModalKeyboard({ open, onClose: onCancel, panelRef });
+  // V4-255 : « C'est ton tour » peut être ouverte dès la première page ; `document` n'existe pas au rendu serveur, et toute la page repartait alors de zéro.
+  const dansLeNavigateur = useSyncExternalStore(sansAbonnement, () => true, () => false);
+  const visible = open && dansLeNavigateur;
+  useModalKeyboard({ open: visible, onClose: onCancel, panelRef });
 
-  if (!open) return null;
+  if (!visible) return null;
 
   return createPortal(
     <div

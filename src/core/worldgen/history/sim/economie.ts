@@ -3,8 +3,11 @@ import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { facteurDeServitude } from "./servitude";
+import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
 import { commerceTenu } from "./puissances";
 
@@ -221,6 +224,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
     }
   }
+  // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.
+  presserLesLiens(state, monde, t.volume, t.ouvertureLien);
 }
 
 /**
@@ -281,7 +286,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i) * facteurDeServitude(state, i) * effetDesInstitutions(state, i, "richesse");
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {

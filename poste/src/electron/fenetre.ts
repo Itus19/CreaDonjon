@@ -111,7 +111,7 @@ export function preparerSession(): void {
 }
 
 /** Montre l'écran de démarrage, à l'étape dite ou sur une panne. La page ne reçoit que du texte. */
-export async function montrerDemarrage(fenetre: BrowserWindow, etat: { etape: number } | { panne: Message }): Promise<void> {
+export async function montrerDemarrage(fenetre: BrowserWindow, etat: { etape: number; retard?: boolean } | { panne: Message }): Promise<void> {
   if (fenetre.isDestroyed()) return;
   if (!fenetre.webContents.getURL().startsWith(DEMARRAGE)) {
     origine = null;

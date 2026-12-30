@@ -1,12 +1,16 @@
+import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
+import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../worldgen/bandes";
 import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
 import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
+import { zIntimates } from "../../worldgen/intime";
 import { zMores } from "../../worldgen/moeurs";
 import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
 import { TEINTES } from "../../nature/teintes";
@@ -125,6 +129,23 @@ export const zPresentPassage = z.tuple([
   z.string().min(1).max(200).nullable(),
 ]);
 
+/**
+ * V4-216 (§13.4) — une bande qui tient des routes au présent : `[identifiant,
+ * genre (rang dans GENRES_DE_BANDE), cause (rang dans CAUSES_DE_BANDE), ville
+ * d'origine, effectif, chefs (celui du moment et ses successeurs), villes au
+ * bout de ses routes (identifiant et nom), nom de la ville d'origine]`.
+ */
+export const zPresentBande = z.tuple([
+  zId,
+  z.number().int().min(0).max(GENRES_DE_BANDE.length - 1),
+  z.number().int().min(0).max(CAUSES_DE_BANDE.length - 1),
+  zId,
+  z.number().int().min(0),
+  z.array(z.string().min(1).max(120)).min(1).max(3),
+  z.array(z.tuple([zId, z.string().min(1).max(200)])).max(4),
+  z.string().min(1).max(200),
+]);
+
 export const zHistoryPresent = z.object({
   towns: z.array(zPresentVille).max(5_000),
   states: z.array(zPresentEtat).max(2_000),
@@ -137,8 +158,12 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /** V4-49 : les usages de l'intime des villes qui vivent, en dixièmes. Facultatif, comme les mœurs. */
+  intimates: z.array(z.tuple([zId, zIntimates])).max(5_000).optional(),
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
+  /** V4-216 — absent d'un résumé écrit avant ce ticket. */
+  bands: z.array(zPresentBande).max(64).optional(),
   /**
    * V4-32 (specs/histoire-du-monde.md §30) — de quels peuples descendent les
    * gens : la graine du monde, ses peuples (`[peuple, climat de son pays en °C
@@ -179,6 +204,30 @@ export const zHistoryPresent = z.object({
    * faite, peuple visé]`. Une ville sans marque n'y est pas.
    */
   scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
+  /**
+   * V4-219 (spec §13.6) — la servitude : la loi de chaque État vivant (ses huit formes, 0 interdite, 1 tolérée, 2 admise), et les villes où des gens
+   * sont tenus ou vendus : `[ville, centièmes de la ville, État d'où vient le plus grand nombre, rang du marché]`. Absent d'un résumé plus ancien.
+   */
+  bondage: z
+    .object({
+      laws: z.array(z.tuple([zId, zLoiDeServitude])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(100 * PART_ASSERVIE_MAX), zId.nullable(), z.number().int().min(0).max(MARCHES_AUX_CAPTIFS.length - 1)])).max(5_000),
+    })
+    .optional(),
+  /**
+   * V4-39 (spec §27) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
+   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
+   */
+  societies: z
+    .array(
+      z.tuple([
+        zId,
+        z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
+        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1)])).max(INSTITUTIONS_MAX),
+      ])
+    )
+    .max(5_000)
+    .optional(),
   /**
    * V4-52 (spec §25) — les courants encore suivis : `[identifiant, nom, sa famille (`null` : une religion mère), rangs de ses écarts]` ; et ce que
    * pratique chaque ville, le premier d'abord : `[rang dans creeds, part en dixièmes, rang du statut]`. Absents d'un résumé écrit avant ce ticket.

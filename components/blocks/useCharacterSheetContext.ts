@@ -411,6 +411,7 @@ export function useCharacterSheetContext(
   const buildRefs = useMemo(() => {
     const refs: BlockReference[] = [];
     if (character?.species) refs.push(character.species);
+    refs.push(...(character?.ancestries ?? []));
     if (character?.background) refs.push(character.background);
     for (const c of characterClasses) {
       if (c.class.kind === "rule" && c.class.key) refs.push(c.class);

@@ -345,7 +345,12 @@ export type StatBlockBlockData = z.infer<typeof zStatBlockBlockData>;
 // V4-60 (ADR 0160) : `id` stable (gardé par la traduction) et l'usage borné
 // d'un trait (« Legendary Resistance (3/Day) »). Ce que le trait fait passe par
 // les blocs communs `modifiers` et `triggers`, jamais par un champ du trait.
-export const zTraitEntry = z.object({ id: zCreatureEntryId.optional(), name: z.string(), description: z.string(), usage: zCreatureUsage.optional() });
+/**
+ * V4-258 : `passive`, ce que le trait fait durer sur une créature convoquée, avec les briques des effets qui durent
+ * (une zone qui la suit et frappe au début du tour des autres, à la touche ou quand elle tombe ; un modificateur).
+ * Posé sur sa ligne de combat à la convocation, avec les nombres du lanceur (`passifsDuConvoque`).
+ */
+export const zTraitEntry = z.object({ id: zCreatureEntryId.optional(), name: z.string(), description: z.string(), usage: zCreatureUsage.optional(), passive: z.array(zDurableEffect).min(1).max(3).optional() });
 export const zTraitsBlockData = z.object({ traits: z.array(zTraitEntry) });
 export type TraitsBlockData = z.infer<typeof zTraitsBlockData>;
 

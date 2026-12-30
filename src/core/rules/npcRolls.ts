@@ -19,6 +19,7 @@ import { SKILL_ABILITIES, type Ability, type Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { runEffectList } from "./effectList";
 import type { EffectNode, ResolvedEffect, TriggerActorState } from "./triggers";
+import type { CavalierFige } from "./pouvoirsDuConvoque";
 import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 
 export interface NpcDamage {
@@ -46,6 +47,8 @@ export interface NpcAttack {
    * cible de V4-107 et n'est pas joué.
    */
   onHit?: EffectNode[];
+  /** V4-258 : ce que la touche d'une créature convoquée fait en plus, sans sauvegarde (`play.riders`, chiffré au lancer). */
+  cavaliers?: CavalierFige[];
 }
 
 const JET = /(Melee or Ranged|Melee|Ranged) Attack Roll:\s*([+\-−]\s*\d+)/i;

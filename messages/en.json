@@ -1819,8 +1819,8 @@
     "erreurEvaluationFormule": "Could not evaluate this formula — check the syntax.",
     "referencePersonnelle": "Personal reference",
     "referencePersonnelleOption": "Personal reference — content entered from a book I own",
-    "referencePersonnelleAvertissement": "This content stays within your private play circle: never a share link, an export, or a switch to an ordinary homebrew rule — your players consult it in session, without ever leaving with a copy.",
-    "referencePersonnelleFicheTitre": "This entry comes from a personal-reference ruleset — private play circle only, never shared or exported.",
+    "referencePersonnelleAvertissement": "This content stays within your private play circle: a share link shows the wiki without any rule card, never an export or a switch to an ordinary homebrew rule — your players consult it in session, without ever leaving with a copy.",
+    "referencePersonnelleFicheTitre": "This entry comes from a personal-reference ruleset — private play circle only, never shown on the shared wiki or exported.",
     "refKinds": {
       "uses_rule": "uses",
       "applies_condition": "applies",
@@ -2449,6 +2449,17 @@
       "acheter": "Write the purchase: {lot}",
       "vendre": "Write the sale: {lot}",
       "poids": "{kg} kg",
+      "noir": {
+        "titre": "Under the counter, with {nom}",
+        "rien": "Nothing to sell for now: trade is free here.",
+        "reprise": "under the counter",
+        "ecrire": "Write this sentence",
+        "risque": {
+          "faible": "The guard hardly looks: the risk of being seen is low.",
+          "reel": "Every deal may be seen; the more lots, the higher the risk.",
+          "eleve": "The guard is watching: every deal is likely to be seen."
+        }
+      },
       "manque": "Not to be found here: {denrees}.",
       "regles": "What the State regulates here",
       "sac": "In your bag",
@@ -2473,6 +2484,25 @@
     "bandeauTour": {
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
+    },
+    "conversation": {
+      "parler": "Talk",
+      "parlerA": "Talk to {nom}",
+      "avec": "Talking with {nom}",
+      "prendreConge": "Take leave",
+      "fermer": "Close",
+      "conge": "{nom} has taken leave",
+      "congeSuite": "Give it some time before talking again.",
+      "sansTour": "What do you want to talk about? No turn has passed.",
+      "appris": "Added to the wiki:",
+      "neuf": "new topic",
+      "aborde": "already discussed",
+      "insister": "Already discussed: choosing it again means insisting.",
+      "phrases": {
+        "aborder": "I talk to {nom}.",
+        "neuf": "I talk to {nom}: {sujet}.",
+        "aborde": "I press {nom}: {sujet}."
+      }
     },
     "voyage": {
       "aria": "Journey in progress",
@@ -3496,6 +3526,7 @@
       "plusTard": "Later",
       "garderPrete": "Keep ready",
       "annuler": "Cancel",
+      "nePasInsister": "Let it go",
       "sansJet": "No roll",
       "vraiDe": "Real die",
       "valider": "Confirm"
@@ -3508,6 +3539,7 @@
       "contrer": "Counter",
       "soigner": "Heal",
       "attirer": "Pull",
+      "riposter": "Strike back",
       "relever": "Raise",
       "danser": "Dance",
       "seReplacer": "Reposition",
@@ -3534,6 +3566,7 @@
       "soinSansMontant": "{vue, select, mj {{reacteur}'s effect ends: who does it heal?} other {Your effect ends: who does it heal?}}",
       "attirer": "{vue, select, mj {{source} starts its turn: {reacteur} can pull it.} other {{source} starts its turn near you: pull it to your side?}}",
       "rattraper": "{vue, select, mj {{source} drops to 0 HP: {reacteur} can help them up.} other {{source} drops to 0 HP: you can help them up.}}",
+      "riposteDeConvoque": "{vue, select, mj {{source} hurt {reacteur}: its Reaction can answer.} other {{source} hurt {reacteur}, the creature you control: its Reaction can answer.}}",
       "venger": "{vue, select, mj {{reacteur} can raise {source} before their death saving throw.} other {{source} is about to make a death saving throw. You can raise them.}}",
       "danse": "{vue, select, mj {{source} ends its turn next to {reacteur}, who can dance.} other {{source} ends its turn next to you: you can dance.}}",
       "ordreFrapper": "{vue, select, mj {{reacteur} is ordered to strike {source}: +1d{faces} damage.} other {You are ordered to strike {source}: +1d{faces} damage on a hit.}}",
@@ -3553,6 +3586,7 @@
       "soin": "Without an answer before the end of the turn, the checked creature is healed.",
       "attirer": "The reaction: on a failed save, it lands 1.5 m away and its Speed drops to 0 until the end of the turn.",
       "rattraper": "The reaction and one use of the resource.",
+      "riposteDeConvoque": "Within reach, it strikes (server dice); otherwise it can move part of its Speed toward that creature, without provoking Opportunity Attacks. One Reaction per round.",
       "venger": "Once per Long Rest, no Reaction: the creature stands up with half its hit points; enemies within 9 m of it take radiant damage and are blinded until the end of the turn.",
       "danse": "The reaction and one Bardic Inspiration.",
       "ordre": "The reaction. The order lapses at the end of the turn.",
@@ -4084,6 +4118,9 @@
     "familierRadiants": "radiant",
     "familierNecrotiques": "necrotic",
     "familierForce": "force",
+    "soinCreaturePrendre": "Heal {nom}",
+    "soinCreatureGroupe": "{nom} (once, instead of its attacks)",
+    "soinCreatureErreur": "The creature's healing could not be played.",
     "fouleeGroupe": "Creature's Bonus Action",
     "fouleePrendre": "{nom}: teleport",
     "fouleeCharmer": "Charm {nom}",
@@ -4222,6 +4259,7 @@
       "peuples": "Peoples",
       "metiers": "Trades",
       "moeurs": "Customs",
+      "unions": "Couples and unions",
       "traces": "Laws and customs",
       "ressources": "Resources",
       "terre": "Land",
@@ -4233,6 +4271,9 @@
       "marqueDeLaTerre": "Marked land",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
+      "servitude": "Servitude",
+      "classes": "Classes",
+      "institutions": "Institutions",
       "commerce": "Trade",
       "commerceLibre": "The State leaves trade free.",
       "commerceLibreMj": "Nothing is regulated here, whatever the State decides.",
