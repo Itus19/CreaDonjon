@@ -32,6 +32,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Le calendrier et les fêtes** (tour d'horizon du 30 décembre). Presque rien dans le noyau ne dit quand un peuple fête, jeûne, se rassemble ou chôme. Les formes culturelles de ce ticket ont une date : fêtes des saisons, jours des morts, foires (V4-215), jeux et joutes, jours de vote ou d'assemblée (V4-276). Elles se rangent dans le calendrier de la partie et se voient en ville ce jour-là.
 
+**Ajout du troisième passage (30 décembre).** Les langues : qui comprend qui, langue de cour, de culte et de commerce, ce qu'une langue étrangère coûte en ville (aujourd'hui les langues ne servent qu'aux noms). La mort : rites funéraires, deuil, culte des ancêtres, et ce qu'on fait des corps dans un monde où l'on relève les morts.
+
 **Critères d'acceptation**
 - [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-270 et V4-271.
 - [ ] Les trois listes validées par l'auteur.
