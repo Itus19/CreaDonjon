@@ -1,5 +1,6 @@
 import { regimeDepuisRangs } from "../../regimeAxes";
-import { ELIGIBLES, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
+import type { CranDeParente } from "../../parente";
+import { ELIGIBLES, ELIGIBLES_SELON_LA_FILIATION, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
 import { facteurDesAlliances } from "../../intime";
 import type { Mores } from "../../moeurs";
 import type { TronesDeLHistoire } from "../lineages";
@@ -58,7 +59,7 @@ const UNION = 0.8;
 /** Des mœurs mesurées, pour un monde simulé sans elles. */
 const MESUREES: Mores = [0, 0, 0, 0, 0, 0];
 
-function troneDe(state: WorldSimState, e: number, graine: number, t: TravailPolitique, impose: LoiDeSuccession | undefined): TroneSim {
+function troneDe(state: WorldSimState, e: number, graine: number, t: TravailPolitique, impose: LoiDeSuccession | undefined, filiation?: OutilsDuTrone["filiation"]): TroneSim {
   const trones = state.successions!.trones;
   while (trones.length <= e) trones.push(null);
   const deja = trones[e];
@@ -66,7 +67,8 @@ function troneDe(state: WorldSimState, e: number, graine: number, t: TravailPoli
   const mores = state.moeurs && t.capitale[e] >= 0 ? moresAuRang(state.moeurs.villes, t.capitale[e]) : MESUREES;
   const neuf: TroneSim = {
     loi: LOIS_DE_SUCCESSION.indexOf(impose ?? loiDesMoeurs(mores, tirage(graine, e, 900))),
-    eligibles: ELIGIBLES.indexOf(eligiblesDesMoeurs(mores, tirage(graine, e, 901))),
+    // V4-330 : là où la parenté vit, le trône naît comme les maisons de sa capitale ; il peut s'en écarter ensuite.
+    eligibles: ELIGIBLES.indexOf(filiation && t.capitale[e] >= 0 ? ELIGIBLES_SELON_LA_FILIATION[filiation(t.capitale[e])] : eligiblesDesMoeurs(mores, tirage(graine, e, 901))),
     trouble: null,
     mariage: null,
   };
@@ -75,6 +77,8 @@ function troneDe(state: WorldSimState, e: number, graine: number, t: TravailPoli
 }
 
 export interface OutilsDuTrone {
+  /** V4-330 : par qui passe la maison dans la ville `i` ; absent d'un monde où la parenté est restée simple. */
+  filiation?: (i: number) => CranDeParente<"descent">;
   graine: number;
   monde: MondeSim;
   politique: TravailPolitique;
@@ -87,7 +91,7 @@ export interface OutilsDuTrone {
 /** L'année d'un trône qui ne change pas de tête : la loi se tire à la naissance, le trouble finit à son heure. */
 export function veillerSurLeTrone(state: WorldSimState, e: number, year: number, o: OutilsDuTrone): void {
   if (!state.successions) return;
-  const trone = troneDe(state, e, o.graine, o.politique, o.loi);
+  const trone = troneDe(state, e, o.graine, o.politique, o.loi, o.filiation);
   const x = trone.trouble;
   if (x === null || year < x.jusqua) return;
   // Un trouble écrit sans fin (il courait encore au présent) se récrit avec elle.
@@ -213,7 +217,7 @@ function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, 
     }
   }
   if (b < 0) return;
-  const autre = troneDe(state, b, o.graine, o.politique, o.loi);
+  const autre = troneDe(state, b, o.graine, o.politique, o.loi, o.filiation);
   // Deux règnes finis la même année : une maison ne se lie qu'une fois l'an, sinon la frise dirait deux fois le même mariage.
   if (trone.mariage?.annee === year || autre.mariage?.annee === year) return;
   trone.mariage = { etat: b, annee: year };
@@ -229,7 +233,7 @@ const UNE_MAIN_SEULE = 1.5;
 /** Le règne de l'État `e` vient de finir (`reignOrdinal` compte déjà le suivant) : ce que sa loi en fait. */
 export function succeder(state: WorldSimState, e: number, year: number, o: OutilsDuTrone): void {
   if (!state.successions) return;
-  const trone = troneDe(state, e, o.graine, o.politique, o.loi);
+  const trone = troneDe(state, e, o.graine, o.politique, o.loi, o.filiation);
   const loi = LOIS_DE_SUCCESSION[trone.loi];
   const u = (rang: number) => tirage(o.graine, e, rang);
   // V4-277 : une main seule n'a personne pour tenir le trône vide.

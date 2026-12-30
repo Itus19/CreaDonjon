@@ -3,6 +3,7 @@ import { tirage } from "./couches";
 import type { TravailEconomie } from "./economie";
 import { estUnPeuple, type CauseDeBande, type GenreDeBande } from "../../bandes";
 import type { BandeSim, WorldSimState } from "./etat";
+import { sansAttachesDe } from "./foyers";
 import type { TravailGuerres } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import { garde, gardeDuLien, trafic } from "./mesures";
@@ -131,7 +132,7 @@ function vivre(state: WorldSimState, b: BandeSim, year: number, graine: number, 
     garde0 = Math.max(garde0, gardePayee(state, j));
   }
   b.butin = Math.round(b.butin + prise - b.effectif);
-  if (b.butin >= 0) b.effectif = Math.round(b.effectif * CROISSANCE);
+  if (b.butin >= 0) b.effectif = Math.round(b.effectif * (CROISSANCE + (CROISSANCE - 1) * sansAttachesDe(state, b.origine)));
   else {
     b.butin = 0;
     b.effectif = Math.round(b.effectif * FONTE);
@@ -251,7 +252,8 @@ function naissance(state: WorldSimState, year: number, graine: number, r: number
     .sort((x, y) => y.appat - x.appat || x.j - y.j)
     .slice(0, LIENS_MAX)
     .map((l) => l.j);
-  const effectif = DEPART + Math.floor(tirage(graine, 1_000_000 + r, 2) * DEPART_ECART);
+  // V4-330 : qui n'a ni conjoint ni part d'héritage s'engage plus volontiers. Il n'en naît pas plus : elles sont plus nombreuses.
+  const effectif = Math.round((DEPART + Math.floor(tirage(graine, 1_000_000 + r, 2) * DEPART_ECART)) * (1 + sansAttachesDe(state, origine)));
   const id = `bande:${year}:${c.monde.siteIds[origine]}`;
   const e = state.politique.maitre[origine];
   state.bandes!.push({

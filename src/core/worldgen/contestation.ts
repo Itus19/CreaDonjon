@@ -41,6 +41,8 @@ export interface MesuresDeContestation {
   ouverture: boolean;
   /** Le même groupe conteste dans une ville voisine. */
   exemple: boolean;
+  /** V4-330 : la ville compte bien des gens sans conjoint ou sans part d'héritage ; qui travaille y risque plus volontiers. */
+  sansAttaches?: boolean;
 }
 
 /** Ce que la loi ôte, de 0 à 1 ; ce qu'elle donne d'un côté ne rachète pas ce qu'elle prend de l'autre. */
@@ -67,8 +69,14 @@ export function prudenceDe(g: Groupe): number {
   return 0.25 + 0.35 * g.bourse;
 }
 
+/** Ce que des gens sans attaches ôtent au risque du groupe « qui travaille » (§4.7, choix maison). Rien sur la sûreté de la ville : la thèse est discutée. */
+const SANS_ATTACHES = 0.05;
+
 /** Risque = prudence × chance d'être pris ; la chance suit le zèle de la garde. */
-export const risqueDe = (g: Groupe, zele: number): number => prudenceDe(g) * borner(zele);
+export function risqueDe(g: Groupe, zele: number, sansAttaches = false): number {
+  const risque = prudenceDe(g) * borner(zele);
+  return sansAttaches && g.genre === "class" && g.cle === "workers" ? Math.max(0, risque - SANS_ATTACHES) : risque;
+}
 
 export function seuilDe(g: Groupe, m: Pick<MesuresDeContestation, "ouverture" | "exemple">): number {
   return Math.max(0, SEUIL * (1 - PAR_L_ORGANISATION * g.organisation) - (m.ouverture ? PAR_L_OUVERTURE : 0) - (m.exemple ? PAR_L_EXEMPLE : 0));
@@ -88,7 +96,7 @@ export function griefContre(l: Loi, g: Groupe, m: MesuresDeContestation): Grief 
   const tort = tortDe(l, g, m);
   if (tort === 0) return null;
   const grief = griefDe(tort, m.legitimite);
-  return { groupe: g, loi: l, tort, grief, elan: grief - risqueDe(g, m.zele) - seuilDe(g, m) };
+  return { groupe: g, loi: l, tort, grief, elan: grief - risqueDe(g, m.zele, m.sansAttaches) - seuilDe(g, m) };
 }
 export const agit = (g: Grief): boolean => g.elan > 0;
 

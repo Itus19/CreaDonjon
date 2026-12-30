@@ -34,6 +34,17 @@ describe("les lois qu'on réclame (§2.7)", () => {
     expect(cle(g("institution", "craft_guilds"), { ...S, editsPleins: true })).toBe("voix");
   });
 
+  it("les lois de famille se réclament contre l'usage des maisons (V4-330)", () => {
+    const sarranque = { ...S, dure: false, parente: { unions: "many_wives", inheritance: "eldest", exchange: "bridewealth" } } as const;
+    expect(cle(g("class", "workers"), sarranque)).toBe("pose:trace:one_spouse");
+    expect(cle(g("class", "workers"), { ...sarranque, lois: [{ sorte: "trace", trace: "one_spouse" }] })).toBe("pose:trace:equal_shares");
+    expect(cle(g("class", "workers"), { ...sarranque, cherte: true })).toBe("pose:edict:price_cap:grain");
+    expect(cle(g("class", "clergy"), { ...sarranque, pieuse: true })).toBe("pose:trace:one_spouse");
+    expect(cle(g("class", "owners"), { ...sarranque, parente: { ...sarranque.parente, inheritance: "partition" } })).toBe("pose:trace:entail");
+    expect(cle(g("institution", "school"), { ...sarranque, libre: true })).toBe("pose:trace:no_bride_price");
+    expect(cle(g("institution", "school"), sarranque)).toBe("voix");
+  });
+
   it("qui est tenu, caché ou mal organisé ne réclame rien", () => {
     expect(demandeDe(g("bonded", "bonded"), S, [])).toBeNull();
     expect(demandeDe(g("faith", "f", { secret: true }), S, [])).toBeNull();

@@ -135,6 +135,11 @@ export const TRACES = T({
   imposed_unions: { famille: "s_organiser", nom: "Unions imposées", usage: "le pouvoir y marie les gens d'office pour repeupler, et refuser se paie", effets: { croissance: 1.08, stabilite: -0.01 }, moeurs: { freedom: -0.5 }, intimes: { union_choice: -1, couple: -0.4 }, loi: true, chasse: ["free_unions"] },
   chaste_orders: { famille: "croire", nom: "Ordres chastes", usage: "des adultes y font vœu de chasteté et vivent en communauté, à l'écart des familles", effets: { croissance: 0.94 }, moeurs: { piety: 0.5 }, intimes: { pleasure: -1 }, chasse: ["free_unions"] },
   free_unions: { famille: "s_organiser", nom: "Unions libres", usage: "on s'y unit et on s'y sépare sans demander à personne", effets: { stabilite: 0.01, accueil: 1.05 }, moeurs: { freedom: 0.4 }, intimes: { union_choice: 1, couple: 0.6, pleasure: 0.4 }, loi: true, chasse: ["imposed_unions", "chaste_orders"] },
+  // — V4-330 : les quatre lois de famille (`specs/societes.md` §4.5) ; aucune crise ne les donne, on les réclame —
+  one_spouse: { famille: "s_organiser", nom: "Une seule union", usage: "la loi n'y reconnaît qu'une seule union à la fois", effets: {}, loi: true },
+  equal_shares: { famille: "s_organiser", nom: "Partage égal", usage: "la loi y partage tout héritage à parts égales entre les enfants", effets: {}, moeurs: { mutual_aid: 0.2 }, loi: true, chasse: ["entail"] },
+  entail: { famille: "s_organiser", nom: "Domaine indivisible", usage: "la loi y donne tout le domaine à une seule personne, et l'on n'en vend rien", effets: {}, loi: true, chasse: ["equal_shares"] },
+  no_bride_price: { famille: "s_organiser", nom: "Unions sans prix", usage: "la loi y interdit la dot et le prix de l'union", effets: {}, moeurs: { freedom: 0.2 }, loi: true },
 });
 export type CleDeTrace = keyof typeof TRACES;
 

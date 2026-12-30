@@ -35,6 +35,7 @@ export function villeDeParenteDeLaPage(s: Page, emprise = 0): VilleDeParente | n
     ecole: a("school"),
     guildes: a("craft_guilds") || a("merchant_guild"),
     temple: a("temple_order"),
+    ...(h.kinship.laws ? { lois: h.kinship.laws } : {}),
     vie: h.species?.find((e) => e.people === premier)?.lifespan ?? VIE_DE_REFERENCE,
   };
 }

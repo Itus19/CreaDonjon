@@ -28,9 +28,11 @@ import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
-import { stepParente, travailParente, type TravailParente } from "./parente";
+import { lireLaParente, stepParente, travailParente, type TravailParente } from "./parente";
+import { foyersInitiaux } from "./foyers";
+import { LOIS_DE_FAMILLE, type LoiDeFamille } from "../../parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
-import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
@@ -120,8 +122,8 @@ interface Context {
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
-const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit, effets }) => {
-  const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}) };
+const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailParente, loiDeSuccession, emit, effets }) => {
+  const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}), ...(monde.parente === "alive" ? { filiation: (i) => lireLaParente(state, monde, travailParente, i, year, travailPolitique.enGuerre).parente.descent } : {}) };
   if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
   const rng = rngOf(world.seed, "regnes", year);
   // Un État né d'un partage cette année entre dans la liste, et tire son premier règne.
@@ -307,6 +309,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
   if (actives.has("edits")) state.edits = editsDeDepart(state.states.length);
   if (actives.has("politique") && monde.politique === "alive") state.regimes = regimesInitiaux();
+  if (actives.has("moeurs") && monde.parente === "alive") state.foyers = foyersInitiaux(monde.siteIds.length);
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -379,6 +382,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
   };
   const tReligions = travailReligions(world, monde, state);
   const tMoeurs = travailMoeurs(monde, state);
+  const tParente = travailParente(world, monde);
   return {
     world,
     monde,
@@ -393,8 +397,11 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailServitude: travailServitude(monde),
     travailSociete: travailSociete(monde),
     travailPuissances: travailPuissances(world, monde),
-    travailContestations: travailContestations(world, monde),
-    travailParente: travailParente(world, monde),
+    travailContestations: {
+      ...travailContestations(world, monde),
+      ...(monde.parente === "alive" ? { parenteDe: (i, year, enGuerre) => lireLaParente(state, monde, tParente, i, year, enGuerre) } : {}),
+    },
+    travailParente: tParente,
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -539,6 +546,12 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   else {
     delete state.regimes;
     state.bandes = state.bandes.filter((b) => !estUnPeuple(b.genre));
+  }
+  // V4-330 : de même pour la parenté ; éteinte, ses lois s'effacent avec elle.
+  if (monde.parente === "alive") state.foyers ??= foyersInitiaux(monde.siteIds.length);
+  else if (state.foyers) {
+    delete state.foyers;
+    for (let i = 0; i < monde.siteIds.length; i++) for (const loi of Object.keys(LOIS_DE_FAMILLE) as LoiDeFamille[]) oter(state, i, loi);
   }
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);

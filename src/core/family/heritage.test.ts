@@ -6,7 +6,7 @@ import { CORVELUNE, HAUTS_PRES, SARRANQUE, VAL_D_ESTENE, ville } from "../worldg
 import { notablesOfCity } from "../intrigues/notables";
 import { AGE_ADULTE, ECART_PARENT_ENFANT_MIN } from "./ages";
 import { creerCalculFamilial, type ContexteFamilial, type Foyer, type ParenteDuFoyer, type Proche } from "./family";
-import { enfantsAppeles, heritiersDe, nommerLeProche, nomQuePorte, parenteDuFoyer, tortsDeFamille, toitDe, type RegleDHeritage } from "./heritage";
+import { enfantsAppeles, heritiersDe, nommerLeProche, nomQuePorte, parenteDuFoyer, regleDHeritage, tortsDeFamille, toitDe, type RegleDHeritage } from "./heritage";
 import { liensDeFamille } from "./links";
 
 const GRAINE = 424242;
@@ -95,6 +95,23 @@ describe("le foyer selon la parenté (V4-329, specs/societes.md §4.8)", () => {
       }
     }
     expect(vus).toBeGreaterThan(50);
+  });
+
+  it("sous la loi d'une seule union, les autres épouses restent, et leurs enfants passent pour nés hors union (V4-330)", () => {
+    const [avant, apres] = [calcul(SARRANQUE), calcul(SARRANQUE, { parente: usage(SARRANQUE, { uneSeuleReconnue: true }) })];
+    let vus = 0;
+    for (let i = 0; i < 2_000; i++) {
+      const [a, b] = [avant.familleDe(`p-${i}`), apres.familleDe(`p-${i}`)];
+      if (b.genre !== "m" || de(b, "spouse").length < 2) continue;
+      expect(ids(de(b, "spouse"))).toEqual(ids(de(a, "spouse")));
+      for (const e of de(b, "child")) {
+        expect(e.horsUnion === true).toBe(e.mere !== `kin:p-${i}:spouse:0`);
+        if (e.horsUnion) vus++;
+      }
+      const autre = de(b, "child").find((e) => e.horsUnion);
+      if (autre && de(b, "child").some((e) => !e.horsUnion && e.vivant)) expect(heritiersDe(b, regleDHeritage(usage(SARRANQUE))).parts).not.toContain(autre.id);
+    }
+    expect(vus).toBeGreaterThan(20);
   });
 
   for (const [nom, v] of Object.entries(SOCIETES)) {

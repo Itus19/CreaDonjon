@@ -1,7 +1,10 @@
 import { formeDeSociete } from "../../groupes";
 import { usageDuCouple } from "../../intime";
 import { VIE_DE_REFERENCE } from "../../longevite";
-import { ANS_POUR_L_USAGE, CLES_DE_PARENTE, deduireLaParente, premiereBascule, type FaitsDeParente, type ParenteDeduite, type VilleDeParente } from "../../parente";
+import {
+  ANS_POUR_L_USAGE, CLES_DE_PARENTE, deduireLaParente, estUneLoiDeFamille, LOIS_DE_FAMILLE, morcelerUneGeneration, naissancesDe, partSansAttaches, premiereBascule,
+  type Bascule, type FaitsDeParente, type Parente, type ParenteDeduite, type VilleDeParente,
+} from "../../parente";
 import { CLES_DE_TRACES } from "../../reponses";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -80,10 +83,12 @@ export function faitsDeLaParente(state: WorldSimState, monde: MondeSim, t: Pick<
   const e = state.politique.maitre[i]!;
   const longueGuerre = e >= 0 && state.guerres.enCours.some((g) => year - g.debut >= LONGUE_GUERRE && (g.chefs.includes(e) || g.allies.some((a) => a.includes(e))));
   const faim = state.recoltes.famineDebut[i];
+  const laws = Object.fromEntries((state.reponses?.traces[i] ?? []).flatMap((x) => (estUneLoiDeFamille(CLES_DE_TRACES[x[0]]!) ? [[CLES_DE_TRACES[x[0]]!, Math.max(0, year - x[2])]] : []))) as FaitsDeParente["laws"];
   return {
     ...(land ? { land } : {}),
     ...((t.auLoin[i] === 1 && p.pop[i]! < VILLE_D_UN_SEUL_METIER) || longueGuerre ? { away: true as const } : {}),
     ...(faim != null && year - faim >= LONGUE_FAIM ? { hungry: true as const } : {}),
+    ...(Object.keys(laws!).length > 0 ? { laws } : {}),
   };
 }
 
@@ -111,8 +116,34 @@ export function villeDeParenteDeLHistoire(state: WorldSimState, monde: MondeSim,
     ecole: a("school"),
     guildes: a("craft_guilds") || a("merchant_guild"),
     temple: a("temple_order"),
+    ...(faits.laws ? { lois: faits.laws } : {}),
     vie: t.vies[premier] ?? VIE_DE_REFERENCE,
   };
+}
+
+/** La parenté que la ville `i` vit cette année, et les lois de famille qui y tiennent. `enGuerre` : par État, ou déjà lu pour elle. */
+export function lireLaParente(state: WorldSimState, monde: MondeSim, t: TravailParente, i: number, year: number, enGuerre: ArrayLike<number> | boolean): { parente: Parente; lois: VilleDeParente["lois"] } {
+  const e = state.politique.maitre[i]!;
+  const v = villeDeParenteDeLHistoire(state, monde, t, i, year, typeof enGuerre === "boolean" ? enGuerre : e >= 0 && enGuerre[e] === 1);
+  return { parente: deduireLaParente(v).parente, lois: v.lois };
+}
+
+/** V4-330 (§4.7) — ce que la parenté de la ville, telle qu'on la dit, fait à la génération qui vient (`foyers.ts`). */
+function peserSurLaVille(state: WorldSimState, i: number, v: VilleDeParente, parente: Parente): void {
+  const f = state.foyers;
+  if (f === undefined) return;
+  f.naissances[i] = naissancesDe(parente);
+  f.sansAttaches[i] = partSansAttaches(v, parente);
+  f.morcele[i] = morcelerUneGeneration(f.morcele[i]!, v, parente);
+}
+
+/** Une loi de famille assez vieille pour l'emporter, et que le journal n'a pas encore dite (§4.5) : elle n'attend pas le tour de sa ville. */
+function loiMure(state: WorldSimState, i: number, year: number, dite: Parente): boolean {
+  for (const x of state.reponses?.traces[i] ?? []) {
+    const cle = CLES_DE_TRACES[x[0]]!;
+    if (estUneLoiDeFamille(cle) && year - x[2] >= ANS_POUR_L_USAGE && dite[LOIS_DE_FAMILLE[cle].axe] !== LOIS_DE_FAMILLE[cle].cran) return true;
+  }
+  return false;
 }
 
 /** On relit chaque ville une fois par génération : un tiers d'entre elles à chaque pas de dix ans, pour que le calcul reste léger. */
@@ -133,15 +164,31 @@ export function stepParente(state: WorldSimState, year: number, monde: MondeSim,
       t.derniere[i] = null;
       continue;
     }
-    if ((tour + i) % TOURS !== 0) continue;
-    const e = state.politique.maitre[i]!;
-    const deduite = deduireLaParente(villeDeParenteDeLHistoire(state, monde, t, i, year, e >= 0 && enGuerre[e] === 1));
     const dite = t.dite[i];
+    const sonTour = (tour + i) % TOURS === 0;
+    if (!sonTour && !(dite && loiMure(state, i, year, dite.parente))) continue;
+    const e = state.politique.maitre[i]!;
+    const v = villeDeParenteDeLHistoire(state, monde, t, i, year, e >= 0 && enGuerre[e] === 1);
+    const deduite = deduireLaParente(v);
+    const dire = (b: Bascule) => {
+      const { cause } = b;
+      emit({ kind: "kinship_shift", year, siteId: monde.siteIds[i]!, axis: b.axe, from: b.de, to: b.a, reason: "loi" in cause ? cause.loi : cause.condition, fallen: cause.tombee }, { kind: "parente", because: [] });
+      dite!.parente = { ...dite!.parente, [b.axe]: b.a };
+      dite!.raisons = { ...dite!.raisons, [b.axe]: deduite.raisons[b.axe] };
+      t.attente[i * A + CLES_DE_PARENTE.indexOf(b.axe)] = 0;
+    };
+    // La loi tenue une génération a déjà attendu : elle passe la première, et son axe seul bouge.
+    const parLaLoi = dite ? premiereBascule(dite, deduite, (axe) => "loi" in deduite.raisons[axe]) : null;
+    if (!sonTour) {
+      if (parLaLoi) dire(parLaLoi);
+      continue;
+    }
     const derniere = t.derniere[i];
     t.derniere[i] = deduite;
     if (!dite || !derniere) {
       t.dite[i] = { parente: { ...deduite.parente }, raisons: { ...deduite.raisons } };
       t.attente.fill(0, i * A, (i + 1) * A);
+      peserSurLaVille(state, i, v, deduite.parente);
       continue;
     }
     let mur = false;
@@ -156,11 +203,8 @@ export function stepParente(state: WorldSimState, year: number, monde: MondeSim,
         if (t.attente[k]! >= RELECTURES) mur = true;
       }
     }
-    const b = mur ? premiereBascule(dite, deduite, (axe) => t.attente[i * A + CLES_DE_PARENTE.indexOf(axe)]! >= RELECTURES) : null;
-    if (!b) continue;
-    const { cause } = b;
-    emit({ kind: "kinship_shift", year, siteId: monde.siteIds[i]!, axis: b.axe, from: b.de, to: b.a, reason: "loi" in cause ? cause.loi : cause.condition, fallen: cause.tombee }, { kind: "parente", because: [] });
-    dite.parente = { ...dite.parente, [b.axe]: b.a };
-    t.attente[i * A + CLES_DE_PARENTE.indexOf(b.axe)] = 0;
+    const b = parLaLoi ?? (mur ? premiereBascule(dite, deduite, (axe) => t.attente[i * A + CLES_DE_PARENTE.indexOf(axe)]! >= RELECTURES) : null);
+    if (b) dire(b);
+    peserSurLaVille(state, i, v, dite.parente);
   }
 }
