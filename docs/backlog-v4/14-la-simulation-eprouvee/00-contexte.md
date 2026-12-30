@@ -33,6 +33,7 @@ Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4
             V4-273 (concevoir le fil de vie) ─▶ V4-274
             V4-275 (le savoir comme monnaie, à tout moment)
             V4-276 (concevoir les lois et la contestation) ─▶ V4-277
+            V4-278 (concevoir ce qui dépasse les États) ─▶ V4-279
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```
@@ -61,3 +62,5 @@ Les conceptions (Fable) peuvent partir tout de suite ; leur code attend le banc.
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
 | [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☐ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
 | [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
+| [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
+| [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
