@@ -1,0 +1,31 @@
+# Backlog V5 — 3. La carte, du monde à la pièce
+
+Demande de l'auteur (30 décembre 2026, fil « Auditer la génération de carte ») : une carte qu'on parcourt du monde jusqu'à l'intérieur d'une pièce, en passant par le plan d'une ville (dedans ou découverte) ; un relief qui fait la météo ; des conditions matérielles qui décident de la vie (peu ou beaucoup de monde, des cultures adaptées au biome et à sa fertilité) ; des routes qui naissent, se fréquentent et s'effacent ; une carte que le MJ retouche. Rangé au backlog V5 à sa demande. L'audit est dans `docs/audit/2026-12-30-generation-de-carte.md`.
+
+## Ce que l'audit a trouvé
+
+- **Aucun projet ouvert ne remplace Azgaar** à l'échelle du monde, et aucun ne descend plus bas. Le défaut est ce qu'on lui demande : il décide des villes, des États et des routes à la place de notre histoire, et on jette son climat par cellule.
+- **Il manque un maillon entier, la contrée** : rien entre une cellule de 40 km et un plan de ville de 400 m.
+- **La météo ne voit pas la carte** : un ciel par ville, sans vent ni déplacement.
+- **Les routes vivent à moitié** : fréquentation simulée (V4-214), mais ni création ni tracé sur le relief.
+- **Le MJ ne retouche la carte que dans Azgaar**, avant l'import.
+- Deux tables différentes disent le climat d'un biome (`weather/climate.ts`, `worldgen/milieu.ts`).
+
+## Les règles qui tiennent
+
+- **Une seule règle à toutes les échelles** (ADR 0132, étendue) : un tirage à la demande, à graine fixe, depuis le palier du dessus et le wiki ; rien de tiré n'est stocké (règle 16) ; seules les retouches sont gardées ; le wiki l'emporte.
+- Le serveur n'envoie que ce que le personnage connaît (règle 5).
+- Le monde abstrait (`src/core/worldgen/world.ts`) reste notre format : toute source de carte le remplit.
+- Le graphisme n'est pas une priorité (`docs/CAP.md`) : des paliers, pas un moteur de zoom.
+- Ce qui change les histoires attend le banc de partie entière (V4-262) et le oui de l'auteur ; le gel de la largeur (V4-261) vaut ici aussi.
+- Tout chantier dit ce qu'il coûte en octets et en requêtes (`docs/QUOTAS.md`).
+
+## Ce qui attend l'auteur
+
+Deux choix (audit §9) : Azgaar gardé pour la terre seule (recommandé) ou un relief maison ; cinq paliers avec un sélecteur (recommandé) ou un zoom continu. Les tickets de mise en œuvre (audit §8, neuf rangs) s'écrivent après ces choix.
+
+## Tickets de ce thème
+
+| Ticket | État | Claude | IA du jeu | Titre |
+|---|---|---|---|---|
+| [V5-7](07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ |
