@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -45,6 +45,9 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **envers** | Ce qui reste d'un interdit : combien, à quel degré de l'ombre, à quel prix, tenu par qui (§6.3 à §6.5). Déduit, jamais stocké. | à créer ; le marché noir en est le premier cas |
 | **refuge** | Là où l'on échappe à un interdit : sept genres fermés (§6.6). Seul le village de fugitifs est gardé, comme une bande. | à créer |
 | **confiance** | Ce qu'un milieu de l'ombre accorde à une personne, en quatre crans (§6.7). | à créer |
+| **régime fiscal** | Pour un État : l'assiette principale, la forme et qui perçoit (§7.2). Déduit, jamais stocké. | à créer ; le trésor existe |
+| **poste** | Une des huit dépenses d'un État (§7.3). | à créer ; l'armée et la dette sont déjà comptées |
+| **levée** | Qui porte les armes dans un État, parmi huit façons fermées (§7.5). Déduite. | à créer ; la force et les compagnies existent |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1667,3 +1670,194 @@ Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risq
 - **Relus ce jour (30 décembre 2026)** par leurs résumés en ligne : Miron et Zwiebel 1991 (la consommation d'alcool tombe à environ 30 % de son niveau d'avant la Prohibition, puis remonte à 60 ou 70 %) : **le ticket disait « baisse peu l'usage », ce qui est trop fort** ; la règle retient une forte baisse, puis une remontée. Miron 1999 (l'application d'une prohibition va avec plus d'homicides). Kuran, *Private Truths, Public Lies* (ce qu'on pense et qu'on tait ; les retournements soudains). Scott, le texte public et le texte caché.
 - **De mémoire, non relus** : Scott sur Zomia et les montagnes où l'on fuit l'État ; l'histoire du marronnage, des cultes cachés et des quartiers réservés ; les jeux.
 - **Choix maison** : la formule de la pression, les deux coefficients du reste, les seuils des cinq degrés, les DD, le facteur de prix, les crans de confiance.
+
+---
+
+## 7. L'impôt, la dépense et l'armée (V4-283)
+
+Ce que le pouvoir prend, sur qui, ce qu'il en fait, et qui porte les armes. Le moteur tient déjà les **comptes** (un trésor, une dette, une monnaie) ; cette section dit **sur qui** pèse la recette, **à quoi** sert le surplus et **qui** se bat, sans toucher aux comptes en réglage `simple`. Décision : ADR 0205.
+
+### 7.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le trésor | par État, en **années de recette**, de −2 à 10 ; chaque année +1, moins l'armée (0,6 en paix, 1,15 en guerre) et 0,2 par crise (`sim/economie.ts`) | la recette n'a pas d'assiette : personne ne la paie |
+| La dette, la monnaie | l'emprunt à une ville marchande, l'altération des pièces, le défaut, la révolte contre l'impôt (`sim/monnaie.ts`, V4-48) | rien : inchangé |
+| Ce qui rapporte | les édits (taxe, monopole, régie : V4-87), le tribut et la tutelle (`sim/guerres.ts`), les péages et la fouille aux portes (V4-88) | qui perçoit |
+| La dépense | l'armée, et rien d'autre ; le reste s'entasse | à quoi sert le surplus |
+| Ce qu'un pouvoir rend | des **traces** : greniers publics, quarantaine, médecine, armée de métier, portes closes (`reponses.ts`) ; des institutions : maison de secours, ordre militaire | une trace ne coûte rien et ne s'éteint pas faute d'argent |
+| La force à la guerre | `forceDe(population, trésor, stabilité)` (`sim/guerres.ts`) | qui se bat ne compte pas |
+| Les soldats | la part « qui porte les armes » ; les compagnies de mercenaires qu'un État au trésor plein engage ; les bandes nées d'un `licenciement` ; la garde sans solde quand le trésor est vide (`sim/garde.ts`) | le mode de levée, et à qui l'armée obéit |
+| Consentir à l'impôt | le §2.4 : le trésor vide sans rente ouvre une assemblée ; une rente la ferme ; qui sert à la guerre gagne voix | rien : cette section en donne les entrées |
+| Les suites de la guerre | sacs, massacres, purges (`violences`) ; les captifs (servitude `war_captives`) ; le pacte de rançon (§3.3) ; les migrations ; les trente ans de crainte d'une ville conquise | l'occupation n'a pas de durée ni de règle |
+
+### 7.2 Ce qu'on prélève : trois axes par État
+
+**Le régime fiscal** d'un État est trois axes fermés, **déduits et jamais stockés** de son régime (§2.4, gardé), de sa forme de société, de ses lois et de ce qu'il tient.
+
+| Axe | Crans | En clair |
+|---|---|---|
+| `base` | `heads` · `land` · `harvest` · `gates` · `sales` · `trades` | l'assiette principale : les têtes ; la terre ; la récolte (la dîme) ; les portes et les péages ; les ventes ; les métiers |
+| `form` | `coin` · `kind` · `labour` | en pièces, en nature, en journées |
+| `collector` | `agents` · `farmed` · `houses` · `communes` | perçu par des agents du prince ; affermé à des fermiers d'impôt ; levé par les maisons ; levé par les communes |
+
+**D'où ils viennent** (la première ligne vraie l'emporte) :
+
+- **`base`** : `gates` si l'État tient un col, un détroit ou un nœud de routes (ce que `routes` sait), ou si sa forme est `merchant` · `harvest` si sa forme est `temple` · `land` si la terre est aux maisons (§5.3) · `trades` si des guildes de métiers vivent dans sa capitale · `sales` si `commerce` est haute · sinon `heads`.
+- **`form`** : `labour` si la corvée est admise par sa loi de servitude · `kind` si la monnaie est altérée sous 0,7 (les pièces ne valent plus : `sim/monnaie.ts`) ou si la forme est `bands`, `lineages` ou `temple` · sinon `coin`.
+- **`collector`** : `houses` si les pouvoirs sont émiettés entre des maisons (axe `powers`) · `communes` si l'assemblée fait la loi, ou la forme est `lineages` · `agents` si l'emprise est haute ou la forme `scribal` · sinon `farmed` : un pouvoir qui n'a pas d'agents vend la perception.
+
+**Sur qui cela pèse.** Chaque assiette est une ligne de la table des lois du §2.7, par genre de groupe. Qui est **exempt** se lit sur la table des droits (§2.6) : le rang exempte.
+
+| Assiette | Qui paie (bourse) | Qui y échappe | Source |
+|---|---|---|---|
+| `heads` | tout le monde autant : lourd pour qui travaille et qui est à l'écart (−2), léger pour qui possède (0) | qui a un rang, le clergé | choix maison |
+| `land` | qui possède la terre (−1) ; mais là où le lien est `tenancy` (§5.3), la charge descend sur qui la travaille (−1) | les terres du temple, celles des exempts | choix maison |
+| `harvest` | qui travaille la terre (−1), en proportion : une mauvaise année, on paie moins | personne | choix maison |
+| `gates` | qui commerce (−1), et les étrangers d'abord | qui est d'ici, souvent | l'existant (V4-88) |
+| `sales` | qui achète (−1) | personne | l'existant : la politique `tax` |
+| `trades` | les métiers et leurs guildes (−1) | les métiers sans guilde, qui fraudent | choix maison |
+
+**Qui perçoit change le grief, pas la recette de papier.** La recette reste **1 par an** : c'est l'unité des comptes. Le percepteur donne un rendement et un poids sur le tort (§2.9) :
+
+| Percepteur | Rendement | Tort ressenti | Ce qui en naît |
+|---|---|---|---|
+| `agents` | 1,1 | × 1 | des charges à tenir (V4-298) |
+| `farmed` | 1 | × 1,5 : le fermier a payé d'avance et se rembourse sur les gens | des fermiers d'impôt riches et haïs : un groupe `trade` de plus, cible ordinaire d'une émeute |
+| `houses` | 0,9 | × 1 | les maisons gardent leur part, et leur rang |
+| `communes` | 0,9 | × 0,7 : on se taxe soi-même | rien |
+
+Tous ces nombres sont un **choix maison**, bornés pour que le trésor de dix graines reste dans son couloir.
+
+**Ce qui n'a pas d'effet.** L'impôt n'appauvrit pas une ville *par nature* et ne l'enrichit pas quand on le baisse : la courbe de Laffer et le multiplicateur de la dépense sont des débats modernes, donc zéro. L'impôt agit par deux portes seulement : le **tort** qu'il fait à un groupe (qui conteste, §2.9, ou part) et ce que la **dépense** rend.
+
+### 7.3 Ce qu'on en fait : huit postes
+
+Aujourd'hui, une fois l'armée payée, le reste s'entasse. En réglage `vivantes`, le surplus de l'année **sert** : l'État finance des postes dans un ordre de priorité, à **0,1 année de recette par poste et par an**, tant qu'il reste du surplus. Ce qui n'est pas dépensé va au trésor, comme aujourd'hui.
+
+| Poste | Ce qu'il change, et qui le lit | Qui le veut |
+|---|---|---|
+| `war` l'armée et les murs | déjà compté : c'est le coût de l'armée (§7.5) ; la trace « murailles » | qui porte les armes |
+| `guard` la garde | le zèle de `loiDeLaVille` : sans ce poste, la garde est « sans solde » (`sim/garde.ts`, existant) | qui possède |
+| `granaries` les greniers et les secours | tient la trace `public_granaries` et l'institution `relief_house` : sans ce poste dix ans, la trace s'éteint, cause « faute d'argent » | qui travaille, qui est à l'écart |
+| `roads` les routes et les ponts | la tenue des liens, que lisent `routes` et les bandes (`route_mal_gardee`) | qui commerce |
+| `splendour` le faste et les temples | la légitimité, **seulement** quand sa source est la tradition, la foi ou une personne (§2.4) ; les chantiers sont des lieux et des emplois | le clergé, la cour |
+| `dole` le grain distribué | ouvre la porte `dole` du §5.5 | les citoyen·nes |
+| `care` le soin | tient les traces `quarantine` et `medicine` ; ouvre une porte du soin (§7.7) | tout le monde, en temps d'épidémie |
+| `debt` le service de la dette | déjà compté par `sim/monnaie.ts` | la ville créancière |
+
+**L'ordre des priorités** se déduit : `debt` et `war` d'abord (les comptes existants), puis les postes voulus par les groupes **qui ont voix** (axe `voice`), par poids décroissant (§2.2). Un pouvoir où seul·es les possédant·es ont voix paie la garde et les routes avant le grain ; une assemblée de tous paie les greniers d'abord. C'est la règle du §2.4 (« pour qui le pouvoir gouverne »), appliquée à la dépense.
+
+**Couper.** Quand le trésor passe sous zéro, les postes tombent dans l'ordre inverse. Un poste coupé est un **acquis retiré** : un tort pour le groupe qui le voulait, au poids le plus lourd du §2.9. C'est ainsi qu'une dette devient une émeute, sans règle de plus.
+
+**Un pouvoir se juge à ce qu'il rend.** Le tort d'un impôt, pour un groupe, est diminué d'un cran par poste financé qu'il voulait. C'est la lecture retenue de Levi (relue par ses résumés, §7.10) : on paie de meilleur gré quand le pouvoir tient sa part. Choix maison pour le cran.
+
+### 7.4 Consentir, ou se passer de consentement
+
+Rien à ajouter au §2.4, qui porte déjà la règle ; cette section en fixe les **entrées** :
+- **« Le trésor vide »** : sous zéro depuis cinq ans.
+- **« Une rente »** : plus de la moitié de la recette vient de ce qui ne se négocie avec personne : un édit `state_run` ou `monopoly` sur une mine, un tribut reçu, une assiette `gates` sur un col ou un détroit. Un État rentier ne convoque pas ; il n'a pas besoin de ses sujets, et ses sujets n'ont pas de prise sur lui tant que la rente dure.
+- **« Des riches sans voix »** : la part des possédants (§5.4) passe un tiers et l'axe `voice` ne les compte pas.
+
+### 7.5 Qui porte les armes
+
+**Le régime des armes** d'un État est deux axes fermés, déduits.
+
+| `levy` | Qui se bat | Quand |
+|---|---|---|
+| `raised` | des créatures, des morts ou des constructs | une puissance règne (V4-42), ou la pratique `animate_dead` est admise et le pouvoir a des mages |
+| `slave_soldiers` | des asservis armés, élevés pour cela | forme `slave`, ou une part asservie d'un cinquième et l'axe `voice` à « personne » |
+| `caste` | une part née pour les armes | forme `castes`, ou `rank` et `warlike` hautes |
+| `sworn` | des obligés d'un serment, levés par leurs maisons | les pouvoirs émiettés entre des maisons |
+| `mercenaries` | des compagnies payées le temps d'une guerre | forme `merchant`, ou `warlike` basse et un trésor au-dessus de trois années |
+| `paid` | des soldats de métier, payés en paix | la trace `standing_army`, ou l'emprise haute |
+| `all_adults` | tout adulte, sans égard au genre | `freedom` haute, et la table des droits (§2.6) ne ferme pas les armes |
+| `all_free` | toute personne libre à qui la table des droits ouvre les armes | sinon : c'est la levée d'aujourd'hui |
+
+| `command` | Qui commande | Quand |
+|---|---|---|
+| `paymaster` | le capitaine qu'on paie | `levy` vaut `mercenaries` |
+| `order` | un ordre militaire | l'institution `military_order` vit dans la capitale |
+| `houses` | les grandes maisons | `levy` vaut `sworn` ou `caste` |
+| `captains` | des chefs élus ou reçus par l'épreuve | l'assemblée fait la loi, ou `selection` vaut l'élection ou l'épreuve |
+| `ruler` | qui règne | sinon |
+
+**Ce que chaque levée coûte, vaut, et fait au régime.** Le coût remplace les deux constantes d'aujourd'hui (0,6 et 1,15), qui restent celles de `paid` et du réglage `simple`.
+
+| `levy` | Coût paix / guerre | Force (facteur de `forceDe`) | À qui elle obéit | Ce qu'elle fait au régime |
+|---|---|---|---|---|
+| `all_free`, `all_adults` | 0,3 / 1,0 | 1 ; 0,8 au-delà de deux ans de guerre (les champs attendent) | à l'assemblée ou à la coutume : elle ne tire pas sur les siens (la répression d'une révolte y vaut la moitié) | qui se bat vote : la ligne du §2.4 « un groupe qui sert à la guerre » |
+| `paid` | 0,6 / 1,15 | 1,1 | à qui la paie, **tant qu'elle est payée** ; deux ans sans solde : une mutinerie | permet de réunir les pouvoirs en une main ; le trésor vide en fait une faiseuse de princes |
+| `mercenaries` | 0,2 / 1,4 | 1,1, et 0 si le trésor ne suit plus | au contrat | ne donne voix à personne ; licenciée, elle devient une bande (l'existant), parfois chez son ancien maître |
+| `sworn` | 0,2 / 0,8 | 0,9 ; une maison lésée ne vient pas (elle ôte sa part) | à sa maison d'abord | garde les pouvoirs émiettés ; le prince ne peut rien contre ses grands |
+| `caste` | 0,4 / 0,9 | 1,1 | à son rang | ferme `voice` à qui n'en est pas |
+| `slave_soldiers` | 0,5 / 1,0 | 1,1 | à son corps | peut prendre le trône : quand le prince est faible (légitimité basse), le coup de force vient d'elle |
+| `raised` | 0,3 / 0,6 | 1 | à qui la lève, et à personne après sa mort | dispense de tout consentement, comme une rente ; les voisins la jugent (§1.5) |
+
+Sources : que la part des gens armés élargisse la voix est une thèse d'Andreski ; que l'armée de métier impayée fasse et défasse les princes, de Finer. Les deux sont citées **de mémoire** : les lignes sont des choix maison qui s'en inspirent, et les nombres sont à régler au banc.
+
+**Le coup de force** n'est pas un événement de plus : c'est l'issue « le pouvoir tombe » du §2.9, dont l'auteur est l'armée quand trois choses sont vraies : elle n'obéit pas d'abord à qui règne (colonne « à qui elle obéit »), elle a un tort (la solde, un rang refusé), et la légitimité est basse. La cause est écrite.
+
+**Un soldat sans guerre.** La paix licencie : c'est déjà la première cause des bandes (`licenciement`). S'y ajoutent, sans objet nouveau : en `paid`, rien (on les garde, et ils coûtent) ; en `all_free`, ils rentrent aux champs ; en `mercenaries`, la bande. Un vétéran est une personne de la part « qui porte les armes », avec sa condition (V4-221) et ses pentes.
+
+### 7.6 Les suites de la guerre
+
+| Suite | Ce qui existe | Ce que cette section ajoute |
+|---|---|---|
+| Le sac, le massacre | événements de `violences`, marques sur la ville | rien |
+| L'occupation | la ville prise change de maître ; trente ans de crainte | une **garnison** tant que dure la crainte : la loi du vainqueur s'applique, le zèle y est celui du vainqueur plus 0,1, et l'opposition y vit sous la règle de l'envers (§6, genre `dissent`). Rien n'est gardé : la durée se lit sur l'année de la prise |
+| Les captifs | la forme `war_captives` et sa loi | là où un pacte `ransom` lie les deux États (§3.3), les captifs de rang sont rendus contre 0,2 année de recette du vaincu, au journal ; sans pacte, ils suivent la loi de servitude du vainqueur |
+| Les soldats démobilisés | les bandes par `licenciement` | §7.5 |
+| Les réfugiés | les migrations (`sim/migrations.ts`) | la ville qui reçoit les compte dans sa part « à l'écart » pendant dix ans, sans droits d'ici tant que `belonging` ne les ouvre pas (§2.6) : c'est un groupe `people`, avec son grief |
+
+### 7.7 Le soin
+
+**Qui soigne** : cinq portes, fermées, chacune déduite pour une ville, comme les portes du secours (§5.5).
+
+| Porte | Elle existe quand | Pour qui | À quel prix |
+|---|---|---|---|
+| `kin` les siens | toujours | la parenté | rien ; soigne le courant |
+| `healer` une guérisseuse, un rebouteux | la ville a le métier (bloc `settlement`) | qui paie | un jour de son train de vie par soin |
+| `temple` le temple | `temple_order` ou `relief_house` | les fidèles d'abord ; tous si `mutual_aid` est haute ; une offrande | une offrande, ou rien |
+| `school` l'école | la trace `medicine` ou l'institution `school` | qui paie ; gratuit si le poste `care` est financé | trois jours de train de vie |
+| `magic` un sort payant | quelqu'un sait le lancer (V4-97, existant) | qui paie, et à qui la loi de la magie l'ouvre (§2.6) | les prix de V4-97, inchangés |
+
+Les prix en « jours de train de vie » sont un choix maison ; rien ne vient d'un modèle. **Ce que la porte soigne** suit les règles du jeu (repos, soins, sorts) : cette table dit qui, pour qui et combien, pas ce qui guérit.
+
+**Une épidémie** garde ses règles (les traces `quarantine`, `closed_gates`, `medicine` naissent des crises, V4-36). Deux précisions : ces traces sont **tenues** par le poste `care` (sans lui dix ans, elles s'éteignent) ; et pendant l'épidémie, la quarantaine est une loi qui pèse sur qui commerce (bourse −1, liberté −1), contestable comme une autre.
+
+### 7.8 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit en une phrase ce qu'on paie ici et à qui (« on paie aux portes, à des fermiers »), qui porte les armes, et ce que la ville rend (ses greniers, son école, sa garde payée ou non). Jamais un chiffre de trésor : le personnage voit des effets, une garde qui mendie, un grenier vide.
+- **Payer.** Le péage et la taxe sur une vente existent. S'y ajoute, pour un personnage qui **habite** (un logis tenu plus d'une saison) : l'impôt de l'assiette d'ici, une fois l'an, sur son train de vie ; en `labour`, des journées dues, qu'il fait ou qu'il rachète. S'il a un rang ou une exemption, il ne paie pas. Frauder est le délit `fraud`, existant.
+- **Être levé.** En `all_free` ou `all_adults`, un personnage qui est des nôtres peut être appelé quand la guerre vient : il sert, paie un remplaçant là où l'usage l'admet (`commerce` haute), ou part, et c'est un délit. Étranger, on ne l'appelle pas.
+- **S'engager.** En `paid`, à la solde (un emploi stable, §5) ; en `mercenaries`, dans une compagnie (V4-216, existant) ; en `sworn`, par un serment à une maison, qui lie (la valeur `oath`).
+- **Percevoir et gouverner** : tenir la ferme d'un impôt ou une charge est le sujet de V4-298.
+- **Se faire soigner** : les portes du §7.7, avec leur prix annoncé avant ; un étranger n'a pas la porte du temple là où elle est aux fidèles.
+- **Dans une ville occupée** : la loi du vainqueur, une garde plus dure, et un envers à trouver (§6).
+
+Les canaux (§31.5 de l'histoire) : décision du moteur (ce qu'on doit, l'appel, le prix du soin), écran (le bloc « Ville »), événement de la ville (une levée, une mutinerie, un poste coupé), nouvelle (une assemblée convoquée), fait pour la plume.
+
+### 7.9 Quatre États, de bout en bout
+
+**Une cité de citoyens en armes : Marenque.** L'assemblée fait la loi, `freedom` haute, `warlike` moyenne, un nœud de routes. Déduit : assiette `gates`, en `coin`, levée par les `communes` ; `levy` `all_adults`, `command` `captains`. Coût de l'armée 0,3 : il reste 0,7 de surplus, que l'assemblée met aux greniers, aux routes, au soin, à la garde. Le tort de l'impôt est faible (on se taxe soi-même, et la ville rend). Sa faiblesse : une guerre de plus de deux ans vide ses champs, et sa force tombe. **Le personnage** citoyen est appelé à la guerre et vote ; étranger, il paie aux portes plus que les autres et n'est pas appelé.
+
+**Un royaume à soldats payés et à fermiers d'impôt : le Brannois.** Une personne fait la loi, emprise moyenne, pas d'agents, la trace « armée de métier » depuis une vieille guerre. Déduit : `heads`, `coin`, `farmed` ; `paid`, `ruler`. L'armée coûte 0,6 ; le reste va au faste, parce que la légitimité y vient de la tradition et que seule la cour a voix. La capitation pèse sur qui travaille, et les fermiers en rajoutent : le tort est à son plus haut. Une guerre longue : le trésor passe sous zéro, l'emprunt, puis l'altération des pièces (l'existant). Le faste est coupé le premier, puis la solde manque deux ans : mutinerie, et l'armée fait un prince, cause au journal. **Le personnage** qui y habite paie sa tête à un fermier qu'on peut acheter, haïr ou voler ; il peut s'engager à la solde, et se retrouver dans la mutinerie.
+
+**Une cité marchande à mercenaires : Brumeval** (§5.12). Forme `merchant`, un détroit, une emprise haute sur son port. Déduit : `gates`, `coin`, `agents` ; `mercenaries`, `paymaster`. Le détroit est une **rente** : le conseil ne convoque personne et ne doit rien à ses artisans. En paix l'armée ne coûte presque rien, et le trésor s'emplit. En guerre il loue deux compagnies ; à la paix il les licencie, et l'une d'elles tient désormais la route du nord, la sienne. **Le personnage** peut s'engager dans la compagnie, ou escorter les convois contre elle un an plus tard.
+
+**Un pays de maisons jurées : la marche d'Orsène.** Pouvoirs émiettés, terre aux maisons, lien `tenancy`, une monnaie altérée dont personne ne veut. Déduit : `land`, `kind`, `houses` ; `sworn`, `houses`. Le prince reçoit peu et ne commande rien sans ses grands ; l'impôt de la terre descend sur les tenanciers. Une maison lésée ne vient pas à l'appel, et la force du pays baisse de sa part. Pas de coup de force ici : des refus. **Le personnage** peut jurer à une maison, et la suivre quand elle refuse l'appel du prince.
+
+### 7.10 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Crusader Kings 3, les levées contre les hommes d'armes, et les vassaux qui ne viennent pas ; à Europa Universalis IV, le mercenaire cher et sûr tant qu'on paie ; à Victoria 3, l'impôt qui pèse sur un groupe et la dépense qu'un groupe réclame ; à Songs of Syx, l'armée comme des gens qu'on retire du travail. On laisse les curseurs de taux : ici personne ne règle un pourcentage.
+
+- **Le MJ garde la main** : un champ optionnel `fiscal` et un champ `arms` du bloc de l'État (ou de la faction qui le porte), chaque axe optionnel, sans migration.
+- **Un réglage de monde, `finances`** : `simple` (défaut : les comptes d'aujourd'hui, à l'octet) ou `vivantes`.
+- **Le poids** : rien dans l'instantané. Cinq axes par État, déduits d'axes déjà gardés ; l'ordre des postes se recalcule chaque année pour chaque État, une dizaine de lectures. Les événements (mutinerie, poste coupé, levée) vont au journal : moins de 1 ko.
+- **Aucune couche nouvelle** : `economie` porte les postes et le coût de la levée, `guerres` le facteur de force, `politique` le coup de force et le consentement, `reponses` l'extinction d'une trace faute d'argent, `bandes` les licenciés.
+- **Le code** : V4-340 (le régime fiscal et les armes, déduits), V4-341 (la dépense et la levée dans l'histoire), V4-342 (l'impôt, l'appel et le soin en jeu).
+
+**Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Levi, *Of Rule and Revenue* (un impôt intrusif ne tient que par un consentement « quasi volontaire », qui suppose que le pouvoir tienne sa part) ; Tilly, *Coercion, Capital, and European States* (la guerre de plus en plus chère, et des cités marchandes là où dominent le capital et les marchands). Les résumés lus ne décrivent pas le marchandage entre prince et contribuables dans le détail : la ligne du §2.4 reste un choix maison inspiré d'eux. De mémoire, non relus : Scheidel sur l'impôt, Finer, Andreski, les jeux. Laffer et le multiplicateur : écartés. **Choix maison** : toutes les tables, les rendements, les coûts par levée, le prix d'un poste.
