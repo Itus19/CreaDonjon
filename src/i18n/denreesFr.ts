@@ -5,6 +5,9 @@ import type { CleDAlteration } from "@/src/core/nature/clesDAlteration";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { Coupure, RaisonDePrix } from "@/src/core/economie/prix";
 import { nomDeLaBande } from "@/src/i18n/bandesFr";
+import type { NatureDeRuine } from "@/src/core/worldgen/milieu";
+
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** V4-85 — les mots des denrées : les ingrédients qui disent la famille d'un plat, et la raison d'un prix. */
 
@@ -72,12 +75,25 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
       return `il faut payer un permis pour vendre ${avecArticle}`;
     case "regie":
       return `le pouvoir garde pour lui la vente ${avecArticle}`;
+    case "terre":
+      return coupure?.genre === "terre" ? `${TERRE_A_BOUT_FR[coupure.nature]} depuis l'an ${coupure.depuis}, et la terre d'ici n'en donne plus guère` : `la terre d'ici n'en donne plus guère`;
   }
 }
+
+/** V4-327 — ce qu'on voit d'une terre qui a cédé, au début d'une phrase. */
+const TERRE_A_BOUT_FR: Record<NatureDeRuine, string> = {
+  deforestation: "les coupes sont à blanc",
+  exhaustion: "les champs sont épuisés",
+  erosion: "les pentes sont ravinées",
+  salt: "le sel ronge les champs",
+  dust: "les labours partent en poussière",
+};
 
 /** Le fait établi d'un achat dont le prix s'écarte nettement : « C'est cher ici : l'essentiel du fer vient de loin. » */
 export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, coupure?: Coupure): string {
   if (raison === "prix_fixe") return `Le prix est officiel : ${raisonDePrixFr(famille, raison)}.`;
+  // V4-327 : la terre à bout se dit même quand le prix n'est pas encore cher : la denrée n'abonde plus.
+  if (raison === "terre") return `${majuscule(raisonDePrixFr(famille, raison, coupure))}.`;
   return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison, coupure)}.`;
 }
 

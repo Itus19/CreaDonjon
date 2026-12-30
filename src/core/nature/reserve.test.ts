@@ -284,3 +284,28 @@ describe("V4-79 — ce que l'histoire a laissé", () => {
     expect(contreeDuSite(lieu, { histoire: null })).toEqual(ordinaire);
   });
 });
+
+describe("V4-327 — la terre à bout se voit dans la réserve", () => {
+  const ici = site("ici", "grassland", { climate: { mean_temp_c: 12, precipitation: 50 } });
+  it("la cueillette d'un pays à la terre lessivée est plus basse qu'à côté, sur l'année", () => {
+    const saine = contreeDuSite(ici);
+    const lessivee = contreeDuSite(ici, { terre: "exhaustion" });
+    for (const f of ["roots", "fruits", "herbs"] as const) expect(moyenne(ANNEE.map((d) => rang(lessivee, d, f)))).toBeLessThan(moyenne(ANNEE.map((d) => rang(saine, d, f))));
+    // Le poisson ne doit rien aux champs.
+    expect(ANNEE.map((d) => rang(lessivee, d, "fish"))).toEqual(ANNEE.map((d) => rang(saine, d, "fish")));
+  });
+
+  it("une forêt rasée n'a plus son bois ni son gros gibier", () => {
+    const bois = site("bois", "temperate_deciduous_forest", { climate: { mean_temp_c: 10, precipitation: 60 } });
+    const rasee = contreeDuSite(bois, { terre: "deforestation" });
+    expect(rang(rasee, date(ETE), "wood")).toBeLessThan(rang(contreeDuSite(bois), date(ETE), "wood"));
+    expect(moyenne(ANNEE.map((d) => rang(rasee, d, "big_game")))).toBeLessThan(moyenne(ANNEE.map((d) => rang(contreeDuSite(bois), d, "big_game"))));
+  });
+
+  it("la page de la ville suffit : sa terre à bout vient de son présent ; sans elle, comme avant", () => {
+    const page = { ...ici, settlement: { ...ici.settlement, history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, land: { nature: "exhaustion" as const, since: 200 } } } } as WorldSite;
+    expect(contreeDuSite(page).terre).toBe("exhaustion");
+    expect(contreeDuSite(ici).terre).toBeUndefined();
+    expect(contreeDuSite(ici, { terre: null })).toEqual(contreeDuSite(ici));
+  });
+});

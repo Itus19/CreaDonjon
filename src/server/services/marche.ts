@@ -13,7 +13,7 @@ import { GAME_SEED_NONE } from "@/src/core/worldgen/gameSeed";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { prixMultiplie, suitLePays } from "@/src/core/rules/priceList";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
-import { natureDuPresent } from "@/src/core/worldgen/history/present";
+import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/present";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
@@ -182,7 +182,7 @@ export async function carteAuMarche(
     ]);
     const scene = p.scene ?? partie?.scene;
     const graine = partie ? parseTableSettings(partie.tableSettings).world_seed : graineDeLaPartie;
-    const contree = site ? contreeDuSite(site, { graineDePartie: graine, histoire: natureDuPresent(marches?.history, site.id) }) : contreeDeLaVille(ville!.id, ville!.settlement, graine);
+    const contree = site ? contreeDuSite(site, { graineDePartie: graine, histoire: natureDuPresent(marches?.history, site.id), terre: terreDuPresent(marches?.history, site.id) }) : contreeDeLaVille(ville!.id, ville!.settlement, graine);
     return paysDeLaSemaine({ contree, jour: scene?.time.day ?? 1, calendrier, prelevements: scene?.prelevements ?? [] });
   }
 }

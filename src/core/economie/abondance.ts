@@ -5,6 +5,7 @@ import { enMer, PRESSION_MAX } from "../worldgen/history/sim/territoires";
 import { GENRES_DE_BANDE, type GenreDeBande } from "../worldgen/bandes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
+import { NATURES_DE_RUINE, type NatureDeRuine } from "../worldgen/milieu";
 import {
   DENREES_NOMMEES,
   FAMILLES_DE_DENREES,
@@ -81,7 +82,24 @@ export interface PresentDuCommerce {
   portsAbimes?: ReadonlySet<string>;
   /** Le maître de chaque ville au présent de l'histoire, quand il n'est plus celui de la carte. */
   maitres?: ReadonlyMap<string, string | null>;
+  /** V4-327 — les villes dont la terre a cédé (`present.land`), et depuis quand. */
+  terres?: ReadonlyMap<string, { nature: NatureDeRuine; depuis: number }>;
 }
+
+/**
+ * V4-327 — ce que la terre à bout retire à ce que la ville produit, en crans :
+ * une forêt rasée n'a plus de bois à vendre, ni guère de gibier ; un champ
+ * lessivé, raviné, salé ou parti en poussière donne moins de grain et de
+ * légumes. Une ville à la terre à bout n'est jamais abondante de ce qu'elle a
+ * perdu : ce qu'il y en a vient d'ailleurs.
+ */
+export const CE_QUE_RETIENT_LA_TERRE: Readonly<Record<NatureDeRuine, Partial<Record<FamilleDeDenree, number>>>> = {
+  deforestation: { timber: 2, meat: 1 },
+  exhaustion: { grain: 1.5, produce: 1 },
+  erosion: { grain: 1, produce: 1, livestock: 1 },
+  salt: { grain: 2, produce: 1.5 },
+  dust: { grain: 2, produce: 1, livestock: 1 },
+};
 
 export interface BandeQuiPille {
   id: string;
@@ -342,7 +360,14 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
     kms.set(cle, k);
   };
 
-  const productions = lieux.map((l) => productionDe(l, world.goodsByBiome));
+  const productions = lieux.map((l) => {
+    const p = productionDe(l, world.goodsByBiome);
+    const terre = present?.terres?.get(l.site.id);
+    if (!terre) return p;
+    const retenu = CE_QUE_RETIENT_LA_TERRE[terre.nature];
+    for (const [f, crans] of Object.entries(retenu) as [FamilleDeDenree, number][]) p[f] = Math.min(p[f] - crans, besoinDe(l.site, f));
+    return p;
+  });
   for (const f of FAMILLES_DE_DENREES) {
     const nourriture = FAMILLES_NOURRICIERES.has(f);
     for (let i = 0; i < n; i++) solde[i] = productions[i][f] - besoinDe(lieux[i].site, f) - (nourriture ? famine[i] : 0);
@@ -426,6 +451,8 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
     if (dernier) maitres.set(v.siteId, dernier[1]);
   }
   const out: PresentDuCommerce = { famines, maitres };
+  // V4-327 : un résumé d'avant les terres n'en dit rien ; le commerce y garde son calcul d'avant.
+  if (p.land && p.land.length > 0) out.terres = new Map(p.land.map(([siteId, nature, depuis]) => [siteId, { nature: NATURES_DE_RUINE[nature]!, depuis }]));
   // V4-289 : un résumé d'avant ne dit pas ce que les bandes prennent ; le commerce y garde son calcul d'avant.
   const parts = new Map(p.tolls ?? []);
   out.bandes = (p.bands ?? []).flatMap(([id, genre, effectif, origine, , chefs, vers]) => {

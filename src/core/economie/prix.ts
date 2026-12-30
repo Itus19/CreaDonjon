@@ -6,9 +6,10 @@ import { etatDuResume, type HistorySummary } from "../schemas/blocks/historySumm
 import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
 import { facteurDuMarcheNoir } from "../worldgen/vice";
+import type { NatureDeRuine } from "../worldgen/milieu";
 import type { AbstractWorld } from "../worldgen/world";
 import { EFFECTIF_MIN, pertesEnAttente, type Pertes } from "../worldgen/history/sim/territoires";
-import { calculerAbondance, presentDuCommerce, type AbondanceDuMonde, type BandeQuiPille, type PresentDuCommerce } from "./abondance";
+import { CE_QUE_RETIENT_LA_TERRE, calculerAbondance, presentDuCommerce, type AbondanceDuMonde, type BandeQuiPille, type PresentDuCommerce } from "./abondance";
 import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
@@ -50,13 +51,15 @@ const NET_BON_MARCHE = 0.5;
 const LOIN_KM = 100;
 
 /** Pourquoi un prix s'écarte nettement de l'ordinaire. Les phrases vivent dans `src/i18n/denreesFr.ts`. */
-export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie"] as const;
+export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie", "terre"] as const;
 export type RaisonDePrix = (typeof RAISONS_DE_PRIX)[number];
 
 /** V4-289 — ce qui coupe la route d'une denrée, nommé : la bande qui la tient, ou les deux États fermés l'un à l'autre. Des noms, jamais des identifiants. */
 export type Coupure =
   | { genre: "bande"; bande: BandeQuiPille["genre"]; chef: string; /** Les deux bouts de la route ; le premier est la ville même quand elle y touche. */ de: string; a: string; ici: boolean }
-  | { genre: "embargo"; qui: string; aQui: string };
+  | { genre: "embargo"; qui: string; aQui: string }
+  /** V4-327 — la terre de la ville a cédé (`present.land`) : ce qu'elle ne donne plus, et depuis quand. */
+  | { genre: "terre"; nature: NatureDeRuine; depuis: number };
 
 export interface DenreeAuMarche {
   niveau: NiveauDAbondance;
@@ -197,7 +200,7 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
   const nomDeLEtat = (id: string) => history?.states.map(etatDuResume).find((e) => e.stateId === id)?.name ?? world.states.find((e) => e.id === id)?.name ?? null;
 
   /** La première route du chemin (de la ville vers la source) qu'une bande tient, ou qu'un embargo ferme. */
-  const coupureDuChemin = (chemin: readonly string[], genre: Coupure["genre"]): Coupure | null => {
+  const coupureDuChemin = (chemin: readonly string[], genre: "bande" | "embargo"): Coupure | null => {
     for (let k = 0; k + 1 < chemin.length; k++) {
       const [a, b] = [chemin[k], chemin[k + 1]];
       if (genre === "bande") {
@@ -227,7 +230,7 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     if (enGuerre) return { raison: "guerre" };
     // Ni la bande ni l'embargo n'y suffisent seuls : on nomme ce qu'on trouve d'abord en chemin.
     const coupure = coupureDuChemin(cheminDe(calme), "bande") ?? coupureDuChemin(cheminDe(calme), "embargo");
-    return coupure && { raison: coupure.genre, coupure };
+    return coupure && (coupure.genre === "bande" || coupure.genre === "embargo") ? { raison: coupure.genre, coupure } : null;
   };
 
   const coter = (siteId: string, famille: FamilleDeDenree, niveauDe: (a: AbondanceDuMonde) => NiveauDAbondance, cheminDe: (a: AbondanceDuMonde) => readonly string[], km: number | null, politiques: readonly PolitiqueDuLieu[] | undefined): DenreeAuMarche => {
@@ -241,7 +244,16 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     const facteur = rarete * monnaie;
     let raison: RaisonDePrix | null = null;
     let coupure: Coupure | undefined;
-    if (facteur >= NET_CHER) {
+    // V4-327 : la terre de la ville a cédé, et sans elle la denrée serait moins rare ici.
+    const terre = present.terres?.get(siteId);
+    const parLaTerre =
+      terre !== undefined && CE_QUE_RETIENT_LA_TERRE[terre.nature][famille] !== undefined && FACTEUR_DU_NIVEAU[niveauDe(sans("terre", { ...present, terres: undefined }))] < FACTEUR_DU_NIVEAU[niveau];
+    // La famine et une monnaie seule restent dites d'abord ; une denrée encore bon marché n'a rien à expliquer.
+    const monnaieSeule = facteur >= NET_CHER && rarete < NET_CHER;
+    if (parLaTerre && !affamee && !monnaieSeule && facteur > NET_BON_MARCHE) {
+      raison = "terre";
+      coupure = { genre: "terre", nature: terre.nature, depuis: terre.depuis };
+    } else if (facteur >= NET_CHER) {
       if (affamee) raison = "famine";
       // Sans la monnaie, le prix ne s'écarterait pas : c'est elle la raison.
       else if (rarete < NET_CHER) raison = "monnaie";
