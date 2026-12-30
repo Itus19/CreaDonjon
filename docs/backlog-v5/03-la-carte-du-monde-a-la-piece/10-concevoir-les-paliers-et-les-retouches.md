@@ -15,6 +15,8 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Évaluer `maphub` (voluminor, MPL-2.0), qui réécrit plusieurs de ces générateurs : qualité, langage, ce qu'on pourrait en reprendre. Toute dépendance passe par `docs/SECURITE.md` §6 et le oui de l'auteur.
 - Un bloc « Lignes directrices » dans V5-11 à V5-14.
 
+**À lire aussi** (V4-291, 30 décembre). Un niveau de donjon est un **Lieu** de plus, relié au précédent par un escalier, et ses salles sont des **Pièces** (`specs/histoire-du-monde.md` §32.2) : la règle des paliers doit le couvrir sans sixième palier.
+
 **Critères d'acceptation**
 - [ ] ADR proposé, spec écrite, lignes directrices posées dans les tickets.
 - [ ] Les esquisses sont dans les fichiers du projet, et le choix de l'auteur est noté ici.
