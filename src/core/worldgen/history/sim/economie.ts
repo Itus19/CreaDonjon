@@ -3,6 +3,7 @@ import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { routesOuvertes } from "./pactes";
 import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
@@ -23,6 +24,8 @@ import { commerceTenu } from "./puissances";
 const DISTANCE_COMMERCE = 80;
 /** V4-214 (spec §13.2) — une route porte mieux qu'un sentier : le volume du lien, multiplié d'autant. */
 export const BONUS_D_UNE_ROUTE = 1.15;
+/** V4-279 (choix maison) — un traité de commerce, ou un seul péage pour tous, fait monter le trafic d'autant. */
+export const BONUS_D_UN_TRAITE = 1.1;
 /** La part du commerce dans le revenu par tête. */
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
@@ -208,6 +211,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   // V3.2-191 : l'État d'une ville est son maître du moment.
   const maitre = state.politique.maitre;
   const genre = state.routes?.genre;
+  // V4-279 : un traité garde la route ouverte malgré les guerres des autres, et y fait monter le trafic.
+  const ouvertes = routesOuvertes(state);
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -223,7 +228,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       }
       const eb = t.etat[j];
       const entre = ea >= 0 && eb >= 0 && t.guerre[ea * S + eb] === 1;
-      const ailleurs = (ea >= 0 && t.enGuerre[ea] === 1) || (eb >= 0 && t.enGuerre[eb] === 1);
+      const traite = ouvertes !== null && ea >= 0 && eb >= 0 ? ouvertes[ea * S + eb] : 0;
+      const ailleurs = traite === 0 && ((ea >= 0 && t.enGuerre[ea] === 1) || (eb >= 0 && t.enGuerre[eb] === 1));
       const pi = port[i];
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
@@ -231,7 +237,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const o = ouvertureDuLien(entre, ailleurs, abime, sousEmbargo(state, ea, eb)) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
       const l = monde.duDemi[d + v];
-      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
+      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
     }
   }
   // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.

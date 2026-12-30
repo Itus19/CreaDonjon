@@ -180,6 +180,18 @@ describe("les prix suivent la rareté", () => {
     expect(commerce.apresLesFaits([{ genre: "bande_touchee", bande: "b-1", force: 40 }]).marche("plaine")!.iron).toMatchObject({ niveau: "ordinaire", raison: null });
   });
 
+  it("V4-279 : un traité de commerce garde la route ouverte malgré les guerres des autres, et lève la taxe sur ce qui vient de l'autre pays", () => {
+    const enGuerre = { wars: [[["s-a"], ["s-c"], []]] } as Parameters<typeof histoire>[0];
+    const pacte = (genre: "trade" | "passage" | "truce") => ({ pacts: [[genre, ["s-a", "s-b"], null, 280]] }) as Parameters<typeof histoire>[0];
+    const fer = (p: Parameters<typeof histoire>[0], taxe = false) => commerceDuMonde(MONDE, histoire(p)).marche("plaine", taxe ? [["tax", "iron", 290] as never] : undefined)!.iron;
+    expect(fer(enGuerre)).not.toEqual(fer({}));
+    for (const g of ["trade", "passage"] as const) expect(fer({ ...enGuerre, ...pacte(g) })).toEqual(fer({}));
+    expect(fer({ ...enGuerre, ...pacte("truce") })).toEqual(fer(enGuerre));
+    const politiques = [{ policy: "tax", family: "iron", since: 290 }] as unknown as Parameters<ReturnType<typeof commerceDuMonde>["marche"]>[1];
+    const taxee = (p: Parameters<typeof histoire>[0]) => commerceDuMonde(MONDE, histoire(p)).marche("plaine", politiques)!.iron.politique;
+    expect([taxee({}), taxee(pacte("passage")), taxee(pacte("trade"))]).toEqual(["tax", "tax", undefined]);
+  });
+
   it("reste entre 0,5 et 3, famine et guerre comprises", () => {
     const h = histoire({ towns: [["plaine", [299, null, 1, "f"], null, 0], ["mine", [299, null, 0, "f"], null, 0]], states: [["s-a", 0.5, "w"], ["s-b", 0.5, "w"]], wars: [[["s-a"], ["s-b"], ["port"]]] });
     for (const histo of [undefined, h]) {

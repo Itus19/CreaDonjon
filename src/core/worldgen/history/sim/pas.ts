@@ -17,6 +17,7 @@ import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique,
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { stepRegimes } from "./regimes";
+import { stepAccords } from "./accords";
 import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
@@ -213,6 +214,7 @@ const politique: Step = (state, year, { world, monde, travailPolitique: travail,
   // V4-279 : les pactes, sur la force et les guerres de l'année ; rien au réglage simple.
   stepDiplomatie(state, year, graine, travail, emit);
   stepApprovisionnement(state, year, monde, travail, emit);
+  stepAccords(state, year, graine, monde, travail, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.

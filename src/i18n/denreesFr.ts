@@ -55,7 +55,7 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
     case "embargo":
       return coupure?.genre === "embargo" ? `« ${coupure.qui} » ne laisse plus rien passer vers « ${coupure.aQui} », et l'arrivée ${avecArticle} en souffre` : `un pays voisin bloque l'arrivée ${avecArticle}`;
     case "accord":
-      return coupure?.genre === "accord" ? `« ${coupure.vendeur} » ne livre plus ${avecArticle} : ${CONVOI_ARRETE_FR[coupure.raison](coupure.lieux ? ` entre ${coupure.lieux[0]} et ${coupure.lieux[1]}` : "")}` : `le convoi qui apportait ${avecArticle} ne vient plus`;
+      return coupure?.genre === "accord" ? `« ${coupure.vendeur} » ne livre plus ${avecArticle} : ${CONVOI_ARRETE_FR[coupure.raison]?.(coupure.lieux ? ` entre ${coupure.lieux[0]} et ${coupure.lieux[1]}` : "") ?? "l'accord est tombé"}` : `le convoi qui apportait ${avecArticle} ne vient plus`;
     case "loin":
       return `l'essentiel ${avecArticle} vient de loin`;
     case "manque":
@@ -84,12 +84,7 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
 }
 
 /** V4-279 — ce que les gens disent d'un convoi qui ne vient plus ; `ou` : « entre telle ville et telle autre ». */
-const CONVOI_ARRETE_FR: Record<FinDePacte, (ou: string) => string> = {
-  enemy_gone: () => "l'accord est tombé",
-  threat_gone: () => "l'accord est tombé",
-  absent: () => "l'accord est tombé",
-  submitted: () => "l'accord est tombé",
-  no_need: () => "l'accord est tombé",
+const CONVOI_ARRETE_FR: Partial<Record<FinDePacte, (ou: string) => string>> = {
   member_gone: () => "ce pays n'est plus",
   war: () => "les deux pays se font la guerre",
   road_war: (ou) => `la guerre a fermé la route${ou}`,
