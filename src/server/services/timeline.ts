@@ -167,6 +167,8 @@ export async function addTimelineEvent(
     event: NewTimelineEvent;
     /** V3.2-112 : l'identifiant de l'entrée, choisi par l'appelant qui doit pouvoir la retirer (« Annuler ce tour »). */
     entryId?: string;
+    /** V4-260 : le moteur écrit (dénouement d'une intrigue), pas le MJ : voir `updateBlockContent`. */
+    sansRevision?: true;
   }
 ): Promise<TimelineWriteResult> {
   let block: BlockRow | null;
@@ -190,6 +192,7 @@ export async function addTimelineEvent(
     visibilityLevel: block.visibility_level,
     visibilityScopeId: block.visibility_scope_id,
     changedBy: params.userId,
+    sansRevision: params.sansRevision,
   });
 }
 

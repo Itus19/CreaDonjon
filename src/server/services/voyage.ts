@@ -469,6 +469,7 @@ async function pageDeLaRoute(
       visibilityLevel: current.visibility_level,
       visibilityScopeId: current.visibility_scope_id,
       changedBy: p.userId,
+      sansRevision: true,
     });
     if (saved.ok) return cree.id;
     if (saved.reason !== "conflict") break;
@@ -546,6 +547,7 @@ async function lieuDuRelais(supabase: TypedClient, p: { worldId: string; userId:
       visibilityLevel: bloc.visibility_level,
       visibilityScopeId: bloc.visibility_scope_id,
       changedBy: p.userId,
+      sansRevision: true,
     });
     if (saved.ok) return ne;
     if (saved.reason !== "conflict") break;
