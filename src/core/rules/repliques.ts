@@ -99,6 +99,7 @@ export function composerLaReplique(r: RepliqueADire): Replique {
 /**
  * Le fait donné au fil et au récit : « Bran répond : « … » ». `rapporte` : ce
  * qui se lit sur sa fiche à la troisième personne se dit à côté des guillemets.
+ * `incise` : sa voix, quand l'écriture ne la montre pas (V4-309).
  */
-export const faitDeLaReplique = (p: { nom: string; sorte: SorteDeReplique; replique: string; rapporte?: string | null }): string =>
-  `${p.nom} ${VERBES_DES_REPLIQUES_FR[p.sorte]} : « ${p.replique} »${p.rapporte ? ` Ce que le personnage en retient : ${p.rapporte}` : ""}`;
+export const faitDeLaReplique = (p: { nom: string; sorte: SorteDeReplique; replique: string; incise?: string | null; rapporte?: string | null }): string =>
+  `${p.nom} ${VERBES_DES_REPLIQUES_FR[p.sorte]} : « ${p.replique} »${p.incise ? ` ${p.incise}` : ""}${p.rapporte ? ` Ce que le personnage en retient : ${p.rapporte}` : ""}`;

@@ -1,6 +1,7 @@
 import type { NpcCheckAction } from "@/src/core/rules/npcRolls";
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import type { Motive } from "@/src/core/psyche/motives";
+import type { FaconDePrononcer } from "@/src/core/plume/voix";
 import type { PersonalityPoleKey, RelationshipAxisKey } from "@/src/core/psyche/keys";
 
 /**
@@ -230,6 +231,8 @@ export const AIR_NEUTRE = "calme";
 export interface FaconDeParler {
   register: string;
   tics: readonly string[];
+  /** V4-309 : sa façon de prononcer. Se tire à part, jamais écrite dans les listes ci-dessous. */
+  voice?: FaconDePrononcer | null;
 }
 
 /** Une façon de parler se tire une fois, puis reste sur la fiche. D'après le métier, sinon parmi les communes. */

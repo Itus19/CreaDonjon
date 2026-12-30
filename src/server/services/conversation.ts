@@ -30,7 +30,9 @@ import {
   type SorteDeReplique,
   type Sujet,
 } from "@/src/core/rules/conversation";
-import { composerLaReplique, faitDeLaReplique, maniereDe, tonDe, type Replique } from "@/src/core/rules/repliques";
+import { direAvecSaVoix, type VoixEcrites } from "@/src/core/plume/voix";
+import { faconDeParler } from "@/src/core/rules/presentsDuTour";
+import { composerLaReplique, faitDeLaReplique, maniereDe, tonDe } from "@/src/core/rules/repliques";
 import type { ConversationVue } from "@/lib/solo/types";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
@@ -45,6 +47,7 @@ import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { metierDesEntrees } from "@/src/core/worldgen/lifeArchetype";
+import { deriveSeed } from "@/src/core/worldgen/seed";
 import type { Absent } from "@/src/core/worldgen/testimony";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
@@ -67,7 +70,7 @@ import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { raconterSaReputation } from "@/src/server/services/reputation";
 import { serverRng } from "@/src/server/services/rng";
 import { promoteSketch, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readReglagesDeLaParole } from "@/src/server/services/tableSettings";
 import { noterTemoignage, TEMOIGNAGES_LABEL } from "@/src/server/services/testimony";
 import { firstParagraphByEntity, knownAsByTarget, lecteursDuTour, secretsByEntity } from "@/src/server/services/turnContext";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
@@ -129,7 +132,10 @@ async function lireLesConnaissances(supabase: TypedClient, p: QuiParle, presents
   return { slugs: new Map(lignes.map((e) => [e.id, e.slug])), entites, connues: [...entites.values()].filter((e) => e.id !== p.playerEntityId && DONT_ON_PARLE.has(e.kind) && (decouvertes.has(e.id) || ici.has(e.id))) };
 }
 
+type ReglagesDeLaParole = { graine: number; voix: VoixEcrites };
+
 interface SavoirPret {
+  reglages: ReglagesDeLaParole;
   qui: QuiRepond;
   monde: MondeDuSavoir;
   fixes: FaitsDesSujetsFixes;
@@ -152,8 +158,8 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
   const life = scene.life?.locationId === scene.locationId ? scene.life : undefined;
   const cityId = life?.cityId ?? null;
   const reelle = t.entites.has(present.id);
-  const [graine, relations, blocsDuMonde, blocs, vrais, viewer, pages, legendes] = await Promise.all([
-    readGameSeed(supabase, p.campaignId),
+  const [reglages, relations, blocsDuMonde, blocs, vrais, viewer, pages, legendes] = await Promise.all([
+    readReglagesDeLaParole(supabase, p.campaignId),
     listAllRelationsForWorld(supabase, p.worldId),
     listBlocksOfTypeForWorld(supabase, p.worldId, ["intrigue", "quest"]),
     listBlocksByTypesForEntities(supabase, [scene.locationId, ...(reelle ? [present.id] : [])], ["text", "infobox", "price_list"]),
@@ -162,6 +168,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
     reelle && cityId ? listNotablePagesForCity(supabase, p.worldId, cityId) : Promise.resolve(new Map<string, string>()),
     t.cle === "news" ? legendesDeLaVille(supabase, p.worldId, scene) : Promise.resolve(null),
   ]);
+  const { graine } = reglages;
   const lecteurs = lecteursDuTour(viewer, p.campaignId);
   const textes = sansTemoignages(blocs);
   const secrets = secretsByEntity(textes, lecteurs);
@@ -184,6 +191,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
 
   const travailleIci = !reelle && life ? [{ from: present.id, type: "works_at", to: scene.locationId, secret: false }] : [];
   return {
+    reglages,
     qui: {
       present,
       metier: metierDe(blocs, present.id, true) ?? (reelle ? null : present.name.split(",")[0]!.trim()),
@@ -298,7 +306,7 @@ export async function preparerLaConversation(
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
     // Aborder quelqu'un sans rien demander : la personne salue, et attend.
     const salue = cles.length === 0 && conversationOuverte(scene) !== present.id;
-    const salut = salue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", replique: repliqueDe({ graine: pret.monde.graine, present, scene, cle: null, sorte: "saluer" }).texte }) : null;
+    const salut = salue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", ...repliqueDe({ reglages: pret.reglages, present, scene, cle: null, sorte: "saluer", entites }) }) : null;
     return montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut, ...(cles.length > 1 ? { seulement: cles } : {}) });
   }
 
@@ -310,26 +318,39 @@ export async function preparerLaConversation(
   // Rien à la carte : la phrase garde le chemin qu'elle avait.
   if (cle === "trade" && savoir.etapes.length === 0) return tourOrdinaire;
   const { decision } = juger({ scene, present, cle, savoir });
-  return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" ? faitDeLaReplique({ nom: present.name, sorte: "hesiter", replique: repliqueDe({ graine: await readGameSeed(supabase, p.campaignId), present, scene, cle, sorte: "hesiter" }).texte }) : null };
+  return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" ? faitDeLaReplique({ nom: present.name, sorte: "hesiter", ...repliqueDe({ reglages: await readReglagesDeLaParole(supabase, p.campaignId), present, scene, cle, sorte: "hesiter", entites }) }) : null };
 }
 
-/** La réplique d'une personne, avec sa façon de parler et l'attitude qu'elle montre (V4-229). */
-function repliqueDe(p: { graine: number; present: PresentQuiParle; scene: SceneState; cle: CleDeSujet | null; sorte: SorteDeReplique; dit?: string | null; vers?: string | null }): Replique {
+/** La réplique d'une personne, avec sa façon de parler, l'attitude qu'elle montre (V4-229) et sa voix (V4-309). */
+function repliqueDe(p: { reglages: ReglagesDeLaParole; present: PresentQuiParle; scene: SceneState; cle: CleDeSujet | null; sorte: SorteDeReplique; entites: ReadonlyMap<string, EntiteDuMonde>; dit?: string | null; vers?: string | null }): { replique: string; incise: string | null; tournure: string } {
   const { present } = p;
+  const { graine } = p.reglages;
   const conv = p.scene.conversations?.find((c) => c.avec === present.id);
-  return composerLaReplique({
-    graine: p.graine,
+  const echange = echangesFaits(conv, p.scene.time);
+  const { texte, tournure } = composerLaReplique({
+    graine,
     pnj: present.id,
     cle: p.cle,
-    echange: echangesFaits(conv, p.scene.time),
+    echange,
     sorte: p.sorte,
-    maniere: maniereDe({ graine: p.graine, pnj: present.id, register: present.parle?.register ?? null }),
+    maniere: maniereDe({ graine, pnj: present.id, register: present.parle?.register ?? null }),
     ton: tonDe(present),
     tics: present.parle?.tics ?? [],
     dit: p.dit ?? null,
     vers: p.vers ?? null,
     derniere: conv?.tournure ?? null,
   });
+  const dite = direAvecSaVoix({
+    texte,
+    // Une esquisse n'a pas de fiche : la sienne se retire à l'identique, comme dans `presentsDuTour`.
+    facon: (present.parle ?? faconDeParler(graine, present.id, present.archetype)).voice ?? null,
+    noms: [present.name, ...[...p.entites.values()].map((e) => e.name), ...(p.vers ? [p.vers] : [])],
+    reglage: p.reglages.voix,
+    graine: deriveSeed(graine, "voix-dite", present.id, p.cle ?? "", String(echange), p.sorte),
+    // Un salut ou une hésitation ne passent pas de tour : la voix se dit avec la première vraie réponse.
+    premiere: echange === 0 && p.sorte !== "saluer" && p.sorte !== "hesiter",
+  });
+  return { replique: dite.texte, incise: dite.incise, tournure };
 }
 
 /** La dernière personne à qui l'on a parlé, tant que la conversation dure. */
@@ -397,8 +418,8 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   // Ce qui s'écrit à la troisième personne sur sa fiche se rapporte, et ne se met pas dans sa bouche.
   const contenu = contenuDeLaReponse(decision, savoir);
   const rapporte = decision.issue === "dit" && etape?.brut ? contenu : null;
-  const replique = repliqueDe({ graine: await readGameSeed(supabase, p.campaignId), present, scene, cle, sorte: decision.sorte, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null });
-  const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, replique: replique.texte, rapporte });
+  const replique = repliqueDe({ reglages: await readReglagesDeLaParole(supabase, p.campaignId), present, scene, cle, sorte: decision.sorte, entites, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null });
+  const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, ...replique, rapporte });
   const parole = decision.rappel === undefined ? contenu : null;
   const dites = parole !== null;
   const appris: string[] = [];
