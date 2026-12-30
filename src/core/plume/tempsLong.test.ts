@@ -117,3 +117,43 @@ describe("le repos, la cueillette et la chasse (V4-315)", () => {
     expect(texte(faits({ sorte: "repos_court", issue: "echec", texte: "…" }, { sorte: "repos_non_applique", texte: "…" }))).toBe("");
   });
 });
+
+describe("le commerce, l'ouvrage, la semaine et les nouvelles (V4-315)", () => {
+  const ouvrage = (jours: number, issue: "reussite" | "partielle", atelier = "forge"): FaitADire => ({ sorte: "ouvrage", moyen: { cle: atelier, nom: "épée longue" }, issue, mesures: { jours }, texte: "…" });
+  const cas: Record<string, FaitADire[]> = {
+    "marchandage réussi": [{ sorte: "marchandage", moyen: { cle: "achat", nom: "reussite" }, texte: "…" }],
+    "marchandage vexant": [{ sorte: "marchandage", moyen: { cle: "achat", nom: "vexe" }, texte: "…" }],
+    "marchandage sans effet": [{ sorte: "marchandage", moyen: { cle: "vente", nom: "tenu" }, texte: "…" }],
+    "un jour de forge": [ouvrage(1, "partielle")],
+    "cinq jours d'écritoire": [ouvrage(5, "partielle", "ecritoire")],
+    "ouvrage fini": [ouvrage(3, "reussite")],
+    "semaine modeste": [{ sorte: "train_de_vie", moyen: { cle: "modeste", nom: "" }, issue: "reussite", texte: "…" }],
+    "semaine descendue": [{ sorte: "train_de_vie", moyen: { cle: "pauvre", nom: "" }, issue: "echec", texte: "…" }],
+    "gages finis": [{ sorte: "gages_finis", acteur: ref("b", "Brann"), issue: "echec", texte: "…" }],
+    annonce: [{ sorte: "nouvelle_annoncee", texte: "…" }],
+  };
+  it.each(Object.entries(cas))("%s : des phrases sans chiffre, aux trois personnes", (nom, fs) => {
+    const vues = new Set<string>();
+    for (const personne of ["tu", "vous", "il"] as const)
+      for (let i = 0; i < 40; i++) {
+        const t = texte(faits(...fs), { personne, tour: `t${i}` });
+        expect(t).not.toMatch(/\d|[{}[\]|]| {2}|undefined/);
+        expect(t).toMatch(/^\p{Lu}/u);
+        vues.add(t);
+        if (i < 6 && process.env.LIRE) console.log(`${nom} | ${t}`);
+      }
+    expect(vues.size).toBeGreaterThanOrEqual(3);
+  });
+  it("une nouvelle garde sa phrase datée, mot pour mot, après son amorce", () => {
+    const dit = "On dit au marché que le sel manque à Gué-Salé (la nouvelle a 3 jours).";
+    const dites = dire(faits({ sorte: "nouvelle_apprise", texte: dit }));
+    expect(dites).toHaveLength(2);
+    expect(dites[1]!.texte).toBe(dit);
+  });
+  it("des journées d'atelier racontent aussi leurs nuits ; un mois de vie ne fait qu'une phrase", () => {
+    const nuit: FaitADire = { sorte: "repos_long", moyen: { cle: "applique", nom: "" }, texte: "…" };
+    expect(dire(faits(ouvrage(5, "partielle"), nuit))).toHaveLength(1);
+    const semaine = cas["semaine modeste"]![0]!;
+    expect(dire(faits(semaine, semaine, semaine))).toHaveLength(1);
+  });
+});

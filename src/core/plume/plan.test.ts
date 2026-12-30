@@ -113,6 +113,8 @@ describe("le rythme", () => {
     expect(sEnchaine(longue, "Il pleut.", [])).toBe(true);
     expect(sEnchaine(longue, `Il pleut ${"encore ".repeat(12)}.`, [])).toBe(false);
     expect(sEnchaine(null, "Il pleut.", [])).toBe(true);
+    expect(sEnchaine(null, "C'est il, là, qui boit.", [])).toBe(false);
+    expect(sEnchaine(null, "C'est elle, là, qui boit.", [])).toBe(true);
     expect(sEnchaine(null, "Pendant ce temps, Anna dort.", ["Anna"])).toBe(false);
   });
 });

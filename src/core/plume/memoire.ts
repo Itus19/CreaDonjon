@@ -82,8 +82,15 @@ export function ilYA(heures: number, heureDuJour: number): string {
   if (heures <= heureDuJour) return "plus tôt dans la journée";
   const jours = Math.ceil((heures - heureDuJour) / 24);
   if (jours <= 1) return "la veille";
+  return `${duree(jours)} plus tôt`;
+}
+/** Ce qui suit un autre fait, `jours` jours après. */
+export function apresJours(jours: number): string {
+  return jours <= 1 ? "le lendemain" : jours === 2 ? "le surlendemain" : `${duree(jours)} plus tard`;
+}
+function duree(jours: number): string {
   const [n, mot] = jours < 14 ? [jours, "jours"] : jours < 45 ? [Math.round(jours / 7), "semaines"] : jours < 375 ? [Math.round(jours / 30), "mois"] : [Math.round(jours / 365), jours < 548 ? "an" : "ans"];
-  return `${NOMBRES[n] ?? n} ${mot} plus tôt`;
+  return `${NOMBRES[n] ?? n} ${mot}`;
 }
 
 /** Comment un rappel se retient parmi les tournures : il ne revient pas tant que l'anneau le porte. */

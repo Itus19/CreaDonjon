@@ -56,6 +56,21 @@ export async function listDiscoveriesForUser(supabase: TypedClient, campaignId: 
   return new Map(data.map((row) => [row.entity_id, row.detail_level as DetailLevel]));
 }
 
+/** V4-322 — Les personnes que ce joueur a rencontrées (jamais seulement « mentionnées ») depuis un instant réel, sous le nom que porte leur fiche. */
+export async function listRencontresDepuis(supabase: TypedClient, p: { campaignId: string; userId: string; depuis: string }): Promise<{ id: string; nom: string; decouverteLe: string }[]> {
+  const { data, error } = await supabase
+    .from("entity_discoveries")
+    .select("entity_id, discovered_at, entities!inner(name, entity_kind)")
+    .eq("campaign_id", p.campaignId)
+    .eq("user_id", p.userId)
+    .in("detail_level", ["known", "detailed"])
+    .eq("entities.entity_kind", "character")
+    .gte("discovered_at", p.depuis)
+    .order("discovered_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ id: r.entity_id, nom: r.entities.name, decouverteLe: r.discovered_at }));
+}
+
 export async function getDiscovery(supabase: TypedClient, params: { campaignId: string; entityId: string; userId: string }): Promise<EntityDiscoveryRow | null> {
   const { data, error } = await supabase
     .from("entity_discoveries")
