@@ -496,7 +496,7 @@ export function secretDeLaSociete(scene: SceneState | null, pnj: readonly { enti
   const life = scene?.life;
   const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
   if (!scene || !life || !present?.society) return [];
-  const ville = phraseDeLaSociete(present.society);
+  const ville = phraseDeLaSociete(present.society, life.settlement);
   const gens = present.society.institutions.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
     if (g.seed === null) return [];
     const x = institutionDeLaPersonne(personneDeSociete({ seed: g.seed, archetype: g.archetype, chef: g.chef, ...ageDeCondition(g.age, g.people, life) }, life.settlement), life.settlement);

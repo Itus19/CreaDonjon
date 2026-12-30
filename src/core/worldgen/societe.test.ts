@@ -45,11 +45,11 @@ describe("les classes d'une ville (V4-39)", () => {
 });
 
 describe("le catalogue des institutions", () => {
-  it("chacune naît d'une réponse connue ou d'un terreau, et aucune n'est contraire à ce qui la fonde", () => {
+  it("chacune naît d'une réponse connue ou d'un terreau (la maison d'aventure, des bandes chassées, V4-352), et aucune n'est contraire à ce qui la fonde", () => {
     for (const cle of CLES_D_INSTITUTIONS) {
       const d = INSTITUTIONS[cle];
       for (const t of [...d.traces, ...d.contraires]) expect(CLES_DE_TRACES, cle).toContain(t);
-      expect(d.traces.length > 0 || d.terreau !== undefined, cle).toBe(true);
+      expect(d.traces.length > 0 || d.terreau !== undefined, cle).toBe(cle !== "adventurers_hall");
       expect(d.traces.filter((t) => d.contraires.includes(t)), cle).toEqual([]);
       for (const p of Object.values(d.membres)) expect(p).toBeLessThanOrEqual(1);
     }

@@ -334,6 +334,7 @@ export async function faireVivreLesIntrigues(
     lues: menacesLues,
     intrigues: stored.map((s) => ({ id: s.block.entity_id, state: s.state })),
     regime: regimeAt(regimeDeBase, toWeek),
+    societe: settlement.history_present?.society,
     density: settings.solo_intrigue_density,
   });
   const entree: CityCatchUpInput = {
