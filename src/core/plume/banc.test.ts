@@ -10,7 +10,7 @@ const LOTS: readonly Lot<string>[] = [
   { lot: "o", symbole: "ouv", textes: ["Là,", "Ici,"] },
   { lot: "o-nuit", symbole: "ouv", si: ["moment:nuit"], textes: ["Dans le noir,"] },
 ];
-const tour = (...phrases: [string, string | null][]): TourDEssai => ({ lieu: "", jour: 1, heure: 1, action: "", texte: null, phrases: phrases.map(([texte, moule]) => ({ texte, moule })), replique: null });
+const tour = (...phrases: [string, string | null][]): TourDEssai => ({ lieu: "", jour: 1, heure: 1, action: "", texte: null, causes: [], phrases: phrases.map(([texte, moule]) => ({ texte, moule })), replique: null });
 
 describe("le compteur", () => {
   it("compte les générales, les précises et chaque emboîtement", () => {

@@ -20,6 +20,12 @@ export const SCENE: readonly Lot[] = [
   { lot: "passage", symbole: "passage", textes: ["Le temps a passé : {duree}.", "Il s'est écoulé {duree}.", "{duree} plus tard."] },
   // `{ou}` : le lieu, ou la pièce et son lieu.
   { lot: "arrivee", symbole: "arrivee", textes: ["Voici {ou}.", "L'arrivée se fait ici : {ou}.", "Un pas de plus, et c'est là : {ou}.", "Le décor change : {ou}.", "Nouvel endroit : {ou}."] },
+  // `{fond}` : une touche sensible en complément, « dans la pénombre » (V4-307).
+  { lot: "arrivee-fond", symbole: "arrivee", si: ["fond"], textes: ["Voici {ou}, {fond}.", "{ou}, {fond}.", "Un pas de plus, et c'est là, {fond} : {ou}."] },
+  { lot: "geste-fond", symbole: "geste.sans_air", si: ["fond"], textes: ["{fond}, {nom} {geste}.", "{nom} {geste}, {fond}.", "{nom}, {fond}, {geste}."] },
+  { lot: "geste-air-fond", symbole: "geste.avec_air", si: ["fond"], textes: ["{fond}, {nom} {geste}, l'air {air}.", "L'air {air}, {nom} {geste}, {fond}.", "{nom}, {fond}, {geste}, l'air {air}."] },
+  // Une touche seule : les mots viennent de `champsFr.ts`.
+  { lot: "touche", symbole: "touche", textes: ["{nom} {verbe}.", "{nom}, {adjectif}, {verbe}.", "{image}."] },
   { lot: "moment-aube", symbole: "moment", si: ["moment:aube"], textes: ["Le jour commence à peine.", "C'est l'heure où l'on se lève.", "L'aube est encore proche."] },
   { lot: "moment-matin", symbole: "moment", si: ["moment:matin"], textes: ["La matinée suit son cours.", "On est au matin.", "La journée est encore longue."] },
   { lot: "moment-midi", symbole: "moment", si: ["moment:midi"], textes: ["Midi est là, ou tout proche.", "On est au milieu de la journée.", "La journée en est à sa moitié."] },

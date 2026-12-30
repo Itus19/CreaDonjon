@@ -2,6 +2,8 @@ import { yearLength } from "../calendar/sortKey";
 import { dayOfYearNumber } from "../calendar/navigation";
 import type { CalendarConfig } from "../calendar/types";
 import { sceneCalendarDate, type GameTime } from "../rules/scene";
+import type { FamilleDeDenree } from "../economie/familles";
+import type { PriceListGroup } from "../schemas/blocks/priceList";
 import type { RoomsBlockData } from "../schemas/blocks/rooms";
 import { DEFAULT_WORLD_CLIMATE, type Climate } from "./climate";
 import { exposureHere, perceivedCues, type Exposure, type WeatherCue } from "./perceived";
@@ -26,6 +28,8 @@ export interface WeatherContext {
   elevationM?: number | null;
   /** V4-92 : le biome du lieu, pour la tempête de sable. */
   biome?: string | null;
+  /** V4-307 : ce que la carte des prix du lieu propose, pour ce qui s'y sent. */
+  offres?: readonly { group: PriceListGroup; family?: FamilleDeDenree }[];
 }
 
 export interface SceneWeather {
