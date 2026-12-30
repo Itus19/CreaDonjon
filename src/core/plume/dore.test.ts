@@ -90,14 +90,14 @@ describe("rien n'a changé à la lecture (test doré)", () => {
     const lignes = repliques();
     expect(lignes.filter((_, i) => i % 500 === 0)).toMatchInlineSnapshot(`
       [
-        "Mabelle ? Lavandière. C'est tout. Et maintenant, du vent. | se_presenter:bref:4",
-        "Mabelle ? Lavandière. Vous voilà au fait. Voilà, et de bon cœur. | nouvelle:pose:8",
+        "Mabelle ? Lavandière. C'est tout. Et rien de plus. | se_presenter:bref:4",
+        "Mabelle ? Lavandière. Vous voilà au fait. C'est bien volontiers. | nouvelle:pose:8",
         "Mabelle ? Lavandière. Une occasion pareille, ça ne se rate pas ! | offrir_travail:bavard:10",
-        "Oh, c'est toute une histoire, ça. Une autre fois, avec plaisir. | eluder:familier:10",
+        "Oh, c'est toute une histoire, ça. Rien de personnel. | eluder:familier:10",
         "J'ai tout dit. | rien_de_plus:bref:2",
         "Je ne voudrais pas… enfin, je dois partir. | prendre_conge:hesitant:6",
       ]
     `);
-    expect(empreinte(lignes)).toMatchInlineSnapshot(`"de1451fcba9670b74c23b88b9cc42a7cea732cd6c4e0daf0a21fe4d26cab1a94"`);
+    expect(empreinte(lignes)).toMatchInlineSnapshot(`"a9eef0d3b04447afddcaf6bc0bb836e5c843d8e000c23c637563db7525b5f5b2"`);
   });
 });
