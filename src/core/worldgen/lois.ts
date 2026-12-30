@@ -1,5 +1,6 @@
 import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree } from "../economie/familles";
 import type { Politique } from "../economie/politiques";
+import { ASSIETTES, type Assiette } from "./finances";
 import type { Groupe } from "./groupes";
 import type { LoiDeFamille } from "./parente";
 import type { CleDeTrace } from "./reponses";
@@ -26,6 +27,8 @@ export type Loi =
   | { sorte: "trace"; trace: CleDeTraceLoi }
   | { sorte: "bondage"; forme: FormeDeServitude }
   | { sorte: "vice"; commerce: CommerceDeLOmbre; statut: Exclude<StatutLegal, "free"> }
+  /** V4-340 — l'impôt de l'État, par son assiette (`finances.ts`). */
+  | { sorte: "fiscal"; assiette: Assiette }
   /** Une demande refusée (`demandes.ts`) : le refus lui-même est un tort, pour qui l'a essuyé. */
   | { sorte: "refusal"; demande: string };
 
@@ -48,6 +51,8 @@ export function cleDeLoi(l: Loi): string {
       return `bondage:${l.forme}`;
     case "vice":
       return `vice:${l.commerce}:${l.statut}`;
+    case "fiscal":
+      return `fiscal:${l.assiette}`;
     case "refusal":
       return `refusal:${l.demande}`;
   }
@@ -60,6 +65,7 @@ export function loiDeLaCle(cle: string): Loi | null {
   if (sorte === "trace" && estUneTraceLoi(a)) return { sorte, trace: a };
   if (sorte === "bondage" && a in EFFETS_DE_LA_SERVITUDE) return { sorte, forme: a as FormeDeServitude };
   if (sorte === "vice" && (COMMERCES_DE_L_OMBRE as readonly string[]).includes(a) && b in EFFETS_DU_VICE) return { sorte, commerce: a as CommerceDeLOmbre, statut: b as Exclude<StatutLegal, "free"> };
+  if (sorte === "fiscal" && (ASSIETTES as readonly string[]).includes(a)) return { sorte, assiette: a as Assiette };
   if (sorte === "refusal" && a !== "") return { sorte, demande: cle.slice("refusal:".length) };
   return null;
 }
@@ -77,6 +83,8 @@ export const CIBLES = [
   "sellers", "guild", "buyers",
   /** Qui vend sans enseigne. */
   "smugglers",
+  /** Qui cultive ou élève ; qui commerce ; qui a un métier d'atelier. */
+  "tillers", "merchants", "crafts",
   "council", "temple", "school", "minorities", "first_faith", "other_faiths", "houses", "bonded",
 ] as const;
 export type Cible = (typeof CIBLES)[number];
@@ -148,6 +156,22 @@ export const EFFETS_DU_VICE: Readonly<Record<Exclude<StatutLegal, "free">, reado
   banned: [L("outcasts", "purse", -1), L("outcasts", "safety", -1), L("workers", "liberty", -1), L("smugglers", "purse", 1), L("clergy", "rank", 1)],
 };
 
+/**
+ * V4-340 (§7.2) — sur qui pèse chaque assiette. Le clergé et le rang n'y sont
+ * que là où personne n'échappe : une exemption est une ligne absente. Toute
+ * personne qui travaille la terre n'a pas son métier sur la page : la classe
+ * qui travaille porte la récolte avec elle.
+ */
+export const EFFETS_DE_L_IMPOT: Readonly<Record<Assiette, readonly LigneDEffet[]>> = {
+  heads: [L("workers", "purse", -2), L("outcasts", "purse", -2)],
+  land: [L("owners", "purse", -1)],
+  land_tenancy: [L("workers", "purse", -1), L("tillers", "purse", -1)],
+  harvest: [L("workers", "purse", -1), L("tillers", "purse", -1)],
+  gates: [L("merchants", "purse", -1)],
+  sales: [L("everyone", "purse", -1)],
+  trades: [L("crafts", "purse", -1)],
+};
+
 const EFFETS_D_UN_REFUS: readonly LigneDEffet[] = [L("everyone", "rank", -1), L("everyone", "liberty", -1)];
 
 /** La valeur qu'une loi heurte là où elle est haute : ce qui rend un tort intolérable (§2.9, « la norme violée »). */
@@ -176,10 +200,10 @@ export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | 
 };
 
 export const lignesDe = (l: Loi): readonly LigneDEffet[] =>
-  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : l.sorte === "vice" ? EFFETS_DU_VICE[l.statut] : EFFETS_D_UN_REFUS;
+  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : l.sorte === "vice" ? EFFETS_DU_VICE[l.statut] : l.sorte === "fiscal" ? EFFETS_DE_L_IMPOT[l.assiette] : EFFETS_D_UN_REFUS;
 
 export function normeHeurtee(l: Loi): Valeur | null {
-  if (l.sorte === "refusal") return null;
+  if (l.sorte === "refusal" || l.sorte === "fiscal") return null;
   if (l.sorte === "vice") return l.statut === "banned" ? "pleasure" : null;
   return NORME_HEURTEE[l.sorte === "edict" ? l.politique : l.sorte === "trace" ? l.trace : "bondage"] ?? null;
 }
@@ -219,6 +243,18 @@ const GUILDES: ReadonlySet<string> = new Set<CleDInstitution>(["merchant_guild",
 const classeDe = (g: Groupe): Classe | null => (g.genre === "class" ? (g.cle as Classe) : g.genre === "institution" ? INSTITUTIONS[g.cle as CleDInstitution].classe : null);
 const institution = (g: Groupe, cle: CleDInstitution) => g.genre === "institution" && g.cle === cle;
 
+const DE_LA_TERRE: ReadonlySet<FamilleDeDenree> = new Set(["grain", "produce", "livestock"]);
+/** Le métier qui vend des épices est celui qui revend tout ; un tisserand vend aussi du drap, sans commercer. */
+const DU_NEGOCE: ReadonlySet<FamilleDeDenree> = new Set(["spices"]);
+const DES_ATELIERS: ReadonlySet<FamilleDeDenree> = new Set(["cloth", "craft", "iron", "precious", "timber", "stone"]);
+const vendUneDe = (g: Groupe, familles: ReadonlySet<FamilleDeDenree>) => {
+  if (g.genre !== "trade") return false;
+  const siennes = denreesDuMetier(g.cle);
+  // Qui revend de tout ou élève des bêtes n'est pas d'un atelier.
+  if (familles === DES_ATELIERS && siennes.some((f) => DU_NEGOCE.has(f) || DE_LA_TERRE.has(f))) return false;
+  return siennes.some((f) => familles.has(f));
+};
+
 /** Ce groupe est-il celui que la ligne vise ? Une institution porte l'intérêt de sa classe, en plus du sien. */
 export function estVise(g: Groupe, qui: Cible, l: Loi): boolean {
   // Un refus ne se pèse que pour le groupe qui a demandé : la contestation le nomme.
@@ -244,6 +280,12 @@ export function estVise(g: Groupe, qui: Cible, l: Loi): boolean {
       return !vend && (classeDe(g) === "workers" || classeDe(g) === "outcasts" || (g.genre === "trade" && famille !== null && FAMILLES_NOURRICIERES.has(famille))) && !GUILDES.has(g.cle);
     case "smugglers":
       return institution(g, "smugglers");
+    case "tillers":
+      return vendUneDe(g, DE_LA_TERRE);
+    case "merchants":
+      return institution(g, "merchant_guild") || vendUneDe(g, DU_NEGOCE);
+    case "crafts":
+      return institution(g, "craft_guilds") || vendUneDe(g, DES_ATELIERS);
     case "council":
       return institution(g, "town_council");
     case "temple":

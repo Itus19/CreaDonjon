@@ -367,7 +367,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-337](backlog-v4/14-la-simulation-eprouvee/337-les-morceaux-lisent-l-envers.md) | ☑ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
 | [V4-338](backlog-v4/14-la-simulation-eprouvee/338-l-envers-dans-l-histoire.md) | ☑ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
 | [V4-339](backlog-v4/14-la-simulation-eprouvee/339-l-envers-en-jeu.md) | ☑ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
-| [V4-340](backlog-v4/14-la-simulation-eprouvee/340-le-regime-fiscal-et-les-armes.md) | ☐ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
+| [V4-340](backlog-v4/14-la-simulation-eprouvee/340-le-regime-fiscal-et-les-armes.md) | ☑ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
 | [V4-341](backlog-v4/14-la-simulation-eprouvee/341-la-depense-et-la-levee-dans-l-histoire.md) | ☐ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
 | [V4-342](backlog-v4/14-la-simulation-eprouvee/342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☐ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
 | [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |

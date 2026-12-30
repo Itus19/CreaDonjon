@@ -5,6 +5,7 @@ import type { FaitDuRegime } from "./deplacements";
 import type { GenreDeGroupe } from "./groupes";
 import type { Loi } from "./lois";
 import type { AxeDuRegime, Regime } from "./regimeAxes";
+import type { Assiette } from "./finances";
 import { TRACES } from "./reponses";
 import type { FormeDeServitude } from "./servitude";
 import { INSTITUTIONS, type Classe, type CleDInstitution } from "./societe";
@@ -19,6 +20,10 @@ const sansArticle: Record<FormeDeServitude, string> = {
 const COMMERCE: Record<CommerceDeLOmbre, string> = { drugs: "les drogues", gambling: "le jeu", brothels: "les maisons closes", pits: "les combats" };
 const STATUT: Record<Exclude<StatutLegal, "free">, string> = { taxed: "la taxe sur", regulated: "la règle sur", state_run: "la régie sur", banned: "l'interdit sur" };
 
+const IMPOT_FR: Record<Assiette, string> = {
+  heads: "l'impôt par tête", land: "l'impôt sur la terre", land_tenancy: "l'impôt sur la terre", harvest: "la dîme sur la récolte", gates: "le péage des portes", sales: "la taxe sur les ventes", trades: "l'impôt des métiers",
+};
+
 /** « l'édit « Taxe sur du sel » », « le servage ». */
 export function direLaLoi(l: Loi): string {
   switch (l.sorte) {
@@ -30,6 +35,8 @@ export function direLaLoi(l: Loi): string {
       return sansArticle[l.forme];
     case "vice":
       return `${STATUT[l.statut]} ${COMMERCE[l.commerce]}`;
+    case "fiscal":
+      return IMPOT_FR[l.assiette];
     case "refusal": {
       const d = demandeDeLaCle(l.demande);
       return `le refus ${d ? `d'accorder ${direLaDemande(d)}` : "du pouvoir"}`;
