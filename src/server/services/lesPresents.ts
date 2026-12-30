@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { confidencesPossibles } from "@/src/core/psyche/aveux";
+import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { creatureVue, type VuDansLaPiece } from "@/src/core/plume/premiereVue";
 import { deguisementDe, FACETTE_NATURE } from "@/src/core/rules/deguisements";
@@ -11,6 +12,7 @@ import { lireLesTraits } from "@/src/core/worldgen/traits";
 import { estLEncadre } from "@/src/server/services/traitsDeFamille";
 import { parlerConnu } from "@/src/core/rules/observations";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
+import { zPronouns } from "@/src/core/rules/pronouns";
 import type { SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, archetypeCalcule, graineCalculee } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -43,6 +45,13 @@ export function quiPeutParler(scene: SceneState, playerEntityId: string): string
     .map((x) => x.entityId);
 }
 
+const lisible = (b: { visibility_level: string }) => b.visibility_level === "public" || b.visibility_level === "players";
+
+function ceQueSaPageMontre(fiche: unknown, encadres: readonly { data: unknown }[]): NonNullable<PresentQuiParle["su"]> {
+  const genres = gendersFromPronounSets(zPronouns.safeParse((fiche as { pronouns?: unknown } | null | undefined)?.pronouns).data?.sets ?? []);
+  return { genre: genres.length === 1 ? genres[0]! : "inconnu", metier: metierDesEntrees(encadres.flatMap((b) => zInfoboxBlockData.safeParse(b.data).data?.entries ?? [])) };
+}
+
 /** Les présents de la pièce qui peuvent agir, avec leur fiche ; puis les esquisses, sans fiche. */
 export async function lireLesPresents(supabase: TypedClient, p: { campaignId: string; playerEntityId: string }, scene: SceneState, ids: string[]): Promise<PresentQuiParle[]> {
   return (await lireLaPiece(supabase, p, scene, ids)).presents;
@@ -67,7 +76,7 @@ export async function lireLaPiece(supabase: TypedClient, p: { campaignId: string
       : await Promise.all([
           listEntitiesByIds(supabase, ids),
           knownAsByTarget(supabase, p.playerEntityId),
-          listBlocksByTypesForEntities(supabase, ids, ["personality", "infobox", "statblock", "inventory"]),
+          listBlocksByTypesForEntities(supabase, ids, ["personality", "infobox", "statblock", "inventory", "character"]),
           listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: ids, targetEntityId: p.playerEntityId }),
           listRuntimeStatesForCampaign(supabase, { campaignId: p.campaignId, entityIds: ids }),
           listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: ids, userId: null }),
@@ -116,9 +125,11 @@ export async function lireLaPiece(supabase: TypedClient, p: { campaignId: string
         humeur: scene.present.find((x) => x.entityId === id)?.disposition,
         aUneFiche: fiche !== undefined,
         // Ce que sa page montre déjà à la personne qui joue n'est plus une confidence.
-        confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: ["public", "players"].includes(lire("personality")[0]!.visibility_level) } }) : [],
+        confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: lisible(lire("personality")[0]!) } }) : [],
         sait: savoirs.filter((k) => k.knowerId === id),
         metier: metierDesEntrees(infobox),
+        // Connu sous un surnom, il n'a pas encore livré qui il est : ni métier ni genre ne sortent de sa page (règle 5).
+        ...(surnoms.has(id) ? {} : { su: ceQueSaPageMontre(lire("character").filter(lisible)[0]?.data, lire("infobox").filter(lisible)) }),
       },
     ];
   });

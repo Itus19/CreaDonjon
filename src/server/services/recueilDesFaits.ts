@@ -24,6 +24,12 @@ export const lePersonnage = (c: { entityId: string; entityName: string; characte
 /** Rend la phrase du fait, et le range. */
 export const dire = (f: FaitADire): string => fait(recueil.getStore() ?? [], f);
 /** Range des faits que le noyau a déjà mis en phrases. */
-export const recevoir = (types: readonly FaitNarrable[]): void => void recueil.getStore()?.push(...types);
+export function recevoir(types: readonly FaitNarrable[]): void {
+  const recus = recueil.getStore();
+  if (!recus) return;
+  // Chaque module numérote les siens à partir de zéro : ils prennent la suite du recueil, liens compris.
+  const neufs = new Map(types.map((t, i) => [t.id, String(recus.length + i)]));
+  recus.push(...types.map(({ lien, ...t }) => ({ ...t, id: neufs.get(t.id)!, ...(lien && neufs.has(lien.vers) ? { lien: { ...lien, vers: neufs.get(lien.vers)! } } : {}) })));
+}
 /** Ce qui a été dit jusqu'ici. */
 export const faitsRecueillis = (): readonly FaitNarrable[] => [...(recueil.getStore() ?? [])];

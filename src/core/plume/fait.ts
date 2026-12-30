@@ -166,6 +166,7 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
     return r.length - 1;
   };
   const prises = new Set<number>();
+  const gardes: string[] = [];
   const f = types.flatMap((t) => {
     const phrase = phraseParDefaut(t);
     // Deux phrases identiques gardent chacune son rang.
@@ -173,6 +174,7 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
     const p = seule >= 0 ? seule : phrases.findIndex((x) => x !== phrase && x.includes(phrase));
     if (p < 0) return [];
     if (seule >= 0) prises.add(p);
+    gardes.push(t.id);
     const n = t.mesures ? (sansVide(Object.fromEntries(MESURES.map((m) => [COURTES[m], t.mesures![m]]))) as Record<string, number>) : undefined;
     return sansVide({
       s: t.sorte, p, a: personne(t.acteur), c: personne(t.cible), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
@@ -180,6 +182,12 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
       o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, w: t.sauvegarde, q: t.texte,
     });
   });
+  // Relu, un fait a pour identifiant son rang ici : les liens le suivent, et tombent avec un fait gardé ailleurs.
+  for (const x of f) {
+    const vers = x.l ? gardes.indexOf(x.l[0]) : -1;
+    if (x.l && vers >= 0) x.l = [String(vers), x.l[1]];
+    else delete x.l;
+  }
   return f.length > 0 ? { v: 1, r, f } : null;
 }
 

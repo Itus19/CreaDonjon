@@ -7,8 +7,10 @@ import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
 import type { VueADire } from "../plume/premiereVue";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
-import { accordable, compter, type Accordable } from "../plume/accord";
+import { accordable, compter, nomme, type Accordable } from "../plume/accord";
 import { developper } from "../plume/grammaire";
+import type { Genre } from "../plume/fait";
+import { attaqueDe, INDISPENSABLE, LONGUEURS, planifier, sEnchaine, suivreLesMentions, type ElementDuRecit } from "../plume/plan";
 import type { Symbole } from "../plume/symboles";
 import type { FaitDePresent } from "./presentsDuTour";
 import type { GameTime, Lighting } from "./scene";
@@ -25,7 +27,8 @@ import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/p
  * dans celui-ci tant qu'il en reste une autre. Les tournures viennent de la
  * grammaire de la plume (V4-304, `specs/plume-du-moteur.md`).
  *
- * Le geste du personnage ouvre le texte (V4-319). Rien à dire (aucun geste lu,
+ * Le plan (V4-306, `plume/plan.ts`) décide de ce qui se dit, dans quel ordre,
+ * et de ce qui va d'un trait. Le geste du personnage ouvre le texte (V4-319). Rien à dire (aucun geste lu,
  * personne ne bouge, le temps n'a pas changé) : pas de texte, sans remplissage.
  * Module PUR.
  */
@@ -49,7 +52,8 @@ export interface SceneADire {
   presences: number | null;
   /** Les allées et venues, sous le nom que le personnage connaît. Un événement porte sa phrase entière. */
   mouvements: readonly { nom: string; change: "arrive" | "leave" | "event" }[];
-  gestes: readonly Pick<FaitDePresent, "nom" | "geste" | "air" | "voix">[];
+  /** `genre` et `reprises` (« l'aubergiste ») : seulement ce que le personnage sait (V4-306, règle 5). */
+  gestes: readonly (Pick<FaitDePresent, "nom" | "geste" | "air" | "voix"> & { genre?: Genre; reprises?: readonly string[] })[];
   /** Des phrases déjà faites, dites telles quelles : ce qu'un présent dit, qui répond à un appel. */
   phrases: readonly string[];
   /**
@@ -74,12 +78,10 @@ export interface TexteDeScene {
   phrases: { texte: string; moule: string | null }[];
   /** V4-307 : la cause de chaque touche sensible du texte, pour le banc et la vérification. */
   causes: { champ: string; cause: string }[];
-  /** V4-320 : ce qui a bien été décrit, une phrase coupée ne compte pas. */
+  /** V4-320 : ce qui a bien été décrit ; une phrase restée sans tournure ne compte pas. */
   decrits: { id: string; facettes: readonly string[] }[];
 }
 
-/** Au-delà, les phrases les moins utiles sortent. */
-export const PHRASES_MAX = 5;
 /** En dessous, le temps qui passe ne se dit pas. */
 const MINUTES_QUI_SE_DISENT = 60;
 const NOMS_MAX = 3;
@@ -124,8 +126,51 @@ export function cleDuTemps(meteo: NonNullable<SceneADire["meteo"]>): string {
   return ditDuTemps(meteo, "midi")?.cle ?? "rien";
 }
 
-/** Plus le rang est grand, plus vite la phrase cède sa place. */
-const RANG = { personnage: -1, phrase: 0, mouvement: 1, arrivee: 2, vue: 2.5, geste: 3, passage: 4, temps: 5, touche: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
+/**
+ * Ce que pèse chaque sorte de phrase, et son rang de lecture (V4-306). L'arrivée, les allées et venues et ce qui
+ * se dit sont toujours dits ; le reste cède sa place, du plus léger au plus lourd.
+ */
+const PLACE = {
+  passage: { ordre: 0, poids: 4 },
+  arrivee: { ordre: 1, poids: INDISPENSABLE },
+  // Une description a sa place en plus (V4-320) : elle ne vient qu'une fois.
+  lieu_vu: { ordre: 1.5, poids: INDISPENSABLE },
+  vue: { ordre: 9.5, poids: INDISPENSABLE },
+  moment: { ordre: 2, poids: 1 },
+  lumiere: { ordre: 3, poids: 2 },
+  temps: { ordre: 4, poids: 3 },
+  touche: { ordre: 5, poids: 3 },
+  decor: { ordre: 6, poids: 4 },
+  presences: { ordre: 7, poids: 2 },
+  mouvement: { ordre: 8, poids: INDISPENSABLE },
+  evenement: { ordre: 9, poids: INDISPENSABLE },
+  geste: { ordre: 10, poids: 3 },
+  voix: { ordre: 10, poids: 4 },
+  parole: { ordre: 11, poids: INDISPENSABLE },
+} as const;
+/** Sa fatigue ou sa faim regardent le personnage de plus près que l'odeur du lieu. */
+const CE_QUE_SENT_LE_CORPS = 4;
+type SorteDePhrase = keyof typeof PLACE;
+
+type Geste = SceneADire["gestes"][number];
+/** Un élément du plan, et de quoi l'écrire. */
+interface Element extends ElementDuRecit {
+  sorte: SorteDePhrase;
+  symbole?: Symbole;
+  cases?: Readonly<Record<string, string>>;
+  noms?: Readonly<Record<string, Accordable>>;
+  geste?: Geste;
+  touche?: Deduction;
+  vue?: VueADire;
+  /** Une phrase déjà faite. */
+  texte?: string;
+}
+interface Ecrite {
+  texte: string;
+  tournures: string[];
+  detail?: string;
+  touche?: Deduction;
+}
 
 /** Comment une touche se retient d'un texte à l'autre, parmi les tournures. */
 const CHAMP = "champ:";
@@ -133,10 +178,21 @@ const CHAMP = "champ:";
 const UNE_TOUCHE_SUR = 3;
 
 /** Les phrases qui peuvent porter une touche en complément. */
-const SE_GLISSE: ReadonlySet<Symbole> = new Set<Symbole>(["arrivee", "geste.avec_air", "geste.sans_air"]);
+const SE_GLISSE: ReadonlySet<Symbole | undefined> = new Set<Symbole>(["arrivee", "geste.avec_air", "geste.sans_air"]);
+
+/** Ce que le plan peut dire d'un trait. La façon de parler suit son geste : « sa » voix ne doit désigner que cette personne. */
+function seFondent(a: Element, b: Element): boolean {
+  if (b.geste?.voix || a.geste?.voix) return false;
+  if (b.sorte === "moment") return a.sorte === "arrivee";
+  return b.sorte === "geste" && (a.sorte === "presences" ? a.symbole !== "presences.aucune" : a.sorte === "geste" || a.symbole === "venue.une");
+}
+
+/** « essuie une chope, l'air las ». */
+const gesteEtAir = (g: Geste) => (g.air ? `${g.geste}, l'air ${g.air}` : g.geste);
+/** Une incise se referme avant ce qui suit : « essuie une chope, l'air las, et Bran sort ». */
+const fermerLIncise = (texte: string, geste: string | undefined) => (geste?.includes(",") ? texte.replace(new RegExp(`(${geste.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?= (?:et|pendant|alors|tandis) )`, "u"), "$1,") : texte);
 
 export function direLaScene(s: SceneADire): TexteDeScene | null {
-  const phrases: { rang: number; texte: string; tournures: string[]; detail?: string; touche?: Deduction; vue?: VueADire }[] = [];
   const dejaDites = new Set(s.dejaDites);
   const moment = momentDuJour(s.moment.hour);
   const temps = s.meteo && ditDuTemps(s.meteo, moment);
@@ -158,111 +214,186 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     const i = rngDesTouches.nextInt(mots.length);
     return { texte: mots[i]!, id: `${d.champ}.${sorte}:${i}` };
   };
-  /** La touche qui cherche une phrase où se glisser ; `null` une fois placée. */
-  const aGlisser = touches.find((d) => CHAMPS_FR[d.champ].fonds.length > 0);
-  let fond: { texte: string; id: string; touche: Deduction } | null = aGlisser ? { ...unMot(aGlisser, "fonds"), touche: aGlisser } : null;
   /** Ce qu'une touche dit déjà : la lumière, le temps. */
   const redirait = (situation: Situation) => touches.some((d) => sAppuieSur(d, conditionsVraies(situation)));
-
-  /** `sorte` et `repere` font la graine : la même phrase du même tour se tire pareil. */
-  const dire = (rang: number, sorte: string, symbole: Symbole, cases: Readonly<Record<string, string>> = {}, repere = "", noms: Readonly<Record<string, Accordable>> = {}) => {
-    const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, sorte, repere));
-    const glissee = fond && SE_GLISSE.has(symbole) ? fond : null;
-    const dite = glissee
-      ? developper(PLUME, { symbole, vraies: new Set([...vraies, "fond"]), cases: { ...cases, fond: glissee.texte }, noms, dejaDites, rng })
-      : developper(PLUME, { symbole, vraies, cases, noms, dejaDites, rng });
-    if (!dite) return;
-    if (glissee && dite.texte.includes(glissee.texte)) {
-      fond = null;
-      phrases.push({ rang, texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${glissee.touche.champ}`], detail: glissee.id, touche: glissee.touche });
-      for (const t of dite.tournures) dejaDites.add(t);
-      return;
-    }
-    // Deux gestes du même tour ne prennent pas la même tournure non plus.
-    for (const t of dite.tournures) dejaDites.add(t);
-    phrases.push({ rang, texte: majuscule(dite.texte), tournures: dite.tournures });
-  };
-
-  const duPersonnage = s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : [];
-  for (const g of duPersonnage) {
-    for (const t of g.tournures) dejaDites.add(t);
-    phrases.push({ rang: RANG.personnage, ...g });
-  }
-  /** Une chose décrite tient en une seule entrée : ses phrases sortent ou restent ensemble. */
-  const decrire = (vue: VueADire) => {
-    const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, "vue", vue.id));
-    const dites = vue.phrases.flatMap((p) => {
-      const d = developper(PLUME, { symbole: p.symbole, vraies: conditionsVraies(p.situation), cases: p.cases, dejaDites, rng, garder: (t) => t.si.includes("deux_traits") === (p.situation.deux_traits === true) });
-      for (const t of d?.tournures ?? []) dejaDites.add(t);
-      return d ? [d] : [];
-    });
-    if (dites.length === 0) return;
-    const detail = vue.phrases.flatMap((p) => p.detail ?? []).join("+");
-    phrases.push({ rang: RANG.vue, texte: dites.map((d) => majuscule(d.texte)).join(" "), tournures: dites.flatMap((d) => d.tournures), ...(detail ? { detail } : {}), vue });
-  };
-
-  if (longtemps) dire(RANG.passage, "passage", "passage", { duree: dureeDite(s.ecoulees!) });
-  if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu }, "", s.piece ? {} : { lieu: accordable(s.lieu) });
-  if (s.entre && s.lieuVu) decrire(s.lieuVu);
-  if (s.entre || longtemps) {
-    dire(RANG.moment, `moment-${moment}`, "moment");
-    if (s.lumiere !== "bright" && !redirait({ lumiere: s.lumiere })) dire(RANG.lumiere, `lumiere-${s.lumiere}`, "lumiere");
-  }
   const tempsDejaDit = temps !== null && redirait(temps.situation);
-  if (temps && !tempsDejaDit) dire(RANG.temps, temps.cle, temps.symbole);
-  const placeDesTouches = phrases.length;
-  if (s.entre) {
-    if (s.reperes.length > 0 && !s.lieuVu?.dejaVu) dire(RANG.decor, "decor", "decor", { reperes: s.reperes.join(" ; ") });
-    if (s.presences === 0) dire(RANG.presences, "personne", "presences.aucune");
-    else if (s.presences === 1) dire(RANG.presences, "une-presence", "presences.une");
-    else if (s.presences !== null) dire(RANG.presences, "presences", "presences.plusieurs", { nombre: nombreDit(s.presences) });
-  }
 
-  for (const v of s.vues ?? []) decrire(v);
+  // 1. Ce qu'il y a à dire.
+  const lieu = nomme(accordable(s.lieu)) ?? s.lieu;
+  const elements: Element[] = [];
+  const ajouter = (sorte: SorteDePhrase, e: Omit<Partial<Element>, "sorte">): Element => {
+    const element: Element = { id: String(elements.length), sorte, ...PLACE[sorte], ...e };
+    elements.push(element);
+    return element;
+  };
+  if (longtemps) ajouter("passage", { symbole: "passage", cases: { duree: dureeDite(s.ecoulees!) } });
+  const arrivee = s.entre ? ajouter("arrivee", { symbole: "arrivee", cases: { ou: s.piece ? `${s.piece}, ${lieu}` : lieu }, noms: s.piece ? {} : { lieu: accordable(s.lieu) } }) : null;
+  if (s.entre && s.lieuVu && s.lieuVu.phrases.length > 0) ajouter("lieu_vu", { vue: s.lieuVu });
+  if (s.entre || longtemps) {
+    // On arrive À cette heure : les deux vont ensemble.
+    ajouter("moment", { symbole: "moment", ...(arrivee ? { lien: { vers: arrivee.id, sorte: "simultane" as const } } : {}) });
+    if (s.lumiere !== "bright" && !redirait({ lumiere: s.lumiere })) ajouter("lumiere", { symbole: "lumiere" });
+  }
+  if (temps && !tempsDejaDit) ajouter("temps", { symbole: temps.symbole });
+  let presences: Element | null = null;
+  if (s.entre) {
+    if (s.reperes.length > 0 && !s.lieuVu?.dejaVu) ajouter("decor", { symbole: "decor", cases: { reperes: s.reperes.join(" ; ") } });
+    if (s.presences !== null)
+      presences = ajouter("presences", s.presences === 0 ? { symbole: "presences.aucune" } : s.presences === 1 ? { symbole: "presences.une" } : { symbole: "presences.plusieurs", cases: { nombre: nombreDit(s.presences) } });
+  }
   for (const [change, sorte] of [["leave", "depart"], ["arrive", "venue"]] as const) {
     const noms = [...new Set(s.mouvements.filter((m) => m.change === change).map((m) => m.nom))];
     if (noms.length === 0) continue;
-    const forme = noms.length === 1 ? "une" : "plusieurs";
-    dire(RANG.mouvement, `${sorte}-${forme}`, `${sorte}.${forme}`, { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) }, "", noms.length === 1 ? { qui: accordable(noms[0]!) } : {});
+    const seul = noms.length === 1 ? noms[0]! : null;
+    ajouter("mouvement", {
+      symbole: `${sorte}.${seul === null ? "plusieurs" : "une"}`,
+      cases: { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) },
+      ...(seul === null ? {} : { acteur: seul, noms: { qui: accordable(seul) } }),
+    });
   }
-  for (const m of s.mouvements) if (m.change === "event") phrases.push({ rang: RANG.mouvement, texte: majuscule(m.nom), tournures: [] });
+  for (const m of s.mouvements) if (m.change === "event") ajouter("evenement", { texte: majuscule(m.nom) });
+
+  for (const vue of s.vues ?? []) ajouter("vue", { vue });
 
   const restantes = [...s.phrases];
+  let gesteDAvant: Element | null = null;
   for (const g of s.gestes) {
     // La même personne agit puis parle : une phrase, un seul nom. Une négation (« n'a rien entendu ») garde la sienne.
     const i = restantes.findIndex((p) => p.startsWith(`${g.nom} `) && !/^n(?:e |')/.test(p.slice(g.nom.length + 1)));
-    if (i >= 0) {
-      const [parole] = restantes.splice(i, 1);
-      dire(RANG.phrase, "geste-parole", "geste.puis_parole", { nom: g.nom, geste: g.geste, suite: parole!.slice(g.nom.length + 1) }, g.nom);
-    } else if (g.air) dire(RANG.geste, "geste-air", "geste.avec_air", { nom: g.nom, geste: g.geste, air: g.air }, g.nom);
-    else dire(RANG.geste, "geste", "geste.sans_air", { nom: g.nom, geste: g.geste }, g.nom);
-    if (g.voix) dire(RANG.geste, "voix", "voix", { voix: g.voix.replace(...TICS) }, g.nom);
+    const parole = i >= 0 ? restantes.splice(i, 1)[0]!.slice(g.nom.length + 1) : null;
+    const element: Element = parole
+      ? ajouter("parole", { symbole: "geste.puis_parole", acteur: g.nom, cases: { geste: g.geste, suite: parole } })
+      : // Les gestes d'un même tour se font au même moment : le moteur les a tirés ensemble.
+        ajouter("geste", { symbole: g.air ? "geste.avec_air" : "geste.sans_air", acteur: g.nom, geste: g, cases: { geste: g.geste, ...(g.air ? { air: g.air } : {}) }, ...(gesteDAvant ?? presences ? { lien: { vers: (gesteDAvant ?? presences)!.id, sorte: "simultane" as const } } : {}) });
+    if (!parole) gesteDAvant = element;
+    if (g.voix) ajouter("voix", { ordre: element.ordre, symbole: "voix", cases: { voix: g.voix.replace(...TICS) }, lien: { vers: element.id, sorte: "suite" } });
   }
-  for (const p of restantes) phrases.push({ rang: RANG.phrase, texte: p, tournures: [] });
+  for (const p of restantes) ajouter("parole", { texte: p });
 
-  // Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
-  if (phrases.length === 0 && !tempsDejaDit) return null;
-  const seules = touches.filter((d) => !phrases.some((p) => p.touche === d)).map((touche) => {
+  // 2. Le plan. Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
+  if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length) return null;
+  const longueur = (s.entre ? LONGUEURS.arrivee : longtemps ? LONGUEURS.temps_passe : LONGUEURS.calme) + elements.filter((e) => e.vue).length;
+  const seules = touches.map((touche, i): Element => ({ id: `touche-${i}`, sorte: "touche", ...PLACE.touche, touche, ...(touche.champ.startsWith("corps_") ? { poids: CE_QUE_SENT_LE_CORPS } : {}) }));
+  const prevoir = (dites: readonly Element[]) => planifier([...elements, ...dites], { longueur, seFondent: (a, b) => seFondent(a, b) && !(aGlisser && b.sorte === "moment") }).phrases;
+  /** La touche qui cherche une phrase où se glisser. */
+  let aGlisser: Element | null = seules.find((x) => CHAMPS_FR[x.touche!.champ].fonds.length > 0) ?? null;
+  let prevues = prevoir(seules.filter((x) => x !== aGlisser));
+  if (aGlisser && !prevues.some((p) => p.elements.length === 1 && SE_GLISSE.has(p.elements[0].symbole))) {
+    aGlisser = null;
+    prevues = prevoir(seules);
+  }
+
+  // 3. L'écriture, phrase après phrase : chacune sait par quoi s'ouvrait celle d'avant, et qui elle nommait.
+  const connus = new Map(s.gestes.map((g) => [g.nom, g]));
+  const tousLesNoms = [...new Set([...connus.keys(), ...s.mouvements.filter((m) => m.change !== "event").map((m) => m.nom), ...(s.vues ?? []).flatMap((v) => v.phrases[0]?.cases.nom ?? []), ...(s.geste?.personne === "il" ? [s.geste.nom] : [])])];
+  const mentions = suivreLesMentions([...connus.values()].map((g) => ({ nom: g.nom, accord: accordable(g.nom, { genre: g.genre ?? "inconnu" }), reprises: g.reprises ?? [] })));
+  let avant: { texte: string; attaque: string } | null = null;
+  const ecrites: Ecrite[] = [];
+  const poser = (e: Ecrite, nommes: readonly string[] = [], commeNommes: readonly string[] = []) => {
+    for (const t of e.tournures) dejaDites.add(t);
+    ecrites.push(e);
+    const bas = e.texte.toLocaleLowerCase("fr");
+    mentions.phraseDite([...new Set([...nommes, ...tousLesNoms.filter((n) => bas.includes(n.toLocaleLowerCase("fr")))])]);
+    avant = { texte: e.texte, attaque: attaqueDe(e.texte, [...tousLesNoms, ...commeNommes]) };
+  };
+  /** `repere` fait la graine : la même phrase du même tour se tire pareil. */
+  const ecrire = (symbole: Symbole, repere: string, d: { cases?: Readonly<Record<string, string>>; noms?: Readonly<Record<string, Accordable>>; nommes?: readonly string[]; dits?: readonly string[]; glisser?: Element | null }): "dite" | "glissee" | null => {
+    const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, symbole, repere));
+    const fond = d.glisser ? unMot(d.glisser.touche!, "fonds") : null;
+    const dite = developper(PLUME, {
+      symbole,
+      vraies: fond ? new Set([...vraies, "fond"]) : vraies,
+      cases: { ...d.cases, ...(fond ? { fond: fond.texte } : {}) },
+      ...(d.noms ? { noms: d.noms } : {}),
+      dejaDites,
+      rng,
+      convient: (texte) => sEnchaine(avant, texte, [...tousLesNoms, ...(d.dits ?? [])]),
+    });
+    if (!dite) return null;
+    dite.texte = fermerLIncise(dite.texte, d.cases?.geste);
+    const glissee = fond !== null && dite.texte.includes(fond.texte);
+    poser(
+      glissee
+        ? { texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${d.glisser!.touche!.champ}`], detail: fond.id, touche: d.glisser!.touche! }
+        : { texte: majuscule(dite.texte), tournures: dite.tournures },
+      d.nommes,
+      d.dits
+    );
+    return glissee ? "glissee" : "dite";
+  };
+  const ecrireLaTouche = (touche: Deduction) => {
     const [nom, adjectif, verbe, image] = [unMot(touche, "noms"), unMot(touche, "adjectifs"), unMot(touche, "verbes"), unMot(touche, "images")];
-    const dite = developper(PLUME, { symbole: "touche", vraies, cases: { nom: nom.texte, adjectif: adjectif.texte, verbe: verbe.texte, image: image.texte }, dejaDites, rng: rngDesTouches })!;
-    for (const t of dite.tournures) dejaDites.add(t);
+    const cases = { nom: nom.texte, adjectif: adjectif.texte, verbe: verbe.texte, image: image.texte };
+    const dite = developper(PLUME, { symbole: "touche", vraies, cases, dejaDites, rng: rngDesTouches, convient: (texte) => sEnchaine(avant, texte, tousLesNoms) })!;
     const mots = dite.texte.startsWith(nom.texte) ? [nom, ...(dite.texte.includes(`, ${adjectif.texte}, `) ? [adjectif] : []), verbe] : [image];
-    return { rang: RANG.touche, texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${touche.champ}`], detail: mots.map((m) => m.id).join("+"), touche };
-  });
-  phrases.splice(placeDesTouches, 0, ...seules);
+    poser({ texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${touche.champ}`], detail: mots.map((m) => m.id).join("+"), touche });
+  };
+  const ecrireDeux = (a: Element, b: Element) => {
+    if (b.sorte === "moment") return ecrire("arrivee.moment", "", { cases: a.cases!, noms: a.noms! });
+    const g = b.geste!;
+    const [un, autre] = [mentions.nommer(a.acteur ?? g.nom), mentions.nommer(g.nom)];
+    const commun = { nommes: a.acteur ? [a.acteur, g.nom] : [g.nom], dits: [un] };
+    if (a.sorte === "presences") return ecrire(a.symbole === "presences.une" ? "presences.une_et_geste" : "presences.et_geste", g.nom, { ...commun, cases: { ...a.cases, nom: autre, geste: gesteEtAir(g) } });
+    if (a.sorte === "mouvement") return ecrire("venue.et_geste", g.nom, { ...commun, cases: { nom: un, geste: gesteEtAir(g) }, noms: a.noms! });
+    if (a.acteur === b.acteur) return ecrire("geste.deux", g.nom, { ...commun, cases: { nom: un, geste: gesteEtAir(a.geste!), suite: gesteEtAir(g) } });
+    return ecrire("geste.ensemble", a.acteur!, { ...commun, cases: { geste: gesteEtAir(a.geste!), suite: gesteEtAir(g) }, noms: { qui: accordable(un), autre: accordable(autre) } });
+  };
 
-  const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX + duPersonnage.length + Math.min(2, phrases.filter((p) => p.vue).length)));
-  const dans = phrases.filter((p) => gardees.has(p));
+  for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : []) poser(g);
+  const decrits: TexteDeScene["decrits"] = [];
+  /** Le nom entier dans chaque phrase : ses tournures le mettent où un pronom n'irait pas (« devant Bran »). */
+  const decrire = (vue: VueADire) => {
+    let dit = false;
+    for (const p of vue.phrases) {
+      const dite = developper(PLUME, {
+        symbole: p.symbole,
+        vraies: conditionsVraies(p.situation),
+        cases: p.cases,
+        dejaDites,
+        rng: new SeededRng(deriveSeed(s.graine, "scene", s.tour, p.symbole, vue.id)),
+        // Deux traits à dire : une tournure qui n'en porte qu'un perdrait l'autre.
+        garder: (t) => t.si.includes("deux_traits") === (p.situation.deux_traits === true),
+        convient: (texte) => sEnchaine(avant, texte, tousLesNoms),
+      });
+      if (!dite) continue;
+      dit = true;
+      poser({ texte: majuscule(dite.texte), tournures: dite.tournures, ...(p.detail ? { detail: p.detail } : {}) }, p.cases.nom ? [p.cases.nom] : []);
+    }
+    if (dit) decrits.push({ id: vue.id, facettes: vue.facettes });
+  };
+  // Un lieu dont la fiche ne dit rien est vu quand même : ses repères se diront.
+  if (s.entre && s.lieuVu && s.lieuVu.phrases.length === 0) decrits.push({ id: s.lieuVu.id, facettes: s.lieuVu.facettes });
+
+  const ecrireUn = (a: Element) => {
+    if (a.vue) return decrire(a.vue);
+    if (a.touche) return ecrireLaTouche(a.touche);
+    if (a.texte !== undefined) return poser({ texte: a.texte, tournures: [] });
+    const nom = a.acteur && a.sorte !== "mouvement" ? mentions.nommer(a.acteur) : null;
+    const issue = ecrire(a.symbole!, a.acteur ?? "", {
+      cases: { ...a.cases, ...(nom ? { nom } : {}) },
+      noms: a.noms ?? {},
+      nommes: a.acteur ? [a.acteur] : [],
+      dits: nom ? [nom] : [],
+      glisser: SE_GLISSE.has(a.symbole) ? aGlisser : null,
+    });
+    if (issue === "glissee") aGlisser = null;
+  };
+  for (const { elements: [a, b] } of prevues) {
+    // Un nom que la phrase double ne sait pas accorder : chacune la sienne.
+    if (b && ecrireDeux(a, b)) continue;
+    ecrireUn(a);
+    if (b) ecrireUn(b);
+  }
+  // Aucune phrase ne l'a prise : elle ferme le texte, s'il reste de la place.
+  if (aGlisser && prevues.length < longueur) ecrireLaTouche(aGlisser.touche!);
+
+  if (ecrites.length === 0) return null;
   return {
-    texte: dans.map((p) => p.texte).join(" "),
-    tournures: dans.flatMap((p) => p.tournures),
-    phrases: dans.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? [...p.tournures, ...(p.detail ? [p.detail] : [])].join("+") : null })),
-    decrits: [
-      ...dans.flatMap((p) => (p.vue ? [{ id: p.vue.id, facettes: p.vue.facettes }] : [])),
-      // Un lieu sans rien à en dire est vu quand même : ses repères, eux, ont été dits.
-      ...(s.entre && s.lieuVu && s.lieuVu.phrases.length === 0 ? [{ id: s.lieuVu.id, facettes: s.lieuVu.facettes }] : []),
-    ],
-    causes: dans.flatMap((p) => (p.touche ? [{ champ: p.touche.champ, cause: p.touche.cause }] : [])),
+    texte: ecrites.map((p) => p.texte).join(" "),
+    tournures: ecrites.flatMap((p) => p.tournures),
+    phrases: ecrites.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? [...p.tournures, ...(p.detail ? [p.detail] : [])].join("+") : null })),
+    decrits,
+    causes: ecrites.flatMap((p) => (p.touche ? [{ champ: p.touche.champ, cause: p.touche.cause }] : [])),
   };
 }
 

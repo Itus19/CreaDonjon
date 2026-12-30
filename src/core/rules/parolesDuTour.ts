@@ -1,3 +1,4 @@
+import type { Genre } from "../plume/fait";
 import { SeededRng } from "../dice/rng";
 import { contientParole, estQuestionDirecte } from "../ai/npcAddressed";
 import type { Confidence } from "../psyche/aveux";
@@ -45,6 +46,8 @@ export interface PresentQuiParle extends PresentATirer {
   sait: readonly KnowledgeFact[];
   /** Son métier, écrit en clair sur sa page. */
   metier?: string | null;
+  /** V4-306 : ce que sa page montre déjà à la personne qui joue, pour le nommer autrement (« l'aubergiste », « elle »). */
+  su?: { genre: Genre; metier: string | null };
 }
 
 export interface TirageDeLaParole {

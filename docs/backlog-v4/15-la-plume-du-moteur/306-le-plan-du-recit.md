@@ -1,4 +1,4 @@
-# ☐ V4-306 — Le plan du récit : ordonner les faits, fondre, lier, taire le banal · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
+# ☑ V4-306 — Le plan du récit : ordonner les faits, fondre, lier, taire le banal · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,11 +17,28 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : rejouer vingt tours dorés et compter les phrases avant et après.
 
 **Critères d'acceptation**
-- [ ] Deux gestes du même présent sortent en une phrase liée (test).
-- [ ] Un lien de cause n'est écrit que si le moteur porte cette cause (test).
-- [ ] Aucune reprise ne révèle un métier, un nom ou un trait que le personnage ignore (test, règle 5).
-- [ ] Un tour de dix faits tient dans la longueur visée, et le journal garde les dix.
+- [x] Deux gestes du même présent sortent en une phrase liée (test).
+- [x] Un lien de cause n'est écrit que si le moteur porte cette cause (test).
+- [x] Aucune reprise ne révèle un métier, un nom ou un trait que le personnage ignore (test, règle 5).
+- [x] Un tour de dix faits tient dans la longueur visée, et le journal garde les dix.
 
-- [ ] Sur mille tours du banc, jamais deux phrases de suite avec la même attaque tant qu'une autre tournure convient (test).
+- [x] Sur mille tours du banc, jamais deux phrases de suite avec la même attaque tant qu'une autre tournure convient (test).
 
 **Dépend de.** V4-303, V4-304, V4-305.
+
+**Ce qui a été fait** (30 décembre 2026).
+- **`src/core/plume/plan.ts`**, pur : peser, borner, ordonner, fondre deux à deux (même acteur d'abord, ou un lien), lier, reprendre, rythmer. Un fait lié hérite du poids le plus fort. Une parole, une arrivée ou un départ se disent même au-delà de la longueur visée. Ce qui sort se compte par espèce à partir de trois ; le texte de ce compte arrive avec le combat (V4-313).
+- **`direLaScene`** passe par lui. Les phrases doubles nouvelles : deux présents au même moment, deux gestes de la même personne, une venue et son geste, le compte des gens et le geste de l'un d'eux, l'arrivée et son heure.
+- **Les reprises** : un pronom si le genre est connu et sans doute possible, sinon « l'aubergiste ». Le métier et le genre ne viennent que des blocs de la page visibles par la personne qui joue (public, joueurs), et jamais tant que le personnage ne connaît la personne que sous un surnom.
+- **Le rythme** : la grammaire écarte une phrase qui s'ouvre comme la précédente, ou longue après une longue. Une tournure jamais lue passe avant un beau rythme : « convient » veut dire « permise ici et pas déjà lue ». Sur mille tours, sept paires s'ouvrent encore pareil, dans des lots de trois tournures.
+- **Les liens au journal** : `recevoir` renumérote les faits d'un module à la suite du recueil, et un lien garde le rang de son fait relu.
+- **Les longueurs** suivent le registre `apre` de la spec §8 (arrivée 4, tour calme 2, combat 3) ; V4-308 ouvrira les autres.
+
+| Banc, trois cents heures | Avant | Après |
+|---|---|---|
+| Phrases écrites | 25 954 | 19 824 |
+| Même moule relu en dix heures | 83 % environ | 77 % environ |
+| Relues au mot près en dix heures | 31,8 % | 20,2 % |
+| Relues à moins de vingt tours | 1 133 | 451 |
+
+**Limite.** Peu de présents ont un genre ou un métier sur un bloc visible : le nom revient alors, comme avant.

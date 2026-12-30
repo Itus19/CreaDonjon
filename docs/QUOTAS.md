@@ -127,6 +127,16 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Supabase prévient par email** quand une limite approche. Un tel email est une **alerte de panne prochaine** : on regarde le jour même ce qui consomme.
 - **Une hausse sans raison** se diagnostique avec les outils de `CABLAGE.md` (§2) : quel écran fait le plus de requêtes, quelle route est la plus appelée.
 
+### Ce que consomme un tour de solo, en entier (V4-262)
+
+*Mesuré le 30 décembre* par le banc de partie entière (`npm run apercu:partie`), sur Anteau et 2 000 ans d'histoire, sans récit. Le relevé complet est dans `docs/historique/2026-12-30-banc-de-partie.md`.
+
+- **Un tour ordinaire** (médiane) : 128 requêtes, 59 allers-retours, 912 Ko lus, 56 Ko écrits, 46 ms de moteur.
+- **La relecture de l'écran après le tour** en refait presque autant : 106 requêtes et 696 Ko.
+- **Les tours lourds** : une arrivée en ville (456 requêtes, 6,6 Mo, jusqu'à 967 requêtes), un changement de saison (120 requêtes, 5,6 Mo lus, 1,4 Mo écrits), un passage d'année (1 194 requêtes, 10,7 Mo lus, 2,8 Mo écrits).
+- **En somme** : un tour joué lit environ **260 requêtes et 2 Mo** en moyenne, écran compris (JSON en clair ; ce qui sort de Supabase est compressé). Cent jours font 1 306 tours. Les règles, qui ne changent pas en cours de partie, font le tiers de ce total : c'est le premier endroit où gagner.
+- **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font 338 000 requêtes et 2,7 Go par passage, qui videraient le plan gratuit en une fois.
+
 ### Ce que consomment les règles jouables (V3.1-129 à 132)
 
 - **Ouvrir une fiche de personnage** : une lecture de plus (`entity_active_effects` du personnage), dans la même vague que la fiche et ses blocs.
