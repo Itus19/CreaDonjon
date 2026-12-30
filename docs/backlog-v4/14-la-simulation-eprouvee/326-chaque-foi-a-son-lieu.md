@@ -1,4 +1,4 @@
-# ☐ V4-326 — Chaque foi a son lieu : temples, chapelles et cultes cachés · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-326 — Chaque foi a son lieu : temples, chapelles et cultes cachés · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,17 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Tests d'abord, dans le noyau. Aucune couche nouvelle (V4-261) : on branche une couche qui existe. Dire ce que cela coûte en requêtes (`docs/QUOTAS.md`) : rien de plus n'est attendu.
 
 **Critères d'acceptation**
-- [ ] Une ville à deux fois a deux lieux de culte, et une foi persécutée n'a qu'un lieu caché (tests du noyau).
-- [ ] Le prix d'un soin change selon la foi du lieu et celle du personnage (test).
-- [ ] Un monde sans `faiths` se comporte comme avant.
+- [x] Une ville à deux fois a deux lieux de culte, et une foi persécutée n'a qu'un lieu caché (tests du noyau).
+- [x] Le prix d'un soin change selon la foi du lieu et celle du personnage (test).
+- [x] Un monde sans `faiths` se comporte comme avant.
 
 **Dépend de.** V4-263. Indépendant du banc.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre 2026).
+- **Les lieux ouverts** (`lieuxOrdinaires.ts`) : là où V4-363 fait naître un temple, chaque autre foi admise a sa chapelle, avec sa foi dans l'infobox. Le nom d'une chapelle suit la foi : il ne change pas quand une autre naît ou s'éteint. Une partie d'avant garde son temple et gagne ses chapelles à la prochaine arrivée en ville ; une page du wiki qui dit déjà cette foi n'est jamais doublée.
+- **Le lieu caché** (`lieuxDeCulte.ts`) : un par foi pourchassée, sans enseigne. « Où se cache le culte interdit ? » n'a de réponse que d'une personne de cette foi : toujours pour qui partage sa religion, une fois sur trois pour les autres. Sa page ne naît qu'à ce moment, et le silence ne dit pas s'il y a quelque chose à taire.
+- **« Où prier ? »** indique le temple et les chapelles, chacun avec sa foi. **« Quelles sont vos coutumes ? »** dit la foi du lieu et celles qu'on y admet ; une foi pourchassée n'est pas nommée.
+- **Les soins et les sorts payants** (`servicesDuLieu.ts`, V4-97) : auprès du clergé d'un lieu dont la page dit la foi, un quart de moins pour les siens, un quart de plus pour une autre foi, le prix de la table entre courants d'une même religion ou sans foi dite. Une foi pourchassée est refusée au grand jour et reçue dans l'ombre. L'écart « ne se mêle pas aux gens d'une autre foi » ferme la maison aux autres, « accueille quiconque veut prier » l'ouvre à tout le monde. La raison se dit avec le prix.
+- **La foi du personnage** est l'entrée « Foi », « Religion », « Culte » ou « Divinité » de son infobox. Sans elle, rien ne change au prix, sauf chez une foi qui ne soigne que les siens.
+- **Coût** : aucune requête de plus pour les prix (les infobox du lieu et du personnage viennent dans la lecture des présents). Une question sur les cultes coûte quatre lectures, comme celle d'un tripot, et une écriture par lieu appris. Une ville à quatre fois fait naître trois pages de plus, une seule fois.
+- **Aucun écran nouveau.** Les fêtes attendent V4-271.

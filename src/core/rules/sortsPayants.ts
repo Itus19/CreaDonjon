@@ -29,12 +29,13 @@ export const TAILLE_LIBELLE_FR: Record<TailleDeLieu, string> = { village: "un vi
 export type OffreDeSort = { ok: true; prixCp: number; tableCp: number; composantesCp: number } | { ok: false; lieuMin: TailleDeLieu };
 
 /** Le prix d'un sort lancé contre paiement ici, ou la taille de lieu qu'il faudrait. */
-export function offreDeSortPaye(p: { niveau: number; taille: TailleDeLieu; composanteCoutPo?: number }, tables: TablesDeServices = SERVICES_SRD): OffreDeSort {
+export function offreDeSortPaye(p: { niveau: number; taille: TailleDeLieu; composanteCoutPo?: number; /** V4-326 : l'accueil du lieu de culte ; les composantes n'y changent pas. */ facteur?: number }, tables: TablesDeServices = SERVICES_SRD): OffreDeSort {
   const ligne = tables.sortsPayants.find((l) => p.niveau >= l.niveauMin && p.niveau <= l.niveauMax);
   if (!ligne) return { ok: false, lieuMin: "ville" };
   if (TAILLES_DE_LIEU.indexOf(p.taille) < TAILLES_DE_LIEU.indexOf(ligne.lieuMin)) return { ok: false, lieuMin: ligne.lieuMin };
   const composantesCp = Math.round(Math.max(0, p.composanteCoutPo ?? 0) * COIN_VALUE_CP.gp);
-  return { ok: true, prixCp: ligne.prixCp + composantesCp, tableCp: ligne.prixCp, composantesCp };
+  const tableCp = Math.round(ligne.prixCp * (p.facteur ?? 1));
+  return { ok: true, prixCp: tableCp + composantesCp, tableCp, composantesCp };
 }
 
 /**
