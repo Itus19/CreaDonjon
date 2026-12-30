@@ -159,11 +159,17 @@ interface Deduction {
 | froid qui mord | toucher | température sous le seuil du danger (V4-92), extérieur |
 | marée, saumure | odorat | étal de poisson présent, ou lieu de port |
 
-La table complète (vingt champs au moins) est écrite avec V4-307. Un champ offre des noms, des adjectifs, des verbes et des images, rangés par registre, dans `src/i18n/plume/champsFr.ts`.
+**Codé par V4-307** : `src/core/plume/sensible.ts` (les règles, 38 champs) et `src/i18n/plume/champsFr.ts` (les mots, un millier d'entrées). Un champ offre des noms, des adjectifs, des verbes, des images, et des **fonds** : un complément qui se glisse dans une autre phrase (« dans la pénombre »). N'importe quel nom d'un champ va avec n'importe lequel de ses verbes. Le tri par registre viendra avec V4-308.
+
+- **L'état se lit** dans `src/server/services/ceQuiSeSent.ts`, en entrant ou quand l'heure change, avec la météo. Entre deux, le texte n'a pas de touche.
+- **Une flamme éclaire** : dans une pièce où un âtre ou une torche brûle, la nuit n'est plus « noire » mais faible, et le texte ne dit plus « on n'y voit rien ».
+- **Une touche remplace** la phrase de lumière ou de temps qu'elle redirait.
+- **Une touche ne fait pas un texte** : un tour où rien ne bouge reste muet.
+- **Pas d'ivresse** : aucun état du moteur ne la porte encore. **La blessure** ne se dit que si elle est sérieuse à coup sûr, sans relire la fiche.
 
 **Le corps du personnage** est un champ comme les autres : fatigue, faim, soif, froid, chaleur, blessure, ivresse, peur, quand un état ou une jauge du moteur les porte (« tes jambes pèsent », pour un cran d'épuisement).
 
-Par texte, **deux touches au plus**, de deux sens différents, et pas celles du texte précédent (§10). Une touche entre dans une tournure par une case (`{vue.nom}`, `{ouie.phrase}`) ; une tournure sans case sensible n'en reçoit pas.
+Par texte, **deux touches au plus** (en entrant ou après un long moment ; sinon une, une fois sur trois), de deux sens et de deux causes différents, et pas celles du texte précédent (§10). Une touche se dit seule, par le symbole `touche` et ses cases (`{nom}`, `{adjectif}`, `{verbe}`, `{image}`), ou entre dans une arrivée ou un geste par la case `{fond}`.
 
 ## 6. La grammaire de tournures (V4-304)
 
@@ -189,7 +195,7 @@ Les cases d'un texte :
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
 | `{v:verbe:x}` | le verbe conjugué, accordé avec `x` |
 | `{adj:mot:x}` | l'adjectif ou le participe accordé avec `x` |
-| `{sens.forme}` | une touche sensible (`{vue.nom}`, `{ouie.phrase}`) |
+| `{fond}` | une touche sensible en complément : « dans la pénombre » (§5) |
 | `{chiffre:cle}` | un nombre écrit comme on le dit (« six », « une dizaine ») |
 
 Le choix, à graine fixe (partie, tour, identifiant du fait) :

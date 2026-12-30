@@ -7,6 +7,9 @@ import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
 import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
+import { lumiereAvecFlamme } from "@/src/core/plume/sensible";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { ceQuiSeSent } from "@/src/server/services/ceQuiSeSent";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { direLEvenement } from "@/src/core/worldgen/events";
@@ -24,7 +27,8 @@ const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
  *
  * Coût (docs/QUOTAS.md) : rien pour un tour ordinaire. En entrant quelque part,
  * le nom du lieu ; en entrant ou quand l'heure a changé, la météo (quatre
- * lectures) ; le nom des personnes parties, seulement s'il y en a.
+ * lectures) et ce qui se sent (une à trois, `ceQuiSeSent.ts`) ; le nom des
+ * personnes parties, seulement s'il y en a.
  */
 export async function direLaSceneDuTour(
   supabase: TypedClient,
@@ -36,6 +40,8 @@ export async function direLaSceneDuTour(
     presents: readonly { id: string; name: string }[];
     presences: number | null;
     reperes: readonly string[];
+    /** Le plan de la pièce, quand on vient de le lire en y entrant. */
+    plan: SpacePlan | null;
     phrases: readonly string[];
     /** La scène dite au tour d'avant. */
     avant: SceneAuJournal | null;
@@ -58,13 +64,14 @@ export async function direLaSceneDuTour(
   // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
   const crue = mouvements.some((m) => m.change === "event") && parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit.violence_crue;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
+  const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan }) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
 
   const dite = direLaScene({
     graine: t.graine,
     tour: p.eventId,
     moment: scene.time,
-    lumiere: scene.lighting,
+    lumiere: lumiereAvecFlamme(scene.lighting, sensible?.flamme === true),
     lieu: lieu ?? "",
     piece: pieceCourante(scene),
     entre: entre && lieu !== null,
@@ -75,6 +82,7 @@ export async function direLaSceneDuTour(
     mouvements: mouvements.map((m) => (m.change === "event" ? { ...m, nom: direLEvenement(m.nom, crue) } : m)),
     gestes: t.gestes,
     phrases: t.phrases,
+    sensible,
     dejaDites: avant?.tournures ?? [],
   });
   return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };

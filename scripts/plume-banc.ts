@@ -43,7 +43,8 @@ function page(chemin: string, g: number) {
   const muets = partie.filter((t) => !t.texte && !t.replique).length;
   const lignes = partie.map((t, i) => {
     const titre = i === 0 || partie[i - 1]!.lieu !== t.lieu ? `<h2>${net(t.lieu)}</h2>` : "";
-    const texte = t.texte ? `<p>${net(t.texte)}</p>` : "";
+    const causes = t.causes.length > 0 ? `<small>${net(t.causes.map((c) => `${c.champ} : ${c.cause}`).join(" · "))}</small>` : "";
+    const texte = t.texte ? `<p>${net(t.texte)}</p>${causes}` : "";
     const dit = t.replique ? `<p class="dit"><b>${net(t.replique.qui)}</b> « ${net(t.replique.texte)} »</p>` : "";
     return `${titre}<section><small>${i + 1} · jour ${t.jour}, ${t.heure} h · ${net(t.action)}</small>${texte}${dit}${texte || dit ? "" : '<p class="muet">Rien ne bouge : pas de texte.</p>'}</section>`;
   });
