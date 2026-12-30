@@ -6,7 +6,7 @@ import type { Database } from "@/src/types/database";
 import { modePoste } from "@/lib/poste/mode";
 import { corpsASigner, type DemandeDeSignature } from "@/src/core/rules/demandeDeSignature";
 import { canonicalJson, zEngineChange, zEngineReadRequest, type EngineChange } from "@/src/core/rules/engineChange";
-import { applyEngineChange, readCombatTrapsSigned, springTrapSigned, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { applyEngineChange, readCombatTrapsSigned, springTrapSigned, placeSpellTrapSigned, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
 import { demanderSignatureAuPortail } from "@/src/server/services/signatureAuPortail";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
@@ -262,4 +262,16 @@ export async function springTrapForEngine(
     },
   });
   await springTrapSigned(supabase, payload, signature);
+}
+
+/** V4-195 (Glyphe de garde) — le glyphe tracé par une personne qui joue : signé, puis ajouté par la base. Rend son identifiant. */
+export async function placeSpellTrapForEngine(
+  supabase: TypedClient,
+  params: { campaignId: string; locationId: string; userId: string; trap: unknown; detections: readonly string[]; display: Record<string, unknown> },
+): Promise<string> {
+  const { payload, signature } = await signer(supabase, {
+    genre: "glyphe",
+    corps: { campaign_id: params.campaignId, location_id: params.locationId, user_id: params.userId, trap: params.trap, detections: [...params.detections], display: params.display },
+  });
+  return placeSpellTrapSigned(supabase, payload, signature);
 }

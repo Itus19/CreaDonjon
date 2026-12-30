@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 16 |
+| `other` (Autre) | 15 |
 
 ## Règles concernées, par brique
 
@@ -298,10 +298,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 16
+### `other` (Autre) — 15
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
-- Glyphe de garde (`glyph-of-warding`) : Glyphe à sort. Vous pouvez charger le glyphe d’un sort du 3e niveau ou inférieur
 - Glyphe de garde (`glyph-of-warding`) : Vous inscrivez un glyphe qui produira ultérieurement des effets magiques.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé

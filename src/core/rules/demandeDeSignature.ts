@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { zEngineChange, zEngineRaiseDead, zEngineReadRequest, zEngineTrapSpring, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume } from "./engineChange";
+import { zEngineChange, zEngineRaiseDead, zEngineReadRequest, zEngineSpellTrapPlace, zEngineTrapSpring, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume } from "./engineChange";
 
 /**
  * V4-4 (ADR 0187) — ce que le moteur demande à signer, avant la clé : le genre
@@ -15,11 +15,12 @@ const SCHEMAS = {
   usages: zEngineUsageChange,
   relever: zEngineRaiseDead,
   piege: zEngineTrapSpring,
+  glyphe: zEngineSpellTrapPlace,
 } as const;
 
 export const zDemandeDeSignature = z
   .object({
-    genre: z.enum(["changement", "lecture", "fenetre_ouvrir", "fenetre_reprendre", "usages", "relever", "piege"]),
+    genre: z.enum(["changement", "lecture", "fenetre_ouvrir", "fenetre_reprendre", "usages", "relever", "piege", "glyphe"]),
     /** Un jeton de dégâts donne le sien : la base refuse qu'il serve deux fois. */
     nonce: z.string().uuid().optional(),
     corps: z.object({ campaign_id: z.string().uuid() }).passthrough(),

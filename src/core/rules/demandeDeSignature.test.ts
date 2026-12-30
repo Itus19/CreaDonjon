@@ -22,3 +22,22 @@ describe("la demande de signature (V4-4)", () => {
     expect(zDemandeDeSignature.safeParse({ genre: "lecture", corps: {} }).success).toBe(false);
   });
 });
+
+describe("V4-195 — le glyphe d'une personne qui joue (genre « glyphe »)", () => {
+  const corps = {
+    campaign_id: CAMPAGNE,
+    location_id: COMBAT,
+    user_id: COMBAT,
+    trap: { cle: "glyph-of-warding", palier: 1, piece: null, objet: "coffre", etat: "arme", declenchements: 0, sort: { dd: 15, type: "fire", des: 5 } },
+    detections: ["glyphe"],
+    display: {},
+  };
+  it("un piège posé par un sort, sans identifiant (la base le donne)", () => {
+    expect(corpsASigner({ genre: "glyphe", corps }, POSE)).toMatchObject({ location_id: COMBAT, detections: ["glyphe"] });
+  });
+  it("refuse un piège sans `sort` (un piège du MJ) ou qui porte son identifiant", () => {
+    const { sort: _sort, ...sansSort } = corps.trap;
+    expect(() => corpsASigner({ genre: "glyphe", corps: { ...corps, trap: sansSort } }, POSE)).toThrow();
+    expect(() => corpsASigner({ genre: "glyphe", corps: { ...corps, trap: { ...corps.trap, id: "glyph-of-warding-1" } } }, POSE)).toThrow();
+  });
+});

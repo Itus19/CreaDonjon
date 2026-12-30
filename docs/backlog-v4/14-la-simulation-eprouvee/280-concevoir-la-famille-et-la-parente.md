@@ -1,4 +1,4 @@
-# ☐ V4-280 — Concevoir la famille et la parenté : unions, filiation, héritage, maison · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-280 — Concevoir la famille et la parenté : unions, filiation, héritage, maison · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,11 +25,17 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Les lois de succession et qui peut régner (V4-44, spec §23) ; les familles au présent, calculées à graine fixe : parents, enfants, fratries, maisons, héritiers, alliances entre maisons (V4-238, `src/core/family/`) ; les querelles de maisons, enfants cachés (V4-239) ; l'air de famille et les traits hérités (V4-32, V4-33) ; les couples, qui choisit l'union, la séparation, les enfants, la demande en mariage (V4-49, `worldgen/intime.ts`, `demandeEnMariage.ts`) ; les âges par espèce (`longevite.ts`). Le calcul familial suppose aujourd'hui un couple et ses enfants (2,3 à 3,2 par couple) : ce ticket dit ce qui change dans ce calcul quand la parenté est autre, et rien de plus.
 
 **Critères d'acceptation**
-- [ ] Les axes de parenté sont fermés et se déduisent des valeurs et de l'histoire, sans tirage seul.
-- [ ] Une société polygyne, une polyandre, une matrilinéaire et une à maisons indivises sont décrites de bout en bout, avec ce que le personnage y vit.
-- [ ] Le lien avec les usages de V4-49, le foyer de V4-238 et les lois de succession est écrit : rien n'est doublé.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Les axes de parenté sont fermés et se déduisent des valeurs et de l'histoire, sans tirage seul.
+- [x] Une société polygyne, une polyandre, une matrilinéaire et une à maisons indivises sont décrites de bout en bout, avec ce que le personnage y vit.
+- [x] Le lien avec les usages de V4-49, le foyer de V4-238 et les lois de succession est écrit : rien n'est doublé.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-269 (valeurs), V4-276 (formes de société, groupes).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
+- `specs/societes.md` §4 : la parenté d'une ville en douze axes fermés (huit de parenté, quatre des âges de la vie), déduits des valeurs, de la forme de société, des terres et des classes, par des tables ordonnées sans tirage ; `unions` précise l'usage `couple` de V4-49 sans le doubler ; la bascule d'un axe a sa cause au journal, un axe par ville et par pas de dix ans.
+- Quatre lois de famille dans le catalogue des lois ; l'écart entre la loi et l'usage ; la correspondance avec les lois de succession du trône.
+- Ce que le foyer calculé en fait (champ optionnel : absent, rien ne change) ; ce que le personnage voit et peut faire ; quatre sociétés de bout en bout (Sarranque, le Val d'Estène, les Hauts-Prés, Corvelune).
+- ADR 0202 (proposée). Le code : V4-328, V4-329, V4-330, V4-331.
+- **Sources.** Relus ce jour par leurs résumés en ligne : Henrich, Boyd et Richerson 2012 ; Goody et Tambiah 1973 ; Goldstein sur la polyandrie fraternelle. De mémoire, non relus : Murdock, Lévi-Strauss, Todd (sa thèse vaut zéro), les trois jeux. Toutes les tables de conditions et les bornes sont des choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré : les tables se règlent au banc V4-262. La double vie sous une loi contraire est renvoyée à V4-282.
