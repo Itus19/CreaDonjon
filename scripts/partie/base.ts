@@ -156,9 +156,9 @@ export async function croissanceDuMonde(admin: SupabaseClient<Database>, worldId
   const [revisions, evenements, monde] = await Promise.all([
     admin.from("entity_revisions").select("id, entities!inner(world_id)", { count: "exact", head: true }).eq("entities.world_id", worldId),
     admin.from("session_events").select("id, sessions!inner(campaign_id)", { count: "exact", head: true }).eq("sessions.campaign_id", campaignId),
-    admin.from("blocks").select("data, entities!inner(world_id)").eq("entities.world_id", worldId).eq("block_type", "generated_world").limit(1),
+    admin.from("blocks").select("data, entities!inner(world_id)").eq("entities.world_id", worldId).in("block_type", ["generated_world", "world_season", "world_pages"]),
   ]);
   const erreur = revisions.error ?? evenements.error ?? monde.error;
   if (erreur) throw new Error(`Croissance illisible : ${erreur.message}`);
-  return { revisions: revisions.count ?? 0, evenements: evenements.count ?? 0, mondeOctets: Buffer.byteLength(JSON.stringify(monde.data?.[0]?.data ?? null)) };
+  return { revisions: revisions.count ?? 0, evenements: evenements.count ?? 0, mondeOctets: Buffer.byteLength(JSON.stringify((monde.data ?? []).map((b) => b.data))) };
 }

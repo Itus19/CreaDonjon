@@ -198,7 +198,7 @@ const couts = (releves: readonly Releve[]): string =>
 function croissance(releves: readonly Releve[]): string {
   const courbe = (titre: string, unite: string, f: (j: RelevePartie["jours"][number]) => number) =>
     figure(titre, unite, releves.flatMap((r, i) => (r.partie ? [{ nom: releves.length > 1 ? LETTRES[i]! : titre, xs: r.partie.jours.map((j) => j.jour), ys: r.partie.jours.map(f) }] : [])), (x) => `jour ${x}`);
-  return courbe("Révisions gardées", "lignes de entity_revisions", (j) => j.croissance.revisions) + courbe("Journal de séance", "lignes de session_events", (j) => j.croissance.evenements) + courbe("Monde simulé", "ko du bloc generated_world", (j) => j.croissance.mondeOctets / 1024);
+  return courbe("Révisions gardées", "lignes de entity_revisions", (j) => j.croissance.revisions) + courbe("Journal de séance", "lignes de session_events", (j) => j.croissance.evenements) + courbe("Monde simulé", "ko des blocs du monde", (j) => j.croissance.mondeOctets / 1024);
 }
 
 const couches = (releves: readonly Releve[]): string =>

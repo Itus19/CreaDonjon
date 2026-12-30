@@ -31,7 +31,9 @@ Médianes. Les octets sont ceux du JSON en clair, avant compression. Les allers-
 | `session_events` | 6 956 | 205 |
 | `relations` | 8 093 | 111 |
 
-Les règles, qui ne changent pas pendant une partie, font à elles seules le tiers de ce qui est lu. La scène est relue environ vingt-cinq fois par tour, écran compris.
+Les règles, qui ne changent pas pendant une partie, font à elles seules le tiers de ce qui est lu. **Pour le moteur**, le geste le plus lourd d'une journée est d'aller au marché : 480 ms en médiane, surtout pour chercher une rumeur de prix parmi toutes les villes.
+
+La scène est relue environ vingt-cinq fois par tour, écran compris.
 
 ## Ce qui grossit
 
@@ -42,7 +44,7 @@ Les règles, qui ne changent pas pendant une partie, font à elles seules le tie
 | 50 | 970 | 1 603 | 1 367 |
 | 100 | 1 603 | 2 880 | 1 389 |
 
-Le monde ne grossit plus (V4-260). La scène pèse 12 Ko (médiane) sur dix jours, 21 Ko sur cent.
+Le monde ne grossit plus (V4-260). Mesuré avant qu'il soit rangé en trois blocs (V4-285) ; le banc les additionne depuis. La scène pèse 12 Ko (médiane) sur dix jours, 21 Ko sur cent.
 
 ## Ce qui s'est montré
 
@@ -74,6 +76,6 @@ Brouillon de la table de V4-263 : le rangement se fait par motifs (`scripts/part
 
 - **Une ville née de la carte n'a aucun lieu où entrer** tant qu'un récit d'IA ou le MJ n'en a pas créé : au cran « sans récit », la rue est vide. Le banc écrit lui-même six lieux dans chaque ville où il arrive, pour pouvoir jouer. Aucun ticket ne le couvre.
 - **On ne pouvait pas prendre la route depuis la rue d'une ville** (« n'est pas sur la carte ») : corrigé dans ce ticket (`preparerLaRoute`).
-- **Des gens qui ne connaissent que de nom leur propre ville** : « Je connais le nom, guère plus », 79 fois.
+- **Des gens qui ne connaissent que de nom leur propre ville** : « Je connais le nom, guère plus » revient 79 fois, parfois à propos d'Aepielum même.
 - **Des événements qui se répètent mot pour mot** : le client qui file sans payer et le voyageur crotté, 20 fois chacun.
 - « Repos court : 0 PV soignes » : un accent manque, et l'accord.

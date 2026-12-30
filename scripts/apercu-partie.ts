@@ -158,6 +158,7 @@ async function main(): Promise<void> {
   // Le premier passage est mesuré sans suivi des phrases (il coûte du temps au moteur) ; le second les suit, et doit montrer les mêmes.
   console.log(`Banc de partie : ${passage.jours} jours sur « ${passage.carte} », graine ${passage.graine}, sans récit.`);
   const mesure = passages === 2 ? await jouerLaPartie({ ...passage, suivre: false }) : null;
+  if (!mesure) console.log("Un seul passage suit les phrases : ses temps de moteur sont bien plus longs que ceux d'une vraie partie. Deux passages les mesurent sans suivi.");
   const suivi = await jouerLaPartie(passage);
   if (mesure && mesure.empreinte !== suivi.empreinte) {
     const ecart = suivi.jours.findIndex((j, i) => JSON.stringify(j.tours.map((t) => [t.phrase, t.faits.map((f) => f.texte)])) !== JSON.stringify(mesure.jours[i]?.tours.map((t) => [t.phrase, t.faits.map((f) => f.texte)])));
