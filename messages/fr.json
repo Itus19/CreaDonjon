@@ -6369,6 +6369,13 @@
         "alive": "Vivante",
         "aliveAide": "Ce qu'une loi interdit ne disparaît pas : selon la garde et les gens qui y tiennent, cela se tolère, se cache dans une arrière-salle, ou ne vit plus que chez des personnes."
       },
+      "services": {
+        "titre": "Le prix des services",
+        "simple": "Simple",
+        "simpleAide": "Une nuit, un repas et une journée de gages coûtent partout le prix des règles.",
+        "alive": "Vivant",
+        "aliveAide": "Les gages et les services suivent la richesse, les vivres et les bras de chaque ville ; là où une journée de travail ne paie plus une journée de vie, les gens vivent plus mal."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",

@@ -151,6 +151,8 @@ export const zSettlementHistoryPresent = z.object({
   vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
   /** V4-328 : ce que la page ne peut pas trouver seule pour en déduire la parenté (`parenteDeLaPage`). Absent d'un monde où elle est restée simple. */
   kinship: zFaitsDeParente.optional(),
+  /** V4-349 : sa richesse, ses vivres et le prix du travail, rapportés à l'ordinaire (1) ; ses prix s'en déduisent (`economie/services.ts`). Absent au réglage « simple ». */
+  services: z.object({ wealth: z.number().min(0).max(10), food: z.number().min(0).max(10), labour: z.number().min(0).max(10), skilled: z.number().min(0).max(10) }).optional(),
   /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */
   shadow: z
     .object({

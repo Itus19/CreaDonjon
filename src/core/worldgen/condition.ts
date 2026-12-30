@@ -1,5 +1,6 @@
 import { nomDeLaBande } from "@/src/i18n/bandesFr";
 import { SeededRng } from "../dice/rng";
+import { cranDuRapport, rapportDeVie, villeDesServices } from "../economie/services";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { PalierDeVie } from "../rules/servicesSrd";
 import type { PersonalityBlockData } from "../schemas/blocks/personality";
@@ -69,11 +70,16 @@ const VILLE_PAUVRE = 0.3;
 /** Une part de gens échappe au malheur de sa ville comme à sa chance. */
 const PART_EPARGNEE = 0.4;
 
+/** V4-349 — qui vit de ses bras : le rapport entre le gage et le prix de la vie d'ici décide de son aisance. */
+const VIT_DE_SES_BRAS: ReadonlySet<string> = new Set(["journalier", "personnel_de_lieu", "artisan", "pilier_de_bar"]);
+
 /** Les gens qui vivent de l'embauche du jour. */
 const A_LA_JOURNEE: ReadonlySet<string> = new Set(["journalier", "pilier_de_bar", "joueur", "malfrat"]);
 const SANS_TRAVAIL: Record<Aisance, number> = { destitute: 0.6, poor: 0.3, enough: 0.1, comfortable: 0, wealthy: 0 };
 
 const cran = (a: Aisance): number => AISANCES.indexOf(a);
+/** Un bon gage fait vivre modestement et mettre de côté, jamais mieux. */
+const MODESTE = AISANCES.indexOf("enough");
 const famineEnCours = (ville: SettlementBlockData): boolean => ville.history_present?.famine != null && ville.history_present.famine.end === null;
 
 /** La graine d'une personne écrite au wiki ou d'un notable, qui n'en a pas de sienne. */
@@ -121,9 +127,16 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   let rang = 0;
   let cumul = parts[0];
   while (rang < 4 && uAisance * 100 >= cumul) cumul += parts[++rang]!;
-  if (MISERE_DE[ville.wealth] + (famine ? MISERE_DE_LA_FAMINE : 0) > VILLE_PAUVRE && uVille >= PART_EPARGNEE) rang -= 1;
-  if (famine && uFamine >= PART_EPARGNEE) rang -= 1;
-  if (ville.wealth === "reputee" && uVille >= PART_EPARGNEE) rang += 1;
+  const services = p.archetype !== null && VIT_DE_SES_BRAS.has(p.archetype) ? villeDesServices(ville) : null;
+  if (services) {
+    // V4-349 (§10.3) : la ville n'atteint qui vit de ses bras que par ce rapport ; les vivres d'une disette y sont déjà.
+    const pas = cranDuRapport(rapportDeVie(services));
+    if (pas < 0 || rang < MODESTE) rang += pas;
+  } else {
+    if (MISERE_DE[ville.wealth] + (famine ? MISERE_DE_LA_FAMINE : 0) > VILLE_PAUVRE && uVille >= PART_EPARGNEE) rang -= 1;
+    if (famine && uFamine >= PART_EPARGNEE) rang -= 1;
+    if (ville.wealth === "reputee" && uVille >= PART_EPARGNEE) rang += 1;
+  }
   // V4-39 : une institution ne laisse pas un des siens dans la misère, sauf si une intrigue l'y a mis.
   if (rang < 1 && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null) rang = 1;
   if (p.ruinee || p.demunie || statut === "enslaved") rang = 0;
