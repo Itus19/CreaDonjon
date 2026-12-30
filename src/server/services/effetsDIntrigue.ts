@@ -124,6 +124,7 @@ export async function ecrireDansLaFrise(
     userId: p.callerId,
     target: { kind: "world" },
     entryId,
+    sansRevision: true,
     event: { date: p.date, kind: "custom", title: p.title, summary: p.summary, visibility: { level: "gm", scopeId: null }, scope: "detail" },
   });
   if (!res.ok) console.error("Dénouement absent de la frise", p.title, res.reason);

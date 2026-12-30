@@ -1,0 +1,1051 @@
+# Les sociétés
+
+Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
+
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+
+---
+
+## 0. Le glossaire commun
+
+Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent pas d'autres pour la même chose. Une conception qui a besoin d'un mot nouveau l'ajoute ici.
+
+| Mot | Sens | Où il vit aujourd'hui |
+|---|---|---|
+| **peuple** | Une culture de la carte : des gens qui partagent une langue, une origine et un tirage de départ de leurs valeurs. Un peuple n'est ni une espèce (il en a une ou plusieurs, §22 de l'histoire) ni un État (un État tient des villes de plusieurs peuples). | `monde.peupleIds`, `present.mores` (le départ de chaque peuple) |
+| **ville** | L'unité de la simulation : tout ce qui dérive (valeurs, traces, institutions) est gardé par ville. | bloc « Ville », `history_present` |
+| **État** | Ce qui tient des villes sous un pouvoir. Il n'a pas de valeurs propres : on lit celles de sa capitale. | `sim/politique.ts` |
+| **groupe** | Des gens qui portent un même intérêt à l'intérieur d'une société : un intérêt, des membres, un poids. Classes, institutions, cultes, clans, bandes, corps de plusieurs villes sont des groupes au même sens. Genres, mesures et poids : §2.2. | `worldgen/societe.ts`, §27 de l'histoire |
+| **valeur** | Ce qu'une société tient pour bon, sur un axe de −1 à 1. Les valeurs dérivent chaque année ; ce sont les seules grandeurs gardées de cette spec. Les « mœurs » (V4-35) et les « axes de l'intime » (V4-49) sont les dix premières valeurs. | `MORES_AXES`, `INTIMATE_AXES`, puis `VALEURS` (§1.2) |
+| **pratique** | Un acte ou une manière d'être que les gens remarquent : aller nu aux bains, brûler ses morts, manquer à un serment. Liste fermée (§1.4). | à créer |
+| **jugement** | Ce qu'une société pense d'une pratique, sur une échelle de sept crans, de « dû » à « impensable » (§1.3). Toujours déduit, jamais gardé. | à créer |
+| **coutume** | Une pratique et son jugement dans une ville donnée. « La coutume de Brumeval est de brûler ses morts » : la pratique *enterrer* y est mal vue, la pratique *brûler* y est due. | à créer |
+| **usage** | Les huit coutumes de l'intime de V4-49 (couple, pudeur, séparation…). Elles gardent leurs mots et leur code ; ce sont des coutumes au sens ci-dessus, déjà faites. | `worldgen/intime.ts` |
+| **trace** | Ce qu'une crise a laissé dans une ville : une loi, un savoir, un souvenir (§15 de l'histoire). Une trace pèse sur les jugements. | `worldgen/reponses.ts` |
+| **forme culturelle** | Ce qu'un peuple fait et qu'on reconnaît : ses fêtes, sa tenue, ses chants, ses rites. Tirée une fois par peuple à graine fixe, ou déduite ; jamais gardée (§1.6). | à créer |
+| **motif** | Deux ou trois images qui reviennent partout chez un peuple (le sel, la lampe, le cerf) : dans ses fêtes, ses enseignes, ses interdits, ses artefacts. | à créer |
+| **portrait** | Le nom qu'on donne à une société quand quelques valeurs et jugements passent ensemble un seuil : « naturiste », « ascète ». Déduit, jamais gardé (§1.8). | à créer |
+| **délit**, **peine** | Ce que la loi d'une ville punit, et comment (V4-47). Un jugement « puni » passe toujours par là. | `worldgen/loi.ts` |
+| **forme de société** | Comment une ville est rangée : sans rangs, en lignages, en castes, à esclaves, tenue par un temple, marchande, tenue par des scribes, à ordres. Lue, jamais tirée (§2.3). | à créer |
+| **régime** | Comment le pouvoir est organisé : dix axes fermés, dont huit gardés par État (§2.4). Les agrégats du bloc « Régime » (légitimité, emprise…) en font partie. | `regime.ts`, puis §2.4 |
+| **loi** | Toute règle qu'un pouvoir pose et peut retirer : un édit, une trace qui est une loi, un délit et sa peine, une forme de servitude, un droit. Le catalogue est celui qui existe (§2.7). | `politiques.ts`, `reponses.ts`, `loi.ts`, `servitude.ts` |
+| **droit** | Ce qu'une personne peut faire selon ce qu'elle est : neuf droits, trois réponses (§2.6). Déduit. | à créer |
+| **grief**, **contestation** | Le tort qu'une loi fait à un groupe, pesé par l'illégitimité du pouvoir ; et ce que le groupe en fait, sur une échelle de sept degrés (§2.9). | à créer |
+| **vestige** | Ce qu'un régime passé a laissé : un conseil sans pouvoir, une charte qu'on invoque (§2.4). | à créer |
+| **pacte** | Un accord nommé entre des États : genre, membres, année, cause, clause, fin. Quinze genres fermés (§3.3). Gardé. | à créer ; la tutelle, le tribut et le mariage d'alliance existent |
+| **ligue** | Un pacte à trois membres ou plus qui a une règle et un siège (§3.4). | à créer |
+| **corps** | Un groupe de genre `body` qui n'est d'aucun État : une Église, un ordre, une banque, une assemblée (§3.5, §3.6). Gardé. | à créer ; les institutions par ville existent |
+
+Trois règles de vocabulaire :
+- **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
+- **Culture** ne désigne rien de précis ici : on dit *peuple* pour les gens, *formes culturelles* pour ce qu'ils font.
+- Un identifiant est en anglais (`modesty`, `public_nudity`) ; son libellé français vit dans `src/i18n/`.
+
+---
+
+## 1. Les valeurs et les coutumes (V4-269)
+
+*Conception du 30 décembre 2026, ADR 0199 (proposée). Code : V4-270 (la simulation), V4-271 (le jeu), V4-272 (le tirage de départ). Les trois listes (§1.2, §1.4, §1.8) ont été validées par l'auteur le 30 décembre.*
+
+### 1.1 Ce qui existe, et ce qui manque
+
+Relevé dans le code et le backlog le 30 décembre, avant de concevoir quoi que ce soit.
+
+| Sujet | Déjà là | Ce qui manque |
+|---|---|---|
+| Valeurs d'une ville | Six mœurs (V4-35, `sim/moeurs.ts`) et quatre axes de l'intime (V4-49), qui dérivent, se rencontrent, se raidissent face à l'ennemi, voyagent avec les migrants | Une vingtaine de valeurs sans axe : la pudeur du corps, la loi, le serment, la maison, la fête, le labeur, les morts, le pur et l'impur… |
+| Valeurs d'un peuple au départ | Un tirage par peuple, sans lien avec le climat ni l'espèce (§14.2) | Le penchant du milieu : c'est V4-272 |
+| Valeurs d'une personne | Ses convictions sont tirées autour des mœurs de sa ville, avec un écart personnel (`convictionsDansLaVille`) | Rien de plus à garder : les valeurs nouvelles se recalculent de même (§1.2) |
+| Coutumes de l'intime | Huit usages en mots (`usagesDeLIntime`), dont une pudeur à trois crans sans rien de visible | Ce que la pudeur fait voir : la tenue, les bains, la peine |
+| Loi | Neuf délits et cinq peines par ville (V4-47, `loiDeLaVille`), lus sur les mœurs, les traces et le régime | Les délits de coutume (tenue, parjure, table, morts, hospitalité) |
+| Coutumes nées d'une crise | Les traces (V4-36) : jour du souvenir, chair des morts, portes closes, culte de pénitence, unions imposées… | Qu'elles pèsent sur les jugements au lieu de vivre à part |
+| Formes culturelles | Une langue de nommage par peuple (V4-37), les foires (V4-215), le « jour du souvenir » comme trace, les religions et leurs courants (V4-52), les artefacts (V4-51) | Fêtes datées, tenue, chants, rites de passage, motifs : rien |
+| Calendrier | Un calendrier par monde (mois, jours, ères, mois le plus froid : `worlds.calendar`) | Aucun jour n'y est fêté, chômé ou jeûné |
+| Langues | Elles ne servent qu'aux noms ; la fiche d'un personnage porte des langues de règles que rien ne lit | Qui comprend qui, et ce que cela coûte (§1.10) |
+| Morts | La mort datée et le retour à la vie (V4-175), la trace « chair des morts » | Rites, deuil, ce qu'on fait des corps (§1.11) |
+| En jeu | « Demander les coutumes » apprend les usages de l'intime (`custom:<usage>`) ; la page de la ville montre ceux qu'on a appris ; le récit reçoit quatre usages marquants | Les mêmes canaux pour toutes les coutumes, et le manquement (§1.12) |
+| Ce que le personnage porte | Son équipement (armure, armes, sac) | Savoir s'il est nu, vêtu, tête couverte, armé : la *tenue* (§1.12) |
+
+Conclusion : il ne faut pas un système de plus, il faut **étendre les trois qui existent** (les axes qui dérivent, les usages en mots, la loi) jusqu'à ce qu'ils se rejoignent, et ajouter ce qui n'a aucun équivalent (les formes culturelles, les portraits).
+
+### 1.2 Premier étage : les valeurs
+
+**Une seule liste par ville**, `VALEURS`, de vingt-huit axes. Les dix premiers sont ceux d'aujourd'hui, à leur rang : l'ordre est celui des données gardées, on ajoute à la fin et on ne retire jamais.
+
+| Rang | Clé | Vers −1 | Vers +1 | Chez Dwarf Fortress |
+|---|---|---|---|---|
+| 0 | `novelty` | tradition | nouveauté | Tradition (inversée) |
+| 1 | `freedom` | autorité | liberté | Indépendance |
+| 2 | `openness` | méfiance envers les étrangers | accueil | *(à nous)* |
+| 3 | `piety` | peu de foi | piété | *(à nous ; chez eux, les sphères des dieux)* |
+| 4 | `mutual_aid` | chacun pour soi | entraide | Coopération |
+| 5 | `warlike` | la paix | la force | Prouesse martiale, Paix (inversée) |
+| 6 | `couple` | un seul lien | plusieurs, ou libres | *(à nous)* |
+| 7 | `union_choice` | unions arrangées | unions choisies | Romance, en partie |
+| 8 | `acceptance` | amours de même genre réprimées | ordinaires | *(à nous)* |
+| 9 | `pleasure` | le plaisir suspect | célébré | Romance, en partie |
+| 10 | `modesty` | le corps couvert | le corps montré | *(à nous)* |
+| 11 | `law` | l'arrangement et la coutume | la loi écrite, la même pour tout le monde | Loi |
+| 12 | `oath` | l'intérêt d'abord | la parole donnée | Loyauté |
+| 13 | `kinship` | la personne avant la maison | la maison avant la personne | Famille |
+| 14 | `candour` | la ruse admirée | la franchise exigée | Vérité, Ruse (inversée) |
+| 15 | `decorum` | sans façons | la retenue et les formes | Bienséance, Maîtrise de soi, Stoïcisme |
+| 16 | `merriment` | l'austérité | la réjouissance | Réjouissance |
+| 17 | `labour` | le loisir | le labeur | Labeur, Loisir (inversé), Persévérance |
+| 18 | `craft` | l'utile sans plus | le bel ouvrage et l'art | Bel ouvrage, Art, Habileté |
+| 19 | `commerce` | le négoce méprisé | le négoce honoré | Commerce |
+| 20 | `nature` | la terre à dompter | la terre à ménager | Nature |
+| 21 | `knowledge` | le savoir suspect | le savoir recherché | Savoir, Introspection |
+| 22 | `rank` | l'égalité | le rang et la gloire | Pouvoir, Compétition, Équité (inversée) |
+| 23 | `eloquence` | la parole brève | la belle parole | Éloquence |
+| 24 | `sacrifice` | se préserver | se donner pour les siens | Sacrifice |
+| 25 | `ancestors` | les morts sont partis | les morts sont présents | *(à nous)* |
+| 26 | `purity` | rien n'est impur | le pur et l'impur règlent la vie | *(à nous)* |
+| 27 | `concord` | la querelle fait partie de la vie | la concorde avant tout | Harmonie, Tranquillité |
+
+Les trente-trois valeurs de Dwarf Fortress sont toutes rangées : reprises telles quelles, fondues avec leur contraire quand le jeu en fait deux (Vérité et Ruse, Labeur et Loisir, Paix et Prouesse martiale), ou regroupées quand la différence ne ferait rien voir (Bel ouvrage, Art et Habileté). Une seule reste hors de la liste, **l'Amitié** : c'est une affaire de personnes, que la psyché des PNJ porte déjà. Six valeurs sont à nous : l'ouverture, la piété, les quatre de l'intime étaient là ; la pudeur du corps, les ancêtres et la pureté s'ajoutent, parce que le vêtement, les morts et la table n'ont rien chez eux.
+
+**Le rangement ne casse rien.** Les six mœurs et les quatre axes de l'intime restent gardés où ils sont (`villes`, `intimes`, `mores`, `intimates`). Les dix-huit valeurs nouvelles sont un troisième tableau, facultatif (`valeurs`, `values`). Une fonction pure, `valeursDe(ville)`, rend les vingt-huit dans l'ordre de la liste : c'est elle que lit tout le reste, et personne ne lit plus les trois tableaux à la main. `MORES_AXES` et `INTIMATE_AXES` ne changent pas.
+
+**Comment elles bougent.** Exactement comme les mœurs (§14.3 de l'histoire), dans la même passe : courant de la région, inflexion de la ville, retour à la mesure, voisines reliées, tutelle, migrants au prorata, et la crainte qui raidit. Trois ajouts :
+- **Les traces poussent** les valeurs nouvelles comme elles poussent les mœurs : un tribunal de la foi tire la pureté et la bienséance vers le haut, une charte tire la loi écrite, un jour du souvenir tire les ancêtres, des ordres chastes tirent la pudeur vers le couvert. La table est une donnée de `reponses.ts`, une ligne par trace.
+- **Les valeurs se tirent entre elles**, faiblement (0,2 % par an, comme l'intime aujourd'hui) : la piété tire la pureté, la pudeur suit le plaisir, le négoce suit l'ouverture. C'est la table `PENCHANT_DES_MOEURS`, étendue. Un penchant, jamais une règle : une ville pieuse et nue existe.
+- **La richesse et le métier pèsent** : une ville de foires tire vers le négoce honoré, une ville de garnison vers le rang. Lu sur ce que l'instantané porte déjà, sans rien garder de plus.
+
+**Ce qui dérive et ce qui se déduit** (règle 16). Seules les vingt-huit valeurs dérivent et sont gardées. Tout le reste de cette section, jugements, coutumes, tenue, fêtes, portraits, fiche de singularité, se recalcule à partir des valeurs, des traces, du milieu, de la loi et de la graine.
+
+**Les valeurs d'une personne.** `valeursDeLaPersonne(valeursDeLaVille, graine)` : celles de sa ville, avec un écart personnel plus grand que celui qui sépare deux villes voisines, comme pour les convictions aujourd'hui. Rien n'est gardé sur la personne ; les six pôles de conviction de sa psyché restent ce qu'ils sont. Elles servent à deux choses : son jugement propre, qui peut s'écarter d'un cran de celui de sa ville (un aubergiste indulgent dans une ville prude, §1.3), et, plus tard, les disputes et les besoins de V4-273.
+
+**Le départ.** Chaque peuple tire les dix-huit valeurs nouvelles comme il tire les mœurs (entre −0,8 et 0,8), avec le penchant du milieu et de l'espèce de V4-272 quand ce ticket est fait. Une ville naît avec celles de ses peuples, à 0,15 près.
+
+**Un monde déjà simulé.** Un instantané plus ancien reçoit ses valeurs nouvelles au premier passage : 60 % d'un tirage du peuple, 40 % de ce que ses mœurs et ses axes de l'intime font attendre. Le présent d'une histoire déjà résumée n'en a pas : il ne dit rien, rien ne se tire, et la ville se comporte comme aujourd'hui. C'est la règle de V4-35 et de V4-49.
+
+### 1.3 Deuxième étage : le jugement gradué
+
+Une société ne dit pas « permis » ou « interdit ». Elle juge chaque pratique sur **une échelle de sept crans**, du plus attendu au plus rejeté :
+
+| Cran | Clé | Ce que cela veut dire | Ce qui arrive à qui s'en écarte |
+|---|---|---|---|
+| dû | `due` | On doit le faire ; ne pas le faire est une faute | Ne pas le faire est jugé comme une pratique *mal vue*, *mise au ban* ou *punie*, selon la force du jugement |
+| admis | `accepted` | Personne n'y pense | Rien |
+| affaire privée | `private` | Chacun fait comme il veut chez soi ; on n'en parle pas | Des regards si c'est fait au grand jour |
+| mal vu | `frowned` | On le fait, et on est jugé | Un premier abord plus froid, des remarques |
+| mis au ban | `shunned` | On ne traite plus avec qui le fait | Portes fermées, prix plus hauts, renom entamé |
+| puni | `punished` | La loi s'en mêle | La peine de la loi de la ville (amende, geôle, bannissement, mort) |
+| impensable | `unthinkable` | Aucune loi n'en parle, parce que personne n'imagine qu'on le fasse | L'effroi : la foule réagit avant la garde, et la peine est la plus lourde que la ville connaisse |
+
+C'est l'échelle de Dwarf Fortress, resserrée. Chez eux : *required*, *acceptable*, *personal matter*, trois crans « justifié si », *only if sanctioned*, *misguided*, *shun*, *appalling*, quatre crans de peine, *unthinkable*. Ce qu'on change :
+- Leurs **crans « justifié si »** deviennent des pratiques distinctes : on ne juge pas « tuer, sauf en cas de… », on juge à part *tuer l'un des siens*, *tuer un étranger*, *tuer un ennemi qui se rend*.
+- Leurs **quatre crans de peine** sont un seul cran, « puni », parce que la peine exacte existe déjà : c'est celle de `loiDeLaVille` (V4-47), avec le zèle et la corruption de la garde. Il n'y a qu'une source de peine.
+- *Misguided* et *appalling* se confondent avec « mal vu » et « mis au ban ».
+
+**Le calcul**, sur le modèle de `loiDeLaVille` pour que les deux se lisent pareil. Pour une pratique et une ville :
+
+```
+réprobation = base de la pratique
+            + Σ poids × valeur          (deux à quatre valeurs par pratique)
+            + Σ poids des traces présentes
+            + ce que la loi ou le régime en dit déjà, quand ils en disent quelque chose
+            + un écart propre à la ville (±0,15, à la graine de la ville et de la pratique)
+```
+
+Puis des seuils fixes rangent la réprobation dans un cran. Chaque pratique déclare les crans qu'elle peut atteindre : *se couvrir la tête* peut être dû, *voler* non ; *aller nu aux bains* ne peut pas être impensable, *manger un être pensant* si. Un jugement qui sort des crans permis est ramené au plus proche.
+
+**Qui juge.** Le jugement est celui de la ville, lu sur ses valeurs. Trois nuances, toutes déduites :
+- **Une personne** juge avec ses propres valeurs : au plus un cran d'écart avec sa ville, dans un sens ou dans l'autre.
+- **L'étranger a une excuse** dans une ville ouverte (`openness` ≥ 0,25) : au premier manquement à une coutume *mal vue* ou *mise au ban*, on le reprend, on ne le juge pas encore. L'excuse ne vaut ni pour ce qui est puni, ni pour l'impensable, ni deux fois.
+- **Le rang protège**, là où la loi a déjà un privilège (`privilege` de V4-47) : la même règle, sans rien y ajouter.
+
+**Les pratiques que la loi juge déjà.** Pour les neuf délits de V4-47 (meurtre, coups, vol, fraude, contrebande, sacrilège, magie en public, évasion, union hors de l'usage), le jugement **se lit sur la loi**, il ne se recalcule pas : « toléré » rend *admis* ou *mal vu* selon les valeurs, toute peine rend *puni*. Pour les huit usages de l'intime, il se lit sur `usagesDeLIntime`. Une pratique n'a jamais deux calculs.
+
+### 1.4 Les pratiques
+
+Liste fermée, à valider par l'auteur. Cinquante pratiques en sept familles, plus les huit usages de l'intime, repris tels quels. La colonne « pèse » nomme les valeurs qui comptent le plus, avec leur sens : `+` rend la pratique plus rejetée, `−` plus admise. Les nombres sont réglés par V4-270 au banc.
+
+**Le sang et la force** (les actes de Dwarf Fortress)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `kill_kin` | tuer l'un des siens | | loi : `murder` |
+| `kill_stranger` | tuer un étranger de passage | `openness +`, `law +`, `warlike −` | |
+| `kill_yielding` | tuer un ennemi qui se rend | `oath +`, `concord +`, `warlike −` | |
+| `blood_feud` | se venger soi-même d'un mort (la vendetta) | `law +`, `concord +`, `kinship −` | |
+| `duel` | vider une querelle par les armes | `law +`, `concord +`, `rank −`, `warlike −` | |
+| `torture_truth` | faire parler par la douleur | `candour −`, `freedom +`, `law −` | |
+| `torture_show` | supplicier en public | `concord +`, `freedom +`, `rank −` | |
+| `strike` | frapper quelqu'un | | loi : `assault` |
+| `bear_arms` | porter une arme en ville | `concord +`, `law +`, `warlike −`, `freedom −` | |
+| `enslave` | tenir quelqu'un en servitude | | la servitude de la ville (§13.6 de l'histoire) |
+| `trophies` | garder un trophée pris sur un corps | `ancestors +`, `purity +`, `warlike −` | |
+| `kill_beast` | tuer une bête sans besoin | `nature +` | |
+| `fell_tree` | abattre un arbre vif | `nature +` (ne monte que chez un peuple à `nature` ≥ 0,6) | |
+
+**Le bien et la parole**
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `steal` | voler | | loi : `theft` |
+| `trespass` | entrer chez quelqu'un sans y être invité | `law +`, `kinship +`, `mutual_aid −` | |
+| `vandalise` | saccager | `craft +`, `law +` | |
+| `break_oath` | manquer à un serment | `oath +`, `piety +`, `law +` | nouveau délit `perjury` |
+| `betray` | trahir les siens | `oath +`, `kinship +` | |
+| `lie_kin` | mentir à l'un des siens | `candour +`, `oath +` | |
+| `lie_stranger` | mentir à un étranger | `candour +`, `openness +`, `commerce +` | |
+| `haggle` | marchander | `commerce −`, `candour +`, `decorum +` | |
+| `usury` | prêter à intérêt | `piety +`, `mutual_aid +`, `commerce −` | |
+| `beg` | mendier | `labour +`, `rank +`, `mutual_aid −` | |
+| `foreign_tongue` | parler en public une langue que les gens d'ici ne comprennent pas | `openness −`, `concord +` | §1.10 |
+| `blaspheme` | parler contre les dieux | | loi : `sacrilege` |
+| `magic_in_public` | lancer un sort devant tout le monde | | loi : `public_magic` |
+
+**Le corps et le vêtement** (à nous)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `nude_bathing` | être nu aux bains, à la rivière, à l'étuve | `modesty −`, `purity −` (se laver est un devoir), `decorum +` | |
+| `public_nudity` | aller nu ou presque dans la rue | `modesty −`, `decorum +`, `piety +`, climat froid `+` | nouveau délit `indecency` |
+| `bare_head` | aller tête nue | `modesty −`, `piety +`, `decorum +` (peut être *dû* de se couvrir) | |
+| `veiled_face` | cacher son visage | `candour +`, `openness +`, `modesty +` (peut être *dû* là où le corps se couvre tout à fait) | |
+| `body_marks` | porter des tatouages, des scarifications, des peintures | `purity +`, `decorum +`, `craft −`, `ancestors −` | |
+
+**L'intime** (V4-49, repris tel quel)
+
+Les huit usages de `usagesDeLIntime` : le couple, qui arrange les unions, l'accueil des amours de même genre, la pudeur, la place du plaisir, la séparation, le statut des enfants nés hors union, le travail du sexe. Ils gardent leurs mots, leur code et leurs garde-fous (§1.13). Un seul changement : l'usage **`modesty` se lit désormais sur la valeur `modesty`** au lieu d'être déduit de la piété et du plaisir, avec les mêmes trois mots (stricte, réservée, ouverte). Dans un monde sans valeurs nouvelles, il se déduit comme avant.
+
+**La table** (à nous)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `forbidden_meat` | manger la bête interdite | `purity +`, `piety +`, `ancestors +` | la bête est un motif du peuple (§1.6) ; nouveau délit `forbidden_fare` |
+| `drunkenness` | être ivre en public | `decorum +`, `purity +`, `merriment −` | la loi des commerces de l'ombre (§13.5 de l'histoire) l'emporte |
+| `break_fast` | manger un jour de jeûne | `piety +`, `purity +`, `sacrifice +` | ne vaut que les jours de jeûne (§1.9) ; délit `forbidden_fare` |
+| `eat_sapient` | manger un être pensant | `purity +`, `ancestors +` ; la trace « chair des morts » `−−` | peut être *impensable* ; peut être *dû* (les siens, en rite funéraire) |
+| `refuse_shared_meal` | refuser le repas offert | `mutual_aid +`, `openness +`, `decorum +` | |
+
+**Les morts** (à nous, §1.11)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `bury` | mettre ses morts en terre | | une seule des quatre manières est *due*, |
+| `burn` | les brûler | | tirée par peuple et penchée par le milieu |
+| `expose` | les exposer : au ciel, à la mer, aux bêtes | | (bois rare, sol gelé, côte) ; les trois |
+| `keep_home` | les garder chez soi : os, cendres, masque | `ancestors −−` | autres se jugent d'après elle |
+| `touch_dead` | toucher un corps sans être de ceux qui le peuvent | `purity +`, `ancestors +` | |
+| `disturb_dead` | ouvrir une tombe, déplacer des restes | `ancestors +`, `piety +`, `knowledge −` | nouveau délit `outrage_to_dead` |
+| `raise_dead` | rappeler un mort à la vie | `ancestors +` (les morts ont leur place), `piety ±` selon la foi, `knowledge −` | |
+| `speak_with_dead` | faire parler un mort | `ancestors −` (on les consulte), `purity +` | |
+| `animate_dead` | relever un corps sans âme | `ancestors +`, `purity +`, `piety +`, `knowledge −` | délit `outrage_to_dead` |
+
+**L'hôte et le sang versé** (à nous)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `refuse_shelter` | refuser le toit à l'étranger qui le demande | `mutual_aid +`, `sacrifice +`, milieu rude `+` (désert, montagne, grand froid), `openness +` | |
+| `harm_guest` | nuire à son hôte ou à qui vous reçoit | `oath +`, `mutual_aid +` | nouveau délit `breach_of_hospitality` |
+| `blood_price` | payer le prix du sang au lieu de subir la peine | `law +`, `commerce −`, `kinship −` | quand il est *admis*, la loi propose l'amende à la famille au lieu de la geôle |
+
+**Le temps** (à nous)
+
+| Clé | Pratique | Pèse | Se lit ailleurs |
+|---|---|---|---|
+| `work_on_rest_day` | travailler ou vendre un jour chômé | `piety +`, `law +`, `labour −`, `commerce −` | ne vaut que ces jours-là (§1.9) |
+| `skip_feast` | se tenir à l'écart d'une fête | `concord +`, `merriment +`, `freedom −` | |
+
+**Cinq délits de plus**, ajoutés à la fin de `DELITS` : `indecency` (la tenue), `perjury` (le parjure), `forbidden_fare` (la table), `outrage_to_dead` (l'outrage aux morts), `breach_of_hospitality` (l'hospitalité rompue). Chacun n'existe dans une ville que si une pratique qui y mène y est jugée *punie* ; ailleurs il est « toléré », et la page de la ville ne le montre pas.
+
+**Ce qu'on ne prend pas de Dwarf Fortress** : *torturer par plaisir* (personne ne le tient pour une coutume ; c'est le fait d'une personne, pas d'une société) et *tuer une plante*, gardé seulement sous la forme de l'arbre vif.
+
+### 1.5 L'écart entre deux sociétés
+
+Chez Dwarf Fortress, les guerres naissent des écarts d'éthique : les elfes ne pardonnent pas le bois coupé, personne ne pardonne aux elfes de manger les vaincus. On reprend l'idée sans couche nouvelle.
+
+`scandaleEntre(A, B)` compte les pratiques que A tient pour *punies* ou *impensables* et que B tient pour *admises* ou *dues*. C'est un nombre de 0 à une dizaine, déduit des valeurs des deux capitales.
+
+| Ce qu'il touche | Comment | Où |
+|---|---|---|
+| La relation entre deux États voisins | elle s'use un peu plus vite à chaque scandale, au plus de moitié | `sim/politique.ts`, à côté de l'écart des mœurs |
+| Les guerres | une cause de plus au journal : « ils brûlent leurs morts », « ils vont nus » ; le facteur existant (×0,6 à ×1,4) ne s'élargit pas | `sim/guerres.ts` |
+| Une ville conquise | les trente ans de crainte (§14.3) durent autant qu'il y a de scandales, jusqu'à soixante | `sim/moeurs.ts` |
+| Les minorités | la trace « lois contre une minorité » vise d'abord le peuple au plus grand scandale | `sim/reponses.ts` |
+| Les migrants | ils choisissent, à distance égale, la ville au moindre scandale | `sim/population.ts` |
+
+Ce sont cinq lectures de plus dans des couches qui existent : aucune couche nouvelle (§1.15).
+
+### 1.6 Troisième étage : les formes culturelles
+
+Ce qu'un peuple fait, et qu'on reconnaît. Tout est **tiré une fois par peuple à graine fixe** (`deriveSeed(graineDuMonde, "culture", peuple)`) ou **déduit de la ville** ; rien n'est gardé. Chaque liste est fermée et vit dans les données (`src/core/worldgen/culture/`, libellés dans `src/i18n/`).
+
+**Les motifs.** Deux ou trois par peuple, parmi une quarantaine : le sel, le verre, les étoiles, le fer, le cerf, la source, la cendre, le miel, la corde, le vent, l'os, le pain, le masque, la cloche, le fleuve, l'if, le corbeau, la lampe, la laine, l'ambre, la pierre levée, la vague, le feu, la neige, la vigne, le cheval, l'abeille, le loup, la clé, le miroir, l'aiguille, la lune, le soleil, l'épi, le marteau, la coquille, la brume, le serpent, la tour, la main. Le tirage est penché par le berceau du peuple (une côte donne plutôt la vague, le sel, la coquille ; la montagne, la pierre levée et la neige) et par ses ressources (V4-40). Un motif se retrouve :
+- dans le nom de ses fêtes (« la Nuit des Lampes ») et de ses enseignes ;
+- dans **la bête ou la plante interdite** quand la pratique `forbidden_meat` y est jugée (le peuple du cerf ne mange pas de cerf) ;
+- dans les parures de sa tenue et les marques du corps ;
+- dans le symbole de ses cultes nés sur place (V4-52) et dans l'origine de ses artefacts (V4-51), qui lisent les motifs au lieu de tirer à vide.
+
+C'est ce qui fait reconnaître un peuple au premier coup d'œil, et c'est repris de Caves of Qud (les domaines des sultans).
+
+**La tenue.** Déduite, jamais tirée, de quatre choses : le climat du lieu (`milieu.ts`), la valeur `modesty`, la bienséance et le rang, la richesse de la ville. Elle se dit en quatre mots fermés :
+
+| Ce qu'elle dit | Valeurs possibles |
+|---|---|
+| ce que le corps montre | nu · à peine vêtu · vêtu léger · couvert · couvert de la tête aux pieds |
+| la tête | nue · coiffée · couverte · visage voilé |
+| la parure | aucune · sobre · riche · marques du corps |
+| la matière | celle que la ville a en abondance (laine, lin, cuir, fourrure, soie), lue sur V4-84 |
+
+Le froid couvre tout le monde, quelle que soit la pudeur : un peuple au corps montré, par grand froid, va couvert dehors et nu à l'étuve. Une personne s'en écarte selon ses valeurs propres, son métier et sa condition (V4-48, la misère se voit). Les jours de fête, la tenue change d'un cran.
+
+**Les fêtes** : §1.9.
+
+**Les arts.** Un ou deux par peuple, composés de trois tirages dans des listes fermées : une forme (chant à répons, complainte, épopée dite, joute de vers, ronde, danse d'armes, danse masquée, polyphonie, tambours), un instrument (flûte, vielle, cor, harpe, tambour, cloches, voix seule) et une occasion (aux morts, aux noces, au travail, à la veillée, à la guerre). Le tirage est penché par les valeurs : un peuple à `eloquence` haute a une forme dite, un peuple à `warlike` haute une danse d'armes. Dwarf Fortress génère ses formes dans le détail (mètres, gammes) ; on n'en garde que ce qu'une phrase de récit peut montrer.
+
+**Les rites de passage.** Quatre moments, une forme chacun, tirée par peuple :
+
+| Moment | Formes possibles |
+|---|---|
+| la naissance | le nom donné au septième jour · le nom caché · l'enfant présenté aux ancêtres · l'arbre planté |
+| la majorité | une épreuve · une veillée · une marque sur le corps · un premier voyage · un premier ouvrage montré |
+| l'union | lue sur les usages de l'intime (V4-49) |
+| la mort | lue sur les pratiques des morts (§1.11) |
+
+L'âge de la majorité et les âges de la vie appartiennent à V4-280 ; ici, seule la forme du rite.
+
+**Le rite d'hospitalité.** Un geste par peuple, tiré avec ses motifs : le pain et le sel, la coupe partagée, le bain offert, le feu partagé, l'échange des noms, le fil noué au poignet. Repris du rituel de l'eau de Caves of Qud. Ce qu'il ouvre est au §1.12.
+
+**Le salut et l'adresse** appartiennent à V4-318 (le niveau de langue selon le rang), qui lit `rank` et `decorum`.
+
+### 1.7 La fiche de singularité d'une ville
+
+Reprise des villages de Caves of Qud : chaque ville est singulière à peu de frais. Chez nous rien n'est tiré à vide, tout se déduit de ce que les couches ont déjà fait. `singulariteDeLaVille(ville, resume)` rend cinq lignes au plus :
+
+| Ligne | D'où elle vient |
+|---|---|
+| ce qu'on y mange | sa denrée la plus abondante (V4-84), et ce qu'on n'y mange pas (§1.4) |
+| ce qu'on y sait faire | son institution la plus forte (V4-39) ou sa trace de savoir (V4-36) |
+| ce qu'on y dit | un dicton né du fait le plus marquant de son histoire : un gabarit par genre de fait (siège, famine, crue, schisme, fondation…), une douzaine en tout |
+| comment on y reçoit | le rite d'hospitalité de son peuple le plus nombreux, et le jugement de `refuse_shelter` |
+| ce qu'on y fête en propre | sa trace « jour du souvenir », ou sa foire (V4-215) |
+
+Une ligne dont la source manque ne s'écrit pas. Deux villes voisines du même peuple ont la même tenue et les mêmes fêtes de l'année ; elles diffèrent par ces cinq lignes.
+
+### 1.8 Les portraits
+
+Le nom qu'on donne à une société quand quelques valeurs et jugements passent ensemble un seuil. Déduit, jamais gardé ; calculé pour une ville, et pour un État sur sa capitale. Au plus deux portraits par ville, les plus nets d'abord. Les seuils sont exigeants exprès : le banc de V4-270 demande au moins un portrait par monde, et aucun porté par plus d'un tiers des États.
+
+Liste à valider par l'auteur. « Haut » veut dire au moins 0,5 ; « bas », au plus −0,5.
+
+| Portrait | Ce qui le fait |
+|---|---|
+| **naturiste** | `public_nudity` admise ou due, `modesty` haute, `pleasure` non suspect |
+| **pudique** | `public_nudity` punie ou impensable, `bare_head` au moins mal vu, `modesty` basse |
+| **ascète** | `drunkenness` punie ou impensable, des jours de jeûne, `merriment` basse, `piety` haute |
+| **festive** | `merriment` haute, six fêtes ou plus dans l'année, `drunkenness` admise |
+| **dévote** | `piety` haute, `blaspheme` punie, `work_on_rest_day` au moins mise au ban |
+| **gens du serment** | `oath` haute, `break_oath` punie ou impensable, `candour` haute |
+| **légiste** | `law` haute, `blood_feud` et `duel` punis, `concord` haute |
+| **de la vendetta** | `kinship` haute, `blood_feud` admise ou due, `law` basse |
+| **guerrière** | `warlike` haute, `duel` admis, `bear_arms` admis ou dû, un art d'armes |
+| **paisible** | `warlike` basse, `bear_arms` puni, `concord` haute |
+| **marchande** | `commerce` haute, `usury` admise, `openness` haute |
+| **hospitalière** | `refuse_shelter` puni ou impensable, `harm_guest` impensable |
+| **fermée** | `openness` basse, `foreign_tongue` au moins mise au ban, `kill_stranger` au plus mal vu |
+| **gardienne de ses morts** | `ancestors` haute, `keep_home` due, `raise_dead` au moins mis au ban |
+| **sans tombes** | `ancestors` basse, `expose` ou `burn` dû, `disturb_dead` au plus mal vu |
+| **des bois** | `nature` haute, `fell_tree` au moins mis au ban, `kill_beast` mal vu |
+| **bâtisseuse** | `craft` haute, `labour` haute, `vandalise` punie |
+| **lettrée** | `knowledge` haute, `eloquence` haute, une institution de savoir |
+| **des purs** | `purity` haute, `touch_dead` au moins mis au ban, `forbidden_meat` punie |
+| **des égaux** | `rank` basse, `freedom` haute, `beg` admis |
+| **mangeuse de morts** | `eat_sapient` admis ou dû |
+
+Le portrait se dit en un mot épicène accolé au nom du lieu ou du peuple : « un pays naturiste », « une ville légiste ». Il sert de titre ; les coutumes qui le font restent ce que le jeu montre.
+
+### 1.9 Le calendrier et les fêtes
+
+`fetesDeLAnnee(peuple, ville, calendrier)` : une fonction pure qui rend les fêtes de l'année, avec leur jour dans le calendrier du monde (`worlds.calendar`). Quatre à sept par peuple, plus celles de la ville.
+
+| Genre | Qui l'a | Sa date |
+|---|---|---|
+| fête de saison (semailles, moisson, jour le plus long, nuit la plus longue) | tous les peuples, deux à quatre | déduite du mois le plus froid du calendrier (`coldestMonth`) |
+| jour des morts | `ancestors` ≥ 0 | tirée par peuple, plutôt à la saison froide |
+| fête de la foi | une par religion tenue dans la ville (V4-52) | tirée par religion : la même partout où on la prie |
+| jeûne | `purity` ou `piety` hautes | tiré par peuple, un à neuf jours |
+| jeux, joutes ou concours | `rank` ou `warlike` hautes ; `craft` haute donne un concours d'ouvrages | tirée par peuple |
+| fête à l'envers (masques, rangs renversés) | `merriment` haute et `rank` haute | tirée par peuple |
+| jour chômé de la semaine | `piety` ou `law` ≥ 0,25 | un jour de la semaine du calendrier |
+| jour du souvenir | la ville qui en porte la trace (V4-36) | le jour du fait, tiré à la graine du fait dans son année |
+| foire | la ville qui en a une (V4-215) | celle que V4-215 lui donne déjà |
+| jour d'assemblée ou de vote | posé par V4-276 | |
+
+Chaque fête a un nom (une forme et un motif : « le Jeûne du Sel », « les Joutes du Cerf »), une durée, et **ce qu'on y fait**, pris dans une liste fermée de gestes : on chôme, on jeûne, on boit, on danse, on se masque, on se baigne, on visite ses morts, on joute, on tient marché, on allume des feux, on reçoit qui passe. C'est cette liste que le jeu lit (§1.12) : les échoppes fermées, la foule, l'ivresse admise ce jour-là, la tenue qui change, un lieu de plus ouvert.
+
+Une fête écrite par le MJ dans le calendrier ou dans le bloc « Ville » l'emporte et s'ajoute (§1.14).
+
+### 1.10 Les langues
+
+Aujourd'hui une langue ne sert qu'à nommer. On pose qui comprend qui, sans rien garder de plus : tout se déduit du résumé.
+
+- **Chaque peuple a sa langue**, celle de `langue.ts`. Un peuple né d'un autre (`parentId`) parle une langue fille : les deux se comprennent à demi.
+- **La langue de commerce** d'une région est celle de l'État qui y fait le plus de négoce (lu sur `sim/economie.ts`) : c'est le « commun » de cette région. Deux régions éloignées n'ont pas le même.
+- **La langue de cour** est celle du peuple qui règne, qui n'est pas toujours celui de la ville (une ville conquise).
+- **La langue de culte** est celle de la ville où la religion est née (V4-52).
+
+**Un réglage du monde**, `langues` (§1.14) :
+- *simples* (par défaut) : tout le monde se comprend, comme aujourd'hui ; les langues ne font que colorer les noms et le récit.
+- *par peuple* : le personnage parle la langue de son peuple d'origine, la langue de commerce de sa région de départ, et une langue de plus par langue de règles de sa fiche, à choisir parmi celles du monde. Les langues de règles liées à une espèce (l'elfique, le nain) deviennent des langues savantes, attachées au peuple le plus ancien de cette espèce.
+
+Ce qu'une langue qu'on ne parle pas coûte en ville, en réglage *par peuple* : le désavantage aux actions Influence et à qui « demande » quoi que ce soit, des prix du premier abord (pas de marchandage), les nouvelles et les coutumes apprises à moitié ; une langue fille ou la langue de commerce lèvent le désavantage sans tout rendre. Un interprète se loue (gages, V4-97). Apprendre une langue prend du temps de repos, d'autant moins qu'elle est parente d'une langue connue (choix maison : le SRD n'en dit rien). La pratique `foreign_tongue` dit ce que la ville pense d'entendre une autre langue chez elle.
+
+Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
+
+### 1.11 La mort
+
+- **La manière due.** Chaque peuple tient une des quatre pour due (`bury`, `burn`, `expose`, `keep_home`), tirée et penchée par le milieu : peu de bois ou sol gelé écartent le bûcher et la fosse, la côte donne la mer, `ancestors` haute donne les morts gardés chez soi. Les trois autres se jugent d'après elle et d'après `purity`. Une ville de plusieurs peuples a un cimetière et un bûcher.
+- **Les lieux qui en naissent** : un champ des morts, un bûcher et son columbarium, une tour ou une grève d'exposition, un autel des ancêtres dans chaque maison. Ils existent dans la ville comme les lieux du vice aujourd'hui (`lieuxDuVice.ts`) : déduits, matérialisés à la découverte.
+- **Le deuil** : une durée (de neuf jours à un an, tirée par peuple, plus longue avec `ancestors` et `kinship`) et un signe (une couleur, la tête rasée, la tête couverte, un fil). Une personne en deuil porte le signe et se tient à l'écart des fêtes : un fait que la tenue et le récit montrent, et que V4-273 lira dans le fil de vie.
+- **Le culte des ancêtres** : avec `ancestors` haute, le jour des morts, l'autel, et le jugement de `speak_with_dead` (on les consulte) et de `disturb_dead`.
+- **Dans un monde où l'on relève les morts.** Trois conséquences, toutes déduites :
+  - *Ce qu'on en pense* : `raise_dead` se juge. Là où les morts ont leur place (`ancestors` haute), rappeler quelqu'un est une violence faite au mort ; là où ils sont partis, c'est un soin comme un autre, réservé à qui peut le payer (gages des sorts, V4-97).
+  - *Ce qui reste à relever* : la manière due décide s'il y a un corps. En terre ou gardé chez soi, oui ; brûlé ou exposé, il n'y a plus de corps après les funérailles, et seuls les sorts qui s'en passent restent possibles. Le délai des funérailles (un à neuf jours, tiré par peuple) est donc un compte à rebours, que la mort datée de V4-175 sait déjà lire.
+  - *Ce qu'on fait pour l'empêcher ou le permettre* : un peuple qui craint les corps relevés sans âme (`animate_dead` impensable) brûle ou lie ses morts, et le dit ; c'est un penchant de plus vers `burn`.
+- **Les morts qui votent ou qui règnent** (un ancêtre consulté, un prince relevé) sont un cas de régime : V4-276.
+
+### 1.12 Ce qu'on en voit en jeu
+
+C'est le périmètre de V4-271. La règle : **une coutume qu'on ne peut ni voir ni enfreindre n'entre pas dans le jeu**. Chaque famille a ses canaux, et aucune ne se montre en nombre.
+
+**Les canaux, pour toutes.**
+
+| Canal | Ce qu'il porte | Déjà là |
+|---|---|---|
+| Le récit et la plume | trois coutumes marquantes de la ville au plus, la fête du jour, la tenue des présents ; réservé au MJ quand c'est un secret | la phrase des mœurs et des usages (§14.5, §29.5 de l'histoire) ; les faits de scène de la plume (thème 15) |
+| « Demander les coutumes » | les quatre coutumes les plus marquantes, plus celles auxquelles le personnage manque en ce moment ; une seconde demande donne le reste, et les fêtes à venir | l'action existe pour les usages |
+| La page de la ville | les coutumes apprises (`custom:<pratique>`, comme `custom:<usage>` aujourd'hui), les fêtes connues, la fiche de singularité apprise ligne à ligne | les usages et les lois apprises |
+| Le bloc « Ville » du MJ | tout : valeurs en puces, coutumes groupées par cran, portraits, fêtes de l'année, tenue, fiche de singularité | les puces des mœurs (esquisse B de V4-35) |
+| La loi | les délits de coutume, avec les autres | `loiDeLaVille`, `reputation/justice.ts` |
+| Les événements de la ville | une fête qui s'ouvre, des funérailles, une étrangère mise à l'amende pour sa tenue, un parjure chassé | `events.ts`, `cityWeeks.ts` |
+
+**Ce qu'on voit, famille par famille.**
+
+| Famille | Ce que portent ou font les présents | Les lieux qui existent | Ce qui arrive à qui y manque |
+|---|---|---|---|
+| Le corps et le vêtement | la tenue de chacun, dite par le récit ; une personne peu vêtue ou voilée selon la ville | des bains ou une étuve là où `nude_bathing` est admis ; une grève, une place où l'on va nu | regards, premier abord plus froid, renom entamé, ou le délit `indecency` |
+| L'intime | ce que V4-49 montre déjà | la maison close selon son usage | ce que V4-49 fait déjà |
+| La table | ce que l'ardoise propose et ne propose pas (V4-80 : la bête interdite n'est sur aucune carte) ; personne ne boit là où l'ivresse est punie | une taverne, ou une maison de thé ; pas de débit de boisson dans une ville ascète | le refus de servir, le scandale, ou `forbidden_fare` |
+| Les morts | le signe du deuil ; un convoi, un bûcher | champ des morts, columbarium, tour d'exposition, autels | l'effroi, ou `outrage_to_dead` |
+| L'hôte | le rite d'accueil, offert ou non | une maison des hôtes là où le toit est dû | le renom perdu auprès de tout le peuple, ou `breach_of_hospitality` |
+| La parole et le serment | on jure sur le motif du peuple ; on marchande ou non | | un parjure n'obtient plus ni crédit ni quête ; `perjury` |
+| Le sang et la force | les armes portées ou laissées à la porte ; un duel sur la place | un champ clos ; un râtelier à l'entrée de la ville | l'arme confisquée, l'amende ; ou rien, là où tout le monde est armé |
+| Le temps | les échoppes fermées un jour chômé ; la foule un jour de fête | la place de la fête | l'amende, ou des regards |
+
+**La tenue du personnage.** Pour juger le corps et le vêtement, le moteur doit savoir comment le personnage se montre. Quatre faits, déduits de son équipement et d'un seul choix : *ce que le corps montre* (nu, peu vêtu, vêtu, couvert), *la tête* (nue, couverte, visage caché), *les armes* (aucune en vue, au côté, à la main), *les marques* (lues sur ses traits, V4-31). Le choix est un geste, « Changer de tenue », avec les tenues qu'il possède ; par défaut il est vêtu comme l'était son équipement. Aucune tenue n'est gardée ailleurs que dans son équipement. Les personnes calculées ont la tenue de leur ville, à leur écart près.
+
+**Le manquement.** `suiteDuManquement(coutume, personne, ville)`, sur le modèle de `suiteDUneLiaison` : rien, des regards, un scandale, la peine. Le moteur ne juge que **ce qu'il sait sans IA** :
+
+| Ce que le moteur sait | La coutume jugée |
+|---|---|
+| la tenue du personnage en entrant dans un lieu public | `public_nudity`, `bare_head`, `veiled_face`, `body_marks`, `bear_arms`, et *se baigner vêtu* là où `nude_bathing` est dû |
+| ce qu'il commande ou mange, son état d'ivresse (l'état existe : afflictions, V4-94) | `forbidden_meat`, `drunkenness`, `break_fast`, `refuse_shared_meal` |
+| ses sorts lancés en public | `magic_in_public`, `raise_dead`, `speak_with_dead`, `animate_dead` |
+| ses gestes de combat et leurs suites | `kill_stranger`, `kill_yielding`, `duel`, `trophies`, `strike` |
+| ses achats et ses ventes un jour chômé | `work_on_rest_day` |
+| une quête acceptée puis abandonnée, une dette non payée, un serment prêté en jeu | `break_oath` |
+| le rite d'hospitalité accepté, puis un vol, un coup ou un mensonge prouvé chez l'hôte | `harm_guest` |
+| la langue qu'il parle (réglage *par peuple*) | `foreign_tongue` |
+| ce qu'il fouille | `disturb_dead`, `trespass` |
+
+Les suites passent par ce qui existe : le premier abord (`premierAbord`), le renom et ses hauts faits (`specs/reputation.md`, un genre de fait de plus : le scandale de coutume), la justice (`reputation/justice.ts`). **Avant la peine, on prévient** : la ligne de résultat du tour (ADR 0146) dit ce que les gens regardent, et l'excuse de l'étranger (§1.3) laisse une chance. Le résultat se lit avant le récit, comme pour tout jet.
+
+**Le rite d'hospitalité, en jeu.** Offert par qui reçoit le personnage, quand le toit est admis ou dû et que le premier abord n'est pas hostile. L'accepter pose un *lien d'hôte* avec cette personne : elle ne lui nuira pas et ne le livrera pas tant qu'il tient, l'amitié ne descend pas sous un plancher, et la maison lui est ouverte. Le rompre (`harm_guest`) coûte le lien, et le renom auprès de tout le peuple, pas de la seule ville. Le refuser est un manquement (`refuse_shared_meal`). V4-275 s'en sert pour ouvrir l'échange d'un savoir. Le lien est un fait de relation comme les autres (bloc relations), pas une donnée nouvelle.
+
+**Les formes de l'interface** (`specs/grammaire-des-mecaniques.md`). Rien de propre pour la plupart : *le moteur applique, le journal le dit*. « Changer de tenue » est une **rangée d'action** (un verbe et un choix déplié). Le rite d'hospitalité est une **demande** (« Partager le pain et le sel » / « Passer »). Le reste est de la lecture : page de la ville, bloc « Ville ». Tout écran nouveau passe par des esquisses dans V4-271.
+
+**Le jeu sans IA.** Tous ces faits sont des faits typés pour la plume du moteur (thème 15) : la tenue d'un présent, la fête du jour, les regards. Aucun ne demande un modèle.
+
+**Ce que la personne qui joue peut y faire**, et la symétrie avec les PNJ :
+- *observer et demander* : apprendre les coutumes avant d'y manquer ;
+- *se conformer* : changer de tenue, laisser ses armes, jeûner, chômer ;
+- *y manquer*, en connaissance de cause ou non, et en porter les suites ;
+- *s'en servir* : le rite d'hospitalité, le prix du sang pour éviter la geôle, la fête pour passer dans la foule, le duel pour vider une querelle sans la garde, un concours ou une joute pour le renom ;
+- *les changer*, quand il tient une charge : c'est une loi (V4-276, V4-298).
+- **Les PNJ font de même** : une personne venue d'ailleurs garde les valeurs de sa ville d'origine (elle les recalcule de là-bas), y manque ici, se fait reprendre ou mettre à l'amende, s'adapte ou s'en va. Les événements de la ville le montrent, et V4-273 en fait un fil de vie.
+
+### 1.13 Les garde-fous
+
+- **Adultes seulement**, comme en V4-49 : est adulte qui a atteint la maturité de son espèce **et** dix-huit ans ; quand l'âge n'est pas connu, la personne n'est pas adulte. Ce plancher n'est pas une valeur : il ne dérive pas, aucune coutume ne le déplace, aucun réglage non plus.
+- **Rien de sexuel n'est mis en scène autour d'une personne mineure, quelle que soit la coutume.** Aucune pratique de la liste ne porte sur l'intimité d'une personne mineure, et la liste est fermée.
+- **La nudité n'est pas le sexe**, et le moteur les tient séparés : `modesty` et `pleasure` sont deux valeurs, une ville naturiste peut tenir le plaisir pour une affaire privée. Dans une ville où l'on va nu, **la tenue n'est dite que pour les adultes** : le récit et la plume ne reçoivent aucun fait de tenue pour une personne mineure ou d'âge inconnu, au-delà de « un enfant ».
+- **Le réglage des contenus matures coupe la mise en scène, jamais les faits.** Coupé : la ville est naturiste, le personnage y est remarqué s'il est vêtu, la loi punit ailleurs, et le récit le dit en une phrase sobre, sans décrire un corps. Les jugements, les peines et les portraits ne changent pas.
+- **Les contenus durs** (supplice, chair des morts, servitude, corps relevés) suivent le réglage de violence de la partie, de la même manière : le fait reste, la description se retire.
+- **Un portrait n'est pas un jugement de l'auteur ni du jeu** : « pudique » et « naturiste » sont deux façons de vivre ; aucun n'a de malus caché. Les seuls effets sont ceux des tables de cette section.
+
+### 1.14 Le MJ garde la main, et les réglages
+
+**Où cela s'écrit.** Dans le bloc « Ville », trois champs facultatifs du même bloc (aucune table, aucune migration : c'est le contenu d'un bloc) :
+- des **coutumes écrites** : pour une pratique, le cran que le MJ veut ;
+- des **fêtes écrites** : un nom, un jour, une durée, ce qu'on y fait ;
+- un **portrait écrit**, ou « aucun ».
+
+Ce qui est écrit l'emporte sur ce qui est calculé, partout : la loi, le manquement, le récit, la page de la ville. Les valeurs elles-mêmes se corrigent déjà dans le bloc (les mœurs en puces) ; les dix-huit nouvelles s'y ajoutent. Pour tout un peuple, le MJ écrit dans la capitale et coche « vaut pour tout l'État » : une seule écriture, lue par ses villes.
+
+**Les réglages du monde**, à l'écran « Nouvelle partie » et dans les réglages en cours de partie :
+
+| Réglage | Valeurs | Par défaut |
+|---|---|---|
+| `coutumes` | *discrètes* : le monde d'aujourd'hui (mœurs, usages de l'intime, loi de V4-47), rien de plus ne se juge · *vivantes* : tout ce que dit cette section | *discrètes* tant que V4-271 n'est pas éprouvé ; l'auteur décidera ensuite du défaut |
+| `langues` | *simples* · *par peuple* (§1.10) | *simples* |
+
+Passer de *vivantes* à *discrètes* en cours de partie ne perd rien : rien n'était gardé.
+
+### 1.15 Le poids, le budget et le gel
+
+**Le gel (V4-261).** C'est une **extension de la couche `moeurs`**, permise : mêmes mouvements, même passe, même place dans `COUCHES`. Aucune couche nouvelle. Les cinq lectures du §1.5 sont des lectures de plus dans des couches qui existent. Les tirages nouveaux prennent leur propre graine (`graineDeLAnnee(graine, "moeurs", année + ":valeurs")`) : aucun tirage d'aujourd'hui ne se décale, et une histoire rejouée sans les valeurs nouvelles donne les mêmes mœurs qu'avant. Rien ne se code avant le banc de partie entière (V4-262).
+
+**Ce qui se garde, et ce que cela pèse.** Estimations sur Anteau (681 villes, 2 000 ans), à mesurer par V4-270.
+
+| Où | Aujourd'hui | Ce qu'on ajoute | Comment on le tient |
+|---|---|---|---|
+| Instantané (223 ko compressés) | dix valeurs par ville | dix-huit valeurs par ville, un octet chacune : environ 12 ko avant compression | rien de plus |
+| Résumé (432 ko, cible 150) | dix valeurs par ville vivante, en dixièmes | **par peuple**, les dix-huit de son départ ; **par État**, les dix-huit de sa capitale ; **par ville**, seulement celles qui s'écartent de sa capitale de deux dixièmes ou plus | une douzaine de ko au plus : les villes d'un même État diffèrent de 0,07 en moyenne (§14.6 de l'histoire), donc presque toutes les valeurs d'une ville sont celles de sa capitale |
+| Bloc « Ville » | `mores`, `intimates` | `values`, dix-huit entiers | facultatif |
+| Tout le reste | | rien | déduit (règle 16) |
+
+La cible de 150 ko du résumé est déjà dépassée trois fois : ce ticket ne la rattrape pas, il s'interdit seulement de l'aggraver de plus de 12 ko, et V4-285 (ranger à part) reste le remède.
+
+**Le temps.** La couche `moeurs` coûte 371 ms aujourd'hui pour dix axes (budget écrit : 150 ms, à récrire par V4-264). Dix-huit axes de plus au même pas la tripleraient presque. Les valeurs nouvelles passent donc **tous les dix ans**, dix années d'un coup, au lieu de cinq : elles bougent lentement, et le coût ajouté est estimé à 330 ms sur toute l'histoire, payé une fois à la création du monde. Budget proposé pour la couche entière : 750 ms sur la machine de référence. S'il n'est pas tenu, le pas des valeurs nouvelles passe à vingt ans avant toute autre mesure.
+
+**En jeu**, tout est calcul pur à la demande, sans requête de plus : les jugements d'une ville (cinquante sommes de quatre termes) se font à l'arrivée et se gardent en mémoire le temps de la scène. Aucun sondage, aucun abonnement, aucune écriture en base hors du bloc « Ville » quand le MJ y écrit.
+
+**Le récit.** Trois coutumes, une fête et la tenue de deux présents au plus : une soixantaine de mots de plus dans ce qu'on donne à un modèle, à compter dans le cran de V4-17. Le canal est celui des usages de l'intime aujourd'hui ; V4-263 l'inscrit à la table des couches.
+
+### 1.16 Deux exemples
+
+**L'exemple simple : une ville qui chôme.** Hautebrume, ville de montagne d'un peuple pieux (`piety` 0,6, `law` 0,4, `commerce` −0,2). Le jour chômé est dû ; `work_on_rest_day` y est *mis au ban*. Ce que le jeu en fait : un jour sur sept, les échoppes sont fermées, l'ardoise de l'auberge est courte, la place est pleine à l'heure de l'office. Le personnage qui veut vendre ce jour-là trouve porte close ; s'il insiste auprès d'un colporteur, celui-ci refuse ou vend plus cher, en cachette. « Demander les coutumes » le lui aurait dit. Aucun portrait : une seule coutume nette ne fait pas un nom.
+
+**L'exemple complexe : le pays naturiste**, déroulé de bout en bout.
+
+1. **D'où il vient.** Le peuple des Saliers naît sur une côte chaude et humide. V4-272 penche son tirage : la chaleur tire `modesty` vers le corps montré (un tiers de l'amplitude au plus). Il tire `modesty` 0,5, `pleasure` 0,2, `piety` −0,3, `purity` 0,4, et ses motifs : le sel, la vague, la lampe. Rien n'est encore un portrait : à 0,5, aller nu dans la rue est *affaire privée*, aux bains c'est *admis*.
+2. **Ce qui l'accuse.** Ses villes sont sur un archipel, peu reliées : l'isolement double l'inflexion (V4-40), et `modesty` monte par à-coups. Trois siècles plus tard, un État pieux du continent, au corps couvert, prend deux de ses îles. La crainte raidit (§14.3 de l'histoire) : face à l'occupant, les îles libres n'imitent pas, elles accusent leurs différences. `modesty` passe 0,8. La pureté, haute, fait du bain un devoir : `nude_bathing` devient *dû*.
+3. **Ce que les jugements disent.** À Port-Salin : `public_nudity` *admise*, `nude_bathing` *dû*, `veiled_face` *mal vu* (on se méfie de qui se cache), `bare_head` *admis*, `body_marks` *admises* (des peintures au sel). Le plaisir, à 0,2, reste *affaire privée* : ce pays est nu, il n'est pas licencieux.
+4. **Le portrait.** `public_nudity` admise, `modesty` haute, `pleasure` non suspect : **naturiste**. Le journal de l'histoire n'en dit rien de plus ; le nom se déduit le jour où on le lit.
+5. **Ce qu'on y voit.** La tenue : *à peine vêtu*, tête nue, peintures de corps, parures de coquilles ; un manteau de laine les jours de vent. Les lieux : des bains à chaque quartier, une grève. Une fête : « le Bain des Lampes », la nuit la plus longue, où l'on se baigne aux flambeaux. Le rite d'accueil : le bain offert. La fiche de Port-Salin : on y mange du poisson salé, on y sait tirer le sel, on y dit « qui se couvre a froid ou a honte », on y reçoit par le bain, on y fête le départ de l'occupant.
+6. **Ce qui arrive à l'étranger habillé.** Le personnage débarque en armure et cape. Rien n'est puni : être vêtu n'est pas un délit. Mais `veiled_face` est mal vu et le bain est dû. La ligne de résultat dit : « On te regarde : ici, on ne se couvre que par grand vent. » Le premier abord est un peu plus froid, sauf s'il ôte son casque. S'il accepte le bain offert par son hôte, le lien d'hôte se noue ; s'il le refuse, c'est un manquement, que l'excuse de l'étranger couvre une fois. S'il entre aux bains vêtu, on le renvoie à la porte. Réglage des contenus matures coupé : les mêmes faits, « ici les gens vont peu vêtus », et rien n'est décrit.
+7. **Ce qui arrive à qui en sort.** Une Salière part pour Hautebrume, ville *pudique* (`public_nudity` *punie*, `bare_head` *mis au ban*). Elle garde les valeurs de son île. Si c'est le personnage, « Demander les coutumes » ou le premier garde le prévient ; s'il passe la porte peu vêtu, la loi de Hautebrume le met à l'amende pour `indecency`, et à la geôle la seconde fois. Si c'est une PNJ, l'événement de la ville le dit (« une étrangère mise à l'amende pour sa tenue »), et son fil de vie (V4-273) choisit selon ses valeurs propres : se couvrir et se taire, se couvrir et en garder un secret (elle va nue chez elle), ou repartir.
+8. **Entre les deux pays.** `scandaleEntre` compte quatre pratiques : la nudité, la tête nue, le visage voilé, le bain. La relation s'use plus vite, la prochaine guerre porte au journal la cause « ils vont nus », et les deux îles occupées gardent soixante ans de crainte au lieu de trente.
+
+### 1.17 Les sources
+
+- **Dwarf Fortress.** Le wiki du jeu a refusé toute lecture directe le 30 décembre (trop de requêtes), à deux reprises. Ce qui a pu être recoupé par une recherche : l'ordre des jugements d'éthique (de *acceptable* à *unthinkable*, avec *required* au sommet), le fait que les écarts d'éthique décident des relations entre civilisations (le bois des elfes, la chair des vaincus), et la fourchette des valeurs personnelles qui ne se disent pas (de −10 à +10). **La liste des trente-trois valeurs et celle des actes jugés viennent de la mémoire de Fable** : à relire sur les pages « Personality trait », « Ethic » et « Entity token » avant de valider les listes, sans que cela bloque : une valeur mal nommée chez eux ne change rien chez nous.
+- **Caves of Qud** : le wiki du jeu (« Village », « Water Ritual ») et Grinblat et Bucklew, « Subverting Historical Cause & Effect », 2017, cités par le ticket ; non relus ce jour.
+- **Choix maison**, à discuter ligne à ligne : toutes les valeurs « à nous », la liste des pratiques au-delà des actes de Dwarf Fortress, les seuils des portraits, le pas de dix ans, l'excuse de l'étranger, l'apprentissage d'une langue.
+
+---
+
+## 2. Le pouvoir, les lois et la contestation (V4-276)
+
+*Conception du 30 décembre 2026, ADR 0200 (proposée). Code : V4-277. Se lit après le §1 : cette section n'ajoute aucune valeur, elle lit les vingt-huit de `VALEURS` et le journal.*
+
+### 2.1 Ce qui existe, et ce qui manque
+
+| Sujet | Déjà là | Ce qui manque |
+|---|---|---|
+| Qui compose une ville | Cinq parts (`worldgen/societe.ts` : qui possède, travaille, prie, porte les armes, est à l'écart), dix institutions avec leur intérêt (V4-39), jusqu'à quatre groupes d'intérêt tirés des métiers avec leur satisfaction (bloc « Régime »), les fois (V4-52), les peuples et leurs parts, la part asservie (V4-219), les bandes | Un seul sens du mot *groupe*, et des sociétés qui ne sont pas à ordres |
+| Le pouvoir | Sept agrégats par ville, dont la légitimité, l'emprise, la cohésion (`regime.ts`) ; quatre lois de succession et qui peut régner (V4-44) ; les traces « conseil de la ville », « pouvoir sans partage », « charte de franchises » ; la tutelle et le tribut | Qui fait la loi, qui a voix, qui est des nôtres, comment on désigne ; d'où vient la légitimité |
+| Les lois | Sept politiques d'édit par famille de denrées (V4-87), les traces qui sont des lois (V4-36), huit formes de servitude (V4-219), quatre statuts du vice (V4-217), les interdits de V4-88, neuf délits et leurs peines (V4-47), cinq délits de coutume (§1.4) | Ce qu'une loi fait à chaque groupe ; qu'un groupe la réclame |
+| Leurs effets | `EFFETS_DANS_L_HISTOIRE` : trois nombres par politique, pour tout l'État ; presque tout y coûte de la stabilité et de la richesse, sans source | Des gagnants et des perdants, et des effets sourcés |
+| La contestation | Les révoltes et sécessions (`sim/revoltes.ts`), pondérées par le goût de la liberté et l'écart des mœurs ; les événements cachés sous un pouvoir dur (`vie-du-monde.md` §7.3) ; les migrations | Qu'on conteste *une loi*, par degrés, et que cela finisse de plusieurs façons |
+| Qui juge | Les peines, le zèle et la corruption de la garde, le privilège du rang (V4-47) | Qui juge, selon quelle procédure, et qui y échappe |
+| Les droits | Qui peut régner (V4-44), l'accueil des amours (V4-49), les lois contre une minorité (V4-36), le statut de la magie en trace (« école », « interdit ») | Une table qui les rassemble |
+
+### 2.2 Les groupes
+
+**Un groupe** : des gens d'une ville qui portent un même intérêt. Il a un **genre**, une **clé**, un **poids**, et une **organisation**. Rien n'en est gardé : `groupesDe(ville)` les déduit de ce que le présent porte déjà.
+
+| Genre | D'où il se lit | Organisé quand |
+|---|---|---|
+| `class` | les cinq parts de `societe.ts` | une institution de cette classe vit dans la ville |
+| `institution` | les institutions de la ville (V4-39) | toujours : c'est une organisation |
+| `trade` | les groupes d'intérêt du bloc « Régime » (un métier) | une guilde de métiers vit dans la ville |
+| `faith` | les fois de la ville (V4-52), quand elle en a plus d'une | elle est admise ; une foi persécutée est organisée en secret |
+| `people` | les peuples de la ville et leurs parts, quand un peuple n'est pas celui qui règne | une trace « parents au loin », un quartier, une foi propre |
+| `house` | les maisons de l'histoire et les familles calculées (V4-238, §23 de l'histoire) | toujours, par le sang |
+| `age_set` | une classe d'âge, dans les formes de société qui en ont (§2.3) | toujours, par le rite de majorité (§1.6) |
+| `bonded` | la part asservie | presque jamais ; la trace « résistance cachée » |
+| `band` | une bande ou une compagnie qui tient un lien de la ville | toujours |
+| `body` | un corps de plusieurs villes : posé par V4-278 | |
+
+Trois mesures par groupe, d'après Weber (la richesse, le rang et le parti sont trois échelles distinctes ; cité de mémoire) :
+- sa **bourse** : ce qu'il possède, lu sur la richesse de la ville et sa classe ;
+- son **rang** : l'honneur qu'on lui fait, lu sur la valeur `rank` et sur les droits qu'il a (§2.6) ;
+- son **organisation**, de 0 à 1 : sa capacité à agir ensemble, lue sur la colonne de droite.
+
+Son **poids** dans une décision est sa part des gens, multipliée par ce que le régime écoute (§2.4) : la bourse là où l'on achète les charges, les armes là où qui combat vote, le nombre là où tout adulte a voix.
+
+C'est ce sens que reprennent V4-273 (qui est aimé ou haï de quel groupe), V4-275 (quel groupe cherche quel fait) et V4-278 (les corps).
+
+### 2.3 La forme de société
+
+Une ville n'est pas toujours faite d'ordres. `formeDeSociete(ville)` lit sa forme sur ce qui existe, jamais sur un tirage : sa taille, ses valeurs, ses parts, sa servitude, ses institutions. Neuf formes, fermées ; la première dont les conditions tiennent l'emporte, dans cet ordre.
+
+| Forme | Ce qui la fait | Les groupes qui y portent les intérêts | Ce qui y tient lieu de loi |
+|---|---|---|---|
+| `bands` sans rangs | moins de 400 âmes ou un peuple sans ville, `rank` basse, `freedom` haute, aucune institution | les maisons ; personne ne commande | la coutume et la raillerie ; le prestige se gagne en donnant (`mutual_aid`) |
+| `lineages` à rangs sans classes | `kinship` haute, `rank` moyenne, peu de possédants | les maisons et les classes d'âge | l'arbitrage entre maisons, le prix du sang |
+| `castes` | `purity` haute, `kinship` haute, `rank` haute | les métiers hérités, rangés par pureté | la coutume ; le contact réglé |
+| `slave` à esclaves | la part asservie passe un cinquième, sous une forme dure | qui possède, qui est tenu | la loi des maîtres |
+| `temple` tenue par un temple | `piety` haute, un ordre religieux fort, une part « qui prie » large | le clergé, les fois | la loi révélée |
+| `merchant` marchande | `commerce` haute, guildes fortes, ville riche | les guildes, les métiers, les maisons marchandes | la charte, le contrat |
+| `scribal` tenue par des scribes | `law` haute, `knowledge` haute, emprise haute, une école | les charges, les lettrés | la loi écrite et l'examen |
+| `orders` à ordres | tout le reste : c'est la société d'aujourd'hui | les cinq parts, telles quelles | la loi du prince et la coutume |
+
+**Ce que deviennent les cinq parts.** Elles restent la **mesure** : tout ce qui les lit (la richesse, la condition des gens, les institutions) continue de les lire. La forme dit seulement **quels groupes parlent** : dans une société de lignages, une loi ne lèse pas « qui travaille », elle lèse telle maison. Les cinq parts sont donc gardées comme un cas, la société à ordres, et comme une mesure partout.
+
+**Une société qui change avec la saison** (une hiérarchie le temps d'une chasse, l'égalité le reste de l'an) n'est pas une forme de plus : c'est un peuple sans ville en forme `bands`, dont le chef n'existe que pendant ses passages (ci-dessous). La thèse vient de Graeber et Wengrow et reste discutée : choix maison.
+
+**Ce que ce monde ajoute.** Une espèce à longue vie donne des aînés qui pèsent : son poids dans une assemblée suit l'âge (§2.6). La magie fait des mages un groupe, par leur école ou leur cercle (une institution). Des dieux présents donnent au clergé une légitimité que personne ne discute (§2.4, la source `faith`).
+
+**Les peuples sans ville.** Pasteurs, chasseurs, gens de mer. Ils existent **comme les bandes** (V4-216), sans couche nouvelle : trois genres de plus à la fin de la liste des genres de bande, `herders`, `hunters`, `seafarers`. Un tel peuple a un identifiant, un territoire de liens, un effectif, une graine, les valeurs de son peuple d'origine, la forme `bands` ou `lineages`. Ses liens avec les villes sont ceux qu'une bande a déjà : le troc à son passage (une transhumance, V4-215), le tribut, la razzia (les pillards), le service armé (les compagnies). Il ne prend rien sur un lien tant qu'il troque. Seize au plus par monde, comptés à part des soixante-quatre bandes. **Limite dite** : il n'a pas de pays à lui, seulement des liens ; un vrai territoire attend la contrée de la V5 (V5-11).
+
+### 2.4 Le régime, en axes
+
+Un régime n'est pas un mot. C'est **dix axes fermés**, par État (lus à sa capitale) et par ville libre. Les mots (« monarchie », « république ») se déduisent, comme les portraits du §1.8.
+
+| Axe | Clé | Valeurs | Gardé ? |
+|---|---|---|---|
+| Qui fait la loi | `lawmaker` | une personne · un conseil restreint · des représentants · l'assemblée de tous · la coutume · la loi révélée | oui |
+| Qui a voix | `voice` | personne · les chefs de maison · qui possède · qui porte les armes · les initiés · tout adulte ; restreint ou non par le genre, le peuple, l'espèce (§2.6) | oui |
+| Qui est des nôtres | `belonging` | le sang · le sol · le serment · la foi · l'espèce · l'achat | oui |
+| Comment on désigne | `selection` | la naissance · l'élection · le sort · la cooptation · l'épreuve · l'achat de la charge · le choix des dieux | oui ; pour un trône, c'est la loi de succession de V4-44 |
+| Le peuple vote-t-il les lois | `popular_vote` | jamais · sur demande du pouvoir · sur demande du peuple · en assemblée | oui |
+| Les pouvoirs | `powers` | réunis en une main · deux mains · trois · quatre (juger, armer, lever l'impôt, tenir le culte) · émiettés entre des maisons | oui |
+| Le mandat | `term` | à vie · à terme · révocable · impératif | oui |
+| Ce qui le dit juste | `legitimacy_source` | la tradition · la loi · une personne · la foi · la force · le peuple | oui |
+| L'échelle | `scale` | ville seule · ligue · royaume · empire | non : lu sur les tutelles et les pactes (V4-278) |
+| L'emprise | `reach` | laisse faire · surveille · mobilise tout le monde | non : lu sur l'agrégat `grip` du bloc « Régime » |
+
+Huit petits entiers par État sont **gardés**, parce qu'un régime dépend du chemin : deux États aux mêmes valeurs n'ont pas le même s'ils n'ont pas vécu les mêmes faits. La légitimité et l'emprise de ce ticket sont les agrégats qui existent ; on leur ajoute seulement une **source**.
+
+**Le départ.** `regimeDeDepart(forme, valeurs)` : une table, pas un tirage. Une société `bands` commence par la coutume, les chefs de maison, le sang, sans vote ni mandat ; `orders` à `freedom` basse, par une personne, la naissance, la tradition ; `merchant`, par un conseil coopté de qui possède ; `temple`, par la loi révélée et le choix des dieux. Un écart d'un cran sur un axe, à la graine de l'État, évite que deux États de même forme soient jumeaux.
+
+**Ce qui le déplace : des faits du journal, et rien d'autre.** Chaque ligne écrit un événement avec sa cause.
+
+| Fait | Ce qu'il déplace | Source |
+|---|---|---|
+| une révolte gagnée, une contestation qui obtient une charte (§2.9) | `powers` monte d'un cran, ou `lawmaker` passe au conseil ou aux représentants ; `legitimacy_source` vers la loi | choix maison |
+| une défaite, une longue guerre | `lawmaker` vers une personne, `powers` vers une main, `term` vers à vie | choix maison |
+| le trésor vide sans rente (ni mine, ni tribut) et une guerre à payer | `lawmaker` vers des représentants : qui a besoin d'un impôt consenti convoque | inspiré de Tilly et de Levi, non relus : choix maison |
+| une rente (mine, tribut, monopole d'État) qui remplit le trésor | l'inverse : le pouvoir se passe d'assemblée | idem |
+| des gens en armes, une ville isolée, `mutual_aid` haute | l'assemblée de tous se garde | choix maison |
+| un groupe qui sert à la guerre | `voice` s'élargit à qui porte les armes | choix maison |
+| le trésor vide, et des riches sans voix | `voice` s'achète : il s'élargit à qui possède, `belonging` gagne l'achat | choix maison |
+| une conquête | les axes du vainqueur s'imposent, ou ceux du vaincu sont tolérés, selon la trace « usages du vainqueur » | lit l'existant |
+| une purge, une persécution | `voice` et `belonging` se resserrent : un peuple, une foi perdent leur voix | lit l'existant |
+| un schisme, un tribunal de la foi | `lawmaker` vers la loi révélée, `legitimacy_source` vers la foi | lit l'existant |
+| une puissance qui règne (V4-42) | une personne, par la force ou par elle-même | lit l'existant |
+| la mort de la personne sur qui tout reposait (`legitimacy_source` : une personne) | une crise de succession, toujours | choix maison |
+
+**Les restes.** Un régime qui change laisse un vestige : un vieux conseil sans pouvoir, une charte qu'on invoque encore, un titre vide. Trois au plus par État (l'axe, son ancienne valeur, l'année), gardés. Un vestige se réveille : un groupe qui conteste s'en réclame, et sa demande en est plus légitime.
+
+**Ce que chaque axe change.**
+
+| Ce qu'il change | Comment | Source |
+|---|---|---|
+| **Le nombre de mains qui doivent dire oui** (`lawmaker`, `powers`, `popular_vote`) | plus il y en a, moins une loi passe et moins elle se retire : la chance d'un édit et celle de son retrait sont divisées de même | inspiré de Tsebelis (les points de veto), non relu : choix maison |
+| **Pour qui le pouvoir gouverne** (`voice`) | le poids d'un groupe dans le choix d'une loi est nul s'il n'a pas voix ; plus le cercle est étroit, plus les lois servent ce cercle et plus la corruption d'équilibre est haute | inspiré de Bueno de Mesquita (le sélectorat), non relu : choix maison |
+| **Où va le grief** (`popular_vote`, `lawmaker`, `voice`) | un groupe qui a voix porte son grief au vote ou à l'assemblée avant la rue : l'échelle du §2.9 commence plus bas, et finit plus souvent par une loi retirée | choix maison |
+| **La vitesse** (`lawmaker`) | une assemblée répond à une crise un à trois ans plus tard qu'une main seule ; une main seule voit ses crises de succession une fois et demie plus souvent | choix maison |
+| **Ce qui blesse la légitimité** (`legitimacy_source`) | la tradition : une nouveauté, une usurpation ; la loi : une charte violée ; une personne : sa mort ; la foi : un schisme ; la force : une défaite ; le peuple : une famine, un vote perdu | d'après Weber, cité de mémoire : choix maison |
+| **L'usage contre la lettre** (`reach`, corruption) | quand l'emprise est haute et que la lettre promet un vote, les formes sont **vidées** : le vote se tient, le résultat est connu. La voie légale est fermée, le grief passe sous terre, et la légitimité tombe d'un coup le jour où cela se sait | choix maison |
+
+**Les noms.** `nomDuRegime(axes, forme, faits)` déduit un mot, jamais gardé :
+
+| Nom | Axes | Ce qui le fait naître | Ce qui le fait tomber |
+|---|---|---|---|
+| royauté | une personne, naissance, tradition ou foi ; `powers` dit si elle est sans partage ou tenue par des états | le départ d'une société à ordres ; une conquête | une succession disputée, une défaite, un trésor vide |
+| pouvoir des maisons (ce qu'on appelle féodal) | une personne en titre, `powers` émiettés : chaque maison juge et arme chez elle ; une chaîne de serments, la terre contre le service | un centre qui ne peut plus payer ni défendre : effondrement, invasions, tutelles | un prince qui retrouve un trésor et une armée de métier |
+| république marchande | un conseil, cooptation, qui possède, la loi | une ville riche à guildes fortes | une famille qui prend tout ; une ruine du commerce |
+| démocratie d'assemblée | l'assemblée, tout adulte ou qui porte les armes, le sort ou l'élection, vote des lois | des gens en armes, l'isolement, l'entraide | la taille : au-delà de quelques milliers de voix, elle passe aux représentants ; une guerre longue |
+| monarchie à états | une personne et des représentants, `powers` à deux ou trois mains | un trône qui a dû demander l'impôt | une rente qui dispense de demander |
+| théocratie | la loi révélée, le choix des dieux, la foi | une société de temple ; un schisme gagné | une foi perdue, un schisme perdu |
+| tyrannie | une personne, portée par le peuple contre les grands, légitime par elle-même | une contestation gagnée par son meneur | sa mort |
+| régime de soldats | une personne ou un conseil, qui porte les armes, la force | une armée de métier, une défaite, un trône vide | une défaite de plus ; la solde impayée |
+| pouvoir des mages | un conseil ou une personne, les initiés, l'épreuve | une école de magie, une magie courante, une puissance | un interdit de la magie, un désastre magique |
+| pouvoir d'une espèce | `belonging` et `voice` par l'espèce | une conquête par un peuple d'une autre espèce | une révolte, le nombre |
+| fédération | l'échelle « ligue », chacun gardant ses lois | des villes marchandes ou des vallées menacées (V4-278) | le plus fort qui en fait son empire |
+| peuple sans chef | la coutume, les chefs de maison, aucun mandat | la forme `bands` | la taille ; une conquête |
+| pouvoir d'un peuple (ce qu'on appelle nationaliste) | `belonging` par le sang ou la foi, fermé ; légitime par le peuple ; les minorités et les voisins du même peuple hors des frontières deviennent des causes de loi et de guerre | une conquête subie, une tutelle, un peuple partagé entre plusieurs États | la guerre perdue qu'il a voulue |
+| régime de mobilisation (ce qu'on appelle fasciste) | une personne, légitime par elle-même et par le peuple, `reach` qui mobilise tout le monde, `belonging` fermé, un ennemi désigné au-dedans, une milice | **quatre faits ensemble** : une défaite et un serment de revanche ; une crise que le régime d'avant a subie deux fois sans répondre ; une contestation haute de qui travaille, qui fait peur à qui possède ; des soldats licenciés (une bande née de `licenciement`) que le mouvement prend pour milice | une défaite ; la mort du chef |
+
+Le régime de mobilisation s'assemble de pièces qui existent (serment de revanche, purges et marques de V4-50, lois contre une minorité, bandes, pouvoir sans partage). Il se reconnaît à ce qu'il fait, par étapes (d'après Paxton, cité de mémoire) : un mouvement, une alliance avec qui possède, la prise du pouvoir, puis la purge. Dans le monde, il porte le nom de son mouvement, fait d'un motif du peuple (§1.6) : « la Garde du Cerf ». Le mot « fasciste » ne paraît nulle part dans le jeu.
+
+Ces régimes pèsent sur la vie des gens et sur le personnage : qui est suspect, ce qu'on peut dire, qui a droit à quoi. Le récit les montre sans les célébrer ni les adoucir, dans le ton du réglage « Récit », et les contenus durs suivent les réglages de la partie (§1.13).
+
+### 2.5 Qui juge
+
+`justiceDe(ville)` déduit, des axes et des valeurs, **qui juge** et **comment** ; rien n'est gardé.
+
+| Qui juge | Quand | Ce que cela change pour l'accusé, le personnage compris |
+|---|---|---|
+| le prince, ou son officier | `powers` en une main | la faveur compte ; l'aisance et le rang protègent (`privilege` de V4-47) |
+| un juge nommé | `powers` séparés, `law` haute | la loi écrite s'applique ; un pot-de-vin là où la garde s'achète |
+| des pairs | `voice` large, `freedom` haute | le renom du personnage auprès des gens d'ici compte (`specs/reputation.md`) |
+| l'assemblée | `lawmaker` : l'assemblée | on plaide devant tous : un test d'Influence |
+| le temple | la loi révélée, ou un délit de foi | la foi de l'accusé compte ; pénitence possible au lieu de la peine |
+| l'épreuve ou le duel | la pratique `duel` admise ou due (§1.4), `law` basse | une sauvegarde ou un combat tranche |
+| l'arbitrage entre maisons | formes `bands` et `lineages` | on paie le prix du sang (`blood_price`), ou la vendetta s'ouvre |
+
+**Qui échappe au juge** : le rang, là où la loi a un privilège ; le clergé, devant le prince, là où le temple juge les siens ; l'hôte, tant que tient le lien d'hôte (§1.12) ; l'étranger couvert par un pacte (V4-278). Le reste, peines, zèle et corruption, est V4-47 et ne change pas.
+
+### 2.6 Qui a quels droits
+
+`droitsDe(ville, personne)` : une table fermée, déduite. Neuf droits : posséder, hériter, exercer un métier, témoigner, voter, tenir une charge, porter une arme, circuler, pratiquer la magie. Pour chacun, trois réponses : **plein**, **à part**, **aucun**. « À part » a quatre formes ordinaires : un métier réservé, un impôt à part, un quartier assigné, un signe à porter.
+
+| Ce qui distingue | D'où le droit se lit |
+|---|---|
+| le rang d'appartenance : des nôtres, habitant, hôte, sans droit | `belonging` et `openness` ; l'étranger installé est un hôte protégé, un habitant qui paie et ne vote pas, ou rien |
+| le genre | qui peut régner (V4-44), `union_choice`, `kinship`, `rank` : là où l'on arrange les unions et où la maison passe avant la personne, hériter et posséder vont à un seul genre |
+| le peuple, l'espèce | la trace « lois contre une minorité », `openness`, le scandale entre les deux peuples (§1.5), l'axe `belonging` |
+| l'âge | la maturité de l'espèce (V4-41) ; dans les formes `bands` et `lineages` et chez les espèces à longue vie, la voix croît avec l'âge : les aînés pèsent |
+| la foi | les rapports entre fois (§25.4 de l'histoire) : admise, tolérée, persécutée |
+| la servitude | la loi de servitude de l'État (V4-219) ; l'affranchi est « à part » pendant une génération |
+
+**Le statut de la magie** est le neuvième droit : libre, soumise à un permis ou à une école, réservée au pouvoir ou au temple, interdite. Il se lit sur le délit `public_magic`, les traces « école de magie » et « interdit de la magie », et la place de la magie dans la ville (V4-42). Sa pratique cachée relève de V4-282.
+
+Les cas propres à ce monde, tranchés ici (choix maison) : un mort relevé garde ses droits là où `raise_dead` est admis et les perd là où il est au moins mis au ban ; un ancêtre consulté (`speak_with_dead` admis ou dû) a voix dans sa maison, pas dans la cité ; un dieu présent ne vote pas, il fait la loi révélée.
+
+Rien n'est gardé : un droit bouge parce qu'un fait a déplacé une valeur, une trace ou un axe du régime, et ce fait est au journal.
+
+### 2.7 Une loi a des gagnants et des perdants
+
+**Le catalogue ne grandit pas** : ce sont les lois qui existent. Les sept politiques d'édit par famille de denrées ; les traces qui sont des lois ; la succession ; les formes de servitude ; les statuts du vice ; les interdits de V4-88 ; les délits de coutume du §1.4 ; un droit donné ou retiré (§2.6) ; un axe du régime qui change (§2.4).
+
+Chaque loi déclare, **par genre de groupe**, ce qu'elle change sur quatre échelles : la **bourse**, la **sûreté**, le **rang**, la **liberté**, de −2 à +2. C'est une table de données, discutable ligne à ligne. La règle de l'auteur : **chaque effet porte sa source ou la mention « choix maison », et un effet que la recherche conteste vaut zéro.**
+
+Les sept politiques d'édit, pour exemple de la forme (la table complète est une donnée de V4-277, à valider ligne à ligne) :
+
+| Politique | Qui y gagne | Qui y perd | Effet sur l'État lui-même |
+|---|---|---|---|
+| prix plafonné | qui achète : qui travaille, les gens à l'écart (bourse +1) | qui vend cette famille : le métier, la guilde (bourse −1) | aucune recette. Aucun effet direct sur la richesse : la pénurie que l'on prête au plafond se joue déjà, dans l'abondance (V4-84), quand le vendeur n'apporte plus |
+| monopole | qui le tient : une guilde, une maison (bourse +2, rang +1) | les autres vendeurs (bourse −2), qui achète (bourse −1) | une recette (la charge se vend) |
+| taxe | personne | qui vend et qui achète cette famille (bourse −1) | une recette |
+| interdit | qui fraude : les contrebandiers (bourse +1) ; le groupe qui l'a réclamé (rang +1) | qui en vivait (bourse −2), qui en usait (liberté −1) | aucune recette ; un commerce de l'ombre s'ouvre (V4-88) |
+| réquisition | l'armée, la ville nourrie (sûreté +1) | qui produit (bourse −2, liberté −1) | une recette en nature |
+| licence | les métiers licenciés (rang +1) | qui n'obtient pas la licence (liberté −1) | une petite recette |
+| régie d'État | les charges (bourse +1) | les vendeurs d'avant (bourse −2) | une recette |
+
+**Ce que cela retire.** Les deux colonnes `stabilite` et `richesse` d'`EFFETS_DANS_L_HISTOIRE` disparaissent : aucune loi ne coûte plus de la stabilité ou de la richesse *par nature*. La stabilité bouge parce qu'un groupe lésé conteste (§2.9) ; la richesse, parce que l'abondance et le commerce ont changé. La recette reste, comme un fait de caisse. C'est la réponse au défaut que l'auteur reproche à Democracy 4.
+
+**Une loi peut être réclamée.** Chaque année, dans chaque État, le groupe organisé de plus grand poids qui a une demande la pousse. Les demandes sont fermées, par genre : une guilde demande la licence ou le monopole de sa famille ; qui travaille, un prix plafonné en temps de cherté ; le clergé, l'interdit d'un commerce du vice ou un tribunal de la foi ; qui porte les armes, une armée de métier ; qui possède, la servitude pour dettes ou la fin d'une taxe ; une minorité, une charte ; qui n'a pas voix, la voix. Le pouvoir **donne**, **refuse**, ou **vend** (le trésor monte, la corruption aussi), selon le poids du groupe dans ce régime et le nombre de mains qui doivent dire oui. Une demande refusée devient un grief.
+
+**Ce qui reste aux crises.** Une crise n'est plus la seule porte d'une loi, mais elle reste la plus large : famine, dette et guerre ouvrent toujours un édit (V4-87), et toute crise est une *ouverture* pour un groupe qui attendait (§2.9).
+
+### 2.8 La loi et le personnage
+
+Une loi qui ne touche jamais la personne qui joue n'existe pas. Par famille :
+
+| Famille de loi | Ce que le personnage peut en subir | Ce qu'il peut en tirer |
+|---|---|---|
+| édits sur les denrées | un prix, un péage, une denrée introuvable, une saisie | la fraude (V4-88), une licence achetée, un convoi escorté |
+| délits et coutumes | la peine, le scandale (V4-47, §1.12) | le prix du sang, le duel, l'asile du temple |
+| droits | un droit qu'il n'a pas faute d'être des nôtres : posséder, témoigner, porter une arme, lancer un sort | devenir des nôtres : par le serment, l'achat, les années, l'union, selon `belonging` |
+| régime | être suspect ; ne pas pouvoir dire | une voix s'il l'a ; une charge à briguer (V4-298) ; une loi à réclamer avec un groupe |
+| servitude | être asservi pour dettes ou comme captif, là où la forme est admise | affranchir, racheter |
+| justice | qui le juge, et comment (§2.5) | plaider, payer, combattre, fuir |
+
+Les canaux, selon la règle du §31.5 de l'histoire : une **décision du moteur** (le droit refusé, la peine, le prix), un **événement de la ville** (un vote, une supplique, une grève, une émeute), une **nouvelle** (une loi passée, retirée, un régime tombé), une **ligne de la page** de la ville ou de l'État (son régime en mots, ses lois apprises), un **fait pour la plume**. Rien ici ne passe par le récit seul.
+
+### 2.9 La contestation
+
+**La chaîne**, en règles qu'un test vérifie. Pour une loi `l` et un groupe `g` d'une ville :
+
+```
+tort(g, l)      = ce que la loi lui ôte sur les quatre échelles, ramené entre 0 et 1
+                  + 0,2 si la loi viole une valeur haute de la ville        (la norme violée)
+                  + 0,2 si la prospérité de la ville a baissé en dix ans    (l'attente déçue)
+grief(g, l)     = tort × (1 − légitimité)                     légitimité ramenée entre 0 et 1
+risque(g)       = prudence du groupe × chance d'être pris     la chance suit le zèle de la garde
+seuil(g)        = 0,1, abaissé par l'organisation du groupe et par une ouverture
+le groupe agit  si  grief − risque > seuil
+```
+
+- `grief = tort × (1 − légitimité)` et `grief − risque > seuil` sont le modèle d'Epstein (2002, « Modeling civil violence », PNAS), **relu le 30 décembre** : grief égal à la dureté vécue fois l'illégitimité ; risque égal à l'aversion au risque fois la probabilité d'arrestation ; on agit quand la différence passe un seuil, 0,1 dans son modèle.
+- **La chance d'être pris dissuade, pas la dureté de la peine** : Nagin (2013, « Deterrence in the Twenty-First Century »), **relu le 30 décembre** par ses résumés. La peine n'entre donc pas dans `risque`. Appliquée, elle s'ajoute au tort : la répression peut enflammer (choix maison).
+- La **norme violée** (un prix juste rompu soulève plus qu'une disette acceptée) est inspirée de Thompson et de Scott ; l'**attente déçue**, de Gurr et de Davies ; l'**organisation** et l'**ouverture**, de Tilly. Non relus : choix maison, à 0,2 chacun, discutables.
+- Une **ouverture** : une crise en cours, un trône en trouble, une guerre, une stabilité basse, ou un vestige qui donne raison au groupe (§2.4).
+- **Suivre les autres** : le même groupe qui conteste dans une ville voisine abaisse le seuil (inspiré de Granovetter : choix maison).
+- **La pression de trop de prétendants** (Goldstone, Turchin) est une thèse discutée : son effet vaut **zéro**, et la ligne existe dans la table pour qu'on puisse l'allumer.
+
+**Vite ou lentement** (Epstein, relu). Une légitimité qui s'use peu à peu n'explose pas : les mécontents sont pris un à un, et l'on **cache ce qu'on pense** près de la garde. Une légitimité qui tombe d'un coup fait une flambée. Donc :
+- une chute de légitimité de plus de vingt points en un an fait monter la contestation de **deux** degrés d'un coup ;
+- sous une garde zélée, les degrés bas existent mais sont **cachés** : ce sont les « événements cachés » de `vie-du-monde.md` §7.3, que le personnage ne voit que s'il cherche ;
+- une garde qui faiblit fait basculer, même sans grief nouveau.
+
+**L'échelle**, fermée :
+
+| Degré | Ce que c'est | Ce qu'on en voit en ville |
+|---|---|---|
+| 0 | le murmure | des propos, un sujet de conversation |
+| 1 | la résistance du quotidien : traîner, cacher, frauder | des prix de l'ombre, des étals moins fournis qu'ils ne devraient |
+| 2 | la supplique ; ou **le vote**, là où une voie légale existe | une délégation, un placard, une assemblée ; un jour de vote au calendrier |
+| 3 | le refus de l'impôt | des collecteurs chassés ; le trésor baisse |
+| 4 | la grève, la fermeture des ateliers | des échoppes fermées, une denrée qui manque |
+| 5 | l'émeute | un événement violent (V4-50) ; des marques |
+| 6 | la révolte | la porte qu'a déjà `sim/revoltes.ts` |
+| à tout degré | **partir** | des gens qui s'en vont : les migrations existent ; la ville attirante la plus proche (§1.5) |
+
+Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; il descend quand le grief retombe. Partir remplace monter quand on peut s'en aller et qu'une voisine attire (inspiré de Hirschman : choix maison).
+
+**La forme de société change l'échelle.** Sans rangs (`bands`) on ne conteste pas une loi : on raille le chef, puis on le quitte ; l'échelle a trois degrés, le murmure, la raillerie publique, le départ. En `lineages`, on porte le tort devant les maisons, puis c'est la vendetta ou la scission.
+
+**Les issues**, fermées. Chacune est un fait qui existe déjà, ou une trace :
+
+| Issue | Quand le pouvoir la choisit | Ce qu'elle laisse |
+|---|---|---|
+| la concession | beaucoup de mains ; un groupe qui a voix | la loi adoucie (un interdit devient une licence) |
+| la loi retirée | degré 4 ou plus, un pouvoir qui dépend du groupe | un fait au journal : « retirée après la grève de… » |
+| les meneurs achetés | un trésor plein, une corruption haute | le trésor baisse, la corruption monte ; le grief reste |
+| la répression | une garde forte, `reach` qui surveille ou mobilise | une marque de violence (V4-50) ; la légitimité baisse ; le degré retombe et se cache |
+| la charte | une révolte gagnée, ou un pouvoir faible qui cède | la trace « charte de franchises », et le régime se déplace (§2.4) |
+| la scission | un groupe d'un autre peuple, une ville loin de la capitale | la sécession, par sa porte actuelle |
+| le départ | personne ne cède, la route est ouverte | une migration ; la ville perd des gens et des métiers |
+
+**Ce qui se garde** : les contestations en cours, quatre au plus par État : la ville, le groupe, la loi, le degré, l'année. Une contestation finie n'est plus qu'un fait du journal.
+
+### 2.10 Au présent
+
+- **Le calendrier** : là où l'on vote ou l'on s'assemble, un jour d'assemblée s'ajoute aux fêtes de la ville (§1.9).
+- **Les événements de la semaine** reçoivent les degrés visibles (2 à 5), et le tamis du présent (V4-222) en fait des fils.
+- **Le personnage peut s'en mêler**, par des gestes que le moteur connaît : signer ou porter une supplique, parler pour un groupe (un test d'Influence, qui ajoute à son organisation), briser ou tenir une grève, dénoncer des meneurs, les cacher, voter s'il a voix. Ces gestes remontent par la liste fermée des faits qui pèsent (V4-220), deux faits de plus : `contest_helped` et `contest_broken`.
+- **La symétrie** : un PNJ est d'un groupe (ses appartenances, V4-39), en porte le grief, et fait les mêmes gestes ; V4-273 y lit une part de son fil de vie.
+- **Tenir une charge, gouverner** : V4-298 lit ces axes ; cette section ne pose aucun écran.
+
+### 2.11 Sept formes, décrites avec ces seuls axes
+
+1. **Une démocratie d'assemblée.** Valmuet, deux mille âmes dans une vallée fermée, des gens en armes, `mutual_aid` et `freedom` hautes. L'assemblée de tous fait la loi ; a voix qui porte les armes ; des nôtres par le sol après dix ans ; les charges au sort pour un an, révocables ; quatre mains. Une taxe sur le sel y est votée, pas édictée. Les sauniers, lésés, portent leur grief à l'assemblée (degré 2) ; elle l'adoucit en licence. Personne ne descend dans la rue.
+2. **Une république marchande.** Un conseil de douze maisons se coopte ; a voix qui possède ; des nôtres par l'achat ; mandat à vie. Un monopole du drap enrichit une maison et lèse les tisserands, qui n'ont pas voix : supplique refusée, ateliers fermés (degré 4), et le conseil achète les meneurs.
+3. **Une monarchie à états.** Un trône par la naissance ; trésor vide et guerre à payer : les états sont convoqués, et gardent le droit de consentir l'impôt (`powers` à deux mains). Une réquisition sans leur accord viole la charte : le grief gagne 0,2, et le vestige leur donne raison.
+4. **Une théocratie.** La loi révélée, le choix des dieux, des nôtres par la foi. L'interdit du vin lèse les vignerons ; contester la loi, c'est contester la foi : le risque est haut, le degré 1 dure des années, caché. Un schisme est l'ouverture.
+5. **Un pouvoir d'une seule main.** Une personne, légitime par elle-même. Les lois passent vite, se retirent vite. À sa mort, crise de succession, toujours.
+6. **Une fédération.** Sept villes gardent leurs lois et s'assemblent pour la guerre et les péages (V4-278). Une loi commune demande sept oui : presque rien ne passe, presque rien ne se défait.
+7. **Un peuple sans chef.** Les Marche-Vent, pasteurs, forme `bands`. Personne n'ordonne ; le meilleur donneur de bêtes a la parole la plus écoutée. Quand il veut imposer une route, on le raille au feu, puis trois maisons partent de leur côté : une scission, sans loi ni révolte.
+
+**Une société sans classes, de bout en bout** : les Marche-Vent, ci-dessus, pour la forme sans État ; pour une forme à rangs sans classes, les gens de Corvelune, en `lineages` : neuf maisons, des classes d'âge nouées par l'épreuve de majorité (§1.6). Une maison prend l'eau d'une autre : le tort se porte devant les aînés des maisons (qui juge : l'arbitrage, §2.5), le prix du sang est offert ; refusé, la vendetta s'ouvre (pratique `blood_feud`, admise ici), et finit par une union entre les deux maisons ou par le départ de l'une.
+
+### 2.12 Ce qu'on prend aux jeux, et ce qu'on laisse
+
+| Jeu | Ce qu'on prend | Ce qu'on laisse |
+|---|---|---|
+| Victoria 3 | des groupes qui pèsent selon leur poids ; un mouvement pour ou contre une loi ; la loi réclamée | une population comptée tête par tête ; ses lois modernes. Le journal de développement n° 14 n'a pas pu être rouvert ce jour : ce qu'on en dit vient du ticket |
+| Democracy 4 | le graphe lisible des causes et des effets : chaque effet se montre et se discute | ses coefficients |
+| Crusader Kings 3 | les lois de succession (déjà là), l'autorité de la couronne (notre axe `powers`), les factions de vassaux | l'opinion comptée personne par personne |
+| Europa Universalis IV | les états qui consentent ; les réformes de gouvernement comme des faits datés | l'arbre de réformes choisi par qui joue |
+| Stellaris | l'autorité et les traits de régime comme axes séparés | |
+| Suzerain | le veto, la cour, une constitution qu'on réforme pièce à pièce | son récit écrit d'avance |
+| Frostpunk | une loi soulage un mal et en coûte un autre, dit clairement | l'espoir comme une seule jauge |
+| Tropico, Songs of Syx | rien de plus que ce qui précède | |
+| Epstein, Granovetter, Turchin | le premier pour le calcul (relu) ; le second pour l'entraînement (choix maison) ; le troisième à zéro | un agent par habitant : le calcul reste par ville et par groupe |
+
+### 2.13 La main du MJ, les réglages, le poids et le gel
+
+**Où cela s'écrit.** Dans le bloc « Régime » de la ville, qui existe : les axes écrits par le MJ, une loi posée ou retirée, un droit donné ou ôté à un groupe. Pour un État, dans le bloc de sa capitale. Ce qui est écrit l'emporte sur le calcul, et le pas annuel part de là. Champs facultatifs du bloc : aucune migration.
+
+**Un réglage du monde**, `politique` : *simple* (par défaut : le monde d'aujourd'hui, édits nés des crises, révoltes pondérées) ou *vivante* (cette section).
+
+**Le gel.** Aucune couche nouvelle. `edits` lit la table des effets par groupe et les demandes ; `societe` rend les groupes et la forme ; `politique` garde et déplace les axes ; `reponses` écrit les issues qui sont des traces ; `revoltes` reçoit le degré 6 ; `bandes` porte les peuples sans ville.
+
+**Ce qui se garde**, par État : huit axes (huit octets), trois vestiges au plus, quatre contestations au plus. Pour une centaine d'États : **moins de 3 ko** dans l'instantané, autant dans le résumé. Seize peuples sans ville au format d'une bande. Tout le reste est déduit : groupes, forme, noms, justice, droits, griefs.
+
+**Le temps.** Le calcul est par État et par groupe organisé (une dizaine par ville au plus), une fois l'an, sur les seules villes où une loi a changé ou où une contestation est en cours. Le critère de V4-277 (pas plus de 5 % sur le pas annuel) est tenable ; à mesurer.
+
+**Tant que la convergence existe** (V4-265 non fait) : les régimes du passé sont libres ; celui du présent est ce que l'histoire a donné, puisque la carte ne dit rien du régime. Seules les frontières et les capitales convergent : un régime peut donc se trouver, au présent, à la tête d'un État dont la capitale a changé dans les dix dernières années ; il suit la capitale.
+
+### 2.14 Les sources, et ce qui a été relu
+
+| Source | État |
+|---|---|
+| Epstein 2002, « Modeling civil violence » (PNAS) | **relu le 30 décembre** : équations du grief, du risque et du seuil ; effets d'une chute soudaine ou lente ; dissimulation près de la garde |
+| Nagin 2013, « Deterrence in the Twenty-First Century » | **relu le 30 décembre** par ses résumés (NIJ) : la certitude d'être pris dissuade, pas la sévérité |
+| Victoria 3, journal n° 14 | non rouvert (la page n'a pas chargé) |
+| Weber, Tilly, Levi, Tsebelis, Bueno de Mesquita, Thompson, Scott, Gurr, Davies, Granovetter, Kuran, Hirschman, Paxton, Arendt, Gellner, Anderson, Reynolds, Clastres, Graeber et Wengrow, Dumont, Duby, Manin, Goldstone, Turchin | cités de mémoire. Tout effet qui s'en réclame est marqué « choix maison » dans les tables, et se discute comme tel |
+
+La règle tient donc ainsi : **deux effets sont sourcés** (la forme du grief, le rôle de la certitude) ; tous les autres sont des choix maison nommés ; ce qui est contesté vaut zéro.
+
+---
+
+## 3. Ce qui dépasse les États : pactes, ligues, corps et droit commun (V4-278)
+
+*Conception du 30 décembre 2026, ADR 0201 (proposée). Code : V4-279. Suite du §2, qui traite l'intérieur d'un État.*
+
+### 3.1 Ce qui existe, et ce qui manque
+
+| Sujet | Déjà là (`sim/guerres.ts`, `sim/politique.ts`, §5.6, §18, §23, §25, §27, §28 de l'histoire) | Ce qui manque |
+|---|---|---|
+| L'entente entre deux États | une relation chiffrée entre voisins ; au-dessus de 0,6 ils sont « alliés » et l'un suit l'autre à la guerre, pour la moitié de sa force | un pacte qui a un nom, des membres, une date, des clauses et une fin |
+| La soumission | la vassalité et le tribut après une défaite (0,2 année de recette par an), la tutelle | rien : ce sont déjà deux pactes, à ranger au catalogue |
+| Les maisons | les mariages entre trônes, les droits sur un trône (V4-44) | rien : le mariage d'alliance est un pacte qui existe |
+| Le commerce entre États | l'ouverture d'un lien (guerre, siège, port abîmé, embargo), les édits (V4-87), la monnaie et la dette (V4-48), l'abondance par ville (V4-84) | l'accord : personne ne demande, personne ne refuse, rien ne s'échange contre rien |
+| Ce qui passe les frontières | les religions et leurs courants, les bandes et les compagnies, les foires et les pèlerinages, les nouvelles | des corps : une hiérarchie, des membres, un siège, un droit |
+| Les institutions | dix institutions par ville (V4-39) | qu'une institution devienne un corps de plusieurs villes |
+| La parole donnée entre États | les rancunes (un État garde le souvenir d'un tort) | la réputation de qui rompt un pacte |
+
+### 3.2 Deux objets, et rien d'autre
+
+**Un pacte** : un accord nommé entre des États (ou des villes libres). Il est gardé : son genre, ses membres, son année, sa cause (un événement du journal), sa clause propre quand il en a une (un ennemi nommé, une denrée, un lien), l'année de sa fin prévue s'il en a une.
+
+**Un corps** : un groupe (au sens du §2.2, genre `body`) qui n'est d'aucun État. Il est gardé : son genre, son siège (une ville), les villes où il a une maison, son année et sa cause, sa force (0 à 1), sa graine (d'où sortent ses chefs, comme pour une bande).
+
+Tout le reste se déduit : la force d'une alliance, qui suit qui à la guerre, le prix d'une denrée sous un traité, le nom en mots.
+
+**Plafonds.** Quarante-huit pactes vivants et vingt-quatre corps par monde ; au-delà, rien ne naît tant que rien n'est mort. Un pacte fini et un corps dissous ne sont plus que des faits du journal.
+
+### 3.3 Le catalogue des pactes
+
+Fermé. Pour chacun : ce qui le fait naître (une condition, jamais un tirage seul ; le tirage ne choisit que l'année parmi celles où la condition tient), ce qu'il change, ce qui le finit. Tous les effets sont des **choix maison**, sauf mention : les références du ticket (Walt, Axelrod, Keohane, Ostrom) sont citées de mémoire et parlent d'États modernes.
+
+| Pacte | Naît de | Change | Finit par |
+|---|---|---|---|
+| `defence` pacte de défense | deux États voisins d'un même troisième, plus fort qu'eux et brouillé avec les deux : on s'allie contre le plus menaçant | chacun entre en guerre si l'autre est attaqué : c'est ce que fait aujourd'hui le seuil de 0,6, qui disparaît pour les États liés | la menace disparue (l'ennemi vaincu, tombé, ou réconcilié) ; un membre qui ne vient pas |
+| `offence` pacte d'attaque | une rancune commune contre un ennemi nommé | une guerre ouverte ensemble dans les cinq ans, et le partage des villes prises | la guerre finie ; le délai passé |
+| `non_aggression` | deux États qui ont chacun un autre ennemi | aucune guerre entre eux tant qu'il tient | l'ennemi de l'un vaincu ; dix ans |
+| `truce` trêve jurée | la fin d'une guerre sans vainqueur net | aucune guerre pendant sa durée (cinq à vingt ans) | son terme ; une rupture, qui coûte cher (§3.7) |
+| `guarantee` garantie | un petit État entre deux grands, ami de l'un | le grand entre en guerre si le petit est attaqué ; le petit ne choisit plus ses pactes | le grand affaibli ; le petit qui s'en dégage |
+| `marriage` mariage d'alliance | **existe** (V4-44) | la relation, un droit sur un trône | la mort d'un des deux, sans enfant |
+| `tribute` tribut, `tutelage` tutelle | **existent** (défaite) | la recette versée ; le vassal suit son suzerain | une révolte gagnée ; le suzerain sous 0,4 de stabilité |
+| `trade` traité de commerce | deux États dont l'un a en trop ce dont l'autre manque, relation positive | les liens entre eux s'ouvrent en plein, leurs taxes d'édit ne frappent pas l'autre | une guerre ; un groupe lésé qui obtient son retrait (§2.9) |
+| `supply` accord d'approvisionnement | §3.6 | un flux nommé sur une route | §3.6 |
+| `tolls` union de péages | trois États ou plus sur une même route fréquentée | un seul péage sur la route ; le trafic monte d'un cran | un membre au trésor vide qui reprend son péage |
+| `coinage` monnaie reconnue | un traité de commerce ancien de vingt ans, une monnaie forte chez l'un (V4-48) | la monnaie faible suit la forte : son niveau des prix s'en rapproche | une dévaluation de la monnaie forte |
+| `passage` droit de passage | un État qui doit traverser un voisin pour atteindre son ennemi ou son marché | l'armée ou les convois passent ; le lien reste ouvert en guerre | la guerre finie ; un abus |
+| `waters` accord sur un fleuve ou un col | deux États riverains, une sécheresse ou un péage disputé | la trace « partage des eaux » étendue aux deux ; un arbitre nommé | une sécheresse longue ; l'amont qui retient |
+| `extradition` remise des fugitifs | deux États de même régime, une révolte chez l'un | un banni ou un évadé n'est plus à l'abri chez l'autre (V4-47) | un changement de régime chez l'un |
+| `ransom` rachat des captifs | la fin d'une guerre où il y a eu des captifs (V4-219) | les captifs reviennent contre paiement ; la part asservie baisse | l'échange fait |
+
+**Ce qu'on prend de la recherche, comme choix maison.** On s'allie contre le plus menaçant, pas contre le plus fort (d'après Walt) : la menace est la force du voisin, multipliée par sa proximité et par la rancune qu'il inspire, et le goût de la force de sa capitale (`warlike`). On s'allie plus volontiers entre proches : un faible scandale entre les deux (§1.5), la même foi, le même régime ; **mais l'intérêt l'emporte** : la menace compte double.
+
+### 3.4 Les ligues
+
+Une ligue est un pacte à trois membres ou plus qui a **une règle et un siège** : c'est un pacte et un corps à la fois (le corps est son conseil). Quatre genres :
+
+| Ligue | Naît de | Sa règle | Ce qu'elle devient |
+|---|---|---|---|
+| `merchant_league` ligue marchande | trois villes marchandes (§2.3) ou plus, reliées, dont les routes sont pressées par des bandes ou par un État qui taxe | des comptoirs dans les villes des autres, avec leurs propres juges ; des prix d'achat entre membres ; **le blocus** : tous ferment leurs liens à qui lèse l'un d'eux | elle se défait quand ses villes s'appauvrissent, ou qu'un État en prend la moitié |
+| `defence_league` ligue de défense | un pacte de défense à trois ou plus qui a tenu vingt ans | une caisse commune, un chef de guerre désigné | **l'empire du plus fort** : si un membre pèse plus que tous les autres, la caisse devient un tribut, et la ligue une tutelle |
+| `federation` fédération | une ligue de défense de même peuple ou de même foi, sans membre dominant | chacun garde ses lois ; la guerre, les péages et la monnaie sont communs : c'est l'échelle « ligue » du régime (§2.4) | un royaume, si un trône s'impose ; ou ses membres séparés |
+| `union` union de deux couronnes | un mariage d'alliance dont l'enfant hérite des deux trônes (V4-44) | un seul trône, deux lois | une succession qui les sépare ; une fusion après deux règnes |
+
+### 3.5 Les corps qui ne sont d'aucun État
+
+**Comment une institution devient un corps.** Une institution (V4-39) vit par ville. Quand la **même** institution est forte (au moins 0,5) dans trois villes de deux États ou plus, reliées et de même foi ou de même peuple, depuis vingt ans, elle se donne un siège (la plus ancienne des trois) : c'est un corps, écrit au journal avec sa cause. Ses institutions de ville restent ce qu'elles sont ; elles ont une tête.
+
+| Corps | Né de | Ce qu'il fait | Ce qui le finit |
+|---|---|---|---|
+| `church` une Église | l'ordre religieux d'une foi qui tient plusieurs États | elle juge les siens (§2.5), arbitre entre trônes de sa foi, sacre (une source de légitimité, §2.4) ; un interdit jeté sur un État y fait baisser la légitimité | un schisme (V4-52) ; la foi perdue |
+| `military_order` un ordre militaire ou hospitalier | l'ordre militaire d'une ville, une guerre de foi ou une épidémie | il tient des maisons sur les routes : la garde d'un lien monte ; il recrute ; il prête | ses biens saisis par un trône endetté ; la paix |
+| `council_of_faiths` un concile | deux Églises et la trace « paix des cultes » | il se réunit à date fixe ; un courant y est admis ou condamné | un schisme de plus |
+| `guild_league`, `bank` guildes et banques de plusieurs villes | les guildes marchandes de villes sous traité de commerce | le crédit passe les frontières (V4-48) ; une dette impayée ferme le crédit de tout l'État | la ruine du commerce ; l'expulsion |
+| `circle` un cercle de mages, `university` une université | les écoles (magie ou savoir) de trois villes | des franchises : ses membres ne relèvent pas du juge de la ville ; les savoirs s'usent moins | un interdit de la magie ; une purge |
+| `chartered_company` une compagnie à charte | un monopole d'édit donné à une maison marchande sur une route lointaine | elle tient un comptoir, arme des convois, lève sa garde | la charte retirée ; la faillite |
+| `brotherhood` une confrérie de pèlerins | un pèlerinage (V4-215) vers une ville de foi ou une terre marquée | des maisons d'accueil sur le chemin ; les pèlerins sont à l'abri des bandes | le sanctuaire tombé |
+
+Un corps est un groupe : il a un intérêt, il peut être lésé par une loi et la contester (§2.9), réclamer la sienne, être chassé.
+
+### 3.6 Le droit commun et ses assemblées
+
+Ce qui ressemble à un droit entre États naît **autour d'une valeur commune** et d'un garant. Cinq formes, fermées, chacune étant un corps de genre `assembly` avec son siège :
+
+| Forme | Naît de | Ce qu'elle pose |
+|---|---|---|
+| la paix du sanctuaire (l'amphictyonie) | un lieu de foi ou une terre sacrée (V4-42) que plusieurs États révèrent | le lieu et ses chemins sont neutres ; qui les viole a tous les autres contre lui |
+| la trêve des dieux | une Église forte, des guerres fréquentes entre ses fidèles | des jours et des saisons sans guerre (au calendrier, §1.9) ; les clercs, les marchands et les récoltes épargnés |
+| la diète | une fédération ou un empire à tutelles | une assemblée des membres qui consent l'impôt commun et juge leurs querelles |
+| le congrès | la fin d'une grande guerre (quatre États ou plus) ou d'un fléau qui les a tous frappés | des frontières reconnues, des trêves croisées, un rendez-vous ; il s'use quand son garant faiblit |
+| l'arbitrage | un tiers que tous respectent : un temple, une cité neutre, une puissance qui protège (V4-42) | deux États portent leur querelle devant lui au lieu d'ouvrir la guerre : une chance d'éviter la guerre, selon son poids |
+
+**Les usages de la guerre** ne sont pas un sixième objet : ce sont des pratiques au sens du §1.4, déjà jugées par chaque peuple (`kill_yielding`, `trophies`, `harm_guest`, `enslave`). Un congrès ou une trêve des dieux les rend **communes** à ses membres : le jugement le plus strict vaut pour tous tant qu'il tient. S'y ajoutent trois protections, lues sur l'existence du corps : l'immunité des hérauts et des ambassades, les foires franches (une foire sous la paix du sanctuaire ou d'une ligue ne se ferme pas en guerre), le sauf-conduit.
+
+**Les valeurs communes** qui fondent un corps : une foi, une langue (§1.10), un ennemi, une catastrophe vécue ensemble, un interdit partagé (une pratique que tous tiennent pour impensable : relever des corps sans âme, tenir quelqu'un en servitude).
+
+### 3.7 L'approvisionnement se négocie
+
+Aujourd'hui une ville reçoit le surplus d'une autre selon la distance et l'ouverture des routes (V4-84). On garde ce calcul, et on pose par-dessus **l'accord**, pour les denrées qui comptent : grain, sel, fer, bois, et les denrées nommées.
+
+**La règle, écrite pour un test.**
+1. **Le besoin ouvre la demande.** Un État dont l'abondance d'une famille est sous le seuil de manque dans sa capitale ou dans un tiers de ses villes, deux ans de suite, cherche un vendeur.
+2. **Qui.** Parmi les États reliés par une route ouverte dont cette famille est abondante : d'abord ceux avec qui il a un pacte, puis par relation décroissante ; un État hostile en dernier.
+3. **Ce qu'il offre**, dans cet ordre, la première chose qu'il a : une famille qu'il a en trop et dont l'autre manque (le troc d'État) ; des pièces, si son trésor est positif ; une dette (V4-48) ; un droit (un `passage`, un comptoir) ; une alliance ; sa soumission (`tribute`). Qui n'a rien n'obtient rien.
+4. **Qui accepte.** Le vendeur accepte si l'offre couvre le prix, majoré selon la relation (un ami vend au prix, un hostile au double) et selon le besoin (un affamé paie plus). Un vendeur au goût de la force (`warlike` haute) face à un voisin affamé et plus faible **refuse** : c'est déjà une cause de guerre du moteur (§5.6 de l'histoire).
+5. **Ce que l'accord change.** Un pacte `supply` : vendeur, acheteur, famille, la route (une suite de liens), le prix, l'année. L'abondance des villes de l'acheteur le lit comme un apport, **tant que chaque lien de la route est ouvert**.
+6. **Ce qui le rompt**, chacun avec sa cause au journal : un lien de la route fermé (guerre, siège, port abîmé, col sous l'hiver, bande qui le presse : V4-289) ; l'embargo (relation sous −0,5) ; une mauvaise récolte chez le vendeur, qui garde son grain ; un meilleur offrant ; un impayé (le trésor de l'acheteur négatif deux ans).
+7. **La rupture vide l'étal** dans la saison : l'apport cesse, l'abondance de la famille retombe, et la raison que rend `prix.ts` nomme la cause (« la route de … est tenue par … », « … garde son grain »).
+
+**Ce que le personnage en voit et peut y faire** : l'étal vide et sa raison, dite par les gens (un sujet de conversation) ; un convoi à escorter, une bande à déloger, un blocus à forcer, une ambassade à porter, du grain à passer en fraude (V4-88). Ces gestes pèsent par les faits de V4-220 : une route rouverte rétablit l'accord.
+
+### 3.8 Ce qui fait tenir, et ce que coûte une rupture
+
+- **La mémoire.** Un État qui rompt un pacte (une trêve, une défense où il n'est pas venu, un approvisionnement impayé) gagne une **marque de parjure**, gardée comme une rancune que *tous* ses voisins portent, pendant trente ans : ses pactes suivants sont deux fois plus rares. C'est l'extension des rancunes qui existent. La pratique `break_oath` (§1.4) dit à quel point son propre peuple le lui reproche : là où le parjure est impensable, la légitimité du trône tombe.
+- **Une ligue donne des sanctions** : le blocus, l'exclusion. La coopération tient quand on se revoit longtemps et que la trahison se paie (d'après Axelrod et Keohane : choix maison).
+- **Chaque pacte a un gagnant et un perdant à l'intérieur** : un traité de commerce lèse les métiers que l'autre concurrence ; une union de péages, les collecteurs. C'est une loi au sens du §2.7, et un groupe lésé la conteste.
+- **Un garant qui faiblit** (stabilité basse, défaite) défait ce qu'il garantissait : une ligue, un congrès, une trêve des dieux.
+
+### 3.9 Ce que l'auteur n'avait pas cité, trié
+
+| Sujet | Où il va |
+|---|---|
+| les sphères d'influence, les protectorats, les États tampons | ce sont des `guarantee` et des `tutelage` : rien de plus |
+| les colonies et les comptoirs | un comptoir est une maison de ligue ou de compagnie à charte (§3.4, §3.5) ; une colonie est une fondation (existe) sous tutelle |
+| les blocus et les sanctions | la règle d'une ligue marchande ; l'embargo existe |
+| les otages, les enfants élevés à la cour de l'autre | une clause d'une `truce` ou d'une `tutelage` : une figure de l'histoire vit chez l'autre ; à poser avec les personnes qui pèsent (V4-267) |
+| les ambassades à demeure et les espions | une ambassade existe dans une capitale dès qu'un pacte lie les deux États : un lieu, deux ou trois personnes. L'espionnage est le savoir qui se vend (V4-275) : pas de mécanique de plus |
+| les exilés et les gouvernements en fuite | une maison en exil existe (rancunes) ; elle vit chez qui a une `guarantee` ou un intérêt contre son vainqueur |
+| les diasporas qui tiennent un commerce | la trace « parents au loin » existe : elle ouvre un peu plus les liens entre les deux villes |
+| les accords contre une bande ou un monstre | un `offence` dont l'ennemi nommé est une bande ou une puissance hostile |
+| les rivalités héritées | les rancunes : rien de plus |
+
+### 3.10 Au présent du jeu
+
+Canaux, selon le §31.5 de l'histoire :
+
+| Ce qui existe | Ce que le personnage en voit | Canal |
+|---|---|---|
+| un pacte entre l'État d'ici et un autre | une ambassade dans la capitale ; une frontière qu'on passe sans péage, ou fermée | un lieu ; une décision du moteur (péage, lien fermé) |
+| une ligue marchande | un comptoir avec ses propres juges : on y vend au prix des membres, on y est jugé par la ligue | un lieu ; `prix.ts` ; la justice (§2.5) |
+| une union de péages, une monnaie reconnue | un prix | `prix.ts`, avec sa raison |
+| un ordre, une confrérie | une maison sur la route (un relais sûr), un ordre qui recrute | un lieu ; une quête |
+| un congrès, une diète, un concile | un événement daté dans la ville du siège : foule, prix, gardes | un événement de la ville ; une nouvelle |
+| un accord d'approvisionnement | l'étal plein, ou vide et sa raison | `abondance.ts`, `prix.ts` |
+| un pacte signé ou rompu | une nouvelle, à la vitesse des routes (V4-46) | une nouvelle |
+| un sauf-conduit | un objet : il lève un droit refusé (§2.6) sur le territoire des membres | une décision du moteur |
+
+**Les corps deviennent des factions du wiki à la découverte**, comme les institutions (V4-39) : la réputation auprès d'eux s'applique, et elle vaut dans toutes leurs villes.
+
+**Ce que le personnage peut y faire**, et les PNJ comme lui : entrer dans un corps (une confrérie, un ordre, une guilde de plusieurs villes) et y prendre du rang ; porter une ambassade ; obtenir un sauf-conduit ; forcer ou tenir un blocus ; fonder une compagnie à charte ou signer un pacte quand il tient une charge (V4-298).
+
+**La main du MJ.** Un pacte ou un corps s'écrit dans le bloc de la capitale ou du siège (champ facultatif), et se corrige là ; ce qui est écrit l'emporte et le pas annuel part de là.
+
+**Un réglage du monde**, `diplomatie` : *simple* (par défaut : le seuil de relation d'aujourd'hui) ou *vivante*.
+
+### 3.11 Quatre exemples, de bout en bout
+
+1. **Une alliance de défense.** Le royaume d'Ostrelande grandit et se brouille avec ses deux voisins, Mirval et les Hautes-Combes. Sa menace (force, proximité, rancune) passe le seuil pour les deux : en 1 204, pacte de défense, cause « la prise de Val-Clos par Ostrelande ». En 1 211 Ostrelande attaque Mirval ; les Hautes-Combes entrent en guerre. En 1 240 Ostrelande éclate en trois : la menace a disparu, le pacte tombe, cause dite.
+2. **Une ligue marchande.** Cinq ports marchands voient leurs liens de mer pressés par des pirates et taxés par un prince. En 987, la Ligue des Cinq Fanaux : comptoirs croisés, prix entre membres, blocus. Le prince saisit un navire ; les cinq ferment leurs liens à ses ports ; son étal de sel se vide en une saison ; il cède. En jeu : au comptoir de la Ligue, à Port-Salin, le personnage vend au prix des membres s'il a leur faveur, et y est jugé par eux.
+3. **Un corps religieux.** L'ordre du Cerf blanc est fort dans trois villes de deux royaumes. Il se donne un siège : une Église. Elle sacre les deux rois (leur légitimité vient de la foi), juge ses clercs, et jette l'interdit sur le roi qui a rompu une trêve : sa légitimité tombe, ses états le contestent (§2.9).
+4. **Une assemblée commune.** Après la guerre des Quatre Couronnes, six États se réunissent à Hautebrume, cité neutre : un congrès. Frontières reconnues, trêves croisées de vingt ans, rendez-vous tous les dix ans. Quand le plus fort des six s'effondre, le congrès suivant ne se tient pas, et les trêves tombent une à une.
+
+Et l'accord d'approvisionnement : Mirval manque de grain deux ans ; Ostrelande en a trop et manque de fer ; accord `supply`, grain contre fer, par la route du col de Brame. L'hiver ferme le col : rupture, cause « le col de Brame sous la neige » ; à Mirval, plus de pain sur l'étal, et les gens disent pourquoi.
+
+### 3.12 Ce qu'on prend aux jeux, et ce qu'on laisse
+
+| Jeu | Ce qu'on prend | Ce qu'on laisse |
+|---|---|---|
+| Europa Universalis IV | la coalition contre qui grandit trop vite (notre menace) ; la diète et ses membres ; la ligue marchande | les points de diplomate, l'arbre de réformes |
+| Crusader Kings 3 | l'alliance par mariage (déjà là), une Église qui sacre et interdit, les ordres | l'opinion personne par personne |
+| Victoria 3 | l'union douanière (notre union de péages) | les blocs de puissance modernes |
+| Stellaris | la fédération qui a une règle et un siège ; l'assemblée qui vote des usages communs et sanctionne | les résolutions à la carte |
+| Civilization | le congrès qui se tient à date fixe | ses votes de victoire |
+
+### 3.13 Le poids, le gel et la convergence
+
+- **Aucune couche nouvelle.** `guerres` lit les pactes à la place du seuil ; `politique` les fait naître et finir ; `economie` et `monnaie` lisent `trade`, `tolls`, `coinage`, `supply` ; `religions` et `societe` portent les corps ; `bandes` cède devant un ordre.
+- **Ce qui se garde** : quarante-huit pactes au plus (une quinzaine d'octets chacun, la route d'un `supply` comprise) et vingt-quatre corps (comme une bande) : **environ 2 ko** dans l'instantané, autant dans le résumé pour ceux du présent. Les marques de parjure vont avec les rancunes.
+- **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel.
+- **Tant que la convergence existe** (V4-265 non fait) : les pactes du passé sont libres. Ceux du présent doivent rejoindre la diplomatie de la carte (§6 de l'histoire) : dix ans avant le présent, un pacte entre deux États que la carte donne pour ennemis se rompt, cause `reglement` ; deux États que la carte donne pour alliés ou suzerain et vassal reçoivent le pacte correspondant s'ils ne l'ont pas. Dans un monde sans convergence (V5), rien de cela.
+- **Le récit** : un pacte de l'État d'ici et un corps présent dans la ville, une phrase chacun ; tout le reste passe par des canaux du moteur (§3.10).

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import VisibilityPill from "@/components/shared/VisibilityPill";
+import { FACONS_DE_PRONONCER, type FaconDePrononcer } from "@/src/core/plume/voix";
 import type { Aspiration } from "@/src/core/schemas/blocks/personality";
 import { HORIZONS, intensiteSuivante, regrouperAspirations } from "@/lib/ui/psycheBloc";
 
@@ -200,16 +201,20 @@ function PastilleChamp({
   );
 }
 
-/** Façon de parler : le registre et les tics de langage en pastilles. */
+/** Façon de parler : le registre, la voix (V4-309) et les tics de langage en pastilles. */
 export function FaconDeParler({
   register,
+  voice,
   tics,
   onRegister,
+  onVoice,
   onTics,
 }: {
   register: string;
+  voice: FaconDePrononcer | null;
   tics: string[];
   onRegister: (v: string) => void;
+  onVoice: (v: FaconDePrononcer | null) => void;
   onTics: (v: string[]) => void;
 }) {
   const t = useTranslations("fiche.psyche");
@@ -217,6 +222,19 @@ export function FaconDeParler({
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">{t("parler")}</span>
       <PastilleChamp value={register} onChange={onRegister} placeholder={t("registrePlaceholder")} label={t("registreLabel")} />
+      <select
+        value={voice ?? ""}
+        onChange={(e) => onVoice(FACONS_DE_PRONONCER.find((f) => f === e.target.value) ?? null)}
+        aria-label={t("voixLabel")}
+        className="rounded-full border border-edge bg-transparent px-2.5 py-0.5 text-xs text-ink-soft outline-none"
+      >
+        <option value="">{t("voix.aucune")}</option>
+        {FACONS_DE_PRONONCER.map((f) => (
+          <option key={f} value={f}>
+            {t(`voix.${f}`)}
+          </option>
+        ))}
+      </select>
       {tics.map((tic, i) => (
         <PastilleChamp
           key={i}

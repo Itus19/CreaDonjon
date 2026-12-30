@@ -110,7 +110,7 @@ export async function faireVivreLesAnnees(
     const resume = g.history ? resumeApres(g.history, absence) : undefined;
     const world: AbstractWorld = { ...absence.world, sites: absence.world.sites.map((s) => climatDuSite(s, resume)) };
     const data: GeneratedWorldBlockData = { ...g, world, simulation: await compresserInstantane(absence.instantane), ...(resume ? { history: resume } : {}) };
-    const ecrit = await updateBlockContent(supabase, { id: blocGenere.id, expectedVersion: blocGenere.version, display: blocGenere.display, data, visibilityLevel: blocGenere.visibility_level, visibilityScopeId: blocGenere.visibility_scope_id, changedBy: p.userId });
+    const ecrit = await updateBlockContent(supabase, { id: blocGenere.id, expectedVersion: blocGenere.version, display: blocGenere.display, data, visibilityLevel: blocGenere.visibility_level, visibilityScopeId: blocGenere.visibility_scope_id, changedBy: p.userId, sansRevision: true });
     if (!ecrit.ok) {
       // Un autre onglet a déjà fait passer ces années (ou l'écriture a échoué) : rien d'autre ne s'écrit.
       console.error("Monde après le présent : monde généré non écrit, les années ne passent pas", p.worldId, ecrit.reason);
@@ -124,7 +124,7 @@ export async function faireVivreLesAnnees(
   const nouvelles = [...(absence?.entrees ?? []), ...regnes.entrees];
   if (nouvelles.length > 0) {
     const entries = fusionnerEntrees(frise.data.entries, nouvelles);
-    const ecrit = await updateBlockContent(supabase, { id: blocFrise.id, expectedVersion: blocFrise.version, display: blocFrise.display, data: { ...frise.data, entries }, visibilityLevel: blocFrise.visibility_level, visibilityScopeId: blocFrise.visibility_scope_id, changedBy: p.userId });
+    const ecrit = await updateBlockContent(supabase, { id: blocFrise.id, expectedVersion: blocFrise.version, display: blocFrise.display, data: { ...frise.data, entries }, visibilityLevel: blocFrise.visibility_level, visibilityScopeId: blocFrise.visibility_scope_id, changedBy: p.userId, sansRevision: true });
     if (!ecrit.ok) {
       console.error("Monde après le présent : la frise n'a pas pu s'écrire ; rien n'est raconté", p.worldId, ecrit.reason);
       return { ...RIEN, passees: absence?.annees ?? 0 };

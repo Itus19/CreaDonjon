@@ -1,0 +1,58 @@
+import type { SorteDeReplique } from "../rules/conversation";
+
+/**
+ * Ce que la plume sait dire (`specs/plume-du-moteur.md` §6) : chaque symbole et
+ * les cases que le moteur lui donne. C'est le contrat entre le code et les
+ * tournures : une tournure qui emploie une case hors de cette liste affirmerait
+ * un fait qu'elle n'a pas reçu, et le vérificateur la refuse.
+ *
+ * Un symbole né pour l'emboîtement (`{#ouverture}`) se déclare ici aussi ;
+ * celui qui l'appelle doit porter toutes ses cases.
+ */
+const SCENE = {
+  passage: ["duree"],
+  arrivee: ["ou"],
+  moment: [],
+  lumiere: [],
+  "temps.percu": [],
+  "temps.precipitation": [],
+  "temps.brouillard": [],
+  "temps.vent": [],
+  "temps.ciel": [],
+  decor: ["reperes"],
+  "presences.aucune": [],
+  "presences.une": [],
+  "presences.plusieurs": ["nombre"],
+  "depart.une": ["noms"],
+  "depart.plusieurs": ["noms"],
+  "venue.une": ["noms"],
+  "venue.plusieurs": ["noms"],
+  "geste.avec_air": ["nom", "geste", "air"],
+  "geste.sans_air": ["nom", "geste"],
+  "geste.puis_parole": ["nom", "geste", "suite"],
+  voix: ["voix"],
+} as const;
+
+const REPLIQUES = {
+  "replique.se_presenter": ["dit"],
+  "replique.renseigner": ["dit"],
+  "replique.nouvelle": ["dit"],
+  "replique.oui_dire": ["dit"],
+  "replique.se_confier": ["dit"],
+  "replique.offrir_travail": ["dit"],
+  "replique.montrer_carte": ["dit"],
+  "replique.refuser": [],
+  "replique.eluder": [],
+  "replique.ignorer": [],
+  "replique.renvoyer": ["vers"],
+  "replique.rien_de_plus": [],
+  "replique.deja_dit": ["dit"],
+  "replique.prendre_conge": [],
+  "replique.saluer": [],
+  "replique.hesiter": [],
+  "attitude.donne": [],
+  "attitude.garde": [],
+} as const satisfies Record<`replique.${SorteDeReplique}` | "attitude.donne" | "attitude.garde", readonly string[]>;
+
+export const SYMBOLES = { ...SCENE, ...REPLIQUES };
+export type Symbole = keyof typeof SYMBOLES;

@@ -2,35 +2,13 @@ import { SeededRng } from "../dice/rng";
 import type { Exposure, WeatherCue } from "../weather/perceived";
 import type { Weather } from "../weather/weather";
 import { deriveSeed } from "../worldgen/seed";
+import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
+import { developper } from "../plume/grammaire";
+import type { Symbole } from "../plume/symboles";
 import type { FaitDePresent } from "./presentsDuTour";
 import type { GameTime, Lighting } from "./scene";
-import {
-  ARRIVEES,
-  BEAUCOUP,
-  BROUILLARDS,
-  CIELS,
-  DECORS,
-  DEPARTS,
-  GESTES_AVEC_AIR,
-  GESTES_SANS_AIR,
-  GESTE_PUIS_PAROLE,
-  LUMIERES,
-  MOMENTS,
-  NOMBRES,
-  PASSAGES,
-  PERCUS,
-  PERSONNE_D_AUTRE,
-  PLUSIEURS_PRESENCES,
-  PRECIPITATIONS_FR,
-  TICS,
-  TROP_DE_NOMS,
-  UNE_DIZAINE,
-  UNE_PRESENCE,
-  VENTS,
-  VENUES,
-  VOIX,
-  type MomentDuJour,
-} from "../../i18n/sceneFr";
+import { PLUME } from "@/src/i18n/plume";
+import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/plume/sceneFr";
 
 /**
  * V4-226 (`specs/moteur-de-jeu.md` §7 bis) — Le moteur dit la scène : des
@@ -39,7 +17,8 @@ import {
  *
  * Tout se tire à graine fixe (la partie, le tour, la sorte de phrase) : rejouer
  * le tour redonne le même texte. Une tournure du texte d'avant ne revient pas
- * dans celui-ci tant qu'il en reste une autre.
+ * dans celui-ci tant qu'il en reste une autre. Les tournures viennent de la
+ * grammaire de la plume (V4-304, `specs/plume-du-moteur.md`).
  *
  * Rien à dire (personne ne bouge, le temps n'a pas changé) : pas de texte. Un
  * tour calme se lit dans ses faits, sans remplissage. Module PUR.
@@ -74,6 +53,8 @@ export interface SceneADire {
 export interface TexteDeScene {
   texte: string;
   tournures: string[];
+  /** Phrase par phrase, pour le banc de lecture (V4-312). `moule` : ses tournures, sans les noms ni les cases ; `null` pour une phrase venue d'ailleurs. */
+  phrases: { texte: string; moule: string | null }[];
 }
 
 /** Au-delà, les phrases les moins utiles sortent. */
@@ -105,67 +86,64 @@ function nombreDit(n: number): string {
   return NOMBRES[n] ?? (n < 13 ? UNE_DIZAINE : BEAUCOUP);
 }
 
-/** Ce que le temps donne à dire : dehors le ciel, dedans ce qui traverse les murs. */
-function tournuresDuTemps(meteo: NonNullable<SceneADire["meteo"]>, moment: MomentDuJour): [string, readonly string[]] | null {
+/** Ce que le temps donne à dire : dehors le ciel, dedans ce qui traverse les murs. La clé le désigne d'un tour à l'autre. */
+function ditDuTemps(meteo: NonNullable<SceneADire["meteo"]>, moment: MomentDuJour): { cle: string; symbole: Symbole; situation: Situation } | null {
   const { weather, exposure, cues } = meteo;
-  if (exposure !== "outdoor") return cues[0] ? [`percu-${cues[0]}`, PERCUS[cues[0]]] : null;
-  if (weather.precipitation !== "none") return [`precipitation-${weather.precipitation}`, PRECIPITATIONS_FR[weather.precipitation]];
-  if (weather.fog) return ["brouillard", BROUILLARDS];
-  if (weather.wind === "wind" || weather.wind === "gale") return [`vent-${weather.wind}`, VENTS[weather.wind]];
-  const quand = moment === "nuit" ? "nuit" : "jour";
-  return [`ciel-${quand}-${weather.sky}`, CIELS[quand][weather.sky]];
+  const [percu] = cues;
+  if (exposure !== "outdoor") return percu ? { cle: `percu-${percu}`, symbole: "temps.percu", situation: { percu } } : null;
+  if (weather.precipitation !== "none") return { cle: `precipitation-${weather.precipitation}`, symbole: "temps.precipitation", situation: { precipitation: weather.precipitation } };
+  if (weather.fog) return { cle: "brouillard", symbole: "temps.brouillard", situation: {} };
+  if (weather.wind === "wind" || weather.wind === "gale") return { cle: `vent-${weather.wind}`, symbole: "temps.vent", situation: { vent: weather.wind } };
+  return { cle: `ciel-${moment === "nuit" ? "nuit" : "jour"}-${weather.sky}`, symbole: "temps.ciel", situation: { ciel: weather.sky } };
 }
 
 /** Une clé qui change quand ce qu'on perçoit du temps change. */
 export function cleDuTemps(meteo: NonNullable<SceneADire["meteo"]>): string {
   // Le jour et la nuit n'y comptent pas : c'est l'heure qui les dit.
-  return tournuresDuTemps(meteo, "midi")?.[0] ?? "rien";
+  return ditDuTemps(meteo, "midi")?.cle ?? "rien";
 }
 
 /** Plus le rang est grand, plus vite la phrase cède sa place. */
 const RANG = { phrase: 0, mouvement: 1, arrivee: 2, geste: 3, passage: 4, temps: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
 
 export function direLaScene(s: SceneADire): TexteDeScene | null {
-  const phrases: { rang: number; texte: string; tournure?: string }[] = [];
-  const dites = new Set(s.dejaDites);
-  const dire = (rang: number, sorte: string, tournures: readonly string[], cases: Readonly<Record<string, string>> = {}, repere = "") => {
+  const phrases: { rang: number; texte: string; tournures: string[] }[] = [];
+  const dejaDites = new Set(s.dejaDites);
+  const moment = momentDuJour(s.moment.hour);
+  const temps = s.meteo && ditDuTemps(s.meteo, moment);
+  const vraies = conditionsVraies({ moment, lumiere: s.lumiere, ...temps?.situation });
+  /** `sorte` et `repere` font la graine : la même phrase du même tour se tire pareil. */
+  const dire = (rang: number, sorte: string, symbole: Symbole, cases: Readonly<Record<string, string>> = {}, repere = "") => {
     const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, sorte, repere));
-    const cles = tournures.map((_, i) => `${sorte}:${i}`);
-    const neuves = cles.filter((c) => !dites.has(c));
-    const cle = (neuves.length > 0 ? neuves : cles)[rng.nextInt(neuves.length > 0 ? neuves.length : cles.length)]!;
+    const dite = developper(PLUME, { symbole, vraies, cases, dejaDites, rng });
+    if (!dite) return;
     // Deux gestes du même tour ne prennent pas la même tournure non plus.
-    dites.add(cle);
-    const texte = tournures[cles.indexOf(cle)]!.replace(/\{(\w+)\}/g, (_, nom: string) => cases[nom] ?? "");
-    phrases.push({ rang, texte: majuscule(texte), tournure: cle });
+    for (const t of dite.tournures) dejaDites.add(t);
+    phrases.push({ rang, texte: majuscule(dite.texte), tournures: dite.tournures });
   };
 
-  const moment = momentDuJour(s.moment.hour);
   const longtemps = s.ecoulees !== null && s.ecoulees >= MINUTES_QUI_SE_DISENT;
-  if (longtemps) dire(RANG.passage, "passage", PASSAGES, { duree: dureeDite(s.ecoulees!) });
-  if (s.entre) dire(RANG.arrivee, "arrivee", ARRIVEES, { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu });
+  if (longtemps) dire(RANG.passage, "passage", "passage", { duree: dureeDite(s.ecoulees!) });
+  if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu });
   if (s.entre || longtemps) {
-    dire(RANG.moment, `moment-${moment}`, MOMENTS[moment]);
-    if (s.lumiere !== "bright") dire(RANG.lumiere, `lumiere-${s.lumiere}`, LUMIERES[s.lumiere]);
+    dire(RANG.moment, `moment-${moment}`, "moment");
+    if (s.lumiere !== "bright") dire(RANG.lumiere, `lumiere-${s.lumiere}`, "lumiere");
   }
-  const temps = s.meteo && tournuresDuTemps(s.meteo, moment);
-  if (temps) dire(RANG.temps, ...temps);
+  if (temps) dire(RANG.temps, temps.cle, temps.symbole);
   if (s.entre) {
-    if (s.reperes.length > 0) dire(RANG.decor, "decor", DECORS, { reperes: s.reperes.join(" ; ") });
-    if (s.presences === 0) dire(RANG.presences, "personne", PERSONNE_D_AUTRE);
-    else if (s.presences === 1) dire(RANG.presences, "une-presence", UNE_PRESENCE);
-    else if (s.presences !== null) dire(RANG.presences, "presences", PLUSIEURS_PRESENCES, { nombre: nombreDit(s.presences) });
+    if (s.reperes.length > 0) dire(RANG.decor, "decor", "decor", { reperes: s.reperes.join(" ; ") });
+    if (s.presences === 0) dire(RANG.presences, "personne", "presences.aucune");
+    else if (s.presences === 1) dire(RANG.presences, "une-presence", "presences.une");
+    else if (s.presences !== null) dire(RANG.presences, "presences", "presences.plusieurs", { nombre: nombreDit(s.presences) });
   }
 
-  for (const [change, sorte, tournures] of [
-    ["leave", "depart", DEPARTS],
-    ["arrive", "venue", VENUES],
-  ] as const) {
+  for (const [change, sorte] of [["leave", "depart"], ["arrive", "venue"]] as const) {
     const noms = [...new Set(s.mouvements.filter((m) => m.change === change).map((m) => m.nom))];
     if (noms.length === 0) continue;
     const forme = noms.length === 1 ? "une" : "plusieurs";
-    dire(RANG.mouvement, `${sorte}-${forme}`, tournures[forme], { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) });
+    dire(RANG.mouvement, `${sorte}-${forme}`, `${sorte}.${forme}`, { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) });
   }
-  for (const m of s.mouvements) if (m.change === "event") phrases.push({ rang: RANG.mouvement, texte: majuscule(m.nom) });
+  for (const m of s.mouvements) if (m.change === "event") phrases.push({ rang: RANG.mouvement, texte: majuscule(m.nom), tournures: [] });
 
   const restantes = [...s.phrases];
   for (const g of s.gestes) {
@@ -173,17 +151,21 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     const i = restantes.findIndex((p) => p.startsWith(`${g.nom} `) && !/^n(?:e |')/.test(p.slice(g.nom.length + 1)));
     if (i >= 0) {
       const [parole] = restantes.splice(i, 1);
-      dire(RANG.phrase, "geste-parole", GESTE_PUIS_PAROLE, { nom: g.nom, geste: g.geste, suite: parole!.slice(g.nom.length + 1) }, g.nom);
-    } else if (g.air) dire(RANG.geste, "geste-air", GESTES_AVEC_AIR, { nom: g.nom, geste: g.geste, air: g.air }, g.nom);
-    else dire(RANG.geste, "geste", GESTES_SANS_AIR, { nom: g.nom, geste: g.geste }, g.nom);
-    if (g.voix) dire(RANG.geste, "voix", VOIX, { voix: g.voix.replace(...TICS) }, g.nom);
+      dire(RANG.phrase, "geste-parole", "geste.puis_parole", { nom: g.nom, geste: g.geste, suite: parole!.slice(g.nom.length + 1) }, g.nom);
+    } else if (g.air) dire(RANG.geste, "geste-air", "geste.avec_air", { nom: g.nom, geste: g.geste, air: g.air }, g.nom);
+    else dire(RANG.geste, "geste", "geste.sans_air", { nom: g.nom, geste: g.geste }, g.nom);
+    if (g.voix) dire(RANG.geste, "voix", "voix", { voix: g.voix.replace(...TICS) }, g.nom);
   }
-  for (const p of restantes) phrases.push({ rang: RANG.phrase, texte: p });
+  for (const p of restantes) phrases.push({ rang: RANG.phrase, texte: p, tournures: [] });
 
   if (phrases.length === 0) return null;
   const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX));
   const dans = phrases.filter((p) => gardees.has(p));
-  return { texte: dans.map((p) => p.texte).join(" "), tournures: dans.flatMap((p) => p.tournure ?? []) };
+  return {
+    texte: dans.map((p) => p.texte).join(" "),
+    tournures: dans.flatMap((p) => p.tournures),
+    phrases: dans.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? p.tournures.join("+") : null })),
+  };
 }
 
 /** Ce que le journal garde de la scène dite : le texte, et de quoi ne rien redire au tour suivant. */

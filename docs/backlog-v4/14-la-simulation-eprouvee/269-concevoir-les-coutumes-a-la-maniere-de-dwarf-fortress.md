@@ -1,4 +1,4 @@
-# ☐ V4-269 — Concevoir les coutumes visibles, au plus près de Dwarf Fortress · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-269 — Concevoir les coutumes visibles, au plus près de Dwarf Fortress · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -35,10 +35,15 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Ajout du troisième passage (30 décembre).** Les langues : qui comprend qui, langue de cour, de culte et de commerce, ce qu'une langue étrangère coûte en ville (aujourd'hui les langues ne servent qu'aux noms). La mort : rites funéraires, deuil, culte des ancêtres, et ce qu'on fait des corps dans un monde où l'on relève les morts.
 
 **Critères d'acceptation**
-- [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-270 et V4-271.
-- [ ] Les trois listes validées par l'auteur.
-- [ ] L'exemple de l'auteur est déroulé de bout en bout : d'où vient le pays naturiste, ce qu'on y voit, ce qui arrive à l'étranger habillé, et à qui en sort.
+- [x] ADR proposé, spec écrite, « Lignes directrices » dans V4-270 et V4-271.
+- [x] Les trois listes validées par l'auteur (carte du 30 décembre : « Valider telles quelles »).
+- [x] L'exemple de l'auteur est déroulé de bout en bout : d'où vient le pays naturiste, ce qu'on y voit, ce qui arrive à l'étranger habillé, et à qui en sort.
 
 **Dépend de.** Rien pour la conception ; V4-272 se conçoit avec lui.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; listes validées par l'auteur le même jour).
+- `specs/societes.md` créée : le glossaire commun du thème (§0) et la conception (§1), avec l'inventaire de ce qui existe, les trois étages, l'écart entre sociétés, le calendrier, les langues, la mort, ce qu'on en voit en jeu, les garde-fous, la main du MJ, les réglages, le poids et le gel, et les deux exemples (le pays naturiste est déroulé en huit temps, §1.16).
+- ADR 0199 proposé. Lignes directrices écrites dans V4-270, V4-271 et V4-272.
+- **Les trois listes à valider** : vingt-huit valeurs (§1.2), cinquante pratiques et les huit usages de l'intime (§1.4), vingt et un portraits (§1.8).
+- **Choix faits sans attendre, à corriger si besoin** : sept crans de jugement ; « puni » passe toujours par la loi de V4-47 ; extension de la couche `moeurs` et non couche nouvelle ; pas de dix ans pour les valeurs nouvelles ; réglages `coutumes` et `langues` dont le défaut redonne le monde d'aujourd'hui.
+- **Limite** : le wiki de Dwarf Fortress a refusé toute lecture directe ce jour (§1.17). L'ordre des jugements et le rôle des écarts d'éthique ont été recoupés par une recherche ; les listes de valeurs et d'actes viennent de la mémoire de Fable et restent à relire à la source.

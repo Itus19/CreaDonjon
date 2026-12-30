@@ -162,19 +162,22 @@ Par texte, **deux touches au plus**, de deux sens différents, et pas celles du 
 ## 6. La grammaire de tournures (V4-304)
 
 ```ts
-interface Tournure {
-  id: string;                    // court et stable : « arr.nuit.3 »
-  symbole: string;               // ce qu'elle dit : « arrivee », « attaque.touche », « liaison.cause »
-  si?: readonly Condition[];     // plus il y en a, plus elle est précise
-  registre?: Registre;           // absente : vaut pour tous
-  texte: string;
+interface Lot {                  // des tournures écrites ensemble
+  lot: string;                   // court et stable : « moment-nuit »
+  symbole: Symbole;              // ce qu'elles disent : « arrivee », « attaque.touche », « liaison.cause »
+  si?: readonly Condition[];     // plus il y en a, plus elles sont précises
+  registre?: Registre;           // absente : vaut pour tous (V4-308)
+  textes: readonly string[];
 }
 ```
+
+**Codé par V4-304** (`src/core/plume/`). Une tournure est nommée par son lot et son rang (« moment-nuit:2 ») : on ajoute toujours à la fin d'un lot. La liste des symboles, avec les cases que le moteur donne à chacun, est dans `symboles.ts` ; celle des conditions dans `conditions.ts`. Une case hors du contrat de son symbole est refusée par le vérificateur (`verifier.ts`) : la tournure affirmerait un fait qu'elle n'a pas reçu.
 
 Les cases d'un texte :
 
 | Case | Ce qu'elle fait |
 |---|---|
+| `{cle}` | un texte déjà fait, donné par le fait (`{geste}`, `{duree}`), tel quel |
 | `{#symbole}` | développe un autre symbole (emboîtement, profondeur bornée à 4) |
 | `{nom:x}` | le nom, le pronom ou la reprise de `x`, selon le plan |
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
@@ -188,7 +191,8 @@ Le choix, à graine fixe (partie, tour, identifiant du fait) :
 1. garder les tournures du symbole dont toutes les conditions sont vraies et dont le registre convient ;
 2. écarter celles de l'anneau de mémoire, tant qu'il en reste ;
 3. parmi les restantes, tirer avec un poids de `1 + 2 × nombre de conditions` : la plus précise l'emporte souvent, pas toujours, pour que la tournure générale revienne aussi ;
-4. s'il ne reste rien, `phraseParDefaut(fait)`.
+4. une tournure à qui il manque une case, ou dont un symbole emboîté n'a rien à dire, laisse sa place à une autre ;
+5. s'il ne reste rien, `phraseParDefaut(fait)`.
 
 Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gardée à l'étape 1 que si le genre de `x` est connu. **Chaque symbole doit donc avoir au moins une tournure qui n'accorde personne** : c'est elle qui sert pour un genre inconnu. Le neutre est un genre connu : il a ses formes au lexique.
 
@@ -229,32 +233,28 @@ Un tour où rien ne bouge n'a toujours pas de texte.
 
 ## 9. Les voix (V4-309, V4-310)
 
-Une réplique arrive en **segments**, jamais en une seule chaîne : `{ texte, protege }`. Les noms propres, les chiffres et les noms de sujets de conversation sont protégés à la composition ; aucun filtre ne les touche.
+Une réplique passe par `segmenter`, qui la découpe en **segments** `{ texte, protege }` avant tout filtre. Sont protégés, et sortent tels quels : les noms que le moteur connaît (la personne, les entités, les sujets de conversation, l'endroit où elle renvoie), les nombres en chiffres ou en lettres avec leur pièce (« 4 pc »), et tout mot à majuscule au milieu d'une phrase ou suivi d'un autre. Limite connue : un nom d'un seul mot, en tête de phrase et absent du wiki, n'est pas reconnu.
 
-```ts
-interface Voix {
-  accent: readonly RegleDeVoix[];     // du peuple d'origine, seulement s'il est étranger ici
-  facon: FaconDePrononcer | null;     // le trait de la personne
-  volume: "murmure" | "normal" | "porte";
-}
-```
+La **façon de prononcer** est un seul trait, `personality.speech.voice`, tiré une fois avec la façon de parler (`faconDeParler`, graine de la partie et de la personne) : douze personnes sur cent en ont une, et jamais une que leur façon de parler contredit (« à voix basse » et une voix qui porte). Une esquisse garde la sienne en devenant une fiche. Le MJ la change dans le bloc Personnalité. L'accent d'un peuple s'y ajoutera, calculé et jamais stocké (V4-310).
 
-Les façons de prononcer, liste fermée :
+| Façon | Clé | Règle d'écriture | Exemple |
+|---|---|---|---|
+| zozotement | `lisp` | `s`, `ss`, `ç`, `c` doux, `j`, `g` doux → `z` | « Ze vous zure que z'ai rien vu. » |
+| chuintement | `hushing` | `s`, `ss`, `ç`, `c` doux → `ch` | « Ch'est pas moi, cheigneur. » |
+| bégaiement | `stutter` | la première consonne d'un mot redoublée, un mot sur cinq au plus, à graine fixe | « Je ne sais p-pas. » |
+| nasillement | `nasal` | dit en incise seulement (aucune écriture lisible) | « C'est dit du nez. » |
+| mots mangés | `clipped` | finales en `-re`, `-le` après consonne tombent ; `ne` tombe ; `je` et `le` se collent | « J'peux pas vous l'rendre. » |
+| débit haché | `halting` | une virgule devient un point | « Non. Pas ici. Pas ce soir. » |
+| voix qui porte | `loud` | majuscules, deux phrases au plus | « PAS ICI ! » |
+| murmure | `whisper` | dit en incise, points de suspension en tête | « … pas ici. » |
 
-| Façon | Règle d'écriture | Exemple |
-|---|---|---|
-| zozotement | `s`, `ss`, `ç`, `c` doux, `j`, `g` doux → `z` | « Ze vous zure que z'ai rien vu. » |
-| chuintement | `s`, `ss` → `ch` | « Ch'est pas moi, cheigneur. » |
-| bégaiement | la première consonne d'un mot redoublée, un mot sur cinq au plus, à graine fixe | « J-je… je sais pas. » |
-| nasillement | dit en incise seulement (aucune écriture lisible) | « dit-elle du nez » |
-| mots mangés | finales en `-re`, `-le` après consonne tombent ; `ne` tombe | « J'peux pas vous l'rend'. » |
-| débit haché | une virgule devient un point | « Non. Pas ici. Pas ce soir. » |
-| voix qui porte | majuscules sur la réplique, deux phrases au plus | « PAS ICI ! » |
-| murmure | dit en incise, points de suspension en tête | « … pas ici. » |
+Le `s` final, le plus souvent muet, et le `s` entre deux voyelles, qui sonne déjà `z`, ne bougent pas.
 
 Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
 
-**La limite de lisibilité** : au plus un mot touché sur trois dans une réplique ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six. Au réglage `non`, la réplique est intacte et une incise dit la façon (« dit-il en zozotant »), la première fois seulement.
+**La limite de lisibilité** : un mot touché sur trois dans une réplique (arrondi au-dessus, pour qu'une phrase courte garde la voix) ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six, un bégaiement sur dix, une virgule sur deux et une seule phrase criée. Au réglage `non`, la réplique est intacte et une phrase sans accord suit les guillemets (« C'est dit en zozotant. »), à la première réponse d'une conversation seulement.
+
+Le réglage vit dans `table_settings.recit.voix`, marqué par défaut, et vaut à tous les crans. La façon s'apprend comme le reste : dite la première fois qu'on entend la personne, avec sa façon de parler (facette `speech`). Ce qui entre au wiki ou dans la mémoire des PNJ est le contenu net, jamais la réplique récrite.
 
 L'ordre des filtres : accent, puis façon, puis volume.
 
@@ -303,12 +303,14 @@ Trois outils, sans base ni modèle.
 - **Le compteur** : pour chaque situation (symbole × registre × conditions courantes), le nombre de textes distincts possibles.
 - **Le banc de lecture** (`npm run plume:banc`) : des milliers de tours tirés, lus heure par heure.
 
-Cibles de départ, à régler par V4-312 d'après les premières mesures :
+Un **moule** est une phrase sans ses noms ni ses cases : c'est lui que l'on compte, parce que c'est lui que l'œil relit. Codé par V4-312 (`src/core/plume/banc.ts`) ; les premières mesures sont dans le ticket.
+
+Cibles :
 
 | Mesure | Cible |
 |---|---|
-| Textes distincts par situation ordinaire | 12 au moins |
-| Textes distincts par situation fréquente (geste de présent, coup porté, coup raté, arrivée, jet raté) | 40 au moins |
+| Moules par situation ordinaire | 12 au moins |
+| Moules par situation fréquente (geste de présent, coup porté, coup raté, arrivée, jet raté) | 40 au moins |
 | Même phrase relue à moins de vingt tours | jamais, tant qu'une autre convient |
 | Phrases déjà lues telles quelles dans les dix dernières heures de jeu | moins de 5 % |
 | Temps de composition d'un tour | moins de 5 ms |

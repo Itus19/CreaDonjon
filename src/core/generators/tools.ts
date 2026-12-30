@@ -139,6 +139,11 @@ export const GENERATOR_TOOLS: readonly GeneratorToolConfig[] = [
       { key: "noms-elfe", label: "Elfe" },
       { key: "noms-nain", label: "Nain" },
       { key: "noms-halfelin", label: "Halfelin" },
+      { key: "noms-gnome", label: "Gnome" },
+      { key: "noms-drakeide", label: "Drakéide" },
+      { key: "noms-goliath", label: "Goliath" },
+      { key: "noms-orc", label: "Orc" },
+      { key: "noms-tieffelin", label: "Tieffelin" },
     ],
     // Retour utilisateur : les prenoms sont composes par fragments et
     // doivent "sonner selon le genre" — un axe partage plutot qu'un

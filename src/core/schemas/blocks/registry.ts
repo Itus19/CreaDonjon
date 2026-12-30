@@ -376,7 +376,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
     lines: [],
     limits: [],
     baseline: { trust: 0, affinity: 0, respect: 0, fear: 0 },
-    speech: { register: "", tics: [] },
+    speech: { register: "", tics: [], voice: null },
   },
   relationship: { __v: 1, target: null, knownAs: "", historyVisible: 20 },
   worldview: { __v: 1, poles: WORLDVIEW_POLE_KEYS.map((key) => ({ key, value: 0 })), priority: [] },

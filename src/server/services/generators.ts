@@ -425,8 +425,7 @@ export interface GeneratorToolWindowData {
  * jamais planter si un bloc a ete supprime a la main) est simplement omise
  * plutot que de casser tout l'outil.
  */
-export async function resolveGeneratorToolsForEntity(supabase: TypedClient, entityId: string): Promise<GeneratorToolWindowData[]> {
-  const blocks = await listBlocksForEntity(supabase, entityId);
+export function resolveGeneratorTools(blocks: readonly { id: string; block_type: string; data: unknown }[]): GeneratorToolWindowData[] {
   const chercher = chercherDansLesBlocs(blocks);
   const byKey = new Map<string, { blockId: string; data: GeneratorBlockData }>();
   for (const block of blocks) {

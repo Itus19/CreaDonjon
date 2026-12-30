@@ -83,3 +83,11 @@ describe("V4-225, V4-17 : les crans du récit", () => {
     expect(parseRecit(conte)).toEqual(conte);
   });
 });
+
+describe("les voix écrites (V4-309)", () => {
+  it("marquées par défaut, réglables, et illisible retombe sur le défaut", () => {
+    expect(parseRecit({}).voix).toBe("marquees");
+    expect(parseRecit({ voix: "fort" }).voix).toBe("marquees");
+    expect(mergeRecit(DEFAULT_RECIT, zRecitPatch.parse({ voix: "non" })).voix).toBe("non");
+  });
+});

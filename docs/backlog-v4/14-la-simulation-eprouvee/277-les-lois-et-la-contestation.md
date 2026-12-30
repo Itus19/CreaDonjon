@@ -11,6 +11,23 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Au présent : les événements de la semaine et le tamis (V4-222) reçoivent ces faits ; le personnage peut s'en mêler par les faits qui pèsent (V4-220).
 - Le banc de cohérence gagne ses mesures (lois contestées, issues), sur dix graines d'Anteau.
 
+**Lignes directrices** (Fable, 30 décembre, d'après `specs/societes.md` §2 et l'ADR 0200). Après V4-270 (les valeurs) et le banc de V4-262.
+
+Dans l'ordre, un commit par étape, tests d'abord :
+1. **`groupesDe(ville)`** (`worldgen/groupes.ts`) : les dix genres du §2.2, lus sur le présent ; trois mesures et un poids. Test : une ville sans institution n'a que des groupes peu organisés.
+2. **`formeDeSociete(ville)`** : les huit formes, dans l'ordre du §2.3 ; la société à ordres est le cas par défaut, et une ville sans valeurs nouvelles est toujours à ordres (le monde d'aujourd'hui).
+3. **Les axes du régime** (`worldgen/regimeAxes.ts`) : les dix listes fermées, `regimeDeDepart`, `nomDuRegime`, `justiceDe`, `droitsDe`. Huit entiers par État dans `sim/politique.ts`, facultatifs ; trois vestiges.
+4. **La table des effets par groupe** (données, `economie/politiques.ts` et `worldgen/lois.ts`) : chaque ligne porte un champ `source` (une référence relue, ou `"maison"`). Un test refuse une ligne sans source. Retirer `stabilite` et `richesse` d'`EFFETS_DANS_L_HISTOIRE` ; garder `recette`.
+5. **Le grief et le seuil** (`worldgen/contestation.ts`) : les formules du §2.9, telles quelles. Tests des deux critères d'acceptation ci-dessous, à graine fixe.
+6. **L'échelle et les issues**, branchées sur ce qui existe : `revoltes` (degré 6), `violences` (répression, émeute), `reponses` (charte), les migrations (départ), le trésor (meneurs achetés).
+7. **Les faits qui déplacent le régime** (§2.4), un par commit, chacun avec sa cause au journal.
+8. **Les demandes de loi** dans `sim/edits.ts`.
+9. **Les peuples sans ville** dans `sim/bandes.ts` : trois genres à la fin de la liste, plafond de seize à part.
+10. **Le présent** : événements de la semaine, tamis (V4-222), jour d'assemblée au calendrier, deux faits qui pèsent (`contest_helped`, `contest_broken`), la page de l'État.
+11. **Le banc** : lois contestées, issues, noms de régime par monde ; l'écart avec les histoires d'avant, sur dix graines.
+
+À ne pas faire : garder un groupe, une forme, un nom de régime, un droit ou un grief ; tirer un régime ; ajouter une couche ; écrire le mot « fasciste » dans l'interface ; donner un effet à la ligne « trop de prétendants » sans l'accord de l'auteur. Les écrans (page de l'État, bloc « Régime ») passent par des esquisses.
+
 **Critères d'acceptation**
 - [ ] À graine fixe, une loi qui lèse un groupe organisé sous un pouvoir faible est contestée ; la même sous un pouvoir tenu ne l'est pas au grand jour.
 - [ ] Le régime d'un État se lit sur ses axes, chaque changement nomme sa cause, et un peuple qui vote ses lois porte d'abord son grief au vote.

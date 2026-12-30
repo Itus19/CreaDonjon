@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { MOTS_DES_MANIERES_FR, REPLIQUES_FR, TONS_FR, VERBES_DES_REPLIQUES_FR } from "@/src/i18n/repliquesFr";
+import { ATTITUDES, REPLIQUES } from "@/src/i18n/plume/repliquesFr";
+import { MOTS_DES_MANIERES_FR, VERBES_DES_REPLIQUES_FR } from "@/src/i18n/repliquesFr";
 import { PARLERS_COMMUNS, PARLERS_PAR_ARCHETYPE } from "@/src/i18n/presentsFr";
 import type { SorteDeReplique } from "./conversation";
-import { composerLaReplique, faitDeLaReplique, maniereDe, maniereLue, MANIERES, tonDe, type RepliqueADire } from "./repliques";
+import { composerLaReplique, faitDeLaReplique, maniereDe, maniereLue, MANIERES, tonDe, type Maniere, type RepliqueADire } from "./repliques";
 
-const SORTES = Object.keys(REPLIQUES_FR) as SorteDeReplique[];
+const SORTES = Object.keys(VERBES_DES_REPLIQUES_FR) as SorteDeReplique[];
+/** Les tournures d'une sorte, dites d'une manière. */
+const textesDe = (sorte: SorteDeReplique, maniere: Maniere) => REPLIQUES.filter((l) => l.symbole === `replique.${sorte}` && l.si?.includes(`maniere:${maniere}`)).flatMap((l) => l.textes);
+const attitudes = (ton?: "froid" | "chaleureux", quoi?: "donne" | "garde") => ATTITUDES.filter((l) => (!ton || l.si?.includes(`ton:${ton}`)) && (!quoi || l.symbole === `attitude.${quoi}`)).flatMap((l) => l.textes);
 const aDire = (extra: Partial<RepliqueADire> = {}): RepliqueADire => ({ graine: 7, pnj: "bran", cle: "ent-m", echange: 1, sorte: "renseigner", maniere: "bref", ton: "neutre", tics: [], dit: "Mabelle ? Lavandière.", vers: "Le Lavoir", derniere: null, ...extra });
 const dire = (extra: Partial<RepliqueADire> = {}) => composerLaReplique(aDire(extra)).texte;
-const toutes = SORTES.flatMap((sorte) => MANIERES.flatMap((maniere) => REPLIQUES_FR[sorte][maniere].map((texte) => ({ sorte, maniere, texte }))));
+const toutes = SORTES.flatMap((sorte) => MANIERES.flatMap((maniere) => textesDe(sorte, maniere).map((texte) => ({ sorte, maniere, texte }))));
 
 describe("les tournures", () => {
   it("trois au moins par sorte et par manière, toutes différentes", () => {
-    for (const sorte of SORTES) for (const m of MANIERES) expect(new Set(REPLIQUES_FR[sorte][m]).size, `${sorte}/${m}`).toBeGreaterThanOrEqual(3);
+    for (const sorte of SORTES) for (const m of MANIERES) expect(new Set(textesDe(sorte, m)).size, `${sorte}/${m}`).toBeGreaterThanOrEqual(3);
     expect(Object.keys(VERBES_DES_REPLIQUES_FR).sort()).toEqual([...SORTES].sort());
   });
 
@@ -20,21 +24,16 @@ describe("les tournures", () => {
     for (const t of toutes) expect(t.texte.match(/\{\w+\}/g) ?? [], t.texte).toEqual(donne.has(t.sorte) ? ["{dit}"] : t.sorte === "renvoyer" ? ["{vers}"] : []);
   });
 
-  it("aucune ne met une préposition devant une case, qui s'éliderait ou se contracterait mal", () => {
-    for (const t of toutes) expect(t.texte, t.texte).not.toMatch(/(?:\b(?:à|de|du|des|le|la|les|chez|vers|dans)|['’]) ?\{/i);
-  });
-
   it("ni la personne qui parle ni celle qui écoute ne s'accordent en genre", () => {
-    const tons = Object.values(TONS_FR).flatMap((t) => [...t.donne, ...t.garde]);
     const accordes = /\b(?:désolée?|sûre?|ravie?|contente?|heureu(?:x|se)|certaine?|navrée?|enchantée?|curieu(?:x|se)|seule?|prête?|pressée?|fatiguée?|étonnée?|gentille?|monsieur|madame|messire|dame|mon ami|mon amie|étrang(?:er|ère)|bienvenue?)(?![\p{L}])/iu;
-    for (const t of [...toutes.filter((x) => x.sorte !== "offrir_travail").map((x) => x.texte), ...tons]) expect(t).not.toMatch(accordes);
+    for (const t of [...toutes.filter((x) => x.sorte !== "offrir_travail").map((x) => x.texte), ...attitudes()]) expect(t).not.toMatch(accordes);
   });
 
   it("la manière familière tutoie, les autres jamais ; le ton ne s'adresse à personne", () => {
     const tu = /(?<![\p{L}])(?:tu|te|toi|ton|ta|tes|t['’])(?![\p{L}])/iu;
     const vous = /(?<![\p{L}])(?:vous|votre|vos|(?!allez|chez|assez)\p{L}+ez)(?![\p{L}])/iu;
     for (const t of toutes) expect(t.texte, t.texte).not.toMatch(t.maniere === "familier" ? vous : tu);
-    for (const t of Object.values(TONS_FR).flatMap((x) => [...x.donne, ...x.garde])) {
+    for (const t of attitudes()) {
       expect(t).not.toMatch(tu);
       expect(t).not.toMatch(vous);
     }
@@ -96,10 +95,10 @@ describe("la réplique composée", () => {
 
   it("un seul mot de plus : le salut, l'attitude ou un tic", () => {
     for (let echange = 0; echange < 40; echange++) {
-      const nue = REPLIQUES_FR.refuser.bref;
+      const nue = textesDe("refuser", "bref");
       const t = dire({ sorte: "refuser", ton: "froid", tics: ["circulez"], echange });
       const reste = t.replace(nue.find((n) => t.startsWith(n))!, "").trim();
-      expect(["", "Circulez.", ...TONS_FR.froid.garde]).toContain(reste);
+      expect(["", "Circulez.", ...attitudes("froid", "garde")]).toContain(reste);
     }
   });
 

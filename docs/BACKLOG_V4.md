@@ -27,7 +27,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 5. **La liberté** : V4-29, puis V4-25.
 6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là. **Jouer sans IA** (demande du 21 décembre) : V4-225 peut partir tout de suite ; V4-226 après V4-21 ; la conversation par sujets, V4-227 (conception), puis V4-228 à 230 après V4-22.
 7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-54. Les tickets écrits par V4-30 (V4-64 à V4-68 : le tour solo en plusieurs gestes, les réactions, les actions communes) passent avant toute classe complète ; V4-69 trie les fiches 2014 restées dans le ruleset. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
-8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) est fait (`specs/plume-du-moteur.md`, ADR 0198) ; puis V4-304 et V4-312, V4-303 et V4-305, et les briques du récit (V4-306 à 311). V4-309 (les voix) peut partir tôt. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
+8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) est fait (`specs/plume-du-moteur.md`, ADR 0198), V4-304 (la grammaire) aussi ; puis V4-312, V4-303 et V4-305, et les briques du récit (V4-306 à 311). V4-309 (les voix) est fait. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -240,6 +240,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
 | [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-259](backlog-v4/07-un-monde-neuf-a-chaque-partie/259-remplir-les-generateurs-de-mj.md) | ☑ | Opus | sans | Remplir les générateurs de MJ | — |
+| [V4-324](backlog-v4/07-un-monde-neuf-a-chaque-partie/324-neuf-especes-dans-les-noms.md) | ☑ | Opus | sans | Les neuf espèces dans l'outil « Noms » | V4-259 |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
@@ -307,7 +308,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☑ | Sonnet | sans | Les écrans de combat | — |
 | [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☑ | Sonnet | sans | Le jeu à distance | — |
 | [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☑ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
-| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
+| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☑ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
 | [V4-261](backlog-v4/14-la-simulation-eprouvee/261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée | — |
 | [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
@@ -316,7 +317,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
-| [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
+| [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
 | [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
 | [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
 | [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
@@ -349,17 +350,20 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
+| [V4-325](backlog-v4/14-la-simulation-eprouvee/325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
+| [V4-326](backlog-v4/14-la-simulation-eprouvee/326-chaque-foi-a-son-lieu.md) | ☐ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
+| [V4-327](backlog-v4/14-la-simulation-eprouvee/327-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
-| [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☐ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
+| [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
 | [V4-305](backlog-v4/15-la-plume-du-moteur/305-l-accord-du-francais.md) | ☐ | Opus | sans | L'accord du français : un lexique de formes et un accordeur (genre, nombre, élision, contraction, conjugaison) (lignes directrices : Fable, V4-302) | — |
 | [V4-306](backlog-v4/15-la-plume-du-moteur/306-le-plan-du-recit.md) | ☐ | Opus | sans | Le plan du récit : ordonner les faits, fondre, lier, taire le banal (lignes directrices : Fable, V4-302) | — |
 | [V4-307](backlog-v4/15-la-plume-du-moteur/307-les-deductions-sensibles.md) | ☐ | Opus | sans | Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule (tables : Fable) | — |
 | [V4-308](backlog-v4/15-la-plume-du-moteur/308-les-registres.md) | ☐ | Opus | sans | Les registres : le ton de la partie, celui du lieu, et la longueur selon la situation (lignes directrices : Fable, V4-302) | — |
-| [V4-309](backlog-v4/15-la-plume-du-moteur/309-les-voix-des-presents.md) | ☐ | Opus | sans | Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques (lignes directrices : Fable) | — |
+| [V4-309](backlog-v4/15-la-plume-du-moteur/309-les-voix-des-presents.md) | ☑ | Opus | sans | Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques (lignes directrices : Fable) | — |
 | [V4-310](backlog-v4/15-la-plume-du-moteur/310-les-accents-des-peuples.md) | ☐ | Opus | sans | Les accents : chaque peuple a sa façon de prononcer, tirée à la naissance du monde (lignes directrices : Fable) | — |
 | [V4-311](backlog-v4/15-la-plume-du-moteur/311-la-memoire-du-recit.md) | ☐ | Opus | sans | La mémoire du récit : ne pas se répéter sur des centaines d'heures, et rappeler ce qui a compté (lignes directrices : Fable, V4-302) | — |
-| [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☐ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
+| [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☑ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
 | [V4-313](backlog-v4/15-la-plume-du-moteur/313-le-combat-raconte.md) | ☐ | Opus | sans | Le combat raconté : un coup, un raté, une parade et une mort ont leurs tournures (tournures : Fable) | — |
 | [V4-314](backlog-v4/15-la-plume-du-moteur/314-ecrire-les-tournures.md) | ☐ | Fable | sans | Écrire les tournures, lot par lot, jusqu'à tenir trois cents heures | — |
 | [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |

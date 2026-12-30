@@ -321,6 +321,13 @@ export async function updateBlockContent(
     visibilityScopeId: string | null;
     changedBy: string;
     changeSource?: "user" | "ai";
+    /**
+     * V4-260 : une écriture du moteur sur la fiche de la frise du monde (carte
+     * et chronologie). Chaque révision y recopierait le monde entier, pour un
+     * historique que personne ne consulte. Posé par le code du moteur seul,
+     * jamais d'après une requête ; un geste du MJ garde sa révision.
+     */
+    sansRevision?: true;
   }
 ): Promise<{ ok: true; block: VisibleBlock } | { ok: false; reason: "conflict" | "not_found" | "forbidden" }> {
   const existing = await getBlockById(supabase, params.id);
@@ -357,7 +364,7 @@ export async function updateBlockContent(
     visibilityScopeId: visibility.visibilityScopeId,
   });
   if (!row) return { ok: false, reason: "conflict" };
-  await recordBlockRevision(supabase, existing.entity_id, params.changedBy, params.changeSource ?? "user");
+  if (!params.sansRevision) await recordBlockRevision(supabase, existing.entity_id, params.changedBy, params.changeSource ?? "user");
   await apresEcritureBloc(supabase, { existing, row, validatedData, changedBy: params.changedBy });
 
   return { ok: true, block: toVisibleBlock(row) };

@@ -3,7 +3,11 @@ import { dispositionEnvers } from "../psyche/disposition";
 import type { RelationshipAxisKey } from "../psyche/keys";
 import { deriveSeed } from "../worldgen/seed";
 import type { CleDeSujet, SorteDeReplique } from "./conversation";
-import { MOTS_DES_MANIERES_FR, REPLIQUES_FR, TONS_FR, VERBES_DES_REPLIQUES_FR } from "@/src/i18n/repliquesFr";
+import { conditionsVraies } from "../plume/conditions";
+import { developper, type Tournure } from "../plume/grammaire";
+import type { Symbole } from "../plume/symboles";
+import { PLUME } from "@/src/i18n/plume";
+import { MOTS_DES_MANIERES_FR, VERBES_DES_REPLIQUES_FR } from "@/src/i18n/repliquesFr";
 
 /**
  * V4-229 (`specs/module-joueur-et-solo.md` §B4.12) — Dire ce que le moteur a
@@ -14,7 +18,8 @@ import { MOTS_DES_MANIERES_FR, REPLIQUES_FR, TONS_FR, VERBES_DES_REPLIQUES_FR } 
  * vérité prennent les mêmes tournures, au même tirage. Il ne connaît que
  * l'attitude que la personne MONTRE : sa vraie disposition ne s'entend pas.
  *
- * Tout se tire à graine fixe (la partie, la personne, le sujet, l'échange).
+ * Tout se tire à graine fixe (la partie, la personne, le sujet, l'échange),
+ * dans la grammaire de la plume (V4-304, `src/i18n/plume/repliquesFr.ts`).
  * Module PUR.
  */
 
@@ -76,23 +81,25 @@ const phrase = (s: string) => {
 
 export function composerLaReplique(r: RepliqueADire): Replique {
   const rng = new SeededRng(deriveSeed(r.graine, "replique", r.pnj, r.cle ?? "", String(r.echange), r.sorte));
-  const tirer = <T>(l: readonly T[]): T => l[rng.nextInt(l.length)]!;
-  const tournures = REPLIQUES_FR[r.sorte][r.maniere].map((texte, i) => ({ texte, cle: `${r.sorte}:${r.maniere}:${i}` }));
-  const { texte, cle } = tirer(tournures.filter((t) => t.cle !== r.derniere));
-  const corps = texte.replace("{dit}", () => r.dit ?? "").replace("{vers}", () => r.vers ?? "").trim();
+  const vraies = conditionsVraies({ maniere: r.maniere, ton: r.ton });
+  const dire = (symbole: Symbole, plus: { cases?: Record<string, string>; dejaDites?: ReadonlySet<string>; garder?: (t: Tournure) => boolean } = {}) => developper(PLUME, { symbole, vraies, rng, ...plus });
+  const dite = dire(`replique.${r.sorte}`, { cases: { dit: r.dit ?? "", vers: r.vers ?? "" }, dejaDites: new Set(r.derniere ? [r.derniere] : []) })!;
+  const corps = dite.texte.trim();
+  const tournure = dite.tournures[0]!;
 
   // Un mot de plus au plus : le salut du premier échange, sinon son attitude, sinon un tic.
   const des = rng.nextInt(100);
   const salut = r.echange === 0 && r.ton !== "froid" && r.sorte !== "saluer" && r.sorte !== "hesiter" && r.sorte !== "prendre_conge";
-  if (salut && des < 50) return { texte: `${tirer(REPLIQUES_FR.saluer[r.maniere].filter((t) => !t.includes("?")))} ${corps}`, tournure: cle };
-  if (r.ton !== "neutre" && r.sorte !== "saluer" && r.sorte !== "hesiter" && des < 80) return { texte: `${corps} ${tirer(TONS_FR[r.ton][DONNE.has(r.sorte) ? "donne" : "garde"])}`, tournure: cle };
-  if (r.tics.length > 0 && des % 3 === 0) return { texte: `${corps} ${phrase(tirer(r.tics))}`, tournure: cle };
-  return { texte: corps, tournure: cle };
+  if (salut && des < 50) return { texte: `${dire("replique.saluer", { garder: (t) => !t.texte.includes("?") })!.texte} ${corps}`, tournure };
+  if (r.ton !== "neutre" && r.sorte !== "saluer" && r.sorte !== "hesiter" && des < 80) return { texte: `${corps} ${dire(DONNE.has(r.sorte) ? "attitude.donne" : "attitude.garde")!.texte}`, tournure };
+  if (r.tics.length > 0 && des % 3 === 0) return { texte: `${corps} ${phrase(r.tics[rng.nextInt(r.tics.length)]!)}`, tournure };
+  return { texte: corps, tournure };
 }
 
 /**
  * Le fait donné au fil et au récit : « Bran répond : « … » ». `rapporte` : ce
  * qui se lit sur sa fiche à la troisième personne se dit à côté des guillemets.
+ * `incise` : sa voix, quand l'écriture ne la montre pas (V4-309).
  */
-export const faitDeLaReplique = (p: { nom: string; sorte: SorteDeReplique; replique: string; rapporte?: string | null }): string =>
-  `${p.nom} ${VERBES_DES_REPLIQUES_FR[p.sorte]} : « ${p.replique} »${p.rapporte ? ` Ce que le personnage en retient : ${p.rapporte}` : ""}`;
+export const faitDeLaReplique = (p: { nom: string; sorte: SorteDeReplique; replique: string; incise?: string | null; rapporte?: string | null }): string =>
+  `${p.nom} ${VERBES_DES_REPLIQUES_FR[p.sorte]} : « ${p.replique} »${p.incise ? ` ${p.incise}` : ""}${p.rapporte ? ` Ce que le personnage en retient : ${p.rapporte}` : ""}`;

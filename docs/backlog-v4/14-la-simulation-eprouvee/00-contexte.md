@@ -82,7 +82,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 **Ordre des conceptions** : 269, puis 276, puis 280 et 281 et 278, puis 282, 283, 284, 287, 288, puis 273, 290, 291, puis 267, et 292 en dernier ; les tickets 293 à 301 (gérer ce qu'on tient) en sont le code et les écrans, écrits d'avance à la demande de l'auteur, et se réajustent à la clôture de 292. Les blocs A et le ticket 289 n'attendent personne.
 
 **Quatre règles de plus, pour que l'ensemble tienne**
-- **Une seule spec.** Les conceptions des blocs B à E écrivent dans un fichier neuf, `specs/societes.md`, avec un glossaire commun en tête (peuple, groupe, valeur, droit, loi, régime, pacte, corps), au lieu d'ajouter quinze sections à `specs/histoire-du-monde.md`, qui dépasse déjà 1 200 lignes. V4-269 crée le fichier et le glossaire.
+- **Une seule spec.** Les conceptions des blocs B à E écrivent dans un fichier neuf, `specs/societes.md`, avec un glossaire commun en tête (peuple, groupe, valeur, droit, loi, régime, pacte, corps), au lieu d'ajouter quinze sections à `specs/histoire-du-monde.md`, qui dépasse déjà 1 200 lignes. V4-269 crée le fichier et le glossaire (fait le 30 décembre : §0 le glossaire, §1 les valeurs et les coutumes).
 - **Le MJ et le wiki gardent la main.** Tout ce qu'une conception fait naître (régime, loi, coutume, guilde, pacte) doit pouvoir être écrit ou corrigé à la main dans un bloc, et ce qui est écrit l'emporte sur ce qui est calculé. Une conception qui ne dit pas où cela s'édite n'est pas finie.
 - **Les réglages du monde tiennent en une liste.** Chaque conception déclare ses réglages de création (guilde d'aventure, donjons, et les autres s'il y en a), avec une valeur par défaut qui redonne le monde d'aujourd'hui. Ils vivent tous dans l'écran « Nouvelle partie » et dans les réglages en cours de partie.
 - **Chaque conception dit ce que le personnage peut y faire**, et la symétrie est la règle (décision de l'auteur, 30 décembre) : ce qui est possible pour un PNJ l'est pour le personnage, et inversement. La gestion qui en sort est voulue ; elle se délègue. V4-292 relit l'ensemble de ce point de vue et pose les écrans par fonction.
@@ -102,7 +102,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-266](266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) |
 | [V4-267](267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire |
 | [V4-268](268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) |
-| [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
+| [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
 | [V4-270](270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) |
 | [V4-271](271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) |
 | [V4-272](272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce |
@@ -135,6 +135,9 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |
 | [V4-300](300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
 | [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
+| [V4-325](325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
+| [V4-326](326-chaque-foi-a-son-lieu.md) | ☐ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
+| [V4-327](327-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

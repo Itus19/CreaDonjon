@@ -261,7 +261,7 @@ Quand aucun modèle ne raconte le tour (cran « sans récit », fournisseur abse
 
 **La place.** Le texte se lit juste après la phrase de la personne qui joue, avant les faits, ou sous le jet quand il y en a un. Il est composé à tous les crans et gardé au journal avec les faits des présents ; le fil ne le montre que si aucun récit n'a raconté le tour, et un récit redemandé prend sa place. Il n'est jamais relu comme une donnée, ni donné à un modèle (ADR 0148, point 4). Le combat garde ses phrases.
 
-**Le code.** `src/core/rules/texteDeScene.ts` (pur), les tournures dans `src/i18n/sceneFr.ts`, les lectures dans `src/server/services/sceneDite.ts`.
+**Le code.** `src/core/rules/texteDeScene.ts` (pur), sur la grammaire de `src/core/plume/` depuis V4-304, les tournures dans `src/i18n/plume/sceneFr.ts`, les lectures dans `src/server/services/sceneDite.ts`.
 
 ---
 
