@@ -14,7 +14,8 @@ import { cleDuTemps, direLaScene } from "../rules/texteDeScene";
  * sert à lire et à mesurer, jamais à jouer.
  *
  * Ce n'est pas une vraie partie : ni combat, ni jet, ni voyage tant que la plume
- * ne les raconte pas, et huit lieux seulement. Module PUR.
+ * ne les raconte pas, et huit lieux seulement. Les mesures valent donc par
+ * comparaison d'un jour à l'autre, pas comme une promesse. Module PUR.
  */
 interface Endroit {
   nom: string;
@@ -49,7 +50,7 @@ export interface TourDEssai {
   action: string;
   /** `null` : rien n'a bougé, le tour n'a pas de texte. */
   texte: string | null;
-  tournures: readonly string[];
+  phrases: readonly { texte: string; moule: string | null }[];
   replique: { qui: string; texte: string; tournure: string } | null;
 }
 
@@ -125,7 +126,7 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
       dernieres.set(qui, r.tournure);
       replique = { qui, ...r };
     }
-    yield { lieu: endroit.nom, jour: day, heure: hour, action, texte: dite?.texte ?? null, tournures: dejaDites, replique };
+    yield { lieu: endroit.nom, jour: day, heure: hour, action, texte: dite?.texte ?? null, phrases: dite?.phrases ?? [], replique };
   }
 }
 

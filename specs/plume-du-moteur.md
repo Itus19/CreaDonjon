@@ -307,12 +307,14 @@ Trois outils, sans base ni modèle.
 - **Le compteur** : pour chaque situation (symbole × registre × conditions courantes), le nombre de textes distincts possibles.
 - **Le banc de lecture** (`npm run plume:banc`) : des milliers de tours tirés, lus heure par heure.
 
-Cibles de départ, à régler par V4-312 d'après les premières mesures :
+Un **moule** est une phrase sans ses noms ni ses cases : c'est lui que l'on compte, parce que c'est lui que l'œil relit. Codé par V4-312 (`src/core/plume/banc.ts`) ; les premières mesures sont dans le ticket.
+
+Cibles :
 
 | Mesure | Cible |
 |---|---|
-| Textes distincts par situation ordinaire | 12 au moins |
-| Textes distincts par situation fréquente (geste de présent, coup porté, coup raté, arrivée, jet raté) | 40 au moins |
+| Moules par situation ordinaire | 12 au moins |
+| Moules par situation fréquente (geste de présent, coup porté, coup raté, arrivée, jet raté) | 40 au moins |
 | Même phrase relue à moins de vingt tours | jamais, tant qu'une autre convient |
 | Phrases déjà lues telles quelles dans les dix dernières heures de jeu | moins de 5 % |
 | Temps de composition d'un tour | moins de 5 ms |

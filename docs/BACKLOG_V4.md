@@ -359,7 +359,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-309](backlog-v4/15-la-plume-du-moteur/309-les-voix-des-presents.md) | ☐ | Opus | sans | Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques (lignes directrices : Fable) | — |
 | [V4-310](backlog-v4/15-la-plume-du-moteur/310-les-accents-des-peuples.md) | ☐ | Opus | sans | Les accents : chaque peuple a sa façon de prononcer, tirée à la naissance du monde (lignes directrices : Fable) | — |
 | [V4-311](backlog-v4/15-la-plume-du-moteur/311-la-memoire-du-recit.md) | ☐ | Opus | sans | La mémoire du récit : ne pas se répéter sur des centaines d'heures, et rappeler ce qui a compté (lignes directrices : Fable, V4-302) | — |
-| [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☐ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
+| [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☑ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
 | [V4-313](backlog-v4/15-la-plume-du-moteur/313-le-combat-raconte.md) | ☐ | Opus | sans | Le combat raconté : un coup, un raté, une parade et une mort ont leurs tournures (tournures : Fable) | — |
 | [V4-314](backlog-v4/15-la-plume-du-moteur/314-ecrire-les-tournures.md) | ☐ | Fable | sans | Écrire les tournures, lot par lot, jusqu'à tenir trois cents heures | — |
 | [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |

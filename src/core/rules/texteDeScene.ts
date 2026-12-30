@@ -53,6 +53,8 @@ export interface SceneADire {
 export interface TexteDeScene {
   texte: string;
   tournures: string[];
+  /** Phrase par phrase, pour le banc de lecture (V4-312). `moule` : ses tournures, sans les noms ni les cases ; `null` pour une phrase venue d'ailleurs. */
+  phrases: { texte: string; moule: string | null }[];
 }
 
 /** Au-delà, les phrases les moins utiles sortent. */
@@ -159,7 +161,11 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   if (phrases.length === 0) return null;
   const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX));
   const dans = phrases.filter((p) => gardees.has(p));
-  return { texte: dans.map((p) => p.texte).join(" "), tournures: dans.flatMap((p) => p.tournures) };
+  return {
+    texte: dans.map((p) => p.texte).join(" "),
+    tournures: dans.flatMap((p) => p.tournures),
+    phrases: dans.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? p.tournures.join("+") : null })),
+  };
 }
 
 /** Ce que le journal garde de la scène dite : le texte, et de quoi ne rien redire au tour suivant. */

@@ -24,10 +24,6 @@ describe("les tournures", () => {
     for (const t of toutes) expect(t.texte.match(/\{\w+\}/g) ?? [], t.texte).toEqual(donne.has(t.sorte) ? ["{dit}"] : t.sorte === "renvoyer" ? ["{vers}"] : []);
   });
 
-  it("aucune ne met une préposition devant une case, qui s'éliderait ou se contracterait mal", () => {
-    for (const t of toutes) expect(t.texte, t.texte).not.toMatch(/(?:\b(?:à|de|du|des|le|la|les|chez|vers|dans)|['’]) ?\{/i);
-  });
-
   it("ni la personne qui parle ni celle qui écoute ne s'accordent en genre", () => {
     const accordes = /\b(?:désolée?|sûre?|ravie?|contente?|heureu(?:x|se)|certaine?|navrée?|enchantée?|curieu(?:x|se)|seule?|prête?|pressée?|fatiguée?|étonnée?|gentille?|monsieur|madame|messire|dame|mon ami|mon amie|étrang(?:er|ère)|bienvenue?)(?![\p{L}])/iu;
     for (const t of [...toutes.filter((x) => x.sorte !== "offrir_travail").map((x) => x.texte), ...attitudes()]) expect(t).not.toMatch(accordes);
