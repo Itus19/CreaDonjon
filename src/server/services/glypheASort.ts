@@ -8,7 +8,6 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
-import { castableKeys } from "@/src/server/services/soloSpells";
 
 type TypedClient = SupabaseClient<Database>;
 type SortRange = NonNullable<NonNullable<TrapInstance["sort"]>["range"]>;
@@ -26,7 +25,8 @@ export async function rangerLeSortDuGlyphe(
   const ctx = await resolveCharacterActionContext(supabase, p.casterId, p.campaignId, "fr");
   const sc = ctx?.sheet.spellcasting;
   if (!ctx || !sc) return { ok: false, phrase: "aucun sort à y ranger" };
-  const cles = castableKeys(ctx);
+  // Ses sorts connus ou préparés et ceux de ses aptitudes (comme le grimoire du solo).
+  const cles = [...new Set([...(ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])), ...ctx.sheet.grantedSpells.map((g) => g.key)])];
   const [blocs, noms] = await Promise.all([resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, cles), resolveRuleNames(supabase, ctx.rulesetId, "fr", cles)]);
   const sorts = cles.flatMap((key) => {
     const b = blocs.get(key);

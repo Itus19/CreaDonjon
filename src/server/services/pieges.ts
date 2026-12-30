@@ -201,8 +201,8 @@ export async function frapperAvecLePiege(
   const cle = v.kind === "pj" ? v.ctx.entityId : `participant:${v.ligne.id}`;
   const porteur = porteurs.find((x) => x.cle === cle) ?? (v.kind === "pj" ? { cle, nom, entityId: cle, participant: null, estPj: true } : { cle, nom, entityId: v.ligne.entity_id, participant: v.ligne, estPj: false });
   // Le sort rangé : sa cible est qui déclenche (une zone ne touche qu'elle), contre sa CA pour une attaque de sort.
-  const ca = v.kind === "pj" ? v.ctx.sheet.ac.value : v.ligne.ac;
-  if (range && ca !== null) numbers["ac"] = ca;
+  const ca = range ? (v.kind === "pj" ? v.ctx.sheet.ac.value : v.ligne.ac) : null;
+  if (ca !== null) numbers["ac"] = ca;
   const s = p.instance.sort;
   const nombresDuLanceur: Record<string, number> = range && s?.range ? { spell_save_dc: s.dd, spell_attack_bonus: s.range.attaque, "slot.level": s.range.niveau } : {};
   const joue = runEffectList({

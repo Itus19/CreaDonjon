@@ -136,7 +136,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 /** Les sorts que ce personnage peut lancer : connus (bloc `spellcasting`) ou accordés par une aptitude (`grantedSpells`). */
-export function castableKeys(ctx: CharacterActionContext): string[] {
+function castableKeys(ctx: CharacterActionContext): string[] {
   const known = (ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : []));
   return [...new Set([...known, ...ctx.sheet.grantedSpells.map((g) => g.key)])];
 }
