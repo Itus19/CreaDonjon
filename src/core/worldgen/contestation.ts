@@ -92,9 +92,12 @@ export function griefContre(l: Loi, g: Groupe, m: MesuresDeContestation): Grief 
 }
 export const agit = (g: Grief): boolean => g.elan > 0;
 
-/** Les griefs d'une ville, le plus pressant d'abord ; à égalité, l'ordre des lois puis des groupes. */
-export function griefsDe(lois: readonly Loi[], groupes: readonly Groupe[], m: MesuresDeContestation): Grief[] {
-  return lois.flatMap((l) => groupes.flatMap((g) => griefContre(l, g, m) ?? [])).sort((a, b) => b.elan - a.elan);
+/** Les griefs d'une ville, le plus pressant d'abord ; à égalité, l'ordre des groupes puis des lois. `raison` : un vestige lui donne raison, ce qui lui est une ouverture. */
+export function griefsDe(lois: readonly Loi[], groupes: readonly Groupe[], m: MesuresDeContestation, raison: (g: Groupe) => boolean = () => false): Grief[] {
+  return groupes.flatMap((g) => {
+    const siennes = m.ouverture || !raison(g) ? m : { ...m, ouverture: true };
+    return lois.flatMap((l) => griefContre(l, g, siennes) ?? []);
+  }).sort((a, b) => b.elan - a.elan);
 }
 
 // ——— L'échelle ——————————————————————————————————————————————————————————————
@@ -137,6 +140,25 @@ export function mainsDe(r: Regime): number {
   const loi = { one: 0, council: 0.5, representatives: 1, assembly: 1, custom: 1, revealed: 0 }[r.lawmaker];
   const vote = r.popular_vote === "never" ? 0 : 0.5;
   return { one: 1, two: 2, three: 3, four: 4, scattered: 3 }[r.powers] + loi + vote;
+}
+
+/** La chance par an qu'une loi passe, une fois la crise là : une main seule décide dans l'année, une assemblée en un à trois ans. */
+export const chanceDePasser = (r: Regime): number => 1 / (1 + 0.35 * (mainsDe(r) - 1));
+
+/** Ce qui blesse un pouvoir dépend de ce qui le dit juste (Weber, cité de mémoire : choix maison). */
+export interface BlessuresDuPouvoir {
+  troneDispute: boolean;
+  /** Un pouvoir sans partage là où la loi devait le tenir. */
+  charteViolee: boolean;
+  defaite: boolean;
+  famine: boolean;
+  /** La foi du pouvoir n'est plus celle du plus grand nombre. */
+  foiPerdue: boolean;
+}
+const BLESSURE = 0.15;
+export function blessureDe(source: Regime["legitimacy_source"], b: BlessuresDuPouvoir): number {
+  const touche = { tradition: b.troneDispute, law: b.charteViolee, person: false, faith: b.foiPerdue, force: b.defaite, people: b.famine }[source];
+  return touche ? BLESSURE : 0;
 }
 
 /** Plus le cercle qui a voix est étroit, plus le pouvoir s'achète et achète. */

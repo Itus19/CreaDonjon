@@ -16,6 +16,7 @@ import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
+import { stepRegimes } from "./regimes";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
@@ -441,7 +442,8 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   // Un État né l'an dernier a déjà sa place ici : la monnaie, les édits et le vice passent avant la politique et lisent sa
   // capitale. Sans cela, dix fois un an ne vaudraient pas dix ans.
   assurerTaillePolitique(state, ctx.monde, ctx.travailPolitique);
-  ctx.travailReponses.debutDuJournal = ctx.journal.length;
+  const debut = ctx.journal.length;
+  ctx.travailReponses.debutDuJournal = debut;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
   ctx.travailServitude.debutDuJournal = ctx.journal.length;
   ctx.travailSociete.debutDuJournal = ctx.journal.length;
@@ -461,6 +463,8 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
     STEPS[couche](state, year, ctx);
     chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
   }
+  // V4-277 : l'année finie, ses faits déplacent les régimes.
+  if (actives.has("politique")) stepRegimes(state, year, ctx.monde, ctx.travailContestations, ctx.travailPolitique, ctx.journal, debut, ctx.emit);
   state.year = year + 1;
 }
 

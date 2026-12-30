@@ -55,10 +55,27 @@ describe("les lois contestées dans l'histoire (V4-277)", () => {
     expect(vus).toBeGreaterThan(0);
   });
 
+  it("chaque régime déplacé nomme un fait du journal de la même année, et chaque loi obtenue, sa demande", () => {
+    const change = longues.flatMap(({ journal }) => {
+      const ids = new Map(journal.map((e) => [idOf(e), e]));
+      for (const e of journal) {
+        if (e.kind === "edict" && e.cause?.kind === "demande") expect(["law_demand", "contest"]).toContain(ids.get(e.cause.because[0]!)?.kind);
+        if (e.kind !== "regime_change") continue;
+        expect(e.from).not.toBe(e.to);
+        const because = e.cause?.kind === "regime" ? e.cause.because : [];
+        expect(because, idOf(e)).toHaveLength(1);
+        expect(ids.get(because[0]!)?.year, idOf(e)).toBe(e.year);
+      }
+      return journal.filter((e) => e.kind === "regime_change");
+    });
+    expect(change.length).toBeGreaterThan(5);
+  });
+
   it("chaque contestation se lit dans la frise, en français et sans clé technique", () => {
     const chronique = simulateHistory(mondes[0]!, { years: 700 });
-    const n = chronique.events.filter((e) => e.kind === "contest").length;
-    const frise = chronicleToTimelineEntries(chronique, mondes[0]!).filter((e) => e.id.includes("contest"));
+    const genres = ["contest", "law_demand", "regime_change"];
+    const n = chronique.events.filter((e) => genres.includes(e.kind)).length;
+    const frise = chronicleToTimelineEntries(chronique, mondes[0]!).filter((e) => genres.some((g) => e.id.startsWith(`history:${g}`)));
     expect(n).toBeGreaterThan(0);
     expect(frise).toHaveLength(n);
     for (const e of frise) expect(`${e.title} ${JSON.stringify(e.summary)}`).not.toMatch(/undefined|null|edict:|trace:|_/);

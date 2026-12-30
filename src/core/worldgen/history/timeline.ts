@@ -1,5 +1,6 @@
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
-import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE } from "../direLaContestation";
+import { demandeDeLaCle } from "../demandes";
+import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
@@ -472,6 +473,32 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}. ${PHRASE_DE_L_ISSUE[event.outcome]}`,
         visibility,
         scope: grave || event.outcome === "charter" ? "notable" : "detail",
+      };
+    }
+    // V4-277 — ce qu'un groupe réclame, et ce qu'on lui répond.
+    if (event.kind === "law_demand") {
+      const [genre, ...cle] = event.group.split(":");
+      const demande = demandeDeLaCle(event.demand);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Demande au pouvoir à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${capitalize(direLeGroupe(genre as GenreDeGroupe, cle.join(":"), event.groupName))} réclament ${demande ? direLaDemande(demande) : "une loi"}. ${PHRASE_DE_LA_REPONSE[event.answer]}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-277 — le régime d'un État se déplace.
+    if (event.kind === "regime_change") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${TITRE_DU_DEPLACEMENT[event.axis]} ${de(nameOf(event.stateId))}`,
+        summary: `${PHRASE_DU_FAIT[event.fact]} : ${direLAxe(event.axis, event.to)}.`,
+        visibility,
+        scope: event.axis === "lawmaker" || event.axis === "voice" ? "notable" : "detail",
       };
     }
     if (event.kind === "tax_revolt") {

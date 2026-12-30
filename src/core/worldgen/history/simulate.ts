@@ -22,6 +22,9 @@ import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
 import type { GenreDeBande } from "../bandes";
 import type { Degre, Issue } from "../contestation";
+import type { ReponseAuDemandeur } from "../demandes";
+import type { FaitDuRegime } from "../deplacements";
+import type { AxeDuRegime } from "../regimeAxes";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
@@ -243,6 +246,10 @@ export type HistoryEvent =
    * `degree` : le plus haut degré atteint ; `groupName` : le nom d'une foi ou d'un peuple.
    */
   | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue }
+  /** V4-277 — un axe du régime d'un État se déplace, et le fait qui l'a déplacé (`deplacements.ts`). */
+  | { kind: "regime_change"; year: number; stateId: string; axis: AxeDuRegime; from: string; to: string; fact: FaitDuRegime | "voice_granted" }
+  /** V4-277 — un groupe de la capitale réclame une loi, sa fin, ou la voix (`cleDeDemande`), et ce que le pouvoir répond. */
+  | { kind: "law_demand"; year: number; stateId: string; siteId: string; group: string; groupName: string | null; demand: string; answer: ReponseAuDemandeur }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
   /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
@@ -363,6 +370,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   institution_founded: 54,
   institution_ended: 55,
   contest: 56,
+  law_demand: 57,
+  regime_change: 58,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
