@@ -1,4 +1,5 @@
 import "server-only";
+import { sousFormeGazeuse } from "@/src/core/rules/formeGazeuse";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -93,7 +94,9 @@ export function lieuDe(p: { scene: SceneState; contexte: WeatherContext; motsDuL
   return { lieu, precipitation: meteo.weather.precipitation };
 }
 
-function dansLEauApres(scene: SceneState, entityId: string, texte: string): boolean {
+function dansLEauApres(scene: SceneState, entityId: string, texte: string, gazeux = false): boolean {
+  // V4-195 (Forme gazeuse) : les liquides sont pour le nuage de brume des surfaces solides : il n'y entre pas.
+  if (gazeux) return false;
   const avant = scene.milieu?.[entityId]?.dansLEau === true || scene.sousLEau?.[entityId] !== undefined;
   if (sortieDeLEau(texte)) return false;
   return avant || entreeDansLEau(texte) || (sousLEauDemande(texte) && !remonteeDemandee(texte));
@@ -110,7 +113,8 @@ export async function milieuAvantLeTour(
     getEntityById(supabase, scene.locationId),
   ]);
   const motsDuLieu = [lieuEntite?.name ?? "", pieceCourante(scene) ?? ""].join(" ");
-  const { lieu, precipitation } = lieuDe({ scene, contexte, motsDuLieu, dansLEau: dansLEauApres(scene, p.ctx.entityId, p.texte) });
+  const gazeux = sousFormeGazeuse(p.ctx.activeEffects.flatMap((e) => e.conditions));
+  const { lieu, precipitation } = lieuDe({ scene, contexte, motsDuLieu, dansLEau: dansLEauApres(scene, p.ctx.entityId, p.texte, gazeux) });
   const dangers = dangersDuLieu({ ...lieu, natifDeLAltitude: aLaCapacite(p.ctx.sheet.worldCapabilities, "altitude.native") });
   const effets: ResolvedEffect[] = [];
   const faits: string[] = [];
@@ -123,7 +127,8 @@ export async function milieuAvantLeTour(
     if (v.aTerre) effets.push({ action: "apply_condition", who: p.ctx.entityId, key: "prone" });
   }
   // La glace fine : la phrase y engage le personnage ; 3d10 × 5 kg contre son poids et sa charge.
-  if (dangers.includes("glace_fine") && glaceFineDansLeTexte(p.texte)) {
+  // V4-195 (Forme gazeuse) : la glace fine ne cède pas sous un nuage de brume.
+  if (dangers.includes("glace_fine") && glaceFineDansLeTexte(p.texte) && !gazeux) {
     const des = Array.from({ length: DES_DE_GLACE_FINE.nombre }, () => rollDice(1, DES_DE_GLACE_FINE.faces, serverRng).total);
     const poids = poidsSurLaGlace({ taille: p.ctx.sheet.size.value, chargeKg: p.ctx.sheet.encumbrance.carried * 0.4536 });
     const glace = glaceFineCede({ poidsKg: poids, des });
@@ -169,7 +174,7 @@ export async function milieuApresLeTemps(
 ): Promise<{ scene: SceneState; faits: string[] }> {
   if (!p.avant.contexte) return { scene: p.scene, faits: [] };
   const entityId = p.ctx.entityId;
-  const dansLEau = p.avant.aLEau || dansLEauApres(p.scene, entityId, p.texte);
+  const dansLEau = p.avant.aLEau || dansLEauApres(p.scene, entityId, p.texte, sousFormeGazeuse(p.ctx.activeEffects.flatMap((e) => e.conditions)));
   const { lieu } = lieuDe({ scene: p.scene, contexte: p.avant.contexte, motsDuLieu: p.avant.motsDuLieu, dansLEau });
   const dangers = dangersDuLieu({ ...lieu, natifDeLAltitude: aLaCapacite(p.ctx.sheet.worldCapabilities, "altitude.native") });
   const etatAvant = p.scene.milieu?.[entityId] ?? null;

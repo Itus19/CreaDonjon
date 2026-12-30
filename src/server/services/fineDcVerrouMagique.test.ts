@@ -19,7 +19,7 @@ vi.mock("@/src/server/services/checkClues", () => ({ ddDesChosesCachees: async (
 
 const { ddFinDuTest } = await import("./fineDc");
 const supabase = {} as SupabaseClient<Database>;
-const ctx = { entityId: "pj", sheet: { senses: {} }, inventoryData: { items: [] } } as unknown as CharacterActionContext;
+const ctx = { entityId: "pj", sheet: { senses: {} }, inventoryData: { items: [] }, activeEffects: [] } as unknown as CharacterActionContext;
 
 function avecPorte(objet: Record<string, unknown>): void {
   const s = emptyScene("lieu");
@@ -40,6 +40,13 @@ describe("V4-116 — le DD fin devant un verrou magique", () => {
   it("laisse la personne qui a posé le verrou l'ouvrir comme une porte ordinaire", async () => {
     avecPorte({ fermetures: [], verrouMagique: { lanceurId: "pj", autorises: ["pj"] } });
     const fin = await appel("je force la porte");
+    expect(fin && "dc" in fin ? fin.dc : null).toBe(5);
+  });
+
+  it("V4-195 (Forme gazeuse) : le nuage de brume passe par les interstices de la porte, même sous Verrou magique", async () => {
+    avecPorte({ fermetures: ["lock"], verrouMagique: { lanceurId: "mage", autorises: [] } });
+    const gaz = { ...ctx, activeEffects: [{ conditions: ["forme_gazeuse"] }] } as unknown as CharacterActionContext;
+    const fin = await ddFinDuTest(supabase, { ctx: gaz, worldId: "w", campaignId: "c", check: { kind: "ability_check", actionId: "str" }, targetId: null, text: "je passe sous la porte", tier: undefined });
     expect(fin && "dc" in fin ? fin.dc : null).toBe(5);
   });
 });
