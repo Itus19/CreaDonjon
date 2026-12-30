@@ -1,3 +1,4 @@
+import { DEGRES } from "../../contestation";
 import type { MoresAxis } from "../../moeurs";
 import type { HistoryEvent } from "../simulate";
 import type { Entree } from "./servitude";
@@ -94,6 +95,8 @@ export type Cause =
   | { kind: "tribut" | "dette" | "alteration"; because: string[] }
   /** V4-87 — un édit levé ; `because` : l'édit. Un édit pris a pour cause sa famine, sa guerre ou sa dette. */
   | { kind: "edit"; because: string[] }
+  /** V4-277 — une loi contestée : la contestation qui a fait lever ou adoucir un édit, ou l'édit que visait la contestation. */
+  | { kind: "contestation"; because: string[] }
   /**
    * V4-217 — une crise de la drogue (la misère, une route qui en porte ; la
    * famine et la guerre ont déjà leur genre), ou la politique qu'elle appelle.
@@ -199,6 +202,8 @@ export function idOf(event: HistoryEvent): string {
     case "institution_founded":
     case "institution_ended":
       return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
+    case "contest":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.group}:${event.law}`);
     case "edict":
       return eventId(event.kind, event.year, `${event.stateId}:${event.policy}:${event.family}:${event.outcome}`);
   }
@@ -298,6 +303,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "town_renamed":
     case "institution_founded":
     case "institution_ended":
+    case "contest":
       return "societe";
   }
 }
@@ -336,6 +342,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "institution_founded":
     case "institution_ended":
       return { etats: [], villes: [event.siteId] };
+    case "contest":
+      return { etats: [event.stateId], villes: [event.siteId] };
     case "founding":
     case "refounding":
     case "ruin":
@@ -513,6 +521,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-79 : on ne compte pas les morts d'un hiver des loups, mais un pays en garde la mémoire.
   // V4-87 : un édit touche tout un État ; sa levée ne se retient guère.
   if (event.kind === "edict" && event.outcome === "lifted") return 0.1;
+  // V4-277 : une supplique est l'affaire d'une ville ; une grève, une émeute ou une charte, celle du pays.
+  if (event.kind === "contest") return Math.round((0.5 * DEGRES.indexOf(event.degree) + (rang > 0 ? 0.5 : 0) + (event.outcome === "charter" ? 2 : 0)) * 100) / 100;
   const memoire = event.kind === "wolf_winter" ? 2 : event.kind === "edict" ? 0.5 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);
 }

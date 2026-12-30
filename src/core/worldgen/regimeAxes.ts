@@ -15,6 +15,10 @@ import { rangDeValeur, type Valeur } from "./valeurs";
  * Module PUR.
  */
 
+/** Le réglage `politique` d'un monde : le pouvoir d'avant ce ticket (des édits nés des crises, des révoltes), ou des régimes qui bougent et des lois qu'on conteste. */
+export const CRANS_DE_POLITIQUE = ["simple", "alive"] as const;
+export type CranDePolitique = (typeof CRANS_DE_POLITIQUE)[number];
+
 // ——— Les dix axes ———————————————————————————————————————————————————————————
 
 /** L'ordre des valeurs est celui des données gardées (rang) : on ajoute à la fin, on ne retire jamais. */

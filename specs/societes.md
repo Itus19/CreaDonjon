@@ -841,6 +841,8 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 | la scission | un groupe d'un autre peuple, une ville loin de la capitale | la sécession, par sa porte actuelle |
 | le départ | personne ne cède, la route est ouverte | une migration ; la ville perd des gens et des métiers |
 
+**Trois bornes, posées au réglage** (V4-277, lot 3 ; choix maison). Un tort léger, sans norme violée ni attente déçue, ne dépasse pas la supplique ; une supplique sans réponse s'oublie après quinze ans ; des meneurs achetés se taisent dix ans, des meneurs pris, vingt, puis le murmure reprend. Sans elles, les mêmes villes contestaient les mêmes lois sans fin.
+
 **Ce qui se garde** : les contestations en cours, quatre au plus par État : la ville, le groupe, la loi, le degré, l'année. Une contestation finie n'est plus qu'un fait du journal.
 
 ### 2.10 Au présent
