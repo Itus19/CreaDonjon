@@ -24,7 +24,7 @@ import { deriveSeed } from "./seed";
  */
 
 /** L'ordre des clés est celui de l'affichage. Elles servent aussi de facettes découvertes (`law:theft`). */
-const DELITS_DE_LOI = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
+export const DELITS_DE_LOI = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
 type DelitDeLoi = (typeof DELITS_DE_LOI)[number];
 /** V4-270 (`specs/societes.md` §1.4) — les cinq délits de coutume, à la fin : ils n'existent dans une ville que si une pratique qui y mène y est punie. */
 export const DELITS_DE_COUTUME = ["indecency", "perjury", "forbidden_fare", "outrage_to_dead", "breach_of_hospitality"] as const satisfies readonly DelitDeCoutume[];
