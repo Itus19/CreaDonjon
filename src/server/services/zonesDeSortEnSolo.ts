@@ -43,7 +43,9 @@ export async function poserLaZoneEnSolo(
   const resolu = await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.spellKey);
   const lu = zActivationBlockData.safeParse(resolu?.blocksByType.get("activation"));
   if (!lu.success) return null;
-  const activation = lu.data.activations[0];
+  // V4-195 (Lumière, Flamme éternelle) : l'activation qui pose l'objet du sort, quand le sort en a d'autres.
+  const sePose = (a: (typeof lu.data.activations)[number]) => [a.effects, ...(a.variants ?? []).map((v) => v.effects)].some((l) => l.some((e) => e.action === "summon" && e.creature === p.spellKey));
+  const activation = lu.data.activations.find(sePose) ?? lu.data.activations[0];
   if (!activation) return null;
   const variante = varianteNommee(activation.variants ?? [], p.texte);
   const effets = (activation.variants ?? []).find((v) => v.id === variante)?.effects ?? activation.effects;

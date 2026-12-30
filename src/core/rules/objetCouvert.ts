@@ -3,7 +3,7 @@ import { normalizeForMatching } from "../linker/normalize";
 import type { ActiveDurableEffect } from "./durableEffects";
 
 /**
- * V4-195 — Ténèbres et Lumière du jour (SRD 5.2.1) : « si vous lancez le sort sur un objet […] et que vous le
+ * V4-195 — Ténèbres, Lumière du jour, et Lumière ou Flamme éternelle posées (SRD 5.2.1) : « si vous lancez le sort sur un objet […] et que vous le
  * recouvrez entièrement d'un objet opaque, comme un bol ou un heaume, l'effet est bloqué ». L'objet est l'objet
  * du sort posé sur le plan (son jeton) : le recouvrir y pose la marque `couvert`, et sa zone n'est plus nulle part
  * (`zonesDesLignes`) tant qu'on ne le découvre pas. C'est une interaction avec un objet, au contact. Fonctions PURES.
@@ -11,7 +11,7 @@ import type { ActiveDurableEffect } from "./durableEffects";
 export const MARQUE_COUVERT = "couvert";
 
 /** Les sorts dont l'objet se recouvre pour bloquer l'effet. */
-export const SORTS_A_COUVRIR: ReadonlySet<string> = new Set(["darkness", "daylight"]);
+export const SORTS_A_COUVRIR: ReadonlySet<string> = new Set(["darkness", "daylight", "light", "continual-flame"]);
 
 export function estCouvert(conditions: readonly string[]): boolean {
   return conditions.includes(MARQUE_COUVERT);
@@ -67,11 +67,12 @@ export const LUMIERES_DE_SORT: Readonly<Record<string, { vive: number; faible: n
 
 const eclaire = (e: Pick<ActiveDurableEffect, "modifiers">) => e.modifiers.some((m) => m.target === "light.bright" || m.target === "light.dim");
 
-export function estLumiereDeSort(e: Pick<ActiveDurableEffect, "ruleKey">): boolean {
-  return e.ruleKey !== undefined && e.ruleKey in LUMIERES_DE_SORT;
+/** La lumière du sort portée par qui tient l'objet ; posé, l'objet du sort porte sa zone (`zone`) et se recouvre comme les Ténèbres. */
+export function estLumiereDeSort(e: Pick<ActiveDurableEffect, "ruleKey" | "zone">): boolean {
+  return e.ruleKey !== undefined && e.ruleKey in LUMIERES_DE_SORT && !e.zone;
 }
 
-export function lumiereDeSortCouverte(e: Pick<ActiveDurableEffect, "ruleKey" | "modifiers">): boolean {
+export function lumiereDeSortCouverte(e: Pick<ActiveDurableEffect, "ruleKey" | "modifiers" | "zone">): boolean {
   return estLumiereDeSort(e) && !eclaire(e);
 }
 
@@ -83,4 +84,14 @@ export function couvrirLaLumiereDuSort<E extends Pick<ActiveDurableEffect, "rule
     ...e,
     modifiers: couvrir ? autres : [...autres, { target: "light.bright", op: "max" as const, value: l.vive }, { target: "light.dim", op: "max" as const, value: l.faible }],
   };
+}
+
+/**
+ * V4-195 — en solo, la phrase pose l'objet de la Lumière ou de la Flamme éternelle là où personne ne le tient
+ * (« sur une pierre que je pose au sol », « sur la table ») : le sort devient l'objet du sort sur le plan.
+ */
+export function poseLObjetDuSort(spellKey: string, phrase: string): boolean {
+  if (!(spellKey in LUMIERES_DE_SORT)) return false;
+  const t = ` ${normalizeForMatching(phrase)} `;
+  return /\b(je (la |le |l )?pose|je (la |le |l )?depose|posee?s? (au|sur|par)|au sol|sur le sol|par terre|sur la table|sur le mur|sur la porte)\b/.test(t);
 }
