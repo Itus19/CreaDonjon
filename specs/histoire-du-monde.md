@@ -1414,3 +1414,401 @@ Les fêtes de la foi (`specs/societes.md` §1.9) donneront aux religions un seco
 ### 31.5 La règle pour la suite
 
 Toute conception du thème 14 dit, pour chaque fait nouveau, lequel de ces canaux le porte : **une décision du moteur**, **un écran**, **un événement de la ville**, **une nouvelle**, **un fait pour la plume**, ou **le récit seul**. Un fait qui n'a que le récit seul est signalé comme tel, et ne se code pas avant d'avoir un autre canal.
+
+---
+
+## 32. Les donjons profonds (V4-291, 30 décembre)
+
+Question de l'auteur : simule-t-on bien les donjons ? Réponse du contrôle : on a le **lieu d'aventure** (§19), quelques pièces fixes, un piège, un occupant. On n'a pas le **donjon** : des niveaux qu'on descend, des salles qu'on ne connaît pas d'avance, des énigmes, un fond. Cette section dit comment un lieu du §19 devient profond **sans cesser d'être ce qu'il est** : même naissance, même fait, mêmes artefacts.
+
+### 32.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le lieu | neuf genres, un ou deux par région, nés d'un fait de la frise ; sept valeurs gardées par lieu (`history/lieuxAventure.ts`) | une profondeur |
+| Son contenu | `contenuDuLieu` redéduit à graine fixe : bâtisseurs, langue des inscriptions, un occupant parmi sept, **une liste courte et fixe de pièces**, des restes, un piège, des artefacts (`pagesDesLieux.ts`) | plus d'un niveau ; plusieurs occupants ; un fond |
+| Les pièges | remarquer, désamorcer, subir (V4-96) | rien |
+| Ce qui est caché | passages et paragraphes dissimulés, avec leur DD (V3.2-81) | rien |
+| Le plan | tiré à la demande, lumière, murs, terrain, brouillard de guerre (ADR 0130) ; quatre gabarits de ruine | un plan par niveau ; des escaliers |
+| Le danger | fiches du ruleset au budget de rencontre, **jamais au-dessus du niveau du personnage** (§19.2) | un monde qui ne s'adapte pas, pour qui le veut |
+| Les énigmes | rien que le moteur vérifie | tout |
+| Le temps | rien : un lieu vidé reste vide, une créature fuie est oubliée | le repeuplement, la mémoire, les traces des autres |
+
+### 32.2 La profondeur
+
+**Combien de niveaux** se déduit du genre et de l'histoire du lieu. Rien n'est gardé de plus que les sept valeurs du §19.
+
+| Genre | Niveaux | Ce qui en ajoute |
+|---|---|---|
+| camp, village | 1 | rien : on n'y descend pas |
+| lazaret | 1 à 2 | une fosse, si l'épidémie a tué plus du quart de la ville |
+| forteresse | 1 à 3 | des caves et des geôles, un niveau par siècle tenu |
+| temple | 1 à 3 | une crypte, si la foi a régné sur l'État ; un niveau scellé après un schisme |
+| tombeau | 2 à 4 | un niveau par siècle de règne de l'État tombé, quatre au plus |
+| ville morte | 2 à 4 | les rues, les caves, les égouts ou les citernes ; quatre pour une ancienne capitale |
+| mine | 2 à 6 | un niveau par demi-siècle d'exploitation, lu entre la fondation de la ville et la crise qui l'a fermée |
+| antre | 2 à 5 | d'après la puissance qui l'a tenu (§26) |
+
+Le réglage `profondeur` (§32.10) plafonne ces nombres ; à son défaut, tout lieu a **un** niveau, et ce niveau est la liste de pièces d'aujourd'hui.
+
+**Un niveau est un petit graphe de salles**, de cinq à neuf, tiré à graine fixe **quand on y entre**, jamais avant. La graine est celle du lieu et le rang du niveau : deux visites donnent le même niveau. Le premier niveau garde les pièces fixes du §19, auxquelles s'ajoutent des salles tirées quand le lieu est profond.
+
+**Seuls les écarts sont gardés**, avec la partie : une porte forcée, un coffre vidé, un occupant tué ou parti, une énigme résolue, un piège déclenché, un passage trouvé, une chose déposée. Quelques dizaines d'octets par écart.
+
+**C'est la règle des paliers de la carte** (V5-10 : Monde, Contrée, Ville, Lieu, Pièce ; tirage à la demande depuis le palier du dessus, seules les retouches gardées, le wiki l'emporte). Un niveau n'est pas un sixième palier : c'est un **Lieu** de plus, relié au précédent par un escalier comme deux lieux d'une ville le sont par une rue, et ses salles sont des **Pièces**. V5-10 devra le lire ainsi ; ce point est noté dans son ticket.
+
+**La forme du graphe.** Trois règles, pour qu'un niveau se joue :
+- une entrée (d'où l'on vient) et au moins une descente, sauf au fond ;
+- **une boucle au moins** dès six salles : on peut contourner ;
+- sur les niveaux de sept salles et plus, une seconde descente, cachée ou gardée.
+
+### 32.3 Bâtir une salle
+
+Vingt bâtisseurs, fermés. Chacun dit sa forme, ce qu'il meuble, et les genres qui le prennent.
+
+| Bâtisseur | Genres | Bâtisseur | Genres |
+|---|---|---|---|
+| `corridor` le couloir | tous | `cell` la geôle | forteresse, temple |
+| `stair` l'escalier, le puits d'échelle | tous les lieux profonds | `barracks` le dortoir | forteresse, lazaret, mine |
+| `guard_room` la salle de garde | forteresse, tombeau, temple | `forge` la forge, l'atelier | forteresse, mine, ville morte |
+| `store` la réserve | tous | `archive` les archives | temple, forteresse, ville morte |
+| `chapel` la chapelle | temple, tombeau, lazaret, forteresse | `kitchen` la cuisine | forteresse, lazaret, temple |
+| `crypt` le caveau | tombeau, temple | `great_hall` la grande salle | forteresse, ville morte, antre |
+| `well` le puits, la citerne | forteresse, ville morte, mine | `vault` la chambre forte | forteresse, tombeau, ville morte |
+| `collapse` l'effondrement | mine, ville morte, antre | `shaft` le puits de mine | mine |
+| `flooded` la galerie noyée | mine, ville morte | `gallery` la galerie de taille | mine |
+| `nest` le nid, la tanière | antre, et tout lieu occupé par des monstres | `sanctum` le fond | un par lieu profond |
+
+**Ce qu'on y trouve se déduit de trois questions**, dans cet ordre, sans tirage libre :
+
+| Question | D'où vient la réponse | Ce qu'elle pose |
+|---|---|---|
+| Qui a bâti ? | les bâtisseurs du §19, leur peuple, leurs coutumes (`specs/societes.md` §1) | la taille des portes et des meubles (V4-32), les inscriptions et leur langue, les motifs aux murs, la manière des morts dans un caveau |
+| Pourquoi le lieu est-il tombé ? | le fait de naissance | une épidémie : des lits et des corps ; un siège : des barricades, des réserves vides ; une crise de mine : des outils laissés, une galerie étayée à la hâte ; un schisme : des images martelées |
+| Qui s'y est installé depuis ? | l'occupant du §19, puis l'écologie (§32.4) | des feux, des couches, des pièges neufs, des portes bloquées de l'intérieur |
+
+**Chaque niveau tient cinq rôles**, que le moteur pose sur les salles du graphe (la méthode du « donjon en cinq salles », de mémoire) : un **seuil** gardé, une **épreuve** qui n'est pas un combat (énigme, parole, passage), un **revers** (piège, détour, perte), un **sommet** (le plus grand danger du niveau), une **prise** (ce qu'on gagne, et la descente). Les autres salles sont de passage.
+
+### 32.4 Le danger, et qui vit là
+
+**Deux façons de régler le danger**, selon le réglage `letalite` :
+
+| Cran | La règle |
+|---|---|
+| `mesuree` (défaut : la règle d'aujourd'hui) | le budget de rencontre des règles, au niveau du personnage et de sa compagnie : faible au premier niveau, modéré ensuite, élevé au fond ; jamais au-dessus |
+| `monde` | le danger est celui **du lieu** et ne regarde pas qui entre : un indice par niveau, d'après le genre, l'histoire et la profondeur. Il se lit en rang de guilde (`specs/societes.md` §11.5) : le niveau 1 d'une mine ordinaire est de rang E, son fond de rang B ou plus. Il faut savoir fuir |
+
+En `monde`, le lieu **prévient** toujours : des traces à l'entrée de chaque niveau (ossements, griffures, une plaque de guilde, un avertissement gravé), dites par le récit, à la mesure de ce qui attend. Aucune mort sans signe.
+
+**Le premier niveau est ce qui s'y est installé ; le fond est ce pour quoi le lieu a été scellé.**
+
+| Genre | Le fond |
+|---|---|
+| tombeau | la personne enterrée et sa garde ; l'artefact de son règne (V4-51), s'il y en a un |
+| mine | ce que l'on a mis au jour : une veine noyée et intacte, ou la cause d'une menace (`artefact`, `cursed_land`, V4-240) |
+| lazaret | la fosse : les morts de l'épidémie, relevés ou non selon ce qui rôde |
+| forteresse | la paie de la garnison, les geôles et qui y est resté |
+| temple | le sanctuaire scellé au schisme : ce que l'autre parti voulait cacher |
+| ville morte | la citerne ou le trésor de la ville, et ce qui l'a vidée |
+| antre | la couche de la puissance, et son amas |
+
+**L'écologie.** Un niveau porte un à trois groupes d'occupants, pris dans les sept qui existent (`personne`, `morts`, `monstres`, `vases`, `gardiens`, `brigands`, `adeptes`). Leurs rapports sont cinq, fermés, lus dans une table et non tirés :
+
+| Rapport | Exemple | Ce que le personnage peut en faire |
+|---|---|---|
+| `preys_on` mange | des monstres et des brigands | attirer l'un sur l'autre ; passer pendant la chasse |
+| `serves` sert | des adeptes et des morts qu'ils ont relevés | abattre qui commande défait qui sert |
+| `avoids` évite | des brigands et des vases | les salles de l'un sont sûres de l'autre |
+| `wars` se bat | des adeptes et des gardiens | s'allier à l'un, payer l'autre |
+| `ignores` ignore | des gardiens et des vases | rien |
+
+Les groupes qui pensent (`brigands`, `adeptes`, certains `gardiens`, certains `monstres` selon leur fiche) ont **un besoin**, parmi cinq : des vivres, un passage, la mort du voisin, qu'on les laisse, une chose du fond. On peut parler, payer, tromper, pas seulement tuer : les attitudes, les buts de combat et le moral existent (décision du 28 novembre) et s'appliquent tels quels.
+
+### 32.5 Les énigmes, sans modèle pour juge
+
+Huit mécanismes, fermés. Chacun a un **état** que le moteur tient, une **vérification** qui ne lit que cet état, et une forme à l'écran (`specs/grammaire-des-mecaniques.md`).
+
+| Mécanisme | L'état | Résolu quand | Forme |
+|---|---|---|---|
+| `key_lock` clé et serrure | qui porte la clé | la clé est dans le sac de qui ouvre | la demande |
+| `lever_order` des leviers dans un ordre | la suite tirée | la suite égale la solution | le geste sur le plan |
+| `weight_plate` un poids sur une dalle | le poids posé | le poids est dans la fourchette (les objets ont un poids) | le geste sur le plan |
+| `symbol_match` des symboles à assortir | le symbole de chaque roue | chaque roue montre le bon | la demande |
+| `light_beam` une lumière à mener | les sources allumées, les miroirs tournés | la cible est éclairée (la lumière est déjà simulée) | le geste sur le plan |
+| `water_level` une eau à faire monter ou baisser | les vannes ouvertes | le niveau d'eau découvre ou noie le passage | le geste sur le plan |
+| `password` un mot à dire | le mot dit | le mot dit, sans accents ni casse, est la solution | la demande (un mot tapé) |
+| `offering` une offrande | l'objet déposé | l'objet est de la famille voulue | la demande |
+
+**La solution sort d'un fait du monde**, à graine fixe, et **l'indice est ce fait** :
+
+| Source de l'indice | Ce qu'elle donne | Exemple |
+|---|---|---|
+| une inscription dans la langue des bâtisseurs | l'énoncé, à qui lit la langue (ou par le sort qui la fait comprendre) | « dans l'ordre où ils régnèrent » |
+| la frise | une date, un ordre | l'ordre des leviers : les trois derniers règnes de l'État tombé |
+| un nom de la généalogie | un mot de passe | le nom de la personne qui fonda la maison |
+| un motif du peuple (`specs/societes.md` §1.6) | un symbole, une offrande | la bête sacrée ; ce qu'on dépose pour les morts |
+| une fête du calendrier (`specs/societes.md` §1.9) | une heure, une saison | la lumière qui n'entre que ce jour-là ; la dalle qui veut le poids d'une gerbe |
+| le récit d'un conteur, une légende (§5.8) | le même fait, **déformé** | une date décalée : l'indice est faux d'un cran, et le lieu le dément par une inscription |
+
+**Qui connaît l'histoire du lieu résout l'énigme** : ce que le personnage sait est sa page du wiki, et la réponse y est s'il a lu, écouté, demandé. Le moteur ne résout jamais à sa place.
+
+**Un jet donne un indice de plus, jamais la réponse.** Investigation (sur le mécanisme) ou Histoire (sur les bâtisseurs) : une réussite ouvre un indice de plus, deux au plus par énigme. Le second réduit les réponses possibles à deux. La réussite automatique des gestes triviaux ne s'applique pas à une énigme.
+
+**Une porte a toujours un autre chemin**, plus coûteux, dit avant :
+
+| Autre chemin | Coût |
+|---|---|
+| forcer (un jet de Force, ou des dégâts à la porte) | du bruit : le niveau est alerté |
+| crocheter, démonter (outils de voleur) | du temps ; un échec déclenche le piège |
+| le détour | une salle de plus, la plus dangereuse du niveau |
+| la magie | un emplacement de sort (les sorts qui ouvrent, traversent ou traduisent existent dans les règles) |
+| quelqu'un qui sait | un occupant qui pense connaît le passage : son prix est son besoin (§32.4) |
+
+Se tromper n'enferme jamais : une erreur déclenche un piège des règles (V4-96) ou remet le mécanisme à zéro.
+
+### 32.6 Les trésors
+
+Aucun chiffre n'est écrit ici, comme au §19.2 : un trésor est fait de fiches des règles et de leurs prix. Ce qui change est **où** il est et **combien**.
+
+| Ce que l'histoire a laissé | Où | Sa mesure |
+|---|---|---|
+| la paie d'une garnison | la chambre forte d'une forteresse | des mois de gage (`specs/societes.md` §10.3) pour la garnison de la ville au jour de sa chute |
+| le mobilier d'un tombeau | le caveau et le fond | d'après la richesse de l'État à sa chute |
+| le trésor d'un temple | le sanctuaire | d'après la force de l'ordre religieux |
+| la cache d'une bande | une salle à passage dissimulé | une part du butin de la bande (V4-216), si elle a tenu le lieu |
+| ce qu'une ville a enterré en fuyant | les caves d'une ville morte | d'après sa richesse au jour de la ruine |
+| l'amas d'une puissance | le fond d'un antre | ce qu'elle a rançonné (§26) |
+| ce qu'une compagnie y a perdu | là où elle est tombée | son équipement, ses plaques |
+
+La valeur totale est bornée par la tranche du niveau le plus dangereux du lieu, d'après les tables de trésor du ruleset **si celui-ci en porte** (à vérifier par le ticket de code ; à défaut, la borne est une somme par tranche, en données). Les trésors cachés passent par les passages dissimulés (V3.2-81). Les artefacts sont ceux de V4-51, à la place que le §19.2 leur donne, et nul autre.
+
+### 32.7 Le temps
+
+- **Un niveau vidé** reste vide une saison. Ensuite, au retour, le moteur regarde ce qui rôde alentour au jour dit : une menace active, une bande, la faune du biome. S'il y a de quoi, un nouvel occupant s'y est installé, tiré à graine fixe d'après le lieu, le niveau et la saison : rien n'est gardé, le même retour donne le même occupant. Le réglage `repeuplement` règle le délai.
+- **Un niveau scellé** (une porte que personne n'a ouverte, une énigme non résolue) ne se repeuple pas.
+- **D'autres compagnies y descendent** (`specs/societes.md` §11.8). L'issue de leur quête est un fait gardé ; à l'entrée, le moteur en déduit les traces : des portes déjà forcées jusqu'au niveau que leur rang permettait, leurs morts avec leurs plaques, parfois des personnes en vie, à bout.
+- **Une créature fuie garde le lieu.** L'écart gardé est « alertée par le personnage, tel jour » : elle ne dort plus au même endroit, tend une embuscade au passage le plus étroit, et sa mémoire du personnage est celle de tout PNJ. Une créature qui pense peut aussi partir en emportant ce qu'elle gardait.
+
+### 32.8 Descendre et remonter
+
+Tout ce qui suit **existe déjà** et prend seulement plus de poids en profondeur.
+
+| Ce qui s'use | La règle reprise |
+|---|---|
+| la lumière | les sources et leur durée (ADR 0130) ; sans lumière, le plan ne se dévoile pas et l'on peut se perdre |
+| les vivres et l'eau | l'option faim et soif de la partie ; une citerne ou une réserve du lieu en redonne |
+| le repos | le sommeil interrompu (ADR 0139) : la chance d'interruption suit les occupants en vie du niveau et son état d'alerte ; une salle dont on a bloqué la porte la divise par deux |
+| le sac | le poids porté des règles ; ce qu'on laisse est un écart, et on le retrouve |
+| le chemin | le brouillard de guerre est la carte qu'on dessine ; elle reste à la partie |
+
+**Se perdre** n'arrive que sans lumière ou dans une galerie de mine sans repère : cela coûte du temps (un jet de Survie, une heure par échec), jamais la partie. **Fuir** : on remonte par les salles connues ; ce qui poursuit s'arrête au niveau où il vit, sauf s'il chasse (`preys_on`).
+
+### 32.9 Le grand donjon
+
+Un lieu à dizaines de niveaux, dont une ville entière vit. Il est **possible, rare, et né d'une cause** : jamais par défaut.
+
+- **Ce qui le rend plausible** : une puissance encore active (§26) ou une source de magie tient le lieu, et c'est elle qui le repeuple et le creuse. Sans cette cause, un lieu vidé reste vide et personne n'en vit. Il n'y a pas de dixième genre : c'est une mine, une ville morte ou un antre, dont la cause plafonne la profondeur à dix, vingt ou trente au lieu de six.
+- **Ce qu'il fait à la ville voisine** : elle répond par la prime de façon continue ; sa maison d'aventure naît et reste forte si le réglage `guilde` le permet (`specs/societes.md` §11.2) ; des denrées rares en sortent (pièces de bêtes, minerais), qui sont des marchandises comme les autres. Les rangs se calent sur le niveau atteint par la règle du danger (`monde`), sans table de plus.
+- **Ce qu'il coûte** : rien tant qu'on n'y entre pas. Chaque niveau visité tient en quelques centaines d'octets d'écarts : trente niveaux fouillés, moins de vingt kilo-octets avec la partie. L'effet sur la ville voisine change l'histoire simulée : il attend le banc V4-262.
+- **Sa fin** est possible : la puissance vaincue, le lieu cesse de se repeupler, et la ville qui en vivait décline par les règles qui existent.
+
+### 32.10 Les réglages du monde
+
+Six réglages. Chacun a pour défaut le comportement d'aujourd'hui.
+
+| Réglage | Crans | Défaut |
+|---|---|---|
+| `profondeur` | `plats` (un niveau) · `ordinaires` (trois au plus) · `profonds` (la table du §32.2 entière) | `plats` |
+| `frequence` des lieux profonds | `rares` (un lieu sur quatre prend sa profondeur) · `ordinaires` (un sur deux) · `nombreux` (tous) | sans objet tant que `profondeur` vaut `plats` |
+| `grand_donjon` | `aucun` · `un` par monde · `plusieurs` (un par grande terre, trois au plus) | `aucun` |
+| `letalite` | `mesuree` · `monde` | `mesuree` |
+| `enigmes` | `aucune` · `quelques` (un niveau sur trois) · `nombreuses` (une par niveau) | `aucune` |
+| `repeuplement` | `jamais` · `lent` (une année) · `vif` (une saison) | `jamais` |
+
+L'écran « Nouvelle partie » les range sous **un seul choix** à trois préréglages, dépliable : « comme aujourd'hui » (les défauts), « classiques » (`ordinaires`, `ordinaires`, `aucun`, `mesuree`, `quelques`, `lent`), « profonds et sans pitié » (`profonds`, `nombreux`, `un`, `monde`, `nombreuses`, `vif`). Tous se changent en cours de partie : un niveau déjà visité garde ses écarts, un niveau jamais vu se tire avec le réglage du jour.
+
+### 32.11 À l'écran
+
+Aucun écran nouveau : le plan d'un espace existe. Trois esquisses pour ce qui s'y ajoute.
+
+**A. Une réglette de niveaux au bord du plan** (recommandée) : les niveaux visités, celui où l'on est, les escaliers connus. Jamais le nombre total.
+
+```
+┌ La mine d'Orsène ─────────────────────┐
+│ niv. 1  ░░ vu                          │
+│ niv. 2  ▓▓ ici   · escalier nord       │
+│ niv. 3  ?  un puits descend            │
+├────────────────────────────────────────┤
+│  (le plan du niveau 2, brouillard)     │
+│  torche : 40 min · vivres : 2 jours    │
+└────────────────────────────────────────┘
+```
+
+**B. Un plan en coupe**, les niveaux empilés et reliés : plus lisible pour un grand donjon, mais un dessin de plus à tenir.
+
+**C. Rien de plus** : l'escalier est une sortie comme une autre, et le niveau se dit dans le titre. Le plus sobre ; on perd la vue d'ensemble.
+
+Une énigme n'a pas d'écran à elle : ses éléments sont sur le plan (leviers, dalles, miroirs, vannes) ou dans une demande (mot, symbole, offrande). Les indices trouvés se rangent dans la page du lieu, avec ce qu'on en sait.
+
+**Le canal de chaque fait** (§31.5) : la profondeur et le fond, la page du lieu réservée au MJ et le récit ; les signes de danger, un fait de la plume ; une énigme et ses indices, le plan et la page ; le repeuplement et les traces d'une autre compagnie, le récit à l'entrée ; un grand donjon, un événement de ville et une nouvelle.
+
+**La main du MJ.** Le bloc des pièces d'un lieu existe : des pièces écrites par le MJ l'emportent sur les salles tirées, niveau par niveau. Un champ optionnel de la page du lieu fixe sa profondeur, son fond, et l'énigme d'une porte avec sa solution.
+
+### 32.12 Un exemple, de bout en bout
+
+La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux siècles et demi d'exploitation. Réglages « classiques ». Table du §32.2 : cinq niveaux, plafonnés à trois.
+
+1. **Le niveau 1** est celui d'aujourd'hui : l'entrée, le dortoir, la réserve, plus deux galeries tirées. Des brigands y campent (l'occupant du §19) ; leur besoin : qu'on les laisse. On peut payer le passage.
+2. **Le niveau 2** se tire à l'entrée : sept salles, une boucle, deux descentes. Des vases dans la galerie noyée, que les brigands évitent (`avoids`) : ils n'y descendent pas, et le disent. L'épreuve est une vanne (`water_level`) : l'inscription, dans la langue du peuple qui a creusé, dit « quand la rivière dort ». Le calendrier de ce peuple a une fête des basses eaux ; qui l'a lu dans le wiki ouvre la vanne d'amont d'abord. Sinon : un jet d'Histoire pour l'indice, ou le détour par l'effondrement.
+3. **Le fond**, niveau 3 : ce que la crise a fait sceller. Ici, une veine intacte et la paie jamais remontée, derrière une porte étayée de l'intérieur. Les mineurs morts y sont restés.
+4. **Le retour, une année plus tard** : les brigands tués n'y sont plus ; une menace rôde dans la région, le niveau 1 est repeuplé par ses morts. Au niveau 2, une porte forcée et deux plaques de rang D : une compagnie est passée, et n'a pas trouvé la vanne.
+
+### 32.13 Ce qu'on prend aux jeux, le poids, le code, les sources
+
+**Aux jeux** (de mémoire, pour la méthode) : à Dwarf Fortress, un lieu tombé dont l'histoire se lit sur les murs ; à Caves of Qud, des bâtisseurs de salles par genre et des ruines nées de l'histoire ; à NetHack et à Brogue, des étages tirés, des occupants qui ont des rapports entre eux, et l'art de fuir ; à Darkest Dungeon, la lumière et l'usure ; aux vieux modules, la boucle, la seconde descente et le « donjon en cinq salles » ; à Legend of Grimrock et à The Witness, des énigmes dont l'état se vérifie sans juge. On laisse le donjon sans fin tiré sans cause, le butin qui tombe des monstres, et l'énigme dont la réponse est dans la tête de qui l'a écrite.
+
+- **Le poids.** Dans l'histoire et l'instantané : **rien de plus** (la profondeur se déduit). Avec la partie : les écarts des niveaux visités, quelques centaines d'octets par niveau. Un niveau se tire à l'entrée ; le temps de tirage **n'a pas été mesuré**, c'est un critère du ticket de code.
+- **Aucune couche nouvelle** (V4-261). Rien de gardé qui se recalcule (règle 16).
+- **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon, qui attend le banc V4-262).
+
+**Les sources.** Le budget de rencontre, les pièges, les sorts et le poids porté sont ceux des règles (SRD 5.2.1) ; la présence de tables de trésor dans le ruleset reste à vérifier. Les jeux et la méthode des cinq salles sont cités de mémoire. Les nombres de niveaux, de salles et les délais de repeuplement sont des **choix maison**, non mesurés.
+
+---
+
+## 33. Les personnes qui pèsent (V4-267, 30 décembre)
+
+Constat de l'audit du 30 décembre (§5.5) : les figures de l'histoire sont tirées **après** la simulation, d'après les événements. Personne n'a rien causé ; l'histoire est faite par des taux. Cette section dit comment quelques centaines de personnes peuvent peser, sans simuler chaque habitant et sans couche nouvelle. **Elle change les histoires simulées : elle attend le oui de l'auteur et le banc V4-262.** Décision : ADR 0212. Code : V4-362 puis V4-268.
+
+### 33.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les figures | `figuresOf` les tire du journal après coup, avec un rôle, un genre, des entrées de frise ; leurs pages (`pagesDesFigures.ts`) ; leurs légendes (§5.8) | qu'elles aient décidé quelque chose |
+| Les trônes | une loi de succession, des éligibles, un trouble (régence, crise), un mariage avec une maison voisine (`sim/trones.ts`, `successions.ts`) ; les règnes numérotés | le caractère de qui règne |
+| Les bandes | qui mène se **déduit** : une graine par bande, un rang par génération de vingt-cinq ans, plus les chefs tués par le personnage (`sim/chefs.ts`) | qu'un chef ne vaille pas un autre |
+| Les grandes maisons, les institutions, les corps, les fois | leur force, leur siège, leur histoire | une personne à leur tête |
+| La psyché | des pôles de personnalité et de convictions pour toute personne (`src/core/psyche/`), les six mœurs d'une ville | des pôles pour quelqu'un du passé |
+| Les torts | des rancunes entre personnes au présent (`intrigues/wrongs.ts`, V4-235), la famille calculée (V4-238) | des rancunes qui viennent de l'histoire |
+
+`sim/chefs.ts` donne la méthode : **une personne est un siège, une graine et un rang**. Rien d'elle n'est gardé ; la même graine redonne la même personne, dans la frise comme sur la route.
+
+### 33.2 Deux voies, et celle qu'on recommande
+
+| | **A. La personne décide** (Dwarf Fortress) | **B. Le mobile après coup** (Caves of Qud ; Grinblat et Bucklew, 2017) | **C. La voie mêlée** (recommandée) |
+|---|---|---|---|
+| Comment | une personne en place agit ; le fait sort de son choix | le fait est tiré comme aujourd'hui ; on lui trouve ensuite une raison dans ce qu'on sait de la personne | huit décisions penchent selon la personne en place ; tout le reste reçoit un mobile après coup |
+| Ce que cela donne | une cause | un mobile, et plusieurs versions | une cause pour ce qui compte, un mobile pour le reste |
+| Ce que cela change | toutes les histoires ; tous les réglages du banc à refaire | aucune histoire | huit taux, bornés ; les moyennes tiennent par construction (§33.5) |
+| Coût | une simulation de personnes : un état, un pas, une couche | presque rien : un calcul à la lecture | un service sans état propre ; quelques octets par siège |
+
+**On recommande C, en deux temps.** D'abord B seule (V4-362) : elle ne change aucune histoire, n'attend pas le banc, et donne tout de suite des noms et des raisons aux faits. Ensuite les huit décisions (V4-268), après le banc et le oui de l'auteur. La voie A entière est écartée : elle demande une couche, que le gel interdit (V4-261), et défait trois semaines de réglages.
+
+### 33.3 Qui pèse : des sièges
+
+Une **personne qui pèse** est la personne qui tient un **siège**. Huit sièges, fermés :
+
+| Siège | Combien | Rang du titulaire lu sur |
+|---|---|---|
+| `throne` qui règne sur un État | un par État | le numéro du règne (existe) |
+| `heir` qui doit lui succéder | un par État à loi héréditaire | le règne, la loi de succession |
+| `band` qui mène une bande | un par bande | `rangDuChef` (existe) |
+| `faith` qui tient une foi, un courant | un par foi d'État, un par courant vivant | une génération de vingt ans |
+| `house` qui mène une grande maison | une à trois par État, d'après les éligibles et la société (§27) | une génération de vingt-cinq ans |
+| `institution` qui mène une institution forte (0,6 ou plus) | une par ville au plus, la plus forte | une génération de quinze ans |
+| `body` qui mène un corps de plusieurs villes | un par corps (`specs/societes.md` §3.5) | une génération de quinze ans |
+| `command` qui commande les armes, quand ce n'est pas qui règne | un par État dont le commandement est à part (`specs/societes.md` §7.5) | une génération de dix ans, ou la guerre |
+
+**Le budget : trois cents sièges vivants au plus sur Anteau.** Quand il y en a davantage, on garde par ordre : les trônes, les héritiers, les corps, les fois, les bandes de cent personnes ou plus, les commandements, puis les maisons et les institutions par force décroissante. Le nombre réel de sièges d'Anteau **n'a pas été compté** : c'est la première mesure de V4-362.
+
+Un changement de titulaire avant la fin de sa génération (une mort à la guerre, une usurpation, un chef tué par le personnage) avance le rang d'un cran, comme les bandes le font déjà.
+
+### 33.4 Ce que porte une personne
+
+Tout se **déduit** de la graine du siège et du rang. Rien n'est gardé, sauf les rancunes.
+
+| Ce qu'elle porte | D'où |
+|---|---|
+| un nom, un genre | la langue de son peuple (V4-37), comme `nomDuChef` |
+| une espèce, un âge | l'espèce de son peuple ; l'âge à la prise du siège tiré d'après la longévité (V4-41), puis les années tenues |
+| une maison | la maison du trône, ou une des grandes maisons de l'État |
+| quatre pôles | `peace_force` (paix ou force), `order_freedom`, `wealth_honor`, `individual_collective` : tirés **autour des mœurs de sa ville** au jour de sa prise de siège, avec un écart de ± 0,3. Une ville guerrière donne plus souvent quelqu'un de guerrier, pas toujours |
+| une ambition | une parmi cinq, fermées : `keep` tenir, `expand` agrandir, `enrich` enrichir, `avenge` venger, `convert` convertir ; d'après ses pôles et la situation de son siège à son arrivée |
+| des liens | l'union du trône (existe), l'héritier, la maison |
+| **des rancunes** (gardées) | trois au plus par siège : contre quel siège, depuis quelle année, pour quel fait du journal. Elles passent au titulaire suivant s'il est de la même maison, et s'éteignent après deux générations |
+
+### 33.5 Ce qu'elle décide
+
+Huit décisions, fermées. Pour chacune, **le taux d'aujourd'hui devient la pente** : la couche tire comme avant, avec le même tirage, mais contre un taux multiplié par un facteur lu sur la personne en place.
+
+| Décision | Couche qui tire déjà | Ce qui fait pencher |
+|---|---|---|
+| déclarer une guerre, ou la refuser | `guerres` | `peace_force` ; l'ambition `expand` ou `avenge` ; une rancune contre la cible |
+| usurper | `regnes` (la crise du trône) | l'ambition et `order_freedom` de qui peut prétendre : l'héritier écarté, une grande maison, qui commande |
+| réformer (un axe du régime, une loi) | `politique`, `edits` | `order_freedom`, `individual_collective` de qui règne |
+| persécuter | `religions`, `violences` | `order_freedom` ; l'ambition `convert` ; une rancune |
+| prêcher un schisme | `religions`, `courants` | les pôles de qui tient la foi, contre ceux de qui règne |
+| fonder une institution | `societe` | l'ambition ; les valeurs de qui règne ou de la maison |
+| trahir (rompre un pacte, changer de camp) | `guerres`, les pactes | `wealth_honor` ; une rancune |
+| épouser | `regnes` (l'union du trône) | l'ambition ; une rancune l'interdit |
+
+**Trois règles tiennent les moyennes**, pour que les fourchettes du banc restent valables :
+- le facteur est **borné de 0,5 à 2** ;
+- il est **symétrique** : sur l'ensemble des personnes tirées autour d'une même ville, sa moyenne géométrique est 1. Les personnes ne rendent pas le monde plus guerrier ; elles disent **quand** et **par qui** ;
+- **le même tirage** sert : aucun tirage n'est ajouté ni décalé dans la couche. Avec le service coupé, l'histoire est celle d'aujourd'hui à l'octet près.
+
+**La personne est nommée comme cause.** Le fait au journal porte le siège et le rang de qui a décidé, et la raison en trois mots clés (le pôle, l'ambition ou la rancune qui a pesé le plus). Une rancune naît des faits eux-mêmes : une guerre perdue, une union refusée, une trahison, un parent tué.
+
+Une décision par personne et par an, au plus.
+
+### 33.6 Une couche, ou un service ?
+
+**Un service, pas une couche.** `titulaireDe(siège, année)` est une fonction pure, sans pas annuel et sans tirage à elle : elle se lit depuis les couches qui existent. Elle n'entre pas dans `COUCHES`, et le gel (V4-261) est respecté. Les couches ne sont pas récrites : chacune reçoit **une ligne** là où elle compare un tirage à un taux.
+
+Les rancunes sont la seule chose gardée : une petite table dans l'instantané, écrite par les couches au moment où elles écrivent le fait.
+
+### 33.7 Le mobile après coup, et ses versions
+
+Pour **tous les autres faits** (et dès le premier temps, pour tous), un mobile se calcule à la lecture, sans rien changer à l'histoire : `mobileDe(fait, personne)` choisit, dans ce que la personne porte, la raison la plus forte qui va dans le sens du fait. « Elle a fermé les ports : elle tenait à l'ordre, et la guilde l'avait humiliée à son sacre. »
+
+**Plusieurs versions d'un même fait**, toutes calculées, aucune gardée :
+
+| Version | Qui la dit | Ce qu'elle retient |
+|---|---|---|
+| la vraie | le journal, la page réservée au MJ | le fait et la cause |
+| celle du pouvoir | la proclamation, les chroniques (`specs/societes.md` §9) | le mobile le plus honorable que la personne permet |
+| celle de l'adversaire | l'État ou la maison lésée | le mobile le plus bas : la rancune, l'appât |
+| celle des conteurs | la légende (§5.8), après deux générations | un mobile simplifié, la date décalée, un dieu pour cause |
+
+Elles passent par la mémoire et le mensonge (V4-45) et par les biais des voix (`specs/societes.md` §9.4). Rien de neuf n'est gardé : la vérité seule est au journal.
+
+### 33.8 Ce que le jeu en reçoit
+
+- **Les figures du wiki sont ces personnes.** `figuresOf` ne tire plus après coup celles que la simulation a fait vivre ; il garde son tirage pour les figures sans siège (une personne qui a mené un exode, vaincu un fléau).
+- **Au présent**, les titulaires vivants sont des personnes comme les autres : une page, une psyché (ses quatre pôles deviennent ses convictions), un fil de vie (`specs/vie-du-monde.md` §20), des groupes qui les aiment ou les haïssent pour une raison dite (§20.7 là-bas).
+- **Leurs descendants et leurs rancunes existent** : la famille calculée (V4-238) part de la maison du siège ; une rancune de l'histoire devient un tort au présent (V4-235), que le personnage peut servir, apaiser ou exploiter.
+- **Le canal** (§31.5) : la cause d'un fait, la frise et la page de la figure ; ses versions, le récit des voix ; une rancune, un tort dans les intrigues.
+- **Le personnage peut tenir un siège** : c'est la symétrie (V4-292). Tant qu'il le tient, la décision n'est pas tirée : elle lui est posée.
+- **La main du MJ** : la page d'une figure se corrige à la main ; un pôle, une ambition, une rancune écrits l'emportent sur le tirage.
+
+### 33.9 Le poids, le coût, le banc
+
+- **Dans l'instantané** : les rancunes, trois au plus par siège, une douzaine d'octets chacune. À trois cents sièges : **onze kilo-octets au plus**. Les titulaires eux-mêmes ne pèsent rien.
+- **En temps** : une lecture par décision tirée, quelques centaines par an. **Non mesuré** ; le budget est celui de V4-264.
+- **Au banc** (V4-262) : les fourchettes existantes doivent tenir sans retouche, puisque les moyennes sont tenues par construction ; si elles ne tiennent pas, c'est le service qui est faux, pas les fourchettes. Un invariant de plus : toute guerre, usurpation, réforme, persécution, tout schisme, toute fondation, trahison ou union du journal **cite un siège et un rang**.
+- **Un réglage de monde, `personnes`** : `effacees` (défaut : l'histoire d'aujourd'hui), `mobiles` (le premier temps), `decident` (les deux).
+
+### 33.10 Deux souverains, la même année
+
+Le royaume de Sarranque, mœurs plutôt guerrières, sort d'une guerre perdue contre son voisin ; le taux de guerre de l'année est de 6 %. Le tirage de l'année donne 0,08.
+
+- **Aldène III**, tirée près des mœurs : `peace_force` vers la force, ambition `avenge`, une rancune contre le voisin (la guerre perdue par son père). Facteur 2 : le taux passe à 12 %. 0,08 est dessous : elle déclare la guerre. Le journal dit : « Aldène III, pour venger la défaite de son père. »
+- **Aldène III**, tirée à l'écart : `peace_force` vers la paix, ambition `keep`. Facteur 0,5 : 3 %. 0,08 est au-dessus : pas de guerre cette année. Rien au journal, sinon que la rancune demeure pour qui lui succédera.
+
+Même monde, même graine d'année, même tirage : deux histoires. Sur cent souverains de Sarranque, il y a autant de guerres qu'aujourd'hui.
+
+### 33.11 Ce qu'on prend aux jeux, le code, les sources
+
+**Aux jeux** (de mémoire) : à Dwarf Fortress, des personnes qui agissent et dont l'histoire sort ; à Crusader Kings, le caractère de qui règne fait pencher ce qui arrive au royaume, et les rancunes s'héritent ; à Caves of Qud, le mobile trouvé après coup et les versions qui se contredisent. On laisse la simulation de chaque courtisan.
+
+- **Le code** : V4-362 (les sièges, les titulaires déduits, le mobile après coup et ses versions : ne change aucune histoire) puis V4-268 (les huit décisions penchent, les rancunes : attend le banc et le oui de l'auteur).
+- **Les sources.** Grinblat et Bucklew, « Subverting historical cause and effect: generation of mythic biographies in Caves of Qud » (2017) : cité d'après le ticket et de mémoire, **non relu** ce jour. Les bornes du facteur, les durées de génération et le budget sont des **choix maison**.

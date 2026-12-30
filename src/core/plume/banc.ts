@@ -52,6 +52,8 @@ export function compterLesMoules(lots: readonly Lot<string>[]): Situation[] {
 
   const situations = new Map<string, Situation>();
   for (const { symbole, si = [] } of lots) {
+    // Une touche sensible tire ses mots d'un champ lexical, que ce compte ne voit pas : `sensible.test.ts` veille sur eux.
+    if (symbole === "touche") continue;
     const cle = cleDe(symbole, si);
     if (!situations.has(cle)) situations.set(cle, { cle, symbole, moules: compte(symbole, new Set(si), 1), cible: FREQUENTS.has(symbole) ? CIBLES.frequente : CIBLES.ordinaire });
   }

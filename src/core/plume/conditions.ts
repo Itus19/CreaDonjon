@@ -1,7 +1,11 @@
 import type { Maniere, Ton } from "../rules/repliques";
 import type { Lighting } from "../rules/scene";
 import type { WeatherCue } from "../weather/perceived";
-import type { Precipitation, Sky, Wind } from "../weather/weather";
+import type { Exposure } from "../weather/perceived";
+import type { Season } from "../weather/season";
+import type { Feel, Precipitation, Sky, Wind } from "../weather/weather";
+import type { Biome } from "../worldgen/biomes";
+import type { OccupantPlaceType } from "../worldgen/occupants";
 import type { Issue } from "./fait";
 
 /**
@@ -26,6 +30,12 @@ export interface Axes {
   precipitation: Precipitation;
   vent: Wind;
   ciel: Sky;
+  /** Dedans, à l'abri ou dehors. */
+  exposition: Exposure;
+  temperature: Feel;
+  saison: Season;
+  biome: Biome;
+  lieu: OccupantPlaceType;
   maniere: Maniere;
   ton: Ton;
   /** Les trois suivantes se lisent d'un fait typé (`situationDuFait`, V4-303). */
@@ -35,7 +45,16 @@ export interface Axes {
   part_pv: "egratignure" | "leger" | "serieux" | "terrible";
 }
 export type Axe = keyof Axes;
-export const DRAPEAUX = ["flamme"] as const;
+export const DRAPEAUX = [
+  // Une lumière allumée ici : un âtre, une lanterne du plan, la torche du personnage.
+  "flamme", "soleil_bas", "brouillard",
+  // Ce que le lieu vend.
+  "etal_poisson", "etal_viande", "etal_epices", "etal_betes", "on_y_mange",
+  // Ce que le personnage ressent (V4-307).
+  "corps_fatigue", "corps_faim", "corps_soif", "corps_transi", "corps_brulant", "corps_blesse", "corps_peur",
+  // La phrase reçoit une touche sensible à glisser dedans.
+  "fond",
+] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
 
@@ -52,6 +71,17 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   precipitation: { none: true, drizzle: true, rain: true, downpour: true, thunderstorm: true, snow: true, sleet: true, hail: true },
   vent: { calm: true, breeze: true, wind: true, gale: true },
   ciel: { clear: true, hazy: true, cloudy: true, overcast: true },
+  exposition: { indoor: true, sheltered: true, outdoor: true },
+  temperature: { freezing: true, cold: true, cool: true, mild: true, warm: true, hot: true, scorching: true },
+  saison: { winter: true, spring: true, summer: true, autumn: true },
+  biome: {
+    marine: true, hot_desert: true, cold_desert: true, savanna: true, grassland: true, tropical_seasonal_forest: true, temperate_deciduous_forest: true,
+    tropical_rainforest: true, temperate_rainforest: true, taiga: true, tundra: true, glacier: true, wetland: true,
+  },
+  lieu: {
+    inn: true, tavern: true, temple: true, market: true, barracks: true, workshop: true, hermitage: true, smoking_den: true, gambling_house: true,
+    brothel: true, fighting_pit: true,
+  },
   maniere: { bref: true, familier: true, bavard: true, pose: true, hesitant: true },
   ton: { froid: true, neutre: true, chaleureux: true },
   issue: { reussite: true, echec: true, critique: true, fumble: true, partielle: true },

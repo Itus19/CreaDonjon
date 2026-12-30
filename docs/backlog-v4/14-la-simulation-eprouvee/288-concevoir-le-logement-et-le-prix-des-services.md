@@ -1,4 +1,4 @@
-# ☐ V4-288 — Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-288 — Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -28,7 +28,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-281. À lire avec V4-273.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 30 décembre).
 - `specs/societes.md` §10 : un facteur des services borné de 0,6 à 2, produit de cinq termes (richesse, taille, vivres amortis, affluence, quartier), et la table de ce que chaque service lit ; les objets et les sorts payants n'en dépendent pas.
 - Le gage du jour : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ ; le rapport de vie, seule porte par laquelle les prix atteignent la condition des gens.
 - Le logement : à qui sont les murs (six crans déduits), sept toits, le loyer par quartier retiré du train de vie, les quatre marches de qui ne paie plus, le prix d'achat.
