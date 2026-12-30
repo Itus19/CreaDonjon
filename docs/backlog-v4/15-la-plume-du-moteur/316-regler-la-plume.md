@@ -1,4 +1,4 @@
-# ☐ V4-307 — Régler la plume : richesse du texte, registre, voix écrites · `S` · sans modèle IA · Modèle conseillé : Sonnet (esquisses d'abord)
+# ☐ V4-316 — Régler la plume : richesse du texte, registre, voix écrites · `S` · sans modèle IA · Modèle conseillé : Sonnet (esquisses d'abord)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,4 +17,4 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Un réglage changé en cours de partie vaut dès le tour suivant.
 - [ ] La planche du catalogue est à jour.
 
-**Dépend de.** V4-299, V4-300.
+**Dépend de.** V4-308, V4-309.

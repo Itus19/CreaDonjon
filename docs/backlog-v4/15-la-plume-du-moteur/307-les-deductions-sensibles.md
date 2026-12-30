@@ -1,4 +1,4 @@
-# ☐ V4-298 — Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule · `M` · sans modèle IA · Modèle conseillé : Opus (tables : Fable)
+# ☐ V4-307 — Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule · `M` · sans modèle IA · Modèle conseillé : Opus (tables : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -7,9 +7,9 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **À faire.**
 - `src/core/plume/sensible.ts`, pur, tests d'abord : des règles « état du jeu, donc champ lexical », lues sur la lumière (`Lighting`, sources de lumière portées et posées), la météo perçue, le nombre de présents, la sorte de lieu et de pièce, le biome, la saison, l'heure, les denrées de l'étal, les blessures.
 - Chaque déduction porte sa cause : la plume peut la montrer (survol ou mode de vérification), et un test refuse une déduction sans cause.
-- Les champs lexicaux (`src/i18n/plume/champsFr.ts`) : noms, adjectifs, verbes et images par champ et par sens (vue, ouïe, odorat, toucher), rangés par registre. Écrits pendant le développement, avec l'aide d'un réseau d'associations libre comme source d'idées (JeuxDeMots, licence à confirmer par V4-293), relus à la main.
-- Les champs se branchent dans les tournures par symbole (« {lumiere.nom} », « {foule.bruit} »), V4-295.
-- Au plus une ou deux touches sensibles par texte, et pas la même que la fois d'avant (V4-302).
+- Les champs lexicaux (`src/i18n/plume/champsFr.ts`) : noms, adjectifs, verbes et images par champ et par sens (vue, ouïe, odorat, toucher), rangés par registre. Écrits pendant le développement, avec l'aide d'un réseau d'associations libre comme source d'idées (JeuxDeMots, licence à confirmer par V4-302), relus à la main.
+- Les champs se branchent dans les tournures par symbole (« {lumiere.nom} », « {foule.bruit} »), V4-304.
+- Au plus une ou deux touches sensibles par texte, et pas la même que la fois d'avant (V4-311).
 
 **Sous-tâches Haiku** : compter les entrées par champ et par sens.
 
@@ -18,4 +18,4 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Aucun détail sensible ne sort sans cause dans l'état du jeu (test sur mille tours tirés).
 - [ ] Vingt champs au moins, chacun avec dix entrées au moins.
 
-**Dépend de.** V4-293, V4-295.
+**Dépend de.** V4-302, V4-304.

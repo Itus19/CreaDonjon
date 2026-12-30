@@ -1,4 +1,4 @@
-# ☐ V4-303 — L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-312 — L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -6,7 +6,7 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 
 **À faire.**
 - Le vérificateur (dans les tests) : symboles et conditions connus, mots au lexique, aucune préposition mal placée devant un nom, aucune tournure qui affirme un fait qu'elle ne reçoit pas, écriture épicène quand le genre n'est pas donné.
-- Le compteur : pour chaque situation (sorte de fait × registre × conditions), combien de textes distincts la plume peut produire. Les situations sous le seuil sortent en liste : c'est la commande d'écriture de V4-305.
+- Le compteur : pour chaque situation (sorte de fait × registre × conditions), combien de textes distincts la plume peut produire. Les situations sous le seuil sortent en liste : c'est la commande d'écriture de V4-314.
 - Le banc de lecture (`npm run plume:banc`), sans base ni modèle : rejoue des tours tirés à graine fixe (ou une partie du banc de partie entière, V4-262, quand il existe) et rend le taux de phrases déjà lues, heure par heure, sur l'équivalent de trois cents heures.
 - Une page de lecture pour l'auteur : cent tours au hasard, à lire d'un coup, pour juger du ton.
 
@@ -17,4 +17,4 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Le banc rend un taux de répétition par tranche d'heures et la liste des vingt situations les plus pauvres.
 - [ ] Le banc tourne en moins d'une minute, sans base ni réseau.
 
-**Dépend de.** V4-295. À faire tôt : il guide V4-305.
+**Dépend de.** V4-304. À faire tôt : il guide V4-314.

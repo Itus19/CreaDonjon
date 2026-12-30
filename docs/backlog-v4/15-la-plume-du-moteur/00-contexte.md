@@ -21,14 +21,14 @@ Les tournures et les champs lexicaux s'écrivent **pendant le développement** (
 
 ```
 état du jeu ─▶ faits typés ─▶ plan du récit ─▶ grammaire de tournures ─▶ accord ─▶ voix ─▶ texte
-               (V4-294)       (V4-297)          (V4-295)                  (V4-296)  (V4-300, 301)
+               (V4-303)       (V4-306)          (V4-304)                  (V4-305)  (V4-309, 301)
                                   ▲                 ▲        ▲
                     déductions sensibles      registres   mémoire du récit
-                         (V4-298)             (V4-299)       (V4-302)
+                         (V4-307)             (V4-308)       (V4-311)
 
-autour : l'atelier et le banc de lecture (V4-303), l'écriture des tournures (V4-305),
-         le combat (V4-304), le voyage et le temps long (V4-306), les réglages (V4-307),
-         et le texte de la plume donné à un modèle minuscule pour reformulation (V4-308)
+autour : l'atelier et le banc de lecture (V4-312), l'écriture des tournures (V4-314),
+         le combat (V4-313), le voyage et le temps long (V4-315), les réglages (V4-316),
+         et le texte de la plume donné à un modèle minuscule pour reformulation (V4-317)
 ```
 
 | Brique | Ce qu'elle fait | D'où vient l'idée |
@@ -44,7 +44,7 @@ autour : l'atelier et le banc de lecture (V4-303), l'écriture des tournures (V4
 
 ## Les outils vérifiés (30 décembre 2026)
 
-Licences et tailles lues sur le registre npm ; les licences des données sont à confirmer par V4-293 avant tout emploi.
+Licences et tailles lues sur le registre npm ; les licences des données sont à confirmer par V4-302 avant tout emploi.
 
 | Outil | Ce que c'est | Licence | Taille | Avis |
 |---|---|---|---|---|
@@ -52,14 +52,14 @@ Licences et tailles lues sur le registre npm ; les licences des données sont à
 | `improv` | Grammaire qui choisit selon un modèle du monde | MIT | petit, dépend de `lodash` | Même avis : reprendre le choix « la tournure la plus précise », l'écrire dans le noyau |
 | `jsrealb` | Réalisateur français et anglais (Université de Montréal) : conjugue, accorde, élide | ISC d'après npm | 3,9 Mo avec son lexique | Le plus complet en français ; trop gros et trop large pour le noyau, bon modèle pour notre accordeur |
 | `rosaenlg` | Gabarits de texte multilingues | Apache-2.0 | 70 Mo | Écarté : trop lourd, lié à un moteur de gabarits |
-| `french-verbs`, `french-contractions`, `french-determiners`, `french-adjectives-wrapper` | Petites briques françaises de RosaeNLG | Apache-2.0 | 20 à 120 Ko chacune | Candidates si l'on préfère ne pas écrire l'élision et la conjugaison ; à trancher par V4-293 |
+| `french-verbs`, `french-contractions`, `french-determiners`, `french-adjectives-wrapper` | Petites briques françaises de RosaeNLG | Apache-2.0 | 20 à 120 Ko chacune | Candidates si l'on préfère ne pas écrire l'élision et la conjugaison ; à trancher par V4-302 |
 | `lefff-helper`, `french-verbs-lefff` | Le lexique Lefff des formes françaises | paquet Apache-2.0, données Lefff sous leur propre licence libre | 4 à 6 Mo | En dépendance de développement, pour vérifier notre petit lexique |
 | JeuxDeMots | Réseau d'associations d'idées en français (« bougie » : flamme, cire, pénombre) | données libres (CC BY-SA d'après une source de 2008, à confirmer) | plus d'un million de relations | Source d'idées pour écrire les champs lexicaux, pendant le développement seulement |
 | Thésaurus de Grammalecte / LibreOffice | Synonymes français | libre (LGPL ou CC BY-SA selon la version, à confirmer) | quelques Mo | Même emploi : aide à l'écriture, pas embarqué |
 
 **Il n'existe pas d'outil qui romance tout seul sans IA.** Ce qui existe, ce sont ces pièces : une grammaire, un accordeur, des listes de mots liés. Le projet étant personnel, une licence à partage à l'identique est acceptable.
 
-**Recommandation** : aucune dépendance nouvelle à l'exécution. La grammaire, le plan et l'accord s'écrivent dans `src/core/plume/` (pur, règle 19), le lexique ne contient que les mots de nos tournures, et les sources libres servent à l'écrire et à le vérifier. V4-293 confirme ou s'arrête pour demander.
+**Recommandation** : aucune dépendance nouvelle à l'exécution. La grammaire, le plan et l'accord s'écrivent dans `src/core/plume/` (pur, règle 19), le lexique ne contient que les mots de nos tournures, et les sources libres servent à l'écrire et à le vérifier. V4-302 confirme ou s'arrête pour demander.
 
 ## Les règles qui tiennent
 
@@ -69,24 +69,24 @@ Licences et tailles lues sur le registre npm ; les licences des données sont à
 - **Graine fixe** : le même tour rejoué donne le même texte.
 - **Le texte n'est jamais relu comme une donnée** (ADR 0148, point 4).
 - **Les tournures sont des libellés** : `src/i18n/plume/`, jamais dans le noyau, écriture épicène d'abord.
-- **Mesurer avant d'affirmer** : « tient trois cents heures » est un chiffre du banc de lecture (V4-303), pas une impression.
+- **Mesurer avant d'affirmer** : « tient trois cents heures » est un chiffre du banc de lecture (V4-312), pas une impression.
 - **Pas de couche nouvelle** dans le pas annuel (gel de V4-261) : les accents se tirent une fois, de la graine.
 
 ## Ordre
 
 ```
-Concevoir   V4-293 (spec et ADR)
-Le socle    V4-295 (grammaire) ─▶ V4-303 (atelier et banc)
-            V4-294 (fait typé, famille par famille)      V4-296 (accord)
-Raconter    V4-297 (plan du récit) ─▶ V4-298 (déductions sensibles) ─▶ V4-299 (registres) ─▶ V4-302 (mémoire)
-Les voix    V4-300 (défauts de prononciation, peut partir tôt) ─▶ V4-301 (accents des peuples)
-Étendre     V4-304 (combat)   V4-306 (voyage, repos, commerce, temps long)
-Écrire      V4-305 (les tournures, un lot derrière chaque brique)
-Régler      V4-307 (écran, esquisses)
-Avec IA     V4-308 (un modèle minuscule reformule le texte de la plume)
+Concevoir   V4-302 (spec et ADR)
+Le socle    V4-304 (grammaire) ─▶ V4-312 (atelier et banc)
+            V4-303 (fait typé, famille par famille)      V4-305 (accord)
+Raconter    V4-306 (plan du récit) ─▶ V4-307 (déductions sensibles) ─▶ V4-308 (registres) ─▶ V4-311 (mémoire)
+Les voix    V4-309 (défauts de prononciation, peut partir tôt) ─▶ V4-310 (accents des peuples)
+Étendre     V4-313 (combat)   V4-315 (voyage, repos, commerce, temps long)
+Écrire      V4-314 (les tournures, un lot derrière chaque brique)
+Régler      V4-316 (écran, esquisses)
+Avec IA     V4-317 (un modèle minuscule reformule le texte de la plume)
 ```
 
-Chaque brique améliore le texte dès qu'elle est fusionnée : après V4-295 et un premier lot de V4-305, la scène est déjà plus variée.
+Chaque brique améliore le texte dès qu'elle est fusionnée : après V4-304 et un premier lot de V4-314, la scène est déjà plus variée.
 
 ## Sources
 
@@ -94,4 +94,4 @@ Chaque brique améliore le texte dès qu'elle est fusionnée : après V4-295 et 
 - Wildermyth : <https://en.wikipedia.org/wiki/Wildermyth>
 - jsRealB : <https://github.com/rali-udem/jsRealB> ; RosaeNLG en français : <https://rosaenlg.github.io/rosaenlg/rosaenlg/4.1.0/tutorials/example_fr_FR.html>
 - JeuxDeMots : <https://linuxfr.org/news/jeuxdemots-un-jeu-en-ligne-pour-produire-des-donnees-lexicales>
-- Luth, petits modèles français (V4-308) : <https://github.com/kurakurai/luth>
+- Luth, petits modèles français (V4-317) : <https://github.com/kurakurai/luth>

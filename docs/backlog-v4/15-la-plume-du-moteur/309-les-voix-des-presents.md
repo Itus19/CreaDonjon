@@ -1,4 +1,4 @@
-# ☐ V4-300 — Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☐ V4-309 — Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -19,4 +19,4 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Au réglage « non », le texte de la réplique est intact et l'incise dit la façon (test).
 - [ ] La même réplique rejouée donne le même texte.
 
-**Dépend de.** V4-229 (fait). V4-295 pour l'incise ; le filtre peut partir avant.
+**Dépend de.** V4-229 (fait). V4-304 pour l'incise ; le filtre peut partir avant.
