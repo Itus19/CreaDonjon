@@ -300,3 +300,8 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 - **Au déclenchement** (`frapperAvecLePiege`, donc en solo, au pas sur le plan et pour le MJ) : la charge du sort rangé, lue sur sa fiche résolue dans le ruleset de la campagne, joue à la place de l'explosion sur la seule créature qui déclenche, avec le DD, le bonus d'attaque et le niveau figés à la pose, sans Concentration (`chargeDuSortRange`). Choix : un sort de zone ne touche que cette créature (le glyphe se déclenche sur elle). Une fiche introuvable : le MJ tranche.
 - **Où** : en solo (`mondeRepondAuxSortsSolo`) et quand le MJ lance le sort à la table (`featureActivation`, la phrase du lancer).
 - **Reste** : le glyphe tracé par une personne qui joue à la table (le bloc « Pièges » est réservé au MJ ; il faut une écriture signée, donc une migration) : lot suivant.
+
+## Fait, quarante-cinquième lot : le glyphe d'une personne qui joue (30 décembre)
+
+- **À la table, une personne qui joue trace son glyphe** comme le MJ : il va dans les pièges du lieu de la scène, sur l'objet que la phrase du lancer nomme, explosif ou à sort. Le bloc « Pièges » lui restant fermé (ni lecture ni écriture), le moteur signe le piège (genre `glyphe`, `zEngineSpellTrapPlace`) et la base l'ajoute (`engine_place_spell_trap`, migration `20261230140000`) : seulement un piège posé par un sort, avec le premier identifiant libre ; le bloc est créé s'il n'existe pas ; le lanceur connaît ses détections (`poserLePiegeDuSortSigne`).
+- L'entrée de couverture de Glyphe de garde part : le sort est entièrement joué.
