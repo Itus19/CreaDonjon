@@ -20,6 +20,7 @@ import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBo
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
+import { fait, genreDeLaFiche, rangerLesFaits, ref, type FaitNarrable, type Ref } from "@/src/core/plume/fait";
 import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
@@ -787,21 +788,14 @@ function advantageLabel(advantage: AdvantageState): string {
  * et `action.ts` s'appuie deja sur cette meme garantie pour lire le
  * naturel obtenu.
  */
-function rollDetail(trace: RollOutcome["trace"], chips: RollOutcome["chips"]): string {
-  const natural = trace[0];
-  const parts = natural ? [`dé : ${natural.value}`] : [];
-  for (const chip of chips) {
-    if (chip.value === 0) continue;
-    parts.push(`${chip.label} ${chip.value >= 0 ? "+" : "−"}${Math.abs(chip.value)}`);
-  }
-  return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
+function rollDetail(chips: RollOutcome["chips"]): string | undefined {
+  const parts = chips.filter((c) => c.value !== 0).map((c) => `${c.label} ${c.value >= 0 ? "+" : "−"}${Math.abs(c.value)}`);
+  return parts.length === 0 ? undefined : parts.join(", ");
 }
 
-function factsFromCheck(who: string, roll: RollOutcome, target: IntentTargetDetail | null): string[] {
-  const against = target ? ` sur ${target.label}` : "";
-  const verdict = roll.verdict === null ? "" : roll.verdict === "success" ? " — réussite" : " — échec";
-  const dc = roll.dc === null ? "" : ` contre DD ${roll.dc}`;
-  return [`${who} — ${roll.what}${against} : ${roll.total}${rollDetail(roll.trace, roll.chips)}${dc}${verdict}.`];
+/** V4-303 : le personnage du tour, tel que la plume le nomme. */
+function lePersonnage(entityId: string, nom: string, ctx: CharacterActionContext | null | undefined): Ref {
+  return ref(entityId, nom, { genre: genreDeLaFiche(ctx?.characterData?.gender), estLePersonnage: true });
 }
 
 /**
@@ -1229,18 +1223,20 @@ export async function executeIntent(
   // Le ticket l'exige explicitement — « un choix explicite, jamais un
   // contournement silencieux ». L'evenement le dit donc en toutes lettres.
   if (choice.kind === "free") {
-    const facts = [...(params.imposee?.facts ?? []), `${data.actor.name} : ${params.text}`];
+    const types: FaitNarrable[] = [];
+    const acteur = lePersonnage(params.entityId, data.actor.name, ctx);
+    const facts = [...(params.imposee?.facts ?? []), fait(types, { sorte: "action_libre", acteur, texte: params.text })];
     // V3.2-24 : une action jouée sans dé dit pourquoi au narrateur — il raconte l'issue, il ne la juge pas.
     const sansJet = choice.sansJet;
-    if (sansJet?.raison === "evidente") facts.push(`Réussite sans jet : action évidente pour ${data.actor.name}.`);
-    if (sansJet?.raison === "automatique") facts.push(`${sansJet.what} : réussite automatique contre DD ${sansJet.dc}.`);
-    if (sansJet?.raison === "joueur") facts.push(`Joué sans jet, au choix du joueur.`);
-    if (sansJet?.raison === "echec_automatique") facts.push(`${sansJet.what} : échec automatique, ${sansJet.pourquoi}.`);
+    if (sansJet?.raison === "evidente") facts.push(fait(types, { sorte: "reussite_evidente", acteur, issue: "reussite" }));
+    if (sansJet?.raison === "automatique") facts.push(fait(types, { sorte: "reussite_automatique", acteur, moyen: { cle: "", nom: sansJet.what }, mesures: { dd: sansJet.dc }, issue: "reussite" }));
+    if (sansJet?.raison === "joueur") facts.push(fait(types, { sorte: "sans_jet", acteur }));
+    if (sansJet?.raison === "echec_automatique") facts.push(fait(types, { sorte: "echec_automatique", acteur, moyen: { cle: "", nom: sansJet.what }, texte: sansJet.pourquoi, issue: "echec" }));
     if (sansJet?.raison === "sans_test" || sansJet?.raison === "refus") facts.push(sansJet.fait);
     // V3.2-101 (ADR 0125) : le serveur lance l'oracle ; le d20 et la réponse sont journalisés avec le tour.
     const oracle = !sansJet && choice.oracle ? consultOracle(choice.oracle, serverRng) : null;
     if (oracle) facts.push(oracleFact(oracle));
-    const payload = { intent, facts, resolution: sansJet ? `sans_jet_${sansJet.raison}` : oracle ? "oracle" : "aucune", ...(oracle ? { oracle } : {}) };
+    const payload = { intent, facts, types: rangerLesFaits(types, facts), resolution: sansJet ? `sans_jet_${sansJet.raison}` : oracle ? "oracle" : "aucune", ...(oracle ? { oracle } : {}) };
     const eventId = await journalTurn(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
@@ -1452,10 +1448,24 @@ export async function executeIntent(
 
   if (!outcome.ok) return { error: outcome.reason };
 
-  const facts = factsFromCheck(data.actor.name, outcome.roll, target);
+  const types: FaitNarrable[] = [];
+  const naturel = outcome.roll.trace[0]?.value;
+  const detail = rollDetail(outcome.roll.chips);
+  const facts = [
+    fait(types, {
+      sorte: "jet",
+      acteur: lePersonnage(params.entityId, data.actor.name, ctx),
+      ...(target ? { cible: ref(target.id, target.label) } : {}),
+      moyen: { cle: choice.actionId, nom: outcome.roll.what },
+      mesures: { total: outcome.roll.total, ...(naturel === undefined ? {} : { de: naturel }), ...(outcome.roll.dc === null ? {} : { dd: outcome.roll.dc }) },
+      ...(detail ? { chiffres: detail } : {}),
+      ...(outcome.roll.verdict === null ? {} : { issue: outcome.roll.verdict === "success" ? ("reussite" as const) : ("echec" as const) }),
+    }),
+  ];
   const payload = {
     intent,
     facts,
+    types: rangerLesFaits(types, facts),
     check: {
       what: outcome.roll.what,
       expression: outcome.roll.expression,
@@ -2684,14 +2694,19 @@ async function finishResolution(
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
+  const types: FaitNarrable[] = [];
   const facts = [
     ...(relance ? [relance] : []),
-    `${pending.actor_name} — ${pending.what}${pending.target_label ? ` sur ${pending.target_label}` : ""} : ${total} (dé : ${natural})` +
-      (pending.dc === null ? "" : ` contre DD ${pending.dc}`) +
+    fait(types, {
+      sorte: "jet",
+      acteur: lePersonnage(params.entityId, pending.actor_name, ctx),
+      ...(pending.target_label ? { cible: ref(pending.target_id ?? "", pending.target_label) } : {}),
+      moyen: { cle: pending.action_id ?? pending.kind, nom: pending.what },
+      mesures: { total, de: natural, ...(pending.dc === null ? {} : { dd: pending.dc }) },
       // V3.2-277 : le détail du DD fin, pour le récit ; l'écran le retire avec le DD (`factSansIssue`).
-      (pending.dc !== null && pending.dc_detail ? ` (${dcDetailFr(pending.dc_detail)})` : "") +
-      (verdict === null ? "" : verdict === "success" ? " — réussite" : " — échec") +
-      ".",
+      ...(pending.dc !== null && pending.dc_detail ? { seuil: dcDetailFr(pending.dc_detail) } : {}),
+      ...(verdict === null ? {} : { issue: verdict === "success" ? ("reussite" as const) : ("echec" as const) }),
+    }),
     ...(cache ? [cache] : []),
     ...(marchandage ? [marchandage] : []),
     ...(estimation ? [estimation] : []),
@@ -2709,6 +2724,7 @@ async function finishResolution(
   const payload = {
     intent,
     facts,
+    types: rangerLesFaits(types, facts),
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
     // V4-88 : une personne est entrée dans la scène : l'écran la relit (`apresTour.ts`).
     ...(marcheNoir.length > 0 ? { marche_noir: true } : {}),
@@ -2777,15 +2793,17 @@ async function resoudreInitiative(
         params.entityId
       )
     : [];
+  const types: FaitNarrable[] = [];
   const facts = [
     ...(enCours && pending.combat_opened ? [pending.combat_opened] : []),
-    `${pending.actor_name} — Initiative : ${j.total} (dé : ${j.natural}).`,
+    fait(types, { sorte: "jet", acteur: ref(params.entityId, pending.actor_name, { estLePersonnage: true }), moyen: { cle: "initiative", nom: "Initiative" }, mesures: { total: j.total, de: j.natural } }),
     ...auJet,
     ...(enCours ? [`Ordre d'initiative : ${rangs.map((r) => `${r.label} (${r.initiative ?? "?"})`).join(", ")}.`] : ["Le combat n'a plus lieu."]),
   ];
   const payload = {
     intent: { text: pending.player_action_text, kind: pending.kind, action_id: pending.action_id, target_id: null, target_label: null, corrected: false },
     facts,
+    types: rangerLesFaits(types, facts),
     check: { what: pending.what, expression: j.expression, total: j.total, dc: null, verdict: null, trace: j.trace },
     origin: j.origin,
     // ADR 0121 : « Annuler ce tour » retire le combat ouvert avec ce jet, le premier du combat.

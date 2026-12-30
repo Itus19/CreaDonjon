@@ -1,4 +1,4 @@
-# ☐ V4-282 — Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-282 — Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -21,12 +21,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À rendre.** Une section de spec, le catalogue fermé avec ses causes, ses effets et ses fins, ce que le personnage en voit et peut en faire, et le découpage du code en tickets (ils prennent les numéros libres à ce moment-là et attendent le banc V4-262).
 
 **Critères d'acceptation**
-- [ ] Une règle unique donne, pour tout interdit, ce qu'il en reste, où cela vit, comment on y entre et ce que l'on risque.
-- [ ] Les morceaux existants (marché noir, lieux du vice, façades, résistance cachée, compagnie de l'ombre) sont repris par cette règle, pas doublés.
-- [ ] Trois cas décrits de bout en bout : une substance interdite, une minorité persécutée, un culte proscrit ; et un refuge qui devient un lieu du monde.
-- [ ] Ce qui est caché n'est jamais envoyé à qui ne l'a pas découvert.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Une règle unique donne, pour tout interdit, ce qu'il en reste, où cela vit, comment on y entre et ce que l'on risque.
+- [x] Les morceaux existants (marché noir, lieux du vice, façades, résistance cachée, compagnie de l'ombre) sont repris par cette règle, pas doublés.
+- [x] Trois cas décrits de bout en bout : une substance interdite, une minorité persécutée, un culte proscrit ; et un refuge qui devient un lieu du monde.
+- [x] Ce qui est caché n'est jamais envoyé à qui ne l'a pas découvert.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-269, V4-276. À lire avec V4-275 et V4-273.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
+- `specs/societes.md` §6 : treize genres d'interdit, chacun lu là où sa loi existe ; une fonction déduite `enversDe` (la demande d'après les valeurs, le soutien des groupes, le zèle de la garde) qui donne le reste, l'un des cinq degrés de l'ombre, le prix, la qualité, la violence et qui tient le commerce.
+- Sept refuges (le village de fugitifs est une bande d'un genre de plus) ; la confiance en quatre crans et cinq façons d'entrer ; qui couvre et qui livre ; la rafle, la sortie au jour, la cascade quand l'emprise tombe.
+- Les morceaux existants rangés un à un sous la règle, sans changer leur code en réglage `simple` ; ce qui n'est jamais envoyé (règles 5, 6, 11).
+- Trois cas et un refuge de bout en bout (la cendre-bleue à Kharsel, les gens de la Rive, les Veilleurs de Corvelune, les Hautes-Sagnes).
+- ADR 0204 (proposée). Le code : V4-336, V4-337, V4-338, V4-339.
+- **Sources.** Relus ce jour par leurs résumés en ligne : Miron et Zwiebel 1991, Miron 1999, Kuran, Scott (texte caché). **Correction du ticket** : la Prohibition n'a pas « peu » baissé l'usage ; il est tombé au tiers puis remonté aux deux tiers, et la règle suit cette forme. De mémoire, non relus : Zomia, le marronnage, les jeux. Formules et seuils : choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré. Le moteur ne crée pas de ville : un refuge devient un État par la porte des bandes ou reste un repaire. Le genre `knowledge` attend V4-284.

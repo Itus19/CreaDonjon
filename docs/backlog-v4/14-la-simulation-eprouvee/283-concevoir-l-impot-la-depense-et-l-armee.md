@@ -1,4 +1,4 @@
-# ☐ V4-283 — Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-283 — Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -24,11 +24,17 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Ajout du troisième passage (30 décembre).** Les suites de la guerre : occupation d'une ville prise, pillage, prisonniers et rançons, soldats démobilisés sans emploi, réfugiés (les migrations existent déjà : `sim/migrations.ts`).
 
 **Critères d'acceptation**
-- [ ] Chaque impôt dit sur quel groupe il pèse, et chaque dépense ce qu'elle change.
-- [ ] Trois façons de lever une armée sont décrites avec leurs effets sur le régime.
-- [ ] Le trésor, la dette, les édits et les compagnies existants sont repris, pas doublés.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Chaque impôt dit sur quel groupe il pèse, et chaque dépense ce qu'elle change.
+- [x] Trois façons de lever une armée sont décrites avec leurs effets sur le régime.
+- [x] Le trésor, la dette, les édits et les compagnies existants sont repris, pas doublés.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-276.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
+- `specs/societes.md` §7 : le régime fiscal d'un État en trois axes déduits (assiette, forme, percepteur), avec sur quel groupe chaque assiette pèse et qui en est exempt ; huit postes de dépense financés sur le surplus dans l'ordre que veulent les groupes qui ont voix, et ce que chacun change ; un poste coupé est un acquis retiré.
+- Les entrées du consentement à l'impôt (la règle est déjà au §2.4) ; huit façons de lever une armée et cinq de la commander, avec leur coût, leur force, à qui elles obéissent et ce qu'elles font au régime ; le coup de force comme issue de la contestation ; le soldat sans guerre.
+- Les suites de la guerre (garnison, rançon, réfugiés) ; cinq portes du soin ; ce que le personnage voit et peut faire ; quatre États de bout en bout (Marenque, le Brannois, Brumeval, la marche d'Orsène).
+- ADR 0205 (proposée). Le code : V4-340, V4-341, V4-342.
+- **Sources.** Relus ce jour par leurs résumés en ligne : Levi, Tilly (les résumés ne détaillent pas le marchandage : la règle reste un choix maison). De mémoire, non relus : Scheidel, Finer, Andreski, les jeux. Laffer et le multiplicateur : écartés. Tous les nombres sont des choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré ; en réglage `vivantes` le trésor s'emplira moins vite, à mesurer avant tout réglage. Tenir une charge ou la ferme d'un impôt : V4-298.

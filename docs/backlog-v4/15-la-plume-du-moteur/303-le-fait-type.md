@@ -24,3 +24,13 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Le compteur des faits encore écrits en dur baisse à chaque PR et figure dans « Ce qui a été fait ».
 
 **Dépend de.** V4-302.
+
+## Ce qui a été fait
+
+**Première famille : les jets et les gestes hors combat (30 décembre 2026).**
+
+- `src/core/plume/fait.ts` : le type `FaitNarrable`, la liste fermée des sortes (13), `phraseParDefaut`, l'assistant `fait(types, …)` qui range le fait et rend sa phrase, les crans `issue`, `marge` et `part_pv` pour les conditions des tournures, et la forme gardée au journal (`rangerLesFaits`, `relireLesFaits`). Les phrases sont dans `src/i18n/plume/faitsFr.ts`.
+- Convertis : l'action libre et ses issues sans dé, tout jet du personnage (compétence, caractéristique, sauvegarde, Initiative), les tentatives des PNJ (`npcChecks.ts`), les pièges (désamorcer, se dégager).
+- Au journal : le fait est sous `types` dans le `payload`, sans table ni migration. L'événement d'un jet passe de 458 à 667 octets (× 1,46) ; un test tient le plafond de deux fois.
+- Phrases changées à dessein : « au choix du joueur » devient « au choix de la personne qui joue », « ce qu'il ou elle en retient » devient « ce que cela lui apprend ». Un PNJ qui tente de pister sous Passage sans trace est nommé comme le personnage le connaît, et non plus par son vrai nom (ADR 0144).
+- **Compteur des `faits.push` et `facts.push`** écrits en dur, hors tests, dans `src`, `app` et `lib` : 886 avant, 881 après (la part convertie ne passait que rarement par un `push`). Laissés à d'autres : l'oracle (il ne sert qu'avec un modèle), le commerce (V4-315), les attaques et les sorts (V4-313).

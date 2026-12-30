@@ -17,6 +17,7 @@ import {
   roulEncore,
   tenterDeNeutraliser,
 } from "./pieges";
+import { ref } from "../plume/fait";
 import { runEffectList } from "./effectList";
 import { isFacetKey } from "./facets";
 import type { TrapInstance, TrapsBlockData } from "../schemas/blocks/traps";
@@ -163,19 +164,19 @@ describe("remarquer et neutraliser", () => {
     const fosse = fiche("hidden-pit");
     const caler = fosse.neutralisation.find((n) => n.id === "caler")!;
     expect(neutralisationsPossibles(fosse, new Set())).toEqual([]);
-    expect(tenterDeNeutraliser(fosse, caler, { qui: "Brann", connu: new Set(), objets: ["spikes-iron"] }).kind).toBe("impossible");
-    expect(tenterDeNeutraliser(fosse, caler, { qui: "Brann", connu: new Set(["fosse"]), objets: [] }).kind).toBe("impossible");
-    expect(tenterDeNeutraliser(fosse, caler, { qui: "Brann", connu: new Set(["fosse"]), objets: ["spikes-iron"] }).kind).toBe("neutralise");
+    expect(tenterDeNeutraliser(fosse, caler, { qui: ref("brann", "Brann"), connu: new Set(), objets: ["spikes-iron"] }).kind).toBe("impossible");
+    expect(tenterDeNeutraliser(fosse, caler, { qui: ref("brann", "Brann"), connu: new Set(["fosse"]), objets: [] }).kind).toBe("impossible");
+    expect(tenterDeNeutraliser(fosse, caler, { qui: ref("brann", "Brann"), connu: new Set(["fosse"]), objets: ["spikes-iron"] }).kind).toBe("neutralise");
   });
 
   it("un désarmement raté déclenche le piège quand sa fiche le dit (l'aiguille), pas sinon", () => {
     const aiguille = fiche("poisoned-needle");
     const desarmer = aiguille.neutralisation[0]!;
     const connu = new Set(["aiguille"]);
-    expect(tenterDeNeutraliser(aiguille, desarmer, { qui: "Mabelle", connu, total: 15 }).kind).toBe("neutralise");
-    expect(tenterDeNeutraliser(aiguille, desarmer, { qui: "Mabelle", connu, total: 14 }).kind).toBe("declenche");
+    expect(tenterDeNeutraliser(aiguille, desarmer, { qui: ref("mabelle", "Mabelle"), connu, total: 15 }).kind).toBe("neutralise");
+    expect(tenterDeNeutraliser(aiguille, desarmer, { qui: ref("mabelle", "Mabelle"), connu, total: 14 }).kind).toBe("declenche");
     const sansDeclencher = { ...desarmer, echecDeclenche: false } as typeof desarmer;
-    expect(tenterDeNeutraliser(aiguille, sansDeclencher, { qui: "Mabelle", connu, total: 3 }).kind).toBe("rate");
+    expect(tenterDeNeutraliser(aiguille, sansDeclencher, { qui: ref("mabelle", "Mabelle"), connu, total: 3 }).kind).toBe("rate");
   });
 });
 

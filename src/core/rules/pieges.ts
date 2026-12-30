@@ -1,3 +1,4 @@
+import { ref, type FaitNarrable, type Ref } from "../plume/fait";
 import type { Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { parseFormula } from "../formula/parser";
@@ -151,9 +152,7 @@ export function ddDuPiegeCache(piege: PiegeSrd, connu: ReadonlySet<string>, comp
 // --- neutraliser ------------------------------------------------------------
 
 export type IssueDeNeutralisation =
-  | { kind: "neutralise"; fait: string }
-  | { kind: "declenche"; fait: string }
-  | { kind: "rate"; fait: string }
+  | { kind: "neutralise" | "declenche" | "rate"; fait: Omit<FaitNarrable, "id"> }
   | { kind: "impossible"; raison: string };
 
 /** Les façons de neutraliser que la personne peut tenter : celles dont elle a remarqué ce qu'elles demandent. */
@@ -170,22 +169,23 @@ export function neutralisationsPossibles(piege: PiegeSrd, connu: ReadonlySet<str
 export function tenterDeNeutraliser(
   piege: PiegeSrd,
   n: NeutralisationDePiege,
-  p: { qui: string; connu: ReadonlySet<string>; objets?: readonly string[]; total?: number },
+  p: { qui: Ref; connu: ReadonlySet<string>; objets?: readonly string[]; total?: number },
 ): IssueDeNeutralisation {
-  if (!p.connu.has(n.requiert)) return { kind: "impossible", raison: `${p.qui} n'a rien remarqué qui permette de ${n.texte}` };
+  if (!p.connu.has(n.requiert)) return { kind: "impossible", raison: `${p.qui.nom} n'a rien remarqué qui permette de ${n.texte}` };
+  const geste = { sorte: "desamorcage" as const, acteur: p.qui, cible: ref(piege.cle, piege.nom.toLowerCase()), moyen: { cle: n.id, nom: n.texte } };
   switch (n.facon) {
     case "auto":
     case "sort":
-      return { kind: "neutralise", fait: `${p.qui} neutralise ${piege.nom.toLowerCase()} : ${n.texte}.` };
+      return { kind: "neutralise", fait: { ...geste, issue: "reussite" } };
     case "objet":
-      if (!(p.objets ?? []).includes(n.objet)) return { kind: "impossible", raison: `${p.qui} n'a pas ce qu'il faut pour ${n.texte}` };
-      return { kind: "neutralise", fait: `${p.qui} neutralise ${piege.nom.toLowerCase()} : ${n.texte}.` };
+      if (!(p.objets ?? []).includes(n.objet)) return { kind: "impossible", raison: `${p.qui.nom} n'a pas ce qu'il faut pour ${n.texte}` };
+      return { kind: "neutralise", fait: { ...geste, issue: "reussite" } };
     case "test":
       if (p.total === undefined) return { kind: "impossible", raison: "aucun jet" };
-      if (p.total >= n.dd) return { kind: "neutralise", fait: `${p.qui} réussit à ${n.texte} (${p.total} contre DD ${n.dd}).` };
+      if (p.total >= n.dd) return { kind: "neutralise", fait: { ...geste, issue: "reussite", mesures: { total: p.total, dd: n.dd } } };
       return n.echecDeclenche
-        ? { kind: "declenche", fait: `${p.qui} échoue à ${n.texte} (${p.total} contre DD ${n.dd}) et déclenche le piège.` }
-        : { kind: "rate", fait: `${p.qui} échoue à ${n.texte} (${p.total} contre DD ${n.dd}).` };
+        ? { kind: "declenche", fait: { ...geste, issue: "echec", mesures: { total: p.total, dd: n.dd }, circonstances: ["piege_declenche"] } }
+        : { kind: "rate", fait: { ...geste, issue: "echec", mesures: { total: p.total, dd: n.dd } } };
   }
 }
 

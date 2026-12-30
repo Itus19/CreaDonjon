@@ -45,19 +45,24 @@ Un fait dit ce qui s'est passé en données. Sa phrase d'aujourd'hui devient sa 
 
 ```ts
 interface FaitNarrable {
-  id: string;                    // unique dans le tour
+  id: string;                    // unique dans l'événement
   sorte: SorteDeFait;            // liste fermée, voir plus bas
   acteur?: Ref;
   cible?: Ref;
-  moyen?: { cle: string; nom: string };   // une arme, un sort, un outil, un objet
+  moyen?: { cle: string; nom: string };   // une compétence, une arme, un sort, un geste
   issue?: "reussite" | "echec" | "critique" | "fumble" | "partielle";
-  mesures?: Readonly<Record<string, number>>;   // total, dd, marge, degats, part_pv…
+  mesures?: Readonly<Partial<Record<Mesure, number>>>;   // total, dd, de, part_pv… (liste fermée)
   lien?: { vers: string; sorte: "cause" | "opposition" | "suite" | "simultane" };
-  chiffres?: string;             // la ligne lisible : « 17 contre CA 15, 8 dégâts tranchants »
+  circonstances?: readonly Circonstance[];   // liste fermée : plein_soleil, piege_declenche…
+  chiffres?: string;             // la ligne lisible du dé : « Dextérité +3 »
+  seuil?: string;                // ce qui explique le seuil : « porte solide 13, pluie +2 »
+  texte?: string;                // ce que la personne a écrit, ou la raison d'une règle, cité tel quel
 }
 
 // La phrase d'aujourd'hui se recalcule du fait, elle n'est pas stockée :
-function phraseParDefaut(fait: FaitNarrable): string;
+function phraseParDefaut(fait: Omit<FaitNarrable, "id">): string;
+// L'assistant des services : range le fait dans `types` et rend sa phrase.
+function fait(types: FaitNarrable[], f: Omit<FaitNarrable, "id">): string;
 
 interface Ref {
   id: string;                    // l'entité
@@ -73,11 +78,12 @@ Règles.
 
 - `Ref` est résolu **côté serveur, avec ce que le personnage sait** (règle 5). Une reprise absente ne se déduit pas dans la plume.
 - `lien` n'existe que si le moteur porte ce lien : un coup qui fait tomber, une parole qui répond à un geste. La plume n'en devine aucun.
-- `mesures.marge` (total moins seuil) et `mesures.part_pv` (dégâts sur points de vie maximum) sont calculés par le moteur, pas par la plume.
+- La marge (total moins seuil) se recalcule (`margeDe`), elle ne se range pas (règle 16) ; `mesures.part_pv` (dégâts sur points de vie maximum) est donnée par le moteur.
+- Un fait secret ne porte ni son issue ni son seuil : le fait typé part avec la réponse du tour, comme la phrase (règle 5).
 - `phraseParDefaut(fait)` redonne la phrase d'aujourd'hui : si une tournure manque, le texte retombe dessus, sans trou.
-- **Le poids au journal.** Le fait se range en clés courtes, sans sa phrase. Plafond : deux fois les octets d'un tour d'aujourd'hui, mesurés par V4-303.
+- **Le poids au journal.** Le fait se range en clés courtes, sans sa phrase. Il est sous `types` dans le `payload` de l'événement, à côté des `facts` montrés, dont il garde le rang. Plafond : deux fois les octets d'un tour d'aujourd'hui ; un jet passe de 458 à 667 octets (× 1,46), et un test tient le plafond.
 
-Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets (`jet`, `jet_oppose`, `reussite_automatique`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
+Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets et les gestes hors combat, **codés** (`action_libre`, `jet`, `reussite_evidente`, `reussite_automatique`, `echec_automatique`, `sans_jet`, `tentative`, `tentative_secrete`, `piste_effacee`, `desamorcage`, `desamorcage_vain`, `rien_a_desamorcer`, `degagement`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
 
 ## 3. Le contexte du tour
 
@@ -250,7 +256,13 @@ La **façon de prononcer** est un seul trait, `personality.speech.voice`, tiré 
 
 Le `s` final, le plus souvent muet, et le `s` entre deux voyelles, qui sonne déjà `z`, ne bougent pas.
 
-Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
+**L'accent d'un peuple** (V4-310, `accents.ts`) est du même moule : deux ou trois règles d'une liste fermée de treize (`src/i18n/plume/accentsFr.ts` : le r roulé « rr », « w » pour « v », « ch » pour « j », « ou » pour « u », un h soufflé, une finale avalée…), tirées de la graine du monde, plus souvent celles que sa langue de nommage porte (V4-37). Deux peuples d'un monde n'ont jamais les mêmes. Un mot prend une règle au plus. Rien n'est stocké.
+
+L'accent ne s'écrit que s'il est étranger ici : la personne n'habite pas cette ville (elle a sa place dans une autre, ou elle loge ou passe), et son peuple n'est pas le plus nombreux du lieu. Sur la route, ou quand on ne sait pas d'où elle vient, rien. Une personne qui passait, ancrée puis retrouvée ailleurs, n'a plus d'attache connue et perd son accent.
+
+Chaque peuple a aussi quatre mots de chez lui (un salut, un juron, « oui », « l'étranger »), nommés dans sa langue. Qui parle familièrement les laisse échapper : au salut toujours, ailleurs une réplique sur trois (une sur six en `legeres`), à une place où le sens se devine.
+
+L'accent et la façon de prononcer partagent la limite de lisibilité : à deux, l'accent en prend la moitié. Au réglage `non`, l'incise dit « L'accent n'est pas d'ici. ».
 
 **La limite de lisibilité** : un mot touché sur trois dans une réplique (arrondi au-dessus, pour qu'une phrase courte garde la voix) ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six, un bégaiement sur dix, une virgule sur deux et une seule phrase criée. Au réglage `non`, la réplique est intacte et une phrase sans accord suit les guillemets (« C'est dit en zozotant. »), à la première réponse d'une conversation seulement.
 

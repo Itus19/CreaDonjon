@@ -114,7 +114,7 @@ describe("jouerJetDePnj — V3.2-52", () => {
     de = 15;
     const surPj = { ...tonneau, action: "reperer" as const, onPc: { campaignId: "c", pcEntityId: "pj", pcName: "Aldric" } };
     const fait = await jouerJetDePnj(supabase, surPj);
-    expect(fait).toBe("Issue décidée par le moteur : Mabelle tente de repérer Aldric ; ce qu'il ou elle en retient reste secret.");
+    expect(fait).toBe("Issue décidée par le moteur : Mabelle tente de repérer Aldric ; ce que cela lui apprend reste secret.");
     expect(appris).toEqual([{ campaignId: "c", npcId: "mabelle", pcEntityId: "pj", skill: "perception", total: 15, dc: 15, sourceEventId: "ev-1" }]);
     de = 2;
     expect(await jouerJetDePnj(supabase, surPj)).toBe(fait);
