@@ -7,8 +7,10 @@ import { formeDeSociete } from "../../groupes";
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
 import { formeLueDansLHistoire, nomDuGroupe } from "./contestations";
+import { maisonPermise } from "../../guilde";
+import { guildeDeLAnnee } from "./guilde";
 import { societeDeLaVille } from "./societe";
-import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE } from "../../societe";
 import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
@@ -356,13 +358,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
 
   const foi = state.religions && croyancesAuPresent(state, monde);
 
-  // V4-39 : les classes et les institutions de chaque ville qui vit.
+  // V4-39 : les classes et les institutions de chaque ville qui vit ; V4-352 : et ce que son État fait de la guilde.
+  const guilde = maisonPermise(monde.guilde) ? guildeDeLAnnee(state, monde, state.year) : undefined;
   const societies: NonNullable<HistorySummary["present"]>["societies"] =
     state.societe &&
     monde.siteIds.flatMap((siteId, i) => {
       if (!state.sites[i].founded) return [];
-      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""));
-      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin)] as [number, number, number, number]);
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""), guilde?.statut(state.politique.maitre[i]));
+      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin), ...(x.status ? [STATUTS_DE_GUILDE.indexOf(x.status)] : [])] as [number, number, number, number, number?]);
       return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
     });
 

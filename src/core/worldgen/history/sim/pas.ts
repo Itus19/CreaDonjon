@@ -45,6 +45,8 @@ import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailRep
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
+import { maisonPermise } from "../../guilde";
+import { guildeDeLAnnee, stepGuilde } from "./guilde";
 import { stepTravail } from "./basculesDuTravail";
 import { servitudeInitiale, stepServitude, travailServitude, type TravailServitude } from "./servitude";
 import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
@@ -260,7 +262,10 @@ const servitude: Step = (state, year, { world, monde, travailServitude: t, journ
 
 // V4-39 : la société, après la servitude : elle lit les réponses et les villes prises de l'année.
 const societe: Step = (state, year, { world, monde, travailSociete: t, travailPolitique: tp, journal, emit }) => {
-  stepSociete(state, year, graineDeLAnnee(world.seed, "societe", year), monde, t, journal, emit);
+  // V4-352 : ce que les pouvoirs et la guilde font aux maisons d'aventure ; rien sans le réglage.
+  const guilde = maisonPermise(monde.guilde) ? guildeDeLAnnee(state, monde, year) : undefined;
+  stepSociete(state, year, graineDeLAnnee(world.seed, "societe", year), monde, t, journal, emit, guilde);
+  if (guilde) stepGuilde(state, year, monde, t, journal, guilde, emit);
   // V4-333 : ce que l'année fait au travail ; rien si le monde est au réglage simple.
   stepTravail(state, year, monde, tp.enGuerre, emit);
 };

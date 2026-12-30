@@ -6373,10 +6373,15 @@
         "titre": "La guilde d'aventure",
         "none": "Aucune",
         "noneAide": "Les villes paient des primes, sans maison pour les tenir.",
+        "mercenary": "Mercenariat",
+        "mercenaryAide": "On se loue à qui paie : les primes vont aux bandes et aux gens de passage, sans maison ni rang.",
         "small": "Quelques maisons",
         "smallAide": "Une ville qui paie souvent des primes finit par ouvrir une maison d'aventure.",
+        "regional": "Régionale",
+        "regionalAide": "Des maisons de plusieurs villes se donnent un siège, dans les pays qui reconnaissent la guilde ; ailleurs, on ne la connaît pas, ou on l'interdit.",
         "everywhere": "Partout",
-        "everywhereAide": "Une seule prime suffit à faire naître une maison."
+        "everywhereAide": "Une seule prime suffit à faire naître une maison, et la guilde ouvre des comptoirs dans presque tous les pays.",
+        "sansAlliances": "Chaque maison reste seule dans sa ville : une guilde de plusieurs villes demande des alliances vivantes."
       }
     }
   },

@@ -2385,6 +2385,8 @@ Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au ca
 
 **La guilde** est un corps au sens du §3.5, de genre `adventurers_guild`, ajouté à la fin de la liste des corps. La règle du §3.5 s'applique telle quelle : la même institution forte (0,5 ou plus) dans trois villes de deux États, reliées, depuis vingt ans, se donne un siège. Avant cela, chaque maison est seule, et son rang ne vaut que chez elle.
 
+*Fait (V4-352, lot 2) :* des maisons à trois étapes de route les unes des autres. Une guilde demande, en plus du réglage, des alliances vivantes (V4-279) ; sans elles, chaque maison reste seule.
+
 **Sa place dans chaque État** se déduit, première ligne vraie :
 
 | Statut | Quand | Ce que cela change |
@@ -2396,7 +2398,11 @@ Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au ca
 
 Elle est un **groupe** (§2.2) : une loi peut la léser (un plafond des gages, le désarmement), elle peut contester, réclamer sa charte, être chassée. Ses rivales sont les compagnies de mercenaires (elles prennent les mêmes bras), la garde (une prime est un aveu) et l'ordre militaire (il tient déjà les routes : là où un ordre militaire est fort, la maison naît deux fois moins vite, choix maison).
 
+*Fait (V4-352, lot 2) :* le statut se lit sur la capitale. La levée payée se reconnaît à l'armée de métier, la caste à la forme de la société ou à un rang et une guerre tenus haut. « Le trésor paie les primes depuis dix ans » n'est pas simulé : l'histoire n'a pas de prime. Une contestation brisée ferme le pays à la guilde pendant trente ans (choix maison). La charte rapporte au trône un vingtième d'année de recette tous les cinq ans.
+
 **Elle peut tomber** : sa charte retirée ; une faillite (trois primes dues et non payées par ses commanditaires, §10.5) ; un scandale (une compagnie de haut rang convaincue d'un crime, connu dans trois villes) ; la paix, par usure.
+
+*Fait (V4-352, lot 2) :* la charte retirée, la faillite et la paix. Une prime est due quand une bande est défaite chez un trésor vide ; une prime payée en efface une. Une guilde qui a de l'ouvrage dans une ville sur quatre tient ouvertes ses maisons tranquilles. Le scandale attend les compagnies (V4-354).
 
 ### 11.3 Le réglage du monde
 

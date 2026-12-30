@@ -1,6 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { Aisance } from "./condition";
-import { formeDeLaMaison, USAGE_DE_LA_FORME } from "./guilde";
+import { formeDeLaMaison, PHRASE_DU_STATUT, USAGE_DE_LA_FORME } from "./guilde";
 import { deriveSeed } from "./seed";
 import { CLASSES, INSTITUTIONS, type Classe, type CleDInstitution, type InstitutionPresente, type OrigineDInstitution, type SocietePresente } from "./societe";
 
@@ -36,7 +36,7 @@ export function classesEnMots(s: SocietePresente): string[] {
     .map((x) => x.mot);
 }
 
-const DE_L_ORIGINE: Record<OrigineDInstitution, string> = { crisis: "née d'une crise", wealth: "née de la richesse de la ville", custom: "née de l'usage", bounty: "née des primes payées contre les bandes" };
+const DE_L_ORIGINE: Record<OrigineDInstitution, string> = { crisis: "née d'une crise", wealth: "née de la richesse de la ville", custom: "née de l'usage", bounty: "née des primes payées contre les bandes", branch: "ouverte par la guilde d'une autre ville" };
 const DU_POIDS = (force: number): string => (force >= 8 ? "rien ne se fait sans son accord" : force >= 5 ? "elle compte" : "elle pèse peu");
 
 export const nomDeLInstitution = (cle: CleDInstitution): string => INSTITUTIONS[cle].nom;
@@ -48,7 +48,7 @@ export function phraseDeLaSociete(s: SocietePresente, ville?: Pick<SettlementBlo
   const classes = classesEnMots(s);
   // V4-352 : un panneau, un comptoir ou une salle ne se vivent pas de même.
   const usage = (x: InstitutionPresente) => (x.key === "adventurers_hall" && ville ? USAGE_DE_LA_FORME[formeDeLaMaison(ville, x.force)] : INSTITUTIONS[x.key].usage);
-  const institutions = s.institutions.map((x) => `${INSTITUTIONS[x.key].nom} (${origineDeLInstitution(x)}) : ${usage(x)} ; ce qu'elle veut : ${INSTITUTIONS[x.key].interet}.`);
+  const institutions = s.institutions.map((x) => `${INSTITUTIONS[x.key].nom} (${origineDeLInstitution(x)}) : ${usage(x)}${x.status ? ` ; ${PHRASE_DU_STATUT[x.status]}` : ""} ; ce qu'elle veut : ${INSTITUTIONS[x.key].interet}.`);
   return [classes.length > 0 ? `${majuscule(classes.join(", et "))}.` : "", ...institutions].filter((x) => x !== "").join(" ");
 }
 

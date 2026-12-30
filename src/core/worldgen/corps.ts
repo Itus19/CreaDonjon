@@ -10,7 +10,7 @@ import type { CleDInstitution } from "./societe";
  * Module PUR. Un genre nouveau s'ajoute à la fin.
  */
 
-export const GENRES_DE_CORPS = ["church", "military_order", "council_of_faiths", "guild_league", "bank", "circle", "university", "chartered_company", "brotherhood", "merchant_league", "defence_league", "federation", "union", "sanctuary_peace", "gods_truce", "diet", "congress", "arbitration"] as const;
+export const GENRES_DE_CORPS = ["church", "military_order", "council_of_faiths", "guild_league", "bank", "circle", "university", "chartered_company", "brotherhood", "merchant_league", "defence_league", "federation", "union", "sanctuary_peace", "gods_truce", "diet", "congress", "arbitration", "adventurers_guild"] as const;
 export type GenreDeCorps = (typeof GENRES_DE_CORPS)[number];
 
 export interface CorpsDef {
@@ -40,6 +40,7 @@ export const CATALOGUE_DES_CORPS: Record<GenreDeCorps, CorpsDef> = {
   diet: { nom: "Diète", fait: "les membres y jugent leurs querelles et consentent l'impôt commun" },
   congress: { nom: "Congrès", fait: "les frontières y sont reconnues, et les villes prises ne sont plus mises à sac" },
   arbitration: { nom: "Arbitrage", fait: "on y porte sa querelle avant de prendre les armes" },
+  adventurers_guild: { nom: "Guilde d'aventure", fait: "la même plaque vaut dans toutes ses maisons, et ses primes se paient d'une ville à l'autre", institution: "adventurers_hall" },
 };
 
 /** §3.6 — les cinq assemblées du droit commun : ce qu'il reste de la chance d'une guerre entre deux de leurs membres (choix maison), et si les usages de la guerre y deviennent communs. */
