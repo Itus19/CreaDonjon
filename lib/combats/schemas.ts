@@ -223,6 +223,8 @@ export const remainingActionSchema = z.object({
       })
       .strict(),
     z.object({ kind: z.literal("study"), cibleId: z.string().uuid() }).strict(),
+    // V4-195 (Croissance d'épines) : Chercher, un test de Sagesse avec l'une des cinq compétences du SRD.
+    z.object({ kind: z.literal("search"), skill: z.enum(["insight", "medicine", "perception", "survival", "animal_handling"]) }).strict(),
     z.object({ kind: z.literal("utilize"), outil: z.string().min(1).max(80), usage: z.string().min(1).max(80) }).strict(),
   ]),
 }).strict();

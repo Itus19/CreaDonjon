@@ -17180,7 +17180,7 @@
     }
   },
   "spike-growth": {
-    "_regle": "V4-192, V4-193 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; une créature qui y entre ou s'y déplace subit 2d4 perforants par tranche de 1,50 m parcourue dedans. Zone posée sur l'objet du sort (V4-108, D5, D6), coup par distance (`per_metres`).",
+    "_regle": "V4-192, V4-193 — Croissance d'épines (sort, niveau 2, concentration 10 minutes) : une Sphère de 6 m de rayon en un point à 45 m devient un Terrain difficile ; une créature qui y entre ou s'y déplace subit 2d4 perforants par tranche de 1,50 m parcourue dedans. Zone posée sur l'objet du sort (V4-108, D5, D6), coup par distance (`per_metres`). V4-195 : le sol se camoufle (`camouflaged`) : qui voit la zone apparaître la sait piégée ; une autre créature doit Chercher et réussir un test de Sagesse (Perception ou Survie) contre le DD du sort ; l'écran d'une personne qui joue ne montre la zone et son objet qu'une fois reconnus (vus, cherchés ou subis).",
     "activation": {
       "activations": [
         {
@@ -17240,6 +17240,16 @@
             "anchor": "spell_object",
             "affects": "all",
             "self": true,
+            "camouflaged": {
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "skills": [
+                "perception",
+                "survival"
+              ]
+            },
             "scene": {
               "difficult_terrain": true
             },
@@ -17266,15 +17276,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)",
-          "missing": "Reconnaître le sol piégé se joue à la main.",
-          "brick": "other"
         }
       ]
     }

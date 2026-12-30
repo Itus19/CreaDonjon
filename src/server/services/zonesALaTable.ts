@@ -15,6 +15,7 @@ import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones"
 import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { appuiDesZonesPosees } from "@/src/server/services/toileEnFeu";
+import { reconnaissancesALaPoseDesZones, reconnuesParLesCoups } from "@/src/server/services/solPiegeTable";
 import { ancreDeLaZone, campDeLaLigne, lireLesZones, posOf, zonesDitesPour, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
@@ -286,6 +287,8 @@ async function jouerLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
+  // V4-195 (Croissance d'épines) : qui subit un sol piégé le sait désormais.
+  if (p.coups.some((c) => c.du.zone.zone.camouflaged)) await reconnuesParLesCoups(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm, coups: p.coups });
   phrases.push(...(await rompreLesConcentrations(supabase, p, r.rompues)));
   phrases.push(...(await ecrireLesSuites(supabase, p, r)));
   return phrases;
@@ -909,6 +912,8 @@ export async function apparitionDesZonesDeLObjet(
       phrases.push(`${effet.label} dissipe ${e.label}${porteur ? ` de ${porteur.label}` : ""}`);
     }
   }
+  // V4-195 (Croissance d'épines) : qui voit la zone apparaître la sait piégée.
+  await reconnaissancesALaPoseDesZones(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm, objetId: p.objetId, scene });
   // V4-195 (Toile d'araignée) : posée sans appui sur le plan, la toile s'effondre au prochain tour du lanceur.
   phrases.push(...(await appuiDesZonesPosees(supabase, { campaignId: p.campaignId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm, objetId: p.objetId, scene })));
   for (const effet of scene.effets) {

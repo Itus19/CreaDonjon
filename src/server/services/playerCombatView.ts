@@ -1,4 +1,5 @@
 import { zTurnBudget, type TurnBudget } from "@/src/core/rules/turnBudget";
+import { objetCacheA } from "@/src/core/rules/solPiege";
 import { CLE_DECALAGE_SECOND_TOUR, CLE_SECOND_TOUR, secondTourLu } from "@/src/core/rules/roublard";
 import { offresOuvertes } from "@/src/core/rules/opportunite";
 import { offresDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -55,6 +56,11 @@ function opportunitesOf(value: Json | null | undefined, stamp: string): string[]
 function reactionsOf(value: Json | null | undefined, stamp: string): { regle: string; sourceId: string }[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return [];
   return offresDeReaction(Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string")), stamp);
+}
+
+/** V4-195 (Croissance d'épines) : l'objet d'un sort qui se camoufle, qu'aucun personnage de la joueuse ne connaît, ne dit rien. */
+function masquerLeSolPiege(row: PlayerCombatViewRow, miens: readonly string[]): PlayerCombatViewRow {
+  return row.spell_object === true && objetCacheA(toConditions(row.conditions), miens) ? { ...row, label: "Quelqu'un", conditions: [], pos_x: null, pos_y: null } : row;
 }
 
 /** Adapte une ligne de la base (snake_case) vers le noyau ; ce qui n'est pas « allié » est traité en adversaire. */
@@ -134,6 +140,7 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
   ]);
   if (rows === null) return { kind: "forbidden" };
   const auras = planVisible ? await aurasDesAllies(supabase, rows) : [];
+  const miens = rows.filter((r) => r.mine === true).map((r) => r.id);
 
   return {
     kind: "ok",
@@ -158,7 +165,8 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       auras,
     },
     // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
-    participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),
+    // V4-195 (Croissance d'épines), règle 5 : l'objet d'un sol piégé que son personnage n'a pas reconnu est masqué comme un adversaire caché.
+    participants: orderPlayerCombatView(rows.map((r) => toRow(masquerLeSolPiege(planVisible ? r : { ...r, pos_x: null, pos_y: null }, miens), turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),
     ...(vigilant ? { vigilant } : {}),
   };
 }

@@ -3879,7 +3879,7 @@
     }
   },
   "voletCombat": {
-    "verbe": {"aide": "Aider", "influencer": "Influencer", "etudier": "Étudier", "utiliser": "Utiliser"},
+    "verbe": {"aide": "Aider", "influencer": "Influencer", "etudier": "Étudier", "utiliser": "Utiliser", "chercher": "Chercher"},
     "personneAAider": "Personne de ce camp à aider.",
     "sousLEau": "Sous l'eau",
     "selle": {

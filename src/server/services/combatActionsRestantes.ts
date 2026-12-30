@@ -15,7 +15,7 @@ import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { getActiveCombatForCampaign, getCombatById, getCombatParticipantById, listCombatParticipants, updateCombatParticipant, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { getCampaignById, getClaimedCharacterEntityId, isCampaignGm, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
+import { getCampaignById, getClaimedCharacterEntityId, isCampaignGm, listCampaignCharacters, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
 import { resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -32,6 +32,8 @@ import { actionEnPlusDuMonstre, interagirPour, reecrireLesUsagesDuTour, spendTur
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_ORDRE_DES_EFFETS, type PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { serverRng } from "@/src/server/services/rng";
+import { COMPETENCES_DE_CHERCHER } from "@/src/core/rules/solPiege";
+import { chercherLeSolPiege } from "@/src/server/services/solPiegeTable";
 import { LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { Locale } from "@/src/i18n/request";
 
@@ -39,11 +41,13 @@ type TypedClient = SupabaseClient<Database>;
 
 const NOMS_DES_LANGUES = nomsDesLangues(LANGUAGE_LABELS_FR);
 
-/** Ce qu'on joue : l'interaction gratuite, Influencer, Étudier, ou Utiliser un outil. */
+/** Ce qu'on joue : l'interaction gratuite, Influencer, Étudier, Chercher, ou Utiliser un outil. */
 export type ActionRestante =
   | { kind: "interaction" }
   | { kind: "influence"; cibleId: string; skill: Skill; /** Le MJ seul : la créature accepte ou refuse sans test. */ disposition?: "disposee" | "reticente" }
   | { kind: "study"; cibleId: string }
+  /** V4-195 (Croissance d'épines) : Chercher, un test de Sagesse ; perce les sols piégés du plan. */
+  | { kind: "search"; skill: Skill }
   | { kind: "utilize"; outil: string; usage: string };
 
 export type ActionRestanteResult =
@@ -125,15 +129,15 @@ const NOMS_DE_COMPETENCE: Partial<Record<Skill, RegExp>> = {
 };
 
 /** Le modificateur d'un test : la fiche d'un PJ, sinon la compétence écrite d'une créature, sinon sa caractéristique. */
-function modificateurDuTest(ctx: CharacterActionContext | null, profil: Awaited<ReturnType<typeof profilDeLaLigne>>, skill: Skill): { mod: number; etat: "normal" | "advantage" | "disadvantage"; des: CharacterActionContext["sheet"]["skills"][Skill]["dice"] } {
+function modificateurDuTest(ctx: CharacterActionContext | null, profil: Awaited<ReturnType<typeof profilDeLaLigne>> | null, skill: Skill): { mod: number; etat: "normal" | "advantage" | "disadvantage"; des: CharacterActionContext["sheet"]["skills"][Skill]["dice"] } {
   if (ctx) {
     const s = ctx.sheet.skills[skill];
     return { mod: s.mod, etat: s.rollState, des: s.dice };
   }
   const motif = NOMS_DE_COMPETENCE[skill];
-  const ecrit = motif ? profil.skills.find((k) => motif.test(k.name.trim())) : undefined;
+  const ecrit = motif && profil ? profil.skills.find((k) => motif.test(k.name.trim())) : undefined;
   if (ecrit) return { mod: ecrit.bonus, etat: "normal", des: [] };
-  return { mod: abilityModifier(profil.abilities?.[SKILL_ABILITIES[skill]] ?? 10), etat: "normal", des: [] };
+  return { mod: abilityModifier(profil?.abilities?.[SKILL_ABILITIES[skill]] ?? 10), etat: "normal", des: [] };
 }
 
 const ATTITUDE_FR: Record<AttitudeDnd, string> = { amicale: "amicale", indifferente: "indifférente", hostile: "hostile" };
@@ -223,23 +227,24 @@ export async function jouerActionRestante(
   // Les trois autres sont l'action du tour.
   const paie = async () => spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, kind: "action", attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId });
 
-  const lancer = async (p: { quoi: string; mod: number; etat: "normal" | "advantage" | "disadvantage"; des: CharacterActionContext["sheet"]["skills"][Skill]["dice"]; dd: number }) => {
+  // `dd` : `null` pour un test sans DD du moteur (Chercher) : le jet se range sans verdict.
+  const lancer = async (p: { quoi: string; mod: number; etat: "normal" | "advantage" | "disadvantage"; des: CharacterActionContext["sheet"]["skills"][Skill]["dice"]; dd: number | null }) => {
     const jet = resolveCheckRoll({ modifier: p.mod, advantage: p.etat, bonusDice: p.des }, serverRng);
-    const reussi = jet.total >= p.dd;
+    const reussi = p.dd !== null && jet.total >= p.dd;
     const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
     await insertDiceRoll(supabase, {
       sessionId,
       campaignId: params.campaignId,
       expression: jet.expression,
       ast: jet.ast as Json,
-      context: { mod: p.mod, dc: p.dd },
+      context: { mod: p.mod, ...(p.dd !== null ? { dc: p.dd } : {}) },
       result: jet.total,
-      detail: { who: qui, what: p.quoi, trace: jet.trace, dc: p.dd, verdict: reussi ? "success" : "fail" } as unknown as Json,
+      detail: { who: qui, what: p.quoi, trace: jet.trace, ...(p.dd !== null ? { dc: p.dd, verdict: reussi ? "success" : "fail" } : {}) } as unknown as Json,
       rolledBy: callerIsGm ? "gm" : "player",
       visibilityLevel: "public",
       attribution: { entityId: row.entity_id, kind: "check" },
     });
-    return { total: jet.total, dd: p.dd, reussi };
+    return { total: jet.total, dd: p.dd ?? 0, reussi };
   };
 
   if (action.kind === "utilize") {
@@ -261,6 +266,24 @@ export async function jouerActionRestante(
     const texte = `${qui} — ${outil.nom}, ${usage.nom} : ${jet.total} contre DD ${jet.dd}${t.avantage ? " (avantage : outil et compétence maîtrisés)" : ""}, ${jet.reussi ? "réussite" : "échec"}.`;
     await journal(texte);
     return { ok: true, texte, over: r?.over === true, interdit: null, jet };
+  }
+
+  if (action.kind === "search") {
+    if (!COMPETENCES_DE_CHERCHER.includes(action.skill)) return { ok: false, reason: "bad_target" };
+    const r = await paie();
+    if (r?.interdit) {
+      const texte = `${qui} ne peut pas chercher (${r.interdit}).`;
+      await journal(texte);
+      return { ok: true, texte, over: true, interdit: r.interdit, jet: null };
+    }
+    const m = modificateurDuTest(ctx, ctx ? null : await profilDeLaLigne(supabase, row, campaign.worldId, params.locale), action.skill);
+    // Pas de DD fixé par le moteur pour une fouille quelconque : le total se dit, le MJ dit ce qu'on trouve ; un sol piégé du plan a le sien.
+    const total = (await lancer({ quoi: `Chercher (${SKILL_LABELS_FR[action.skill]})`, mod: m.mod, etat: m.etat, des: m.des, dd: null })).total;
+    const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const percees = await chercherLeSolPiege(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm, ligne: row, skill: action.skill, total });
+    const texte = `${qui} cherche (${SKILL_LABELS_FR[action.skill]}) : ${total}.${percees.length > 0 ? ` ${qui} reconnaît que le sol est piégé : ${percees.join(", ")}.` : " Le MJ dit ce qu'on trouve."}`;
+    await journal(texte);
+    return { ok: true, texte, over: r?.over === true, interdit: null, jet: null };
   }
 
   const cible = lignes.find((l) => l.id === action.cibleId);
