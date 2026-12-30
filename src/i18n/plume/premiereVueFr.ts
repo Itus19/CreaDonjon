@@ -33,7 +33,7 @@ export const PREMIERE_VUE: readonly Lot[] = [
       "Des gris, rien que des gris : c'est ainsi que le noir se montre.",
       "Le regard traverse le noir, et n'y trouve que du gris.",
       "Pas une couleur : dans le noir, tout vient en gris.",
-      "On voit, malgré le noir, un monde sans couleurs.",
+      "On voit, malgré le noir, un monde tout en gris.",
       "Le noir laisse voir, mais en gris seulement.",
     ],
   },
