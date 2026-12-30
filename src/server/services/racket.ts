@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -52,13 +53,13 @@ export async function repondreAuRacket(
     for (const id of racket.creatures) scene = leaveScene(scene, id);
     if (scene.voyage) scene = { ...scene, voyage: { ...scene.voyage, racket: undefined, imprevu: undefined } };
     await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
-    return { faits: [fait], combat: false };
+    return { faits: [dire({ sorte: "route_note", texte: fait })], combat: false };
   };
   const combattre = async (fait: string) => {
     const lue = (await getSceneState(supabase, p.campaignId)) ?? p.scene;
     if (lue.voyage) await putSceneState(supabase, { campaignId: p.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: undefined, imprevu: undefined } }, updatedBy: p.callerId });
     const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: racket.creatures, noms: racket.noms, but: "piller", surpris: false });
-    return { faits: [fait, ...ouvert.faits], combat: ouvert.combat };
+    return { faits: [dire({ sorte: "route_note", texte: fait }), ...ouvert.faits], combat: ouvert.combat };
   };
 
   if (reponse === "attaquer") return combattre("Le personnage attaque les brigands.");

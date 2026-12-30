@@ -3,15 +3,16 @@ import type { Exposure, WeatherCue } from "../weather/perceived";
 import type { Weather } from "../weather/weather";
 import { deriveSeed } from "../worldgen/seed";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
-import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
+import { direLesGestes, type GesteADire, type GesteDit } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
 import type { VueADire } from "../plume/premiereVue";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
-import { accordable, compter, nomme, type Accordable } from "../plume/accord";
+import { accordable, nomme, type Accordable } from "../plume/accord";
 import { developper } from "../plume/grammaire";
 import type { Genre } from "../plume/fait";
 import { attaqueDe, INDISPENSABLE, LONGUEURS, planifier, sEnchaine, suivreLesMentions, type ElementDuRecit } from "../plume/plan";
 import type { Symbole } from "../plume/symboles";
+import { dureeDite, majuscule } from "../plume/duree";
 import type { FaitDePresent } from "./presentsDuTour";
 import type { GameTime, Lighting } from "./scene";
 import { PLUME } from "@/src/i18n/plume";
@@ -63,6 +64,8 @@ export interface SceneADire {
   sensible?: Situation | null;
   /** V4-319 — Ce que le personnage vient de faire, tel que le moteur l'a lu : il ouvre le texte. Absent ou vide, rien n'en est dit. */
   geste?: GesteADire;
+  /** V4-315 — Ce qui a pris des heures ou des jours, déjà raconté (`tempsLong.ts`) : il suit le geste et dit lui-même le temps passé. */
+  tempsLong?: readonly GesteDit[];
   /** V4-320 — Le lieu où l'on entre, à la première vue ou changé ; `dejaVu` : ses repères ont été dits, ils ne se redisent pas. */
   lieuVu?: VueADire & { dejaVu: boolean };
   /** V4-320 — Qui se voit pour la première fois, ou a changé. */
@@ -94,14 +97,6 @@ export function momentDuJour(hour: number): MomentDuJour {
   return hour < 18 ? "apres_midi" : "soir";
 }
 
-/** « une heure », « trois heures », « deux jours » : arrondi, comme on le dit. */
-export function dureeDite(minutes: number): string {
-  const heures = Math.round(minutes / 60);
-  const [n, mot] = heures < 24 ? ([heures, "heure"] as const) : ([Math.round(heures / 24), "jour"] as const);
-  return compter(n, mot)!;
-}
-
-const majuscule = (s: string) => (s === "" ? s : s[0]!.toLocaleUpperCase("fr") + s.slice(1));
 const enumerer = (noms: readonly string[]) => (noms.length <= 1 ? (noms[0] ?? "") : `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`);
 
 /** Le nombre de personnes, avec le « de » quand il en faut un. */
@@ -226,7 +221,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     elements.push(element);
     return element;
   };
-  if (longtemps) ajouter("passage", { symbole: "passage", cases: { duree: dureeDite(s.ecoulees!) } });
+  if (longtemps && !s.tempsLong?.length) ajouter("passage", { symbole: "passage", cases: { duree: dureeDite(s.ecoulees!) } });
   const arrivee = s.entre ? ajouter("arrivee", { symbole: "arrivee", cases: { ou: s.piece ? `${s.piece}, ${lieu}` : lieu }, noms: s.piece ? {} : { lieu: accordable(s.lieu) } }) : null;
   if (s.entre && s.lieuVu && s.lieuVu.phrases.length > 0) ajouter("lieu_vu", { vue: s.lieuVu });
   if (s.entre || longtemps) {
@@ -271,7 +266,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   for (const p of restantes) ajouter("parole", { texte: p });
 
   // 2. Le plan. Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
-  if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length) return null;
+  if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length && !s.tempsLong?.length) return null;
   const longueur = (s.entre ? LONGUEURS.arrivee : longtemps ? LONGUEURS.temps_passe : LONGUEURS.calme) + elements.filter((e) => e.vue).length;
   const seules = touches.map((touche, i): Element => ({ id: `touche-${i}`, sorte: "touche", ...PLACE.touche, touche, ...(touche.champ.startsWith("corps_") ? { poids: CE_QUE_SENT_LE_CORPS } : {}) }));
   const prevoir = (dites: readonly Element[]) => planifier([...elements, ...dites], { longueur, seFondent: (a, b) => seFondent(a, b) && !(aGlisser && b.sorte === "moment") }).phrases;
@@ -340,6 +335,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   };
 
   for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : []) poser(g);
+  for (const phrase of s.tempsLong ?? []) poser(phrase);
   const decrits: TexteDeScene["decrits"] = [];
   /** Le nom entier dans chaque phrase : ses tournures le mettent où un pronom n'irait pas (« devant Bran »). */
   const decrire = (vue: VueADire) => {

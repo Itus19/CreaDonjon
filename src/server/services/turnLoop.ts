@@ -175,7 +175,7 @@ import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import type { FaitNarrable } from "@/src/core/plume/fait";
-import { faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
+import { dire, faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -496,6 +496,9 @@ export async function playTurn(
   marque("tour des PNJ");
   return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
 }
+
+/** V4-315 — ce que des brigands exigent se lit tel quel dans le récit de la route. */
+const exigence = (texte: string): string => dire({ sorte: "route_imprevu", moyen: { cle: "racket", nom: texte }, texte });
 
 /**
  * V4-313 — le tour a-t-il un geste de combat à raconter ? Un coup, un sort, ou un coup reçu en chemin (rendu ici : le
@@ -2040,7 +2043,7 @@ async function appliquerLeTour(
           const lue = await getSceneState(supabase, params.campaignId);
           if (lue?.voyage) {
             await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
-            route = { ...route, faits: [...route.faits, `${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+            route = { ...route, faits: [...route.faits, exigence(`${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`)] };
           }
         }
       } catch (e) {
