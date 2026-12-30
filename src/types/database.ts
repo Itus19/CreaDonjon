@@ -3815,6 +3815,10 @@ export type Database = {
         Args: { p_payload: string; p_signature: string }
         Returns: { block_id: string; entity_id: string; version: number; data: Json }[]
       }
+      engine_place_spell_trap: {
+        Args: { p_payload: string; p_signature: string }
+        Returns: string
+      }
       engine_spring_trap: {
         Args: { p_payload: string; p_signature: string }
         Returns: undefined
