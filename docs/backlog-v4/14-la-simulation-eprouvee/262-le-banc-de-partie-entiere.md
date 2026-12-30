@@ -9,6 +9,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Un joueur automatique à graine fixe, sans IA : une journée type par archétype de jeu (habiter une ville : se lever, parler à trois présents, acheter, travailler, dormir ; voyager : prendre la route vers une ville voisine ; se battre une fois par semaine). Il passe par les mêmes services qu'un vrai tour (`turnLoop`), sans les contourner.
 - Le relevé, par tour puis en somme : nombre de lectures et d'écritures en base, octets écrits, temps du moteur, taille de la scène ; et par jour de jeu : croissance de `entity_revisions`, de `session_events`, du bloc `generated_world`.
 - Le relevé de ce qui s'est **montré** : chaque fait donné au récit ou à l'écran, rangé par la couche ou le module qui l'a produit (régime, événement de l'heure, de la semaine, rumeur, tamis du présent, nouvelle, intrigue, condition d'un PNJ, mœurs, loi, prix…). C'est l'entrée de V4-263.
+- **Une page que l'auteur peut lire** (demande du 30 décembre) : les bancs d'aujourd'hui (`apercu:coherence`, `apercu:budget`) sortent du texte dans un terminal. Les trois commandes écrivent en plus un fichier HTML seul, hors du dépôt (`node_modules/.cache/` ou un chemin donné), sans serveur ni dépendance nouvelle. On y voit : les courbes du monde sur l'histoire (population, richesse, guerres, famines, bandes), chaque mesure du banc de cohérence avec sa fourchette et les écarts marqués, le temps par couche, puis pour la partie jouée le journal des jours et les faits montrés par couche. Les couleurs et les formes suivent `docs/CHARTE-UI.md` ; ce n'est pas un écran de l'app. Deux relevés se comparent côte à côte (avant et après un réglage).
 - Le compte des requêtes se fait par un client Supabase enveloppé dans le script, pas dans le code de l'app.
 - Règles : 8 (les dés restent au serveur), 12 (aucun appel d'IA).
 
@@ -18,6 +19,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Cent jours joués de bout en bout, deux fois : même graine, même relevé des faits montrés.
 - [ ] Le tableau « un tour ordinaire, un tour d'arrivée en ville, un changement de saison, un passage d'année » : requêtes, octets, millisecondes.
 - [ ] La liste des couches du pas annuel dont aucun fait n'a été montré en cent jours.
+- [ ] La page HTML s'ouvre d'un double-clic, montre les écarts du banc de cohérence et compare deux relevés.
 - [ ] `docs/QUOTAS.md` cite la somme mesurée d'un tour.
 
 **Dépend de.** V4-260 (sinon le banc mesure un défaut connu).
