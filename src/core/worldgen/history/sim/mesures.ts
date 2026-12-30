@@ -55,12 +55,12 @@ function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, e
   return monde.savoirs === "alive" ? volume * savoirDuLien(state, i, j, monde.voisinsMer[i][v] === 1) : volume;
 }
 
-/** V4-289 — ce qu'une bande laisse passer, au présent, de chaque lien qu'elle tient : de 0,7 à 1 (V4-216). */
-export function resteDeLaBande(state: WorldSimState, monde: MondeSim, bande: BandeSim): number {
+/** V4-289 — ce qu'une bande laisse passer, au présent, de chaque lien qu'elle tient : de 0,7 à 1 (V4-216). `enCours` : l'année qu'on est en train de simuler et ses États en guerre, déjà lus. */
+export function resteDeLaBande(state: WorldSimState, monde: MondeSim, bande: BandeSim, enCours?: { annee: number; enGuerre: Set<string> }): number {
   if (!pille(bande)) return 1;
-  const annee = state.year - 1;
-  const enGuerre = new Set<string>();
-  etatsEnGuerre(state, annee, enGuerre);
+  const annee = enCours?.annee ?? state.year - 1;
+  const enGuerre = enCours?.enGuerre ?? new Set<string>();
+  if (!enCours) etatsEnGuerre(state, annee, enGuerre);
   const debut = monde.debutLiens[bande.origine];
   return ouvertureSousPression(bande.effectif, bande.liens.reduce((n, x) => n + volumeAuPresent(state, monde, annee, enGuerre, bande.origine, demiLien(monde, bande.origine, x, enMer(bande)) - debut), 0));
 }

@@ -32,6 +32,8 @@ export interface PacteSim {
   depuis: number;
   /** L'année où il finit de lui-même. */
   jusqua?: number;
+  /** §3.10 — l'État dans la capitale de qui le MJ l'a écrit : il ne finit pas de lui-même. */
+  ecrit?: number;
   /** §3.7 — d'un accord d'approvisionnement seulement. */
   convoi?: ConvoiSim;
 }
@@ -113,10 +115,10 @@ const nomDuPacte = (genre: GenreDePacte, stateIds: readonly string[], famille?: 
 /** §3.8 — signerait-on avec l'État `e` cette année ? Trente ans durant, une fois sur deux seulement avec un parjure. */
 export const tientParole = (state: WorldSimState, e: number, year: number, graine: number): boolean => parjureDepuis(state, e, year) === null || tirage(graine, 9_000_000 + e, 0) >= 0.5;
 
-/** L'événement d'une signature ; `rejoint` : qui entre dans un pacte déjà signé. */
-export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis" | "genre"> & { genre: GenreDePacte }, rejoint: number | null, year: number, cause: Cause | undefined, emit: Emit): string {
+/** L'événement d'une signature ; `rejoint` : qui entre dans un pacte déjà signé. Sans fait du journal qui l'explique, sa condition est dans son genre, et `because` est vide. */
+export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis" | "genre"> & { genre: GenreDePacte }, rejoint: number | null, year: number, because: string[], emit: Emit): string {
   const event = { kind: "pact_signed" as const, year, pact: p.genre, stateIds: ids(state, p.membres), againstId: idDe(state, p.contre), joinedId: rejoint === null ? null : idDe(state, rejoint), ...(p.convoi ? { family: p.convoi.famille, payment: p.convoi.paiement } : {}) };
-  emit(event, cause);
+  emit(event, { kind: "pacte", because });
   return eventId("pact_signed", year, nomDuPacte(p.genre, event.stateIds, p.convoi?.famille));
 }
 
@@ -142,7 +144,7 @@ export function rompre(state: WorldSimState, p: PacteSim, par: number | null, ra
 /** Signe un pacte et le range avec les autres ; sa durée, si elle est dite, court de cette année. */
 export function sceller(state: WorldSimState, n: { genre: GenreGarde; membres: number[]; contre?: number; duree?: number; because?: string[] }, year: number, emit: Emit): void {
   const pacte = { genre: n.genre, membres: n.membres, contre: n.contre ?? -1, ...(n.duree !== undefined ? { jusqua: year + n.duree } : {}) };
-  const id = signer(state, pacte, null, year, n.because && n.because.length > 0 ? { kind: "pacte", because: n.because } : undefined, emit);
+  const id = signer(state, pacte, null, year, n.because ?? [], emit);
   state.diplomatie!.pactes.push({ ...pacte, id, depuis: year });
 }
 

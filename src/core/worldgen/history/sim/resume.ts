@@ -352,7 +352,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     : {};
 
   // V4-279 : les corps qui ne sont d'aucun État.
-  const bodies = corpsDuPresent(state, monde);
+  const bodies = corpsDuPresent(state, monde, (id) => world.sites.find((s) => s.id === id)?.name ?? id);
 
   const foi = state.religions && croyancesAuPresent(state, monde);
 

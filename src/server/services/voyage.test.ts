@@ -52,7 +52,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     return [
       ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
       ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [], roads: base.roads, ...(base.lieux.placePages ? { placePages: base.lieux.placePages } : {}) }),
-      ligne("saison", "world_season", { __v: 1, ...(base.simulation ? { simulation: base.simulation } : {}) }),
+      ligne("saison", "world_season", { __v: 1, ...(base.simulation ? { simulation: base.simulation } : {}), ...(base.lieux.history?.present ? { present: base.lieux.history.present } : {}) }),
     ];
   },
 }));
@@ -312,6 +312,21 @@ describe("V4-87 — le péage à la porte", () => {
     base.ville = taxee("monopoly");
     expect((await arriver()).join(" ")).not.toContain("péage");
     expect(base.paye).toEqual([2]);
+  });
+
+  it("V4-279 : qui vient d'un pays aux péages communs ne paie pas, et l'on dit pourquoi", async () => {
+    base.bourse = 10;
+    base.ville = taxee("tax");
+    // Hornver et toutes les villes du chemin sont d'un pays, Berton d'un autre.
+    const towns = MONDE_ESSAI.sites.map((s) => [s.id, 10, [[10, s.id === "v-berton" ? "s-b" : "s-h"]], 3_000, 100, null, null, [], []]);
+    const states = [["s-b", "Bertonnie", 10, null, null, [[10, "v-berton"]], [null, 1], []], ["s-h", "Hornverie", 10, null, null, [[10, "v-hornver"]], [null, 1], []]];
+    const histoire = (pact: string) => ({ __v: 1, startYear: 0, presentYear: 300, climate: { globalAnomalyC: 0, centuryTrendC: 0 }, towns, states, ruins: [], grudges: [], present: { towns: [], states: [], regions: [], pacts: [[pact, ["s-b", "s-h"], null, 250]] } }) as unknown as GeneratedWorldBlockData["history"];
+    base.lieux = { history: histoire("tolls") };
+    expect((await arriver()).join(" ")).toContain("la garde ne demande rien au personnage : on ne paie qu'une fois pour traverser ces terres (Union de péages entre Bertonnie et Hornverie)");
+    expect(base.paye).toEqual([]);
+    base.lieux = { history: histoire("truce") };
+    expect(await arriver()).toContain("À la porte de la ville, le personnage paie 2 pa de péage.");
+    base.lieux = {};
   });
 
   it("sans argent, on entre quand même", async () => {

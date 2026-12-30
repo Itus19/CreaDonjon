@@ -329,7 +329,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-276](backlog-v4/14-la-simulation-eprouvee/276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société | — |
 | [V4-277](backlog-v4/14-la-simulation-eprouvee/277-les-lois-et-la-contestation.md) | ☑ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) | V4-276 |
 | [V4-278](backlog-v4/14-la-simulation-eprouvee/278-concevoir-ce-qui-depasse-les-etats.md) | ☑ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun | — |
-| [V4-279](backlog-v4/14-la-simulation-eprouvee/279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) | V4-278 |
+| [V4-279](backlog-v4/14-la-simulation-eprouvee/279-ce-qui-depasse-les-etats.md) | ☑ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) | V4-278 |
 | [V4-280](backlog-v4/14-la-simulation-eprouvee/280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison | — |
 | [V4-281](backlog-v4/14-la-simulation-eprouvee/281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi | — |
 | [V4-282](backlog-v4/14-la-simulation-eprouvee/282-concevoir-l-envers-de-la-loi.md) | ☑ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve | — |

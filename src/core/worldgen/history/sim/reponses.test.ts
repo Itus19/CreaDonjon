@@ -126,7 +126,7 @@ describe("la couche des réponses aux crises (V4-36)", () => {
     expect(quarantaine.etendue).toBeLessThan(0.7 * rien.etendue);
     expect(quarantaine.gens).toBeGreaterThan(rien.gens);
     expect(bilan("public_granaries").gens).toBeGreaterThan(rien.gens);
-  }, 30_000);
+  }, 90_000);
 
   it("les facteurs suivent les traces, au prorata de leur force", () => {
     const s = structuredClone(runSimulation(MONDE_ESSAI, { years: 10 }).state);

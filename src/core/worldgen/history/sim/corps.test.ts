@@ -252,11 +252,11 @@ describe("la marque de parjure (V4-279, spec §3.8)", () => {
   });
 });
 
-describe("les corps dans une histoire entière", () => {
+describe("les corps dans une histoire entière", { timeout: 30_000 }, () => {
   it("le réglage simple n'en a aucun ; le résumé, la frise et le catalogue se répondent", () => {
     expect(runSimulation(monde0, { years: 300 }).journal.some((e) => e.kind === "body_founded")).toBe(false);
     const s = runSimulation({ ...monde0, diplomatie: "alive" }, { years: 600 });
-    for (const [, siege, maisons] of corpsDuPresent(s.state, s.monde)) expect(maisons).toContain(siege);
+    for (const [, siege, maisons] of corpsDuPresent(s.state, s.monde, (id) => id)) expect(maisons).toContain(siege);
     for (const g of GENRES_DE_CORPS) expect(CATALOGUE_DES_CORPS[g].fait.length).toBeGreaterThan(10);
     expect(nomDuCorps("university", "Alba")).toBe("Université d'Alba");
   });

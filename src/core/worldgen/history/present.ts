@@ -1,6 +1,7 @@
 import type { FaitsDeParente } from "../parente";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import type { PolitiquePresente } from "../politiqueEnVille";
+import type { DiplomatiePresente } from "../diplomatieEnVille";
 import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
@@ -19,6 +20,7 @@ import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
+import { LIGUES } from "../corps";
 
 /** V4-338 — ce que la page garde de l'envers de sa ville : la garde payée, les rafles récentes ; rien d'autre, le reste se déduit. */
 function ombreDuResume(shadows: readonly (readonly [string, number, string[]])[], siteId: string, maitre: string | null): { graft?: number; raided?: string[] } {
@@ -91,6 +93,8 @@ export interface PresentDeVille {
   trone: Trone | null;
   /** V4-277 — le régime de son État et ce qu'on conteste ici ; `null` au réglage « simple ». */
   politique: PolitiquePresente | null;
+  /** V4-279 — les pactes de son État et les corps qu'on y trouve ; `null` au réglage « simple », ou quand rien ne la lie à personne. */
+  diplomatie: DiplomatiePresente | null;
   /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
   parente: FaitsDeParente | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
@@ -188,6 +192,30 @@ export function politiqueDuResume(resume: Pick<HistorySummary, "present"> | unde
   return { axes: r[1], ...(r[2].length > 0 ? { vestiges: r[2] } : {}), ...(contests.length > 0 ? { contests } : {}) };
 }
 
+/** V4-279 — les pactes de l'État de cette ville, les plus vieux d'abord, et les corps qui y siègent, y tiennent une maison ou dont son État est. */
+export function diplomatieDuResume(resume: HistorySummary | undefined, siteId: string): DiplomatiePresente | null {
+  const p = resume?.present;
+  if (!resume || !p || (!p.pacts && !p.bodies && !p.supplies)) return null;
+  const nomme = (id: string) => ({ id, name: resume.states.find((s) => s[0] === id)?.[1] ?? id });
+  const brut = resume.towns.find((t) => t[0] === siteId);
+  const maitre = (brut && villeDuResume(brut).masters.at(-1)?.[1]) ?? null;
+  const pacts: DiplomatiePresente["pacts"] = [
+    ...(p.pacts ?? []).map(([pact, etats, contre, since]) => ({ pact, etats, contre, since, family: undefined })),
+    ...(p.supplies ?? []).map(([family, acheteur, vendeur, , since]) => ({ pact: "supply" as const, etats: [acheteur, vendeur], contre: null, since, family })),
+  ]
+    .filter((x) => maitre !== null && x.etats.includes(maitre))
+    .sort((a, b) => a.since - b.since)
+    .slice(0, PACTES_PAR_VILLE)
+    .map((x) => ({ pact: x.pact, states: x.etats.map(nomme), against: x.contre === null ? null : nomme(x.contre).name, since: x.since, ...(x.family ? { family: x.family } : {}) }));
+  const bodies: DiplomatiePresente["bodies"] = (p.bodies ?? []).flatMap(([body, siege, maisons, since, , etats, nom]) => {
+    const role = siege === siteId ? "seat" : maisons.includes(siteId) ? "house" : maitre !== null && etats.includes(maitre) && LIGUES.has(body) ? "realm" : null;
+    return role === null || nom === undefined ? [] : [{ body, seat: { id: siege, name: nom }, since, role, ...(etats.length > 0 ? { states: etats.map(nomme) } : {}) } as const];
+  });
+  if (pacts.length + bodies.length === 0) return null;
+  return { year: resume.presentYear, state: maitre === null ? null : nomme(maitre), ...(capitaleDuMaitre(resume, siteId)?.capitalSiteId === siteId ? { capital: true as const } : {}), pacts, bodies };
+}
+const PACTES_PAR_VILLE = 16;
+
 /** V4-270 — les valeurs nouvelles d'une ville : celles de la capitale de son État, et ce qui s'en écarte chez elle. */
 export function valeursDeLaVilleAuResume(values: NonNullable<HistorySummary["present"]>["values"], siteId: string, maitre: string | null): Values | null {
   if (!values) return null;
@@ -248,6 +276,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
     trone: troneDuResume(resume, maitre),
     politique: politiqueDuResume(resume, maitre, siteId),
+    diplomatie: diplomatieDuResume(resume, siteId),
     servitude: servitudeDuResume(resume, siteId, maitre),
     societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
@@ -352,6 +381,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
     ...(present.politique ? { politics: present.politique } : {}),
+    ...(present.diplomatie ? { diplomacy: present.diplomatie } : {}),
     ...(present.servitude ? { bondage: present.servitude } : {}),
     ...(present.societe ? { society: present.societe } : {}),
     ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),

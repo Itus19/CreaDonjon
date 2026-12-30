@@ -4,6 +4,7 @@ import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
 import { zPolitiquePresente } from "../../worldgen/politiqueEnVille";
+import { zDiplomatiePresente } from "../../worldgen/diplomatieEnVille";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
 import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
@@ -110,6 +111,8 @@ export const zSettlementHistoryPresent = z.object({
   throne: zTrone.optional(),
   /** V4-277 : le régime de son État, et les lois qu'on conteste ici. Absent d'un monde au réglage « simple ». */
   politics: zPolitiquePresente.optional(),
+  /** V4-279 : les pactes de son État, et les corps de plusieurs pays qu'on y trouve. Absent d'un monde au réglage « simple ». */
+  diplomacy: zDiplomatiePresente.optional(),
   /** V4-87 : ce que son État règle du commerce. */
   edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */

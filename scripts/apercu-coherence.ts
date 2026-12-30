@@ -18,6 +18,9 @@
 //   npm run apercu:coherence -- anteau.json 1 2000 1      Anteau et sa seule graine : le budget
 //   npm run apercu:coherence -- - 10 300                  dix graines d'essai, 300 ans
 //
+// V4-279 : chaque graine est simulée une seconde fois, alliances vivantes, pour
+// le thème « alliances » ; le surcoût en temps se lit en fin de page.
+//
 // V4-262 : écrit en plus le relevé (.json) et sa page lisible (.html, à ouvrir
 // d'un double-clic) dans node_modules/.cache/, ou là où dit --sortie page.html ;
 // --avec ancien.json met un relevé d'avant à côté de celui-ci.
@@ -47,9 +50,12 @@ if (carteArg !== undefined && carteArg !== "-") {
   anteau.push(passer(world, annees, { chrono: true }));
   for (let k = 1; k < grainesCarte; k++) anteau.push(passer({ ...world, seed: deriveSeed(world.seed, "coherence", k) }, annees));
 }
+/** V4-279 : les mêmes graines, alliances vivantes ; le premier passage donne le surcoût. */
+const allies: Passage[] = anteau.map((p, k) => passer({ ...p.world, diplomatie: "alive" }, annees, k === 0 ? { chrono: true } : {}));
 const tAnteau = performance.now() - t0;
 const essais: Passage[] = [];
 for (let k = 0; k < graines; k++) essais.push(passer({ ...MONDE_ESSAI, seed: deriveSeed(MONDE_ESSAI.seed, "coherence", k) }, annees));
+const essaisAllies: Passage[] = essais.map((p) => passer({ ...p.world, diplomatie: "alive" }, annees));
 const tTotal = performance.now() - t0;
 
 /** Ce que le monde d'essai juge encore : les règles strictes et le garde-fou du pire monde, pas les parts par ville. */
@@ -73,12 +79,14 @@ console.log(`Banc de cohérence : ${anteau.length > 0 ? `${anteau.length} graine
 console.log(`Temps : ${(tTotal / 1000).toFixed(1)} s en tout${anteau.length > 0 ? `, dont ${(tAnteau / 1000).toFixed(1)} s pour Anteau` : ""}.\n`);
 let ecarts = 0;
 const mesures: MesureDeCoherence[] = [];
-for (const { theme, verifications } of VERIFICATIONS) {
+for (const { theme, alliances, verifications } of VERIFICATIONS) {
+  const surCarte = alliances ? allies : anteau;
+  const surPetits = alliances ? essaisAllies : essais;
   console.log(`— ${theme} —`);
   console.log(`  ${"Vérification".padEnd(36)}  ${"Anteau".padStart(12)}  ${"Essai".padStart(12)}  Fourchette`);
   for (const v of verifications) {
-    const surAnteau = anteau.length > 0 ? evaluer(v, v.chrono ? [anteau[0]] : anteau) : null;
-    const surEssai = evaluer(v, essais);
+    const surAnteau = surCarte.length > 0 ? evaluer(v, v.chrono ? [surCarte[0]] : surCarte) : null;
+    const surEssai = evaluer(v, surPetits);
     const enEcart = [surAnteau?.ecart ? "Anteau" : null, surEssai.ecart && jugeSurEssai(v, surEssai) ? "essai" : null].filter((x) => x !== null);
     if (enEcart.length > 0) ecarts += 1;
     const ref = surAnteau ?? surEssai;
@@ -91,6 +99,8 @@ for (const { theme, verifications } of VERIFICATIONS) {
   }
   console.log("");
 }
+const duree = (p: Passage): number => Object.values(p.chrono ?? {}).reduce((a, b) => a + b, 0);
+if (anteau[0] && allies[0]) console.log(`Alliances vivantes : ${(100 * (duree(allies[0]) / duree(anteau[0]) - 1)).toFixed(1)} % de temps en plus (une mesure, à quelques % près).\n`);
 const premier = anteau[0] ?? essais[0];
 if (premier) {
   const titre = anteau.length > 0 ? `Banc de cohérence, ${anteau.length} graine(s) d'Anteau, ${annees} ans` : `Banc de cohérence, ${graines} graines du monde d'essai, ${annees} ans`;

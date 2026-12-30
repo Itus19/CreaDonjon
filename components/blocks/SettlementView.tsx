@@ -11,6 +11,7 @@ import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE } from "@/src/c
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
 import { classesEnMots, nomDeLInstitution, origineDeLInstitution } from "@/src/core/worldgen/societeEnVille";
+import { direLeCorpsPresent, direLePactePresent } from "@/src/core/worldgen/diplomatieEnVille";
 import { servitudeEnMots } from "@/src/core/worldgen/servitudeEnVille";
 import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
 import { phraseDeLEdit } from "@/src/core/economie/politiques";
@@ -30,6 +31,7 @@ import { politiquesDeLaVille, type SettlementBlockData, type SettlementShare } f
  * V4-219 : ce que la loi y fait de la servitude, les gens tenus et le marché, en mots.
  * V4-49 : ses usages des couples et des unions, une phrase par ligne.
  * V4-39 : ce qui frappe dans ses classes, puis ses institutions, une ligne chacune, avec leur origine et leur poids en mots.
+ * V4-279 : les pactes de son pays et les corps qu'on y trouve, une ligne chacun.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
@@ -40,6 +42,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const servitude = data.history_present?.bondage;
   const { power: puissance, magic: magie, hallow: marqueDeLaTerre } = data.history_present ?? {};
   const societe = data.history_present?.society;
+  const diplomatie = data.history_present?.diplomacy;
   const classes = societe ? classesEnMots(societe) : [];
   const institutions = societe?.institutions ?? [];
   const lignes: { libelle: string; valeur: string }[] = [
@@ -86,6 +89,20 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
               {institutions.map((x) => (
                 <li key={x.key} className="text-ink">
                   {nomDeLInstitution(x.key)} <span className="text-ink-muted">· {origineDeLInstitution(x)}</span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
+      {diplomatie && (
+        <div className="contents">
+          <dt className={libelle}>{t("alliances")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {[...diplomatie.bodies.map((b) => [direLeCorpsPresent(b, diplomatie.state), b.since] as const), ...diplomatie.pacts.map((p) => [direLePactePresent(p), p.since] as const)].map(([texte, depuis]) => (
+                <li key={`${texte}-${depuis}`} className="text-ink">
+                  {texte} <span className="text-ink-muted">· {t("depuis", { annee: depuis })}</span>
                 </li>
               ))}
             </ul>

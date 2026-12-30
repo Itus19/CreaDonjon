@@ -3,6 +3,7 @@ import { seCacheIci } from "../worldgen/enversEnVille";
 import { degreDuCulte } from "../worldgen/lieuxDeCulte";
 import { DEGRES, SUPPLIQUE } from "../worldgen/contestation";
 import { NOM_DU_DEGRE } from "../worldgen/direLaContestation";
+import { phraseDeLaDiplomatie } from "../worldgen/diplomatieEnVille";
 import { direLaCause, direLeRegimeDIci } from "../worldgen/politiqueEnVille";
 import { troneSuIci } from "../worldgen/troneEnVille";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
@@ -276,6 +277,12 @@ export function secretDuPouvoir(scene: SceneState | null): { name: string; text:
     return cause === null ? [] : [c.degree < SUPPLIQUE ? `À mi-voix seulement : ${cause[0]!.toLowerCase()}${cause.slice(1)}` : `Au grand jour (${NOM_DU_DEGRE[DEGRES[c.degree]!].toLowerCase()}) : ${cause[0]!.toLowerCase()}${cause.slice(1)}`];
   });
   return [{ name: "Le pouvoir", text: `${regime}${affaires.length > 0 ? ` ${affaires.join(" ")} Les gens d'ici prennent parti selon leur camp.` : ""} N'en parle que si l'on y vient.` }];
+}
+
+/** V4-279 — le pacte le plus frais du pays, et le corps de plusieurs pays qu'on trouve ici, réservés au MJ : une phrase chacun. */
+export function secretDeLaDiplomatie(scene: SceneState | null): { name: string; text: string }[] {
+  const texte = phraseDeLaDiplomatie(scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.diplomacy : undefined);
+  return texte === null ? [] : [{ name: "Le pays et ses voisins", text: `${texte} N'en parle que si l'on y vient.` }];
 }
 
 /**

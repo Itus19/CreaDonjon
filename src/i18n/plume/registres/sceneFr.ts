@@ -1424,6 +1424,14 @@ export const REGISTRES_DE_LA_SCENE = deuxRegistres<Symbole>([
       "Une fosse de combat, où la foule vient chercher le frisson des autres.",
     ],
   },
+  { lot: "vue-lieu-embassy", symbole: "vue.lieu", si: ["lieu:embassy"],
+    apre: [
+      "Une ambassade. On y sourit beaucoup, on y promet peu.",
+    ],
+    soutenu: [
+      "Une ambassade, où un pays lointain parle à voix basse.",
+    ],
+  },
   { lot: "revoir-blesse", symbole: "revoir.blesse",
     apre: [
       "{nom} a pris un mauvais coup depuis la dernière fois.",

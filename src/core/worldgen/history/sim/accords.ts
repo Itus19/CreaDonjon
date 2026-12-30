@@ -103,7 +103,7 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
       rompre(state, p, null, "member_gone", year, state.states[mort]!.mort === null ? [] : [eventId("state_fall", state.states[mort]!.mort!, state.states[mort]!.id)], emit);
       continue;
     }
-    const raison = fin(p);
+    const raison = p.ecrit !== undefined ? null : fin(p);
     if (raison) {
       rompre(state, p, null, raison, year, raison === "enemy_gone" && state.states[p.contre]!.mort !== null ? [eventId("state_fall", state.states[p.contre]!.mort!, state.states[p.contre]!.id)] : [], emit);
       continue;
@@ -125,6 +125,12 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
     const maitre = state.politique.maitre;
     for (let i = 0; i < maitre.length; i++) if (maitre[i] === a && monde.riviere[i] === 1 && state.sites[i]!.founded && monde.voisins[i]!.some((j) => maitre[j] === b && monde.riviere[j] === 1)) return true;
     return false;
+  };
+
+  const voisinsDe = (a: number) => {
+    const out: number[] = [];
+    for (let b = 0; b < S; b++) if (tp.voisin[a * S + b] === 1) out.push(b);
+    return out;
   };
 
   const naissance = (a: number, b: number): Naissance | null => {
@@ -168,7 +174,7 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
     if (Co.tirage(graine, 8_000_000 + a, 0) >= CHANCE_DE_SIGNER) continue;
     if (d.pactes.length >= PACTES_MAX) return;
     // Le voisin le mieux disposé d'abord.
-    const autres = Array.from({ length: S }, (_, b) => b).filter((b) => b !== a && vit(b) && voisins(a, b) && !enGuerre(a, b) && !protege(state, b) && tientParole(state, b, year, graine)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
+    const autres = voisinsDe(a).filter((b) => b !== a && vit(b) && !enGuerre(a, b) && !protege(state, b) && tientParole(state, b, year, graine)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
     for (const b of autres) {
       const n = naissance(a, b);
       if (!n) continue;
