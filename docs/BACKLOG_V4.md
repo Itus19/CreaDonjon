@@ -46,7 +46,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
-| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 292) |
+| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 301) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -338,6 +338,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-290](backlog-v4/14-la-simulation-eprouvee/290-concevoir-la-guilde-d-aventure.md) | ☐ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde | — |
 | [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
 | [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
+| [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
+| [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
+| [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
+| [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
+| [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
+| [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
+| [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
+| [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
+| [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
 
 ---
 
