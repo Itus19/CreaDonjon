@@ -186,7 +186,8 @@ export async function preparerLaRoute(
     // Le nom le plus long d'abord : « Gué-Salé » plutôt que « Gué ».
     const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
     const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : undefined;
-    const origine = life?.settlement.siteId ?? lieuxConnus.find((l) => pagesDesLieux.get(l.id) === scene.locationId)?.id;
+    // V4-262 : dans la rue, la ville elle-même n'a pas de vie calculée (aucun type de lieu) ; sa page dit pourtant où l'on est.
+    const origine = life?.settlement.siteId ?? carte.map.places.find((l) => l.entity.id === scene.locationId)?.siteId ?? lieuxConnus.find((l) => pagesDesLieux.get(l.id) === scene.locationId)?.id;
     const destination = nommes.find((n) => n.siteId !== origine);
     if (!destination) return null; // Un départ sans lieu de la carte : la narration le raconte, l'horloge suit son cours.
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);

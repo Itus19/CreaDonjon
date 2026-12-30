@@ -14,6 +14,8 @@ Seule exception : quand c'est la **création de compte elle-même** qu'on teste 
 | **Intégration** | Services, repos, RLS contre une vraie base (`*.integration.test.ts`). | `npm run test` | oui, sinon **sautés** |
 | **À la main** | L'app dans un navigateur, avec les comptes du Banc d'essai (§3). | `npm run dev` | oui |
 
+**Le banc de partie entière** (V4-262) joue des jours de jeu entiers sans IA, par les vraies routes de l'app, contre une base **locale** seulement (`supabase start`, puis les adresses et clés de `supabase status` dans l'environnement) : `npm run apercu:partie -- --carte <export Azgaar> --jours 100` (`--aide` dit le reste). Il compte ce que coûte chaque tour, range ce qui s'est montré, et écrit une page HTML qui s'ouvre d'un double-clic ; `--avec ancien.json` compare deux relevés. À relancer après un changement du moteur ou des lectures d'un tour ; dix jours suffisent souvent (4 min). `apercu:coherence` et `apercu:budget` écrivent la même page pour l'histoire seule.
+
 Avant de dire qu'un ticket est fini : `npm run typecheck && npm run lint && npm run test`. Un test d'intégration sauté n'est pas un test passé : le compte rendu le signale.
 
 ### 1 bis. Ce qui a été sauté se lit en fin de suite (V3.2-264)
