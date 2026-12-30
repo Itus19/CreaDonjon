@@ -106,4 +106,19 @@ Ces situations ne sont presque jamais jouées par la partie d'essai (aucune lect
 
 **Ce qui reste.** Le coup selon sa marge (38 situations), et quatre situations nées de V4-311 (`rappel.personne`, `rappel.lieu`, `premiere.neige`, `premiere.mort`).
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 4.
+### Lot 5 — le coup selon sa marge (30 décembre 2026)
+
+240 tournures de plus dans `src/i18n/plume/combatFr.ts`, écrites pour chaque marge (de justesse, net, haut la main ; de peu, net, de loin), jamais dans les lots sans marge : le coup du personnage porté ou manqué, le coup reçu ou évité, le coup manqué entre deux créatures, et la façon dont un coup passe une garde entre deux créatures.
+
+| Situation (moules) | Avant | Après | Cible |
+|---|---|---|---|
+| Coup du personnage, porté ou manqué, par marge | 9 | 25 | 40 |
+| Coup reçu ou évité par le personnage, par marge | 9 | 25 | 40 |
+| Coup qui passe la garde entre deux créatures (la plus relue) | 12 | 37 | 40 |
+| Situations du combat sous leur cible | 38 sur 122 | 37 sur 122 | 0 |
+
+Le compte des situations bouge peu parce que la cible du combat est de 40 moules : chaque situation a gagné seize moules sans l'atteindre encore.
+
+**Ce qui reste pour le combat.** Quinze moules par marge pour atteindre 40 ; le coup critique et le coup raté du tout au tout (12 sur 40) ; le tir et le sort (7 sur 40) ; le coup manqué « net » entre deux créatures, qui n'a pas de lot à lui (5 moules) ; les situations sans marge (3 moules), que le test ne laisse pas enrichir : au moteur de toujours donner une marge.
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 5.
