@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §4 · ADR 0198.
+
 **Objectif.** Les faits d'un tour tombent en liste, dans l'ordre où le code les a produits. Une fois le ticket fait, la plume les range comme le ferait une personne qui raconte : le décor, le geste, son issue, la réaction ; deux faits du même acteur fondus en une phrase ; un lien entre les phrases (« tandis que », « à peine… que », « mais ») ; le banal omis ou résumé.
 
 **À faire.**

@@ -1,0 +1,360 @@
+# La plume du moteur
+
+Comment le moteur raconte lui-même, sans modèle d'IA. Conçu par V4-302 (30 décembre 2026), décidé par l'ADR 0198. Les tickets sont au thème 15 du backlog V4 (`docs/backlog-v4/15-la-plume-du-moteur/`).
+
+**Sommaire** : 0 le but · 1 la chaîne · 2 le fait typé · 3 le contexte du tour · 4 le plan du récit · 5 les déductions sensibles · 6 la grammaire de tournures · 7 l'accord · 8 les registres · 9 les voix · 10 la mémoire · 11 le texte rendu · 12 l'atelier et les cibles · 13 trois tours suivis · 14 écrire une tournure · 15 les dépendances · 16 ce qui reste ouvert
+
+---
+
+## 0. Le but
+
+Un tour joué sans modèle se lit comme un récit : ordonné, lié, accordé, coloré par ce que le personnage perçoit, dans le ton de la partie, et sans redite sur des centaines d'heures.
+
+Trois règles ne plient jamais.
+
+1. **Déduire, jamais inventer.** Tout mot du texte a une cause dans l'état du jeu. La plume n'ajoute ni personne, ni objet, ni geste, ni sentiment que le moteur n'a pas décidé.
+2. **Le texte ne revient jamais dans le moteur** (ADR 0148, point 4). Il n'est ni relu, ni analysé, ni comparé.
+3. **Les chiffres restent lisibles.** Le récit se lit au-dessus ; le jet, le DD, les dégâts et le prix se lisent dessous, tels quels.
+
+Ce que la plume n'est pas : un générateur d'histoires. Ce qui arrive est l'affaire du moteur (présents, intrigues, quêtes, combat). La plume ne fait que le dire.
+
+## 1. La chaîne
+
+```
+état du jeu ─▶ faits typés ─▶ plan du récit ─▶ grammaire ─▶ accord ─▶ voix ─▶ texte rendu
+               §2             §4               §6           §7        §9      §11
+                                 ▲                ▲   ▲
+                    déductions sensibles §5   registres §8   mémoire §10
+```
+
+Tout vit dans `src/core/plume/` : des fonctions pures, à graine fixe, sans base ni réseau (règle 19). Les tournures, les champs lexicaux et le lexique sont des données dans `src/i18n/plume/`. Le serveur ne fait que lire l'état, appeler `raconter(faits, contexte)` et ranger le résultat au journal.
+
+| Brique | Fichier | Entre | Sort |
+|---|---|---|---|
+| Fait typé | `fait.ts` | ce que le moteur vient de décider | `FaitNarrable[]` |
+| Plan | `plan.ts` | les faits, le contexte | `PhrasePrevue[]` |
+| Sensible | `sensible.ts` | le contexte | `Touche[]` (au plus deux) |
+| Grammaire | `grammaire.ts` | une phrase prévue, les touches, la mémoire | une tournure développée, avec ses cases |
+| Accord | `accord.ts` | la tournure et ses cases | une phrase française juste |
+| Voix | `voix.ts` | les segments d'une réplique, la voix de la personne | la réplique récrite |
+| Mémoire | `memoire.ts` | les tournures employées | l'anneau mis à jour |
+
+## 2. Le fait typé (V4-303)
+
+Un fait dit ce qui s'est passé en données. Sa phrase d'aujourd'hui devient sa tournure par défaut.
+
+```ts
+interface FaitNarrable {
+  id: string;                    // unique dans le tour
+  sorte: SorteDeFait;            // liste fermée, voir plus bas
+  acteur?: Ref;
+  cible?: Ref;
+  moyen?: { cle: string; nom: string };   // une arme, un sort, un outil, un objet
+  issue?: "reussite" | "echec" | "critique" | "fumble" | "partielle";
+  mesures?: Readonly<Record<string, number>>;   // total, dd, marge, degats, part_pv…
+  lien?: { vers: string; sorte: "cause" | "opposition" | "suite" | "simultane" };
+  chiffres?: string;             // la ligne lisible : « 17 contre CA 15, 8 dégâts tranchants »
+  parDefaut: string;             // la phrase actuelle, au caractère près
+}
+
+interface Ref {
+  id: string;                    // l'entité
+  nom: string;                   // le nom que le personnage connaît (ADR 0144), jamais le vrai nom caché
+  genre: "f" | "m" | "n" | "inconnu";
+  nombre: "s" | "p";
+  reprises: readonly string[];   // « l'aubergiste », « la vieille » : seulement ce que le personnage sait
+  estLePersonnage: boolean;
+}
+```
+
+Règles.
+
+- `Ref` est résolu **côté serveur, avec ce que le personnage sait** (règle 5). Une reprise absente ne se déduit pas dans la plume.
+- `lien` n'existe que si le moteur porte ce lien : un coup qui fait tomber, une parole qui répond à un geste. La plume n'en devine aucun.
+- `mesures.marge` (total moins seuil) et `mesures.part_pv` (dégâts sur points de vie maximum) sont calculés par le moteur, pas par la plume.
+- `parDefaut` reste au journal avec le fait : si une tournure manque, le texte retombe dessus, sans trou.
+
+Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets (`jet`, `jet_oppose`, `reussite_automatique`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
+
+## 3. Le contexte du tour
+
+Ce que toutes les briques lisent. Rien n'y est stocké qui se recalcule (règle 16).
+
+```ts
+interface ContexteDePlume {
+  graine: number; tour: string;
+  moment: MomentDuJour; saison: Saison;
+  lumiere: Lighting; flamme: boolean;       // une lumière allumée (lumieres.ts) ou un repère du plan qui brûle
+  meteo: { percue: readonly WeatherCue[]; exposition: Exposure } | null;
+  lieu: { sorte: string; rang: "pauvre" | "modeste" | "aise" | "riche"; biome: string };
+  foule: "vide" | "seul" | "peu" | "du_monde" | "plein";   // présents rapportés à la taille de la pièce
+  combat: boolean;
+  registre: Registre; personne: "tu" | "vous" | "il";
+  voix: "marquees" | "legeres" | "non";
+  memoire: Memoire;
+}
+```
+
+Une **condition** de tournure ou de déduction est une clé de ce contexte ou du fait : `moment:nuit`, `lumiere:dim`, `flamme`, `foule:plein`, `issue:echec`, `marge:de_loin`. La liste des clés est fermée et typée ; une clé inconnue fait échouer les tests (V4-312).
+
+Les mesures se rangent en crans nommés, pour que les tournures n'aient pas de nombres à lire :
+
+| Mesure | Crans |
+|---|---|
+| `marge` d'un échec | `de_peu` (1 ou 2), `net` (3 à 5), `de_loin` (6 et plus) |
+| `marge` d'une réussite | `de_justesse` (0 à 2), `net` (3 à 7), `haut_la_main` (8 et plus) |
+| `part_pv` d'un coup | `egratignure` (moins de 10 %), `leger` (10 à 24 %), `serieux` (25 à 49 %), `terrible` (50 % et plus) |
+
+## 4. Le plan du récit (V4-306)
+
+Le plan choisit ce qui se raconte et dans quel ordre. Il ne produit aucun mot.
+
+1. **Peser.** Chaque sorte de fait a un poids (une mort 10, un coup qui porte 6, un geste de présent 3, l'heure 1). Un fait lié à un autre hérite du poids le plus fort.
+2. **Borner.** La longueur visée vient du registre et de la situation (§8). Les faits les plus légers sortent d'abord ; trois faits semblables écartés se résument en un (« trois autres coups ne portent pas »). Le journal garde tout.
+3. **Ordonner.** Le temps qui passe, l'arrivée, le décor et la lumière, les gens, les gestes, ce qui se dit ; en combat, l'ordre d'initiative.
+4. **Fondre.** Deux faits vont dans la même phrase s'ils ont le même acteur, ou un `lien`. Jamais plus de deux.
+5. **Lier.** Le lien choisit la famille de liaison : `cause` (« si bien que », deux-points), `opposition` (« mais », « pourtant »), `suite` (« puis »), `simultane` (« tandis que »). Sans lien, pas de liaison : un point.
+6. **Reprendre.** La première mention d'une personne est son nom ; la suivante, un pronom si le genre est connu et s'il n'y a pas d'ambiguïté, sinon une reprise de `Ref.reprises`, sinon le nom.
+
+```ts
+interface PhrasePrevue {
+  faits: readonly [FaitNarrable] | readonly [FaitNarrable, FaitNarrable];
+  liaison: "cause" | "opposition" | "suite" | "simultane" | null;
+  mentions: Readonly<Record<string, "nom" | "pronom" | "reprise">>;
+}
+```
+
+## 5. Les déductions sensibles (V4-307)
+
+Une déduction dit : « dans cet état, ce champ lexical est permis ».
+
+```ts
+interface Deduction {
+  champ: string;                 // « penombre », « brouhaha », « tambourinement »
+  sens: "vue" | "ouie" | "odorat" | "toucher";
+  si: readonly Condition[];      // toutes vraies
+  cause: string;                 // dite à qui la demande : « nuit, et une flamme allumée »
+}
+```
+
+| Champ | Sens | Conditions |
+|---|---|---|
+| pénombre | vue | `lumiere:dim` et `flamme` |
+| noir | vue | `lumiere:dark` |
+| contre-jour | vue | `lumiere:bright`, intérieur, `moment:soir` ou `aube` |
+| tambourinement | ouïe | pluie ou grêle perçue, intérieur |
+| brouhaha | ouïe | `foule:plein`, lieu où l'on parle (taverne, marché) |
+| silence | ouïe | `foule:vide` ou `seul`, `moment:nuit` |
+| froid qui mord | toucher | température sous le seuil du danger (V4-92), extérieur |
+| marée, saumure | odorat | étal de poisson présent, ou lieu de port |
+
+La table complète (vingt champs au moins) est écrite avec V4-307. Un champ offre des noms, des adjectifs, des verbes et des images, rangés par registre, dans `src/i18n/plume/champsFr.ts`.
+
+Par texte, **deux touches au plus**, de deux sens différents, et pas celles du texte précédent (§10). Une touche entre dans une tournure par une case (`{vue.nom}`, `{ouie.phrase}`) ; une tournure sans case sensible n'en reçoit pas.
+
+## 6. La grammaire de tournures (V4-304)
+
+```ts
+interface Tournure {
+  id: string;                    // court et stable : « arr.nuit.3 »
+  symbole: string;               // ce qu'elle dit : « arrivee », « attaque.touche », « liaison.cause »
+  si?: readonly Condition[];     // plus il y en a, plus elle est précise
+  registre?: Registre;           // absente : vaut pour tous
+  texte: string;
+}
+```
+
+Les cases d'un texte :
+
+| Case | Ce qu'elle fait |
+|---|---|
+| `{#symbole}` | développe un autre symbole (emboîtement, profondeur bornée à 4) |
+| `{nom:x}` | le nom, le pronom ou la reprise de `x`, selon le plan |
+| `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
+| `{v:verbe:x}` | le verbe conjugué, accordé avec `x` |
+| `{adj:mot:x}` | l'adjectif ou le participe accordé avec `x` |
+| `{sens.forme}` | une touche sensible (`{vue.nom}`, `{ouie.phrase}`) |
+| `{chiffre:cle}` | un nombre écrit comme on le dit (« six », « une dizaine ») |
+
+Le choix, à graine fixe (partie, tour, identifiant du fait) :
+
+1. garder les tournures du symbole dont toutes les conditions sont vraies et dont le registre convient ;
+2. écarter celles de l'anneau de mémoire, tant qu'il en reste ;
+3. parmi les restantes, tirer avec un poids de `1 + 2 × nombre de conditions` : la plus précise l'emporte souvent, pas toujours, pour que la tournure générale revienne aussi ;
+4. s'il ne reste rien, la phrase `parDefaut` du fait.
+
+Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gardée à l'étape 1 que si le genre de `x` est connu. **Chaque symbole doit donc avoir au moins une tournure qui n'accorde personne** : c'est elle qui sert pour un genre inconnu. Le neutre est un genre connu : il a ses formes au lexique.
+
+## 7. L'accord (V4-305)
+
+`accord.ts` reçoit la tournure développée et rend la phrase.
+
+- **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom propre généré reçoit ces trois traits de son générateur ; un nom de fiche écrit à la main prend le genre de la fiche, et son initiale se déduit de l'orthographe.
+- **Élision et contraction** : `le`, `la`, `de`, `que`, `ne`, `je`, `se` devant voyelle ou h muet ; `à le` → `au`, `de les` → `des`, etc.
+- **Adjectifs et participes** : quatre formes au lexique, plus la forme neutre choisie par le projet (point médian) quand le genre est `n`.
+- **Verbes** : présent, imparfait, passé composé. Le récit est au présent (comme le texte de scène d'aujourd'hui) ; l'imparfait et le passé composé servent aux rappels (§10) et aux résumés. Les verbes réguliers se conjuguent par règle, les irréguliers sont listés au lexique.
+- **La personne du récit** : `tu`, `vous` ou `il` pour le personnage ; une case `{nom:x}` dont `x` est le personnage rend le bon pronom et accorde le verbe.
+- **La ponctuation** : majuscule en tête, espaces insécables françaises, guillemets « ».
+
+Le lexique (`src/i18n/plume/lexiqueFr.ts`) ne contient que les mots employés par les tournures. Un mot employé et absent fait échouer les tests.
+
+## 8. Les registres (V4-308)
+
+| Registre | Ton | Exemple pour la même arrivée |
+|---|---|---|
+| `sobre` | constate, phrases courtes | « Le Fanal. Il fait nuit, la salle est mal éclairée. » |
+| `apre` | concret, rude, sans fioriture (le réglage « Récit » de l'auteur) | « Le Fanal pue la suie et la laine mouillée. La nuit est tombée. » (si l'odeur est déduite) |
+| `soutenu` | ample, imagé | « Le Fanal s'ouvre sur une salle que la nuit a gagnée, où la pénombre tient lieu de tenture. » |
+
+Le registre de la partie est dans `table_settings.recit`. Le lieu ne change pas de registre : il change de **champs** (un bouge et un temple n'offrent pas les mêmes mots), par sa sorte et son rang.
+
+Longueurs visées, en phrases :
+
+| Situation | sobre | apre | soutenu |
+|---|---|---|---|
+| Arrivée dans un lieu | 2 à 3 | 3 à 4 | 4 à 5 |
+| Tour calme | 0 à 1 | 1 à 2 | 1 à 2 |
+| Jet | 1 | 1 à 2 | 2 |
+| Tour de combat (tous les acteurs) | 2 | 2 à 3 | 3 à 4 |
+| Voyage, par étape résumée | 1 à 2 | 2 | 2 à 3 |
+
+Un tour où rien ne bouge n'a toujours pas de texte.
+
+## 9. Les voix (V4-309, V4-310)
+
+Une réplique arrive en **segments**, jamais en une seule chaîne : `{ texte, protege }`. Les noms propres, les chiffres et les noms de sujets de conversation sont protégés à la composition ; aucun filtre ne les touche.
+
+```ts
+interface Voix {
+  accent: readonly RegleDeVoix[];     // du peuple d'origine, seulement s'il est étranger ici
+  facon: FaconDePrononcer | null;     // le trait de la personne
+  volume: "murmure" | "normal" | "porte";
+}
+```
+
+Les façons de prononcer, liste fermée :
+
+| Façon | Règle d'écriture | Exemple |
+|---|---|---|
+| zozotement | `s`, `ss`, `ç`, `c` doux, `j`, `g` doux → `z` | « Ze vous zure que z'ai rien vu. » |
+| chuintement | `s`, `ss` → `ch` | « Ch'est pas moi, cheigneur. » |
+| bégaiement | la première consonne d'un mot redoublée, un mot sur cinq au plus, à graine fixe | « J-je… je sais pas. » |
+| nasillement | dit en incise seulement (aucune écriture lisible) | « dit-elle du nez » |
+| mots mangés | finales en `-re`, `-le` après consonne tombent ; `ne` tombe | « J'peux pas vous l'rend'. » |
+| débit haché | une virgule devient un point | « Non. Pas ici. Pas ce soir. » |
+| voix qui porte | majuscules sur la réplique, deux phrases au plus | « PAS ICI ! » |
+| murmure | dit en incise, points de suspension en tête | « … pas ici. » |
+
+Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
+
+**La limite de lisibilité** : au plus un mot touché sur trois dans une réplique ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six. Au réglage `non`, la réplique est intacte et une incise dit la façon (« dit-il en zozotant »), la première fois seulement.
+
+L'ordre des filtres : accent, puis façon, puis volume.
+
+## 10. La mémoire (V4-311)
+
+- **L'anneau** : les 256 dernières tournures et touches employées, par identifiant court. Environ 5 Ko par partie, rangés avec ce que le journal garde déjà de la scène dite (`SceneAuJournal.tournures`, qu'il remplace). Aucune table nouvelle.
+- **Les rappels** ne sont pas stockés : ils se lisent sur le journal, borné à ce que le personnage a vécu ou appris. Trois sortes pour commencer : le lieu revu (« plus vide que la veille »), la personne revue après un fait marquant (« Bran boite encore »), le geste répété (« pour la troisième fois »).
+- **Les premières fois** se disent : premier passage dans un lieu, première neige de la partie, premier mort.
+
+## 11. Le texte rendu
+
+```ts
+interface TexteDePlume {
+  segments: readonly { sorte: "recit" | "replique"; texte: string; de?: string }[];
+  chiffres: readonly string[];        // les lignes lisibles, dans l'ordre des faits
+  tournures: readonly string[];       // pour la mémoire
+  causes: readonly string[];          // pour le mode de vérification : chaque touche et sa cause
+}
+```
+
+Le fil affiche les segments, puis les chiffres dessous, puis le détail dépliable des faits. Le texte est composé à tous les crans et gardé au journal ; un récit d'IA prend sa place quand il existe. À partir de V4-317, le texte peut être **donné** à un modèle pour reformulation (encadré comme une donnée, règle 10) ; il n'est toujours jamais **relu** par le moteur.
+
+## 12. L'atelier et les cibles (V4-312)
+
+Trois outils, sans base ni modèle.
+
+- **Le vérificateur** (dans `npm run test:unit`) : cases, symboles et conditions connus ; mots au lexique ; une tournure sans accord par symbole ; aucune tournure qui nomme un fait qu'elle ne reçoit pas ; pas de « tu » ni de « vous » en dur.
+- **Le compteur** : pour chaque situation (symbole × registre × conditions courantes), le nombre de textes distincts possibles.
+- **Le banc de lecture** (`npm run plume:banc`) : des milliers de tours tirés, lus heure par heure.
+
+Cibles de départ, à régler par V4-312 d'après les premières mesures :
+
+| Mesure | Cible |
+|---|---|
+| Textes distincts par situation ordinaire | 12 au moins |
+| Textes distincts par situation fréquente (geste de présent, coup porté, coup raté, arrivée, jet raté) | 40 au moins |
+| Même phrase relue à moins de vingt tours | jamais, tant qu'une autre convient |
+| Phrases déjà lues telles quelles dans les dix dernières heures de jeu | moins de 5 % |
+| Temps de composition d'un tour | moins de 5 ms |
+
+Une heure de jeu compte pour 40 tours dans le banc, tant qu'aucune partie réelle ne dit mieux.
+
+## 13. Trois tours suivis
+
+### a. Une arrivée de nuit
+
+**État.** Le personnage entre au Fanal (auberge modeste), 22 h. `lumiere: dim`, l'âtre du plan brûle (`flamme`). Il pleut dehors, on l'entend (`percu: pluie`). Six présents, salle moyenne (`foule: du_monde`). Mabelle (genre `f`, connue comme « l'aubergiste ») essuie une chope, l'air las.
+
+**Faits.** `arrivee(lieu: Le Fanal)`, `moment(nuit)`, `lumiere(dim)`, `meteo(pluie perçue)`, `presences(6)`, `geste_present(Mabelle, essuie une chope, air: las)`.
+
+**Plan** (registre `apre`, 3 à 4 phrases). `arrivee` + `moment` fondus ; `lumiere` ; `meteo` ; `presences` + `geste_present` fondus (suite). `moment` aurait sauté le premier s'il avait fallu couper.
+
+**Sensible.** `penombre` (vue : nuit, et une flamme allumée) ; `tambourinement` (ouïe : pluie, sous un toit). `brouhaha` n'est pas permis : la salle n'est pas pleine.
+
+**Texte.** « Le Fanal, à la nuit tombée. La salle baigne dans la pénombre ; l'âtre fait bouger les ombres. La pluie tambourine sur le toit. Six personnes s'y tiennent, et Mabelle essuie une chope, l'air las. »
+
+Tout y a une cause : « l'âtre » vient du plan, « les ombres » du champ `penombre`, « sur le toit » du champ `tambourinement`.
+
+### b. Un jet raté
+
+**État.** Le personnage crochète la serrure du cellier. Escamotage, total 9 contre DD 15.
+
+**Fait.** `jet(acteur: le personnage, moyen: outils de voleur, cible: la serrure du cellier, issue: echec, marge: -6)`, chiffres « Escamotage : 9 contre DD 15, échec ».
+
+**Plan.** Une phrase. **Conditions** : `issue:echec`, `marge:de_loin`.
+
+**Texte** (personne `tu`). « La serrure du cellier ne veut rien savoir : tu en es loin. »
+Dessous : « Escamotage : 9 contre DD 15, échec. »
+
+Avec une marge de 1, la tournure tirée aurait été de la famille `de_peu` : « Il s'en faut d'un rien, mais la serrure du cellier tient. »
+
+### c. Un coup en combat
+
+**État.** Bran (genre `m`, voix qui porte, but de combat : arrêter sans tuer) frappe le personnage à la hache : 17 contre CA 15, 8 dégâts tranchants, il reste 11 points de vie sur 30. Le moteur décide ensuite qu'il somme le personnage de se rendre.
+
+**Faits.** `attaque(acteur: Bran, cible: le personnage, moyen: hache, issue: reussite, marge: +2, part_pv: 27 %)` ; `replique(Bran, sommation)` avec `lien: suite` vers l'attaque.
+
+**Plan** (combat, 2 à 3 phrases). Les deux faits ont le même acteur : fondus, liaison `suite`.
+
+**Texte.** « La hache de Bran passe ta garde de justesse et mord profond. « RENDS-TOI ! » »
+Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
+
+« De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Aucune partie du corps n'est nommée : rien ne la déduit.
+
+## 14. Écrire une tournure (V4-314)
+
+1. Trouver le symbole au compteur : c'est lui qui dit où la plume est pauvre.
+2. Écrire d'abord la tournure sans condition et sans accord, celle qui sert quand rien d'autre ne convient.
+3. Puis les tournures précises, une condition à la fois : la nuit, la pluie, l'échec de peu.
+4. Ne rien affirmer que les cases ne portent pas. « Mabelle soupire » est interdit si le fait ne dit pas qu'elle soupire ; « l'air las » est permis parce que `air` le dit.
+5. Une image par phrase au plus ; pas de comparaison qui nomme une chose absente du monde (ni horloge, ni poudre, si le monde n'en a pas).
+6. Lancer le vérificateur, puis le banc, et lire la page de lecture.
+
+Un fichier par famille dans `src/i18n/plume/` : `sceneFr.ts`, `jetsFr.ts`, `combatFr.ts`, `repliquesFr.ts`, `voyageFr.ts`, `commerceFr.ts`, `rappelsFr.ts`, `liaisonsFr.ts`, `champsFr.ts`, `lexiqueFr.ts`.
+
+## 15. Les dépendances
+
+**Aucune dépendance nouvelle, ni à l'exécution ni au développement, pour commencer** (ADR 0198).
+
+- La grammaire et le plan : quelques centaines de lignes, et aucun paquet n'offre la graine fixe, les conditions typées et la mémoire ensemble (`tracery-grammar`, ISC, 29 Ko ; `improv`, MIT).
+- L'accord : `jsrealb` (3,9 Mo) et `rosaenlg` (70 Mo) embarquent un lexique entier du français ; le nôtre ne porte que nos mots.
+- **À rouvrir** si le lexique passe cinq cents mots ou si la conjugaison écrite à la main coûte plus de fautes qu'elle n'en évite : `lefff-helper` (paquet Apache-2.0, 4,3 Mo, données Lefff sous LGPL-LR), en dépendance de développement, pour vérifier le lexique. Le ticket qui le propose s'arrête et demande.
+- JeuxDeMots et le thésaurus de Grammalecte servent de lecture à qui écrit les champs lexicaux. Aucune de leurs données n'est copiée dans le dépôt : la licence de JeuxDeMots n'a pas pu être confirmée le 30 décembre 2026.
+
+## 16. Ce qui reste ouvert
+
+- Les poids du plan et les crans des mesures sont des valeurs de départ ; le banc les réglera.
+- Le passé simple n'est pas au lexique. À rouvrir si le registre `soutenu` le réclame à la lecture.
+- La troisième personne (`il`) pour le personnage demande son genre ; il vient de sa fiche.
+- Les langues autres que le français ne sont pas prévues : l'accord est écrit pour le français.

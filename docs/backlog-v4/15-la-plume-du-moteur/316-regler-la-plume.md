@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §8 et §9 · ADR 0198.
+
 **Objectif.** Les briques de la plume ont des réglages (registre, personne du récit, voix et accents écrits, touches sensibles) que personne ne peut toucher. Une fois le ticket fait, ils se règlent avec le récit, au début de la partie et en cours de jeu.
 
 **À faire.**

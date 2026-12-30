@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §9 · ADR 0198.
+
 **Objectif.** Demande de l'auteur (30 décembre) : des gens qui zozotent, qui ont un cheveu sur la langue, et que cela se voie dans le texte. Une fois le ticket fait, une façon de prononcer est un trait de la personne, et un filtre récrit ses répliques : « Ze vous zure que z'ai rien vu », « J-je… je sais pas », « PAS ICI » pour qui crie.
 
 **À faire.**

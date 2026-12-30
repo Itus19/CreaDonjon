@@ -233,6 +233,8 @@ Environ **400 à 500 tokens d'entrée par tour**, contre plusieurs milliers dans
 
 ## 7 bis. Le moteur dit la scène (V4-226)
 
+> **Amendé par l'ADR 0198** (30 décembre 2026). La suite de ce texte est `specs/plume-du-moteur.md` : un détail d'ambiance est permis s'il a une cause dans l'état du jeu, et un nom s'accorde quand son genre est connu. Les règles ci-dessous valent tant que le code de la plume (V4-303 à 311) ne les a pas remplacées.
+
 Quand aucun modèle ne raconte le tour (cran « sans récit », fournisseur absent, réponse manquée), le moteur compose lui-même un court texte à partir de ce qu'il vient de décider. À la manière de Dwarf Fortress : des tournures tirées à graine fixe, plus sèches qu'un récit, plus vivantes qu'un journal.
 
 **Le ton.** Des phrases courtes, au présent, qui constatent. Une tournure ne dit que ce que le moteur a décidé : ni odeur, ni bruit, ni objet, ni sentiment ajoutés pour l'ambiance. Le texte ne s'adresse à personne (ni « tu », ni « vous ») : il tient quelle que soit la personne choisie pour le récit.

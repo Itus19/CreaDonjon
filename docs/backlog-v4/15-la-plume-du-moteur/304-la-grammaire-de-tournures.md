@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §6 · ADR 0198.
+
 **Objectif.** Le texte de scène choisit une tournure parmi une liste plate. Une fois le ticket fait, une tournure peut en appeler d'autres (« {ouverture}, {geste} {maniere} »), porter des conditions (nuit, pluie, foule, attitude hostile, blessure grave) et un poids, et le moteur prend la plus précise qui s'applique. C'est la méthode de Tracery et d'Improv, écrite dans le noyau.
 
 **À faire.**

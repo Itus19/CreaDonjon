@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §11 · ADR 0198.
+
 **Objectif.** Aux crans avec modèle, l'IA reçoit des faits et écrit tout le récit, ce qui est lent sur le poste de l'auteur. Une fois le ticket fait, un cran peut donner au modèle le texte de la plume à **reformuler** : la tâche est assez simple pour un modèle de quelques centaines de millions de paramètres, et le texte de la plume s'affiche tout de suite en attendant.
 
 **À faire.**

@@ -1,4 +1,4 @@
-# ☐ V4-302 — Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-302 — Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,8 +15,15 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : relever les familles de `faits.push` par fichier et par sorte (jet, combat, voyage, commerce, repos, conversation).
 
 **Critères d'acceptation**
-- [ ] La spec suit trois tours d'exemple de l'état du jeu jusqu'au texte final, brique par brique.
-- [ ] L'ADR est à l'index, la décision sur les dépendances est écrite avec ses chiffres.
-- [ ] Chaque ticket du thème cite la section de la spec qu'il code.
+- [x] La spec suit trois tours d'exemple de l'état du jeu jusqu'au texte final, brique par brique.
+- [x] L'ADR est à l'index, la décision sur les dépendances est écrite avec ses chiffres.
+- [x] Chaque ticket du thème cite la section de la spec qu'il code.
 
 **Dépend de.** Rien. Part tout de suite.
+
+**Ce qui a été fait** (30 décembre 2026).
+- **La spec** : `specs/plume-du-moteur.md`, seize sections : la chaîne, le contrat de chaque brique (types d'entrée et de sortie), les crans des mesures, les registres et leurs longueurs, les huit façons de prononcer et leur limite de lisibilité, la mémoire en anneau, les cibles du banc, trois tours suivis de l'état au texte.
+- **L'ADR 0198**, proposée : romancer, c'est déduire. `specs/moteur-de-jeu.md` §7 bis porte l'amendement.
+- **Les dépendances** : aucune, ni à l'exécution ni au développement. Licences relevées : `tracery-grammar` ISC, `improv` MIT, `jsrealb` ISC, `rosaenlg` et ses briques Apache-2.0, Lefff LGPL-LR. Celle de JeuxDeMots n'a pas pu être confirmée : rien n'en est copié.
+- **Les tickets recalés** : chaque ticket cite sa section de spec ; V4-305 (temps des verbes, pas de script contre le Lefff), V4-307, V4-311 (anneau de 256, environ 5 Ko), V4-312 et V4-314 (cibles chiffrées).
+- **Laissé ouvert** (spec §16) : les poids du plan et les crans sont des valeurs de départ que le banc réglera ; le passé simple n'est pas au lexique.

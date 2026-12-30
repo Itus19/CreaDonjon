@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §14 · ADR 0198.
+
 **Objectif.** Une grammaire sans tournures ne raconte rien. Une fois le ticket fait, chaque situation du compteur (V4-312) a assez de tournures, dans chaque registre, pour que le banc de lecture tienne la cible de répétition sur trois cents heures. C'est le travail d'écriture : il se fait pendant le développement, pas sur le poste de la personne qui joue.
 
 **À faire.**
@@ -14,7 +16,7 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : lancer le compteur et le banc avant et après chaque lot.
 
 **Critères d'acceptation**
-- [ ] Aucune situation du compteur sous le seuil fixé par V4-302.
+- [ ] Aucune situation du compteur sous les seuils de la spec §12 (12 textes distincts, 40 pour les situations fréquentes).
 - [ ] Le banc de lecture tient la cible de répétition sur trois cents heures.
 - [ ] Chaque lot a été relu par l'auteur sur la page de lecture.
 

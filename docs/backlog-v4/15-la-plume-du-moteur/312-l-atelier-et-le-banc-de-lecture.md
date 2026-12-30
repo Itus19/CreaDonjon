@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §12 · ADR 0198.
+
 **Objectif.** Rien ne dit aujourd'hui si le texte s'épuise au bout de dix heures ou de trois cents. Une fois le ticket fait, un vérificateur refuse une tournure fautive, un compteur dit où la plume est pauvre, et un banc tire des milliers de tours pour mesurer la répétition.
 
 **À faire.**
@@ -14,7 +16,7 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 
 **Critères d'acceptation**
 - [ ] Une tournure fautive fait échouer `npm run test:unit` avec son nom.
-- [ ] Le banc rend un taux de répétition par tranche d'heures et la liste des vingt situations les plus pauvres.
+- [ ] Le banc rend un taux de répétition par tranche d'heures et la liste des vingt situations les plus pauvres, et dit pour chaque cible de la spec §12 si elle est tenue.
 - [ ] Le banc tourne en moins d'une minute, sans base ni réseau.
 
 **Dépend de.** V4-304. À faire tôt : il guide V4-314.

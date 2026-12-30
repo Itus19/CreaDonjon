@@ -2,6 +2,8 @@
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
+**Spec.** `specs/plume-du-moteur.md` §8 · ADR 0198.
+
 **Objectif.** Toutes les tournures ont le même ton neutre. Une fois le ticket fait, la plume écrit dans le registre réglé pour la partie (sobre, âpre à la manière du réglage « Récit » de l'auteur, soutenu), le colore selon le lieu (un bouge, un temple, une cour) et adapte la longueur : bref en combat, ample en arrivant quelque part.
 
 **À faire.**
