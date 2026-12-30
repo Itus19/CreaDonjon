@@ -30,7 +30,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/sessions", () => ({
-  listSessionEvents: async () => journal,
+  listJournalDesQuetes: async () => journal,
   nextEventSeq: async () => 10,
   insertSessionEvent: async (_s: unknown, p: { payload: Record<string, unknown> }) => {
     evenements.push(p.payload);

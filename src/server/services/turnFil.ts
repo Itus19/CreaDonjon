@@ -4,9 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { FilItem } from "@/lib/solo/types";
 import type { TraceStep } from "@/src/core/formula/evaluate";
-import { debutDeTourJusqua, listSessionEvents, listSessionEventsDepuis, type SessionEventRow } from "@/src/server/repos/sessions";
-import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
-import { summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
+import { debutDesDerniersTours, debutDeTourJusqua, listJournalDesQuetes, listSessionEvents, listSessionEventsDepuis, type SessionEventRow } from "@/src/server/repos/sessions";
+import { versJournal } from "@/src/server/services/finDuJournal";
+import { undoneEventIds } from "@/src/core/rules/turnUndo";
+import { heureDuTour, summarizeTurns, timeChipText } from "@/src/core/rules/turnSummary";
 import { etatDesOffres, type EtatOffre } from "@/src/core/rules/soloQuests";
 import { recompensesNegociees } from "@/src/core/rules/questReward";
 import type { GameTime } from "@/src/core/rules/scene";
@@ -304,6 +305,46 @@ export async function buildFilForSession(supabase: TypedClient, sessionId: strin
   return withTurnSummaries(visibleInFil(events), maintenant, replier, notesDeCombat);
 }
 
+/** V4-374 — Les tours montrés à l'ouverture de l'écran, et ajoutés à chaque « Plus ancien ». */
+export const TOURS_DU_FIL = 40;
+
+/** Comment lire le fil : ce que la route passe à chacune de ses lectures. */
+export interface LectureDuFil {
+  maintenant: GameTime | null;
+  replier: boolean;
+  notesDeCombat: boolean;
+}
+
+/**
+ * V4-374 — Le fil à l'ouverture : les derniers tours, pas toute la partie. `depuis` est le début du plus ancien tour
+ * rendu, ou 0 quand il n'y a rien avant. `depuis` donné : tout ce que l'écran montre déjà, relu d'un coup (un tour
+ * annulé, une offre répondue changent un élément ancien). `ecritDepuis` : le journal d'un combat, de son début.
+ */
+export async function buildFilOuverture(supabase: TypedClient, sessionId: string, p: LectureDuFil & { depuis?: number; ecritDepuis?: string }): Promise<{ items: FilItem[]; depuis: number }> {
+  const debut = p.ecritDepuis !== undefined ? 0 : (p.depuis ?? (await debutDesDerniersTours(supabase, sessionId, TOURS_DU_FIL)) ?? 0);
+  const events = await listSessionEventsDepuis(supabase, sessionId, debut, p.ecritDepuis === undefined ? {} : { ecritDepuis: p.ecritDepuis });
+  return { items: withTurnSummaries(visibleInFil(events), p.maintenant, p.replier, p.notesDeCombat), depuis: debut };
+}
+
+/**
+ * V4-374 — Les tours d'avant `avant` (le début du plus ancien tour connu de l'écran). Ce qui s'est passé depuis peut
+ * encore y toucher : une annulation, la réponse à une offre. On le relit donc, champs utiles seulement.
+ */
+export async function buildFilAvant(supabase: TypedClient, sessionId: string, avant: number, p: Omit<LectureDuFil, "maintenant">): Promise<{ items: FilItem[]; depuis: number }> {
+  const debut = (await debutDesDerniersTours(supabase, sessionId, TOURS_DU_FIL, avant)) ?? 0;
+  const [lus, ensuite] = await Promise.all([listSessionEventsDepuis(supabase, sessionId, debut, { jusqua: avant }), listJournalDesQuetes(supabase, sessionId, avant)]);
+  // Le premier tour déjà connu ne sert qu'à fermer le dernier de cette page : son heure de début est celle de sa fin.
+  const suivant = lus.find((e) => e.seq === avant);
+  const events = lus.filter((e) => e.seq < avant);
+  const vivants = new Set(visibleInFil([...events, ...ensuite]).map((e) => e.id));
+  return {
+    items: withTurnSummaries(events.filter((e) => vivants.has(e.id)), suivant ? heureDuTour(versJournal(suivant)) : null, p.replier, p.notesDeCombat, ensuite.filter((e) => vivants.has(e.id))).map((i) =>
+      i.kind === "turn_summary" ? { ...i, last: false, aRaconter: null } : i
+    ),
+    depuis: debut,
+  };
+}
+
 /**
  * V4-166 — la ligne d'une modification de combat pour le journal du MJ, ou `null` quand elle n'apporte rien :
  * sans note, ou la note des effets d'un jet ciblé (« Cibler — … »), que le jet et son application disent déjà.
@@ -327,7 +368,7 @@ export function noteDeCombat(payload: Record<string, unknown>): { note: string; 
  *
  * Ne couvre pas : un élément plus ancien que ce tour dont l'état change (une
  * carte d'offre de quête répondue, l'ouverture racontée après coup, un tour
- * annulé). Ces gestes-là relisent tout le fil, sans `apres`.
+ * annulé). Ces gestes-là relisent tout ce que l'écran montre (`buildFilOuverture`, V4-374).
  */
 export async function buildFilApres(
   supabase: TypedClient,
@@ -343,8 +384,6 @@ export async function buildFilApres(
   return { items: withTurnSummaries(visibleInFil(events), maintenant, replier, notesDeCombat), depuis: debut };
 }
 
-const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
-
 /**
  * V3.2-27 (ADR 0114) — le fil avec la ligne de chaque tour. Dans un tour, les
  * changements du moteur et du monde passent dans cette ligne au lieu de
@@ -359,12 +398,14 @@ const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.se
  * V4-166 : `notesDeCombat`, le journal du MJ seulement (la route le vérifie) : les notes des modifications de
  * combat (`noteDeCombat`). Jamais pour une joueuse : ces lignes portent les PV et les gestes des adversaires.
  */
-export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null, replier = true, notesDeCombat = false): FilItem[] {
+export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null, replier = true, notesDeCombat = false, ensuite: readonly SessionEventRow[] = []): FilItem[] {
   const journal = events.map(versJournal);
   const resumes = replier ? summarizeTurns(journal, maintenant) : [];
   // V3.2-94 : l'état de chaque carte d'offre, lu une fois pour tout le fil.
-  const offres = etatDesOffres(journal);
-  const negociees = recompensesNegociees(journal);
+  // V4-374 : `ensuite`, ce que des tours plus récents, non rendus ici, ont répondu à ces offres.
+  const quetes = [...journal, ...ensuite.map(versJournal)];
+  const offres = etatDesOffres(quetes);
+  const negociees = recompensesNegociees(quetes);
   const parFin = new Map(resumes.map((r) => [r.afterEventId, r]));
   // Le début du premier tour : avant lui, rien n'est replié.
   const premierTour = events.find((e) => e.id === resumes[0]?.startEventId)?.seq ?? Infinity;

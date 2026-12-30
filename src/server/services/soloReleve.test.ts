@@ -32,7 +32,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
   insertSessionEvent: async (_s: unknown, p: { sessionId: string; payload: { changes_text: string[] } }) => {
     faits.push(`fait:${p.sessionId}:${p.payload.changes_text[0]}`);
   },
-  listSessionEvents: async () => [],
+  listJournalDUneVie: async () => [],
   endSession: async (_s: unknown, id: string) => {
     faits.push(`fin-session:${id}`);
   },

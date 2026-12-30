@@ -413,7 +413,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-320](backlog-v4/15-la-plume-du-moteur/320-la-premiere-vue.md) | ☑ | Opus | sans | La première vue : un lieu, une personne, une créature, un objet se décrivent d'après leur fiche (tournures : Fable) | — |
 | [V4-321](backlog-v4/15-la-plume-du-moteur/321-la-vie-du-lieu.md) | ☑ | Opus | sans | La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi (tournures : Fable) | — |
 | [V4-322](backlog-v4/15-la-plume-du-moteur/322-le-rappel-d-ouverture-sans-ia.md) | ☑ | Opus | sans | Le rappel d'ouverture et le résumé de séance, composés par le moteur (tournures : Fable) | — |
-| [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☐ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
+| [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
 | [V4-366](backlog-v4/16-les-images-du-monde/366-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | — |
