@@ -397,3 +397,28 @@ describe("V4-226 — la scène dite par le moteur", () => {
     expect(scenes([geste, row({ id: "s", seq: 2, kind: "rule_application", actor: "system", payload: { du_tour: "a", scene: { texte: 3 } } })])).toEqual([null]);
   });
 });
+
+describe("V4-313 — le combat raconté", () => {
+  const ligne = "Aube attaque Loup avec Hache : 17 (dé : 12) contre CA 14 — touché.";
+  const geste = row({ id: "a", seq: 1, kind: "roll", payload: { intent: { kind: "weapon_attack", text: "je frappe" }, facts: [ligne], attack: { expression: "1d20+5", total: 17 } } });
+  const combat = (seq: number, texte: string) => row({ id: `c${seq}`, seq, kind: "rule_application", actor: "system", payload: { source: "combat_raconte", combat_de: "a", texte, tournures: ["coup:3"], changes_text: [] } });
+  const pnj = row({ id: "p", seq: 3, kind: "rule_application", actor: "system", payload: { source: "npc_turns", changes_text: ["Loup touche Aube (18 contre CA 15), 6 dégâts perforants."] } });
+
+  it("se lit sous le jet du tour, la suite d'un tour repris après le début, la scène du même tour après elles", () => {
+    const scene = row({ id: "s", seq: 6, kind: "rule_application", actor: "system", payload: { source: "presents", du_tour: "a", scene: { texte: "Le calme revient.", tournures: [], moment: { day: 1, hour: 9, minute: 0 }, meteo: null, nouvelles: [] }, changes_text: [] } });
+    const items = withTurnSummaries([geste, combat(2, "Ta hache mord."), pnj, combat(5, "Le loup réplique."), scene], null);
+    expect(items[0]).toMatchObject({ kind: "roll", scene: "Ta hache mord. Le loup réplique. Le calme revient." });
+  });
+
+  it("le total, la CA et les dégâts restent lisibles dessous, et les tournures ne partent pas", () => {
+    const envoye = JSON.stringify(withTurnSummaries([geste, combat(2, "Ta hache mord."), pnj], null));
+    expect(envoye).toContain(ligne);
+    expect(envoye).toContain("Loup touche Aube (18 contre CA 15), 6 dégâts perforants.");
+    expect(envoye).not.toContain("coup:3");
+  });
+
+  it("cède la place à un récit d'IA", () => {
+    const items = withTurnSummaries([geste, combat(2, "Ta hache mord."), row({ id: "n", seq: 4, kind: "narration", actor: "ai", payload: { from_event: "a", text: "Le loup recule." } })], null);
+    expect(JSON.stringify(items)).not.toContain("Ta hache mord");
+  });
+});

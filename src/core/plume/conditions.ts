@@ -21,6 +21,9 @@ import type { NiveauDeLangue } from "./niveauDeLangue";
 export type MomentDuJour = "aube" | "matin" | "midi" | "apres_midi" | "soir" | "nuit";
 export type Foule = "vide" | "seul" | "peu" | "du_monde" | "plein";
 
+export type TypeDeDegats = "acid" | "bludgeoning" | "cold" | "fire" | "force" | "lightning" | "necrotic" | "piercing" | "poison" | "psychic" | "radiant" | "slashing" | "thunder";
+/** Les états que le combat raconte ; les autres restent aux chiffres. */
+export type EtatDuCombat = "prone" | "poisoned" | "grappled" | "restrained" | "frightened" | "charmed" | "stunned" | "paralyzed" | "blinded" | "unconscious";
 /** Les quatorze types du SRD. */
 export type GenreDeCreature =
   | "beast" | "undead" | "dragon" | "giant" | "fiend" | "fey" | "celestial" | "construct" | "elemental" | "monstrosity" | "ooze" | "plant" | "aberration" | "humanoid";
@@ -60,6 +63,9 @@ export interface Axes {
   vise: "aucune" | "personne" | "chose" | "lieu" | "objet";
   /** Ce que le jet du geste mettait à l'épreuve (V4-319). */
   epreuve: "corps" | "mains" | "parole" | "bete" | "spectacle" | "soin" | "savoir" | "echange";
+  /** Le type des dégâts d'un coup, et l'état qu'il laisse (V4-313) : les clés des règles. */
+  degats: TypeDeDegats;
+  etat: EtatDuCombat;
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -75,6 +81,16 @@ export const DRAPEAUX = [
   "deux_traits", "vole", "nage", "fouit", "grimpe", "cuirasse",
   // Le geste du personnage porte ses paroles, dites entre guillemets (V4-319).
   "cite",
+  // Le coup (V4-313) : tiré ou lancé, un sort, arrêté par une réaction, qui porte.
+  "tir", "sort", "pare", "touche",
+  // Ce qui l'a arrêté, quand la marge le dit.
+  "bouclier", "armure", "abri",
+  // La gravité en deux crans ; et la cible était déjà mal en point.
+  "benin", "grave", "deja_blesse",
+  // Le réglage de violence crue ; une lame ou une pointe sur une créature qui saigne.
+  "crue", "sanglant",
+  // La cible vient d'être nommée dans la phrase d'avant.
+  "repris",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -118,6 +134,11 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   grandeur: { petit: true, moyen: true, grand: true },
   vise: { aucune: true, personne: true, chose: true, lieu: true, objet: true },
   epreuve: { corps: true, mains: true, parole: true, bete: true, spectacle: true, soin: true, savoir: true, echange: true },
+  degats: {
+    acid: true, bludgeoning: true, cold: true, fire: true, force: true, lightning: true, necrotic: true, piercing: true, poison: true, psychic: true, radiant: true,
+    slashing: true, thunder: true,
+  },
+  etat: { prone: true, poisoned: true, grappled: true, restrained: true, frightened: true, charmed: true, stunned: true, paralyzed: true, blinded: true, unconscious: true },
 };
 
 export const CONDITIONS: ReadonlySet<string> = new Set([...Object.entries(VALEURS).flatMap(([axe, v]) => Object.keys(v).map((x) => `${axe}:${x}`)), ...DRAPEAUX]);

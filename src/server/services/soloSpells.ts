@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -953,10 +955,14 @@ export async function castSoloSpell(
       }
     }
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
-    facts.push(
+    const ligneDuSort =
       `${who} lance ${spell.label}${sur} : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
-        (acVise === null ? "" : ` contre CA ${acVise}${abriLu} — ${verdict === "hit" ? "touché" : "raté"}`) +
-        `${crit}.`
+      (acVise === null ? "" : ` contre CA ${acVise}${abriLu} — ${verdict === "hit" ? "touché" : "raté"}`) +
+      `${crit}.`;
+    facts.push(
+      verdict === null || acVise === null || !target
+        ? ligneDuSort
+        : dire({ sorte: "coup", texte: ligneDuSort, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(target.id, target.label), moyen: { cle: "", nom: spell.label }, issue: verdict !== "hit" ? (attack.isCriticalFail ? "fumble" : "echec") : attack.isCritical ? "critique" : "reussite", mesures: { total: attack.total, dd: acVise }, circonstances: ["sort"] })
     );
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
     detail.ac = acVise;
@@ -1124,10 +1130,10 @@ export async function castSoloSpell(
       if (appuyee !== null) facts.push(`Sort mineur appuyé : ${cible.label} subit quand même la moitié des dégâts.`);
       const abriDex = abris.get(cible.id) ?? 0;
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
-      facts.push(
+      const ligneDeLaCible =
         `${cible.label} : sauvegarde ${jet.automatic ? (!jet.passed ? "ratée d'office (ses états)" : jet.legendary_resistance ? "réussie (Résistance légendaire)" : "réussie d'office (cible combattue)") : jet.passed ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatic ? ` (abri : +${abriDex})` : ""}` +
-          (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
-      );
+        (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".");
+      facts.push(dire({ sorte: "sauvegarde_au_sort", texte: ligneDeLaCible, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(cible.id, cible.label), moyen: { cle: "", nom: spell.label }, issue: jet.passed ? "reussite" : "echec", ...(amount > 0 ? { mesures: { degats: amount } } : {}) }));
       const hint = indices.get(cible.id);
       if (hint) facts.push(hint);
       issues.push({ id: cible.id, label: cible.label, passed: jet.passed, damage: amount });

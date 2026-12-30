@@ -1,4 +1,5 @@
 import "server-only";
+import { raconterLeCombat } from "@/src/server/services/combatRaconte";
 import { MARQUE_BRULE, auFeuSurLePlan } from "@/src/core/rules/toileQuiBrule";
 import { effondrerLesZonesDe, eteindreLesFeuxDe, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { MARQUE_EFFONDREE } from "@/src/core/rules/toileSansAppui";
@@ -218,6 +219,9 @@ import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNa
 import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { deNom } from "@/src/core/plume/accord";
+import { rangerLesFaits, type Circonstance, type FaitNarrable, type Issue } from "@/src/core/plume/fait";
+import { ceQuiArrete, partDesPv, refDeLigne, saigne, surLesLignes } from "@/src/server/services/faitsDuCombat";
+import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { conduiteDuTour, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -379,7 +383,9 @@ function repeteDuMot(lance: { motDePouvoir?: { tenus: readonly { repeatSave?: { 
  * les lignes sont écrites. Rien n'est relu sans cavalier au combat.
  */
 export async function jouerTourDesPnj(supabase: TypedClient, params: ParametresDuTourDesPnj): Promise<string[]> {
-  const faits = await jouerTourDesPnjSansSelles(supabase, params);
+  // V4-313 : les faits typés de ce tour-ci, pour son événement au journal.
+  const faits = await recueillir(() => jouerTourDesPnjSansSelles(supabase, params), faitsRecueillis());
+  if (faits.length > 0 || params.aRaconter) await raconterLeCombat(supabase, { campaignId: params.campaignId, enPlus: params.aRaconter ?? [] });
   try {
     const selles = await chutesDeSelleApres(supabase, params);
     return selles.length > 0 ? [...faits, ...selles] : faits;
@@ -418,6 +424,11 @@ async function jouerTourDesPnjSansSelles(
     locale?: Locale;
     /** V3.2-68 : au premier round, seuls ceux qui précèdent le personnage dans l'ordre jouent, et le round ne change pas. */
     avantLePjSeulement?: boolean;
+    /**
+     * V4-313 : le personnage vient de faire un geste de combat, à raconter même si aucun PNJ n'agit. Les faits de son
+     * tour que le journal n'a pas encore (une attaque d'opportunité subie) ; vide, il n'y en a pas.
+     */
+    aRaconter?: readonly FaitNarrable[];
     /**
      * V3.2-221 : la reprise après la fenêtre de réaction. Ceux qui avaient déjà joué sont passés ; le coup en
      * attente (`scene.npcEnPause`) est tranché par `touche` ; `bonusCaPj` (Bouclier) vaut pour le reste du tour.
@@ -1990,7 +2001,7 @@ async function jouerTourDesPnjSansSelles(
   const pretOublie = !enAttente && scene.npcEnPause?.pret && scene.npcEnPause.combatId === combat.id ? scene.npcEnPause.pnjParticipantId : null;
   // Celui qui ne faisait que se déplacer (`vers`) rejouera son tour normalement : rien à achever.
   if (oubliee && !scene.npcEnPause?.vers && (pv.get(oubliee.id) ?? 0) > 0) {
-    faits.push(`${oubliee.label} s'enfuit.`);
+    faits.push(dire({ sorte: "fuite", acteur: refDeLigne(oubliee, pj.entity_id), texte: `${oubliee.label} s'enfuit.` }));
     present = present.filter((p) => p.entityId !== oubliee.entity_id);
   }
   // V4-67 : les actions préparées (Se tenir prêt). Celle du personnage attend son déclencheur pendant ce tour.
@@ -2392,6 +2403,27 @@ async function jouerTourDesPnjSansSelles(
     }
     return { degats: reste, phrase };
   };
+  /** V4-313 — un coup et sa ligne de chiffres : la ligne va au journal, le fait typé à côté, pour la plume. */
+  const direLeCoup = (ligne: string, c: { pnj: CombatParticipantRow; cible: CombatParticipantRow; arme?: string; type?: string; total: number; ca: number | null; naturel: number; issue: Issue; degats?: number; circonstances?: readonly Circonstance[] }): string => {
+    const porte = c.issue === "reussite" || c.issue === "critique";
+    const part = porte ? partDesPv(c.degats ?? 0, c.cible.hp_max) : undefined;
+    return dire({
+      sorte: "coup", acteur: refDeLigne(c.pnj, pj.entity_id), cible: refDeLigne(c.cible, pj.entity_id), texte: ligne, issue: c.issue,
+      ...(c.arme ? { moyen: { cle: c.type ?? "", nom: c.arme } } : {}),
+      mesures: { total: c.total, de: c.naturel, ...(c.ca !== null ? { dd: c.ca } : {}), ...(porte && c.degats ? { degats: c.degats } : {}), ...(part !== undefined ? { part_pv: part } : {}) },
+      circonstances: [
+        ...(c.circonstances ?? []),
+        ...(c.cible.id === pj.id || saigne(typesDeLaSource(c.cible).typesDeCreature) ? (["saigne"] as const) : []),
+        ...(c.cible.hp_max && (pv.get(c.cible.id) ?? 0) <= c.cible.hp_max / 2 ? (["deja_blesse"] as const) : []),
+      ],
+    });
+  };
+  /** Le coup que la réaction du personnage tenait en suspens, tranché : manqué, c'est elle qui l'a arrêté. */
+  const coupRepris = (ligne: string, e: NonNullable<typeof scene.npcEnPause>, pnj: CombatParticipantRow, cible: CombatParticipantRow, touche: boolean, degats: number): string =>
+    direLeCoup(ligne, {
+      pnj, cible, ...(e.action ? { arme: e.action } : {}), type: clesDesTypesDeDegats(e.types)[0], total: e.total, ca: e.ca, naturel: e.naturel, degats,
+      issue: !touche ? "echec" : e.critique ? "critique" : "reussite", circonstances: touche ? [] : ["pare"],
+    });
   /**
    * V4-224 — `opts.des` : les dés du premier coup, rejoués (l'attaque détournée sur un allié garde son jet) ;
    * `opts.sansDetour` : la nouvelle cible ne détourne pas à son tour.
@@ -2541,6 +2573,9 @@ async function jouerTourDesPnjSansSelles(
       const jet = resoudreAttaquePnj(attaqueJouee, ca, des.rng, sauvegardes, avantageDesMarques, optionsDuJet);
       const siSauvegardeReussie = (ability: Ability) =>
         resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, avantageDesMarques, optionsDuJet);
+      const tir = attaque.ranged && !attaque.melee;
+      const leCoup = { pnj, cible, arme: attaque.name, type: jet.typesPortes[0] ?? attaque.damage[0]?.type.toLowerCase(), total: jet.total, ca, naturel: jet.naturel };
+      const enTir: Circonstance[] = tir ? ["tir"] : [];
       const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
       const abriLu = abri > 0 ? ` (${abriDAura.bonus >= abri && abriDAura.source ? `${nomDeLAbri(abri)?.toLowerCase()}, ${abriDAura.source}` : duLieu && duLieu.bonus >= abri ? `${nomDeLAbri(abri)?.toLowerCase()}, ${duLieu.source}` : "abri"} : +${abri})` : "";
       const suites = [
@@ -2566,7 +2601,7 @@ async function jouerTourDesPnjSansSelles(
             etatsPoses.set(cible.id, [...(etatsPoses.get(cible.id) ?? []), SHIELD_MARKER]);
           }
           const comment = parade.bouclier ? `il lance Bouclier (${abilityName(parade.nom)}, +5 à la CA, ${parade.ca})` : parade.reaction ? `${abilityName(parade.nom)} : CA ${parade.ca}` : `son Bouclier tient encore, CA ${parade.ca}`;
-          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu} — paré : ${cible.label} réagit (${comment}).`);
+          faits.push(direLeCoup(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu} — paré : ${cible.label} réagit (${comment}).`, { ...leCoup, issue: "echec", circonstances: ["pare", ...enTir] }));
           avant = "";
           continue;
         }
@@ -2609,7 +2644,7 @@ async function jouerTourDesPnjSansSelles(
           return true;
         }
         if (!fenetre.touche) {
-          faits.push(`${phrase} — raté (réaction).`);
+          faits.push(direLeCoup(`${phrase} — raté (réaction).`, { ...leCoup, issue: "echec", circonstances: ["pare", ...enTir] }));
           avant = "";
           continue;
         }
@@ -2717,10 +2752,17 @@ async function jouerTourDesPnjSansSelles(
           degats = fenetre.degats;
         }
       }
-      faits.push(
+      const ligneDuCoup =
         `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
-          `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
-          (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}${deviation ? deviation.phrase : ""}` : "")
+        `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
+        (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}${deviation ? deviation.phrase : ""}` : "");
+      faits.push(
+        jet.touche === null
+          ? ligneDuCoup
+          : direLeCoup(ligneDuCoup, {
+              ...leCoup, degats, issue: jet.critique ? "critique" : jet.touche ? "reussite" : jet.naturel === 1 ? "fumble" : "echec",
+              circonstances: [...enTir, ...(!jet.touche && ca !== null ? ceQuiArrete({ total: jet.total, ca, abri, fiche: ficheCible }) : [])],
+            })
       );
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
@@ -5598,7 +5640,7 @@ async function jouerTourDesPnjSansSelles(
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
       const degatsRepris = Math.max(0, params.reprise?.degats ?? enAttente.degats);
-      faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
+      faits.push(coupRepris(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`, enAttente, pnj, pj, true, degatsRepris));
       await toucher(pj, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
       eteindreDefensesMulti(enAttente.legendaire.finissantAvant);
       if (enAttente.legendaire.fin) {
@@ -5678,7 +5720,7 @@ async function jouerTourDesPnjSansSelles(
         else faits.push(`${pj.label} garde son action prête.`);
         if ((pv.get(pnj.id) ?? 0) <= 0) continue;
         if (enAttente.pret.declencheur === "sortie") {
-          faits.push(`${pnj.label} s'enfuit.`);
+          faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} s'enfuit.` }));
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
         }
@@ -5697,7 +5739,7 @@ async function jouerTourDesPnjSansSelles(
       if (enAttente.opportunite) {
         if ((pv.get(pnj.id) ?? 0) <= 0) continue;
         if (!enAttente.vers) {
-          faits.push(`${pnj.label} s'enfuit.`);
+          faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} s'enfuit.` }));
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
         }
@@ -5786,10 +5828,10 @@ async function jouerTourDesPnjSansSelles(
         const reussi = params.reprise!.reussi ?? false;
         const degatsCoup = reussi ? sc.degats : enAttente.degats;
         const etatsCoup = reussi ? sc.etats : (enAttente.etats ?? []);
-        faits.push(
+        const ligneDuCoup =
           `${enAttente.phrase}. Dégâts : ${degatsCoup}${enAttente.types ? ` ${enAttente.types}` : ""}.` +
-            ` ${pj.label} ${reussi ? "réussit finalement" : "rate, même après sa réaction,"} sa sauvegarde de ${ABILITY_LABELS[sc.ability]}${etatsCoup.length > 0 ? ` : ${etatsCoup.map(etatFr).join(", ")}` : ""}.`
-        );
+          ` ${pj.label} ${reussi ? "réussit finalement" : "rate, même après sa réaction,"} sa sauvegarde de ${ABILITY_LABELS[sc.ability]}${etatsCoup.length > 0 ? ` : ${etatsCoup.map(etatFr).join(", ")}` : ""}.`;
+        faits.push(coupRepris(ligneDuCoup, enAttente, pnj, pj, true, degatsCoup));
         await toucher(pj, degatsCoup, etatsCoup, clesDesTypesDeDegats(enAttente.types), enAttente.parts);
         if (enAttente.action) bloquerLesSoins(pnj, pj, enAttente.action);
         const restantesCoup = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
@@ -5824,10 +5866,11 @@ async function jouerTourDesPnjSansSelles(
         }
         if (fenetre?.kind === "continue") degatsRepris = fenetre.degats;
       }
-      if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
-      else if (!enAttente.parBouclier && !parUnDouble) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      const vise = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      if (enAttente.surLesDegats) faits.push(coupRepris(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`, enAttente, pnj, vise, true, degatsRepris));
+      else if (!enAttente.parBouclier && !parUnDouble) faits.push(coupRepris(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`, enAttente, pnj, vise, touche, degatsRepris));
       // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
-      const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      const frappe = vise;
       if (touche && params.reprise!.prisPar && frappe.id !== pj.id) {
         gardeProjeteeSur = frappe.id;
         gardeDuCoup = params.reprise!.prisPar.key;
@@ -6146,7 +6189,7 @@ async function jouerTourDesPnjSansSelles(
       else {
         retirerMarque(pnj, "prone");
         demiVitesse = true;
-        faits.push(`${pnj.label} se relève.`);
+        faits.push(dire({ sorte: "se_releve", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} se relève.` }));
       }
     }
     const maitre = maitreDuFamilier.get(pnj.entity_id);
@@ -6418,10 +6461,10 @@ async function jouerTourDesPnjSansSelles(
         const lu = `moral : ${jet.total} (dé : ${jet.naturel}) contre DD ${jet.dd}`;
         if (apres.etat === "fuite") motifDeFuite = `perd courage (${lu})`;
         if (apres.etat === "rendu") {
-          faits.push(`${pnj.label} perd courage (${lu}) et se rend.`);
+          faits.push(dire({ sorte: "reddition", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} perd courage (${lu}) et se rend.` }));
           continue;
         }
-        if (!motifDeFuite) faits.push(`${pnj.label} tient bon (${lu}).`);
+        if (!motifDeFuite) faits.push(dire({ sorte: "tient_bon", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} tient bon (${lu}).` }));
       }
     }
     // V4-78 : une proie levée au bout d'une traque ne se bat pas.
@@ -6437,14 +6480,14 @@ async function jouerTourDesPnjSansSelles(
       // V4-184 : l'horriflamme fuit par la Foulée éthérée (son action, un téléport : ni prise ni attaque d'opportunité).
       const foulee = fouleesEtherees.get(pnj.entity_id);
       if (foulee) {
-        faits.push(`${pnj.label} ${motifDeFuite} et s'efface dans le plan éthéré (${abilityName(foulee.nom)}) : il quitte le combat.`);
+        faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} ${motifDeFuite} et s'efface dans le plan éthéré (${abilityName(foulee.nom)}) : il quitte le combat.` }));
         for (const x of prises.filter((y) => y.cibleId === pnj.id)) lacherLaPrise(x, pnj, lignes.find((l) => l.id === x.sourceId) ?? pnj);
         present = present.filter((p) => p.entityId !== pnj.entity_id);
         continue;
       }
       if (clesDEtats(pnj).includes("grappled")) {
         // V4-68 : empoigné, il ne peut pas s'éloigner : il se débat d'abord ; dégagé, il s'enfuit.
-        faits.push(`${pnj.label} ${motifDeFuite} et veut s'enfuir, mais il est empoigné.`);
+        faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), circonstances: ["retenu"], texte: `${pnj.label} ${motifDeFuite} et veut s'enfuir, mais il est empoigné.` }));
         const fiche = statblocks.get(pnj.entity_id);
         // V4-150 : pas de fenêtre ici (la fuite suivrait la reprise) : le test de dégagement se joue d'un trait.
         if (!fiche || (await seDegager(pnj, fiche, false)) !== true) continue;
@@ -6501,7 +6544,7 @@ async function jouerTourDesPnjSansSelles(
       const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj), milieuDe(pnj)) : null;
       if (desengage) {
         depenserActionBonus(pnj, desengage.usage);
-        faits.push(`${pnj.label} ${motifDeFuite}, se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.`);
+        faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} ${motifDeFuite}, se désengage (${abilityName(desengage.nom)}, action bonus) et s'enfuit.` }));
         present = present.filter((p) => p.entityId !== pnj.entity_id);
         continue;
       }
@@ -6510,7 +6553,7 @@ async function jouerTourDesPnjSansSelles(
         pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true };
         break;
       }
-      faits.push(`${pnj.label} ${motifDeFuite} et s'enfuit.`);
+      faits.push(dire({ sorte: "fuite", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} ${motifDeFuite} et s'enfuit.` }));
       present = present.filter((p) => p.entityId !== pnj.entity_id);
       continue;
     }
@@ -6834,7 +6877,7 @@ async function jouerTourDesPnjSansSelles(
             approche = ` s'approche (${metresFr(m.metres)}) et`;
             atteint = m.contact;
             if (!m.contact) {
-              faits.push(`${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).`);
+              faits.push(dire({ sorte: "approche", acteur: refDeLigne(pnj, pj.entity_id), cible: refDeLigne(cible, pj.entity_id), texte: `${pnj.label} s'approche de ${cible.label} (${metresFr(m.metres)}).` }));
               continue;
             }
           }
@@ -7480,7 +7523,7 @@ async function jouerTourDesPnjSansSelles(
       const m = surLePlan ? allerVers(plan!, at, pnj.id, pj.id, vitesse) : null;
       if (m) await deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
-      faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
+      faits.push(dire({ sorte: "approche", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.` }));
       // V4-67 : il arrive vers le personnage, qui guettait l'approche.
       if (await surveiller("approche", pnj)) break;
       continue;
@@ -7588,7 +7631,7 @@ async function jouerTourDesPnjSansSelles(
 
     // V4-67 : sans plan, « s'approche et attaque » : l'approche déclenche ce que le personnage tenait prêt, avant le coup.
     if (!surLePlan && action.approche && prepPj?.declencheur === "approche") {
-      faits.push(`${pnj.label} s'approche.`);
+      faits.push(dire({ sorte: "approche", acteur: refDeLigne(pnj, pj.entity_id), texte: `${pnj.label} s'approche.` }));
       present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "engaged" } : p));
       if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj, action.attack, zone).map((a) => a.name) })) break;
       faits.pop();
@@ -7800,7 +7843,7 @@ async function jouerTourDesPnjSansSelles(
   // Ou bien le personnage est à terre et personne ne se bat plus de son côté.
   const perdu = !gagne && ((pv.get(pj.id) ?? 0) <= 0 || pjAssomme) && lignes.filter((p) => campDe(p) === campDe(pj) && p.id !== pj.id).every((p) => !auCombat(p));
   const fini = pause === null && (gagne || perdu);
-  if (fini && gagne) faits.push("Le combat est terminé.");
+  if (fini && gagne) faits.push(dire({ sorte: "fin_du_combat", texte: "Le combat est terminé." }));
   if (fini && perdu) faits.push(`Le combat est terminé : ${pj.label} est ${pjAssomme ? "sans connaissance" : "à terre"}, et personne ne se bat plus de son côté.`);
   // V4-70 : le tour du personnage commence, ses Sapes posées au round d'avant tombent (« jusqu'au début de votre prochain tour »).
   // V4-66 : son esquive aussi (la marque sur sa ligne, `bearer`).
@@ -8120,6 +8163,7 @@ async function jouerTourDesPnjSansSelles(
   if (fini && capture) faits.push(await emmenerEnCaptivite(supabase, { campaignId: params.campaignId, callerId: params.callerId, ...capture }));
 
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  const types = rangerLesFaits(surLesLignes(faitsRecueillis(), lignes, pj.entity_id), [...faits, ...changes]);
   const evenement = await insertSessionEvent(supabase, {
     sessionId,
     seq: await nextEventSeq(supabase, sessionId),
@@ -8170,6 +8214,7 @@ async function jouerTourDesPnjSansSelles(
       ...(enAttente?.pret ? { reprise_pret: { pnj_participant_id: enAttente.pnjParticipantId, cible_label: enAttente.pret.cibles.includes(params.reprise?.pret?.cibleId ?? "") ? (lignes.find((l) => l.id === params.reprise?.pret?.cibleId)?.label ?? null) : null, recul: enAttente.pret.cibles.length === 0 && (params.reprise?.pret?.cibleId ?? null) !== null } } : {}),
       ...(pretOublie ? { reprise_pret: { pnj_participant_id: pretOublie, cible_label: null } } : {}),
       changes_text: [...faits, ...changes],
+      ...(types ? { types } : {}),
       hints_text: [],
       ignored_text: [],
       // Les sacs d'autres fiches que le tour a remplis (un voleur), pour « Annuler ce tour ».
