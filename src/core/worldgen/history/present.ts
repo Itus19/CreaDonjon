@@ -1,3 +1,4 @@
+import type { FaitsDeParente } from "../parente";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
@@ -80,6 +81,8 @@ export interface PresentDeVille {
   marqueDeLaTerre: TerreMarqueePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
+  /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
+  parente: FaitsDeParente | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -230,8 +233,16 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    parente: parenteDuResume(present.kinship, siteId),
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
+}
+
+/** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
+function parenteDuResume(villes: NonNullable<HistorySummary["present"]>["kinship"], siteId: string): FaitsDeParente | null {
+  if (!villes) return null;
+  const [, terre, auLoin, faim] = villes.find((v) => v[0] === siteId) ?? [siteId, 0, 0, 0];
+  return { ...(terre === 0 ? {} : { land: terre === 1 ? ("short" as const) : ("ample" as const) }), ...(auLoin ? { away: true as const } : {}), ...(faim ? { hungry: true as const } : {}) };
 }
 
 /** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
@@ -321,6 +332,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.puissance ? { power: present.puissance } : {}),
     ...(present.magie ? { magic: present.magie } : {}),
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
+    ...(present.parente ? { kinship: present.parente } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

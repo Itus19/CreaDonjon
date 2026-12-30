@@ -1,7 +1,7 @@
 import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
 import { cleDeDemande, demandeDeLaCle, quiReclame, reponseALaDemande, voixQuiLAdmet, type Demande, type SituationDesDemandes } from "../../demandes";
 import { vestigeDonneRaison } from "../../deplacements";
-import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDesGroupes } from "../../groupes";
+import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDeForme, type VilleDesGroupes } from "../../groupes";
 import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { NB_INTIMES } from "../../intime";
@@ -92,10 +92,26 @@ export function travailContestations(world: AbstractWorld, monde: MondeSim): Tra
   };
 }
 
-/** L'année où elle tombe, une ville de l'histoire se lit comme la page d'une ville : mêmes groupes, même forme. */
-export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: TravailContestations, i: number, enGuerre: boolean): VilleDesGroupes {
+/** Ce qui suffit à lire la forme de la société de la ville `i` : sans ses groupes, dix fois moins de travail (V4-328 le lit pour toutes les villes). */
+export function formeLueDansLHistoire(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): VilleDeForme {
   const m = state.moeurs;
   const tranche = (v: readonly number[] | undefined, n: number): (number | null)[] => (v ? v.slice(i * n, (i + 1) * n) : new Array<null>(n).fill(null));
+  const e = state.politique.maitre[i]!;
+  const loiDeServitude = e < 0 ? undefined : state.servitude?.formes[e];
+  return {
+    population: state.population.pop[i]!,
+    richesse: Math.min(1, Math.max(-1, state.economie.richesse[i]! - 1)),
+    emprise: e < 0 ? 0 : 2 * poigneDe(m?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1,
+    valeurs: [...tranche(m?.villes, NB_AXES), ...tranche(m?.intimes, NB_INTIMES), ...tranche(m?.valeurs, NB_NOUVELLES_VALEURS)],
+    classes: state.societe ? classesDeLaVille(state, monde, i, enGuerre) : null,
+    institutions: (state.societe?.villes[i] ?? []).map(([rang, force]) => ({ cle: CLES_D_INSTITUTIONS[rang]!, force })),
+    asservis: state.servitude?.asservis[i] ?? 0,
+    servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
+  };
+}
+
+/** L'année où elle tombe, une ville de l'histoire se lit comme la page d'une ville : mêmes groupes, même forme. */
+export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: TravailContestations, i: number, enGuerre: boolean): VilleDesGroupes {
   const p = state.population;
   const K = p.nbParts;
   let premier = 0;
@@ -103,19 +119,11 @@ export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: Trava
   const peuples: { cle: string; part: number; regne: boolean }[] = [];
   for (let k = 0; k < monde.peupleIds.length; k++) if (p.parts[i * K + k]! >= PART_D_UN_GROUPE) peuples.push({ cle: monde.peupleIds[k]!, part: p.parts[i * K + k]!, regne: k === premier });
   const e = state.politique.maitre[i]!;
-  const loiDeServitude = e < 0 ? undefined : state.servitude?.formes[e];
   return {
-    population: p.pop[i]!,
-    richesse: Math.min(1, Math.max(-1, state.economie.richesse[i]! - 1)),
-    emprise: e < 0 ? 0 : 2 * poigneDe(m?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1,
-    valeurs: [...tranche(m?.villes, NB_AXES), ...tranche(m?.intimes, NB_INTIMES), ...tranche(m?.valeurs, NB_NOUVELLES_VALEURS)],
-    classes: state.societe ? classesDeLaVille(state, monde, i, enGuerre) : null,
-    institutions: (state.societe?.villes[i] ?? []).map(([rang, force]) => ({ cle: CLES_D_INSTITUTIONS[rang]!, force })),
+    ...formeLueDansLHistoire(state, monde, i, enGuerre),
     metiers: t.metiers[i]!,
     fois: foisDeLaVille(state, i, e),
     peuples,
-    asservis: state.servitude?.asservis[i] ?? 0,
-    servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
     traces: new Set((state.reponses?.traces[i] ?? []).map((x) => CLES_DE_TRACES[x[0]]!)),
     bandes: (state.bandes ?? []).filter((b) => b.origine === i || b.liens.includes(i)).map((b) => ({ cle: b.id, effectif: b.effectif })),
     maisons: [],

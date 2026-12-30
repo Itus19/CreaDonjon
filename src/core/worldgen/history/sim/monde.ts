@@ -1,4 +1,5 @@
 import type { CranDeGuilde } from "../../guilde";
+import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
 import { denreesAlterees } from "../../../economie/alterees";
 import { DROGUES_DU_BIOME } from "../../../economie/familles";
@@ -49,6 +50,8 @@ export interface MondeSim {
   guilde?: CranDeGuilde;
   /** V4-277 — le réglage du monde ; absent : simple, aucune contestation. */
   politique?: CranDePolitique;
+  /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
+  parente?: ReglageDeParente;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
   siteIds: readonly string[];
   /** V3.2-189 — 1 : un emplacement libre, une ville que la carte ne connaît pas. */
@@ -317,6 +320,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     graine: world.seed,
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
+    ...(world.parente ? { parente: world.parente } : {}),
     peupleIds,
     naissances,
     memoire,

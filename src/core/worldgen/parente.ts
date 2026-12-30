@@ -3,7 +3,7 @@ import type { FormeDeSociete } from "./groupes";
 import type { UsagesDeLIntime } from "./intime";
 import { VIE_DE_REFERENCE } from "./longevite";
 import { CLASSES } from "./societe";
-import { rangDeValeur, type Valeur } from "./valeurs";
+import { VALEURS, type Valeur } from "./valeurs";
 
 /**
  * V4-328 (`specs/societes.md` §4, ADR 0202) — la parenté d'une ville : par qui
@@ -47,8 +47,8 @@ export type CranDeParente<A extends AxeDeParente = AxeDeParente> = (typeof AXES_
 export type Parente = { [A in AxeDeParente]: CranDeParente<A> };
 export const CLES_DE_PARENTE = Object.keys(AXES_DE_PARENTE) as AxeDeParente[];
 
-/** Le réglage du monde : `simple` (le défaut) est le monde d'avant ce ticket ; `vivante` ouvre la parenté. */
-export const REGLAGES_DE_PARENTE = ["simple", "vivante"] as const;
+/** Le réglage du monde : `simple` (le défaut) est le monde d'avant ce ticket ; `alive` ouvre la parenté. */
+export const REGLAGES_DE_PARENTE = ["simple", "alive"] as const;
 export type ReglageDeParente = (typeof REGLAGES_DE_PARENTE)[number];
 
 /** Ce que le MJ écrit dans le bloc de la ville : chaque axe posé l'emporte sur l'axe déduit (§4.12). */
@@ -140,8 +140,14 @@ export function partDesPossedants(classes: readonly number[] | null): number {
 
 // ——— Les conditions —————————————————————————————————————————————————————————
 
-/** « Haute » : au-dessus ; « basse » : au-dessous de l'opposé. */
-export const SEUIL_DE_VALEUR = 0.3;
+/**
+ * « Haute » : au-dessus ; « basse » : au-dessous de l'opposé. La spec dit trois
+ * dixièmes, et c'est ce que la page d'une ville garde d'une valeur : au quart,
+ * l'histoire (qui a toutes les décimales) et la page disent la même chose.
+ */
+export const SEUIL_DE_VALEUR = 0.25;
+/** Lu des millions de fois par histoire : le rang de chaque valeur, calculé une fois. */
+const RANG = Object.fromEntries(VALEURS.map((v, a) => [v, a])) as Record<Valeur, number>;
 const GRANDE_VILLE = 10_000;
 const TIERS = 1 / 3;
 /** Au-delà, une vie est si longue que rien ne presse. */
@@ -301,11 +307,11 @@ export interface ParenteDeduite {
 
 /** La parenté d'une ville avec la raison de chaque axe. */
 export function deduireLaParente(v: VilleDeParente): ParenteDeduite {
-  const val = (cle: Valeur) => v.valeurs[rangDeValeur(cle)] ?? 0;
+  const val = (cle: Valeur) => v.valeurs[RANG[cle]] ?? 0;
   const p: Partial<Record<AxeDeParente, CranDeParente>> = {};
   const raisons: Partial<Record<AxeDeParente, RaisonDeParente>> = {};
   const lecture: Lecture = { v, haute: (c) => val(c) > SEUIL_DE_VALEUR, basse: (c) => val(c) < -SEUIL_DE_VALEUR, p: p as Partial<Parente> };
-  const lois = (Object.keys(v.lois ?? {}) as LoiDeFamille[]).filter((l) => v.lois![l]! >= ANS_POUR_L_USAGE).sort((a, b) => v.lois![b]! - v.lois![a]! || (a < b ? -1 : 1));
+  const lois = v.lois === undefined ? [] : (Object.keys(v.lois) as LoiDeFamille[]).filter((l) => v.lois![l]! >= ANS_POUR_L_USAGE).sort((a, b) => v.lois![b]! - v.lois![a]! || (a < b ? -1 : 1));
   for (const axe of ORDRE_DE_LECTURE) {
     const loi = lois.find((l) => LOIS_DE_FAMILLE[l].axe === axe);
     if (loi) {
@@ -372,8 +378,11 @@ export interface Bascule {
   cause: CauseDeBascule;
 }
 
-/** Le premier axe qui change entre deux états d'une ville, dans l'ordre du §4.2 : un seul à la fois, les autres attendent. */
-export function premiereBascule(avant: ParenteDeduite, apres: ParenteDeduite): Bascule | null {
-  const axe = CLES_DE_PARENTE.find((a) => avant.parente[a] !== apres.parente[a]);
+/**
+ * Le premier axe qui change entre deux états d'une ville, dans l'ordre du §4.2 :
+ * un seul à la fois, les autres attendent. `mur` : l'axe a-t-il assez attendu ?
+ */
+export function premiereBascule(avant: ParenteDeduite, apres: ParenteDeduite, mur: (axe: AxeDeParente) => boolean = () => true): Bascule | null {
+  const axe = CLES_DE_PARENTE.find((a) => avant.parente[a] !== apres.parente[a] && mur(a));
   return axe ? { axe, de: avant.parente[axe], a: apres.parente[axe], cause: causeDeBascule(axe, avant.raisons[axe], apres.raisons[axe]) } : null;
 }
