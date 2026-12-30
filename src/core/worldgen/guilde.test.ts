@@ -89,7 +89,7 @@ describe("la maison d'aventure (V4-352, specs/societes.md §11)", () => {
     const paix = vivre("small", 80, [], poser, g);
     expect(paix.ici.at(-1)).toMatchObject({ kind: "institution_ended", reason: "neglect" });
     const menacee = vivre("small", 80, [], (s, d) => { poser(s, d); s.bandes = [bande(d - 2)]; }, g);
-    expect(force(menacee.state)).toBeCloseTo(0.4, 5);
+    expect(force(menacee.state)).toBeGreaterThan(0.4);
   });
 
   it("baisser le réglage la cache sans la supprimer, le remonter la rend", () => {

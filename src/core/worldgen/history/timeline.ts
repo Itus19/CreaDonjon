@@ -817,7 +817,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "society",
         title: `${def.nom} : ${siteName.get(event.siteId) ?? event.siteId}`,
-        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : event.origin === "bounty" ? "Trop de bandes sur ses routes : le panneau des primes est resté." : "Les gens de la ville la voulaient.",
+        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : event.origin === "bounty" ? "Trop de bandes sur ses routes : le panneau des primes est resté." : event.origin === "branch" ? "La guilde d'aventure y ouvre un comptoir." : "Les gens de la ville la voulaient.",
         visibility,
         scope: "detail",
       };

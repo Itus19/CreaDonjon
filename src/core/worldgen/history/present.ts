@@ -13,7 +13,7 @@ import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Intimates } from "../intime";
 import type { Mores } from "../moeurs";
-import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE, type SocietePresente } from "../societe";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE, type BandeDeVille } from "../bandes";
 import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
@@ -132,7 +132,7 @@ export function servitudeDuResume(resume: HistorySummary | undefined, siteId: st
 /** V4-39 — la société d'une ville relue du résumé. */
 export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
   const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
-  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine, statut]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]!, ...(statut !== undefined ? { status: STATUTS_DE_GUILDE[statut]! } : {}) })) } : null;
 }
 
 /** V4-52 — ce que pratique une ville, relu du résumé. */
