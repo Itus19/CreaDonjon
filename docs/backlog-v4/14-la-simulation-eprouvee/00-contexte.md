@@ -35,6 +35,7 @@ Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4
             V4-276 (concevoir les lois et la contestation) ─▶ V4-277
             V4-278 (concevoir ce qui dépasse les États) ─▶ V4-279
             puis, après 269 et 276 : V4-280 (famille), V4-281 (travail), V4-282 (envers de la loi), V4-283 (impôt, armée), V4-284 (savoir), V4-287 (information), V4-288 (logement et prix des services)
+L'aventure  V4-290 (guilde d'aventure) et V4-291 (donjons profonds), ensemble, après 276 et 278
 Brancher    V4-289 (une route coupée vide l'étal : petit, peut partir tout de suite)
 Éprouver, suite  V4-285 (ranger à part) ─▶ V4-286 (villes voisines), après le banc
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
@@ -98,3 +99,5 @@ Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 2
 | [V4-287](287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
 | [V4-288](288-concevoir-le-logement-et-le-prix-des-services.md) | ☐ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville |
 | [V4-289](289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire |
+| [V4-290](290-concevoir-la-guilde-d-aventure.md) | ☐ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde |
+| [V4-291](291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde |
