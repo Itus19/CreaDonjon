@@ -87,6 +87,10 @@ export const zDelaisDeNouvelles = z.object({
   cityId: z.string().min(1).max(64),
   week: z.number().int(),
   heures: z.record(z.string().min(1).max(64), z.number().int().min(0).max(1_000_000).nullable()),
+  /** V4-325 : le délai depuis la capitale de l'État dont dépend la ville, `null` si rien n'en vient ; absent hors carte, ou sans État. */
+  trone: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  /** V4-325 : où tombe l'année au calendrier (`troneEnVille.ts`) ; absent sans date réglée au jour. */
+  annee: z.object({ an: z.number().int(), premierJour: z.number().int(), longueur: z.number().int().positive() }).optional(),
 });
 export type DelaisDeNouvelles = z.infer<typeof zDelaisDeNouvelles>;
 /** Au bout de quatre semaines, on relit la carte : la saison ou la guerre ont pu changer. */

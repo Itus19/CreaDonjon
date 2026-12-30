@@ -240,6 +240,8 @@ export interface FaitsDesSujetsFixes {
   offres: readonly string[];
   /** Les proches calculés de cette personne (V4-238). */
   proches: readonly { id: string; label: string }[];
+  /** V4-325 : qui gouverne et la loi du trône, tels qu'on les sait ici, et la page de l'État qui reçoit ce qu'on en apprend ; absent sans trône. */
+  trone?: { dit: string; etat: { id: string; label: string } | null };
 }
 
 /** Le rang d'une étape dont l'ordre change (une nouvelle, une rumeur, un proche) : tiré de ce qu'elle dit. */
@@ -305,6 +307,8 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
     case "news":
       return [
         ...[...f.nouvelles].reverse().slice(0, NOUVELLES_MAX).map((n): Etape => ({ rang: rangDe(n.id), couche: "ouverte", sorte: "nouvelle", dit: enBref(n.phrase), nomme: [] })),
+        // V4-325 : qui gouverne, depuis quand ; cela s'écrit sur la page de l'État, que le personnage connaît désormais.
+        ...(f.trone ? [{ rang: rangDe("trone"), couche: "ouverte" as const, sorte: "nouvelle" as const, dit: f.trone.dit, nomme: f.trone.etat ? [f.trone.etat.id] : [], ...(f.trone.etat ? { surLaPage: f.trone.etat } : {}) }] : []),
         ...(f.legende ? [{ rang: rangDe("legende"), couche: "ouverte" as const, sorte: "oui_dire" as const, dit: f.legende, nomme: [], longue: true as const }] : []),
       ];
     case "trade":
