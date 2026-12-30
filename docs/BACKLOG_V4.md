@@ -46,7 +46,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
-| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 291) |
+| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 292) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -337,6 +337,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
 | [V4-290](backlog-v4/14-la-simulation-eprouvee/290-concevoir-la-guilde-d-aventure.md) | ☐ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde | — |
 | [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
+| [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
 
 ---
 
