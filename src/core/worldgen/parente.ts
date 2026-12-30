@@ -354,6 +354,12 @@ export function partSansConjoint(v: Pick<VilleDeParente, "classes">, parente: Pi
   return { hommes: parente.unions === "many_wives" ? part : 0, femmes: parente.unions === "many_husbands" ? part : 0 };
 }
 
+/** Ce que la parenté fait au nombre d'enfants (§4.7), jamais plus d'un dixième dans un sens ou dans l'autre. Chiffres : choix maison. */
+export function naissancesDe(parente: Pick<Parente, "unions" | "union_age">): number {
+  const f = (parente.unions === "many_husbands" ? 0.9 : 1) * (parente.union_age === "late" ? 0.92 : parente.union_age === "early" ? 1.05 : 1);
+  return Math.min(1.1, Math.max(0.9, f));
+}
+
 // ——— La bascule —————————————————————————————————————————————————————————————
 
 /** Ce qui a fait basculer un axe : une condition devenue vraie ou tombée, une loi tenue une génération ou levée. */

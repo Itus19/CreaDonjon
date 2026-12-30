@@ -1,4 +1,5 @@
 import { AGE_ADULTE, ageALaSemaine, semaineOuAtteint } from "../family/ages";
+import { enfantsAppeles, tortsDeFamille, UN_SEUL_HERITIER } from "../family/heritage";
 import type { MaisonDetaillee, MaisonVoisine, MembreDeMaison } from "../family/houses";
 import { etatDuResume, villeDuResume, type HistorySummary } from "../schemas/blocks/historySummary";
 import { SeededRng } from "../dice/rng";
@@ -156,11 +157,17 @@ function heritiersDe(maison: MaisonDetaillee, defunt: string, f: FaitsDeMaison, 
   const foyer = maison.foyers[defunt] ?? [];
   const droit = (m: MembreDeMaison) => m.vivant && !f.horsJeu.has(m.id) && !f.morts.has(m.id) && !maison.desherites.includes(m.id) && (f.ecartes.get(m.id) ?? Infinity) > semaine;
   const de = (lien: MembreDeMaison["lien"]) => foyer.filter((m) => m.lien === lien && droit(m)).sort(parAge);
-  const enfants = de("child");
+  // V4-329 : la règle de la ville dit dans quel ordre on les appelle, et qui ne l'est pas.
+  const regle = maison.regle ?? null;
+  const enfants = enfantsAppeles(de("child"), regle);
+  const parLesFilles = (l: MembreDeMaison[]) => (regle?.inheritance === "daughter" ? [...l.filter((m) => m.genre === "f"), ...l.filter((m) => m.genre !== "f")] : l);
+  const adopte = maison.heritierId !== null && maison.heritierId !== defunt && !foyer.some((m) => m.id === maison.heritierId) && defunt === maison.chefId && !f.horsJeu.has(maison.heritierId) && !f.morts.has(maison.heritierId) ? maison.heritierId : null;
   return {
     adultes: enfants.filter((m) => estAdulte(m, semaine)),
     mineurs: enfants.filter((m) => !estAdulte(m, semaine)),
-    fratrie: de("sibling").filter((m) => estAdulte(m, semaine)),
+    fratrie: parLesFilles(de("sibling").filter((m) => estAdulte(m, semaine))),
+    /** V4-329 — la nièce ou le neveu que la maison avait adopté, faute d'enfant. */
+    adopte: enfants.length === 0 ? adopte : null,
     conjoint: foyer.find((m) => m.lien === "spouse" && m.vivant && !f.horsJeu.has(m.id) && !f.morts.has(m.id)) ?? null,
   };
 }
@@ -196,9 +203,9 @@ export function regneDe(maison: MaisonDetaillee, f: FaitsDeMaison, semaine: numb
     const h = heritiersDe(maison, chef, f, Number.isFinite(semaineDeMort) ? Math.max(semaineDeMort, 0) : 0);
     mort = { defuntId: chef, semaine: f.morts.get(chef) ?? null };
     depuis = Math.max(depuis, semaineDeMort);
-    const suivant = h.adultes[0] ?? h.mineurs[0] ?? h.fratrie[0];
+    const suivant = h.adultes[0]?.id ?? h.mineurs[0]?.id ?? h.adopte ?? h.fratrie[0]?.id;
     if (!suivant) return { chefId: null, mort };
-    chef = suivant.id;
+    chef = suivant;
   }
   return { chefId: chef, mort };
 }
@@ -230,10 +237,22 @@ export function declencheursDeMaison(maison: MaisonDetaillee, f: FaitsDeMaison, 
     const about = regne.mort.defuntId;
     const h = heritiersDe(maison, about, f, semaine);
     const dispute = (aine: MembreDeMaison, cadet: MembreDeMaison) => ajoute({ templateKey: "succession_disputee", about, urgent: true, roles: { pretendant: cadet.id, rival: aine.id } });
-    if (h.adultes.length >= 2) dispute(h.adultes[0]!, h.adultes[1]!);
+    // V4-329 : là où la maison se partage ou se garde ensemble, on ne se dispute pas sa tête mais sa part ; là où rien n'est à personne, rien.
+    const cran = maison.regle?.inheritance ?? "eldest";
+    if (cran === "none") {
+      // Il n'y a rien à prendre que le groupe ne tienne déjà.
+    } else if (!UN_SEUL_HERITIER.has(cran) && (h.adultes.length >= 2 || (h.adultes.length === 0 && h.mineurs.length === 0 && h.fratrie.length >= 2))) {
+      const [tenant, demandeur] = h.adultes.length >= 2 ? h.adultes : h.fratrie;
+      ajoute({ templateKey: "part_refusee", about, urgent: true, roles: { demandeur: demandeur!.id, tenant: tenant!.id } });
+    } else if (h.adultes.length >= 2) dispute(h.adultes[0]!, h.adultes[1]!);
     else if (h.adultes.length === 0 && h.mineurs.length > 0) {
       if (h.fratrie[0]) ajoute({ templateKey: "tutelle_d_un_heritier", about, urgent: true, roles: { tuteur: h.fratrie[0].id, heritier: h.mineurs[0]!.id, ...(h.conjoint ? { parent_ecarte: h.conjoint.id } : {}) } });
-    } else if (h.adultes.length === 0 && h.fratrie.length >= 2) dispute(h.fratrie[0]!, h.fratrie[1]!);
+    } else if (h.adultes.length === 0 && !h.adopte && h.fratrie.length >= 2) dispute(h.fratrie[0]!, h.fratrie[1]!);
+    // Les torts que la règle fait : qui survit et dépend de l'héritier, l'enfant mis à l'écart. Le cadet ou la cadette sans part a déjà sa querelle.
+    const proches = (maison.foyers[about] ?? []).map((m) => ({ ...m, vivant: m.vivant && present(m.id) }));
+    for (const t of tortsDeFamille(proches, chef, maison.regle ?? null, (m) => estAdulte(m, semaine))) {
+      if (t.kind !== "passed_over") ajoute({ templateKey: "part_refusee", about: t.victimId, urgent: false, roles: { demandeur: t.victimId, tenant: t.tenantId } });
+    }
   }
 
   // 2. L'enfant caché : à dix-huit ans, ou à la mort de son parent s'il les a déjà. Un enfant attend.
@@ -358,12 +377,17 @@ export function ouvrirUneQuerelle(maisons: MaisonsDuRattrapage, f: FaitsDeMaison
 }
 
 /**
- * Comment finit une querelle que personne n'arrête. Seule la succession se
+ * Comment finit une querelle que personne n'arrête. La succession se
  * juge : le cadet part à un contre deux, la légitimité de la ville protège
- * l'aîné·e, et chaque soutien compte (point de départ, à régler). Les autres
- * aboutissent, comme toute intrigue.
+ * l'aîné·e, et chaque soutien compte (point de départ, à régler). V4-329 : une
+ * part refusée s'obtient une fois sur deux, et la légitimité aide qui la
+ * demande. Les autres aboutissent, comme toute intrigue.
  */
 export function issueDeLaQuerelle(state: IntrigueState, regime: Partial<Record<RegimeAggregate, number>>): "success" | "failure" {
+  if (state.templateKey === "part_refusee") {
+    const obtenue = 1 / 2 + (regime.legitimacy ?? 0) / 300;
+    return new SeededRng(deriveSeed(state.seed, "part")).nextInt(10_000) / 10_000 < obtenue ? "success" : "failure";
+  }
   if (state.templateKey !== "succession_disputee") return "success";
   const p = 1 / 3 - (regime.legitimacy ?? 0) / 300 + (state.roles.soutien_pretendant ? 0.2 : 0) - (state.roles.soutien_rival ? 0.2 : 0);
   const tirage = new SeededRng(deriveSeed(state.seed, "succession")).nextInt(10_000) / 10_000;

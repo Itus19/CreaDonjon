@@ -15,6 +15,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 L'écran (annonce de l'échange, famille à plusieurs conjoints) est délégué à Sonnet après esquisses ; les règles restent à Opus. Adultes seulement ; les réglages de contenu coupent la mise en scène, pas les faits.
 
+Laissé par V4-329 : `situationIntimeDe` doit apprendre le genre de la personne, pour que les hommes sans épouse (`partSansConjoint`) le soient aussi en scène ; `toitDe` (`family/heritage.ts`) attend son écran.
+
 **Critères d'acceptation**
 - [ ] Dans les quatre sociétés du §4.10, le personnage vit ce que la spec décrit (un test de bout en bout par société).
 - [ ] Un PNJ demande, hérite et adopte par les mêmes fonctions que le personnage.

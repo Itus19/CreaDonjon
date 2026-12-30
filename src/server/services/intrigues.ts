@@ -8,7 +8,10 @@ import { avecLaFamille, avecLesMaisons, habitantsDesTorts, libelleDuProche, lien
 import { ANS_D_UN_OTAGE, etatDeLaVille, guerresDeLaVille, type GuerreFinie } from "@/src/core/intrigues/querelles";
 import { computeSortKey } from "@/src/core/calendar/sortKey";
 import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
-import { nomDuProche } from "@/src/core/family/family";
+import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
+import { zPronouns } from "@/src/core/rules/pronouns";
+import type { Genre } from "@/src/core/family/family";
+import { nommerLeProche } from "@/src/core/family/heritage";
 import type { CastPerson, CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
@@ -241,14 +244,20 @@ export async function faireVivreLesIntrigues(
   const infoboxes = new Map<string, InfoboxEntry[]>();
   // V4-237 : les convictions, pour savoir qui pardonne un aveu.
   const convictions = new Map<string, Partial<Record<WorldviewPoleKey, number>>>();
+  // V4-329 : le genre que disent les pronoms, lu seulement là où la parenté vit (la maison y dépend de qui est femme ou homme).
+  const genres = new Map<string, Genre>();
+  const typesLus = ["personality", "infobox", "worldview", ...(settlement.history_present?.kinship ? ["character"] : [])];
   // V3.2-37 : la fiche et l'infobox en une lecture ; le métier donne l'archétype quand aucun n'est choisi à la main.
-  for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, ["personality", "infobox", "worldview"]) : []) {
+  for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, typesLus) : []) {
     if (b.block_type === "personality") {
       const parsed = zPersonalityBlockData.safeParse(b.data);
       if (parsed.success) personalities.set(b.entity_id, parsed.data);
     } else if (b.block_type === "worldview") {
       const parsed = zWorldviewBlockData.safeParse(b.data);
       if (parsed.success) convictions.set(b.entity_id, Object.fromEntries(parsed.data.poles.map((x) => [x.key, x.value])));
+    } else if (b.block_type === "character") {
+      const dits = gendersFromPronounSets(zPronouns.safeParse((b.data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
+      if (dits.length === 1 && dits[0] !== "n") genres.set(b.entity_id, dits[0]!);
     } else {
       const parsed = zInfoboxBlockData.safeParse(b.data);
       if (parsed.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...parsed.data.entries]);
@@ -301,7 +310,7 @@ export async function faireVivreLesIntrigues(
   const regimeDeBase = regime ?? initialRegime(settlement);
   const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement, repereDeLaVille(calendar, settlement)), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
   // V4-238 : la famille de chacun, calculée, jamais stockée ; ses proches n'ont de page qu'en entrant en jeu.
-  const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
+  const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, genres, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
   let famille = familleDeLaVille(entreeFamille);
   // V4-238 (§16.3) : une maison seule dans sa ville s'allie chez une voisine ; on ne lit les voisines que dans ce cas,
   // ou (V4-239, §16.4) quand une guerre finie depuis peu n'a pas encore dit où est son otage.
@@ -551,6 +560,7 @@ function familleDeLaVille(p: {
   rancunes: { grudges: Grudge[]; lignees: Lignee[] };
   toWeek: number;
   voisines?: MaisonVoisine[];
+  genres?: ReadonlyMap<string, Genre>;
 }): { gens: PersonneCalculee[]; liens: LiensDeFamille } {
   const sw = (id: string) => p.materialized.get(id) ?? id;
   const presents = new Set([...p.wikiPool.people.map((x) => x.id), ...p.notables.people.map((n) => sw(n.id))]);
@@ -559,7 +569,7 @@ function familleDeLaVille(p: {
   const ancres = [
     // Le personnage joué a aussi sa famille, réservée au MJ : ses liens écrits sur sa fiche l'emportent.
     // V4-239 : un notable devenu page garde le libellé qui dit son âge, sans quoi sa famille changerait avec sa page.
-    ...p.wikiPool.people.map((x) => ({ id: x.id, archetype: x.archetype, ...(libelles.has(x.id) ? { label: libelles.get(x.id)! } : {}) })),
+    ...p.wikiPool.people.map((x) => ({ id: x.id, archetype: x.archetype, ...(libelles.has(x.id) ? { label: libelles.get(x.id)! } : {}), ...(p.genres?.has(x.id) ? { genre: p.genres.get(x.id)! } : {}) })),
     ...p.notables.people.filter((n) => !p.materialized.has(n.id)).map((n) => ({ id: n.id, label: n.label, archetype: n.archetype })),
     ...habitants.map((h) => ({ id: h.id })),
   ];
@@ -1265,7 +1275,7 @@ export async function creerPageDeNotable(
   const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
   const tire = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
   // V4-238 : un proche porte le nom de famille de son ancre.
-  const trueName = tire && p.nomDeLAncre !== undefined ? nomDuProche(tire, p.nomDeLAncre) : tire;
+  const trueName = tire && p.nomDeLAncre !== undefined ? nommerLeProche(tire, p.nomDeLAncre, "nomDeMaison" in notable ? (notable as PersonneCalculee).nomDeMaison : undefined) : tire;
   const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
   const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
   const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };

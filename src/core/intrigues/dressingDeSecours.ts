@@ -52,6 +52,7 @@ const NOMS: Readonly<Record<string, readonly string[]>> = {
   dette_de_sang: ["Une vie pour une vie", "Le service demandé", "La vieille promesse"],
   temoin_genant: ["Quelqu'un en sait trop", "La faute ancienne", "Dormir tranquille"],
   succession_disputee: ["Le siège vide", "Deux mains sur l'anneau", "La maison coupée en deux"],
+  part_refusee: ["Ce qui me revient", "Un champ coupé en deux", "Le compte de la maison"],
   tutelle_d_un_heritier: ["Les clefs du tuteur", "Un héritier trop jeune", "Le goût des biens d'autrui"],
   alliance_rompue: ["La parole reprise", "Une amitié de façade", "Le traité qu'on déchire"],
   mariage_qui_deplait: ["L'union de trop", "La troisième maison", "Des bans qui fâchent"],

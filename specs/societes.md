@@ -1244,6 +1244,8 @@ Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
 | `heritierDe` : l'aîné vivant | l'héritier selon `inheritance` : l'aîné·e ; personne en particulier (`partition`, `undivided`, `none`) ; le ou la plus jeune ; la fille aînée. En `partition`, `undivided` et `none`, la maison n'a pas d'héritier unique et les querelles d'héritier de V4-239 deviennent des querelles de partage |
 | un adulte de plus dans une maison noble | inchangé |
 
+**Fixé en codant (V4-329).** Le foyer porte le genre de chacun, là seulement où la parenté vit ; les pronoms d'une fiche l'emportent. Des coépouses sont des `coConjoints`, leurs enfants des `autresEnfants`. Les époux d'une même femme sont des frères de la même fratrie. Le toit (`toitDe`), l'héritage (`heritiersDe`), le nom et les trois torts sont dans `family/heritage.ts` ; les querelles de partage ont leur gabarit, `part_refusee`.
+
 **Se reconnaître reste vrai** : la famille d'un proche est toujours celle de son ancre vue depuis lui. Une coépouse calculée depuis l'ancre retrouve les mêmes coépouses, parce qu'elle projette le même foyer. **Le wiki l'emporte toujours** : une relation écrite remplace la part calculée qu'elle contredit, comme aujourd'hui.
 
 ### 4.9 Ce que le personnage voit et peut faire

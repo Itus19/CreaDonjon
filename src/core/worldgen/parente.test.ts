@@ -13,35 +13,8 @@ import {
   zParenteEcrite,
   type AxeDeParente,
   type Parente,
-  type VilleDeParente,
 } from "./parente";
-import { VALEURS, type Valeur } from "./valeurs";
-
-/** Une ville ordinaire, à ses valeurs près. */
-function ville(p: Omit<Partial<VilleDeParente>, "valeurs"> & { valeurs?: Partial<Record<Valeur, number>> } = {}): VilleDeParente {
-  return {
-    couple: "one",
-    forme: "orders",
-    population: 3_000,
-    pauvre: false,
-    classes: null,
-    terre: "enough",
-    hommesAuLoin: false,
-    affamee: false,
-    armeeDeMetier: false,
-    ecole: false,
-    guildes: false,
-    temple: false,
-    ...p,
-    valeurs: VALEURS.map((v) => p.valeurs?.[v] ?? 0),
-  };
-}
-
-// Les quatre sociétés du §4.10.
-const SARRANQUE = ville({ couple: "several", classes: [0.17, 0.72, 0.03, 0.03, 0.05], valeurs: { rank: 0.6, couple: 0.4 } });
-const VAL_D_ESTENE = ville({ couple: "several", forme: "lineages", terre: "short", valeurs: { kinship: 0.5 } });
-const HAUTS_PRES = ville({ forme: "lineages", pauvre: true, hommesAuLoin: true, valeurs: { kinship: 0.2 } });
-const CORVELUNE = ville({ forme: "lineages", valeurs: { kinship: 0.6, ancestors: 0.6 } });
+import { CORVELUNE, HAUTS_PRES, SARRANQUE, VAL_D_ESTENE, ville } from "./parenteEssai";
 
 const huit = (p: Parente) => [p.unions, p.descent, p.residence, p.inheritance, p.exchange, p.authority, p.rearing, p.union_age];
 
