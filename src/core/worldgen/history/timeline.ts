@@ -8,6 +8,7 @@ import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "..
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
+import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -542,6 +543,14 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "detail",
       };
     }
+    // V4-338 — l'envers des lois : une rafle ou un procès, ce qui sort au jour, et les comptes que personne ne juge.
+    if (event.kind === "crackdown" || event.kind === "coming_to_light" || event.kind === "shadow_feud") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const commun = { id: `history:${idOf(event)}`, date: yearDate(event.year), kind: "society" as const, visibility, scope: "detail" as const };
+      if (event.kind === "crackdown") return { ...commun, title: `${TITRE_DE_LA_RAFLE[event.form]} à ${ville}`, summary: `On y visait ${direLInterdit(event.ban, event.banName)}. ${DECLENCHEUR_FR[event.trigger]}` };
+      if (event.kind === "shadow_feud") return { ...commun, title: `Règlements de comptes à ${ville}`, summary: `Le motif : ${direLInterdit(event.ban, null)}. ${event.deaths} morts en dix ans, ${TENANT_FR[event.tenant]} ; personne ne juge ces litiges-là.` };
+      return { ...commun, title: `Ce qui était caché sort au jour à ${ville}`, summary: `${capitalize(direLInterdit(event.ban, event.banName))} : cela vivait ${DOU_CELA_REVIENT[event.degree]} depuis ${event.year - event.since} ans. ${POURQUOI_AU_JOUR[event.reason]}`, scope: event.year - event.since >= 40 ? "notable" : "detail" };
+    }
     // V4-277 — le régime d'un État se déplace.
     if (event.kind === "regime_change") {
       return {
@@ -720,7 +729,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "trauma",
         title: { sack: `Sac de ${ville}`, massacre: `Massacre à ${ville}`, purge: `Purge à ${ville}` }[event.form],
-        summary: `${texte}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
+        summary: `${texte}${event.ban ? ` ${violenceVisait(event.ban)}` : ""}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };

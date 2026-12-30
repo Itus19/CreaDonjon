@@ -11,6 +11,7 @@ export const BANDE_FR: Readonly<Record<GenreDeBande, { une: string; la: string; 
   herders: { une: "un peuple de pasteurs", la: "le peuple de pasteurs", membres: "pasteurs" },
   hunters: { une: "un peuple de chasseurs", la: "le peuple de chasseurs", membres: "chasseurs" },
   seafarers: { une: "un peuple de la mer", la: "le peuple de la mer", membres: "gens de mer" },
+  fugitifs: { une: "un village de fugitifs", la: "le village de fugitifs", membres: "fugitifs" },
 };
 
 /** D'où viennent ces gens. */
@@ -20,6 +21,7 @@ export const CAUSE_DE_BANDE_FR: Readonly<Record<CauseDeBande, string>> = {
   route_mal_gardee: "des gens attirés par une route riche et mal gardée",
   ruine: "des gens dont la ville est tombée en ruine",
   mode_de_vie: "des gens qui n'ont jamais voulu de murs",
+  fuite: "des gens qui ont fui leurs fers ou la loi qui les chassait",
 };
 
 export const FIN_DE_BANDE_FR = {
@@ -54,6 +56,7 @@ export function rumeurDeBande(b: { genre: GenreDeBande; cause: CauseDeBande; che
   const routes = b.vers.slice(0, 2).join(" et ");
   if (b.genre === "mercenaires") return `La compagnie de ${b.chef} attend un contrat du côté ${elider(b.ville)} : ${CAUSE_DE_BANDE_FR[b.cause]}.`;
   if (estUnPeuple(b.genre)) return `${{ herders: "Des pasteurs mènent leurs bêtes", hunters: "Des chasseurs suivent le gibier", seafarers: "Des gens de mer vont de rade en rade" }[b.genre]} entre ${b.ville} et ${routes} et troquent à leur passage ; c'est ${b.chef} qu'on écoute, chez ces gens qui n'ont jamais voulu de murs.`;
+  if (b.genre === "fugitifs") return `On dit que des gens en fuite se sont fait un village à l'écart du chemin entre ${b.ville} et ${routes} ; ils écoutent ${b.chef}, troquent avec qui se tait, et prennent aux convois ce qui leur manque.`;
   const ou = b.genre === "pirates" ? `en mer entre ${b.ville} et ${routes}` : `sur la route entre ${b.ville} et ${routes}`;
   return `On parle ${elider(BANDE_FR[b.genre].une)} ${ou}, sous les ordres de ${b.chef} : ${CAUSE_DE_BANDE_FR[b.cause]}.`;
 }
@@ -63,6 +66,7 @@ export const EMBUSCADE_DE_BANDE_FR: Readonly<Record<Exclude<GenreDeBande, "merce
   brigands: (c) => `Des brigands barrent le chemin : ce sont les gens de ${c}.`,
   pirates: (c) => `Un navire pirate fond sur le vôtre, grappins parés : c'est l'équipage de ${c}.`,
   contrebandiers: (c) => `Des gens qui n'aiment pas les témoins barrent le chemin : ce sont les contrebandiers de ${c}.`,
+  fugitifs: (c) => `Des gens maigres et mal armés sortent du couvert et barrent le chemin : ils viennent du village de ${c}, et n'ont pas l'air de vouloir retourner d'où ils se sont enfuis.`,
   pillards: (c) => `Une troupe de pillards coupe la route : ce sont les gens de ${c}.`,
 };
 
