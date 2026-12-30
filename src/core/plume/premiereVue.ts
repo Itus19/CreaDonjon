@@ -63,6 +63,8 @@ export interface VueADire {
   phrases: readonly PhraseDeVue[];
   /** Ce que la partie saura une fois ces phrases dites. */
   facettes: readonly string[];
+  /** V4-311 : ce que la mémoire du récit retient en plus des tournures. */
+  marque?: string;
 }
 
 /** Qui voit dans le noir y voit en gris (D&D 2024) : la phrase qui le dit, une fois par texte, devant ce qui se décrit. */
@@ -136,8 +138,11 @@ export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; en
   const rang = (v: VuDansLaPiece) => (v.id === p.adresseId ? 0 : 1);
   return [...p.vus]
     .sort((a, b) => rang(a) - rang(b))
-    .flatMap((v) => {
-      if (v.connues.has(FACETTE_VU)) return changements(v) ?? [];
+    .flatMap((v): readonly VueADire[] => {
+      if (v.connues.has(FACETTE_VU)) {
+        const change = changements(v);
+        return change ? [change] : [];
+      }
       const phrases = premiere(v, new SeededRng(deriveSeed(p.graine, "premiere-vue", v.id)), p.gris === true);
       return phrases.length === 0 ? [] : [{ id: v.id, phrases, facettes: [FACETTE_VU, ...(v.blesse ? [BLESSE] : []), ...(v.creature ? [] : facettesDesObjets(v.portes))] }];
     })

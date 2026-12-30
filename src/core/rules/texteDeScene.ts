@@ -5,10 +5,11 @@ import { deriveSeed } from "../worldgen/seed";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
 import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
+import type { Passage } from "../plume/memoire";
 import type { VueADire } from "../plume/premiereVue";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
 import { accordable, compter, nomme, type Accordable } from "../plume/accord";
-import { developper } from "../plume/grammaire";
+import { developper, enMemoire, laPlusAncienne, retenir } from "../plume/grammaire";
 import type { Genre } from "../plume/fait";
 import { attaqueDe, INDISPENSABLE, LONGUEURS, planifier, sEnchaine, suivreLesMentions, type ElementDuRecit } from "../plume/plan";
 import type { Symbole } from "../plume/symboles";
@@ -67,7 +68,9 @@ export interface SceneADire {
   lieuVu?: VueADire & { dejaVu: boolean };
   /** V4-320 — Qui se voit pour la première fois, ou a changé. */
   vues?: readonly VueADire[];
-  /** Les tournures du texte précédent (`TexteDeScene.tournures`). */
+  /** V4-311 — Ce que le récit se rappelle : après le geste, près du lieu, ou près de la personne. */
+  rappels?: readonly { ou: "geste" | "lieu" | "personne"; vue: VueADire }[];
+  /** Les tournures lues récemment, la plus ancienne d'abord (`memoire.ts`). */
   dejaDites: readonly string[];
 }
 
@@ -136,6 +139,10 @@ const PLACE = {
   // Une description a sa place en plus (V4-320) : elle ne vient qu'une fois.
   lieu_vu: { ordre: 1.5, poids: INDISPENSABLE },
   vue: { ordre: 9.5, poids: INDISPENSABLE },
+  // Un souvenir ne revient pas de sitôt (V4-311) : lui aussi a sa place en plus.
+  rappel_geste: { ordre: -1, poids: INDISPENSABLE },
+  rappel_lieu: { ordre: 1.7, poids: INDISPENSABLE },
+  rappel_personne: { ordre: 9.4, poids: INDISPENSABLE },
   moment: { ordre: 2, poids: 1 },
   lumiere: { ordre: 3, poids: 2 },
   temps: { ordre: 4, poids: 3 },
@@ -193,7 +200,7 @@ const gesteEtAir = (g: Geste) => (g.air ? `${g.geste}, l'air ${g.air}` : g.geste
 const fermerLIncise = (texte: string, geste: string | undefined) => (geste?.includes(",") ? texte.replace(new RegExp(`(${geste.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?= (?:et|pendant|alors|tandis) )`, "u"), "$1,") : texte);
 
 export function direLaScene(s: SceneADire): TexteDeScene | null {
-  const dejaDites = new Set(s.dejaDites);
+  const dejaDites = enMemoire(s.dejaDites);
   const moment = momentDuJour(s.moment.hour);
   const temps = s.meteo && ditDuTemps(s.meteo, moment);
   const vraies = conditionsVraies({ ...s.sensible, moment, lumiere: s.lumiere, ...temps?.situation });
@@ -204,15 +211,16 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   const touches = s.sensible
     ? tirerLesTouches({
         vraies,
-        dejaDits: new Set(s.dejaDites.filter((t) => t.startsWith(CHAMP)).map((t) => t.slice(CHAMP.length))),
+        dejaDits: enMemoire([...dejaDites].filter((t) => t.startsWith(CHAMP)).map((t) => t.slice(CHAMP.length))),
         combien: s.entre || longtemps ? 2 : rngDesTouches.nextInt(UNE_TOUCHE_SUR) === 0 ? 1 : 0,
         rng: rngDesTouches,
       })
     : [];
   const unMot = (d: Deduction, sorte: keyof (typeof CHAMPS_FR)["penombre"]) => {
     const mots = CHAMPS_FR[d.champ][sorte];
-    const i = rngDesTouches.nextInt(mots.length);
-    return { texte: mots[i]!, id: `${d.champ}.${sorte}:${i}` };
+    const tous = mots.map((texte, i) => ({ texte, id: `${d.champ}.${sorte}:${i}` }));
+    const neufs = tous.filter((m) => !dejaDites.has(m.id));
+    return neufs.length > 0 ? neufs[rngDesTouches.nextInt(neufs.length)]! : laPlusAncienne(tous, (m) => m.id, dejaDites);
   };
   /** Ce qu'une touche dit déjà : la lumière, le temps. */
   const redirait = (situation: Situation) => touches.some((d) => sAppuieSur(d, conditionsVraies(situation)));
@@ -253,6 +261,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   }
   for (const m of s.mouvements) if (m.change === "event") ajouter("evenement", { texte: majuscule(m.nom) });
 
+  for (const { ou, vue } of s.rappels ?? []) ajouter(`rappel_${ou}`, { vue });
   for (const vue of s.vues ?? []) ajouter("vue", { vue });
 
   const restantes = [...s.phrases];
@@ -285,12 +294,12 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // 3. L'écriture, phrase après phrase : chacune sait par quoi s'ouvrait celle d'avant, et qui elle nommait.
   const connus = new Map(s.gestes.map((g) => [g.nom, g]));
-  const tousLesNoms = [...new Set([...connus.keys(), ...s.mouvements.filter((m) => m.change !== "event").map((m) => m.nom), ...(s.vues ?? []).flatMap((v) => v.phrases[0]?.cases.nom ?? []), ...(s.geste?.personne === "il" ? [s.geste.nom] : [])])];
+  const tousLesNoms = [...new Set([...connus.keys(), ...s.mouvements.filter((m) => m.change !== "event").map((m) => m.nom), ...[...(s.rappels ?? []).map((r) => r.vue), ...(s.vues ?? [])].flatMap((v) => v.phrases[0]?.cases.nom ?? []), ...(s.geste?.personne === "il" ? [s.geste.nom] : [])])];
   const mentions = suivreLesMentions([...connus.values()].map((g) => ({ nom: g.nom, accord: accordable(g.nom, { genre: g.genre ?? "inconnu" }), reprises: g.reprises ?? [] })));
   let avant: { texte: string; attaque: string } | null = null;
   const ecrites: Ecrite[] = [];
   const poser = (e: Ecrite, nommes: readonly string[] = [], commeNommes: readonly string[] = []) => {
-    for (const t of e.tournures) dejaDites.add(t);
+    for (const t of e.tournures) retenir(dejaDites, t);
     ecrites.push(e);
     const bas = e.texte.toLocaleLowerCase("fr");
     mentions.phraseDite([...new Set([...nommes, ...tousLesNoms.filter((n) => bas.includes(n.toLocaleLowerCase("fr")))])]);
@@ -314,7 +323,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     const glissee = fond !== null && dite.texte.includes(fond.texte);
     poser(
       glissee
-        ? { texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${d.glisser!.touche!.champ}`], detail: fond.id, touche: d.glisser!.touche! }
+        ? { texte: majuscule(dite.texte), tournures: [...dite.tournures, fond.id, `${CHAMP}${d.glisser!.touche!.champ}`], detail: fond.id, touche: d.glisser!.touche! }
         : { texte: majuscule(dite.texte), tournures: dite.tournures },
       d.nommes,
       d.dits
@@ -326,7 +335,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     const cases = { nom: nom.texte, adjectif: adjectif.texte, verbe: verbe.texte, image: image.texte };
     const dite = developper(PLUME, { symbole: "touche", vraies, cases, dejaDites, rng: rngDesTouches, convient: (texte) => sEnchaine(avant, texte, tousLesNoms) })!;
     const mots = dite.texte.startsWith(nom.texte) ? [nom, ...(dite.texte.includes(`, ${adjectif.texte}, `) ? [adjectif] : []), verbe] : [image];
-    poser({ texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${touche.champ}`], detail: mots.map((m) => m.id).join("+"), touche });
+    poser({ texte: majuscule(dite.texte), tournures: [...dite.tournures, ...mots.map((m) => m.id), `${CHAMP}${touche.champ}`], detail: mots.map((m) => m.id).join("+"), touche });
   };
   const ecrireDeux = (a: Element, b: Element) => {
     if (b.sorte === "moment") return ecrire("arrivee.moment", "", { cases: a.cases!, noms: a.noms! });
@@ -357,7 +366,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
       });
       if (!dite) continue;
       dit = true;
-      poser({ texte: majuscule(dite.texte), tournures: dite.tournures, ...(p.detail ? { detail: p.detail } : {}) }, p.cases.nom ? [p.cases.nom] : []);
+      poser({ texte: majuscule(dite.texte), tournures: [...dite.tournures, ...(vue.marque ? [vue.marque] : [])], ...(p.detail ? { detail: p.detail } : {}) }, p.cases.nom ? [p.cases.nom] : []);
     }
     if (dit) decrits.push({ id: vue.id, facettes: vue.facettes });
   };
@@ -408,6 +417,9 @@ export interface SceneAuJournal {
   meteo: string | null;
   /** Les allées et venues déjà dites, tant qu'aucun récit ne les a marquées. */
   nouvelles: string[];
+  /** V4-311 — En entrant : où, et avec combien de monde. Et les gestes qui se remarquent quand on les refait. */
+  passage?: Passage;
+  gestes?: string[];
 }
 
 /** Relue du journal : tout ce qui n'a pas la forme attendue compte comme absent. */

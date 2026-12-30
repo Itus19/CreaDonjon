@@ -13,7 +13,10 @@ import type { Locale } from "@/src/i18n/request";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
 import type { GensDeLaPiece, ObjetPorte } from "@/src/server/services/lesPresents";
-import type { GesteARaconter } from "@/src/core/plume/gesteDuPersonnage";
+import { cleDuGeste, type GesteARaconter } from "@/src/core/plume/gesteDuPersonnage";
+import { FACETTE_PREMIERE_NEIGE, premiereNeige, rappelDuGeste, rappelEnEntrant, type Memoire } from "@/src/core/plume/memoire";
+import { rangDeGravite } from "@/src/core/reputation/natures";
+import { listPcDeeds } from "@/src/server/repos/pcDeeds";
 import { cleDuTemps, direLaScene, type SceneADire, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { lumiereAvecFlamme } from "@/src/core/plume/sensible";
@@ -42,6 +45,8 @@ const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
  * La première vue (V4-320) : en entrant, les facettes du lieu ; puis, une fois par
  * chose décrite, une relecture et une écriture de ses facettes, et les noms de ce
  * qui est porté.
+ * Les rappels (V4-311) : en entrant, les hauts faits et les facettes du personnage ; ces
+ * facettes aussi quand la neige se met à tomber.
  */
 export async function direLaSceneDuTour(
   supabase: TypedClient,
@@ -64,6 +69,8 @@ export async function direLaSceneDuTour(
     gestes: (ici: string | null) => readonly GesteARaconter[];
     /** La scène dite au tour d'avant. */
     avant: SceneAuJournal | null;
+    /** V4-311 : ce que le récit a dit récemment. */
+    memoire: Memoire;
   }
 ): Promise<SceneAuJournal> {
   const { scene, avant } = t;
@@ -112,6 +119,25 @@ export async function direLaSceneDuTour(
   const premiere = lieuVu && lieuVu.phrases.length > 0 ? lieuVu : vues.find((v) => v.phrases.length > 0);
   if (gris && premiere) premiere.phrases = [EN_GRIS, ...premiere.phrases];
 
+  // V4-311 : ce qui se rappelle, et les premières fois.
+  const ditLeTemps = meteo !== null && (entre || cleMeteo !== avant?.meteo);
+  const neige = ditLeTemps && NEIGE.has(cleMeteo ?? "");
+  const [actes, siennes] = await Promise.all([
+    entre ? listPcDeeds(supabase, { campaignId: p.campaignId, subjectEntityId: p.playerEntityId }) : [],
+    entre || neige ? listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [p.playerEntityId], userId: null }).then((r) => r.get(p.playerEntityId) ?? new Set<string>()) : new Set<string>(),
+  ]);
+  const passage = entre ? { lieu: scene.locationId, piece: pieceCourante(scene), monde: t.presences } : null;
+  const souvenir = passage
+    ? rappelEnEntrant({ memoire: t.memoire, pcId: p.playerEntityId, ...passage, jour: scene.time.day, heure: scene.time.hour, actes: actes.map((a) => ({ ...a, gravite: rangDeGravite(a.gravity) })), presents: voit ? t.presents : [], connues: siennes })
+    : null;
+  const clesDesGestes = gestes.flatMap((g) => cleDuGeste(g) ?? []);
+  const encore = rappelDuGeste(t.memoire, clesDesGestes[0] ?? null);
+  const rappels = [
+    ...(encore ? [{ ou: "geste" as const, vue: encore }] : []),
+    ...(neige && !siennes.has(FACETTE_PREMIERE_NEIGE) ? [{ ou: "lieu" as const, vue: premiereNeige(p.playerEntityId) }] : []),
+    ...(souvenir ? [souvenir] : []),
+  ];
+
   const dite = direLaScene({
     graine: t.graine,
     tour: p.eventId,
@@ -121,7 +147,7 @@ export async function direLaSceneDuTour(
     piece: pieceCourante(scene),
     entre: entre && lieu !== null,
     ecoulees,
-    meteo: meteo && (entre || cleMeteo !== avant?.meteo) ? meteo : null,
+    meteo: ditLeTemps ? meteo : null,
     reperes: t.reperes,
     presences: t.presences,
     mouvements: mouvements.map((m) => (m.change === "event" ? { ...m, nom: direLEvenement(m.nom, crue) } : m)),
@@ -132,12 +158,16 @@ export async function direLaSceneDuTour(
     ...(recit && (recit.personne !== "il" || nom !== null) ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
     vues: t.surpris ? [...vues, t.surpris] : vues,
     ...(lieuVu ? { lieuVu } : {}),
-    dejaDites: avant?.tournures ?? [],
+    rappels,
+    dejaDites: t.memoire.dejaDites,
   });
   // Ce qui a été décrit ne se redira pas : seulement ce qui est bien dans le texte.
   await Promise.all((dite?.decrits ?? []).filter((d) => d.facettes.length > 0).map((d) => revealFacets(supabase, { campaignId: p.campaignId, entityId: d.id, facets: [...d.facettes], userId: null, sourceEventId: p.eventId })));
-  return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };
+  return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle), ...(passage ? { passage } : {}), ...(clesDesGestes.length > 0 ? { gestes: clesDesGestes } : {}) };
 }
+
+/** Les clés du temps (`cleDuTemps`) où l'on voit la neige tomber. */
+const NEIGE: ReadonlySet<string> = new Set(["precipitation-snow", "percu-snow_light"]);
 
 type Regard = "clair" | "gris" | "rien";
 /**

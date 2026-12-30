@@ -134,6 +134,23 @@ export async function listRecentEventsByKind(supabase: TypedClient, sessionId: s
   return data;
 }
 
+/**
+ * V4-311 — Les tournures des derniers textes du moteur, du plus récent au plus
+ * ancien : seulement ces champs, jamais le texte ni les faits (docs/QUOTAS.md Q1).
+ */
+export async function listTracesDesTextes(supabase: TypedClient, sessionId: string, source: string, limit: number): Promise<{ tournures: unknown; passage: unknown; gestes: unknown; replique: unknown }[]> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("tournures:payload->scene->tournures, passage:payload->scene->passage, gestes:payload->scene->gestes, replique:payload->conversation->tournure")
+    .eq("session_id", sessionId)
+    .eq("kind", "rule_application")
+    .eq("payload->>source", source)
+    .order("seq", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** Comme `listRecentEventsByKind`, pour plusieurs sortes en UNE requête : la narration solo relit ses narrations, les actions du joueur et les annulations d'un coup (docs/QUOTAS.md Q1). */
 export async function listRecentEventsByKinds(supabase: TypedClient, sessionId: string, kinds: string[], limit: number): Promise<SessionEventRow[]> {
   const { data, error } = await supabase

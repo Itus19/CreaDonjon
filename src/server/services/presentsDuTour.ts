@@ -1,4 +1,5 @@
 import "server-only";
+import { lireLaTrace, memoireDe, TOURS_RELUS } from "@/src/core/plume/memoire";
 import { reprisesConnues } from "@/src/core/plume/plan";
 import { rangerLesFaits, ref } from "@/src/core/plume/fait";
 import { dire, faitsRecueillis, recevoir } from "@/src/server/services/recueilDesFaits";
@@ -19,7 +20,7 @@ import { deriveSeed } from "@/src/core/worldgen/seed";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { findEventDuTour, insertSessionEvent, listRecentEventsByKind, nextEventSeq } from "@/src/server/repos/sessions";
+import { findEventDuTour, insertSessionEvent, listRecentEventsByKind, listTracesDesTextes, nextEventSeq } from "@/src/server/repos/sessions";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { planDuRecitPour } from "@/src/server/services/detailsDeLaPiece";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -98,7 +99,7 @@ export interface ParamsPresentsDuTour {
  * V4-226 : et la scène que le moteur dit lui-même de tout cela (`sceneDite.ts`), à
  * tous les crans. Le fil la montre tant qu'aucun récit n'a raconté le tour.
  *
- * Coût (docs/QUOTAS.md) : la scène, puis huit lectures groupées, un événement
+ * Coût (docs/QUOTAS.md) : la scène, puis neuf lectures groupées (dont les tournures des derniers textes, V4-311), un événement
  * (et la météo quand l'heure a changé, `sceneDite.ts`) ;
  * la scène réécrite seulement si un air change (toutes les trois heures de jeu),
  * et rarement une fiche ou un inventaire. Remplace les écritures que le récit
@@ -112,7 +113,8 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
   const ids = quiPeutParler(scene, p.playerEntityId);
-  const [graine, piece, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
+  const [graine, piece, derniers, traces] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId), listTracesDesTextes(supabase, p.sessionId, PRESENTS_SOURCE, TOURS_RELUS)]);
+  const memoire = memoireDe(traces.map(lireLaTrace));
   const { presents } = piece;
 
   const tires = tirerLesPresents({
@@ -171,7 +173,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   const issue = await jouerLaTentative(supabase, p, tires, presents);
 
   // V4-22 : une parole au plus, choisie par le moteur ; ce qu'elle change est déjà écrit quand le récit la dit.
-  const echange = p.echange ? await repondre(supabase, p, p.echange, apres, presents) : null;
+  const echange = p.echange ? await repondre(supabase, p, p.echange, apres, presents, memoire.dejaDites) : null;
   if (echange?.sceneARelire) sceneARelire = true;
   const parole = p.echange ? echange : p.seTaisent ? null : await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
   if (parole) phrases.push(parole.texte);
@@ -200,6 +202,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       phrases,
       ...(surpris ? { surpris: surpris.vue } : {}),
       avant: derniers.scene,
+      memoire,
     });
   } catch (erreur) {
     // Le tour et ses faits sont acquis : il manque seulement ce texte.
@@ -239,9 +242,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   return { faits: issue ? [...faits, issue] : faits, sceneARelire, ...(echange ? { conversation: echange.pourLaListe } : {}) };
 }
 
-async function repondre(supabase: TypedClient, p: ParamsPresentsDuTour, echange: EchangeDuTour, scene: SceneState, presents: readonly PresentQuiParle[]): Promise<EchangeJoue | null> {
+async function repondre(supabase: TypedClient, p: ParamsPresentsDuTour, echange: EchangeDuTour, scene: SceneState, presents: readonly PresentQuiParle[], dejaDites: readonly string[]): Promise<EchangeJoue | null> {
   try {
-    return await jouerLEchange(supabase, p, { scene, presents, echange });
+    return await jouerLEchange(supabase, p, { scene, presents, echange, dejaDites });
   } catch (erreur) {
     // Le tour reste joué ; il manque la réponse.
     console.error("Échange avec un présent impossible à jouer", erreur);

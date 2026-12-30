@@ -306,7 +306,7 @@ Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, 
 
 ## 10. La mémoire (V4-311)
 
-- **L'anneau** : les 256 dernières tournures et touches employées, par identifiant court. Environ 5 Ko par partie, rangés avec ce que le journal garde déjà de la scène dite (`SceneAuJournal.tournures`, qu'il remplace). Aucune table nouvelle.
+- **L'anneau** : les 256 dernières tournures et touches employées, par identifiant court. Il n'est pas gardé à part : il se relit des soixante derniers textes du journal (`SceneAuJournal.tournures`), une lecture d'environ 5 Ko par tour. Ce qui n'a pas servi passe d'abord ; quand tout a servi, la plus ancienne tournure revient (`src/core/plume/memoire.ts`).
 - **Les rappels** ne sont pas stockés : ils se lisent sur le journal, borné à ce que le personnage a vécu ou appris. Trois sortes pour commencer : le lieu revu (« plus vide que la veille »), la personne revue après un fait marquant (« Bran boite encore »), le geste répété (« pour la troisième fois »).
 - **Les premières fois** se disent : premier passage dans un lieu, première neige de la partie, premier mort.
 

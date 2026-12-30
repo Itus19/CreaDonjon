@@ -4,7 +4,7 @@ import type { RelationshipAxisKey } from "../psyche/keys";
 import { deriveSeed } from "../worldgen/seed";
 import type { CleDeSujet, SorteDeReplique } from "./conversation";
 import { conditionsVraies } from "../plume/conditions";
-import { developper, type Tournure } from "../plume/grammaire";
+import { developper, enMemoire, type Tournure } from "../plume/grammaire";
 import { avecSonTitre, convientALaLangue, type Langue } from "../plume/niveauDeLangue";
 import type { Symbole } from "../plume/symboles";
 import { PLUME } from "@/src/i18n/plume";
@@ -66,6 +66,8 @@ export interface RepliqueADire {
   vers?: string | null;
   /** La tournure de sa réplique précédente. */
   derniere?: string | null;
+  /** Les tournures lues récemment dans la partie, la plus ancienne d'abord (V4-311). */
+  dejaDites?: readonly string[];
   /** Son niveau de langue et sa façon de s'adresser au personnage (V4-318) ; absents, elle parle comme avant. */
   langue?: Langue | null;
 }
@@ -90,7 +92,7 @@ export function composerLaReplique(r: RepliqueADire): Replique {
     const garder = langue ? (t: Tournure) => convientALaLangue(t, langue, r.maniere) && (plus.garder?.(t) ?? true) : plus.garder;
     return developper(PLUME, { symbole, vraies, rng, ...plus, ...(garder ? { garder } : {}) });
   };
-  const dite = dire(`replique.${r.sorte}`, { cases: { dit: r.dit ?? "", vers: r.vers ?? "" }, dejaDites: new Set(r.derniere ? [r.derniere] : []) })!;
+  const dite = dire(`replique.${r.sorte}`, { cases: { dit: r.dit ?? "", vers: r.vers ?? "" }, dejaDites: enMemoire([...(r.dejaDites ?? []), ...(r.derniere ? [r.derniere] : [])]) })!;
   const corps = dite.texte.trim();
   const tournure = dite.tournures[0]!;
   const rendre = (texte: string): Replique => ({
