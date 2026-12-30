@@ -12,6 +12,9 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Format des tournures en données dans `src/i18n/plume/`, validé par Zod au chargement des tests, jamais d'`eval` ni de code dans une tournure (règle 7).
 - Porter `texteDeScene.ts` et `sceneFr.ts` sur la grammaire sans changer un seul texte produit (test doré), puis les répliques (`repliquesFr.ts`).
 
+- **Une page de lecture pour l'auteur** dès ce ticket (audit, §5.1) : cent tours tirés, avant et après, à lire d'un coup. L'auteur juge le ton avant que les briques suivantes partent.
+- Vérifier que les fichiers de tournures ne partent pas au navigateur (aucun import depuis un fichier `'use client'`).
+
 **Sous-tâches Haiku** : porter les listes de `sceneFr.ts` au nouveau format ; compter les tournures par symbole.
 
 **Critères d'acceptation**

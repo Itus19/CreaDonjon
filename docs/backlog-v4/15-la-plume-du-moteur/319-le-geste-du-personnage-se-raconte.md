@@ -1,0 +1,23 @@
+# ☐ V4-319 — Le geste du personnage se raconte : « tu pousses la porte », sans IA · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+
+Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Spec.** `specs/plume-du-moteur.md` §13 bis · ADR 0198 · audit `docs/audit/2026-12-30-recit-sans-ia.md`.
+
+**Objectif.** L'audit du 30 décembre l'a relevé comme le plus grand écart avec un récit d'IA : sans modèle, le fil montre la phrase tapée, puis des faits, et personne ne raconte ce que le personnage fait. Une fois le ticket fait, le moteur redit le geste qu'il a compris, à la personne du récit, lié à son issue : « Tu glisses le crochet dans la serrure du cellier ; elle ne veut rien savoir. »
+
+**À faire.**
+- Un fait `geste_du_personnage` construit de ce que le moteur a **lu** de la phrase (V4-20 les déplacements, V4-23 les gestes, V4-25 le test, le lexique) : le verbe reconnu, la cible, le moyen. Rien de la phrase tapée n'est recopié tel quel, sauf ce qui est dit entre guillemets à un présent.
+- Ce fait ouvre le texte du tour et se fond avec son issue (jet, déplacement, réplique) par le plan (V4-306) ; avant ce ticket-là, une simple juxtaposition.
+- Quand le moteur n'a lu qu'une partie de la phrase, il ne raconte que cette partie. Quand il n'a rien lu, il ne raconte rien et demande, comme aujourd'hui (V4-25).
+- Les verbes reconnus ont chacun leurs tournures (`src/i18n/plume/gestesDuPersonnageFr.ts`), par registre.
+- Un tour où le personnage agit n'est plus jamais muet.
+
+**Sous-tâches Haiku** : relever les verbes que le lexique reconnaît et leur nombre de tournures.
+
+**Critères d'acceptation**
+- [ ] Vingt phrases tapées courantes (ouvrir, entrer, fouiller, frapper, parler à, se cacher, acheter…) donnent chacune une phrase de récit à la personne réglée (test).
+- [ ] Aucun mot de la phrase tapée n'entre dans le récit hors des guillemets (test).
+- [ ] Une phrase à moitié comprise ne raconte que la moitié comprise (test).
+
+**Dépend de.** V4-304. V4-306 et V4-305 l'améliorent sans le bloquer.
