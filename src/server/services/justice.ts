@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
@@ -10,7 +11,7 @@ import { phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiq
 import { politiquesDeLaVille } from "@/src/core/schemas/blocks/settlement";
 import { DELITS, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
-import { NOIR_FR, TRACE_FR } from "@/src/i18n/marcheNoirFr";
+import { TRACE_FR } from "@/src/i18n/marcheNoirFr";
 import { lotsInterdits, saisirDesLots } from "@/src/server/services/contrebande";
 import { ecrireHautsFaits, type ScenaDuHautFait } from "@/src/server/services/hautsFaits";
 import { apprendreLesEdits } from "@/src/server/services/comptoir";
@@ -115,8 +116,8 @@ export async function risqueDuTrafic(supabase: TypedClient, p: { ou: ScenaDuHaut
   const palier = palierVu(scene, p.ou.pcEntityId);
   const affaire = affaireDeContrebande(ici.loi, { gravite: lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur", heure: p.ou.hour, lieuId: scene.locationId, surPlace: false, ...(palier ? { palier } : {}) });
   await laisserUneTrace(supabase, { ou: p.ou, cityId: ici.cityId, lots, phrase: TRACE_FR.trafic, poursuivi: affaire !== null });
-  if (!affaire) return { scene, faits: [NOIR_FR.vuSansSuite] };
-  return { scene: avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, affaire)), faits: [NOIR_FR.vuEnAffaires] };
+  if (!affaire) return { scene, faits: [dire({ sorte: "trafic_vu_sans_suite" })] };
+  return { scene: avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, affaire)), faits: [dire({ sorte: "trafic_vu_denonce" })] };
 }
 
 /**
@@ -164,10 +165,10 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
 
   if (demandeLaLoi(p.texte)) {
     const nouveaux = await apprendre(supabase, p, ici.cityId, DELITS);
-    if (nouveaux.length > 0) faits.push(`On explique au personnage la loi d'ici. ${phraseDesPeines(ici.loi.peines)}`);
+    if (nouveaux.length > 0) faits.push(dire({ sorte: "loi_expliquee", texte: phraseDesPeines(ici.loi.peines) }));
     // V4-87 : la loi dit aussi ce que l'État règle du commerce.
     const edits = await apprendreLesEdits(supabase, { campaignId: p.campaignId, cityId: ici.cityId, politiques: ici.politiques, sourceEventId: p.sessionEventId });
-    if (edits.length > 0) faits.push(`On lui dit aussi ce que l'État règle du commerce. ${edits.map(phraseDeLEdit).join(" ")}`);
+    if (edits.length > 0) faits.push(dire({ sorte: "edits_expliques", texte: edits.map(phraseDeLEdit).join(" ") }));
   }
   return { scene, faits };
 }
@@ -189,7 +190,7 @@ async function repondre(supabase: TypedClient, p: QuiEtOu & { texte: string; cal
   // V4-88 : la contrebande change de mains quand la garde en a fini avec lui, jamais s'il l'a achetée ou s'est enfui.
   if (inventaire && saisitLaContrebande(affaire, reponse, suite.affaire)) {
     const saisis = await saisirDesLots(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId, callerId: p.callerId, lots: lotsInterdits(inventaire.items, ici.politiques) });
-    if (saisis.length > 0) return { ...suite, fait: `${suite.fait} ${NOIR_FR.saisie(saisis.map((l) => l.label))}` };
+    if (saisis.length > 0) return { ...suite, fait: `${suite.fait} ${dire({ sorte: "contrebande_saisie", texte: saisis.map((l) => l.label).join(", ") })}` };
   }
   return suite;
 }

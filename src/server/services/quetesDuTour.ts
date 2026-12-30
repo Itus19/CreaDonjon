@@ -1,4 +1,6 @@
 import "server-only";
+import { ref, type Ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { contientParole } from "@/src/core/ai/npcAddressed";
@@ -20,8 +22,6 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import type { ThreatState } from "@/src/core/threats/threats";
 import { apprendreLesNouvelles, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
-import { FIL_MONTRE_FR } from "@/src/i18n/filsFr";
-import { FAITS_DE_QUETE_FR } from "@/src/i18n/quetesFr";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -275,7 +275,7 @@ async function laPersonneOffre(
   const offre = await decider(supabase, p, t, adresse, g.dispositionDe(adresse.id));
   if (offre?.kind === "wiki") {
     const res = await poser(supabase, p, { kind: "existante", blockId: offre.blockId }, adresse.name);
-    if (res.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
+    if (res.ok) return { fait: faitDOffre(ref(adresse.id, adresse.name), res), posee: true };
     console.warn(`Quête du wiki non offerte (${res.raison})`);
   }
 
@@ -287,22 +287,28 @@ async function laPersonneOffre(
 
   if (!offre || offre.kind === "wiki") return null;
   if (offre.kind === "rien") {
-    if (offre.raison === "refuse") return { fait: FAITS_DE_QUETE_FR.refuseDeConfier(adresse.name), posee: false };
-    return { fait: offre.raison === "deja" ? FAITS_DE_QUETE_FR.dejaProposee(offre.title ?? "") : FAITS_DE_QUETE_FR.resteAFinir(adresse.name, offre.title ?? ""), posee: false };
+    const acteur = ref(adresse.id, adresse.name);
+    if (offre.raison === "refuse") return { fait: dire({ sorte: "refus_de_confier", acteur }), posee: false };
+    const moyen = { cle: "", nom: offre.title ?? "" };
+    return { fait: dire(offre.raison === "deja" ? { sorte: "quete_en_attente", moyen } : { sorte: "tache_a_finir", acteur, moyen }), posee: false };
   }
   const [graine, monde] = await Promise.all([readGameSeed(supabase, p.campaignId), autourDIci(supabase, p, t.scene, g.presents)]);
   const libre = tirerQueteLibre({ graine, cle: `jour-${t.scene.time.day}`, donneur: adresse, monde, titresConnus: t.quetes.map((q) => q.titre) });
   const res = libre ? await poser(supabase, p, { kind: "nouvelle", quete: { giverId: adresse.id, title: libre.title, objectives: libre.objectives, stakes: libre.stakes } }, adresse.name) : null;
-  if (res?.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
+  if (res?.ok) return { fait: faitDOffre(ref(adresse.id, adresse.name), res), posee: true };
   if (res) console.warn(`Petite quête non offerte (${res.raison})`);
-  return demande ? { fait: FAITS_DE_QUETE_FR.rienAConfier(adresse.name), posee: false } : null;
+  return demande ? { fait: dire({ sorte: "rien_a_confier", acteur: ref(adresse.id, adresse.name) }), posee: false } : null;
 }
+
+/** Quelqu'un confie une tâche : aucune somme, le moteur la garde secrète. */
+const faitDOffre = (acteur: Ref, q: { title: string; etapes: readonly string[] }) => dire({ sorte: "quete_offerte", acteur, moyen: { cle: "", nom: q.title }, texte: q.etapes.join(" ; ") });
+const faitDAnnonce = (q: { title: string; etapes: readonly string[] }) => dire({ sorte: "annonce_lue", moyen: { cle: "", nom: q.title }, texte: q.etapes.join(" ; ") });
 
 /** La demande d'aide de quelqu'un que touche une intrigue ou une menace, avec la carte de sa quête. */
 async function demanderSonAide(supabase: TypedClient, p: ParamsQuetesDuTour, destiny: Destiny, presents: readonly Personne[], affaires: Awaited<ReturnType<typeof lireLesAffaires>>): Promise<Dit | null> {
   const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, destiny, presents };
   const aide = (await demanderDeLAide(supabase, { ...commun, intrigues: affaires.intrigues })) ?? (await demanderDeLAideContreUneMenace(supabase, { ...commun, menaces: affaires.menaces }));
-  return aide?.donneur ? { fait: FAITS_DE_QUETE_FR.offre(aide.donneur, aide.title, aide.etapes), posee: true } : null;
+  return aide?.donneur ? { fait: faitDOffre(ref("", aide.donneur), aide), posee: true } : null;
 }
 
 // ——— Le tamis du présent ———
@@ -354,7 +360,8 @@ async function laisserVenirUnFil(supabase: TypedClient, p: ParamsQuetesDuTour, t
   }
   if (!fil || fil.forme === "demande" || fil.fait.phrase === undefined) return null;
   await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) }, fil.fait.nouvelle);
-  return { fait: FIL_MONTRE_FR[fil.forme](fil.fait.phrase, fil.fait.ailleurs === true), posee: false };
+  const sorte = `fil_${fil.forme}` as const;
+  return { fait: dire({ sorte, texte: fil.fait.phrase, ...(fil.fait.ailleurs === true ? { circonstances: ["ailleurs" as const] } : {}) }), posee: false };
 }
 
 /** La scène se relit avant de s'écrire : une offre a pu y ancrer une esquisse. `dite` : la nouvelle que le personnage vient d'apprendre (V4-46). */
@@ -416,7 +423,7 @@ async function panneauIci(supabase: TypedClient, scene: SceneState): Promise<boo
 async function prime(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit | null> {
   const { menaces } = await t.affaires();
   const lue = await lireLaPrime(supabase, { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, menaces, cityId: lieuDeVie(t.scene)?.cityId ?? t.scene.locationId });
-  return lue && { fait: FAITS_DE_QUETE_FR.annonce(lue.title, lue.etapes), posee: true };
+  return lue && { fait: faitDAnnonce(lue), posee: true };
 }
 
 /** Une annonce reste affichée quelques jours : la relire ne la change pas. */
@@ -424,17 +431,17 @@ const JOURS_D_AFFICHAGE = 3;
 
 async function lireLePanneau(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit> {
   const { scene } = t;
-  if (!(await panneauIci(supabase, scene))) return { fait: FAITS_DE_QUETE_FR.pasDePanneau, posee: false };
+  if (!(await panneauIci(supabase, scene))) return { fait: dire({ sorte: "pas_de_panneau" }), posee: false };
   const affiche = await prime(supabase, p, t);
   if (affiche) return affiche;
   const [graine, monde] = await Promise.all([readGameSeed(supabase, p.campaignId), t.gens().then((presents) => autourDIci(supabase, p, scene, presents))]);
   const annonce = tirerQueteLibre({ graine, cle: `${scene.locationId}|${Math.floor(scene.time.day / JOURS_D_AFFICHAGE)}`, donneur: null, monde, titresConnus: [] });
-  if (!annonce) return { fait: FAITS_DE_QUETE_FR.rienDeNeuf, posee: false };
+  if (!annonce) return { fait: dire({ sorte: "panneau_sans_nouveaute" }), posee: false };
   // Déjà lue et refusée, elle est toujours là ; acceptée ou finie, il n'y a rien de neuf.
   const lue = t.quetes.find((q) => q.titre === annonce.title);
   const res = await poser(supabase, p, lue ? { kind: "existante", blockId: lue.bloc.id, affichee: true } : { kind: "annonce", quete: annonce });
-  if (res.ok) return { fait: FAITS_DE_QUETE_FR.annonce(res.title, res.etapes), posee: true };
-  return { fait: res.raison === "deja_proposee" ? FAITS_DE_QUETE_FR.dejaProposee(annonce.title) : FAITS_DE_QUETE_FR.rienDeNeuf, posee: false };
+  if (res.ok) return { fait: faitDAnnonce(res), posee: true };
+  return { fait: dire(res.raison === "deja_proposee" ? { sorte: "quete_en_attente", moyen: { cle: "", nom: annonce.title } } : { sorte: "panneau_sans_nouveaute" }), posee: false };
 }
 
 // ——— À la main ———

@@ -1,4 +1,4 @@
-import { ref, type FaitNarrable, type Ref } from "../plume/fait";
+import { ref, type FaitADire, type Ref } from "../plume/fait";
 import type { Skill } from "./abilities";
 import type { FormulaNode } from "../formula/ast";
 import { parseFormula } from "../formula/parser";
@@ -152,7 +152,7 @@ export function ddDuPiegeCache(piege: PiegeSrd, connu: ReadonlySet<string>, comp
 // --- neutraliser ------------------------------------------------------------
 
 export type IssueDeNeutralisation =
-  | { kind: "neutralise" | "declenche" | "rate"; fait: Omit<FaitNarrable, "id"> }
+  | { kind: "neutralise" | "declenche" | "rate"; fait: FaitADire }
   | { kind: "impossible"; raison: string };
 
 /** Les façons de neutraliser que la personne peut tenter : celles dont elle a remarqué ce qu'elles demandent. */
