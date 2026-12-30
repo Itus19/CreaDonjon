@@ -25,7 +25,7 @@ export async function retenirSurLaCarte(
   for (let essai = 0; essai < 3; essai++) {
     const base = essai === 0 ? p.carte.map : zGeneratedWorldBlockData.parse(courant.data);
     if (p.deja(base)) return true;
-    const ecrit = await updateBlockContent(supabase, { id: courant.id, expectedVersion: courant.version, display: courant.display, data: p.changer(base), visibilityLevel: courant.visibility_level, visibilityScopeId: courant.visibility_scope_id, changedBy: p.userId });
+    const ecrit = await updateBlockContent(supabase, { id: courant.id, expectedVersion: courant.version, display: courant.display, data: p.changer(base), visibilityLevel: courant.visibility_level, visibilityScopeId: courant.visibility_scope_id, changedBy: p.userId, sansRevision: true });
     if (ecrit.ok) return true;
     if (ecrit.reason !== "conflict") return false;
     const [relu] = await listBlocksByTypeForEntities(supabase, [p.carte.timelineId], "generated_world");

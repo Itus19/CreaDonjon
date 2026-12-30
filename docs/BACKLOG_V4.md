@@ -240,6 +240,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
 | [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-259](backlog-v4/07-un-monde-neuf-a-chaque-partie/259-remplir-les-generateurs-de-mj.md) | ☑ | Opus | sans | Remplir les générateurs de MJ | — |
+| [V4-324](backlog-v4/07-un-monde-neuf-a-chaque-partie/324-neuf-especes-dans-les-noms.md) | ☑ | Opus | sans | Les neuf espèces dans l'outil « Noms » | V4-259 |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
@@ -307,7 +308,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☑ | Sonnet | sans | Les écrans de combat | — |
 | [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☑ | Sonnet | sans | Le jeu à distance | — |
 | [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☑ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
-| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
+| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☑ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
 | [V4-261](backlog-v4/14-la-simulation-eprouvee/261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée | — |
 | [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
@@ -316,7 +317,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
-| [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
+| [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
 | [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
 | [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
 | [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
@@ -349,6 +350,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
+| [V4-324](backlog-v4/14-la-simulation-eprouvee/324-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
+| [V4-325](backlog-v4/14-la-simulation-eprouvee/325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
+| [V4-326](backlog-v4/14-la-simulation-eprouvee/326-chaque-foi-a-son-lieu.md) | ☐ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |

@@ -98,6 +98,7 @@ export async function rattraperLaVilleDeLaScene(
       visibilityLevel: blocGenere.visibility_level,
       visibilityScopeId: blocGenere.visibility_scope_id,
       changedBy: p.userId,
+      sansRevision: true,
     });
     if (!ecrit.ok) {
       // Un autre onglet a rattrapé la ville (ou fait passer l'année) : on ne dit rien de ce qu'on n'a pas écrit.
@@ -168,6 +169,7 @@ async function ecrireLaFrise(
     visibilityLevel: blocFrise.visibility_level,
     visibilityScopeId: blocFrise.visibility_scope_id,
     changedBy: p.userId,
+    sansRevision: true,
   });
   if (!ecrit.ok) console.error("Rattrapage de la ville : la frise n'a pas pu s'écrire", blocFrise.entity_id, ecrit.reason);
 }

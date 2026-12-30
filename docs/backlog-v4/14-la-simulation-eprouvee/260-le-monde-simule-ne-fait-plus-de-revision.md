@@ -1,4 +1,4 @@
-# ☐ V4-260 — Le monde simulé ne remplit plus l'historique des révisions · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-260 — Le monde simulé ne remplit plus l'historique des révisions · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,10 +13,32 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : recenser les appelants de `updateBlockContent` qui écrivent sur une fiche `world_timeline`.
 
 **Critères d'acceptation**
-- [ ] Un rattrapage de saison et un passage d'année n'ajoutent aucune ligne à `entity_revisions` (test d'intégration, comptes de test existants).
-- [ ] Une modification du MJ sur la même fiche en ajoute une.
-- [ ] La requête de purge est donnée en bloc de code, avec ce qu'elle supprime.
+- [x] Un rattrapage de saison et un passage d'année n'ajoutent aucune ligne à `entity_revisions` (test d'intégration, comptes de test existants).
+- [x] Une modification du MJ sur la même fiche en ajoute une.
+- [x] La requête de purge est donnée en bloc de code, avec ce qu'elle supprime.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre 2026).
+
+- `updateBlockContent` accepte `sansRevision`, posé par le code du moteur seul : la route `PATCH /api/blocks/[id]` ne le connaît pas, une requête ne peut donc pas le demander.
+- Recensement des écritures du moteur sur la fiche de la frise. En plus du rattrapage d'une ville et du passage d'année, quatre autres laissaient la même copie du monde : les pages de routes et de relais nées en voyage (`voyage.ts`), les lieux d'aventure et les récits (`carteDuMonde.ts`), les villes révélées (`worldReveal.ts`), le dénouement d'une intrigue dans la frise et son annulation (`effetsDIntrigue.ts`, `intrigues.ts`). Toutes passent `sansRevision`.
+- « Révéler les alentours » est un geste du MJ, mais ce qu'il écrit sur cette fiche est la seule liste des pages nées, tenue par le moteur : pas de révision non plus. Les pages créées, elles, sont dans le wiki.
+- Un geste du MJ sur la chronologie (ajouter, promouvoir, changer la portée) garde sa révision. Elle contient alors aussi ce que le moteur a changé depuis la précédente.
+- **Les autres blocs que le moteur récrit** : `settlement` pèse 1,0 à 1,2 ko et `regime` 0,3 ko sur les cinq villes du monde d'essai (0,7 ko ensemble une fois compressés). Leur révision copie la page de la ville, sans la carte du monde : quelques ko. On n'y touche pas.
+- Test d'intégration : `mondeSansRevision.integration.test.ts`.
+
+**La purge**, à lancer dans l'éditeur SQL de Supabase quand l'auteur le veut. Elle supprime les révisions intermédiaires de la fiche « Chronologie du monde » de chaque monde, et garde la première et la dernière. Elle ne touche à aucune autre fiche, ni à la chronologie elle-même. Irréversible.
+
+```sql
+with rangees as (
+  select r.id,
+         row_number() over (partition by r.entity_id order by r.revision_number) as depuis_le_debut,
+         row_number() over (partition by r.entity_id order by r.revision_number desc) as depuis_la_fin
+  from entity_revisions r
+  join entities e on e.id = r.entity_id
+  where e.entity_kind = 'world_timeline'
+)
+delete from entity_revisions
+where id in (select id from rangees where depuis_le_debut > 1 and depuis_la_fin > 1);
+```
