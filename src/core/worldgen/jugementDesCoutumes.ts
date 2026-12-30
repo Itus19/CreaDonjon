@@ -1,5 +1,5 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
-import { cranDeLaReprobation, jugementPropre, MANIERES, PRATIQUES, reprobation, type Cran, type Manieres, type Pratique, type PratiqueDef } from "./coutumes";
+import { cranDeLaReprobation, jugementPropre, ORDINAIRES, PRATIQUES, reprobation, type Cran, type Manieres, type Pratique, type PratiqueDef } from "./coutumes";
 import { loiDeLaVille, type LoiDeLaVille } from "./loi";
 import { deriveSeed } from "./seed";
 import { ADMISE, statutDeForme, TOLEREE } from "./servitude";
@@ -14,7 +14,7 @@ import { valeurDe } from "./valeurs";
  */
 
 /** Le plus nombreux des peuples de la ville : celui dont les coutumes font la règle. */
-function premierPeuple(ville: SettlementBlockData): string | null {
+function premierPeuple(ville: Pick<SettlementBlockData, "history_present">): string | null {
   return [...(ville.history_present?.ancestry?.peoples ?? [])].sort((a, b) => b.share - a.share || a.key.localeCompare(b.key))[0]?.key ?? null;
 }
 
@@ -27,23 +27,51 @@ const SOL_GELE = new Set(["tundra", "glacier"]);
  * côte donne la mer, des morts présents (`ancestors` haute) les gardent chez
  * soi. Sans peuple connu, la graine de la ville.
  */
-export function maniereDue(ville: SettlementBlockData): Manieres {
+export function maniereDue(ville: Pick<SettlementBlockData, "seed" | "biome" | "townFeatures" | "history_present">): Manieres {
   const peuple = premierPeuple(ville);
-  const graine = peuple ? deriveSeed(ville.history_present?.ancestry?.seed ?? 0, "morts", peuple) : deriveSeed(ville.seed, "morts");
-  const ancetres = valeurDe(ville.history_present, "ancestors") ?? 0;
-  const poids: Record<Manieres, number> = {
-    bury: SOL_GELE.has(ville.biome) ? 0.2 : 1,
-    burn: SANS_BOIS.has(ville.biome) ? 0.2 : 1,
-    expose: 0.4 + (ville.townFeatures?.port ? 0.6 : 0),
-    keep_home: Math.max(0.05, 0.3 + 1.2 * ancetres),
-  };
-  const total = MANIERES.reduce((s, m) => s + poids[m], 0);
-  let reste = ((graine % 10_000) / 10_000) * total;
-  for (const m of MANIERES) {
-    reste -= poids[m];
-    if (reste < 0) return m;
-  }
+  const graine = peuple ? graineDesMorts(ville.history_present?.ancestry?.seed ?? 0, peuple) : deriveSeed(ville.seed, "morts");
+  return maniereDueLegere(graine, ville.biome, ville.townFeatures?.port === true, valeurDe(ville.history_present, "ancestors") ?? 0);
+}
+
+/** La graine des morts d'un peuple : celle du monde et sa clé. */
+export const graineDesMorts = (graineDuMonde: number, peuple: string): number => deriveSeed(graineDuMonde, "morts", peuple);
+
+/** La manière due, sans page : la graine du peuple, le biome, la côte et la valeur `ancestors`. */
+export function maniereDueLegere(graine: number, biome: string, port: boolean, ancetres: number): Manieres {
+  // Dans l'ordre de `MANIERES`, sans objet ni tableau : la simulation le demande des centaines de fois par an.
+  const bury = SOL_GELE.has(biome) ? 0.2 : 1;
+  const burn = SANS_BOIS.has(biome) ? 0.2 : 1;
+  const expose = 0.4 + (port ? 0.6 : 0);
+  const keep = Math.max(0.05, 0.3 + 1.2 * ancetres);
+  let reste = ((graine % 10_000) / 10_000) * (bury + burn + expose + keep);
+  if ((reste -= bury) < 0) return "bury";
+  if ((reste -= burn) < 0) return "burn";
+  if ((reste -= expose) < 0) return "expose";
+  if ((reste -= keep) < 0) return "keep_home";
   return "bury";
+}
+
+/**
+ * Le jugement d'une pratique que ni la loi ni la servitude ne jugent, d'après
+ * sa réprobation et la manière due : `null` pour une pratique lue sur la loi
+ * ou la servitude. La page et la simulation passent toutes deux par ici.
+ */
+export function jugementSansLaLoi(pratique: Pratique, reprobationDeLaPratique: number, due: Manieres): Cran | null {
+  const ailleurs = PRATIQUES[pratique].ailleurs;
+  if (!ailleurs) return cranDeLaReprobation(reprobationDeLaPratique, PRATIQUES[pratique].crans ?? ORDINAIRES);
+  if (!("mort" in ailleurs)) return null;
+  // La manière due l'est ; les trois autres se jugent d'après elle et la pureté, jamais plus haut que « mis au ban ».
+  if (due === ailleurs.mort) return "due";
+  return cranDeLaReprobation(reprobationDeLaPratique, ["accepted", "private", "frowned", "shunned"]);
+}
+
+/** Les pratiques que A tient pour punies ou impensables et que B tient pour admises ou dues (§1.5) : le scandale de A devant B. */
+export function scandaleEntre(a: Readonly<Partial<Record<Pratique, Cran>>>, b: Readonly<Partial<Record<Pratique, Cran>>>): Pratique[] {
+  return (Object.keys(PRATIQUES) as Pratique[]).filter((p) => {
+    const x = a[p];
+    const y = b[p];
+    return (x === "punished" || x === "unthinkable") && (y === "accepted" || y === "due");
+  });
 }
 
 /** Ce que la loi fait d'un délit, en cran : toute peine rend « puni » ; toléré, « admis » ou « mal vu » selon la liberté de la ville. */
@@ -70,9 +98,7 @@ export function jugementDeLaPratique(pratique: Pratique, ville: SettlementBlockD
   if (!ailleurs) return jugementPropre(pratique, ville);
   if ("loi" in ailleurs) return cranDeLaLoi(loi ?? loiDeLaVille(ville), ailleurs.loi, ville);
   if ("servitude" in ailleurs) return cranDeLaServitude(ville);
-  // La manière due l'est ; les trois autres se jugent d'après elle et la pureté, jamais plus haut que « mis au ban ».
-  if (maniereDue(ville) === ailleurs.mort) return "due";
-  return cranDeLaReprobation(reprobation(pratique, ville), ["accepted", "private", "frowned", "shunned"]);
+  return jugementSansLaLoi(pratique, reprobation(pratique, ville), maniereDue(ville))!;
 }
 
 /** Tous les jugements d'une ville, pour qui doit tous les lire (un portrait, l'écart entre deux sociétés). */

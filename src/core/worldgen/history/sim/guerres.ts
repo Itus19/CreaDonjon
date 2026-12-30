@@ -11,6 +11,7 @@ import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
+import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
 
 /**
  * V3.2-191, deuxième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -224,6 +225,7 @@ function prolonger(state: WorldSimState, cle: string, debut: number, year: numbe
 /** La cause d'une guerre, telle que le journal la garde. */
 function causeDeLaGuerre(w: GuerreSim): Cause | undefined {
   if (w.cause === null) return undefined;
+  if (w.cause === "scandale") return { kind: "scandale", pratiques: w.pratiques ?? [], because: w.because };
   return w.cause === "convoitise" ? { kind: "convoitise", siteId: w.convoitee ?? "", because: w.because } : { kind: w.cause, because: w.because };
 }
 
@@ -571,7 +573,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
 }
 
 /** Ouvre une guerre entre les chefs `a` (l'attaquant) et `b`, avec leurs alliés. */
-function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[]; convoitee?: string }): void {
+function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[]; convoitee?: string; pratiques?: string[] }): void {
   const S = state.states.length;
   const w: GuerreSim = {
     chefs: [a, b],
@@ -588,6 +590,7 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
     cause: options.cause,
     because: options.because,
     ...(options.convoitee ? { convoitee: options.convoitee } : {}),
+    ...(options.pratiques ? { pratiques: options.pratiques } : {}),
     cles: [],
   };
   for (const x of camp(w, 0)) {
@@ -757,10 +760,12 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // Entre un vassal et son suzerain, c'est toujours le vassal qui se lève.
       const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : cab >= cba;
       const [att, def, choix] = aAttaque ? [a, b, ab] : [b, a, ba];
+      // V4-270 (§1.5) : une hostilité entre deux sociétés qui se scandalisent se dit par ce qui scandalise ; la chance ne change pas.
+      const scandale = choix.cause === "hostilite" && state.moeurs?.valeurs ? pratiquesDuScandale(jugementsDeLAnnee(state, monde, tp.capitale[att], year), jugementsDeLAnnee(state, monde, tp.capitale[def], year)) : [];
       const pris = new Set([a, b]);
       const alliesAtt = suivre(state, att, def, graine, k, pris, t);
       const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);
-      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
+      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: scandale.length > 0 ? "scandale" : choix.cause, ...(scandale.length > 0 ? { pratiques: scandale.slice(0, 3) } : {}), because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
     }
   }
 }

@@ -1,6 +1,8 @@
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { familleOf, idOf, sujetsDe, type Famille, type SimEvent } from "./journal";
+import type { Pratique } from "../../coutumes";
+import { CE_QU_ON_DIT_D_EUX } from "./scandales";
 
 /**
  * V3.2-193 — le tamis : ce que la frise raconte, siècle par siècle.
@@ -315,6 +317,8 @@ export function notesDeCause(journal: readonly SimEvent[], gardes: readonly numb
     if (cause === undefined || !("because" in cause)) continue;
     // V4-52 : une guerre de religion n'a pas d'événement pour cause ; elle le dit quand même.
     if (cause.kind === "foi") notes[idOf(journal[i])] = "au nom de la foi";
+    // V4-270 : une guerre née d'un scandale dit ce qui scandalise.
+    if (cause.kind === "scandale" && cause.pratiques[0]) notes[idOf(journal[i])] = `« ${CE_QU_ON_DIT_D_EUX[cause.pratiques[0] as Pratique] ?? "ils ne vivent pas comme nous"} »`;
     const ecartee = cause.because.map((id) => indiceDe.get(id)).find((k): k is number => k !== undefined && !garde.has(k));
     if (ecartee === undefined) continue;
     notes[idOf(journal[i])] = resumeDeCause(journal[i], journal[ecartee], presentYear);

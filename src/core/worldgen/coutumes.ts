@@ -52,7 +52,7 @@ export interface PratiqueDef {
   delit?: DelitDeCoutume;
 }
 
-const ORDINAIRES: readonly Cran[] = ["accepted", "private", "frowned", "shunned", "punished"];
+export const ORDINAIRES: readonly Cran[] = ["accepted", "private", "frowned", "shunned", "punished"];
 const AVEC_LE_DU: readonly Cran[] = ["due", ...ORDINAIRES];
 const JUSQU_A_L_EFFROI: readonly Cran[] = [...ORDINAIRES, "unthinkable"];
 const TOUS: readonly Cran[] = CRANS;
@@ -128,36 +128,89 @@ export const CLES_DE_PRATIQUES = Object.keys(PRATIQUES) as Pratique[];
 export type VilleQuiJuge = Pick<SettlementBlockData, "seed" | "biome" | "climate" | "history_present">;
 
 const RUDES = new Set(["hot_desert", "cold_desert", "tundra", "glacier"]);
-const froidDe = (v: VilleQuiJuge): number => {
-  const t = v.climate?.mean_temp_c;
-  return t === undefined ? 0 : Math.max(0, Math.min(1, (8 - t) / 12));
-};
-const rudeDe = (v: VilleQuiJuge): number => Math.max(RUDES.has(v.biome) ? 1 : 0, froidDe(v));
+const froidDe = (v: VilleQuiJuge): number => froidDeLaTemperature(v.climate?.mean_temp_c);
+const rudeDe = (v: VilleQuiJuge): number => rudeDuLieu(v.biome, froidDe(v));
 
 /** Les valeurs nouvelles manquent dans un monde plus ancien : elles pèsent zéro, et les délits de coutume n'y existent pas. */
 export const porteSesValeurs = (v: VilleQuiJuge): boolean => v.history_present?.values !== undefined;
 
-/** La réprobation d'une pratique pesée par ses valeurs dans cette ville (sans ce qu'en disent la loi ou la servitude). */
-export function reprobation(pratique: Pratique, ville: VilleQuiJuge): number {
-  const def: PratiqueDef = PRATIQUES[pratique];
-  const valeurs = valeursDe(ville.history_present);
-  const traces = new Set((ville.history_present?.traces ?? []).map((t) => t.key));
-  let r = def.base;
-  for (const [cle, poids] of Object.entries(def.poids) as [Valeur, number][]) {
-    const v = valeurs[rangDeValeur(cle)] ?? 0;
-    const seuil = def.seuils?.[cle];
-    r += poids * (seuil === undefined ? v : Math.max(0, v - seuil));
-  }
-  for (const [cle, poids] of Object.entries(def.traces ?? {}) as [CleDeTrace, number][]) if (traces.has(cle)) r += poids;
-  if (def.froid) r += def.froid * froidDe(ville);
-  if (def.rude) r += def.rude * rudeDe(ville);
-  const rng = deriveSeed(ville.seed, "coutume", pratique);
-  return r + ((rng % 2_001) / 1_000 - 1) * ECART_LOCAL;
+/**
+ * Ce qu'il faut d'une ville pour la juger, sans page : ses vingt-huit valeurs
+ * (−1 à 1, dans l'ordre de `VALEURS`, zéro pour une valeur qu'elle ne porte
+ * pas), ses traces, son froid et sa terre rude (0 à 1). La simulation juge
+ * ainsi ses capitales (`sim/scandales.ts`) avec le même calcul que la page.
+ */
+export interface JugeLeger {
+  valeurs: ArrayLike<number>;
+  traces: ReadonlySet<CleDeTrace>;
+  froid: number;
+  rude: number;
 }
 
+/** L'écart propre à une ville pour une pratique, tiré de sa graine (−ECART_LOCAL à ECART_LOCAL). */
+export const bruitDeLaCoutume = (graine: number, pratique: Pratique): number => ((deriveSeed(graine, "coutume", pratique) % 2_001) / 1_000 - 1) * ECART_LOCAL;
+
+/** Chaque pratique en tableaux plats, compilée une fois : la page et la simulation la lisent sans rien allouer. */
+interface PratiqueCompilee {
+  base: number;
+  rangs: number[];
+  poids: number[];
+  /** `NaN` : la valeur pèse entière ; sinon, seulement au-delà du seuil. */
+  seuils: number[];
+  traces: [CleDeTrace, number][];
+  froid: number;
+  rude: number;
+}
+let COMPILEES: Map<Pratique, PratiqueCompilee> | null = null;
+function compilee(pratique: Pratique): PratiqueCompilee {
+  COMPILEES ??= new Map(
+    (Object.keys(PRATIQUES) as Pratique[]).map((p) => {
+      const def: PratiqueDef = PRATIQUES[p];
+      const cles = Object.keys(def.poids) as Valeur[];
+      return [p, { base: def.base, rangs: cles.map(rangDeValeur), poids: cles.map((c) => def.poids[c]!), seuils: cles.map((c) => def.seuils?.[c] ?? Number.NaN), traces: Object.entries(def.traces ?? {}) as [CleDeTrace, number][], froid: def.froid ?? 0, rude: def.rude ?? 0 }];
+    }),
+  );
+  return COMPILEES.get(pratique)!;
+}
+
+/** La réprobation d'une pratique pour un juge sans page, `bruit` compris. */
+export function reprobationLegere(pratique: Pratique, juge: JugeLeger, bruit: number): number {
+  const c = compilee(pratique);
+  let r = c.base;
+  for (let k = 0; k < c.rangs.length; k++) {
+    const v = juge.valeurs[c.rangs[k]!] ?? 0;
+    const seuil = c.seuils[k]!;
+    r += c.poids[k]! * (Number.isNaN(seuil) ? v : Math.max(0, v - seuil));
+  }
+  for (let k = 0; k < c.traces.length; k++) if (juge.traces.has(c.traces[k]![0])) r += c.traces[k]![1];
+  return r + c.froid * juge.froid + c.rude * juge.rude + bruit;
+}
+
+/** Le juge sans page d'une ville qui a une page. */
+export function jugeDeLaVille(ville: VilleQuiJuge): JugeLeger {
+  return { valeurs: valeursDe(ville.history_present).map((v) => v ?? 0), traces: new Set((ville.history_present?.traces ?? []).map((t) => t.key)), froid: froidDe(ville), rude: rudeDe(ville) };
+}
+
+/** La réprobation d'une pratique pesée par ses valeurs dans cette ville (sans ce qu'en disent la loi ou la servitude). */
+export function reprobation(pratique: Pratique, ville: VilleQuiJuge): number {
+  return reprobationLegere(pratique, jugeDeLaVille(ville), bruitDeLaCoutume(ville.seed, pratique));
+}
+
+/** Le froid (0 à 1) d'une température moyenne, et la terre rude d'un biome : pour un juge sans page. */
+export const froidDeLaTemperature = (t: number | undefined): number => (t === undefined ? 0 : Math.max(0, Math.min(1, (8 - t) / 12)));
+export const rudeDuLieu = (biome: string, froid: number): number => Math.max(RUDES.has(biome) ? 1 : 0, froid);
+
 /** Le cran d'une réprobation, ramené au plus proche de ceux que la pratique permet. */
+/** Le cran brut d'une réprobation (rang de `CRANS`), avant d'être ramené aux crans permis. */
+export function rangBrutDeLaReprobation(r: number): number {
+  let brut = 0;
+  for (let k = 0; k < SEUILS.length; k++) if (r >= SEUILS[k]!) brut += 1;
+  return brut;
+}
+
 export function cranDeLaReprobation(r: number, permis: readonly Cran[] = ORDINAIRES): Cran {
-  const brut = SEUILS.filter((s) => r >= s).length;
+  let brut = 0;
+  for (let k = 0; k < SEUILS.length; k++) if (r >= SEUILS[k]!) brut += 1;
   let meilleur = permis[0]!;
   for (const c of permis) if (Math.abs(rangDeCran(c) - brut) < Math.abs(rangDeCran(meilleur) - brut)) meilleur = c;
   return meilleur;

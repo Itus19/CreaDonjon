@@ -315,9 +315,11 @@ export interface GuerreSim {
   occupees: number[];
   prisesEn: number[];
   /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`, `commerce`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | null;
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | "scandale" | null;
   /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
   convoitee?: string;
+  /** V4-270 — pour la cause `scandale` : les pratiques de l'autre que l'attaquant ne pardonne pas, les plus graves d'abord. */
+  pratiques?: string[];
   because: string[];
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];

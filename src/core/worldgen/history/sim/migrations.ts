@@ -6,6 +6,7 @@ import { facteurDAttrait } from "./foires";
 import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
 import { accueillirReligion, partirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 import { effetDe } from "./reponses";
+import { scandaleEntreVilles } from "./scandales";
 
 /**
  * V3.2-189 (spec §5.4) — Les migrations, dans la couche population. La
@@ -169,6 +170,11 @@ function enDifficulte(
   );
 }
 
+/** V4-270 (§1.5) — à distance égale, qui fuit (la famine, la guerre, l'épidémie, le surpeuplement) choisit la ville qui le scandalise le moins : chaque scandale ôte tant d'attrait. Les échanges ordinaires et le surpeuplement ne le regardent pas : on va alors au plus proche. */
+const fuitUnFleau = (cause: CauseDeDepart | null): boolean => cause !== null && cause !== "surpeuplement";
+export const SCANDALE_DU_MIGRANT = 0.1;
+const facteurDuScandale = (state: WorldSimState, monde: MondeSim, i: number, j: number, year: number): number => 1 / (1 + SCANDALE_DU_MIGRANT * scandaleEntreVilles(state, monde, i, j, year));
+
 export function migrer(
   state: WorldSimState,
   year: number,
@@ -219,7 +225,7 @@ export function migrer(
     for (let v = 0; v < voisins.length; v++) {
       const j = voisins[v];
       poids[v] = state.sites[j].founded
-        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v]) * accueil[j]
+        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v]) * accueil[j] * (fuitUnFleau(cause) ? facteurDuScandale(state, monde, i, j, year) : 1)
         : 0;
       total += poids[v];
     }
@@ -314,10 +320,10 @@ export function migrer(
 }
 
 /** V4-215 — ce qu'une voisine a d'attirant, vue de la ville `i` : les poids de `migrer`, pour un seul lien. 0 si elles ne sont pas voisines. */
-export function attraitDuLien(state: WorldSimState, monde: MondeSim, i: number, j: number, enGuerre: ReadonlySet<string>): number {
+export function attraitDuLien(state: WorldSimState, monde: MondeSim, i: number, j: number, enGuerre: ReadonlySet<string>, year?: number): number {
   const v = monde.voisins[i].indexOf(j);
   if (v < 0 || !state.sites[j].founded) return 0;
-  return attraitDe(state.population.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][v]) * facteurDAccueil(state, j) * facteurDAttrait(state, j);
+  return attraitDe(state.population.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][v]) * facteurDAccueil(state, j) * facteurDAttrait(state, j) * (year === undefined ? 1 : facteurDuScandale(state, monde, i, j, year));
 }
 
 /**
@@ -330,21 +336,21 @@ export function passagesDuDemiLien(state: WorldSimState, year: number, monde: Mo
   const p = state.population;
   const enGuerre = new Set<string>();
   etatsEnGuerre(state, year, enGuerre);
-  const poidsDe = (w: number): number => {
-    const j = monde.voisins[i][w];
-    if (!state.sites[j].founded) return 0;
-    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j);
-  };
-  let total = 0;
-  for (let w = 0; w < monde.voisins[i].length; w++) total += poidsDe(w);
-  if (total <= 0) return 0;
   const stateId = state.sites[i].stateId;
-  const { part } = departDe(
+  const { part, cause } = departDe(
     state.recoltes.famineDebut[i] !== null ? state.recoltes.manque[i] : 0,
     stateId !== null && enGuerre.has(stateId),
     state.catastrophes.maladeJusqua[i] !== null,
     1,
     p.pop[i] / monde.capacite[i],
   );
+  const poidsDe = (w: number): number => {
+    const j = monde.voisins[i][w];
+    if (!state.sites[j].founded) return 0;
+    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j) * effetDe(state, j, "accueil") * facteurDAttrait(state, j) * (fuitUnFleau(cause) ? facteurDuScandale(state, monde, i, j, year) : 1);
+  };
+  let total = 0;
+  for (let w = 0; w < monde.voisins[i].length; w++) total += poidsDe(w);
+  if (total <= 0) return 0;
   return ((part + ECHANGE) * p.pop[i] * poidsDe(v)) / total;
 }
