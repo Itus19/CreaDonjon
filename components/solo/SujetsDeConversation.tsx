@@ -34,7 +34,7 @@ export default function SujetsDeConversation({
   onFermer: () => void;
 }) {
   const t = useTranslations("solo.conversation");
-  const { npc, sujets, salut, conge, appris, sansTour } = conversation;
+  const { npc, sujets, salut, note, conge, appris, sansTour } = conversation;
   const cadre = useRef<HTMLElement>(null);
   useEffect(() => {
     if (prendreLeFocus) cadre.current?.querySelector<HTMLButtonElement>("button[data-sujet]")?.focus();
@@ -57,7 +57,8 @@ export default function SujetsDeConversation({
       </div>
       <div role="status" className="flex flex-col gap-1 text-sm text-ink-soft empty:hidden">
         {salut && <p>{salut}</p>}
-        {sansTour && !salut && <p>{t("sansTour")}</p>}
+        {note && <p>{note}</p>}
+        {sansTour && !salut && !note && <p>{t("sansTour")}</p>}
         {conge && <p>{t("congeSuite")}</p>}
         {appris && (
           <p>

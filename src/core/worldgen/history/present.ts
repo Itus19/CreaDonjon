@@ -3,6 +3,7 @@ import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { etatDuResume, villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
+import { NB_NOUVELLES_VALEURS, type Values } from "../valeurs";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
@@ -47,6 +48,8 @@ export interface PresentDeVille {
   moeurs: Mores | null;
   /** V4-49 — ses usages de l'intime ; `null` pour une histoire plus ancienne. */
   intimes: Intimates | null;
+  /** V4-270 : les dix-huit valeurs nouvelles, en dixièmes ; `null` dans un résumé qui ne les porte pas. */
+  valeurs: Values | null;
   /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
   passages: PassageDeVille[] | null;
   /** V4-216 — les bandes qui tiennent une de ses routes ; `null` pour une histoire plus ancienne. */
@@ -162,6 +165,14 @@ export function troneDuResume(resume: HistorySummary | undefined, stateId: strin
   };
 }
 
+/** V4-270 — les valeurs nouvelles d'une ville : celles de la capitale de son État, et ce qui s'en écarte chez elle. */
+export function valeursDeLaVilleAuResume(values: NonNullable<HistorySummary["present"]>["values"], siteId: string, maitre: string | null): Values | null {
+  if (!values) return null;
+  const base = [...(values.states.find((e) => e[0] === maitre)?.[1] ?? new Array<number>(NB_NOUVELLES_VALEURS).fill(0))];
+  for (const [a, x] of values.towns.find((t) => t[0] === siteId)?.[1] ?? []) base[a] = x;
+  return base;
+}
+
 /** V4-325 — l'État qui tient la ville au présent, et sa capitale d'aujourd'hui, d'où partent les nouvelles du trône ; `null` hors de tout État. */
 export function capitaleDuMaitre(resume: HistorySummary | null | undefined, siteId: string): { stateId: string; capitalSiteId: string } | null {
   const brut = resume?.towns.find((t) => t[0] === siteId);
@@ -202,6 +213,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
     intimes: present.intimates?.find((t) => t[0] === siteId)?.[1] ?? null,
+    valeurs: valeursDeLaVilleAuResume(present.values, siteId, maitre),
     passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
     bandes: present.bands ? bandesDeLaVille(siteId, present.bands) : null,
     lignees: ligneesDe(siteId, present.ancestry),
@@ -293,6 +305,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
     ...(present.intimes ? { intimates: present.intimes } : {}),
+    ...(present.valeurs ? { values: present.valeurs } : {}),
     ...(present.passages ? { passages: present.passages } : {}),
     ...(present.bandes ? { bands: present.bandes } : {}),
     ...(present.lignees ? { ancestry: present.lignees } : {}),

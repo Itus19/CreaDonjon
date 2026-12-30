@@ -12,6 +12,7 @@ import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
 import { zIntimates } from "../../worldgen/intime";
 import { zMores } from "../../worldgen/moeurs";
+import { NB_NOUVELLES_VALEURS, zValues } from "../../worldgen/valeurs";
 import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
 import { TEINTES } from "../../nature/teintes";
 import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
@@ -160,6 +161,20 @@ export const zHistoryPresent = z.object({
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
   /** V4-49 : les usages de l'intime des villes qui vivent, en dixièmes. Facultatif, comme les mœurs. */
   intimates: z.array(z.tuple([zId, zIntimates])).max(5_000).optional(),
+  /**
+   * V4-270 (specs/societes.md §1.15) — les dix-huit valeurs nouvelles, en
+   * dixièmes : celles du départ de chaque peuple, celles de la capitale de
+   * chaque État vivant, et pour chaque ville seulement ce qui s'écarte de la
+   * capitale de son État (`[rang, dixièmes]`, trois dixièmes ou plus ; toutes
+   * celles qui ne sont pas nulles pour une ville sans État). Facultatif.
+   */
+  values: z
+    .object({
+      peoples: z.array(z.tuple([zId, zValues])).max(500),
+      states: z.array(z.tuple([zId, zValues])).max(2_000),
+      towns: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(NB_NOUVELLES_VALEURS - 1), z.number().int().min(-10).max(10)])).max(NB_NOUVELLES_VALEURS)])).max(5_000),
+    })
+    .optional(),
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
   /** V4-216 — absent d'un résumé écrit avant ce ticket. */

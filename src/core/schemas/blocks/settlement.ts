@@ -1,4 +1,5 @@
 import { zSocietePresente } from "../../worldgen/societe";
+import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
 import { zTrone } from "../../worldgen/succession";
@@ -82,6 +83,8 @@ export const zSettlementHistoryPresent = z.object({
   mores: zMores.optional(),
   /** V4-49 : ses usages de l'intime, en dixièmes, dits en mots seulement (`usagesDeLIntime`). Facultatif, comme les mœurs. */
   intimates: zIntimates.optional(),
+  /** V4-270 : les dix-huit valeurs nouvelles, en dixièmes (`specs/societes.md` §1.2). Facultatif, comme les mœurs. */
+  values: zValues.optional(),
   /**
    * V4-32 : de quels peuples descendent ses gens, et la graine qui donne à
    * chacun son visage (`repartitionsDeLaVille`). `climate` : celui de leur

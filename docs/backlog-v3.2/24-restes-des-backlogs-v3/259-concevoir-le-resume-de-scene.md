@@ -14,6 +14,8 @@ Thème : `[24-restes-des-backlogs-v3](00-contexte.md)` · Index : `[BACKLOG_V3.2
 - [ ] Une ADR décrit le résumé, son déclencheur et sa relecture.
 - [ ] Le ticket de réalisation est découpé à partir de l'ADR.
 
+**Repris en partie par V4-322 (30 décembre 2026).** La personne qui joue relit déjà ses journées, composées par le moteur sans modèle ni stockage. **Reste ici** : un résumé qui remplace les tours détaillés dans le contexte envoyé à une IA.
+
 **Dépend de.** rien.
 
 **Ce qui a été fait** (à remplir à la clôture). Date et PR ; fichiers principaux ; comment chaque critère est vérifié ; écarts et ce qui reste.

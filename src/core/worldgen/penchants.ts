@@ -1,4 +1,5 @@
 import { INTIMATE_AXES, NB_INTIMES, type IntimateAxis } from "./intime";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, type NouvelleValeur } from "./valeurs";
 import { lieuDe, type Lieu } from "./milieu";
 import { MORES_AXES, NB_AXES, type MoresAxis } from "./moeurs";
 import type { AbstractWorld } from "./world";
@@ -21,10 +22,10 @@ export type Signe = "chaleur" | "rudesse" | "cote" | "isolement" | "longevite";
 /**
  * La table des penchants : de quel signe, vers quel axe, de combien (en unités
  * du tirage, qui va de −0,8 à 0,8). Donnée, à régler par l'auteur ; les
- * valeurs de V4-269 (parenté, sacrifice, commerce, nature) s'ajouteront à la
- * fin quand la couche les portera (V4-270).
+ * valeurs de V4-269 (parenté, sacrifice, commerce, nature…) sont à la fin
+ * depuis V4-270.
  */
-export const PENCHANTS_DU_MILIEU: ReadonlyArray<{ signe: Signe; axe: MoresAxis | IntimateAxis; poids: number }> = [
+export const PENCHANTS_DU_MILIEU: ReadonlyArray<{ signe: Signe; axe: MoresAxis | IntimateAxis | NouvelleValeur; poids: number }> = [
   // Le chaud montre le corps, le froid le couvre : la pudeur se lit sur le plaisir (`usagesDeLIntime`).
   { signe: "chaleur", axe: "pleasure", poids: 0.25 },
   // Une terre rude (désert, grand froid, haute montagne) oblige à s'entraider.
@@ -34,6 +35,15 @@ export const PENCHANTS_DU_MILIEU: ReadonlyArray<{ signe: Signe; axe: MoresAxis |
   { signe: "isolement", axe: "openness", poids: -0.2 },
   // Une longue vie garde la tradition.
   { signe: "longevite", axe: "novelty", poids: -0.25 },
+  // V4-270 : les valeurs nouvelles (§1.2 de specs/societes.md). Le chaud montre le corps, le froid le couvre.
+  { signe: "chaleur", axe: "modesty", poids: 0.25 },
+  // Une terre rude apprend à se donner pour les siens ; la côte honore le négoce ; l'isolement serre la maison.
+  { signe: "rudesse", axe: "sacrifice", poids: 0.2 },
+  { signe: "cote", axe: "commerce", poids: 0.2 },
+  { signe: "isolement", axe: "kinship", poids: 0.2 },
+  // Une longue vie garde ses morts présents et ménage la terre.
+  { signe: "longevite", axe: "ancestors", poids: 0.2 },
+  { signe: "longevite", axe: "nature", poids: 0.2 },
 ];
 
 /** Le plus qu'un penchant déplace un axe : un tiers de l'amplitude du tirage (0,8). */
@@ -47,6 +57,8 @@ export interface PenchantDuPeuple {
   moeurs: number[];
   /** Un déplacement par axe de l'intime (`INTIMATE_AXES`). */
   intimes: number[];
+  /** V4-270 : un déplacement par valeur nouvelle (`NOUVELLES_VALEURS`). */
+  valeurs: number[];
 }
 
 const entre = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -73,13 +85,16 @@ export function penchantDuMilieu(berceau: Omit<Record<Signe, number>, "longevite
   const signes: Record<Signe, number> = { chaleur: 0, rudesse: 0, cote: 0, isolement: 0, ...(berceau ?? {}), longevite: longeviteDe(lifespan) };
   const moeurs = new Array<number>(NB_AXES).fill(0);
   const intimes = new Array<number>(NB_INTIMES).fill(0);
+  const valeurs = new Array<number>(NB_NOUVELLES_VALEURS).fill(0);
   for (const { signe, axe, poids } of PENCHANTS_DU_MILIEU) {
     const m = (MORES_AXES as readonly string[]).indexOf(axe);
+    const x = (INTIMATE_AXES as readonly string[]).indexOf(axe);
     if (m >= 0) moeurs[m] += poids * signes[signe];
-    else intimes[(INTIMATE_AXES as readonly string[]).indexOf(axe)] += poids * signes[signe];
+    else if (x >= 0) intimes[x] += poids * signes[signe];
+    else valeurs[(NOUVELLES_VALEURS as readonly string[]).indexOf(axe)] += poids * signes[signe];
   }
   const borne = (v: number) => Math.max(-PENCHANT_MAX, Math.min(PENCHANT_MAX, v)) || 0;
-  return { moeurs: moeurs.map(borne), intimes: intimes.map(borne) };
+  return { moeurs: moeurs.map(borne), intimes: intimes.map(borne), valeurs: valeurs.map(borne) };
 }
 
 /**

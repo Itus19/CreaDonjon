@@ -6,6 +6,7 @@ import { NIVEAUX } from "./niveauxFr";
 import { PREMIERE_VUE } from "./premiereVueFr";
 import { RAPPELS } from "./rappelsFr";
 import { ATTITUDES, REPLIQUES } from "./repliquesFr";
+import { RECAPITULATIF } from "./recapitulatifFr";
 import { ROUTE } from "./routeFr";
 import { COMMERCE } from "./commerceFr";
 import { REPOS } from "./reposFr";
@@ -27,3 +28,6 @@ export const TOURNURES_DU_COMBAT = [...COMBAT, ...REGISTRES_DU_COMBAT];
 
 /** Le temps long (V4-315), aux trois personnes : la route, le repos, le commerce (`tempsLong.ts`). */
 export const TOURNURES_DU_TEMPS_LONG = [...ROUTE, ...REPOS, ...COMMERCE, ...REGISTRES_DU_TEMPS_LONG];
+
+/** Le récapitulatif (V4-322), aux trois personnes, et dans un seul ton : c'est un mémo, pas une scène (V4-308) : `recapitulatif.ts`. */
+export const TOURNURES_DU_RECAPITULATIF = RECAPITULATIF;

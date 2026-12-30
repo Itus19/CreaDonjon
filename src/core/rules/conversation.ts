@@ -2,6 +2,7 @@ import { bandTierFor, BAND_TIERS } from "../psyche/bands";
 import type { Disposition } from "../psyche/disposition";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
+import type { CleDeFait } from "../reputation/savoirVendu";
 import type { GameTime } from "./scene";
 import { AU_SUJET_FR, SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
 
@@ -17,14 +18,19 @@ import { AU_SUJET_FR, SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
  *
  * Module PUR : tout se tire à graine fixe.
  */
-export const SUJETS_FIXES = ["self", "job", "place", "news", "trade", "quest", "me", "family"] as const;
+export const SUJETS_FIXES = ["self", "job", "place", "news", "trade", "quest", "me", "family", "offer", "ask"] as const;
 export type SujetFixe = (typeof SUJETS_FIXES)[number];
-export type CleDeSujet = SujetFixe | `ent-${string}`;
+/** V4-275 : ce qu'on demande contre du renom (`savoirVendu.ts`). */
+export type CleDeDemande = "ask-secret" | "ask-recette" | "ask-adresse" | "ask-service";
+export type CleDeSujet = SujetFixe | `ent-${string}` | CleDeFait | CleDeDemande;
 
-/** La clé reçue de l'écran : un sujet fixe, ou une entité du wiki. */
-export const CLE_DE_SUJET = /^(?:self|job|place|news|trade|quest|me|family|ent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+/** La clé reçue de l'écran : un sujet fixe, une entité du wiki, un fait à vendre ou une demande (V4-275). */
+export const CLE_DE_SUJET = /^(?:self|job|place|news|trade|quest|me|family|offer|ask|ask-(?:secret|recette|adresse|service)|fact-[a-z]{1,12}-[0-9a-f-]{1,36}|ent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export const entiteDuSujet = (cle: CleDeSujet): string | null => (cle.startsWith("ent-") ? cle.slice(4) : null);
+
+/** V4-275 : un fait proposé, ou une demande contre du renom : `monnaieDuSavoir.ts` y répond, pas les étapes d'un sujet. */
+export const estUnMarche = (cle: CleDeSujet): cle is CleDeFait | CleDeDemande => cle.startsWith("fact-") || cle.startsWith("ask-");
 
 /** La facette de `npc_knowledge` : cette personne sait qu'on lui a demandé cela. */
 export const facetteDemandee = (cle: CleDeSujet, rang: number) => `asked:${cle}-${rang + 1}`;

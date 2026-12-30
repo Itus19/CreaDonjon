@@ -478,9 +478,10 @@ export type DisponibiliteDesMatieres = { ok: true } | { ok: false; raison: strin
  * se garde, et aucun nouvel essai n'a lieu avant sept jours : redemander le
  * même jour rend la même réponse.
  */
-export function matieresDisponibles(p: { graine: string; lieuId: string | null; taille: TailleDeLieu | null; cle: string; jour: number; essais: readonly EssaiDeMatieres[]; tables?: TablesDeFabrication }): DisponibiliteDesMatieres {
+export function matieresDisponibles(p: { graine: string; lieuId: string | null; taille: TailleDeLieu | null; cle: string; jour: number; essais: readonly EssaiDeMatieres[]; /** V4-275 : la recette dit chez qui trouver les matières : plus rien ne se tire. */ recette?: boolean; tables?: TablesDeFabrication }): DisponibiliteDesMatieres {
   const tables = p.tables ?? FABRICATION_SRD;
   if (!p.lieuId || !p.taille) return { ok: false, raison: "aucun marchand ici : pas de matières à acheter" };
+  if (p.recette) return { ok: true };
   const attente = tables.disponibilite.joursAvantNouvelEssai;
   const rate = p.essais.find((e) => e.key === p.cle && e.location_id === p.lieuId && p.jour < e.day + attente);
   if (rate) {
