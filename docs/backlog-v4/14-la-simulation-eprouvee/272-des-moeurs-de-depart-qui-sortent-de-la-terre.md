@@ -10,6 +10,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Les mondes déjà simulés ne changent pas : le penchant ne s'applique qu'à une histoire neuve.
 - Se conçoit avec V4-269 (mêmes valeurs) : si V4-269 n'est pas tranché, le ticket ne couvre que les axes actuels et laisse la table extensible par la fin.
 
+**Calé sur V4-269** (Fable, 30 décembre, `specs/societes.md` §1.2 et §1.16). La table des penchants porte sur les vingt-huit valeurs de `VALEURS`, lues par `valeursDe`. Les penchants que la conception attend, à valider avec la table : la chaleur tire `modesty` vers le corps montré et le froid vers le couvert ; un milieu rude (désert, montagne, grand froid) tire `mutual_aid` et `sacrifice` vers le haut ; l'isolement tire `openness` vers le bas et `kinship` vers le haut ; la côte et les routes tirent `openness` et `commerce` vers le haut ; la forêt tire `nature` vers le haut ; une espèce à longue vie tire `novelty` vers la tradition et `ancestors` vers le haut. Le milieu penche aussi trois tirages de formes culturelles (motifs, manière due des morts, matière de la tenue) : ceux-là sont dans V4-270, pas ici. Si V4-272 est codé avant V4-270, il ne couvre que les dix valeurs d'aujourd'hui et laisse la table extensible par la fin.
+
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). V4-40 (fait) fait déjà peser le milieu sur l'histoire : fertilité, ressources, métiers, et les **mœurs des villes isolées** qui dérivent à part. Ce ticket ne touche que le tirage de départ et ne refait pas cette dérive.
 
 **Critères d'acceptation**
