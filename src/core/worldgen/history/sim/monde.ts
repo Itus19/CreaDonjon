@@ -76,6 +76,8 @@ export interface MondeSim {
   longevif: boolean;
   /** V4-41 — par peuple qui a une espèce : combien de fois plus longtemps on y règne, et la durée qu'un règne ne dépasse pas. */
   regnes: ReadonlyMap<string, { facteur: number; max: number }>;
+  /** V4-270 — le biome de chaque ville, pour juger ses coutumes (`scandales.ts`) ; absent d'un monde fabriqué à la main. */
+  biome?: readonly Biome[];
   /** Température moyenne (°C) et précipitations (0 à 100) de chaque ville. */
   T: Float64Array;
   P: Float64Array;
@@ -240,10 +242,12 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   const vieSansVille: (GenreDePeuple | null)[] = [];
+  const biomes: Biome[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
     const libre = free.get(id);
     const biome = site?.settlement.biome ?? libre?.biome ?? "grassland";
+    biomes.push(biome);
     const climate = site?.settlement.climate ?? libre?.climate;
     const repli = CLIMAT_DU_BIOME[biome];
     T[i] = climate?.mean_temp_c ?? repli.T;
@@ -341,6 +345,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     naissances,
     memoire,
     longevif: naissances.some((v) => v !== 1),
+    biome: biomes,
     regnes: new Map(world.cultures.flatMap((c) => (c.species ? [[c.id, { facteur: facteurDeVie(c.species), max: regneMaximal(c.species) }] as const] : []))),
     T,
     P,

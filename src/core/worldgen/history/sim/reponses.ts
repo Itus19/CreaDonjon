@@ -10,6 +10,7 @@ import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
 import { melangerReligions, schismesDeLAnDernier } from "./religions";
 import { effetDesInstitutions } from "./societe";
+import { compterLeScandale, jugementsDuPeuple } from "./scandales";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -321,7 +322,7 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
 }
 
 /** `part` des gens de `i` (tous, ou les seules minorités) partent chez la voisine la plus accueillante, qui est rendue (−1 : personne ne part). */
-export function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean): number {
+export function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean, cible?: number): number {
   let vers = -1;
   let mieux = 0;
   const voisins = monde.voisins[i];
@@ -336,7 +337,7 @@ export function partir(state: WorldSimState, monde: MondeSim, i: number, part: n
   const K = p.nbParts;
   let premier = 0;
   for (let k = 1; k < K; k++) if (p.parts[i * K + k] > p.parts[i * K + premier]) premier = k;
-  const partDe = (k: number) => (minoritesSeules && k === premier ? 0 : part * p.parts[i * K + k]);
+  const partDe = (k: number) => (minoritesSeules && (k === premier || (cible !== undefined && k !== cible)) ? 0 : part * p.parts[i * K + k]);
   let total = 0;
   for (let k = 0; k < K; k++) total += partDe(k);
   const partis = total * p.pop[i];
@@ -353,10 +354,37 @@ export function partir(state: WorldSimState, monde: MondeSim, i: number, part: n
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
+/** Une minorité compte à partir de tant de la ville. */
+const MINORITE_MIN = 0.02;
+
+/**
+ * V4-270 (§1.5) — le peuple que les lois contre une minorité visent d'abord :
+ * celui dont les pratiques scandalisent le plus le peuple le plus nombreux de
+ * la ville. `undefined` sans scandale, ou sans valeurs des peuples : toutes les
+ * minorités, comme avant.
+ */
+export function minoriteVisee(state: WorldSimState, monde: MondeSim, i: number): number | undefined {
+  const p = state.population;
+  const K = p.nbParts;
+  let premier = 0;
+  for (let k = 1; k < K; k++) if (p.parts[i * K + k] > p.parts[i * K + premier]) premier = k;
+  const juges = jugementsDuPeuple(state, monde, i, premier);
+  if (!juges) return undefined;
+  let visee: number | undefined;
+  let pire = 0;
+  for (let k = 0; k < K; k++) {
+    if (k === premier || p.parts[i * K + k] < MINORITE_MIN) continue;
+    const autres = jugementsDuPeuple(state, monde, i, k);
+    const n = autres ? compterLeScandale(juges, autres) : 0;
+    if (n > pire) [visee, pire] = [k, n];
+  }
+  return visee;
+}
+
 /** Ce qu'une réponse fait sur l'instant, en plus de la trace qu'elle laisse. */
 function surLInstant(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, cle: CleDeTrace): void {
   if (cle === "diaspora") partir(state, monde, i, PART_DE_L_EXIL, false);
-  else if (cle === "persecution") partir(state, monde, i, PART_CHASSEE, true);
+  else if (cle === "persecution") partir(state, monde, i, PART_CHASSEE, true, minoriteVisee(state, monde, i));
   else if (cle === "conqueror_ways") {
     const c = capitaleDe(state, t, state.politique.maitre[i] ?? -1);
     if (c >= 0 && c !== i && state.sites[c].founded) melangerMoeurs(state, i, c, 1 - PART_DU_VAINQUEUR, PART_DU_VAINQUEUR);

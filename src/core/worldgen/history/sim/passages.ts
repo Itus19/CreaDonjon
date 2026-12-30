@@ -95,7 +95,7 @@ export function passagesDe(world: AbstractWorld, monde: MondeSim, state: WorldSi
     const fleau = state.recoltes.famineDebut[i] !== null ? "famine" : front ? "guerre" : state.catastrophes.maladeJusqua[i] !== null ? "epidemie" : null;
     if (fleau !== null) {
       const refuges = voisins
-        .map((j) => ({ j, attrait: attraitDuLien(state, monde, i, j, enGuerre) }))
+        .map((j) => ({ j, attrait: attraitDuLien(state, monde, i, j, enGuerre, annee) }))
         .sort((a, b) => b.attrait - a.attrait || a.j - b.j)
         .slice(0, REFUGES);
       out.push({ genre: "refugies", ville: ids[i], semaines: null, liens: refuges.map(({ j }) => lien(i, j, [i])), facteur: FACTEUR.refugies, fleau });

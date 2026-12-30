@@ -6,6 +6,7 @@ import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { ecartDesMoeurs, liberteDe } from "./moeurs";
+import { scandaleEntreVilles } from "./scandales";
 import { debutDeLaConvergence } from "./population";
 import { stabiliteDesTraces } from "./reponses";
 import { troubleDeLEtat } from "./trones";
@@ -53,6 +54,17 @@ const OBEISSANCE = 0.05;
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
 /** Le nom d'un État du passé, d'après la taille de sa capitale. */
+
+/** V4-270 (§1.5) — ce que chaque scandale ôte au bon voisinage, et le plafond : la moitié. */
+export const USURE_PAR_SCANDALE = 0.05;
+export const USURE_MAX = 0.5;
+
+/** La part du bon voisinage que les scandales entre deux capitales usent (0 à `USURE_MAX`), dans les deux sens. */
+export function usureDuScandale(state: WorldSimState, monde: MondeSim, a: number, b: number, year: number): number {
+  if (a < 0 || b < 0) return 0;
+  return Math.min(USURE_MAX, USURE_PAR_SCANDALE * (scandaleEntreVilles(state, monde, a, b, year) + scandaleEntreVilles(state, monde, b, a, year)));
+}
+
 export function nomDEtatDuPasse(capitale: string, population: number): string {
   const titre = population < 5_000 ? "Cité" : population < 20_000 ? "Marche" : population < 80_000 ? "Royaume" : "Empire";
   return /^[aeiouyàâäéèêëîïôöùûüh]/i.test(capitale) ? `${titre} d'${capitale}` : `${titre} de ${capitale}`;
@@ -508,7 +520,8 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
         // Un ennemi commun est en guerre : inutile de le chercher si `a` ne l'est pas.
         if (t.enGuerre[a] === 1) for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
         if (commun) r += RELATION_ENNEMI_COMMUN;
-        if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
+        // V4-270 : chaque scandale entre les deux capitales use le bon voisinage du commerce, au plus de moitié.
+        if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE * (1 - usureDuScandale(state, monde, t.capitale[a], t.capitale[b], year));
       } else r -= derive() * r;
       r = Math.min(1, Math.max(-1, r));
       pol.relation[a][b] = r;

@@ -9,6 +9,7 @@ import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
 import { penchantsDesPeuples, type PenchantDuPeuple } from "../../penchants";
 import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, PENCHANT_DES_VALEURS } from "../../valeurs";
+import { scandaleEntreVilles } from "./scandales";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -93,6 +94,16 @@ const MEME_FOI = 1.5;
 const TUTELLE = 0.008;
 /** La génération qui suit une conquête par un autre peuple se raidit. */
 export const RAIDEUR_ANNEES = 30;
+/** V4-270 (§1.5) — chaque scandale de la ville conquise devant son vainqueur allonge la crainte de tant d'années, jusqu'à soixante. */
+export const RAIDEUR_PAR_SCANDALE = 3;
+export const RAIDEUR_MAX = 60;
+
+/** La ville `i`, conquise depuis `ecoule` ans par la capitale `c`, se raidit-elle encore ? */
+function encoreRaide(state: WorldSimState, monde: MondeSim, i: number, c: number, ecoule: number, year: number): boolean {
+  if (ecoule < RAIDEUR_ANNEES) return true;
+  if (ecoule >= RAIDEUR_MAX) return false;
+  return ecoule < Math.min(RAIDEUR_MAX, RAIDEUR_ANNEES + RAIDEUR_PAR_SCANDALE * scandaleEntreVilles(state, monde, i, c, year));
+}
 /** Sous cette relation, deux États voisins se craignent (la guerre vaut −1, la paix récente −0,5). */
 const CRAINTE = -0.25;
 /** Ce que la crainte fait par an : fermer, armer, et accuser les différences avec celui qu'on craint. */
@@ -427,7 +438,7 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     if (c >= 0 && c !== i && state.sites[c].founded) {
       const memoire = state.politique.maitres[i];
       const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;
-      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && year - depuis < RAIDEUR_ANNEES && monde.peuple[c] !== monde.peuple[i];
+      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && monde.peuple[c] !== monde.peuple[i] && encoreRaide(state, monde, i, c, year - depuis, year);
       if (conquise) peur = 1;
       else {
         for (let a = 0; a < A; a++) d[a] += TUTELLE * (v[c * A + a] - v[i * A + a]);
@@ -507,7 +518,7 @@ function stepValeurs(state: WorldSimState, m: MoeursSim, year: number, monde: Mo
     if (c >= 0 && c !== i && state.sites[c].founded) {
       const memoire = state.politique.maitres[i];
       const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;
-      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && year - depuis < RAIDEUR_ANNEES && monde.peuple[c] !== monde.peuple[i];
+      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && monde.peuple[c] !== monde.peuple[i] && encoreRaide(state, monde, i, c, year - depuis, year);
       if (!conquise) for (let a = 0; a < V; a++) d[a] += TUTELLE * (w[c * V + a] - w[i * V + a]);
     }
     const inflexion = Math.floor(tirage(graine, i, 0) * V);
