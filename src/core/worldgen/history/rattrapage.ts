@@ -12,6 +12,7 @@ import { indexerMonde } from "./sim/monde";
 import { poserLesTerres } from "./sim/terres";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
 import { importanceOf, type Cause, type SimEvent } from "./sim/journal";
+import { sitesWithinKm } from "../reveal";
 
 /**
  * V3.2-201 (spec §8, §12.7, lignes directrices) — le rattrapage à la saison
@@ -53,6 +54,21 @@ export interface ChangementsDuRattrapage {
   malade: boolean;
 }
 
+/** V4-286 — les villes rattrapées au même pas : à quelques jours de route de celle du personnage, dix au plus. */
+export const VOISINES_KM = 90;
+export const VOISINES_MAX = 10;
+
+/**
+ * V4-286 — la ville du personnage d'abord, puis ses voisines par la route
+ * (`sitesWithinKm`, les plus proches d'abord) : à trois jours de marche
+ * (`VOISINES_KM`), au plus `VOISINES_MAX`. Une ville inconnue de la carte
+ * n'a pas de voisines.
+ */
+export function villesAuMemePas(world: AbstractWorld, siteId: string): string[] {
+  if (!world.sites.some((s) => s.id === siteId)) return [siteId];
+  return [siteId, ...sitesWithinKm(world, siteId, VOISINES_KM).filter((v) => v.siteId !== siteId).slice(0, VOISINES_MAX).map((v) => v.siteId)];
+}
+
 export function rattraper(p: {
   instantane: SimSnapshot;
   world: AbstractWorld;
@@ -63,29 +79,56 @@ export function rattraper(p: {
   /** V4-220 — les faits de la partie en attente : la ville vit les siens, les autres attendent le pas annuel. */
   faits?: readonly FaitQuiPese[];
 }): { instantane: SimSnapshot; changements: ChangementsDuRattrapage; events: SimEvent[] } {
+  const r = rattraperLesVilles({ ...p, siteIds: [p.siteId] });
+  return { instantane: r.instantane, changements: r.changements[0]!, events: r.events };
+}
+
+/**
+ * V4-286 — plusieurs villes au même pas, en une lecture et une écriture de
+ * l'instantané : l'état et l'index du monde sont faits une fois, le climat et
+ * les tirages de région une fois. Chaque saison passe pour toutes les villes,
+ * dans l'ordre de la carte, avant la suivante : l'ordre donné ne change rien,
+ * et une épidémie qui gagne une voisine la gagne à sa saison. Chaque ville
+ * garde sa propre date (`faitJusqua`) : une ville déjà à jour ne tire rien.
+ * `changements` suit l'ordre de `siteIds`.
+ */
+export function rattraperLesVilles(p: {
+  instantane: SimSnapshot;
+  world: AbstractWorld;
+  siteIds: readonly string[];
+  jusqua: { annee: number; saison: number };
+  graineDePartie: number;
+  faits?: readonly FaitQuiPese[];
+}): { instantane: SimSnapshot; changements: ChangementsDuRattrapage[]; events: SimEvent[] } {
   const state = depuisInstantane(p.instantane);
   const n = state.sites.length;
-  const i = state.sites.findIndex((s) => s.id === p.siteId);
   const year = state.year;
-  const rien = (pop: number): ChangementsDuRattrapage => ({ siteId: p.siteId, saisons: 0, populationAvant: pop, populationApres: pop, fleaux: [], famine: null, nature: null, malade: i >= 0 && state.catastrophes.maladeJusqua[i] !== null });
-  if (i < 0 || !state.sites[i]!.founded) return { instantane: p.instantane, changements: rien(0), events: [] };
+  // Seule l'année que le monde doit encore vivre se rattrape : au-delà, c'est au pas annuel de passer.
+  const cible = Math.min(p.jusqua.annee * 4 + Math.max(0, Math.min(3, p.jusqua.saison)), (year + 1) * 4);
+  const faitJusqua = state.rattrapage?.faitJusqua;
+  const villes = [...new Set(p.siteIds)]
+    .map((id) => state.sites.findIndex((s) => s.id === id))
+    .filter((i) => i >= 0 && state.sites[i]!.founded)
+    .sort((a, b) => a - b)
+    .map((i) => ({ i, depuis: Math.max(faitJusqua?.[i] ?? 0, year * 4), avant: state.population.pop[i]! }))
+    .filter((v) => v.depuis < cible);
+  const rien = (siteId: string): ChangementsDuRattrapage => {
+    const i = state.sites.findIndex((s) => s.id === siteId);
+    const pop = i >= 0 && state.sites[i]!.founded ? state.population.pop[i]! : 0;
+    return { siteId, saisons: 0, populationAvant: pop, populationApres: pop, fleaux: [], famine: null, nature: null, malade: i >= 0 && state.catastrophes.maladeJusqua[i] !== null };
+  };
+  if (villes.length === 0) return { instantane: p.instantane, changements: p.siteIds.map(rien), events: [] };
 
   state.rattrapage ??= { faitJusqua: new Array<number>(n).fill(0), frappes: [] };
   const r = state.rattrapage;
-  // Seule l'année que le monde doit encore vivre se rattrape : au-delà, c'est au pas annuel de passer.
-  const cible = Math.min(p.jusqua.annee * 4 + Math.max(0, Math.min(3, p.jusqua.saison)), (year + 1) * 4);
-  const depuis = Math.max(r.faitJusqua[i] ?? 0, year * 4);
-  const avant = state.population.pop[i]!;
-  if (cible <= depuis) return { instantane: p.instantane, changements: rien(avant), events: [] };
-
   const world = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const monde = indexerMonde(world);
   poserLesTerres(state, monde);
   const events: SimEvent[] = [];
   const emit = (event: HistoryEvent, cause?: Cause) => events.push({ ...event, importance: importanceOf(event), ...(cause?.kind === "personnage" || cause?.kind === "vie_du_monde" ? { cause } : {}) });
 
-  // V4-220 : ce que la partie a changé dans cette ville, avant de vivre ses saisons.
-  const effets = appliquerLesFaits(state, year, p.faits ?? [], monde, emit, i);
+  // V4-220 : ce que la partie a changé dans chaque ville, avant de vivre ses saisons.
+  const effets = new Map(villes.map((v) => [v.i, appliquerLesFaits(state, year, p.faits ?? [], monde, emit, v.i)]));
 
   // Le climat de l'année, tiré d'avance (§12.7) : le pas annuel le trouvera fait.
   stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
@@ -94,40 +137,52 @@ export function rattraper(p: {
   const graineRecoltes = graineDeLAnnee(world.seed, "recoltes", year);
   const travail = travailRecoltes(monde);
 
-  const fleaux: ChangementsDuRattrapage["fleaux"] = [];
-  let famine: ChangementsDuRattrapage["famine"] = null;
-  for (let s = depuis; s < cible; s++) {
+  const vecu = new Map<number, { fleaux: ChangementsDuRattrapage["fleaux"]; famine: ChangementsDuRattrapage["famine"] }>(villes.map((v) => [v.i, { fleaux: [], famine: null }]));
+  const premier = Math.min(...villes.map((v) => v.depuis));
+  for (let s = premier; s < cible; s++) {
     const saison = s - year * 4;
-    const coups = catastrophesDeLaSaison(state, year, saison, i, graineCatastrophes, regions, monde, emit);
-    for (const [genre, part] of coups.fleaux) fleaux.push({ annee: year, saison: SAISONS[saison]!, genre, part: Math.round(part * 1000) / 1000 });
-    const avaitFaim = state.recoltes.famineDebut[i] !== null;
-    const commence = recolteDeLaSaison(state, year, saison, i, graineRecoltes, monde, travail);
-    if (saison === 2) famine = commence ? "commence" : avaitFaim && state.recoltes.famineDebut[i] !== null ? "dure" : null;
-    relierLesGreniers(state, effets.greniers, monde);
-    natureDeLaSaison(state, monde, i, saison);
-    let morts = coups.morts;
-    const porte = s === depuis ? effets.fleaux.get(i) : undefined;
-    if (porte && state.catastrophes.maladeJusqua[i] === null) {
-      const part = porterUnFleau(state, year, graineCatastrophes, i, porte);
-      morts = 1 - (1 - morts) * (1 - part);
-      fleaux.push({ annee: year, saison: SAISONS[saison]!, genre: "epidemic", part: Math.round(part * 1000) / 1000 });
+    for (const { i, depuis } of villes) {
+      if (s < depuis) continue;
+      const sien = vecu.get(i)!;
+      const effet = effets.get(i)!;
+      const coups = catastrophesDeLaSaison(state, year, saison, i, graineCatastrophes, regions, monde, emit);
+      for (const [genre, part] of coups.fleaux) sien.fleaux.push({ annee: year, saison: SAISONS[saison]!, genre, part: Math.round(part * 1000) / 1000 });
+      const avaitFaim = state.recoltes.famineDebut[i] !== null;
+      const commence = recolteDeLaSaison(state, year, saison, i, graineRecoltes, monde, travail);
+      if (saison === 2) sien.famine = commence ? "commence" : avaitFaim && state.recoltes.famineDebut[i] !== null ? "dure" : null;
+      relierLesGreniers(state, effet.greniers, monde);
+      natureDeLaSaison(state, monde, i, saison);
+      let morts = coups.morts;
+      const porte = s === depuis ? effet.fleaux.get(i) : undefined;
+      if (porte && state.catastrophes.maladeJusqua[i] === null) {
+        const part = porterUnFleau(state, year, graineCatastrophes, i, porte);
+        morts = 1 - (1 - morts) * (1 - part);
+        sien.fleaux.push({ annee: year, saison: SAISONS[saison]!, genre: "epidemic", part: Math.round(part * 1000) / 1000 });
+      }
+      vivreUneSaison(state, year, i, monde, morts);
     }
-    vivreUneSaison(state, year, i, monde, morts);
   }
-  r.faitJusqua[i] = cible;
+  for (const { i } of villes) r.faitJusqua[i] = cible;
 
+  const parVille = new Map(villes.map((v) => [v.i, v]));
   return {
     instantane: versInstantane(state),
-    changements: {
-      siteId: p.siteId,
-      saisons: cible - depuis,
-      populationAvant: avant,
-      populationApres: state.population.pop[i]!,
-      fleaux,
-      famine,
-      nature: state.nature ? natureAuRang(state.nature, i) : null,
-      malade: state.catastrophes.maladeJusqua[i] !== null,
-    },
+    changements: p.siteIds.map((siteId) => {
+      const i = state.sites.findIndex((s) => s.id === siteId);
+      const v = parVille.get(i);
+      if (!v) return rien(siteId);
+      const sien = vecu.get(i)!;
+      return {
+        siteId,
+        saisons: cible - v.depuis,
+        populationAvant: v.avant,
+        populationApres: state.population.pop[i]!,
+        fleaux: sien.fleaux,
+        famine: sien.famine,
+        nature: state.nature ? natureAuRang(state.nature, i) : null,
+        malade: state.catastrophes.maladeJusqua[i] !== null,
+      };
+    }),
     events,
   };
 }

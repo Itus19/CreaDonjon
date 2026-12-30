@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AbstractWorld } from "../world";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { simulateHistory } from "./simulate";
-import { rattraper } from "./rattrapage";
+import { rattraper, rattraperLesVilles, villesAuMemePas } from "./rattrapage";
 import { avecLaNatureDe, natureDuPresent } from "./present";
 import { mondeDeLaPartieDe } from "./absence";
 import { avancerDUnAn } from "./sim/pas";
@@ -135,5 +135,86 @@ describe("rattraper (V3.2-201) : une ville à la saison", () => {
     const apres = avecLaNatureDe(resume, "v-berton", hiver.changements.nature);
     expect(natureDuPresent(apres, "v-berton")).toEqual({ gibier: hiver.changements.nature![0] / 10, predateurs: hiver.changements.nature![1] / 10 });
     expect(natureDuPresent(avecLaNatureDe(apres, "v-berton", null), "v-berton")).toBeNull();
+  });
+});
+
+/** Les chemins où deux états diffèrent de plus qu'un arrondi (1 ‰, ou cinq unités) ; les valeurs non numériques doivent être égales. */
+function ecartsAuDelaDe(a: unknown, b: unknown, chemin = "", ecarts: string[] = []): string[] {
+  if (typeof a === "number" && typeof b === "number") {
+    if (Math.abs(a - b) > Math.max(5, 0.001 * Math.abs(b))) ecarts.push(`${chemin}: ${a} / ${b}`);
+  } else if (a !== null && b !== null && typeof a === "object" && typeof b === "object") {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) ecartsAuDelaDe((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${chemin}.${k}`, ecarts);
+  } else if (a !== b) ecarts.push(`${chemin}: ${String(a)} / ${String(b)}`);
+  return ecarts;
+}
+
+describe("V4-286 — les villes voisines au même pas", () => {
+  it("rattraper une ville seule ou dans un groupe d'une : même instantané", () => {
+    const seule = rattraper({ instantane: present, world: MONDE_ESSAI, siteId: "v-hornver", jusqua: { annee: AN, saison: 3 }, graineDePartie: 4 });
+    const groupe = rattraperLesVilles({ instantane: present, world: MONDE_ESSAI, siteIds: ["v-hornver"], jusqua: { annee: AN, saison: 3 }, graineDePartie: 4 });
+    expect(groupe.instantane).toEqual(seule.instantane);
+    expect(groupe.changements).toEqual([seule.changements]);
+  });
+
+  it("la ville et ses voisines rattrapent ensemble ; trois pas d'une saison donnent le même monde qu'un pas de trois (à l'arrondi de l'instantané près)", () => {
+    const villes = ["v-hornver", "v-berton", "v-pellemont"];
+    for (const graine of [1, 2, 3]) {
+      const dunCoup = rattraperLesVilles({ instantane: present, world: MONDE_ESSAI, siteIds: villes, jusqua: { annee: AN, saison: 3 }, graineDePartie: graine });
+      let pas = present;
+      for (const saison of [1, 2, 3]) pas = rattraperLesVilles({ instantane: pas, world: MONDE_ESSAI, siteIds: villes, jusqua: { annee: AN, saison }, graineDePartie: graine }).instantane;
+      // L'instantané arrondit à l'unité ce qui dépasse cent (sim/instantane.ts) : à chaque écriture, un grain d'écart.
+      expect(ecartsAuDelaDe(depuisInstantane(pas), depuisInstantane(dunCoup.instantane))).toEqual([]);
+      const etat = depuisInstantane(dunCoup.instantane);
+      for (const id of villes) expect(etat.rattrapage?.faitJusqua[etat.sites.findIndex((s) => s.id === id)]).toBe(AN * 4 + 3);
+    }
+  });
+
+  it("l'ordre des villes ne change rien : chaque saison passe pour toutes avant la suivante", () => {
+    const a = rattraperLesVilles({ instantane: present, world: MONDE_ESSAI, siteIds: ["v-hornver", "v-berton", "v-ostral"], jusqua: { annee: AN, saison: 3 }, graineDePartie: 9 });
+    const b = rattraperLesVilles({ instantane: present, world: MONDE_ESSAI, siteIds: ["v-ostral", "v-berton", "v-hornver"], jusqua: { annee: AN, saison: 3 }, graineDePartie: 9 });
+    expect(depuisInstantane(b.instantane).population.pop).toEqual(depuisInstantane(a.instantane).population.pop);
+  });
+
+  it("dix pas d'une saison, années passées comprises, donnent le même monde qu'un rattrapage d'un coup (à 1 % près)", () => {
+    const isole: AbstractWorld = { ...MONDE_ESSAI, links: [] };
+    const snap = instantaneDe(isole);
+    const villes = isole.sites.map((s) => s.id);
+    for (const graine of [1, 2]) {
+      const monde = mondeDeLaPartieDe(isole, graine);
+      // Pas à pas : dix arrivées, une par saison ; le pas annuel passe à chaque nouvelle année.
+      let pas = snap;
+      let annee = AN;
+      for (let k = 1; k <= 10; k++) {
+        const t = AN * 4 + k;
+        while (Math.floor(t / 4) > annee) {
+          pas = versInstantane(avancerDUnAn(depuisInstantane(pas), monde, annee).state);
+          annee++;
+        }
+        pas = rattraperLesVilles({ instantane: pas, world: isole, siteIds: villes, jusqua: { annee: Math.floor(t / 4), saison: t % 4 }, graineDePartie: graine }).instantane;
+      }
+      // D'un coup : les mêmes années passent, puis un seul rattrapage.
+      let coup = snap;
+      for (let y = AN; y < annee; y++) coup = versInstantane(avancerDUnAn(depuisInstantane(coup), monde, y).state);
+      coup = rattraperLesVilles({ instantane: coup, world: isole, siteIds: villes, jusqua: { annee, saison: (AN * 4 + 10) % 4 }, graineDePartie: graine }).instantane;
+      const a = depuisInstantane(pas);
+      const b = depuisInstantane(coup);
+      a.sites.forEach((s, i) => {
+        if (!s.founded) return;
+        // À 1 % près, ou deux âmes près pour un hameau.
+        expect(Math.abs(a.population.pop[i]! - b.population.pop[i]!)).toBeLessThanOrEqual(Math.max(2, 0.01 * b.population.pop[i]!));
+        expect(a.catastrophes.maladeJusqua[i]).toBe(b.catastrophes.maladeJusqua[i]);
+        expect(a.recoltes.famineDebut[i]).toBe(b.recoltes.famineDebut[i]);
+      });
+    }
+  });
+});
+
+describe("V4-286 — les voisines d'une ville", () => {
+  it("à quelques jours de route, la ville d'abord, dix voisines au plus", () => {
+    const v = villesAuMemePas(MONDE_ESSAI, "v-hornver");
+    expect(v[0]).toBe("v-hornver");
+    expect(v.length).toBeLessThanOrEqual(11);
+    expect(new Set(v).size).toBe(v.length);
+    expect(villesAuMemePas({ ...MONDE_ESSAI, links: [] }, "v-hornver")).toEqual(["v-hornver"]);
   });
 });

@@ -336,7 +336,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-283](backlog-v4/14-la-simulation-eprouvee/283-concevoir-l-impot-la-depense-et-l-armee.md) | ☑ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes | — |
 | [V4-284](backlog-v4/14-la-simulation-eprouvee/284-concevoir-le-savoir-et-sa-transmission.md) | ☑ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent | — |
 | [V4-285](backlog-v4/14-la-simulation-eprouvee/285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☑ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change | — |
-| [V4-286](backlog-v4/14-la-simulation-eprouvee/286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage | — |
+| [V4-286](backlog-v4/14-la-simulation-eprouvee/286-les-villes-voisines-au-meme-pas.md) | ☑ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage | — |
 | [V4-287](backlog-v4/14-la-simulation-eprouvee/287-concevoir-l-information-et-la-parole.md) | ☑ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire | — |
 | [V4-288](backlog-v4/14-la-simulation-eprouvee/288-concevoir-le-logement-et-le-prix-des-services.md) | ☑ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville | — |
 | [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☑ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
