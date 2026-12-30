@@ -17,7 +17,7 @@ import { ecrireLeReleve, lireLesOptions } from "./partie/fichiers";
 import { jouerUneJournee, type Joueur } from "./partie/joueur";
 import { coutsParGenre, phrasesDuFait, type CoutDeTour, type GenreDeTour, type JourDuReleve, type RelevePartie } from "./partie/releve";
 import { courbesDe, tempsDe } from "./partie/page";
-import { ecrireLaVille, oublierLesVilles } from "./partie/villes";
+import { lireLaVilleDuBanc } from "./partie/villes";
 
 // V4-262 — Le banc de partie : `npm run apercu:partie -- --aide`.
 const AIDE = `Joue une partie solo entière, sans IA, contre la base LOCALE, et rend son relevé.
@@ -58,14 +58,12 @@ interface Passage {
 async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
   semer(p.graine);
   oublierLeFil();
-  oublierLesVilles();
   const { admin, userId } = await connecter(p.graine);
   let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, mois: 11, jour: 8, especes: [] }, userId);
   const calendrier = await getCalendar(clientDuBanc(), partie.world.id);
   suivreLesPhrases(p.suivre);
-  let ecran = await relire(partie);
-  const ville = await ecrireLaVille(partie, { id: ecran.scene.locationId, nom: ecran.scene.locationName });
-  ecran = await relire(partie);
+  const ecran = await relire(partie);
+  const ville = await lireLaVilleDuBanc(partie, { id: ecran.scene.locationId, nom: ecran.scene.locationName });
 
   const tours: CoutDeTour[] = [];
   const jours: JourDuReleve[] = [];

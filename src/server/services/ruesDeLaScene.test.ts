@@ -54,7 +54,7 @@ const batiments = batimentsDesLieux(plan, [{ id: "auberge", type: null }, { id: 
 const porte = (id: string) => porteDuLieu(plan, graphe, batiments.get(id)!).id;
 
 async function aller(scene: SceneState, vers: string): Promise<SceneState> {
-  return marcherEnVille(supabase, { scene: { ...scene, locationId: vers }, avant: scene.locationId, edges });
+  return marcherEnVille(supabase, { scene: { ...scene, locationId: vers }, avant: scene.locationId, edges, worldId: "monde", userId: "u" });
 }
 
 describe("marcherEnVille", () => {
