@@ -112,7 +112,8 @@ describe.skipIf(!hasCreds)("le quotidien du SRD jouable (V3.1-133, integration, 
     expect(await etat("fighter-second-wind")).toBe("playable");
     // V4-169 : jouable depuis le guerrier complet (V4-70), relevé du 12 décembre.
     expect(await etat("fighter-action-surge")).toBe("playable");
-    expect(await etat("paladin-abjure-foes")).toBe("partial");
-    expect(await etat("paladin-channel-divinity")).toBe("partial");
+    // V4-191 : jouable depuis les dernières aptitudes de classe.
+    expect(await etat("paladin-abjure-foes")).toBe("playable");
+    expect(await etat("paladin-channel-divinity")).toBe("playable");
   });
 });
