@@ -245,5 +245,5 @@ export const CE_QU_ON_DIT_D_EUX: Partial<Record<Pratique, string>> = {
   burn: "ils brûlent leurs morts", expose: "ils laissent leurs morts aux bêtes", keep_home: "ils gardent leurs morts chez eux", touch_dead: "ils touchent les morts",
   disturb_dead: "ils troublent les morts", raise_dead: "ils rappellent leurs morts", speak_with_dead: "ils parlent aux morts", animate_dead: "ils font marcher les morts",
   refuse_shelter: "ils refusent l'abri", harm_guest: "ils font du mal à leurs hôtes", blood_price: "ils paient le sang en argent", work_on_rest_day: "ils travaillent les jours chômés",
-  skip_feast: "ils ne fêtent rien",
+  skip_feast: "ils ne fêtent rien", wed_outsider: "ils marient les leurs aux étrangers",
 };
