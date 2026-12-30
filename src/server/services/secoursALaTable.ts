@@ -3,17 +3,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { interagirPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
-import { basculerLaCouverture } from "@/src/core/rules/objetCouvert";
+import { basculerLaCouverture, couvrirLaLumiereDuSort } from "@/src/core/rules/objetCouvert";
 import { couverturesDesLignes, estEnFeu, incendiesDesLignes, lireLesZones, posOf, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes, zonesDesLignes } from "@/src/server/services/zonesLecture";
 import { caseAEnflammer, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
-import { reveilleParUneAction } from "@/src/core/rules/durableEffects";
+import { effectToRow, reveilleParUneAction } from "@/src/core/rules/durableEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { extinctionDe } from "@/src/core/rules/objetsJetes";
 import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
@@ -323,12 +323,20 @@ export async function couvrirLObjetDuSort(
   const offert = couverturesDesLignes(effets, lignes, pcEntityIds, [ligne]).find((c) => c.zoneId === params.zoneId);
   const objet = offert ? lignes.find((l) => l.id === offert.objetId) : undefined;
   if (!offert || !objet) return { ok: false, reason: "nothing_to_cover" };
+  // La Lumière qu'elle tient : l'effet sur elle-même (sa fiche ; la joueuse écrit la sienne, comme une lanterne).
+  const portee = offert.objetId === ligne.id ? effets.find((e) => e.instanceId === offert.zoneId) : undefined;
 
   const r = await interagirPour(supabase, { campaignId: params.campaignId, actor: { participantId: ligne.id }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, seulementSonTour: true });
   if (r?.interdit) return { ok: false, reason: "no_interaction" };
   const paye = r ? (r.payee === "gratuite" ? " (interaction gratuite du tour)" : ` (seconde interaction : elle prend l'action${r.over ? ", déjà dépensée" : ""})`) : "";
 
   const couvrir = !offert.couvert;
+  if (portee) {
+    await updateFeatureEffect(supabase, portee.instanceId, { modifiers: effectToRow(couvrirLaLumiereDuSort(portee, couvrir), portee.ruleKey ?? "").modifiers as unknown as Json });
+    const dite = couvrir ? `${ligne.label} recouvre l'objet de ${offert.objet} tenu en main${paye} : sa lumière est bloquée.` : `${ligne.label} découvre l'objet de ${offert.objet}${paye} : la lumière revient.`;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: null, after: null, note: dite, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+    return { ok: true, couvert: couvrir, phrase: dite, over: r?.over === true };
+  }
   const etats = Array.isArray(objet.conditions) ? objet.conditions.filter((c): c is string => typeof c === "string") : [];
   const apres = basculerLaCouverture(etats, couvrir);
   if (callerIsGm) await updateCombatParticipant(supabase, objet.id, { conditions: apres as unknown as Json });

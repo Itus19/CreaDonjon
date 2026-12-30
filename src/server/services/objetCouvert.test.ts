@@ -35,3 +35,11 @@ describe("V4-195 — recouvrir l'objet des Ténèbres", () => {
     expect(couverturesDesLignes([tenebres()], [loin, objet([])], pcs, [loin])).toEqual([]);
   });
 });
+
+describe("V4-195 — l'objet de la Lumière tenu, offert à qui le tient", () => {
+  it("la ligne qui porte la Lumière se voit offrir « Couvrir l'objet de Lumière », sans contact à chercher", () => {
+    const lumiere = { ...tenebres(), instanceId: "e-lumiere", label: "Lumière", ruleKey: "light", zone: undefined, modifiers: [{ target: "light.bright", op: "max" as const, value: 6 }] };
+    expect(couverturesDesLignes([lumiere], [mage], pcs, [mage])).toEqual([{ zoneId: "e-lumiere", objetId: "l-mage", objet: "Lumière", couvert: false, participantId: "l-mage" }]);
+    expect(couverturesDesLignes([{ ...lumiere, modifiers: [] }], [mage], pcs, [mage])[0]?.couvert).toBe(true);
+  });
+});

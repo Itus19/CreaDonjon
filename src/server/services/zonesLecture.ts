@@ -16,7 +16,7 @@ import { haloDe } from "@/src/core/rules/lumieres";
 import { reussiteSansDegatsEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
 import { caseLaPlusProche, casesBrulees, casesParCote, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
 import { flammesNuesPortees } from "@/src/core/rules/lumieres";
-import { couverturesPossibles, estCouvert, SORTS_A_COUVRIR, type CouvertureOfferte } from "@/src/core/rules/objetCouvert";
+import { couverturesPossibles, estCouvert, estLumiereDeSort, lumiereDeSortCouverte, SORTS_A_COUVRIR, type CouvertureOfferte } from "@/src/core/rules/objetCouvert";
 
 const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
@@ -294,9 +294,14 @@ export function incendiesDesLignes(effets: readonly ActiveDurableEffect[], ligne
   });
 }
 
-/** V4-195 — « Couvrir {objet} » ou « Découvrir {objet} » : l'objet des Ténèbres, de la Lumière du jour, au contact de la ligne. */
+/** V4-195 — « Couvrir {objet} » ou « Découvrir {objet} » : l'objet des Ténèbres, de la Lumière du jour, au contact de la ligne, ou celui de la Lumière qu'elle tient (`objetId` : sa propre ligne). */
 export function couverturesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): (CouvertureOfferte & { participantId: string })[] {
-  if (!effets.some((e) => e.ruleKey && SORTS_A_COUVRIR.has(e.ruleKey) && e.zone)) return [];
+  // La lumière d'un sort que la ligne porte (Lumière, Flamme éternelle) : l'objet qu'elle tient se recouvre aussi.
+  const portees = pour.flatMap((l) => {
+    const cle = porteurDeLaLigne(l, pcEntityIds);
+    return effets.filter((e) => e.bearer === cle && estLumiereDeSort(e)).map((e) => ({ zoneId: e.instanceId, objetId: l.id, objet: e.label, couvert: lumiereDeSortCouverte(e), participantId: l.id }));
+  });
+  if (!effets.some((e) => e.ruleKey && SORTS_A_COUVRIR.has(e.ruleKey) && e.zone)) return portees;
   const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
   const objetDe = (e: { source: string; bearer: string; ruleKey?: string }) => {
     const lanceur = ligneDe(e.source) ?? ligneDe(e.bearer);
@@ -304,7 +309,7 @@ export function couverturesDesLignes(effets: readonly ActiveDurableEffect[], lig
     return o ? { id: o.id, pos: posOf(o), conditions: etatsDeLaLigne(o) } : null;
   };
   const deSort = effets.filter((e) => e.zone);
-  return pour.flatMap((l) =>
+  return [...portees, ...pour.flatMap((l) =>
     couverturesPossibles(
       deSort.map((e) => ({ instanceId: e.instanceId, label: e.label, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}), zone: e.zone ?? null })),
       (x) => {
@@ -313,7 +318,7 @@ export function couverturesDesLignes(effets: readonly ActiveDurableEffect[], lig
       },
       { id: l.id, pos: posOf(l) },
     ).map((c) => ({ ...c, participantId: l.id })),
-  );
+  )];
 }
 
 /** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */
