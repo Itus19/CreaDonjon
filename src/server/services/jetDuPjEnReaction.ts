@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { allongeDesArmesTenues, armesEnMain } from "@/src/core/rules/armesEtArmures";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -90,10 +92,20 @@ export async function jetAuPassageDuPj(
   const verdict = attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca);
   const lu = verdict === null ? "" : ` contre CA ${ca} — ${verdict === "hit" ? "touché" : "raté"}`;
   const touche = verdict !== "miss" && degats > 0;
+  const issue = verdict === null ? null : verdict === "miss" ? (echec ? "fumble" : "echec") : critique ? "critique" : "reussite";
+  // V4-313 : le coup du personnage, pour la plume ; son arme se nomme, sauf un tir.
+  const enFait = (texte: string): string =>
+    issue === null
+      ? texte
+      : dire({
+          sorte: "coup", texte, issue, acteur: ref(p.entityId, p.label, { estLePersonnage: true }), cible: ref(p.cible.label, p.cible.label), moyen: { cle: "", nom },
+          mesures: { total, de: naturel, ...(ca !== null ? { dd: ca } : {}), ...(touche ? { degats } : {}) }, ...(aDistance ? { circonstances: ["tir" as const] } : {}),
+        });
   return {
-    phrase:
+    phrase: enFait(
       `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (${p.retour.cause ?? "attaque en retour"})` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
-      (touche ? ` Dégâts : ${degats}.` : ""),
+      (touche ? ` Dégâts : ${degats}.` : "")
+    ),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
     ...(touche && ctx.sheet.opportunityHit && !p.retour && !p.frappeAgile ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value), taille: ctx.sheet.size.value } } : {}),

@@ -83,6 +83,52 @@ const REPLIQUES = {
 export const SYMBOLES = { ...SCENE, ...REPLIQUES };
 export type Symbole = keyof typeof SYMBOLES;
 
+/**
+ * Le combat (V4-313), une famille à part : un symbole en « pc_ » se dit aux trois personnes du récit.
+ * « @qui » frappe, « @cible » reçoit ; « @arme » manque quand le lexique ne connaît pas l'arme.
+ */
+const COUP_RECU = ["sujet", "@qui", "@arme"];
+export const SYMBOLES_DU_COMBAT = {
+  pc_frappe: ["sujet", "@cible", "@arme"],
+  pc_plaie: ["@cible", "@arme"],
+  pc_recoit: COUP_RECU,
+  pc_garde: COUP_RECU,
+  coup: ["@qui", "@cible", "@arme"],
+  coup_garde: ["@qui", "@cible", "@arme"],
+  /** Ce que fait le coup, sans son sujet : « mord profond ». */
+  blesse: [],
+  /** Ce que fait celui qui le prend, sans son sujet : « accuse le coup ». */
+  encaisse: [],
+  abat: ["@cible"],
+  allie_tombe: ["@cible"],
+  pc_tombe: ["sujet"],
+  mort: ["@cible"],
+  allie_meurt: ["@cible"],
+  fuite: ["@qui"],
+  fuite_retenue: ["@qui"],
+  reddition: ["@qui"],
+  tient_bon: ["@qui"],
+  se_releve: ["@qui"],
+  approche: ["@qui", "@cible"],
+  pc_approche: ["sujet", "@qui"],
+  etat: ["@cible"],
+  pc_etat: ["sujet"],
+  resiste: ["@cible"],
+  pc_resiste: ["sujet"],
+  subit: ["@cible"],
+  soin: ["@qui", "@cible"],
+  pc_soin: ["sujet", "@qui"],
+  soin_recu: ["@cible"],
+  pc_soin_recu: ["sujet"],
+  serie_ratee: ["@qui", "@cible", "nombre"],
+  pc_serie_ratee: ["sujet", "@qui", "nombre"],
+  autres_rates: ["nombre"],
+  autres_portent: ["nombre"],
+  autres_tombent: ["nombre"],
+  fin_du_combat: [],
+} as const satisfies Record<string, readonly string[]>;
+export type SymboleDuCombat = keyof typeof SYMBOLES_DU_COMBAT;
+
 /** Le geste du personnage (V4-319) : une famille à part, conjuguée à la personne du récit avant de servir (`gesteDuPersonnage.ts`). */
 export type SymboleDuPersonnage = `pc.${VerbeDeGeste}` | "pc_issue";
 const CASES_DU_GESTE = ["sujet", "cible", "a_cible", "de_cible", "objet", "paroles"];

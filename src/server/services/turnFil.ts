@@ -1,4 +1,5 @@
 import "server-only";
+import { texteDuCombat } from "@/src/core/plume/combatAuJournal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { FilItem } from "@/lib/solo/types";
@@ -57,10 +58,12 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
 function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of events) {
-    const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; scene?: unknown } | null) : null;
-    if (typeof payload?.du_tour !== "string" || racontes.has(payload.du_tour)) continue;
-    const texte = lireLaSceneDite(payload.scene)?.texte;
-    if (texte) out.set(payload.du_tour, texte);
+    const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; combat_de?: unknown; scene?: unknown } | null) : null;
+    // V4-313 : le combat raconté d'un geste, puis la scène du même tour quand le combat vient de finir.
+    const geste = payload?.du_tour ?? payload?.combat_de;
+    if (typeof geste !== "string" || racontes.has(geste)) continue;
+    const texte = payload?.combat_de ? texteDuCombat(payload) : lireLaSceneDite(payload?.scene)?.texte;
+    if (texte) out.set(geste, [out.get(geste), texte].filter(Boolean).join(" "));
   }
   return out;
 }

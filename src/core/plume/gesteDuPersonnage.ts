@@ -9,7 +9,7 @@ import { TOURNURES_DU_PERSONNAGE } from "@/src/i18n/plume";
 import { CHOSES_DU_GESTE, GESTE_D_UNE_COMPETENCE, LEXIQUE_DES_GESTES, type EntreeDeGeste, type VerbeDeGeste } from "@/src/i18n/plume/lexiqueDesGestesFr";
 import { conditionsVraies, type Axes } from "./conditions";
 import { situationDuFait } from "./fait";
-import { developper, grammaireDe, type Grammaire } from "./grammaire";
+import { developper, grammaireDe, type Grammaire, type Lot } from "./grammaire";
 import type { SymboleDuPersonnage } from "./symboles";
 
 /**
@@ -215,9 +215,11 @@ export function gestesDuTour(t: TourALire): GesteARaconter[] {
 
 const PERSONNES: readonly RecitPersonne[] = ["tu", "vous", "il"];
 /** Une grammaire par personne du récit : « [pousses|poussez|pousse] » y est déjà tranché. */
-const GRAMMAIRES = Object.fromEntries(
-  PERSONNES.map((p, i) => [p, grammaireDe(TOURNURES_DU_PERSONNAGE.map((l) => ({ ...l, textes: l.textes.map((x) => x.replace(/\[([^[\]]*)\]/gu, (_, trois: string) => trois.split("|")[i]!)) })))])
-) as Record<RecitPersonne, Grammaire<SymboleDuPersonnage>>;
+export const grammairesParPersonne = <S extends string>(lots: readonly Lot<S>[]): Record<RecitPersonne, Grammaire<S>> =>
+  Object.fromEntries(
+    PERSONNES.map((p, i) => [p, grammaireDe(lots.map((l) => ({ ...l, textes: l.textes.map((x) => x.replace(/\[([^[\]]*)\]/gu, (_, trois: string) => trois.split("|")[i]!)) })))])
+  ) as Record<RecitPersonne, Grammaire<S>>;
+const GRAMMAIRES = grammairesParPersonne<SymboleDuPersonnage>(TOURNURES_DU_PERSONNAGE);
 
 /** « à la porte », « au coffre », « du garde », « d'Anna ». L'article d'un surnom perd sa majuscule. */
 export function casesDeLaCible(nom: string): { cible: string; a_cible: string; de_cible: string } {

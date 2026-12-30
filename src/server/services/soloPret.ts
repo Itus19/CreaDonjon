@@ -1,4 +1,5 @@
 import "server-only";
+import { recueillir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -21,7 +22,9 @@ export type RefusPret = "not_found" | "forbidden" | "plus_en_attente" | "cible_i
  * Seule la personne qui joue la partie solo répond (le MJ de sa campagne).
  * Coût : la partie, la scène, les lignes du combat et les personnages, puis ce que coûte la reprise du tour des PNJ.
  */
-export async function repondrePret(
+export const repondrePret: typeof repondre = (...p) => recueillir(() => repondre(...p));
+
+async function repondre(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; pnjParticipantId: string; cibleId: string | null; locale: Locale }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusPret }> {
