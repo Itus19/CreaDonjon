@@ -1,10 +1,15 @@
 import type { Maniere, Ton } from "../rules/repliques";
+import type { DeedKind } from "../reputation/natures";
 import type { Lighting } from "../rules/scene";
 import type { Taille } from "../rules/tailles";
 import type { WeatherCue } from "../weather/perceived";
 import type { Exposure } from "../weather/perceived";
 import type { Season } from "../weather/season";
 import type { Feel, Precipitation, Sky, Wind } from "../weather/weather";
+import type { Visee } from "../nature/lexique";
+import type { TempsDuVoyage } from "../voyage/etat";
+import type { TravelTerrain } from "../voyage/terrain";
+import type { CranDuTrafic } from "../worldgen/history/sim/crans";
 import type { Biome } from "../worldgen/biomes";
 import type { OccupantPlaceType } from "../worldgen/occupants";
 import type { Issue } from "./fait";
@@ -66,6 +71,15 @@ export interface Axes {
   /** Le type des dégâts d'un coup, et l'état qu'il laisse (V4-313) : les clés des règles. */
   degats: TypeDeDegats;
   etat: EtatDuCombat;
+  /** Ce que le récit se rappelle (V4-311) : l'acte du personnage, et le monde qu'il y a depuis la dernière visite. */
+  acte: DeedKind;
+  flot: "plus" | "moins";
+  /** La route (V4-315) : ce qu'on traverse, qui y passe, et le temps qu'il a fait sur tout le voyage. */
+  terrain: TravelTerrain;
+  trafic: CranDuTrafic;
+  temps_du_voyage: TempsDuVoyage;
+  /** Ce que la cueillette cherchait (V4-315). */
+  visee: Visee;
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -91,6 +105,10 @@ export const DRAPEAUX = [
   "crue", "sanglant",
   // La cible vient d'être nommée dans la phrase d'avant.
   "repris",
+  // La route (V4-315) : en mer ; un trajet de deux jours ou plus.
+  "mer", "longue",
+  // Le repos (V4-315) : pris en chemin, à la belle étoile.
+  "dehors",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -134,11 +152,20 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   grandeur: { petit: true, moyen: true, grand: true },
   vise: { aucune: true, personne: true, chose: true, lieu: true, objet: true },
   epreuve: { corps: true, mains: true, parole: true, bete: true, spectacle: true, soin: true, savoir: true, echange: true },
+  acte: {
+    meurtre: true, agression: true, vol: true, escroquerie: true, menace: true, trahison: true, profanation: true, sauvetage: true, guerison: true, charite: true,
+    protection: true, service_rendu: true, complot_dejoue: true, clemence: true, liberation: true, monstre_vaincu: true, victoire: true, prodige: true, humiliation: true,
+  },
+  flot: { plus: true, moins: true },
   degats: {
     acid: true, bludgeoning: true, cold: true, fire: true, force: true, lightning: true, necrotic: true, piercing: true, poison: true, psychic: true, radiant: true,
     slashing: true, thunder: true,
   },
   etat: { prone: true, poisoned: true, grappled: true, restrained: true, frightened: true, charmed: true, stunned: true, paralyzed: true, blinded: true, unconscious: true },
+  terrain: { arctic: true, coastal: true, desert: true, forest: true, grassland: true, hill: true, mountain: true, swamp: true },
+  trafic: { desert: true, peu_frequente: true, ordinaire: true, frequente: true, grand_axe: true },
+  visee: { nourriture: true, eau: true, fruits: true, roots: true, mushrooms: true, herbs: true, wood: true, fish: true, small_game: true, big_game: true, predators: true },
+  temps_du_voyage: { beau: true, gris: true, pluie: true, neige: true },
 };
 
 export const CONDITIONS: ReadonlySet<string> = new Set([...Object.entries(VALEURS).flatMap(([axe, v]) => Object.keys(v).map((x) => `${axe}:${x}`)), ...DRAPEAUX]);

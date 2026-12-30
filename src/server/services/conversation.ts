@@ -41,7 +41,8 @@ import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
 import type { SceneState } from "@/src/core/rules/scene";
-import { graineCalculee } from "@/src/core/rules/sceneLife";
+import { graineCalculee, type SceneLife } from "@/src/core/rules/sceneLife";
+import { nouvelleDuTrone, troneSuIci } from "@/src/core/worldgen/troneEnVille";
 import { esquissesIci } from "@/src/core/rules/scenePresence";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -219,9 +220,26 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
       proches,
+      ...(t.cle === "news" && life ? troneDesNouvelles(scene, life, relations, t.entites) : {}),
     },
     enQuete: new Set([...t.entites.keys()].filter((id) => quetes.some((q) => q.includes(id)))),
   };
+}
+
+/**
+ * V4-325 — qui gouverne la ville où l'on est, tel qu'on le sait ici (le
+ * trouble de l'année arrive après son délai de route), et la page de l'État
+ * dont elle fait partie, qui reçoit ce qu'on en apprend. Tout est déjà lu :
+ * aucune requête de plus.
+ */
+function troneDesNouvelles(scene: SceneState, life: SceneLife, relations: readonly { source_entity_id: string; target_entity_id: string; relation_type: unknown }[], entites: ReadonlyMap<string, EntiteDuMonde>): Pick<FaitsDesSujetsFixes, "trone"> {
+  const page = life.settlement.history_present?.throne;
+  if (!page) return {};
+  const cityId = life.cityId ?? null;
+  const etatId = cityId ? relations.find((r) => r.source_entity_id === cityId && r.relation_type === "part_of" && entites.get(r.target_entity_id)?.kind === "faction")?.target_entity_id : undefined;
+  const etat = etatId ? { id: etatId, label: entites.get(etatId)!.name } : null;
+  const su = troneSuIci(page, scene.delaisDeNouvelles, cityId, scene.time.day * 24 + scene.time.hour);
+  return { trone: { dit: nouvelleDuTrone(su, etat?.label ?? null), etat } };
 }
 
 async function lireLaPage(supabase: TypedClient, p: QuiParle, scene: SceneState, entiteId: string): Promise<PageDuSujet> {
@@ -334,6 +352,8 @@ interface AReplique {
   entites: ReadonlyMap<string, EntiteDuMonde>;
   dit?: string | null;
   vers?: string | null;
+  /** V4-311 : les tournures lues récemment dans la partie. */
+  dejaDites?: readonly string[];
 }
 
 async function repliqueLue(supabase: TypedClient, p: QuiParle, t: AReplique) {
@@ -361,6 +381,7 @@ function repliqueDe(p: AReplique & { reglages: ReglagesDeLaParole; accent: Accen
     dit: p.dit ?? null,
     vers: p.vers ?? null,
     derniere: conv?.tournure ?? null,
+    ...(p.dejaDites ? { dejaDites: p.dejaDites } : {}),
     langue: p.langue,
   });
   const graineDite = deriveSeed(graine, "voix-dite", present.id, p.cle ?? "", String(echange), p.sorte);
@@ -398,7 +419,7 @@ async function savoirSur(supabase: TypedClient, p: QuiParle, t: Lecture): Promis
 
 export interface EchangeJoue extends ParoleDite {
   /** Ce que le journal garde pour tout le monde. */
-  auJournal: { npc: string; cle: CleDeSujet; sorte: string; texte: string };
+  auJournal: { npc: string; cle: CleDeSujet; sorte: string; texte: string; tournure: string };
   /** V4-230 : ce que l'écran montre après l'échange ; il se lit sur la réplique, vraie ou fausse. */
   pourLaListe: SuiteDeLEchange;
   /** L'issue réelle et l'étape : pour le MJ seul. */
@@ -416,7 +437,7 @@ export interface SuiteDeLEchange {
 }
 
 /** Joue l'échange du tour : la décision, la réplique et leurs effets, tous liés au tour (« Annuler ce tour » les défait). */
-export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, t: { scene: SceneState; presents: readonly PresentQuiParle[]; echange: EchangeDuTour }): Promise<EchangeJoue | null> {
+export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, t: { scene: SceneState; presents: readonly PresentQuiParle[]; echange: EchangeDuTour; dejaDites?: readonly string[] }): Promise<EchangeJoue | null> {
   const { cle } = t.echange;
   let { scene, presents } = t;
   let present = presents.find((x) => x.id === t.echange.npcId);
@@ -447,7 +468,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   // Ce qui s'écrit à la troisième personne sur sa fiche se rapporte, et ne se met pas dans sa bouche.
   const contenu = contenuDeLaReponse(decision, savoir);
   const rapporte = decision.issue === "dit" && etape?.brut ? contenu : null;
-  const replique = await repliqueLue(supabase, p, { present, scene, cle, sorte: decision.sorte, entites, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null });
+  const replique = await repliqueLue(supabase, p, { present, scene, cle, sorte: decision.sorte, entites, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null, ...(t.dejaDites ? { dejaDites: t.dejaDites } : {}) });
   const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, ...replique, rapporte });
   const parole = decision.rappel === undefined ? contenu : null;
   const dites = parole !== null;
@@ -482,7 +503,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
 
   return {
     texte: sonneFaux ? `${texte} Quelque chose sonne faux.` : texte,
-    auJournal: { npc: present.id, cle, sorte: decision.sorte, texte },
+    auJournal: { npc: present.id, cle, sorte: decision.sorte, texte, tournure: replique.tournure },
     pourLeMj: { issue: decision.issue, couche: etape?.couche ?? null, etape: etape?.rang ?? null, ...(t.echange.influence ? { influence: t.echange.influence } : {}), ...(decele ? { mensonge: { ...decele, decele: sonneFaux } } : {}) },
     pourLaListe: { npcId: present.id, conge, appris: [...new Set(appris)] },
     // Le wiki de la colonne se relit avec la scène (docs/CABLAGE.md C5).
@@ -540,9 +561,10 @@ async function apprendre(
 
   // Sur quelle page cela s'écrit : celle dont on parle ; celle du proche, qui la reçoit s'il n'en a pas ; la sienne ; celle du lieu.
   const proche = !menti ? etape.proche : undefined;
-  const page = proche ? null : t.entite ?? (cle === "place" ? t.lieuId : cle === "self" || cle === "job" || cle === "family" ? (t.entites.has(present.id) ? present.id : null) : null);
+  const surLaPage = !menti ? etape.surLaPage : undefined;
+  const page = proche ? null : surLaPage ? surLaPage.id : t.entite ?? (cle === "place" ? t.lieuId : cle === "self" || cle === "job" || cle === "family" ? (t.entites.has(present.id) ? present.id : null) : null);
   if (!proche && !page) return nommes;
-  const absent: Absent = proche ? { id: proche.id, notableId: proche.id, label: proche.label, deQui: present.id } : { id: page!, notableId: null, label: t.sujet };
+  const absent: Absent = proche ? { id: proche.id, notableId: proche.id, label: proche.label, deQui: present.id } : { id: page!, notableId: null, label: surLaPage?.label ?? t.sujet };
   const note = await noterTemoignage(supabase, { ...commun, sessionId: p.sessionId, sessionEventId: p.eventId, propose: { informant_id: present.id, about_id: absent.id, claim: t.parole }, informants: [{ id: present.id, name: present.name }], absents: [absent] });
   if (note.ok) return [note.entityId, ...nommes];
   console.warn(`Réponse non notée au wiki (${note.raison})`);

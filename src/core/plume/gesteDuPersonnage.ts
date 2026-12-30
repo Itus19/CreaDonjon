@@ -9,7 +9,7 @@ import { TOURNURES_DU_PERSONNAGE } from "@/src/i18n/plume";
 import { CHOSES_DU_GESTE, GESTE_D_UNE_COMPETENCE, LEXIQUE_DES_GESTES, type EntreeDeGeste, type VerbeDeGeste } from "@/src/i18n/plume/lexiqueDesGestesFr";
 import { conditionsVraies, type Axes } from "./conditions";
 import { situationDuFait } from "./fait";
-import { developper, grammaireDe, type Grammaire, type Lot } from "./grammaire";
+import { developper, enMemoire, grammaireDe, retenir, type Grammaire, type Lot } from "./grammaire";
 import type { SymboleDuPersonnage } from "./symboles";
 
 /**
@@ -234,6 +234,13 @@ export interface GesteADire {
   nom: string;
 }
 
+/** Refaire ce geste-là se remarque : on s'obstine. Parler deux fois à quelqu'un, non. */
+const S_OBSTINE: ReadonlySet<VerbeDeGeste> = new Set(["toquer", "ouvrir"]);
+/** Le geste et ce qu'il vise, pour la mémoire (V4-311) ; `null` : rien à compter. */
+export function cleDuGeste(g: Pick<GesteARaconter, "verbe" | "cible">): string | null {
+  return g.cible && (LEXIQUE[g.verbe].tests || S_OBSTINE.has(g.verbe)) ? `${g.verbe}:${g.cible.nom}` : null;
+}
+
 export interface GesteDit {
   texte: string;
   tournures: string[];
@@ -241,7 +248,7 @@ export interface GesteDit {
 
 /** Une entrée par geste, son issue à la suite. */
 export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; dejaDites: ReadonlySet<string> }): GesteDit[] {
-  const dejaDites = new Set(p.dejaDites);
+  const dejaDites = enMemoire(p.dejaDites);
   const grammaire = GRAMMAIRES[g.personne];
   const sujet = g.personne === "il" ? g.nom : g.personne;
   const majuscule = (s: string) => s[0]!.toLocaleUpperCase("fr") + s.slice(1);
@@ -271,7 +278,7 @@ export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; 
       });
     const dits = suite ? [geste, suite] : [geste];
     const tournures = dits.flatMap((d) => d.tournures);
-    for (const x of tournures) dejaDites.add(x);
+    for (const x of tournures) retenir(dejaDites, x);
     return [{ texte: dits.map((d) => majuscule(d.texte)).join(" "), tournures }];
   });
 }

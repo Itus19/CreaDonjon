@@ -124,7 +124,7 @@ describe("les règles de succession dans l'histoire (V4-44)", () => {
     resume.present!.thrones = trones.map((t) => (t[0] === site.stateId ? [t[0], 2, 0, [1, 399, 2]] : t));
     const present = presentPourLaVille(presentDe(site.id, resume)!);
     expect(present.throne).toEqual({ law: "election", heirs: "all", trouble: { kind: "crisis", since: 399, reason: "disputed_vote", source: `succession:399:${site.stateId}:crisis` } });
-    const scene = { locationId: "v", life: { locationId: "v", settlement: { history_present: present } } } as unknown as SceneState;
+    const scene = { locationId: "v", time: { day: 1, hour: 8 }, life: { locationId: "v", settlement: { history_present: present } } } as unknown as SceneState;
     expect(secretDuTrone(scene)[0]!.text).toMatch(/par élection.*disputé depuis l'an 399 : le vote est contesté/);
     expect(secretDuTrone({ ...scene, locationId: "foret" } as SceneState)).toEqual([]);
   });

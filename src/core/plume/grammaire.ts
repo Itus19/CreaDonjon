@@ -64,7 +64,7 @@ export interface Demande<S extends string = Symbole> {
   noms?: Readonly<Record<string, Accordable>>;
   /** Un autre lexique que celui du jeu, pour les tests. */
   lexique?: Lexique;
-  /** Les tournures lues récemment : elles ne reviennent que s'il n'en reste pas d'autre. */
+  /** Les tournures lues récemment, la plus ancienne d'abord (`enMemoire`) : elles ne reviennent que s'il n'en reste pas d'autre, et par la plus ancienne. */
   dejaDites?: ReadonlySet<string>;
   /** Le tirage, à graine fixe : l'appelant la dérive de la partie, du tour et du fait. */
   rng: Rng;
@@ -88,6 +88,24 @@ function tirer<T extends Tournure<string>>(liste: readonly T[], rng: Rng): T {
   return liste.find((t) => (reste -= poidsDe(t)) < 0)!;
 }
 
+/** Ce qui a été lu, dans l'ordre : une tournure relue repasse en dernier. */
+export function enMemoire(ids: Iterable<string>): Set<string> {
+  const lues = new Set<string>();
+  for (const id of ids) retenir(lues, id);
+  return lues;
+}
+export function retenir(lues: Set<string>, id: string): void {
+  lues.delete(id);
+  lues.add(id);
+}
+
+/** Tout a déjà servi : ce qui a été lu il y a le plus longtemps. */
+export function laPlusAncienne<T>(liste: readonly T[], idDe: (t: T) => string, lues: ReadonlySet<string>): T {
+  const parId = new Map(liste.map((t) => [idDe(t), t]));
+  for (const id of lues) if (parId.has(id)) return parId.get(id)!;
+  return liste[0]!;
+}
+
 /** `null` : aucune tournure ne convient, l'appelant dit sa phrase par défaut. */
 export function developper<S extends string>(g: Grammaire<S>, d: Demande<S>): Developpee | null {
   return descendre(g, d, d.symbole, 1);
@@ -101,7 +119,7 @@ function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: st
     const neuves = candidates.filter((t) => !d.dejaDites?.has(t.id));
     // Mieux vaut un rythme un peu lourd qu'une tournure déjà lue.
     if (repli && neuves.length === 0) return repli;
-    const choisie = tirer(neuves.length > 0 ? neuves : candidates, d.rng);
+    const choisie = neuves.length > 0 ? tirer(neuves, d.rng) : laPlusAncienne(candidates, (t) => t.id, d.dejaDites!);
     const texte = remplir(g, d, choisie, profondeur);
     if (texte && (profondeur > 1 || !d.convient || d.convient(texte.texte))) return texte;
     repli ??= texte;

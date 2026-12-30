@@ -1,4 +1,5 @@
 import { ROUTE_MAL_GARDEE_FR, TRAFIC_FR } from "../../i18n/relaisFr";
+import { ref, type FaitADire } from "../plume/fait";
 import { lbToKg } from "../rules/encumbrance";
 import type { Itineraire } from "./itineraire";
 import type { PasDeRoute, TronconDeVoyage, Voyage } from "./route";
@@ -49,33 +50,29 @@ export function phraseDepart(p: { origine: string; voyage: Voyage; itineraire: E
   return `Le personnage quitte ${p.origine} pour ${voyage.destinationName} : ${km(it.km)} ${par}${etapes}, ${[marche, mer].filter(Boolean).join(" et ")}.`;
 }
 
-/** Les phrases d'un pas de route. `noms` : les noms des villes traversées. */
-export function phrasesDuPas(pas: PasDeRoute, noms: ReadonlyMap<string, string>): string[] {
-  const out: string[] = [];
+/** Combien d'heures il reste, à l'allure de chaque tronçon. */
+export function heuresRestantes(v: Voyage): number {
+  return v.troncons.slice(v.index).reduce((h, t, i) => h + (t.km - (i === 0 ? v.kmFaits : 0)) / t.kmh, 0);
+}
+
+/** Les faits d'un pas de route, chacun avec sa ligne (`texte`). `noms` : les noms des villes traversées. */
+export function faitsDuPas(pas: PasDeRoute, noms: ReadonlyMap<string, string>): FaitADire[] {
+  const out: FaitADire[] = [];
   const v = pas.voyage;
   const t = v.troncons[Math.min(v.index, v.troncons.length - 1)];
   if (pas.minutes > 0) {
     const ou = t.kind === "sea" ? "en mer" : `${TERRAIN_FR[t.terrain ?? "grassland"]}, rythme ${RYTHME_FR[t.rythme ?? "normal"]}`;
-    out.push(`Route : ${duree(pas.minutes)} de voyage (${ou}).`);
+    out.push({ sorte: "route_marche", moyen: { cle: t.kind === "sea" ? "mer" : (t.terrain ?? ""), nom: "" }, mesures: { minutes: pas.minutes }, texte: `Route : ${duree(pas.minutes)} de voyage (${ou}).` });
   }
-  for (const id of pas.traversees) out.push(`Le personnage traverse ${noms.get(id) ?? id}.`);
-  switch (pas.arret) {
-    case "arrivee":
-      out.push(`Arrivée à ${v.destinationName}.`);
-      break;
-    case "soir":
-      out.push(`Huit heures de marche : il faut faire halte, ou forcer la marche. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
-      break;
-    case "nuit":
-      out.push(`La nuit est tombée : on ne marche plus sans forcer la marche. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
-      break;
-    case "relais":
-      out.push(`Le jour baisse. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
-      break;
-    case "imprevu":
-      out.push(`Le voyage s'interrompt. Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.`);
-      break;
-  }
+  for (const id of pas.traversees) out.push({ sorte: "route_traverse", cible: ref(id, noms.get(id) ?? id), texte: `Le personnage traverse ${noms.get(id) ?? id}.` });
+  if (pas.arret === "arrivee") return out;
+  const arret = {
+    soir: "Huit heures de marche : il faut faire halte, ou forcer la marche.",
+    nuit: "La nuit est tombée : on ne marche plus sans forcer la marche.",
+    relais: "Le jour baisse.",
+    imprevu: "Le voyage s'interrompt.",
+  }[pas.arret];
+  out.push({ sorte: "route_reste", cible: ref(v.destinationSiteId, v.destinationName), mesures: { heures: Math.round(heuresRestantes(v)) }, texte: `${arret} Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.` });
   return out;
 }
 

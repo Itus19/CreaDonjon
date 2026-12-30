@@ -83,6 +83,21 @@ export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
 export const zMenaceSurLeTrajet = z.object({ blockId: z.string().min(1).max(64), stage: z.number().int().min(0).max(3), siteIds: z.array(z.string().min(1).max(200)).max(4) });
 export type MenaceSurLeTrajet = z.infer<typeof zMenaceSurLeTrajet>;
 
+/** V4-315 — le temps qu'il a fait un jour de route, en gros ; du plus discret au plus marquant. */
+export const TEMPS_DU_VOYAGE = ["beau", "gris", "pluie", "neige"] as const;
+export type TempsDuVoyage = (typeof TEMPS_DU_VOYAGE)[number];
+/** V4-315 — un jour de route au carnet : ce que l'arrivée en racontera. `terrain` : `null` en mer. `marque` : l'imprévu du jour (`TypeImprevu.key`). */
+export const zJourneeDeRoute = z.object({
+  jour: z.number().int().nonnegative(),
+  minutes: z.number().int().nonnegative(),
+  terrain: z.enum(TRAVEL_TERRAINS).nullable(),
+  temps: z.enum(TEMPS_DU_VOYAGE).optional(),
+  marque: z.string().min(1).max(64).optional(),
+});
+export type JourneeDeRoute = z.infer<typeof zJourneeDeRoute>;
+/** Un voyage plus long garde ses derniers jours ; le premier dit toujours quand il a commencé. */
+export const JOURNEES_AU_CARNET = 90;
+
 export const zVoyage = z.object({
   originSiteId: z.string().min(1).max(64),
   destinationSiteId: z.string().min(1).max(64),
@@ -120,6 +135,8 @@ export const zVoyage = z.object({
   relais: z.object({ entityId: z.string().min(1), nom: z.string().min(1).max(120), km: z.number().nonnegative() }).optional(),
   /** V4-215 — où tombe l'année (`RepereDeLAnnee`), lu du calendrier au départ quand un passage a ses semaines. */
   annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
+  /** V4-315 — le carnet de route, un jour par ligne. Absent : un voyage commencé avant lui. */
+  carnet: z.array(zJourneeDeRoute).max(JOURNEES_AU_CARNET).optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
   arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart"]).nullable(),
 });

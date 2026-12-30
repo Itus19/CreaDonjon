@@ -142,6 +142,8 @@ interface PhrasePrevue {
 
 **Au combat (V4-313).** Le service compose sa ligne de chiffres et la donne au fait (`texte`) : la phrase d'origine d'un fait de combat, c'est elle, et elle ne s'écrit pas deux fois au journal. La plume n'en relit rien ; elle raconte d'après la marge, la part des points de vie et les circonstances. Ce qui a arrêté un coup (abri, bouclier, armure) ne se dit que si le total aurait suffi sans. Le texte est un événement à part, accroché au jet du tour, qui porte la mémoire des tournures récentes.
 
+**Le temps long (V4-315).** Une famille par service (`tempsLong.ts`, table `LECTURES`) : une sorte de fait y dit son symbole, son rang et son poids ; une sorte absente reste une ligne. Les phrases ouvrent la scène du tour et disent elles-mêmes le temps passé. Leur mémoire remonte aux derniers tours, pas au seul texte d'avant : dix jours de route sont dix tours. Une longue durée ne se redit pas jour par jour : le moteur tient un carnet, la fin en tire trois phrases, et le détail reste en lignes.
+
 ## 5. Les déductions sensibles (V4-307)
 
 Une déduction dit : « dans cet état, ce champ lexical est permis ».
@@ -306,7 +308,7 @@ Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, 
 
 ## 10. La mémoire (V4-311)
 
-- **L'anneau** : les 256 dernières tournures et touches employées, par identifiant court. Environ 5 Ko par partie, rangés avec ce que le journal garde déjà de la scène dite (`SceneAuJournal.tournures`, qu'il remplace). Aucune table nouvelle.
+- **L'anneau** : les 256 dernières tournures et touches employées, par identifiant court. Il n'est pas gardé à part : il se relit des soixante derniers textes du journal (`SceneAuJournal.tournures`), une lecture d'environ 5 Ko par tour. Ce qui n'a pas servi passe d'abord ; quand tout a servi, la plus ancienne tournure revient (`src/core/plume/memoire.ts`).
 - **Les rappels** ne sont pas stockés : ils se lisent sur le journal, borné à ce que le personnage a vécu ou appris. Trois sortes pour commencer : le lieu revu (« plus vide que la veille »), la personne revue après un fait marquant (« Bran boite encore »), le geste répété (« pour la troisième fois »).
 - **Les premières fois** se disent : premier passage dans un lieu, première neige de la partie, premier mort.
 

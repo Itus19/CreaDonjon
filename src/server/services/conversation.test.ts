@@ -287,7 +287,7 @@ describe("la phrase tapée", () => {
       const { texte } = await dire("…", { npcId: BRAN, cle: "trade" });
       const [autour, dite] = [texte.split("« ")[0]!, texte.split("« ")[1]!];
       expect(autour).toBe("Sarrasin montre ce qu'on trouve ici : ");
-      expect(dite).toMatch(/^On trouve izi : /);
+      expect(dite).toMatch(/On trouve izi : Soupe/);
       scene = avant;
       expect((await dire("…", { npcId: BRAN, cle: "trade" })).texte).toBe(texte);
     });

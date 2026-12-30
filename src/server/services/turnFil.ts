@@ -58,12 +58,14 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
 function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of events) {
-    const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; combat_de?: unknown; scene?: unknown } | null) : null;
+    const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; combat_de?: unknown; avant_le_combat?: unknown; scene?: unknown } | null) : null;
     // V4-313 : le combat raconté d'un geste, puis la scène du même tour quand le combat vient de finir.
     const geste = payload?.du_tour ?? payload?.combat_de;
     if (typeof geste !== "string" || racontes.has(geste)) continue;
     const texte = payload?.combat_de ? texteDuCombat(payload) : lireLaSceneDite(payload?.scene)?.texte;
-    if (texte) out.set(geste, [out.get(geste), texte].filter(Boolean).join(" "));
+    // V4-315 : la route coupée par une embuscade se lit avant les coups.
+    const suite = payload?.avant_le_combat ? [texte, out.get(geste)] : [out.get(geste), texte];
+    if (texte) out.set(geste, suite.filter(Boolean).join(" "));
   }
   return out;
 }
