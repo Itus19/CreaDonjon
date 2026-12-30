@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { NouvelleValeur } from "./valeurs";
 import type { IntimateAxis } from "./intime";
 import type { MoresAxis } from "./moeurs";
 
@@ -62,6 +63,8 @@ export interface TraceDef {
   moeurs?: Partial<Record<MoresAxis, number>>;
   /** V4-49 — où elle pousse les usages de l'intime, en ±1 par axe. */
   intimes?: Partial<Record<IntimateAxis, number>>;
+  /** V4-270 — où elle pousse les valeurs nouvelles, en ±1 par valeur (la table `VALEURS_DES_TRACES`). */
+  valeurs?: Partial<Record<NouvelleValeur, number>>;
   /** Une loi du royaume : la capitale l'impose à ses villes, et un conquérant l'apporte. */
   loi?: true;
   /** Une chose qu'on garde pour soi : elle ne passe pas aux voisines. */
@@ -134,6 +137,54 @@ export const TRACES = T({
   free_unions: { famille: "s_organiser", nom: "Unions libres", usage: "on s'y unit et on s'y sépare sans demander à personne", effets: { stabilite: 0.01, accueil: 1.05 }, moeurs: { freedom: 0.4 }, intimes: { union_choice: 1, couple: 0.6, pleasure: 0.4 }, loi: true, chasse: ["imposed_unions", "chaste_orders"] },
 });
 export type CleDeTrace = keyof typeof TRACES;
+
+/**
+ * V4-270 (`specs/societes.md` §1.2) — où chaque trace pousse les valeurs
+ * nouvelles : une ligne par trace, des données. Un tribunal de la foi tire la
+ * pureté et la bienséance, une charte la loi écrite, un jour du souvenir les
+ * ancêtres, des ordres chastes la pudeur vers le corps couvert.
+ */
+export const VALEURS_DES_TRACES: Partial<Record<CleDeTrace, Partial<Record<NouvelleValeur, number>>>> = {
+  penance_cult: { purity: 0.5, sacrifice: 0.4 },
+  scapegoats: { concord: -0.4 },
+  lost_faith: { purity: -0.4, ancestors: -0.3 },
+  remembrance: { ancestors: 1 },
+  quarantine: { purity: 0.3 },
+  public_granaries: { labour: 0.2, sacrifice: 0.2 },
+  relief_fund: { sacrifice: 0.5 },
+  birth_law: { law: 0.4 },
+  water_law: { law: 0.5 },
+  council: { eloquence: 0.5, law: 0.4 },
+  charter: { law: 1 },
+  strong_rule: { rank: 0.7, law: -0.3 },
+  standing_army: { rank: 0.4 },
+  debt_relief: { commerce: -0.3 },
+  religious_peace: { concord: 0.6 },
+  medicine: { knowledge: 0.6 },
+  sturdy_building: { craft: 0.5 },
+  fortification: { craft: 0.3 },
+  new_trades: { craft: 0.5, commerce: 0.5 },
+  diaspora: { commerce: 0.3 },
+  persecution: { purity: 0.4, concord: -0.3 },
+  inquisition: { purity: 0.6, decorum: 0.5 },
+  abandonment: { sacrifice: -0.8 },
+  cannibalism: { purity: -0.6, ancestors: -0.4 },
+  rain_sacrifice: { sacrifice: 0.8 },
+  revenge_oath: { oath: 0.7, concord: -0.6 },
+  hidden_resistance: { oath: 0.6, candour: -0.5 },
+  conqueror_ways: { kinship: -0.3 },
+  raiding: { concord: -0.5, commerce: -0.4 },
+  debt_bondage: { rank: 0.5, commerce: 0.3 },
+  fallow_law: { nature: 0.4 },
+  terraces: { labour: 0.4, nature: 0.3 },
+  forest_law: { nature: 0.8 },
+  magic_school: { knowledge: 0.8 },
+  magic_ban: { knowledge: -0.6, purity: 0.4 },
+  abolition: { rank: -0.6 },
+  imposed_unions: { kinship: 0.6 },
+  chaste_orders: { modesty: -1 },
+  free_unions: { modesty: 0.3 },
+};
 export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
 export const traceDe = (cle: CleDeTrace): TraceDef => TRACES[cle];
 

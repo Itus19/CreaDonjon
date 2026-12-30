@@ -29,4 +29,12 @@ Dans l'ordre, un commit par étape, tests d'abord :
 
 **Dépend de.** V4-269, V4-262 et V4-263 si c'est une couche nouvelle (gel).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** Le ticket avance en lots, une PR chacun ; il reste ☐ jusqu'au dernier.
+
+*Lot 1 (30 décembre, étapes 1 à 4 et 10, sans migration).*
+- `worldgen/valeurs.ts` : `NOUVELLES_VALEURS` (dix-huit), `VALEURS` (vingt-huit, les dix d'avant à leur rang), `zValues`, `PENCHANT_DES_VALEURS` (ce que les dix d'avant font attendre), `valeursDe` (`null`, jamais zéro, pour ce que la ville ne porte pas).
+- `sim/moeurs.ts` : `valeurs` et `valeursDesPeuples` facultatifs dans `MoeursSim` ; `valeursInitiales` (tirage par peuple penché par V4-272, ville à 0,15 près ; rattrapage 60 % peuple, 40 % attendu, `completerLesValeurs` au premier passage) ; `stepValeurs` tous les dix ans, dix ans d'un coup, graine `année:valeurs`, mêmes chemins que les mœurs et l'attrait de l'attendu ; les migrants les portent (`melangerMoeurs`, arrivées).
+- `penchants.ts` : six penchants de plus (chaud → corps montré, rudesse → sacrifice, côte → négoce, isolement → maison, longue vie → ancêtres et nature). `reponses.ts` : `VALEURS_DES_TRACES`, une ligne par trace, poussée dans `sim/reponses.ts`.
+- Résumé `present.values` : par peuple, par État (sa capitale), et par ville les écarts à sa capitale **à partir de trois dixièmes** (à deux, Anteau en gardait 19 ko, au-delà des 12 permis ; à trois, 4,2 ko). Page de la ville : `history_present.values`.
+- Non-régression vérifiée : sur le monde d'essai (graines 1 et 7, 300 ans), mœurs et intime identiques octet pour octet à master, et le résumé hors présent aussi ; le test « sans elles, les mêmes mœurs » le garde.
+- Mesures sur Anteau (2 000 ans) : couche des mœurs 271 → 564 ms (budget proposé au §1.15 : 750 ; l'aperçu garde 150, à récrire par V4-264) ; instantané compressé +29 ko (les valeurs à trois décimales) ; résumé 447 ko.

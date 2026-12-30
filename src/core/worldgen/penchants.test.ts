@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NOUVELLES_VALEURS } from "./valeurs";
 import { MONDE_ESSAI } from "./history/mondeEssai";
 import { runSimulation } from "./history/sim/pas";
 import { moeursInitiales } from "./history/sim/moeurs";
@@ -31,7 +32,8 @@ function mondeChaudFroid(seed: number): AbstractWorld {
 describe("V4-272 — le penchant du milieu", () => {
   it("un penchant reste sous un tiers de l'amplitude du tirage", () => {
     const extreme = penchantDuMilieu({ chaleur: 1, rudesse: 1, cote: 1, isolement: 1 }, 20_000);
-    for (const v of [...extreme.moeurs, ...extreme.intimes]) expect(Math.abs(v)).toBeLessThanOrEqual(PENCHANT_MAX);
+    for (const v of [...extreme.moeurs, ...extreme.intimes, ...extreme.valeurs]) expect(Math.abs(v)).toBeLessThanOrEqual(PENCHANT_MAX);
+    expect(extreme.valeurs.length).toBe(NOUVELLES_VALEURS.length);
     expect(extreme.moeurs.length).toBe(NB_AXES);
     expect(extreme.intimes.length).toBe(NB_INTIMES);
   });
@@ -47,6 +49,10 @@ describe("V4-272 — le penchant du milieu", () => {
     expect(penchantDuMilieu(froid).moeurs[MORES_AXES.indexOf("mutual_aid")]).toBeGreaterThan(0);
     expect(penchantDuMilieu(null, 750).moeurs[MORES_AXES.indexOf("novelty")]).toBeLessThan(0);
     expect(penchantDuMilieu(null, 80).moeurs.every((v) => v === 0)).toBe(true);
+    // V4-270 : la pudeur du corps suit le climat, la longue vie garde ses morts présents.
+    expect(penchantDuMilieu(chaud).valeurs[NOUVELLES_VALEURS.indexOf("modesty")]).toBeGreaterThan(0);
+    expect(penchantDuMilieu(froid).valeurs[NOUVELLES_VALEURS.indexOf("modesty")]).toBeLessThan(0);
+    expect(penchantDuMilieu(null, 750).valeurs[NOUVELLES_VALEURS.indexOf("ancestors")]).toBeGreaterThan(0);
   });
 
   it("sans climat connu ni espèce (monde d'essai), aucun penchant : le tirage est celui d'avant", () => {
