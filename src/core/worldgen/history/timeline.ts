@@ -4,10 +4,12 @@ import { demandeDeLaCle } from "../demandes";
 import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
+import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "../corps";
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
 import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
+import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -329,6 +331,22 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    // V4-279 — les corps qui ne sont d'aucun État.
+    if (event.kind === "body_founded" || event.kind === "body_ended") {
+      const nom = nomDuCorps(event.body, siteName.get(event.siteId) ?? "?");
+      const ne = event.kind === "body_founded";
+      const ailleurs = ne ? event.siteIds.filter((id) => id !== event.siteId).flatMap((id) => siteName.get(id) ?? []) : [];
+      const dOu = ne && event.faithName !== null ? ` Sa foi : ${event.faithName}.` : ne && event.stateId !== null ? ` Sa charte lui vient ${de(nameOf(event.stateId))}.` : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: ne ? `Fondation : ${nom}` : `Fin : ${nom}`,
+        summary: ne ? `Désormais, ${CATALOGUE_DES_CORPS[event.body].fait}.${dOu}${ailleurs.length > 0 ? ` Ses maisons, hors du siège : ${ailleurs.slice(0, 3).join(", ")}${ailleurs.length > 3 ? " et d'autres" : ""}.` : ""}` : `${PHRASE_DE_LA_FIN_D_UN_CORPS[event.reason]} C'était là depuis ${event.since}.`,
+        visibility,
+        scope: "notable",
+      };
+    }
     // V4-279 — les pactes, signés et défaits.
     if (event.kind === "pact_signed" || event.kind === "pact_broken") {
       const membres = event.stateIds.map(nameOf);
@@ -538,6 +556,14 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "detail",
       };
     }
+    // V4-338 — l'envers des lois : une rafle ou un procès, ce qui sort au jour, et les comptes que personne ne juge.
+    if (event.kind === "crackdown" || event.kind === "coming_to_light" || event.kind === "shadow_feud") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const commun = { id: `history:${idOf(event)}`, date: yearDate(event.year), kind: "society" as const, visibility, scope: "detail" as const };
+      if (event.kind === "crackdown") return { ...commun, title: `${TITRE_DE_LA_RAFLE[event.form]} à ${ville}`, summary: `On y visait ${direLInterdit(event.ban, event.banName)}. ${DECLENCHEUR_FR[event.trigger]}` };
+      if (event.kind === "shadow_feud") return { ...commun, title: `Règlements de comptes à ${ville}`, summary: `Le motif : ${direLInterdit(event.ban, null)}. ${event.deaths} morts en dix ans, ${TENANT_FR[event.tenant]} ; personne ne juge ces litiges-là.` };
+      return { ...commun, title: `Ce qui était caché sort au jour à ${ville}`, summary: `${capitalize(direLInterdit(event.ban, event.banName))} : cela vivait ${DOU_CELA_REVIENT[event.degree]} depuis ${event.year - event.since} ans. ${POURQUOI_AU_JOUR[event.reason]}`, scope: event.year - event.since >= 40 ? "notable" : "detail" };
+    }
     // V4-277 — le régime d'un État se déplace.
     if (event.kind === "regime_change") {
       return {
@@ -716,7 +742,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "trauma",
         title: { sack: `Sac de ${ville}`, massacre: `Massacre à ${ville}`, purge: `Purge à ${ville}` }[event.form],
-        summary: `${texte}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
+        summary: `${texte}${event.ban ? ` ${violenceVisait(event.ban)}` : ""}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };

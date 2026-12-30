@@ -1,4 +1,5 @@
 import type { WorldSimState } from "./etat";
+import { gardeDesMaisons } from "./maisons";
 
 /**
  * V4-214 (spec §13.1) — La misère et la garde, relues du seul état : à part de
@@ -27,7 +28,7 @@ export function gardeDeLEtat(state: WorldSimState, e: number): number {
 /** La garde d'une ville : celle de son État maître. */
 export const garde = (state: WorldSimState, i: number): number => gardeDeLEtat(state, state.politique.maitre[i]);
 
-/** La garde d'un lien : la moyenne de ses deux bouts. */
+/** La garde d'un lien : la moyenne de ses deux bouts, où la maison d'un ordre ou d'une confrérie compte (V4-279). */
 export function gardeDuLien(state: WorldSimState, i: number, j: number): number {
-  return (garde(state, i) + garde(state, j)) / 2;
+  return (gardeDesMaisons(state, i, garde(state, i)) + gardeDesMaisons(state, j, garde(state, j))) / 2;
 }

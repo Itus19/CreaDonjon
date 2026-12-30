@@ -9,6 +9,7 @@ import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import { mortsSousGarde } from "./puissances";
 import { GENERATION, partir } from "./reponses";
+import { interditVise } from "./silence";
 
 const NB_AXES = NOMBRE_D_AXES;
 
@@ -214,8 +215,9 @@ function massacres(state: WorldSimState, year: number, graine: number, monde: Mo
     for (let k = 0; k < K; k++) p.parts[i * K + k] = (p.parts[i * K + k] - (k === visee ? tues : 0)) / (1 - tues);
     const refuge = partir(state, monde, i, MASSACRE_FUITE, true);
     marquer(state, i, year, "massacre", 0.6 + 3 * tues, -1, visee < monde.peupleIds.length ? visee : -1);
+    const ban = interditVise(state, i, `people:${monde.peupleIds[visee]}`);
     emit(
-      { kind: "violence", year, form: "massacre", siteId: id, stateId: null, peopleId: monde.peupleIds[visee] ?? null, deaths: Math.round(avant * tues), fled: Math.max(0, Math.round(avant * (1 - tues) - p.pop[i])), toSiteId: monde.siteIds[refuge] ?? null },
+      { ...(ban ? { ban } : {}), kind: "violence", year, form: "massacre", siteId: id, stateId: null, peopleId: monde.peupleIds[visee] ?? null, deaths: Math.round(avant * tues), fled: Math.max(0, Math.round(avant * (1 - tues) - p.pop[i])), toSiteId: monde.siteIds[refuge] ?? null },
       { kind: "peur", because: [idOf(e)] },
     );
   }
@@ -244,7 +246,8 @@ function purge(state: WorldSimState, year: number, graine: number, monde: MondeS
   state.population.pop[i] *= 1 - morts;
   state.economie.richesse[i] *= 1 - PURGE_RICHESSE;
   marquer(state, i, year, "purge", 0.5, x, -1);
-  emit({ kind: "violence", year, form: "purge", siteId: monde.siteIds[i], stateId: s.id, peopleId: null, deaths: Math.round(avant * morts), fled: 0, toSiteId: null }, { kind: "pouvoir", because: [idOf(e)] });
+  const ban = interditVise(state, i, "dissent:power");
+  emit({ ...(ban ? { ban } : {}), kind: "violence", year, form: "purge", siteId: monde.siteIds[i], stateId: s.id, peopleId: null, deaths: Math.round(avant * morts), fled: 0, toSiteId: null }, { kind: "pouvoir", because: [idOf(e)] });
 }
 
 export function stepViolences(state: WorldSimState, year: number, graine: number, monde: MondeSim, murailles: Uint8Array, t: TravailViolences, journal: readonly SimEvent[], emit: Emit): void {

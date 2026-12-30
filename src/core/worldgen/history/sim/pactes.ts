@@ -2,8 +2,11 @@ import type { FamilleNegociee, Paiement } from "../../approvisionnement";
 import { ROUTES_OUVERTES, type FinDePacte, type GenreDePacte } from "../../pactes";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { HistoryEvent } from "../simulate";
+import type { CorpsSim } from "./corps";
+import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
+import { parjureDepuis } from "./maisons";
 import type { MondeSim } from "./monde";
 
 /**
@@ -60,9 +63,13 @@ export interface RuptureDeConvoi {
 export interface DiplomatieSim {
   pactes: PacteSim[];
   ruptures: RuptureDeConvoi[];
+  /** §3.8 — qui a trahi sa parole, et quand pour la dernière fois : `[État, année]`. */
+  parjures: [number, number][];
+  /** §3.5 — les corps qui ne sont d'aucun État (`corps.ts`). */
+  corps: CorpsSim[];
 }
 
-export const diplomatieInitiale = (): DiplomatieSim => ({ pactes: [], ruptures: [] });
+export const diplomatieInitiale = (): DiplomatieSim => ({ pactes: [], ruptures: [], parjures: [], corps: [] });
 
 /** Le pacte de défense de l'État `e` ; un seul à la fois. */
 export const defenseDe = (state: WorldSimState, e: number): PacteSim | undefined => state.diplomatie?.pactes.find((p) => p.genre === "defence" && p.membres.includes(e));
@@ -97,6 +104,9 @@ const ids = (state: WorldSimState, membres: readonly number[]) => membres.map((e
 const idDe = (state: WorldSimState, e: number): string | null => state.states[e]?.id ?? null;
 const nomDuPacte = (genre: GenreDePacte, stateIds: readonly string[], famille?: string) => `${genre}:${stateIds.join("+")}${famille ? `:${famille}` : ""}`;
 
+/** §3.8 — signerait-on avec l'État `e` cette année ? Trente ans durant, une fois sur deux seulement avec un parjure. */
+export const tientParole = (state: WorldSimState, e: number, year: number, graine: number): boolean => parjureDepuis(state, e, year) === null || tirage(graine, 9_000_000 + e, 0) >= 0.5;
+
 /** L'événement d'une signature ; `rejoint` : qui entre dans un pacte déjà signé. */
 export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis" | "genre"> & { genre: GenreDePacte }, rejoint: number | null, year: number, cause: Cause | undefined, emit: Emit): string {
   const event = { kind: "pact_signed" as const, year, pact: p.genre, stateIds: ids(state, p.membres), againstId: idDe(state, p.contre), joinedId: rejoint === null ? null : idDe(state, rejoint), ...(p.convoi ? { family: p.convoi.famille, payment: p.convoi.paiement } : {}) };
@@ -114,6 +124,9 @@ export function rompre(state: WorldSimState, p: PacteSim, par: number | null, ra
   const avant = ids(state, p.membres);
   const sort = par === null ? null : state.states[par]!.id;
   if (par !== null) p.membres = p.membres.filter((e) => e !== par);
+  // Ne pas venir, ne pas payer, attaquer malgré sa parole : tous les voisins le retiennent.
+  const parjure = raison === "absent" || raison === "perjury" ? par : raison === "unpaid" ? p.membres[0]! : null;
+  if (parjure !== null) state.diplomatie!.parjures = [...state.diplomatie!.parjures.filter((x) => x[0] !== parjure), [parjure, year]];
   const fini = par === null || p.membres.length < 2;
   if (fini) pactes.splice(pactes.indexOf(p), 1);
   emit({ kind: "pact_broken", year, since: p.depuis, pact: p.genre, stateIds: avant, againstId: idDe(state, p.contre), reason: raison, byStateId: sort, ended: fini, ...(p.convoi ? { family: p.convoi.famille } : {}), ...(lien ? { siteIds: lien } : {}) }, { kind: "pacte", because: [p.id, ...because] });

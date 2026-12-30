@@ -1,4 +1,5 @@
 import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
+import { CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX } from "../../worldgen/corps";
 import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
@@ -218,6 +219,8 @@ export const zHistoryPresent = z.object({
    */
   /** V4-337 : la règle de l'envers vaut dans ce monde ; absent : les morceaux d'avant. */
   shadow: z.literal(1).optional(),
+  /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
+  shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))
@@ -233,6 +236,8 @@ export const zHistoryPresent = z.object({
    * puis qui tient. Absent d'un monde au réglage « simple ».
    */
   pacts: z.array(z.tuple([z.enum(GENRES_DE_PACTE), z.array(zId).min(2).max(MEMBRES_MAX), zId.nullable(), zAnnee])).max(500).optional(),
+  /** V4-279 (§3.5) — les corps qui ne sont d'aucun État : `[genre, ville du siège, ses maisons, depuis, la foi d'une Église ou d'une confrérie, les États qui en sont (celui d'une charte)]`. */
+  bodies: z.array(z.tuple([z.enum(GENRES_DE_CORPS), zId, z.array(zId).min(1).max(MAISONS_MAX), zAnnee, zId.nullable(), z.array(zId).max(12)])).max(CORPS_MAX).optional(),
   /**
    * V4-279 (§3.7) — les accords d'approvisionnement qui tiennent : `[denrée, qui achète, qui livre, la route, depuis]`, la route allant de la capitale
    * servie à la ville qui livre ; et ceux qui ont rompu depuis peu : `[denrée, qui achète, qui livre, la route, l'année, la raison, le rang du lien coupé ou −1, la bande]`.

@@ -11,6 +11,10 @@ import type { TravailMigrations } from "./migrations";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 import { naitreSansVille, vivreSansVille } from "./peuplesSansVille";
+import { minoriteVisee } from "./reponses";
+import { CLES_DE_TRACES } from "../../reponses";
+import { admetUneFormeDure } from "../../servitude";
+import { causeDeServitude } from "./servitude";
 import { fonder, peutFonder, peuplePremier } from "./revoltes";
 import { bandeEntre, demiLien, EFFECTIF_MIN, enMer, evenementDeBande, pille } from "./territoires";
 import type { HistoryEvent } from "../simulate";
@@ -34,7 +38,7 @@ const LIENS_MAX = 4;
 /** La chance par région et par an, avant les conditions ; jamais plus de `CHANCE_MAX`, même quand tout va mal. */
 const NAISSANCE = 0.0018;
 const CHANCE_MAX = 0.05;
-const POIDS: Readonly<Record<Exclude<CauseDeBande, "mode_de_vie">, number>> = { licenciement: 6, famine: 3, route_mal_gardee: 3, ruine: 2 };
+const POIDS: Readonly<Record<Exclude<CauseDeBande, "mode_de_vie" | "fuite">, number>> = { licenciement: 6, famine: 3, route_mal_gardee: 3, ruine: 2 };
 const APRES_LA_GUERRE_ANS = 5;
 const APRES_LA_RUINE_ANS = 10;
 const GARDE_FAIBLE = 0.4;
@@ -93,6 +97,8 @@ export function stepBandes(state: WorldSimState, year: number, graine: number, c
     else vivre(state, b, year, graine, c);
   }
   for (let r = 0; r < c.monde.regionVilles.length && armees() < BANDES_MAX; r++) naissance(state, year, graine, r, c);
+  // V4-338 : une ville sur dix chaque année, avec la chance de dix ans.
+  if (state.envers && armees() < BANDES_MAX) for (let i = year % PAS_DES_FUITES; i < c.monde.siteIds.length; i += PAS_DES_FUITES) if (fuir(state, year, graine, i, c)) break;
   if (state.regimes) naitreSansVille(state, year, graine, c);
 }
 
@@ -168,7 +174,7 @@ function seigneurie(state: WorldSimState, b: BandeSim, year: number, c: Contexte
 
 /** Ce qui, dans la région cette année, peut jeter des gens sur les routes ; la plus lourde d'abord, avec la ville qui la porte. */
 interface Condition {
-  cause: Exclude<CauseDeBande, "mode_de_vie">;
+  cause: Exclude<CauseDeBande, "mode_de_vie" | "fuite">;
   because: string[];
   /** Les villes d'où la bande peut partir. */
   villes: number[];
@@ -272,6 +278,34 @@ function naissance(state: WorldSimState, year: number, graine: number, r: number
     sansContrat: 0,
     chefs: 0,
   });
+}
+
+/** V4-338 (§6.6) — la chance par an qu'un village de fugitifs naisse près d'une ville qui en fait fuir, là où un chemin est mal tenu. */
+const FUITE = 0.02;
+const PAS_DES_FUITES = 10;
+/** Passé un cinquième de gens tenus sous une forme dure, il s'en sauve assez pour tenir un marais. */
+const PART_QUI_FAIT_FUIR = 0.2;
+const PERSECUTION = CLES_DE_TRACES.indexOf("persecution");
+
+function fuir(state: WorldSimState, year: number, graine: number, i: number, c: ContexteDesBandes): boolean {
+  const { monde } = c;
+  if (tirage(graine, 2_000_000 + i, 0) >= PAS_DES_FUITES * FUITE || !state.sites[i].founded) return false;
+  const tenus = (state.servitude?.asservis[i] ?? 0) > PART_QUI_FAIT_FUIR && admetUneFormeDure(state.servitude!.formes[state.politique.maitre[i]] ?? []);
+  const chasses = !tenus && state.reponses?.traces[i].some((x) => x[0] === PERSECUTION) === true && (minoriteVisee(state, monde, i) ?? -1) >= 0;
+  if ((!tenus && !chasses) || state.bandes!.some((b) => b.origine === i && !estUnPeuple(b.genre))) return false;
+  // Le marais, la montagne, la forêt : là où le pouvoir ne monte pas.
+  const liens = monde.voisins[i].filter((j, v) => monde.voisinsMer[i][v] === 0 && state.sites[j].founded && gardeDuLien(state, i, j) < GARDE_FAIBLE && bandeEntre(state, i, j, false) === null).slice(0, LIENS_MAX);
+  const effectif = Math.round(2 * (DEPART + Math.floor(tirage(graine, 2_000_000 + i, 1) * DEPART_ECART)));
+  const pop = state.population.pop;
+  if (liens.length === 0 || pop[i] < 20 * effectif) return false;
+  // Ces gens viennent d'ici : la ville les perd, et ses fers aussi.
+  if (tenus) state.servitude!.asservis[i] = Math.max(0, (state.servitude!.asservis[i] * pop[i] - effectif) / (pop[i] - effectif));
+  pop[i] -= effectif;
+  const id = `bande:${year}:${monde.siteIds[i]}`;
+  const e = state.politique.maitre[i];
+  const causes = tenus ? causeDeServitude(state, i).because : [];
+  state.bandes!.push({ id, genre: "fugitifs", naissance: year, cause: "fuite", because: [...causes], origine: i, etat: e >= 0 ? state.states[e].id : null, liens, effectif, effectifMax: effectif, butin: 0, graine: deriveSeed(graine, id), sansContrat: 0, chefs: 0 });
+  return true;
 }
 
 /** Le genre que la cause et le lieu permettent ; `null` : ces gens n'ont aucune route à tenir. */

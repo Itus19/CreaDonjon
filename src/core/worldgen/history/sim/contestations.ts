@@ -7,6 +7,7 @@ import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type Ville
 import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { estUnPeuple } from "../../bandes";
+import { CRANS } from "../../coutumes";
 import { NB_INTIMES } from "../../intime";
 import { estUneLoiDeFamille, loisQueLUsageContredit, SEUIL_DE_VALEUR, type Parente, type VilleDeParente } from "../../parente";
 import { aVoix, empriseDe, poigneDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
@@ -27,7 +28,10 @@ import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 import { bougerLeRegime } from "./regimes";
 import { oter, partir, poser } from "./reponses";
+import { onSeTait, regimeLu } from "./silence";
 import { classesDeLaVille } from "./societe";
+import { ceQueLEgliseFaitAuTrone, parjureDepuis } from "./maisons";
+import { jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION } from "./scandales";
 import { troubleDeLEtat } from "./trones";
 import { marquer } from "./violences";
 
@@ -188,12 +192,12 @@ export function zeleDe(poigne: number, armes: number, pouvoirSansPartage: boolea
   return borner(0.4 * poigne + 1.5 * armes + (pouvoirSansPartage ? 0.2 : 0));
 }
 
-/** Un régime change une fois par siècle et se lit chaque année : ses rangs sont remplacés, jamais retouchés, on garde donc la lecture. */
-const DEJA_LUS = new WeakMap<number[], Regime>();
-function regimeLu(rangs: number[]): Regime {
-  const lu = DEJA_LUS.get(rangs) ?? regimeDepuisRangs(rangs);
-  DEJA_LUS.set(rangs, lu);
-  return lu;
+const BREAK_OATH = PRATIQUES_JUGEES_PAR_LA_SIMULATION.indexOf("break_oath");
+/** V4-279 (§3.8) — ce que son propre peuple reproche à un trône qui a trahi sa parole : rien là où l'on s'en accommode. */
+export function reprocheDuParjure(state: WorldSimState, monde: MondeSim, e: number, capitale: number, year: number): number {
+  if (parjureDepuis(state, e, year) === null) return 0;
+  const cran = CRANS[jugementsDeLAnnee(state, monde, capitale, year)[BREAK_OATH]!];
+  return cran === "unthinkable" ? 0.2 : cran === "punished" ? 0.1 : 0;
 }
 
 const DEFAITE_RECENTE = 5;
@@ -253,7 +257,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
     }
     const regime = regimeLu(r.axes[e]!);
     const trouble = troubleDeLEtat(state, e);
-    const legitimite = borner(legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime) - blessureDe(regime.legitimacy_source, blessures(state, tp, e, capitale, trouble, year)));
+    const legitimite = borner(legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime) - blessureDe(regime.legitimacy_source, blessures(state, tp, e, capitale, trouble, year)) + ceQueLEgliseFaitAuTrone(state, e, capitale, year) - reprocheDuParjure(state, monde, e, capitale, year));
     const chute = (r.legitimite[e] ?? legitimite) - legitimite;
     r.legitimite[e] = legitimite;
     const ouverture = guerre || trouble > 0 || tp.affamees[e]! > 0 || etat.stabilite < STABILITE_BASSE;
@@ -295,6 +299,13 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       const g = groupes.find((x) => cleDuGroupe(x) === cle);
       const grief = g && griefContre(loi, g, { ...mesures, ouverture: mesures.ouverture || raison(g), exemple: exemple(i, cle) });
       if (!g || !grief || (loi.sorte === "refusal" && loi.demande === "voix" && aVoix(g, regime))) continue;
+      // V4-338 (§6.8) : là où s'opposer est interdit, la colère monte sans se montrer. Le pouvoir n'entend qu'un murmure et n'y répond pas ;
+      // le jour où l'emprise tombe, l'échelle est déjà à son vrai degré.
+      if (onSeTait(state, i, e)) {
+        const tu = agit(grief) ? degreSuivant(degre, { agit: true, chute, max: degreMax(forme, grief.tort) }) : degre || null;
+        if (tu !== null) gardees.push([i, cle, loiCle, tu, depuis, pic]);
+        continue;
+      }
       const suivant = degreSuivant(degre, { agit: agit(grief), chute, max: degreMax(forme, grief.tort) });
       if (suivant === null || (suivant <= SUPPLIQUE && year - depuis >= SUPPLIQUE_OUBLIEE)) continue;
       const nouveau: ContestationSim = [i, cle, loiCle, suivant, depuis, Math.max(pic, suivant)];

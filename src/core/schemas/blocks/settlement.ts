@@ -149,7 +149,14 @@ export const zSettlementHistoryPresent = z.object({
   /** V4-328 : ce que la page ne peut pas trouver seule pour en déduire la parenté (`parenteDeLaPage`). Absent d'un monde où elle est restée simple. */
   kinship: zFaitsDeParente.optional(),
   /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */
-  shadow: z.object({}).optional(),
+  shadow: z
+    .object({
+      /** V4-338 : ce que les trafics versent à la garde, de 0 à 10. */
+      graft: z.number().int().min(0).max(10).optional(),
+      /** V4-338 : les interdits qu'une rafle a visés depuis moins de dix ans (`cleDeLInterdit`) ; ils vivent un degré plus bas. */
+      raided: z.array(z.string().max(200)).max(40).optional(),
+    })
+    .optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

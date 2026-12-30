@@ -287,6 +287,16 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis que les maisons ont changé d'usage, en ${cause.year}`;
     case "labour_shift":
       return `depuis qu'on y travaille autrement, en ${cause.year}`;
+    case "body_founded":
+      return `depuis la fondation d'un corps en ${cause.year}`;
+    case "body_ended":
+      return `après la fin d'un corps en ${cause.year}`;
+    case "crackdown":
+      return `après une rafle en ${cause.year}`;
+    case "coming_to_light":
+      return `depuis que tout est sorti au jour, en ${cause.year}`;
+    case "shadow_feud":
+      return `après des règlements de comptes en ${cause.year}`;
     case "pact_signed":
       return `depuis le pacte de ${cause.year}`;
     case "pact_broken":

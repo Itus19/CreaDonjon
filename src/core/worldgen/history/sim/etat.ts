@@ -1,4 +1,5 @@
 import type { RegimesSim } from "./contestations";
+import type { EnversSim } from "./silence";
 import type { FoyersSim } from "./foyers";
 import type { EditsSim } from "./edits";
 import type { DiplomatieSim } from "./pactes";
@@ -404,6 +405,8 @@ export interface WorldSimState {
   foyers?: FoyersSim;
   /** V4-279 — les pactes entre États ; absents d'un monde dont le réglage `diplomatie` est simple. */
   diplomatie?: DiplomatieSim;
+  /** V4-338 — les interdits suivis et leur degré de l'ombre ; absents d'un monde dont le réglage `ombre` est simple. */
+  envers?: EnversSim;
   /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
   vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */

@@ -18,6 +18,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { stepRegimes } from "./regimes";
 import { stepAccords } from "./accords";
+import { stepCorps } from "./corps";
 import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
@@ -33,6 +34,8 @@ import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { lireLaParente, stepParente, travailParente, type TravailParente } from "./parente";
+import { stepEnvers } from "./envers";
+import { enversInitial } from "./silence";
 import { foyersInitiaux } from "./foyers";
 import { LOIS_DE_FAMILLE, type LoiDeFamille } from "../../parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
@@ -207,15 +210,16 @@ const population: Step = (state, year, { monde, travailPopulation: travail, emit
 // V4-79 : la nature, après la population (la faim et les gens de l'année sont connus) ; elle réagit, elle ne tire aucun dé.
 const nature: Step = (state, year, { monde, travailNature: t, emit }) => stepNature(state, year, monde, t, emit);
 
-const politique: Step = (state, year, { world, monde, travailPolitique: travail, travailContestations: t, emit }) => {
+const politique: Step = (state, year, { world, monde, travailPolitique: travail, travailContestations: t, travailReligions, emit }) => {
   const graine = graineDeLAnnee(world.seed, "politique", year);
   stepPolitique(state, year, monde, travail, emit, graine);
   // V4-277 : les régimes et les lois contestées, une fois la stabilité de l'année connue ; rien si le monde est au réglage simple.
   stepContestations(state, year, graine, monde, t, travail, emit);
   // V4-279 : les pactes, sur la force et les guerres de l'année ; rien au réglage simple.
   stepDiplomatie(state, year, graine, travail, emit);
-  stepApprovisionnement(state, year, monde, travail, emit);
+  stepApprovisionnement(state, year, graine, monde, travail, emit);
   stepAccords(state, year, graine, monde, travail, emit);
+  stepCorps(state, year, graine, monde, travail, travailReligions.centres, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
@@ -239,8 +243,12 @@ const reponses: Step = (state, year, { world, monde, travailReponses: t, journal
 const puissances: Step = (state, year, { world, monde, travailPuissances: t, journal, emit }) => stepPuissances(state, year, graineDeLAnnee(world.seed, "puissances", year), monde, t, journal, emit);
 
 // V4-50 : les violences, après les réponses : elles lisent les guerres et les malheurs de l'année, et les traces qui désignent des coupables.
-const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
-  stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
+const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, travailContestations: tc, travailPolitique: tp, journal, emit }) => {
+  const graine = graineDeLAnnee(world.seed, "violences", year);
+  stepViolences(state, year, graine, monde, travailGuerres.murailles, t, journal, emit);
+  // V4-338 : ce que les interdits deviennent, les rafles et ce qui sort au jour ; rien au réglage simple.
+  stepEnvers(state, year, graine, monde, tc, tp, journal, t.debutDuJournal, emit);
+};
 
 // V4-219 : la servitude, après les violences : elle lit les villes cédées, les paix et les réponses de l'année.
 const servitude: Step = (state, year, { world, monde, travailServitude: t, journal, emit }) =>
@@ -324,6 +332,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("politique") && monde.politique === "alive") state.regimes = regimesInitiaux();
   if (actives.has("moeurs") && monde.parente === "alive") state.foyers = foyersInitiaux(monde.siteIds.length);
   if (actives.has("politique") && monde.diplomatie === "alive") state.diplomatie = diplomatieInitiale();
+  if (actives.has("violences") && monde.ombre === "alive") state.envers = enversInitial();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -571,6 +580,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   // Un instantané du premier lot ne garde pas encore les convois rompus.
   if (monde.diplomatie === "alive") state.diplomatie = { ...diplomatieInitiale(), ...state.diplomatie };
   else delete state.diplomatie;
+  // V4-338 : le réglage de l'envers change en cours de partie comme les autres.
+  if (monde.ombre === "alive") state.envers ??= enversInitial();
+  else delete state.envers;
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

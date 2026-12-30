@@ -319,6 +319,8 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "servile_revolt": return `les esclaves de ${noms.ville(un ?? "")} se sont soulevés`;
     case "pact_signed": return un === "supply" ? `${leNom(noms.etat(trois ?? ""))} a promis des convois à ${leNom(noms.etat(deux ?? ""))}` : `${leNom(noms.etat(deux ?? ""))} et ${leNom(noms.etat(trois ?? ""))} ${un === "defence" ? "ont juré de se défendre l'un l'autre" : un === "truce" ? "ont juré la trêve" : "se sont donné parole"}`;
     case "pact_broken": return un === "supply" ? `les convois ${deNom(noms.etat(trois ?? ""))} n'arrivent plus chez ${leNom(noms.etat(deux ?? ""))}` : `le pacte ${deNom(noms.etat(deux ?? ""))} et ${deNom(noms.etat(trois ?? ""))} n'a pas tenu`;
+    case "body_founded": return `des maisons de plusieurs pays se sont donné une tête, à ${noms.ville(deux ?? "")}`;
+    case "body_ended": return `les maisons qui obéissaient à ${noms.ville(deux ?? "")} se sont fermées`;
     case "contest": return `on a tenu tête au pouvoir, à ${noms.ville(un ?? "")}`;
     case "law_demand": return `on a réclamé une loi, à ${noms.ville(un ?? "")}`;
     case "regime_change": return `on ne fait plus la loi comme avant, dans le pays ${deLEtat}`;
@@ -326,6 +328,9 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "institution_founded": return `${noms.ville(un ?? "")} s'est donné une institution nouvelle`;
     case "kinship_shift": return `les maisons de ${noms.ville(un ?? "")} ont changé d'usage`;
     case "labour_shift": return `on ne travaille plus de la même façon à ${noms.ville(un ?? "")}`;
+    case "crackdown": return `on a raflé et jugé, à ${noms.ville(un ?? "")}`;
+    case "coming_to_light": return `ce qu'on cachait est sorti au jour, à ${noms.ville(un ?? "")}`;
+    case "shadow_feud": return `on s'est réglé des comptes, à ${noms.ville(un ?? "")}`;
     case "institution_ended": return `une vieille institution de ${noms.ville(un ?? "")} a disparu`;
     case "servitude_restored": return `${etat} a ramené l'esclavage`;
     case "treaty": return `${etat} et ${leNom(noms.etat(deux ?? ""))} ont signé la paix${trois ? ` pour ${noms.ville(trois)}` : ""}`;

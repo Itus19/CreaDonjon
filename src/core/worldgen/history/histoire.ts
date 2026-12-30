@@ -1,4 +1,5 @@
 import { DE_LA_FAMILLE } from "../../economie/familles";
+import { nomDuCorps } from "../corps";
 import { direLePacte, PHRASE_DE_LA_FIN } from "../pactes";
 import { direLaContestationEnCours, direLeRegimeDIci } from "../politiqueEnVille";
 import { phraseDuTrone, phraseDuTrouble } from "../succession";
@@ -128,6 +129,12 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       for (const c of politiqueDuResume(resume, v.masters.at(-1)?.[1], v.siteId)?.contests ?? []) {
         const dit = direLaContestationEnCours(c);
         if (dit) lignes.push({ year: resume.presentYear, text: dit });
+      }
+      // V4-279 : les corps de plusieurs pays qui y ont leur siège ou une maison.
+      for (const [genre, siege, maisons, depuis] of resume.present?.bodies ?? []) {
+        if (!maisons.includes(v.siteId)) continue;
+        const nom = nomDuCorps(genre, ville(siege));
+        lignes.push({ year: resume.presentYear, text: siege === v.siteId ? `${nom} y a son siège (depuis ${depuis}).` : `${nom} y tient une maison.` });
       }
       // V4-36 : ce qu'elle garde de ses crises.
       for (const x of tracesDuResume(resume, v.siteId) ?? []) lignes.push({ year: resume.presentYear, text: `${TRACES[x.key].nom} (${origineDeLaTrace(x)}).` });
