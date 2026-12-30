@@ -34,6 +34,8 @@ Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4
             V4-275 (le savoir comme monnaie, à tout moment)
             V4-276 (concevoir les lois et la contestation) ─▶ V4-277
             V4-278 (concevoir ce qui dépasse les États) ─▶ V4-279
+            puis, après 269 et 276 : V4-280 (famille), V4-281 (travail), V4-282 (envers de la loi), V4-283 (impôt, armée), V4-284 (savoir)
+Éprouver, suite  V4-285 (ranger à part) ─▶ V4-286 (villes voisines), après le banc
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```
@@ -52,13 +54,11 @@ Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 2
 - **Le récit.** Chaque fait nouveau est un fait de plus à donner à un petit modèle. V4-263 dit par quel canal il arrive au jeu ; une conception qui n'a pas de canal le dit.
 - **Les contenus durs** (régimes qui persécutent, purges, misère, prostitution) suivent les réglages de contenu de la partie, comme l'intime : le réglage coupe la mise en scène, jamais les faits.
 
-## Ce qui n'a pas encore de ticket
+## Ce que la relecture a ajouté (30 décembre, « je veux tout » de l'auteur)
 
-- Les recommandations 8 et 9 de l'audit : ranger la carte, le résumé et l'instantané séparément (avant la V5) ; rattraper à la saison les villes voisines de celle du personnage.
-- **La justice** : qui juge, selon quelle procédure, quelles peines. V4-276 dit qui fait la loi, pas comment on l'applique.
-- **L'impôt et la dépense** : ce que le pouvoir prélève sur chaque groupe et ce qu'il en fait (armée, greniers, murs, secours, faste).
-- **Le savoir** : écoles, écrit, techniques qui se répandent ; aujourd'hui seulement des traces de crise.
-- **L'armée** : levée, soldats de métier, mercenaires, et qui la commande.
+- V4-280 la famille et la parenté ; V4-281 le travail et la propriété ; V4-282 l'envers de la loi (les « lieux de résistance » de l'auteur) ; V4-283 l'impôt, la dépense et l'armée ; V4-284 le savoir. Ce sont des conceptions : leur code se découpe en tickets à leur clôture.
+- V4-285 et V4-286 : les recommandations 8 et 9 de l'audit.
+- **La justice a déjà son ticket** : V4-47 (fait) donne à chaque ville ses délits, ses peines, le zèle et la corruption de sa garde. Ce qui manque encore, qui juge et selon quelle procédure, se conçoit dans V4-276 avec le régime.
 
 ## Tickets de ce thème
 
@@ -84,3 +84,10 @@ Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 2
 | [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
 | [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
+| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☐ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
+| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☐ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
+| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
+| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
+| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
+| [V4-285](285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change |
+| [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
