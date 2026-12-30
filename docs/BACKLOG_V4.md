@@ -374,6 +374,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
 | [V4-347](backlog-v4/14-la-simulation-eprouvee/347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
 | [V4-348](backlog-v4/14-la-simulation-eprouvee/348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
+| [V4-349](backlog-v4/14-la-simulation-eprouvee/349-le-facteur-des-services-et-le-gage-du-jour.md) | ☐ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
+| [V4-350](backlog-v4/14-la-simulation-eprouvee/350-le-logement.md) | ☐ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
+| [V4-351](backlog-v4/14-la-simulation-eprouvee/351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |

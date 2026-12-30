@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287) · §10 le logement et le prix des services (V4-288). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -54,6 +54,10 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **biais** | Ce qu'une voix fait d'un fait : cinq, fermés (§9.4). | à créer ; la déformation par la distance existe |
 | **version** | Ce qu'on entend d'un fait dans une ville par une voix. Une vue calculée ; le fait vrai reste au journal (§9.4). | `versionDeLaNouvelle` existe |
 | **bruit** | Un fait qui pèse, lancé par quelqu'un, vrai ou faux, dont le moteur garde l'auteur (§9.7). | à créer, sur V4-220 |
+| **facteur des services** | Ce qui multiplie le prix d'un service des règles dans une ville, de 0,6 à 2 (§10.2). Calculé à la lecture. | à créer ; le facteur des denrées existe |
+| **gage du jour** | Le prix d'une journée de travail dans une ville : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ (§10.3). | les gages des règles existent |
+| **rapport de vie** | Le gage non qualifié d'ici divisé par le coût d'une journée de vie pauvre ici (§10.3). | à créer |
+| **toit** | L'une des sept façons d'être logé (§10.4). | à créer |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -2147,3 +2151,169 @@ Tout passe par des **faits qui pèsent** (V4-220), jamais par un texte de l'IA ;
 - **Le code** : V4-346 (les voix, le régime de la parole, les versions), V4-347 (la parole au présent : ce qui arrive au personnage, le risque de dire), V4-348 (lancer un bruit, payer une voix, démentir).
 
 **Les sources.** Kuran et Scott : relus le 30 décembre par leurs résumés (§6.13). Darnton sur la circulation des nouvelles avant les journaux, Eisenstein et ses critiques sur l'imprimé : de mémoire, non relus ; ils inspirent la liste des voix sans fonder un chiffre. **Choix maison** : les sept voix, les cinq biais, les tables des trois axes, le doublement du délai d'une nouvelle tue, les prix.
+
+---
+
+## 10. Le logement et le prix des services (V4-288)
+
+Les denrées ont un prix qui suit la ville ; les services, non : une nuitée, un repas servi, une journée de gages et un train de vie sortent de la table des règles, la même partout. Aucun loyer n'existe. Cette section dit comment ces prix **sortent de la ville**, sans rien stocker, et ce qui arrive à qui ne paie plus son toit. Décision : ADR 0208.
+
+### 10.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le prix des denrées | par ville et par famille, de 0,5 à 3 fois le prix des règles, d'après l'abondance (`economie/prix.ts`), les édits, le marché noir | rien |
+| Les services | la table des règles (`data/srd/services-2024.json`, `rules/servicesSrd.ts`) : sept paliers de train de vie, les gages qualifiés ou non, les sorts payants ; seule la taille du lieu compte (`village`, `bourgade`, `ville`) | le même prix dans une ville riche et une ville ruinée |
+| Le train de vie | le dû s'accumule par jour et se règle à la septième nuit ; une bourse trop courte fait vivre au palier qu'elle paie (`rules/trainDeVie.ts`) | rien : la mécanique reste |
+| Les gages | engager quelqu'un pour porter, garder, guider, fabriquer (`rules/gages.ts`) | le gage ne dépend pas d'ici |
+| La condition d'une personne | cinq aisances, un travail, une dette (`condition.ts`) | elle ne dit pas où la personne dort |
+| Les quartiers | le plan d'une ville et ses genres de quartier (`ville/quartiers.ts` : `slum`, `craftsmen`, `merchant`, `patriciate`, `market`, `temple`, `administration`, `military`, `castle`, `gate`, `farm`…) | un quartier n'a pas de prix |
+| Les récompenses | la récompense d'une quête se négocie (V3.2-116) | elle ne regarde pas la bourse de qui l'offre |
+| Qui possède, le prix du travail | §5.3, §5.10 | les murs |
+
+### 10.2 Un seul facteur pour les services
+
+`facteurDesServices(ville, service, quartier, jour)` multiplie le prix des règles. Il se calcule à la lecture et ne se garde pas (ADR 0186). Il est **borné de 0,6 à 2** : plus serré que les denrées (0,5 à 3), parce qu'un service est surtout du travail et un toit, et que les prix de D&D doivent tenir.
+
+C'est le produit de cinq termes, chacun borné, chacun lu sur ce qui existe :
+
+| Terme | D'où il vient | Bornes |
+|---|---|---|
+| la richesse | la richesse de la ville rapportée à la moyenne du monde | 0,8 à 1,3 |
+| la taille | la taille du lieu, que les règles lisent déjà | village 0,9 · bourgade 1 · ville 1,1 |
+| les vivres | la moyenne des facteurs de prix des familles de vivres d'ici, **amortie** (racine carrée) : une disette monte le repas, pas d'autant | 0,7 à 1,7 |
+| l'affluence | une foire, un pèlerinage, une armée de passage (les passages de V4-215), une fête (§1.9) : les lits manquent | 1 à 1,3 |
+| le quartier | la table ci-dessous | 0,7 à 1,5 |
+
+Chaque service lit les termes qui le concernent :
+
+| Service | Richesse | Taille | Vivres | Affluence | Quartier |
+|---|---|---|---|---|---|
+| la nuitée | oui | oui | non | oui | oui |
+| le repas servi | oui | non | oui | oui | oui |
+| le train de vie | oui | oui | oui | non | oui, par le toit (§10.4) |
+| le bain, l'étuve | oui | oui | non | non | oui |
+| l'écurie | oui | non | oui (le fourrage : `grain`) | oui | non |
+| le passage (bac, barque, porte de nuit) | oui | non | non | oui | non |
+| un sort payant | **non** : les prix de V4-97 restent ceux des règles ; ce qui change est qui en lance ici (§8.7) | | | | |
+
+| Quartier (`WardKind`) | Facteur | Palier de vie qu'on y mène |
+|---|---|---|
+| `slum`, `gate`, `farm` | 0,7 | misérable ou pauvre |
+| `craftsmen`, `military` | 0,9 | pauvre ou modeste |
+| `market`, `temple` | 1 | modeste |
+| `merchant`, `administration` | 1,2 | confortable |
+| `patriciate`, `castle` | 1,5 | riche et au-delà |
+
+**Une crise en cours** ne demande pas de terme de plus : un siège ou une disette passent par les vivres, une épidémie par l'affluence qui tombe à 1 et par des auberges fermées (la quarantaine existe).
+
+**Les objets ne sont pas concernés.** Une épée suit la règle des denrées qui existe, pas ce facteur.
+
+### 10.3 Les gages : un seul chiffre pour trois usages
+
+`gageDuJour(ville, qualifié ou non)` est **le** prix d'une journée de travail ici : le gage des règles, fois le terme de richesse (0,8 à 1,3), fois le facteur du prix du travail du §5.10 (les bras qui manquent ou abondent, qui fixe le prix : ±30 %). Borné, au total, de 0,6 à 1,6.
+
+Ce même chiffre sert à trois endroits, et à eux seuls :
+- **la personne que le personnage engage** (`rules/gages.ts`) ;
+- **le personnage qui travaille** à la journée (V4-97, §5.11) ;
+- **la condition d'un PNJ** : ce que gagne quelqu'un qui vit de ses bras ici.
+
+**Le rapport de vie.** `rapportDeVie(ville)` est le gage non qualifié d'ici divisé par le coût, ici, d'une journée au palier « pauvre ». Dans la table des règles il vaut 1 : une journée de manœuvre paie tout juste une journée de vie pauvre. C'est la mesure qu'emploie Allen (le rapport entre ce qu'on gagne et ce que coûte de vivre ; relu par ses résumés, §10.8), ramenée à une personne et à un jour. En ville :
+- au-dessus de 1,3, qui travaille vit modestement et met de côté ;
+- entre 0,8 et 1,3, on tient ;
+- sous 0,8, une journée de travail ne paie plus une journée de vie : l'aisance de qui vit de ses bras descend d'un cran dans `condition.ts`, et les portes du secours (§5.5) s'emplissent.
+
+C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages atteint les gens : aucun autre effet sur la condition n'est ajouté. Les seuils sont un choix maison.
+
+### 10.4 Le logement
+
+**À qui sont les murs** : un axe fermé par ville, `landlord`, déduit comme les axes du §5.
+
+| `landlord` | Quand (la première ligne vraie) |
+|---|---|
+| `kin` | la résidence est `longhouse` (§4.3), ou la forme est `bands` ou `lineages` : on loge chez les siens, il n'y a pas de loyer |
+| `commons` | la terre est en `commons` (§5.3) : la commune attribue les maisons |
+| `crown` | l'emprise est à son plus haut, ou la ville est une place forte : on loge où l'on vous met |
+| `temple` | la forme est `temple` |
+| `houses` | la part des possédants (§5.4) passe un tiers, ou la ville passe cinq mille âmes : des maisons louent |
+| `self` | sinon : chacun a la sienne |
+
+**Sept façons d'avoir un toit**, liste fermée, de la plus sûre à la moins sûre :
+
+| Toit | Ce que c'est | Ce que cela coûte |
+|---|---|---|
+| `own` | sa maison | rien par jour ; l'impôt d'ici (§7.8) |
+| `kin` | chez les siens, selon la résidence du §4 | des obligations envers la maison |
+| `hall` | la maison de la guilde, du temple, de l'ordre, la caserne | en être ; un service |
+| `rent` | un loyer | le tiers du train de vie des règles au palier du quartier, fois les termes de richesse, de taille et de quartier (pas les vivres : un loyer ne suit pas le prix du pain) |
+| `lodger` | une chambre chez l'habitant | le quart ; pas de porte à soi |
+| `inn` | l'auberge, à la nuit | la nuitée |
+| `street` | dehors | rien ; le froid, le vol, et ce que la ville en pense |
+
+**Le loyer ne double pas le train de vie.** Le train de vie des règles couvre déjà le gîte : qui paie un loyer voit sa journée de train de vie diminuée d'autant, exactement comme une nuit payée à l'auberge l'est aujourd'hui (`logementPaye`). Le tiers et le quart sont un choix maison.
+
+**Dormir dehors** n'est pas un délit de plus : c'est une pratique qui se juge (mendier et vagabonder, §1.3), punie seulement là où la coutume la met au cran « punie » (§1.4), et chassée la nuit là où la trace « portes closes » existe.
+
+**Qui ne paie plus.** L'ordre est fixe, pour le personnage comme pour un PNJ, et chaque marche est un fait que le fil de vie (V4-273) lit :
+1. un mois d'arriérés : le propriétaire réclame ; une dette de créancier `person` (§5.8) ;
+2. deux mois : l'expulsion, par qui juge (§2.5) ; là où personne ne juge, par la force ;
+3. le toit descend d'une marche : de `rent` à `lodger`, puis à `hall` si une porte du secours s'ouvre pour cette personne (§5.5), sinon à `street` ;
+4. à la rue, la pression de `condition.ts` monte de quinze, comme pour qui est sans travail, et les pentes font le reste.
+
+`toitDe(personne)` se **déduit** pour un PNJ (son aisance, sa parenté, son métier, le `landlord` de la ville) ; seul le toit **du personnage** est gardé, avec sa partie (où il loge, ce qu'il doit).
+
+**Acheter.** Une maison vaut **quinze ans de son loyer** (choix maison), au facteur du quartier. Il faut le droit de posséder ici (§2.6), et un vendeur : on n'achète rien là où `landlord` vaut `kin`, `commons`, `crown` ou `temple`. Tenir un bien, le louer à son tour, l'entretenir : V4-292.
+
+### 10.5 Les récompenses
+
+La négociation existante (V3.2-116) garde la main. Ce qui s'ajoute est un **plafond**, lu sur qui paie : `bourseDuCommanditaire`.
+
+| Qui offre | Ce qu'il peut mettre au plus |
+|---|---|
+| une personne | un mois de son propre train de vie, d'après son aisance (`condition.ts`) ; une personne « dans la gêne » offre un service, un objet, un toit, pas des pièces |
+| une maison | une saison du train de vie de la maison |
+| une guilde, un temple, un ordre | une saison, fois sa force (l'institution) |
+| une ville, un État | une part de son trésor : rien quand il est sous zéro (§7.3), et alors une charge, un droit, une exemption |
+
+Une récompense au-delà du plafond n'est pas refusée par le moteur : elle est **promise et non payée**, ce qui est un fait de jeu (une dette du commanditaire envers le personnage, §5.8). L'expérience gagnée ne change pas.
+
+### 10.6 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Les prix affichés d'un lieu sont déjà multipliés ; la phrase de la ville dit pourquoi quand le facteur s'écarte (« tout est cher ici depuis la foire », « on loge pour rien, la moitié des maisons sont vides »). Le prix écrit à la main par le MJ sur une carte de prix **l'emporte toujours**, sans facteur.
+- **Se loger** : les sept toits, avec leur prix annoncé avant. Louer au mois dans un quartier ; prendre une chambre chez l'habitant (il faut que quelqu'un l'estime assez, ou payer d'avance) ; la maison de sa guilde ou de son temple s'il en est ; dormir dehors et en porter les suites.
+- **Choisir son quartier** change son train de vie, et le regard des PNJ comme le palier vécu le fait déjà.
+- **Travailler** au gage d'ici (§5.11) ; **engager** au même gage.
+- **Ne plus payer** : l'ordre du §10.4, annoncé à la première marche.
+- **Acheter une maison**, là où cela se vend.
+- **Négocier une récompense** : le commanditaire ne peut pas promettre plus que sa bourse sans s'endetter, et le moteur le sait.
+
+Les canaux (§31.5 de l'histoire) : décision du moteur (tous les prix, le plafond, l'expulsion), écran (les cartes de prix, le logis), fait pour la plume (la phrase de la ville).
+
+### 10.7 Deux villes, les mêmes services
+
+Les prix des règles, pour l'exemple : une nuitée modeste 5 pa, un repas modeste 3 pa, une journée de manœuvre 2 pa, une journée de vie pauvre 2 pa.
+
+| | **Brumeval**, riche, une foire en cours, quartier marchand | **Port-Cendre après l'ensablement**, ruinée, à moitié vide, quartier des portes, vivres rares |
+|---|---|---|
+| Facteur de la nuitée | 1,3 × 1,1 × 1,3 × 1,2 = 2,2, **borné à 2** : 1 po | 0,8 × 1 × 1 × 0,7 = **0,6** (borne) : 3 pa |
+| Le repas | 1,3 × 1 (vivres ordinaires) × 1,3 × 1,2 = 2 : 6 pa | 0,8 × 1,4 (vivres rares, amortis) × 1 × 0,7 = 0,8 : 2 pa 4 pc |
+| La journée de manœuvre | 2 pa × 1,3 × 1,1 (la guilde tient les prix) = 2 pa 9 pc | 2 pa × 0,8 × 0,8 (les bras abondent) = 1 pa 3 pc |
+| Une journée de vie pauvre (richesse, taille, vivres) | 2 pa × 1,3 × 1,1 × 1 = 2 pa 9 pc | 2 pa × 0,8 × 1 × 1,4 = 2 pa 2 pc |
+| Le rapport de vie | 1 : on tient | 0,6 : une journée de travail ne paie plus une journée de vie |
+| Le loyer d'un mois, quartier du marché | le tiers de trente journées modestes, × 1,3 × 1,1 : environ 14 po | × 0,8 : 8 po, et des maisons vides |
+
+À Brumeval le personnage paie cher et gagne bien. À Port-Cendre il loge pour presque rien et ne trouve pas à vivre de ses bras ; les gens qu'il y croise sont un cran plus bas dans l'aisance, et la maison de secours est pleine.
+
+### 10.8 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Kingdom Come Deliverance, le lit qu'on loue et la réputation qui change les prix ; à Mount and Blade, les prix qui suivent la prospérité d'une ville ; à Songs of Syx, le logement comme besoin de chacun. On laisse les prix qui flottent au jour le jour : ici un prix ne bouge que si la ville a changé.
+
+- **Le MJ garde la main** : tout prix écrit par lui l'emporte ; un champ optionnel du bloc `settlement` fixe le facteur des services ou le `landlord`.
+- **Un réglage de monde, `services`** : `simple` (défaut : la table des règles, comme aujourd'hui) ou `vivants`.
+- **Le poids** : rien dans l'instantané, rien dans l'histoire ; tout se calcule à la lecture, pour la ville où l'on est. Avec la partie : où loge le personnage et ce qu'il doit, quelques octets.
+- **Aucune couche nouvelle.**
+- **Le code** : V4-349 (le facteur des services, le gage du jour, le rapport de vie), V4-350 (le logement : à qui sont les murs, les toits, qui ne paie plus), V4-351 (les prix, le logis et les récompenses en jeu).
+
+**Les sources.** Relu ce jour (30 décembre 2026) par ses résumés en ligne : Allen 2001, « The Great Divergence in European Wages and Prices » (le *welfare ratio* : ce qu'on gagne en un an, à 250 jours de travail, divisé par le coût d'un panier de subsistance pour une famille ; ses paniers sont discutés). On en prend l'idée d'un rapport, pas ses chiffres. De mémoire, non relus : Braudel, les séries de Beveridge, les jeux. **Choix maison** : les bornes, les cinq termes, les facteurs de quartier, le tiers et le quart du loyer, les quinze ans d'une maison, les plafonds de récompense.
