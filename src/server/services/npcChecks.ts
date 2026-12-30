@@ -1,4 +1,5 @@
 import "server-only";
+import { fait, rangerLesFaits, ref, type FaitNarrable } from "@/src/core/plume/fait";
 import { malusDEpuisement } from "@/src/core/rules/epuisement";
 import { malusDuRetourDuPnj } from "@/src/server/services/malusDuRetour";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -80,16 +81,17 @@ export async function jouerJetDePnj(
     const rows = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pcEntityId], participantIds: [] });
     const effets = rows.flatMap((r) => effectFromRow(r, params.pcEntityId!) ?? []);
     if (sansTraces(effets)) {
-      const fait = `Issue décidée par le moteur : ${entites[0]?.name ?? "Le PNJ"} tente de pister, mais Passage sans trace ne laisse aucune trace à suivre — échec.`;
+      const types: FaitNarrable[] = [];
+      const dit = fait(types, { sorte: "piste_effacee", acteur: ref(params.npcId, params.npcName ?? entites[0]?.name ?? "Le PNJ"), moyen: { cle: "pass-without-trace", nom: "Passage sans trace" }, issue: "echec" });
       await insertSessionEvent(supabase, {
         sessionId: params.sessionId,
         seq: await nextEventSeq(supabase, params.sessionId),
         kind: "rule_application",
         actor: "system",
         actorUserId: null,
-        payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [fait], hints_text: [], ignored_text: [] } as unknown as Json,
+        payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [dit], types: rangerLesFaits(types, [dit]), hints_text: [], ignored_text: [] } as unknown as Json,
       });
-      return fait;
+      return dit;
     }
   }
   // V4-105 (suite) — symétrie avec le personnage (CAP §2 ter) : Empoisonné, Effrayé… pèsent sur ses tests, Paralysé sur ses sauvegardes.
@@ -100,14 +102,18 @@ export async function jouerJetDePnj(
   // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 ; lu seulement dans une partie.
   const retour = params.campaignId ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: params.npcId }) : 0;
   const issue = resoudreJetPnj(modificateurJetPnj(fiche, jet) + malusDEpuisement(runtime?.exhaustion ?? 0) + retour, dc, serverRng, selonEtats);
-  // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
-  const auSoleil = soleil && soleil.avantage === "disadvantage" ? ", en plein soleil, avec désavantage" : "";
-  const nom = params.npcName ?? entites[0]?.name ?? "Le PNJ";
+  const types: FaitNarrable[] = [];
+  const commun = {
+    acteur: ref(params.npcId, params.npcName ?? entites[0]?.name ?? "Le PNJ"),
+    // V4-190 : le soleil est un fait du monde, la narration peut le dire (pas le dé ni le total).
+    ...(soleil?.avantage === "disadvantage" ? { circonstances: ["plein_soleil" as const] } : {}),
+  };
   const skillSurPj = params.onPc ? PC_OBSERVATION_CHECKS[params.action] : undefined;
-  // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui joue.
-  const fait = params.onPc && skillSurPj
-    ? `Issue décidée par le moteur : ${nom} tente de ${jet.label.replace(" quelqu'un", "")} ${params.onPc.pcName}${auSoleil} ; ce qu'il ou elle en retient reste secret.`
-    : `Issue décidée par le moteur : ${nom} tente de ${params.tente ?? jet.label} (DD ${dc}${auSoleil}) — ${issue.reussi ? "réussite" : "échec"}.`;
+  // V3.2-80 — un jet sur le personnage se lance en secret, comme le MJ le ferait : ni verdict ni DD pour la personne qui
+  // joue. Le fait typé part au journal et dans la réponse du tour : il ne les porte pas non plus (règle 5).
+  const dit = params.onPc && skillSurPj
+    ? fait(types, { ...commun, sorte: "tentative_secrete", moyen: { cle: params.action, nom: jet.label.replace(" quelqu'un", "") }, cible: ref(params.onPc.pcEntityId, params.onPc.pcName, { estLePersonnage: true }) })
+    : fait(types, { ...commun, sorte: "tentative", moyen: { cle: params.action, nom: params.tente ?? jet.label }, mesures: { dd: dc }, issue: issue.reussi ? "reussite" : "echec" });
 
   const event = await insertSessionEvent(supabase, {
     sessionId: params.sessionId,
@@ -115,7 +121,7 @@ export async function jouerJetDePnj(
     kind: "rule_application",
     actor: "system",
     actorUserId: null,
-    payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [fait], hints_text: [], ignored_text: [] } as unknown as Json,
+    payload: { __v: 1, source: NPC_CHECK_SOURCE, entity_id: params.npcId, changes_text: [dit], types: rangerLesFaits(types, [dit]), hints_text: [], ignored_text: [] } as unknown as Json,
   });
   if (params.onPc && skillSurPj && issue.reussi) {
     await learnFromNpcCheckOnPc(supabase, {
@@ -128,7 +134,7 @@ export async function jouerJetDePnj(
       sourceEventId: event.id,
     });
   }
-  return fait;
+  return dit;
 }
 
 /**
