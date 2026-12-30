@@ -3,7 +3,7 @@ import { PACTES_MAX, type FinDePacte } from "../../pactes";
 import type { HistoryEvent } from "../simulate";
 import { sousEmbargo } from "./economie";
 import type { BandeSim, WorldSimState } from "./etat";
-import { forceDe } from "./guerres";
+import { forceDeLEtat } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { convoisArmes } from "./maisons";
@@ -55,7 +55,7 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
   const tresor = state.economie.tresor;
   const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null && tp.capitale[e]! >= 0;
   const affamee = (i: number) => state.recoltes.famineDebut[i] !== null;
-  const force = (e: number) => forceDe(tp.pop[e]!, tresor[e]!, state.states[e]!.stabilite);
+  const force = (e: number) => forceDeLEtat(state, e, tp.pop[e]!);
 
   // Ce que la ville a de reste cette année : sa terre, moins ce que la faim et les coupes lui ont pris.
   const solde = (f: number, i: number) => monde.soldes[f]![i]! - (f === GRAIN && affamee(i) ? 1 + state.recoltes.famineForce[i]! : 0) - (f === BOIS ? 2 * monde.boisPerdus[i]! : 0);

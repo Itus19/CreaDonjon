@@ -99,6 +99,8 @@ export const zSimSnapshot = z.object({
       diplomatie: z.record(z.string(), z.unknown()).optional(),
       /** V4-338 — absents d'un instantané écrit avant, et d'un monde au réglage simple : les interdits se relisent dans les dix ans. */
       envers: z.record(z.string(), z.unknown()).optional(),
+      /** V4-341 — absentes d'un instantané écrit avant, et d'un monde au réglage simple : chaque État refait son budget à l'année suivante. */
+      finances: z.record(z.string(), z.unknown()).optional(),
       /** V4-217 — absent d'un instantané écrit avant : chaque ville repart de la part ordinaire, chaque État tire ses statuts. */
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */

@@ -3,7 +3,7 @@ import { MENACE, menaceDe, PACTES_MAX, type FinDePacte } from "../../pactes";
 import type { HistoryEvent } from "../simulate";
 import * as Co from "./couches";
 import type { WorldSimState } from "./etat";
-import { forceDe, rancuneContre, sourcesDeRancune } from "./guerres";
+import { forceDeLEtat, rancuneContre, sourcesDeRancune } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { gouteLaForce } from "./moeurs";
@@ -58,7 +58,7 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
   if (d === undefined) return;
   const S = state.states.length;
   const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null && tp.capitale[e]! >= 0;
-  const force = (e: number) => forceDe(tp.pop[e]!, state.economie.tresor[e]!, state.states[e]!.stabilite);
+  const force = (e: number) => forceDeLEtat(state, e, tp.pop[e]!);
   const relation = (a: number, b: number) => state.politique.relation[a]![b]!;
   const enGuerre = (a: number, b: number) => tp.guerre[a * S + b] === 1;
   const voisins = (a: number, b: number) => tp.voisin[a * S + b] === 1;

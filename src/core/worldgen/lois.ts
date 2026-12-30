@@ -29,6 +29,8 @@ export type Loi =
   | { sorte: "vice"; commerce: CommerceDeLOmbre; statut: Exclude<StatutLegal, "free"> }
   /** V4-340 — l'impôt de l'État, par son assiette (`finances.ts`). */
   | { sorte: "fiscal"; assiette: Assiette }
+  /** V4-341 — la solde qu'on ne verse plus : pour qui porte les armes, un tort comme une loi. */
+  | { sorte: "unpaid" }
   /** Une demande refusée (`demandes.ts`) : le refus lui-même est un tort, pour qui l'a essuyé. */
   | { sorte: "refusal"; demande: string };
 
@@ -53,6 +55,8 @@ export function cleDeLoi(l: Loi): string {
       return `vice:${l.commerce}:${l.statut}`;
     case "fiscal":
       return `fiscal:${l.assiette}`;
+    case "unpaid":
+      return "unpaid:army";
     case "refusal":
       return `refusal:${l.demande}`;
   }
@@ -66,6 +70,7 @@ export function loiDeLaCle(cle: string): Loi | null {
   if (sorte === "bondage" && a in EFFETS_DE_LA_SERVITUDE) return { sorte, forme: a as FormeDeServitude };
   if (sorte === "vice" && (COMMERCES_DE_L_OMBRE as readonly string[]).includes(a) && b in EFFETS_DU_VICE) return { sorte, commerce: a as CommerceDeLOmbre, statut: b as Exclude<StatutLegal, "free"> };
   if (sorte === "fiscal" && (ASSIETTES as readonly string[]).includes(a)) return { sorte, assiette: a as Assiette };
+  if (sorte === "unpaid") return { sorte };
   if (sorte === "refusal" && a !== "") return { sorte, demande: cle.slice("refusal:".length) };
   return null;
 }
@@ -172,6 +177,8 @@ export const EFFETS_DE_L_IMPOT: Readonly<Record<Assiette, readonly LigneDEffet[]
   trades: [L("crafts", "purse", -1)],
 };
 
+const EFFETS_SANS_SOLDE: readonly LigneDEffet[] = [L("arms", "purse", -2), L("arms", "rank", -1)];
+
 const EFFETS_D_UN_REFUS: readonly LigneDEffet[] = [L("everyone", "rank", -1), L("everyone", "liberty", -1)];
 
 /** La valeur qu'une loi heurte là où elle est haute : ce qui rend un tort intolérable (§2.9, « la norme violée »). */
@@ -200,10 +207,10 @@ export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | 
 };
 
 export const lignesDe = (l: Loi): readonly LigneDEffet[] =>
-  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : l.sorte === "vice" ? EFFETS_DU_VICE[l.statut] : l.sorte === "fiscal" ? EFFETS_DE_L_IMPOT[l.assiette] : EFFETS_D_UN_REFUS;
+  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : l.sorte === "vice" ? EFFETS_DU_VICE[l.statut] : l.sorte === "fiscal" ? EFFETS_DE_L_IMPOT[l.assiette] : l.sorte === "unpaid" ? EFFETS_SANS_SOLDE : EFFETS_D_UN_REFUS;
 
 export function normeHeurtee(l: Loi): Valeur | null {
-  if (l.sorte === "refusal" || l.sorte === "fiscal") return null;
+  if (l.sorte === "refusal" || l.sorte === "fiscal" || l.sorte === "unpaid") return null;
   if (l.sorte === "vice") return l.statut === "banned" ? "pleasure" : null;
   return NORME_HEURTEE[l.sorte === "edict" ? l.politique : l.sorte === "trace" ? l.trace : "bondage"] ?? null;
 }

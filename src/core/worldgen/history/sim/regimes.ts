@@ -3,9 +3,14 @@ import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { deplacerLeRegime, regimeDepuisRangs, regimeEnRangs, type AxeDuRegime, type Regime } from "../../regimeAxes";
 import { CLES_DE_TRACES } from "../../reponses";
 import type { HistoryEvent } from "../simulate";
+import { formeDeSociete } from "../../groupes";
+import { tireSurLesSiens } from "../../depense";
+import { budgetDe, leveeDe } from "./coffres";
 import type { TravailContestations } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
+import { possedantsDeLHistoire } from "./travail";
 import type { WorldSimState } from "./etat";
-import { idOf, type Cause, type SimEvent } from "./journal";
+import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 
@@ -38,16 +43,53 @@ export function bougerLeRegime<A extends AxeDuRegime>(state: WorldSimState, e: n
   return true;
 }
 
+/** V4-341 (§7.5) — qui se bat vote ; qu'on paie, qu'on loue ou qu'on attache par serment n'y gagne aucune voix. */
+const gagneVoixParLesArmes = (state: WorldSimState, e: number | undefined): boolean => {
+  const levee = e === undefined ? null : leveeDe(state, e);
+  return levee === null || !tireSurLesSiens(levee);
+};
+
+/** Le trésor est vide depuis tant d'années : il faut demander. */
+const ANS_DE_COFFRES_VIDES = 5;
+const TIERS = 1 / 3;
+/** V4-341 (§7.4) — les entrées du consentement. Un pouvoir qui vit d'une rente ne convoque personne, et finit par se passer d'assemblée. */
+function consentir(state: WorldSimState, monde: MondeSim, tp: TravailPolitique, noter: (e: number, fait: FaitDuRegime, because: string | null) => void): void {
+  for (let e = 0; e < state.states.length; e++) {
+    const b = budgetDe(state, e);
+    const etat = state.states[e]!;
+    const axes = state.regimes!.axes[e];
+    if (b === null || !axes || !etat.founded || etat.mort !== null) continue;
+    if (b.rente) {
+      if (state.economie.tresor[e]! >= TRESOR_DU_TRIBUT) noter(e, "rent", null);
+      continue;
+    }
+    if (state.politique.detteDepuis[e] !== ANS_DE_COFFRES_VIDES) continue;
+    const dette = state.monnaie?.detteEn[e] ?? null;
+    const because = dette === null ? null : eventId("debt", dette, etat.id);
+    noter(e, "consent", because);
+    const c = tp.capitale[e] ?? -1;
+    if (c < 0 || ["owners", "adults"].includes(regimeDepuisRangs(axes).voice)) continue;
+    const v = formeLueDansLHistoire(state, monde, c, tp.enGuerre[e] === 1);
+    const part = possedantsDeLHistoire(state, monde, c, v, formeDeSociete(v));
+    // Un monde où le travail ne se lit pas garde sa mesure d'avant : une capitale riche.
+    if (part === undefined ? state.economie.richesse[c]! >= RICHE : part > TIERS) noter(e, "voice_bought", because);
+  }
+}
+
 export function stepRegimes(state: WorldSimState, year: number, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, journal: readonly SimEvent[], debut: number, emit: Emit): void {
   const r = state.regimes;
   if (r === undefined) return;
   while (t.etats.size < state.states.length) t.etats.set(state.states[t.etats.size]!.id, t.etats.size);
 
-  const parEtat = new Map<number, Map<FaitDuRegime, string>>();
+  const parEtat = new Map<number, Map<FaitDuRegime, string | null>>();
   const noter = (e: number | undefined, fait: FaitDuRegime, x: SimEvent) => {
-    if (e === undefined || e < 0 || !r.axes[e]) return;
-    const faits = parEtat.get(e) ?? new Map<FaitDuRegime, string>();
-    if (!faits.has(fait)) faits.set(fait, idOf(x));
+    if (e !== undefined && e >= 0) noterSans(e, fait, idOf(x));
+  };
+  /** Un fait que le journal n'écrit pas : ce dont il découle, quand il y en a un. */
+  const noterSans = (e: number, fait: FaitDuRegime, because: string | null) => {
+    if (!r.axes[e]) return;
+    const faits = parEtat.get(e) ?? new Map<FaitDuRegime, string | null>();
+    if (!faits.has(fait)) faits.set(fait, because);
     parEtat.set(e, faits);
   };
   const e_ = (id: string | null) => (id === null ? undefined : t.etats.get(id));
@@ -61,8 +103,9 @@ export function stepRegimes(state: WorldSimState, year: number, monde: MondeSim,
         noter(e_(x.stateId), "leader_dead", x);
         break;
       case "contest": {
-        if (x.outcome !== "charter") break;
         const e = e_(x.stateId);
+        if (x.outcome === "coup") noter(e, "coup", x);
+        if (x.outcome !== "charter") break;
         // Contre un petit cercle, une révolte gagnée a son meneur : c'est lui qui prend la place.
         if (e !== undefined && r.axes[e] && x.degree === "revolt" && regimeDepuisRangs(r.axes[e]).lawmaker === "council") noter(e, "leader_crowned", x);
         noter(e, "charter_won", x);
@@ -75,7 +118,7 @@ export function stepRegimes(state: WorldSimState, year: number, monde: MondeSim,
         const perdants = x.winner === "attackers" ? x.defenders : x.winner === "defenders" ? x.attackers : [];
         const autres = [...x.attackers, ...x.defenders].filter((id) => !perdants.includes(id));
         for (const id of perdants) noter(e_(id), "defeat", x);
-        if (year - x.warYear >= LONGUE_GUERRE) for (const id of autres) noter(e_(id), "arms_served", x);
+        if (year - x.warYear >= LONGUE_GUERRE) for (const id of autres) if (gagneVoixParLesArmes(state, e_(id))) noter(e_(id), "arms_served", x);
         const vainqueur = x.winner === null ? undefined : e_((x.winner === "attackers" ? x.attackers : x.defenders)[0] ?? null);
         if (x.tribute && vainqueur !== undefined && state.economie.tresor[vainqueur]! >= TRESOR_DU_TRIBUT) noter(vainqueur, "rent", x);
         break;
@@ -84,6 +127,8 @@ export function stepRegimes(state: WorldSimState, year: number, monde: MondeSim,
         if (x.outcome === "issued" && (x.policy === "monopoly" || x.policy === "state_run")) noter(e_(x.stateId), "rent", x);
         break;
       case "debt": {
+        // V4-341 : là où les finances vivent, une dette d'un an ne convoque personne ; cinq ans, si (plus bas).
+        if (state.finances) break;
         const e = e_(x.stateId);
         if (e !== undefined && tp.enGuerre[e] === 1) noter(e, "consent", x);
         else if (e !== undefined && capitale(e) >= 0 && state.economie.richesse[capitale(e)]! >= RICHE) noter(e, "voice_bought", x);
@@ -113,9 +158,11 @@ export function stepRegimes(state: WorldSimState, year: number, monde: MondeSim,
     }
   }
 
+  if (state.finances) consentir(state, monde, tp, noterSans);
+
   for (const [e, faits] of [...parEtat].sort((a, b) => a[0] - b[0])) {
     if (!state.states[e]!.founded || state.states[e]!.mort !== null) continue;
     const d = deplacementDe(new Set(faits.keys()), regimeDepuisRangs(r.axes[e]!), r.vestiges[e]!, year, { entraide: moeur(e, ENTRAIDE), guerrier: moeur(e, GUERRIER) });
-    if (d) bougerLeRegime(state, e, d.pas.axe, d.pas.valeur as never, d.fait, year, [faits.get(d.fait)!], emit);
+    if (d) bougerLeRegime(state, e, d.pas.axe, d.pas.valeur as never, d.fait, year, [faits.get(d.fait)!].filter((x) => x !== null), emit);
   }
 }

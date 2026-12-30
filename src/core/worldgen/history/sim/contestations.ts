@@ -1,26 +1,26 @@
-import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
+import { ANS_SANS_SOLDE, peutPrendreLeTrone } from "../../depense";
+import { ASSIETTES } from "../../finances";
+import { ANS_DE_REMISE, budgetDe, garnison, impotRessenti, leveeDe, paieLePoste } from "./coffres";
+import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, EMEUTE, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
 import { possedantsDeLHistoire } from "./travail";
 import { cleDeDemande, demandeDeLaCle, quiReclame, reponseALaDemande, voixQuiLAdmet, type Demande, type SituationDesDemandes } from "../../demandes";
 import { vestigeDonneRaison } from "../../deplacements";
-import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDeForme, type VilleDesGroupes } from "../../groupes";
+import { formeDeSociete, groupesDe, type Groupe, type VilleDesGroupes } from "../../groupes";
 import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { estUnPeuple } from "../../bandes";
 import { CRANS } from "../../coutumes";
-import { NB_INTIMES } from "../../intime";
 import { estUneLoiDeFamille, loisQueLUsageContredit, SEUIL_DE_VALEUR, type Parente, type VilleDeParente } from "../../parente";
-import { aVoix, empriseDe, poigneDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
+import { aVoix, empriseDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
 import { avecLeRegimeEcrit, type PouvoirEcrit } from "../../politiqueEnVille";
-import { admetUneFormeDure } from "../../servitude";
-import { CLES_D_INSTITUTIONS } from "../../societe";
 import { LOIS_DE_SUCCESSION } from "../../succession";
-import { NB_NOUVELLES_VALEURS } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import { sansAttachesDe } from "./foyers";
 import { EDITS_MAX, idDeLEdit } from "./edits";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
@@ -28,7 +28,6 @@ import type { TravailPolitique } from "./politique";
 import { bougerLeRegime } from "./regimes";
 import { oter, partir, poser } from "./reponses";
 import { onSeTait, regimeLu } from "./silence";
-import { classesDeLaVille } from "./societe";
 import { ceQueLEgliseFaitAuTrone, parjureDepuis } from "./maisons";
 import { jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION } from "./scandales";
 import { troubleDeLEtat } from "./trones";
@@ -83,6 +82,8 @@ export interface TravailContestations {
   /** L'indice de chaque ville et de chaque État, par identifiant. */
   sites: ReadonlyMap<string, number>;
   etats: Map<string, number>;
+  /** V4-341 — les États que leur armée a renversés cette année, et la contestation qui l'a fait. */
+  coups: Map<number, string>;
   /** V4-330 : les usages de famille d'une ville et ses lois ; absent d'un monde où la parenté est restée simple. */
   parenteDe?: (i: number, year: number, enGuerre: boolean) => { parente: Parente; lois: VilleDeParente["lois"] };
 }
@@ -100,24 +101,7 @@ export function travailContestations(world: AbstractWorld, monde: MondeSim): Tra
     villes: [],
     sites: new Map(monde.siteIds.map((id, i) => [id, i])),
     etats: new Map(),
-  };
-}
-
-/** Ce qui suffit à lire la forme de la société de la ville `i` : sans ses groupes, dix fois moins de travail (V4-328 le lit pour toutes les villes). */
-export function formeLueDansLHistoire(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): VilleDeForme {
-  const m = state.moeurs;
-  const tranche = (v: readonly number[] | undefined, n: number): (number | null)[] => (v ? v.slice(i * n, (i + 1) * n) : new Array<null>(n).fill(null));
-  const e = state.politique.maitre[i]!;
-  const loiDeServitude = e < 0 ? undefined : state.servitude?.formes[e];
-  return {
-    population: state.population.pop[i]!,
-    richesse: Math.min(1, Math.max(-1, state.economie.richesse[i]! - 1)),
-    emprise: e < 0 ? 0 : 2 * poigneDe(m?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1,
-    valeurs: [...tranche(m?.villes, NB_AXES), ...tranche(m?.intimes, NB_INTIMES), ...tranche(m?.valeurs, NB_NOUVELLES_VALEURS)],
-    classes: state.societe ? classesDeLaVille(state, monde, i, enGuerre) : null,
-    institutions: (state.societe?.villes[i] ?? []).map(([rang, force]) => ({ cle: CLES_D_INSTITUTIONS[rang]!, force })),
-    asservis: state.servitude?.asservis[i] ?? 0,
-    servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
+    coups: new Map(),
   };
 }
 
@@ -167,9 +151,16 @@ function loisDe(state: WorldSimState, i: number, e: number): Loi[] {
   ];
 }
 
+/** V4-341 — ce que pèsent les finances d'un État sur la ville `i` : son impôt partout, et dans sa capitale la solde qu'il doit. */
+function loisDesFinances(state: WorldSimState, tp: TravailPolitique, i: number, e: number): Loi[] {
+  const b = budgetDe(state, e);
+  if (b === null) return [];
+  return [{ sorte: "fiscal", assiette: ASSIETTES[b.assiette]! }, ...(b.sansSolde >= ANS_SANS_SOLDE && i === tp.capitale[e] ? [{ sorte: "unpaid" } as const] : [])];
+}
+
 /** Celles qu'on peut contester : une loi de famille que l'usage suit déjà ne pèse sur personne (V4-330). */
-function loisQuiPesent(state: WorldSimState, t: TravailContestations, i: number, e: number, year: number, enGuerre: boolean): Loi[] {
-  const lois = loisDe(state, i, e);
+function loisQuiPesent(state: WorldSimState, t: TravailContestations, tp: TravailPolitique, i: number, e: number, year: number, enGuerre: boolean): Loi[] {
+  const lois = [...loisDe(state, i, e), ...loisDesFinances(state, tp, i, e)];
   const deFamille = (l: Loi) => l.sorte === "trace" && estUneLoiDeFamille(l.trace);
   if (!lois.some(deFamille)) return lois;
   const p = t.parenteDe?.(i, year, enGuerre);
@@ -198,6 +189,12 @@ export function reprocheDuParjure(state: WorldSimState, monde: MondeSim, e: numb
   return cran === "unthinkable" ? 0.2 : cran === "punished" ? 0.1 : 0;
 }
 
+/** V4-341 (§7.3) — le faste ne porte que qui règne par la tradition, la foi ou soi-même. */
+const ECLAT_DU_FASTE = 0.05;
+const eclatDuFaste = (state: WorldSimState, e: number, r: Regime): number => (["tradition", "faith", "person"].includes(r.legitimacy_source) && paieLePoste(state, e, "splendour") === true ? ECLAT_DU_FASTE : 0);
+/** V4-341 (§7.6) — une garnison veille de plus près. */
+const ZELE_D_UNE_GARNISON = 0.1;
+
 const DEFAITE_RECENTE = 5;
 /** Ce qui, cette année, peut blesser un pouvoir (§2.4). */
 function blessures(state: WorldSimState, tp: TravailPolitique, e: number, capitale: number, trouble: number, year: number): BlessuresDuPouvoir {
@@ -222,11 +219,15 @@ function tientEncore(cle: string, lois: readonly Loi[]): boolean {
 }
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
+const EN_ARMES = "class:arms";
+const ORDRE_EN_ARMES = "institution:military_order";
+const SOLDE = cleDeLoi({ sorte: "unpaid" });
 const cleDuGroupe = (g: Groupe) => `${g.genre}:${g.cle}`;
 
 export function stepContestations(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, emit: Emit): void {
   const r = state.regimes;
   if (r === undefined) return;
+  t.coups.clear();
   const S = state.states.length;
   while (r.axes.length < S) {
     r.axes.push(null);
@@ -255,20 +256,27 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
     }
     const regime = regimeLu(r.axes[e]!);
     const trouble = troubleDeLEtat(state, e);
-    const legitimite = borner(legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime) - blessureDe(regime.legitimacy_source, blessures(state, tp, e, capitale, trouble, year)) + ceQueLEgliseFaitAuTrone(state, e, capitale, year) - reprocheDuParjure(state, monde, e, capitale, year));
+    const legitimite = borner(legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime) - blessureDe(regime.legitimacy_source, blessures(state, tp, e, capitale, trouble, year)) + ceQueLEgliseFaitAuTrone(state, e, capitale, year) + eclatDuFaste(state, e, regime) - reprocheDuParjure(state, monde, e, capitale, year));
     const chute = (r.legitimite[e] ?? legitimite) - legitimite;
     r.legitimite[e] = legitimite;
     const ouverture = guerre || trouble > 0 || tp.affamees[e]! > 0 || etat.stabilite < STABILITE_BASSE;
     const enCours = r.contestations[e]!;
+    // V4-341 : la mutinerie de l'année est déjà une émeute ; au-delà de quatre affaires, elle prend la place de la moins grave.
+    if ((budgetDe(state, e)?.sansSolde ?? 0) === ANS_SANS_SOLDE && !enCours.some((c) => c[2] === SOLDE)) {
+      if (enCours.length >= CONTESTATIONS_MAX) enCours.splice(enCours.indexOf(enCours.reduce((a, b) => (b[3] < a[3] ? b : a))), 1);
+      enCours.push([capitale, EN_ARMES, SOLDE, EMEUTE, year, EMEUTE]);
+    }
     const chercher = (year - state.startYear + e) % (ouverture ? PAS_D_OUVERTURE : PAS_CALME) === 0;
     if (enCours.length === 0 && !chercher) continue;
 
+    const budget = budgetDe(state, e);
+    const levee = leveeDe(state, e);
     const pese = (i: number) => {
       const v = villeDeLHistoire(state, monde, t, i, guerre);
       const forme = formeDeSociete(v);
       const poigne = (v.emprise + 1) / 2;
-      const zele = zeleDe(poigne, v.classes?.[3] ?? 0.03, v.traces.has("strong_rule"));
-      const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false, sansAttaches: sansAttachesDe(state, i) > 0 };
+      const zele = borner(zeleDe(poigne, v.classes?.[3] ?? 0.03, v.traces.has("strong_rule")) + (garnison(state, i) ? ZELE_D_UNE_GARNISON : 0));
+      const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false, sansAttaches: sansAttachesDe(state, i) > 0, ...(budget ? { impot: impotRessenti(budget, year) } : {}) };
       return { v, forme, zele, mesures, groupes: groupesDe(v, forme, possedantsDeLHistoire(state, monde, i, v, forme)) };
     };
     const raison = (g: Groupe) => vestigeDonneRaison(g, regime, r.vestiges[e]!);
@@ -286,7 +294,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       }
       const loi = loiDeLaCle(loiCle);
       // La loi est tombée d'elle-même : il n'y a plus rien à contester.
-      if (loi === null || (loi.sorte === "refusal" ? !tientEncore(loi.demande, loisDe(state, i, e)) : !loisQuiPesent(state, t, i, e, year, guerre).some((l) => cleDeLoi(l) === loiCle))) continue;
+      if (loi === null || (loi.sorte === "refusal" ? !tientEncore(loi.demande, loisDe(state, i, e)) : !loisQuiPesent(state, t, tp, i, e, year, guerre).some((l) => cleDeLoi(l) === loiCle))) continue;
       // Les années de silence se comptent sans rien relire de la ville.
       if (degre < 0) {
         // Le premier murmure d'après rouvre l'affaire : elle repart de cette année.
@@ -319,6 +327,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
           zele,
           legitimite,
           adoucissable: loi.sorte === "edict" && loi.politique !== "tax" && loi.politique !== "price_cap" && loi.politique !== "licensed",
+          ...(cle === EN_ARMES || cle === ORDRE_EN_ARMES ? { armee: levee !== null && peutPrendreLeTrone(levee), solde: loi.sorte === "unpaid" } : {}),
           peutPartir: monde.voisins[i]!.some((j) => state.sites[j]!.founded && maitre[j] !== e),
         },
         tirage(graine, 5_000_000 + i, 2 * q),
@@ -337,7 +346,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
     // 2. Une ville par État : le grief le plus pressant y murmure.
     if (chercher && gardees.length < CONTESTATIONS_MAX) {
       const i = villes[Math.floor(tirage(graine, 5_500_000 + e, 0) * villes.length)]!;
-      const lois = loisQuiPesent(state, t, i, e, year, guerre);
+      const lois = loisQuiPesent(state, t, tp, i, e, year, guerre);
       if (lois.length > 0 && !gardees.some((c) => c[0] === i)) {
         const { groupes, mesures } = pese(i);
         const pire = griefsDe(lois, groupes, mesures, raison)[0];
@@ -378,6 +387,9 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
   return eventId("contest", year, `${event.siteId}:${groupe}:${law}`);
 }
 
+/** Un coup de force ébranle tout l'État, et vide les coffres dans les mains des soldats. */
+const CE_QUE_COUTE_UN_COUP = 0.15;
+
 const REVOLTE_DANS_LES_CRISES = CRISES.indexOf("revolt");
 
 function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, e: number, c: ContestationSim, loi: Loi, g: Groupe, issue: Exclude<Issue, "secession">, year: number, emit: Emit): void {
@@ -403,6 +415,14 @@ function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestation
       // Ce qu'elle fait au régime se lit au journal, l'année finie (`regimes.ts`).
       return;
     }
+    case "coup":
+      etat.stabilite = Math.max(0, etat.stabilite - CE_QUE_COUTE_UN_COUP);
+      state.economie.tresor[e] = Math.max(0, state.economie.tresor[e]!);
+      state.finances!.budgets[e]!.sansSolde = 0;
+      // Qui régnait tombe cette année, par la porte ordinaire de la fin d'un règne ; le régime se déplace l'année finie (`regimes.ts`).
+      if (etat.reignEnd !== null) etat.reignEnd = year;
+      t.coups.set(e, source);
+      return;
     case "departure":
       partir(state, monde, i, PART_QUI_S_EN_VA, false);
       return;
@@ -411,6 +431,11 @@ function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestation
 
 /** La loi tombe dans tout l'État, ou s'adoucit en licence. */
 function retirer(state: WorldSimState, t: TravailContestations, e: number, loi: Loi, adoucie: boolean, year: number, source: string, emit: Emit): void {
+  if (loi.sorte === "fiscal") {
+    const b = budgetDe(state, e);
+    if (b) b.remise = year + ANS_DE_REMISE;
+    return;
+  }
   if (loi.sorte === "trace") {
     for (const i of t.villes[e]!) oter(state, i, loi.trace as CleDeTrace);
     return;

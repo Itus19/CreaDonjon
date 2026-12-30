@@ -251,9 +251,10 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
 /**
  * `commerceCalcule` : les récoltes ont déjà calculé le commerce de l'année
  * (sur les populations du début d'année) ; la couche le reprend tel quel
- * plutôt que de le refaire après les naissances et les morts.
+ * plutôt que de le refaire après les naissances et les morts. `compter`
+ * (V4-341) : là où les finances vivent, c'est `finances.ts` qui tient les comptes.
  */
-export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim, t: TravailEconomie, emit: Emit, commerceCalcule = false): void {
+export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim, t: TravailEconomie, emit: Emit, commerceCalcule = false, compter?: (e: number, m: { guerre: boolean; crises: number; epidemie: boolean }) => number): void {
   if (!commerceCalcule) calculerCommerce(state, year, monde, t);
   assurerTaille(state, t);
   const eco = state.economie;
@@ -335,8 +336,9 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     if (!etat.founded || t.villes[e] === 0) continue;
     const guerre = t.enGuerre[e] === 1;
     const disette = t.affamees[e] > PART_DE_CRISE * t.villes[e];
-    const crises = (disette ? 1 : 0) + (t.malades[e] > PART_DE_CRISE * t.villes[e] ? 1 : 0);
-    eco.tresor[e] = evoluerTresor(eco.tresor[e], guerre, crises);
+    const epidemie = t.malades[e] > PART_DE_CRISE * t.villes[e];
+    const crises = (disette ? 1 : 0) + (epidemie ? 1 : 0);
+    eco.tresor[e] = compter ? compter(e, { guerre, crises, epidemie }) : evoluerTresor(eco.tresor[e], guerre, crises);
 
     const richesse = t.riche[e] / Math.max(1, t.pop[e]);
     eco.richesseEtat[e] = richesse;

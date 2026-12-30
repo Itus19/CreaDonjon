@@ -21,7 +21,6 @@ export const zReglagesDuMonde = z.object({
   guilde: z.enum(CRANS_DE_GUILDE).optional(),
   ombre: z.enum(REGLAGES_DE_L_OMBRE).optional(),
   travail: z.enum(CRANS_DE_TRAVAIL).optional(),
-  /** V4-340 — pas encore à l'écran : l'histoire ne le lit qu'à partir de V4-341. */
   finances: z.enum(CRANS_DE_FINANCES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;

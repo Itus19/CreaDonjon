@@ -107,6 +107,8 @@ export type Cause =
   | { kind: "corps"; because: string[] }
   /** V4-338 — l'envers d'une loi : ce qui l'a fait tomber, quand un fait de l'année le dit. */
   | { kind: "interdit"; because: string[] }
+  /** V4-341 — les coffres d'un État : sa dette, quand il en a une. */
+  | { kind: "faute_d_argent"; because: string[] }
   /** V4-277 — un régime déplacé par un fait de l'année ; une loi qu'un groupe a obtenue ; ce que vise une demande. */
   | { kind: "regime" | "demande"; because: string[] }
   /**
@@ -204,11 +206,14 @@ export function idOf(event: HistoryEvent): string {
     case "debasement":
     case "bankruptcy":
     case "tax_revolt":
+    case "mutiny":
     case "abolition":
     case "servitude_restored":
     case "drug_crisis":
     case "vice_policy":
       return eventId(event.kind, event.year, event.stateId);
+    case "usage_lost":
+      return eventId(event.kind, event.year, `${event.stateId}:${event.trace}`);
     case "servile_revolt":
       return eventId(event.kind, event.year, event.siteId);
     case "institution_founded":
@@ -292,7 +297,10 @@ export function familleOf(event: HistoryEvent): Famille {
     case "edict":
     case "drug_crisis":
     case "vice_policy":
+    case "usage_lost":
       return "economie";
+    case "mutiny":
+      return "politique";
     case "pact_signed":
     case "pact_broken":
       return event.pact === "supply" ? "economie" : "politique";
@@ -427,7 +435,10 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "drug_crisis":
       return { etats: [event.stateId], villes: event.siteIds };
     case "tax_revolt":
+    case "mutiny":
       return { etats: [event.stateId], villes: [event.siteId] };
+    case "usage_lost":
+      return { etats: [event.stateId], villes: [] };
     case "state_birth":
       return { etats: event.fromStateId === null ? [event.stateId] : [event.stateId, event.fromStateId], villes: [event.capitalSiteId] };
     case "treaty":
@@ -568,6 +579,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-338 : ce que la loi cachait est l'affaire de sa ville ; ce qui sort au jour après des générations se retient mieux.
   if (event.kind === "crackdown" || event.kind === "shadow_feud") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.3;
   if (event.kind === "coming_to_light") return Math.round(((ctx?.estCapitale(event.siteId) ? 1.5 : ctx?.estCite(event.siteId) ? 1 : 0.5) + Math.min(1.5, (event.year - event.since) / 40)) * 100) / 100;
+  // V4-341 : un usage qu'on ne paie plus s'éteint sans bruit.
+  if (event.kind === "usage_lost") return 0.5;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);

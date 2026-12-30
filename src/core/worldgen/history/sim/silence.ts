@@ -1,6 +1,7 @@
 import { NB_AXES, MORES_AXES } from "../../moeurs";
 import { empriseDe, poigneDe, regimeDepuisRangs, type Regime } from "../../regimeAxes";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
+import { garnison } from "./coffres";
 import type { WorldSimState } from "./etat";
 
 /**
@@ -45,7 +46,8 @@ const empriseIci = (state: WorldSimState, i: number, e: number): number => (e < 
  */
 export function onSeTait(state: WorldSimState, i: number, e: number): boolean {
   if (state.envers === undefined) return false;
-  if (aLaTrace(state, i, "hidden_resistance")) return true;
+  // V4-341 (§7.6) : sous une garnison, on ne s'oppose pas tout haut.
+  if (aLaTrace(state, i, "hidden_resistance") || garnison(state, i)) return true;
   const r = regimeDe(state, e);
   return r !== null && r.voice === "none" && r.popular_vote === "never" && empriseDe(empriseIci(state, i, e)) !== "lets_be";
 }

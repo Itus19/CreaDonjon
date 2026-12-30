@@ -185,7 +185,7 @@ export const CLES_D_INSTITUTIONS = Object.keys(INSTITUTIONS) as CleDInstitution[
 export const INSTITUTIONS_MAX = 4;
 
 /** Ce qui met fin à une institution, dans l'ordre des données : le prince la dissout, la misère ou le conquérant la ruine, on l'oublie, ou la ville meurt. */
-export const FINS_D_INSTITUTION = ["power", "misery", "conquest", "neglect", "ruin"] as const;
+export const FINS_D_INSTITUTION = ["power", "misery", "conquest", "neglect", "ruin", "unpaid"] as const;
 export type FinDInstitution = (typeof FINS_D_INSTITUTION)[number];
 export const PHRASE_DE_FIN: Record<FinDInstitution, string> = {
   power: "Le prince l'a fait dissoudre.",
@@ -193,6 +193,7 @@ export const PHRASE_DE_FIN: Record<FinDInstitution, string> = {
   conquest: "Les vainqueurs n'en ont pas voulu.",
   neglect: "Plus personne ne venait aux réunions.",
   ruin: "La ville est morte, et tout avec elle.",
+  unpaid: "Le pouvoir n'avait plus de quoi la payer.",
 };
 
 /** Ce qui l'a fait naître sans crise. */

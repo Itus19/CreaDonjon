@@ -6339,6 +6339,13 @@
         "alive": "Alive",
         "aliveAide": "Who owns land and workshops, on what terms people work and who sets wages depend on each town; wealth is shared out accordingly."
       },
+      "finances": {
+        "titre": "Taxes and armies",
+        "simple": "Simple",
+        "simpleAide": "Every state earns the same income, pays the same army and saves the rest.",
+        "alive": "Alive",
+        "aliveAide": "Who pays taxes, who collects them and who bears arms depend on each state. Power spends for the people it listens to; when its coffers are empty it cuts, and an unpaid army mutinies."
+      },
       "ombre": {
         "titre": "The shadow of the law",
         "simple": "Simple",

@@ -1,3 +1,4 @@
+import { facteurDeLaLevee } from "./coffres";
 import { RESSOURCES, RESSOURCES_CONVOITEES } from "../../milieu";
 import * as Co from "./couches";
 import { oublierLesGuerresLues, pairKey, type GuerreSim, type WorldSimState } from "./etat";
@@ -107,8 +108,8 @@ const DUREE_MAX = 8;
 const PAIX_BLANCHE = 0.3;
 /** Le tribut : une année de recette du vaincu (au plus deux du vainqueur) ; un vassal verse 0,2 année par an. */
 const TRIBUT = 1;
-const TRIBUT_MAX = 2;
-const TRIBUT_VASSAL = 0.2;
+export const TRIBUT_MAX = 2;
+export const TRIBUT_VASSAL = 0.2;
 /** Rancune : 1 par ville perdue, 3 pour la capitale, 0,5 pour la défaite ; elle perd 1 % par an. */
 const RANCUNE_VILLE = 1;
 const RANCUNE_CAPITALE = 3;
@@ -268,6 +269,9 @@ function treveEntre(state: WorldSimState, monde: MondeSim, a: number, b: number)
   return TREVE / Math.max(oubliDeLaVille(state, monde, a), oubliDeLaVille(state, monde, b));
 }
 
+/** La force d'un État vivant, avec ce que vaut son armée (V4-341 ; 1 au réglage simple). */
+export const forceDeLEtat = (state: WorldSimState, e: number, pop: number): number => forceDe(pop, state.economie.tresor[e], state.states[e].stabilite) * facteurDeLaLevee(state, e, pop);
+
 /** Les comptes de l'année : qui tient chaque ville, la force et la recette de chaque État, qui est en guerre contre qui. */
 function comptes(state: WorldSimState, tp: TravailPolitique, t: TravailGuerres): void {
   const S = state.states.length;
@@ -275,8 +279,7 @@ function comptes(state: WorldSimState, tp: TravailPolitique, t: TravailGuerres):
   const maitre = state.politique.maitre;
   for (let i = 0; i < t.tient.length; i++) t.tient[i] = !state.sites[i].founded ? -1 : g.occupeePar[i] >= 0 ? g.occupeePar[i] : maitre[i];
   for (let e = 0; e < S; e++) {
-    const etat = state.states[e];
-    t.force[e] = vivant(state, e) ? forceDe(tp.pop[e], state.economie.tresor[e], etat.stabilite) : 0;
+    t.force[e] = vivant(state, e) ? forceDeLEtat(state, e, tp.pop[e]) : 0;
     t.recette[e] = tp.pop[e] * state.economie.richesseEtat[e];
   }
   t.nbGuerres.fill(0);
