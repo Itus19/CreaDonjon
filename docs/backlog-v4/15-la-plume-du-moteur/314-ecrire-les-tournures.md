@@ -121,4 +121,16 @@ Le compte des situations bouge peu parce que la cible du combat est de 40 moules
 
 **Ce qui reste pour le combat.** Quinze moules par marge pour atteindre 40 ; le coup critique et le coup raté du tout au tout (12 sur 40) ; le tir et le sort (7 sur 40) ; le coup manqué « net » entre deux créatures, qui n'a pas de lot à lui (5 moules) ; les situations sans marge (3 moules), que le test ne laisse pas enrichir : au moteur de toujours donner une marge.
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 5.
+### Lot 6 — la scène aux registres âpre et soutenu (30 décembre 2026)
+
+Signalé par V4-308 : les deux registres relisaient plus que le sobre. 363 tournures de plus dans `src/i18n/plume/registres/sceneFr.ts`, en fin de lot, sur onze lots : l'arrivée, le départ et la venue d'une personne, le décor, la lumière faible, puis le temps qui passe, le lieu vide, le noir, la nuit et les présences.
+
+| Phrase relue au mot près en dix heures (300 heures, graine 7) | Avant | Après | Cible |
+|---|---|---|---|
+| Sobre | 3,9 % | 3,9 % | 5 % |
+| Âpre | 5,6 % | 4,4 % | 5 % |
+| Soutenu | 7,1 % | 5,7 % | 5 % |
+
+Le soutenu reste au-dessus de la cible. Les plus relus y sont encore la lumière faible, le décor, l'arrivée, le départ et la venue d'une personne, et la nuit. `npm run plume:banc` ne mesure que l'âpre : le chiffre du soutenu vient d'un script jetable.
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 6.
