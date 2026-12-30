@@ -1,4 +1,5 @@
 import { COMBAT } from "./combatFr";
+import { COMMERCE } from "./commerceFr";
 import { CORPS } from "./corpsFr";
 import { ETATS } from "./etatsFr";
 import { JETS } from "./jetsFr";
@@ -12,4 +13,4 @@ import { ROUTE } from "./routeFr";
  * chiffres, sans rien romancer, et l'écran sait en retirer le seuil et l'issue
  * d'un jet (`factSansIssue`).
  */
-export const PHRASES_DES_FAITS = { ...JETS, ...CORPS, ...ETATS, ...MONDE, ...COMBAT, ...ROUTE, ...REPOS };
+export const PHRASES_DES_FAITS = { ...JETS, ...CORPS, ...ETATS, ...MONDE, ...COMBAT, ...ROUTE, ...REPOS, ...COMMERCE };

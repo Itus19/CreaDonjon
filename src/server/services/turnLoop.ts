@@ -1448,7 +1448,7 @@ async function appliquerLeTour(
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
       if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !os && !scene.activeCombatId) {
         if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
-          faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
+          faitsDuPlan.push(dire({ sorte: "fabrication_note", texte: `Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.` }));
         } else {
           try {
             fabrication = await tourDeFabrication(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId });

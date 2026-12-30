@@ -185,6 +185,8 @@ const LONGUE = 20;
 const COURTE = 12;
 /** La phrase s'enchaîne bien à celle d'avant : une autre attaque, et courte après une longue. */
 export function sEnchaine(avant: { texte: string; attaque: string } | null, phrase: string, noms: readonly string[]): boolean {
+  // Un nom repris par « il » ne suit pas « C'est » : « C'est il, là » n'est pas du français.
+  if (/(?<!\p{L})c'est ils?(?!\p{L})/iu.test(phrase)) return false;
   // « Pendant ce temps », en tête d'un texte, ne renvoie à rien.
   if (!avant) return attaqueDe(phrase, noms) !== "temps";
   return attaqueDe(phrase, noms) !== avant.attaque && (mots(avant.texte) <= LONGUE || mots(phrase) <= COURTE);

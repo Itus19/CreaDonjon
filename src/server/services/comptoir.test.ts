@@ -204,7 +204,7 @@ describe("marchander", () => {
   it("un seul essai par jour et par lieu ; la réussite baisse les prix d'ici jusqu'au lendemain", async () => {
     const avant = (await lire(base.scene)).comptoir!.lots;
     expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande les prix" })).toEqual({ competence: "persuasion", dc: 15 });
-    expect(await marchander(supabase, { campaignId: "c", callerId: "u", phrase: "je marchande les prix", marge: 6 })).toContain("10 % de moins");
+    expect(await marchander(supabase, { campaignId: "c", callerId: "u", phrase: "je marchande les prix", marge: 6 })).toMatchObject({ sorte: "marchandage", moyen: { cle: "achat", nom: "belle" }, mesures: { pourcent: 10 }, texte: expect.stringContaining("10 % de moins") });
     const apres = (await lire(base.scene)).comptoir!.lots;
     expect(apres.reduce((s, l) => s + l.priceCp, 0)).toBeLessThan(avant.reduce((s, l) => s + l.priceCp, 0));
     expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande les prix" })).toBe("deja");
