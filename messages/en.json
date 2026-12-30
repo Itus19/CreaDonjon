@@ -2816,6 +2816,7 @@
       "aideClavier": "Arrow keys move you one square."
     },
     "bandeMonde": {
+      "reglages": "Settings",
       "presentsAria": "People present",
       "sansFiche": "no sheet",
       "inconnu": "unknown",
