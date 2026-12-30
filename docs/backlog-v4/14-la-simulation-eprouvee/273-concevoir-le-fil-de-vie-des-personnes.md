@@ -19,10 +19,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Garde-fous de V4-49 : adultes seulement pour l'intime et la prostitution ; le réglage des contenus matures coupe la mise en scène.
 
 **Critères d'acceptation**
-- [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-274.
-- [ ] Un exemple déroulé sur un an : une aubergiste dont la ville connaît une disette, dans deux versions selon ses valeurs.
-- [ ] Le coût par saison et par ville visitée est chiffré (lectures, écritures, octets).
+- [x] ADR proposé, spec écrite, « Lignes directrices » dans V4-274.
+- [x] Un exemple déroulé sur un an : une aubergiste dont la ville connaît une disette, dans deux versions selon ses valeurs.
+- [x] Le coût par saison et par ville visitée est chiffré (lectures, écritures, octets).
 
 **Dépend de.** V4-262 (le banc dira ce que coûte un rattrapage de saison aujourd'hui).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/vie-du-monde.md` §20 : qui a un fil (trois cercles, quarante par ville, quatre cents par partie) ; ce qu'il porte ; le pas à la saison, **rejoué** à graine fixe et non gardé.
+- La chaîne matérielle en six crans ; onze pentes (les sept existantes et quatre nouvelles, honnêtes, à seuil bas) ; la remontée, y compris par le personnage.
+- Dix événements de vie avec leur cause ; qui tient à qui et pourquoi ; huit gestes du personnage qui pèsent d'abord ; ce qui se voit à la revisite.
+- **Le rangement** : aucune migration proposée. Un fait dit est épinglé au journal de la partie et sur la page ; un état de présence va dans `life_agenda` (source `event`, déjà prévue). V4-274 s'arrête si cela ne suffit pas.
+- Le gel : pas une couche du pas annuel, aucun agrégat de ville changé. Réglage de monde `vies` (`figees` par défaut).
+- Le coût chiffré (§20.10) : aucune lecture de plus, trois écritures au plus par revisite, 150 octets par fait épinglé, 300 ko au plafond. **Estimé, non mesuré.**
+- L'aubergiste et la disette, sur un an, en deux versions (§20.11).
+- ADR 0211 (proposée). Lignes directrices écrites dans V4-274 ; un ticket d'écran de plus, V4-361.
+- **Limites dites.** Aucune étude relue ; tous les seuils sont des choix maison. Le banc V4-262 n'a pas encore dit ce que coûte un rattrapage.
