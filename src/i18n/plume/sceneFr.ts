@@ -22,6 +22,14 @@ export const SCENE: readonly Lot[] = [
   // `{ou}` : le lieu, ou la pièce et son lieu.
   { lot: "arrivee", symbole: "arrivee", textes: ["Voici {ou}.", "L'arrivée se fait ici : {ou}.", "Un pas de plus, et c'est là : {ou}.", "Le décor change : {ou}.", "Nouvel endroit : {ou}."] },
   { lot: "arrivee-lieu", symbole: "arrivee", textes: ["Tout autour, {le:lieu}.", "Le chemin mène {a:lieu}.", "Voici donc {le:lieu}.", "Les pas s'arrêtent {a:lieu}."] },
+  // L'arrivée et son heure, d'un trait (V4-306).
+  { lot: "arrivee-moment", symbole: "arrivee.moment", textes: ["{ou}, {#a_cette_heure}.", "Voici {ou}, {#a_cette_heure}.", "L'arrivée se fait {#a_cette_heure} : {ou}.", "Les pas s'arrêtent {a:lieu}, {#a_cette_heure}.", "Le chemin mène {a:lieu}, {#a_cette_heure}.", "Un pas de plus, et c'est là, {#a_cette_heure} : {ou}."] },
+  { lot: "heure-aube", symbole: "a_cette_heure", si: ["moment:aube"], textes: ["au petit jour", "à l'aube", "dès l'aube"] },
+  { lot: "heure-matin", symbole: "a_cette_heure", si: ["moment:matin"], textes: ["dans la matinée", "au matin", "le matin"] },
+  { lot: "heure-midi", symbole: "a_cette_heure", si: ["moment:midi"], textes: ["vers midi", "au milieu du jour", "à l'heure de midi"] },
+  { lot: "heure-apres_midi", symbole: "a_cette_heure", si: ["moment:apres_midi"], textes: ["dans l'après-midi", "au cours de l'après-midi", "l'après-midi"] },
+  { lot: "heure-soir", symbole: "a_cette_heure", si: ["moment:soir"], textes: ["au soir", "à la fin du jour", "le soir venu"] },
+  { lot: "heure-nuit", symbole: "a_cette_heure", si: ["moment:nuit"], textes: ["de nuit", "en pleine nuit", "à la nuit tombée"] },
   // `{fond}` : une touche sensible en complément, « dans la pénombre » (V4-307).
   { lot: "arrivee-fond", symbole: "arrivee", si: ["fond"], textes: ["Voici {ou}, {fond}.", "{ou}, {fond}.", "Un pas de plus, et c'est là, {fond} : {ou}."] },
   { lot: "geste-fond", symbole: "geste.sans_air", si: ["fond"], textes: ["{fond}, {nom} {geste}.", "{nom} {geste}, {fond}.", "{nom}, {fond}, {geste}."] },
@@ -76,6 +84,9 @@ export const SCENE: readonly Lot[] = [
   { lot: "personne", symbole: "presences.aucune", textes: ["Personne d'autre ici.", "L'endroit est désert.", "Aucune autre présence."] },
   { lot: "une-presence", symbole: "presences.une", textes: ["Une seule personne est là.", "Il y a quelqu'un.", "Une présence, une seule."] },
   { lot: "presences", symbole: "presences.plusieurs", textes: ["Il y a {nombre} personnes.", "{nombre} personnes sont là.", "On compte {nombre} personnes."] },
+  // Le compte des gens, et ce que fait l'une de ces personnes.
+  { lot: "presences-geste", symbole: "presences.et_geste", textes: ["{nombre} personnes sont là, et {nom} {geste}.", "Il y a {nombre} personnes ; {nom} {geste}.", "On compte {nombre} personnes, dont une se remarque : {nom} {geste}.", "Sur {nombre} personnes, une attire l'œil : {nom} {geste}."] },
+  { lot: "une-presence-geste", symbole: "presences.une_et_geste", textes: ["Une seule personne est là : {nom} {geste}.", "Il y a quelqu'un : {nom} {geste}.", "Une présence, une seule : {nom} {geste}."] },
   // `{noms}` : une personne, ou plusieurs.
   { lot: "depart-une", symbole: "depart.une", textes: ["{noms} s'en va.", "{noms} quitte les lieux.", "Un départ : {noms}."] },
   { lot: "depart-une-accord", symbole: "depart.une", textes: ["{nom:qui} {v.passe:repartir:qui}.", "On ne voit plus {nom:qui}.", "La place {de:qui} est vide."] },
@@ -83,6 +94,8 @@ export const SCENE: readonly Lot[] = [
   { lot: "venue-une", symbole: "venue.une", textes: ["{noms} arrive.", "{noms} entre dans la scène.", "Une arrivée : {noms}."] },
   { lot: "venue-une-accord", symbole: "venue.une", textes: ["{nom:qui} vient d'arriver.", "{nom:qui} {v.passe:entrer:qui}.", "Voilà {nom:qui}."] },
   { lot: "venue-plusieurs", symbole: "venue.plusieurs", textes: ["{noms} arrivent.", "{noms} entrent dans la scène.", "Des arrivées : {noms}."] },
+  // Arriver, et faire quelque chose.
+  { lot: "venue-geste", symbole: "venue.et_geste", textes: ["{nom} arrive et {geste}.", "À peine là, {nom} {geste}.", "{nom:qui} vient d'arriver et {geste}.", "Une arrivée : {nom}, qui {geste}."] },
   // Ce que fait un présent. `{air}` : « las », « méfiant » ; sans air quand il n'a pas changé.
   { lot: "geste-air", symbole: "geste.avec_air", textes: [
     "{nom} {geste}, l'air {air}.",
@@ -99,6 +112,22 @@ export const SCENE: readonly Lot[] = [
     "De son côté, {nom} {geste}.",
     "À cet instant, {nom} {geste}.",
     "{nom}, de son côté, {geste}.",
+  ] },
+  { lot: "geste-deux", symbole: "geste.deux", textes: ["{nom} {geste}, puis {suite}.", "{nom} {geste} et {suite}.", "D'abord, {nom} {geste} ; ensuite, {suite}.", "{nom} {geste} et, l'instant d'après, {suite}."] },
+  // Deux personnes au même moment.
+  { lot: "geste-ensemble", symbole: "geste.ensemble", textes: [
+    "{nom:qui} {geste} tandis que {nom:autre} {suite}.",
+    "{nom:qui} {geste} pendant que {nom:autre} {suite}.",
+    "Pendant que {nom:qui} {geste}, {nom:autre} {suite}.",
+    "Au même moment, {nom:qui} {geste} et {nom:autre} {suite}.",
+    "{nom:qui} {geste} ; {nom:autre}, de son côté, {suite}.",
+    "{nom:qui} {geste}, et {nom:autre} {suite}.",
+    "D'un côté, {nom:qui} {geste} ; de l'autre, {nom:autre} {suite}.",
+    "Ici, {nom:qui} {geste} ; là, {nom:autre} {suite}.",
+    "On voit que {nom:qui} {geste} et que {nom:autre} {suite}.",
+    "Tandis que {nom:qui} {geste}, {nom:autre} {suite}.",
+    "Dans le même temps, {nom:qui} {geste} et {nom:autre} {suite}.",
+    "{nom:qui} {geste} alors que {nom:autre} {suite}.",
   ] },
   // Quand la même personne parle ensuite : un seul nom pour deux verbes.
   { lot: "geste-parole", symbole: "geste.puis_parole", textes: ["{nom} {geste}, puis {suite}", "D'abord, {nom} {geste} ; puis {suite}", "{nom} {geste} et, l'instant d'après, {suite}"] },

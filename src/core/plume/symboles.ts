@@ -14,6 +14,9 @@ const SCENE = {
   passage: ["duree"],
   // « @lieu » : un nom que la tournure accorde, « {a:lieu} » (V4-305). Absent dans une pièce : une autre tournure sort.
   arrivee: ["ou", "fond", "@lieu"],
+  // Deux faits en une phrase (V4-306).
+  "arrivee.moment": ["ou", "@lieu"],
+  a_cette_heure: [],
   // Une touche sensible (V4-307) : les cases viennent toutes du même champ lexical.
   touche: ["nom", "adjectif", "verbe", "image"],
   moment: [],
@@ -27,13 +30,20 @@ const SCENE = {
   "presences.aucune": [],
   "presences.une": [],
   "presences.plusieurs": ["nombre"],
+  "presences.une_et_geste": ["nom", "geste"],
+  "presences.et_geste": ["nombre", "nom", "geste"],
   "depart.une": ["noms", "@qui"],
   "depart.plusieurs": ["noms"],
   "venue.une": ["noms", "@qui"],
   "venue.plusieurs": ["noms"],
+  "venue.et_geste": ["nom", "geste", "@qui"],
   "geste.avec_air": ["nom", "geste", "air", "fond"],
   "geste.sans_air": ["nom", "geste", "fond"],
   "geste.puis_parole": ["nom", "geste", "suite"],
+  // La même personne, deux gestes.
+  "geste.deux": ["nom", "geste", "suite"],
+  // Deux personnes au même moment : la première et son geste, l'autre et la suite.
+  "geste.ensemble": ["@qui", "geste", "@autre", "suite"],
   voix: ["voix"],
 } as const;
 
