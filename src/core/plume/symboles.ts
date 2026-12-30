@@ -1,3 +1,4 @@
+import { LEXIQUE_DES_GESTES, type VerbeDeGeste } from "@/src/i18n/plume/lexiqueDesGestesFr";
 import type { SorteDeReplique } from "../rules/conversation";
 
 /**
@@ -11,7 +12,8 @@ import type { SorteDeReplique } from "../rules/conversation";
  */
 const SCENE = {
   passage: ["duree"],
-  arrivee: ["ou", "fond"],
+  // « @lieu » : un nom que la tournure accorde, « {a:lieu} » (V4-305). Absent dans une pièce : une autre tournure sort.
+  arrivee: ["ou", "fond", "@lieu"],
   // Une touche sensible (V4-307) : les cases viennent toutes du même champ lexical.
   touche: ["nom", "adjectif", "verbe", "image"],
   moment: [],
@@ -25,9 +27,9 @@ const SCENE = {
   "presences.aucune": [],
   "presences.une": [],
   "presences.plusieurs": ["nombre"],
-  "depart.une": ["noms"],
+  "depart.une": ["noms", "@qui"],
   "depart.plusieurs": ["noms"],
-  "venue.une": ["noms"],
+  "venue.une": ["noms", "@qui"],
   "venue.plusieurs": ["noms"],
   "geste.avec_air": ["nom", "geste", "air", "fond"],
   "geste.sans_air": ["nom", "geste", "fond"],
@@ -58,3 +60,11 @@ const REPLIQUES = {
 
 export const SYMBOLES = { ...SCENE, ...REPLIQUES };
 export type Symbole = keyof typeof SYMBOLES;
+
+/** Le geste du personnage (V4-319) : une famille à part, conjuguée à la personne du récit avant de servir (`gesteDuPersonnage.ts`). */
+export type SymboleDuPersonnage = `pc.${VerbeDeGeste}` | "pc_issue";
+const CASES_DU_GESTE = ["sujet", "cible", "a_cible", "de_cible", "objet", "paroles"];
+export const SYMBOLES_DU_PERSONNAGE: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(Object.keys(LEXIQUE_DES_GESTES).map((v) => [`pc.${v}`, CASES_DU_GESTE])),
+  pc_issue: ["sujet"],
+};

@@ -1,11 +1,14 @@
 import "server-only";
+import { aNom } from "@/src/core/plume/accord";
+import { ref, type FaitNarrable } from "@/src/core/plume/fait";
+import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { isDying, UNCONSCIOUS } from "@/src/core/rules/deathSaves";
 
 /** Ce que le tour devient pour un personnage à terre : un jet contre la mort, ou rien, la partie étant finie. */
-export type TourATerre = { kind: "jet"; phrase: string } | { kind: "mort" };
+export type TourATerre = { kind: "jet"; phrase: string; types: readonly FaitNarrable[] } | { kind: "mort" };
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { advanceSceneTime, pieceCourante } from "@/src/core/rules/scene";
 import { pieceDeCaptivite } from "@/src/core/rules/rooms";
@@ -43,7 +46,10 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : une lecture de l'état de jeu par tour en partie ;
  * le jet lui-même seulement quand il est mourant.
  */
-export async function jetContreLaMortDuTour(
+/** Le tour n'est pas ouvert : le jet a son recueil, que l'action libre du tour journalise. */
+export const jetContreLaMortDuTour: typeof jouerLeJetContreLaMort = (...p) => recueillir(() => jouerLeJetContreLaMort(...p));
+
+async function jouerLeJetContreLaMort(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string; callerId: string; locale: Locale }
 ): Promise<TourATerre | null> {
@@ -62,12 +68,12 @@ export async function jetContreLaMortDuTour(
     }
   }
 
-  const compte = `réussites ${jet.deathSaves.success}/3, échecs ${jet.deathSaves.fail}/3`;
-  const phrase = (texte: string): TourATerre => ({ kind: "jet", phrase: texte });
-  if (jet.revived) return phrase(`Jet contre la mort : ${jet.natural >= 20 ? "20 naturel" : `${jet.natural}, qui vaut un 20 (Survivant)`} — se relève avec 1 PV.`);
-  if (jet.dead) return phrase(`Jet contre la mort : ${jet.natural} — échec (${compte}). Mort : la partie est terminée.`);
-  if (jet.stabilized) return phrase(`Jet contre la mort : ${jet.natural} — réussite (${compte}). Stabilisé·e, hors de danger mais inconscient·e.`);
-  return phrase(`Jet contre la mort : ${jet.natural} — ${jet.natural >= 10 ? "réussite" : jet.natural === 1 ? "1 naturel, deux échecs" : "échec"} (${compte}).`);
+  const phrase = (texte: string): TourATerre => ({ kind: "jet", phrase: texte, types: faitsRecueillis() });
+  const mesures = { de: jet.natural, reussites: jet.deathSaves.success, echecs: jet.deathSaves.fail, sur: 3 };
+  if (jet.revived) return phrase(dire({ sorte: "jet_mort_releve", issue: "critique", mesures: { de: jet.natural, soin: 1 } }));
+  if (jet.dead) return phrase(dire({ sorte: "jet_mort_fatal", issue: "echec", mesures }));
+  if (jet.stabilized) return phrase(dire({ sorte: "jet_mort_stabilise", issue: "reussite", mesures }));
+  return phrase(dire({ sorte: "jet_mort", issue: jet.natural >= 10 ? "reussite" : jet.natural === 1 ? "fumble" : "echec", mesures }));
 }
 
 /** Le fait du tour, et le sac du voleur tel qu'il était, pour « Annuler ce tour ». */
@@ -98,28 +104,32 @@ export async function sortDuPersonnageVaincu(
   const ecrire = (patch: Parameters<typeof applyRuntimeStateChange>[1]["patch"], note: string) =>
     applyRuntimeStateChange(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId, patch, note, sessionId, actor: "system", actorUserId: null });
 
+  const vainqueur = ref(params.vainqueurEntityId ?? "", params.vainqueur);
+  const vaincu = ref(params.pjEntityId, params.pjLabel, { estLePersonnage: true });
+  const eux = { acteur: vainqueur, cible: vaincu };
+
   if (params.sort === "capture") {
     const conditions = etat.conditions.includes("restrained") ? etat.conditions : [...etat.conditions, "restrained"];
     await ecrire({ conditions, death_saves: etat.death_saves.fail >= 3 ? etat.death_saves : { success: 3, fail: etat.death_saves.fail } }, `Capturé par ${params.vainqueur}`);
-    return { fait: `${params.vainqueur} ligote ${params.pjLabel} (Entravé·e) et panse ses plaies : capturé·e.` };
+    return { fait: dire({ sorte: "capture", ...eux }) };
   }
   if (params.sort === "acheve") {
     await ecrire({ death_saves: { success: 0, fail: 3 } }, `Achevé par ${params.vainqueur}`);
-    return { fait: `${params.vainqueur} achève ${params.pjLabel}. Mort : la partie est terminée.` };
+    return { fait: dire({ sorte: "achevement", ...eux }) };
   }
   if (params.sort === "detrousse") {
-    if (!params.vainqueurEntityId) return { fait: `${params.vainqueur} fouille ${params.pjLabel}, sans rien emporter.` };
+    if (!params.vainqueurEntityId) return { fait: dire({ sorte: "fouille_sans_prise", ...eux }) };
     const [systeme, sac, sacDuVoleur] = await Promise.all([
       readCurrencySystemForEntity(supabase, { entityId: params.pjEntityId, campaignId: params.campaignId }),
       readInventorySnapshot(supabase, params.pjEntityId),
       readInventorySnapshot(supabase, params.vainqueurEntityId),
     ]);
     const butin = sac ? butinVisible(sac) : { give: [], receive: [], objets: 0 };
-    if (butin.give.length === 0) return { fait: `${params.vainqueur} fouille ${params.pjLabel} et ne trouve rien à prendre.` };
+    if (butin.give.length === 0) return { fait: dire({ sorte: "fouille_bredouille", ...eux }) };
     const pris = await applyTrade(supabase, { entityId: params.pjEntityId, trade: { give: butin.give, receive: [] }, actorUserId: params.callerId, system: systeme });
     if ("error" in pris || "status" in pris) {
       console.error("Détroussage non appliqué au personnage", params.pjEntityId, pris);
-      return { fait: `${params.vainqueur} fouille ${params.pjLabel}, sans rien emporter.` };
+      return { fait: dire({ sorte: "fouille_sans_prise", ...eux }) };
     }
     // Ce qui sort d'un sac entre dans l'autre, par le même règlement qu'une vente. « Annuler ce tour » remet le sac du voleur.
     const recu = await applyTrade(supabase, { entityId: params.vainqueurEntityId, trade: { give: [], receive: butin.receive }, actorUserId: params.callerId, system: systeme });
@@ -127,11 +137,11 @@ export async function sortDuPersonnageVaincu(
     const bourse = sac ? totalValueCp(sac.currency, systeme) : 0;
     const quoi = [bourse > 0 ? `sa bourse (${formatCpFr(bourse)})` : null, butin.objets > 0 ? "ce qu'il y avait dans ses mains" : null].filter(Boolean).join(" et ");
     return {
-      fait: `${params.vainqueur} détrousse ${params.pjLabel} et emporte ${quoi}.`,
+      fait: dire({ sorte: "detroussage", ...eux, texte: quoi }),
       inventaireAvant: { entity_id: params.vainqueurEntityId, inventory: sacDuVoleur },
     };
   }
-  return { fait: `${params.vainqueur} laisse ${params.pjLabel} à terre.` };
+  return { fait: dire({ sorte: "laisse_a_terre", ...eux }) };
 }
 
 /**
@@ -145,7 +155,10 @@ async function reveilDuStabilise(
   conditions: string[]
 ): Promise<TourATerre> {
   const scene = await getSceneState(supabase, params.campaignId);
-  if (!scene || scene.activeCombatId) return { kind: "jet", phrase: "Inconscient·e mais stabilisé·e : rien à faire ce tour." };
+  if (!scene || scene.activeCombatId) {
+    const phrase = dire({ sorte: "tour_inconscient" });
+    return { kind: "jet", phrase, types: faitsRecueillis() };
+  }
   const heures = serverRng.nextInt(4) + 1;
   await putSceneState(supabase, { campaignId: params.campaignId, state: advanceSceneTime(scene, heures * 60), updatedBy: params.callerId });
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
@@ -158,7 +171,8 @@ async function reveilDuStabilise(
     actor: "system",
     actorUserId: null,
   });
-  return { kind: "jet", phrase: `Stabilisé·e, reprend connaissance au bout de ${heures} heure${heures > 1 ? "s" : ""} (1d4) avec 1 PV.` };
+  const phrase = dire({ sorte: "reveil_du_stabilise", mesures: { heures, soin: 1 } });
+  return { kind: "jet", phrase, types: faitsRecueillis() };
 }
 
 /**
@@ -180,7 +194,8 @@ export async function emmenerEnCaptivite(
     getCampaignById(supabase, params.campaignId),
     getSceneState(supabase, params.campaignId),
   ]);
-  if (!avant || !campagne) return `${params.gardeLabel} garde ${params.pjLabel} sous bonne garde.`;
+  const eux = { acteur: ref(params.gardeEntityId, params.gardeLabel), cible: ref(params.pjEntityId, params.pjLabel, { estLePersonnage: true }) };
+  if (!avant || !campagne) return dire({ sorte: "sous_bonne_garde", ...eux });
   const poste = liens.find((l) => l.relation_type === "works_at" && l.direction === "out" && l.other)?.other ?? null;
   if (poste && poste.id !== avant.locationId) {
     await moveSceneAfterNarration(supabase, { campaignId: params.campaignId, worldId: campagne.world_id, callerId: params.callerId, playerEntityId: params.pjEntityId, locationId: poste.id, followers: [params.gardeEntityId] });
@@ -196,14 +211,6 @@ export async function emmenerEnCaptivite(
   const enferme = pieceDeCaptivite(scene, { wikiRooms, pjId: params.pjEntityId, lieuDeGarde: poste !== null });
   await putSceneState(supabase, { campaignId: params.campaignId, state: enferme, updatedBy: params.callerId });
   const ou = pieceCourante(enferme) ?? "une pièce fermée";
-  const vers = poste && scene.locationId === poste.id ? ` ${aLieu(poste.name)}` : "";
-  return `${params.gardeLabel} emmène ${params.pjLabel}${vers} et l'enferme dans ${ou.charAt(0).toLowerCase()}${ou.slice(1)}.`;
-}
-
-/** « à » devant un nom de lieu, contracté avec son article : au poste, aux docks, à la forge, à Valmont. */
-function aLieu(nom: string): string {
-  if (/^(la\s|l['’])/i.test(nom)) return `à ${nom.charAt(0).toLowerCase()}${nom.slice(1)}`;
-  const m = /^(le|les)\s+(.*)$/i.exec(nom);
-  if (!m) return `à ${nom}`;
-  return `${m[1]!.toLowerCase() === "le" ? "au" : "aux"} ${m[2]}`;
+  const vers = poste && scene.locationId === poste.id ? aNom(poste.name) : undefined;
+  return dire({ sorte: "emmene_captif", ...eux, moyen: { cle: "", nom: `${ou.charAt(0).toLowerCase()}${ou.slice(1)}` }, ...(vers ? { texte: vers } : {}) });
 }

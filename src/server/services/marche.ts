@@ -13,7 +13,6 @@ import { GAME_SEED_NONE } from "@/src/core/worldgen/gameSeed";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { prixMultiplie, suitLePays } from "@/src/core/rules/priceList";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
-import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { natureDuPresent } from "@/src/core/worldgen/history/present";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
@@ -21,7 +20,8 @@ import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules
 import { faitDeLaReserveFr, faitDuPrixFr, portionAltereeFr } from "@/src/i18n/denreesFr";
 import { TRADE_LODGING_TERMS_FR } from "@/src/i18n/fr";
 import { LEXIQUE_DU_PAYS_FR } from "@/src/i18n/platsDuPaysFr";
-import { getBlockById, getBlockVersionForWorld, listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { getBlockVersionsForWorld, listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { lireLeMondeEtSesBlocs, TYPES_DU_MONDE } from "@/src/server/services/carteDuMonde";
 import { getLatestSceneForWorld } from "@/src/server/repos/sceneStates";
 import { getCalendar } from "@/src/server/services/worlds";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -60,13 +60,13 @@ export interface MarchesGardes {
 const GARDES_MAX = 4;
 const gardes = new Map<string, Promise<MarchesGardes | null>>();
 
-async function calculer(supabase: TypedClient, blockId: string): Promise<MarchesGardes | null> {
-  const bloc = await getBlockById(supabase, blockId);
-  const lu = zGeneratedWorldBlockData.safeParse(bloc?.data);
-  if (!lu.success) {
-    console.error("Marché : carte du monde illisible, les prix restent ceux de base", blockId, lu.error.issues.slice(0, 3));
+async function calculer(supabase: TypedClient, timelineId: string): Promise<MarchesGardes | null> {
+  const carte = (await lireLeMondeEtSesBlocs(supabase, timelineId)).carte;
+  if (!carte) {
+    console.error("Marché : carte du monde illisible, les prix restent ceux de base", timelineId);
     return null;
   }
+  const lu = { data: carte.map };
   const commerce = commerceDuMonde(lu.data.world, lu.data.history);
   const parVille = new Map<string, Marche | null>();
   return {
@@ -87,12 +87,14 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
 
 /** Le commerce du monde, gardé en mémoire ; `null` pour qui ne peut pas lire la carte, ou sans carte. */
 export async function marchesDe(supabase: TypedClient, worldId: string): Promise<MarchesGardes | null> {
-  const tete = await getBlockVersionForWorld(supabase, worldId, "generated_world");
+  // V4-285 : le monde tient en trois blocs ; la clé dit la version de chacun (une saison change les prix d'une famine).
+  const tetes = await getBlockVersionsForWorld(supabase, worldId, TYPES_DU_MONDE);
+  const tete = tetes.find((t) => t.blockType === "generated_world");
   if (!tete) return null;
-  const cle = `${tete.id}:${tete.version}`;
+  const cle = TYPES_DU_MONDE.map((type) => tetes.filter((t) => t.blockType === type && t.entityId === tete.entityId).map((t) => `${t.id}:${t.version}`).join(",")).join("|");
   const garde = gardes.get(cle);
   if (garde) return garde;
-  const calcul = calculer(supabase, tete.id);
+  const calcul = calculer(supabase, tete.entityId);
   gardes.set(cle, calcul);
   // Une lecture ratée ne se garde pas : la prochaine réessaie.
   calcul.catch(() => gardes.delete(cle));

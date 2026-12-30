@@ -1,4 +1,5 @@
 import { SeededRng } from "../dice/rng";
+import { fait, ref, type FaitNarrable } from "../plume/fait";
 import { tirerLaVoix } from "../plume/voix";
 import { bandTierFor } from "../psyche/bands";
 import { PERSONALITY_POLE_KEYS, RELATIONSHIP_AXIS_KEYS, type PersonalityPoleKey } from "../psyche/keys";
@@ -101,6 +102,8 @@ export interface FaitDePresent {
 
 export interface PresentsTires {
   faits: FaitDePresent[];
+  /** V4-303 : les mêmes faits, en données. */
+  types: FaitNarrable[];
   /** L'air de chaque présent, à garder dans la scène. */
   humeurs: { id: string; humeur: string }[];
   /** Une façon de parler tirée pour la première fois (`nouvelle`, à écrire sur la fiche) ou simplement entendue. */
@@ -230,6 +233,7 @@ export function tirerLesPresents(t: TirageDesPresents): PresentsTires {
   }
 
   const faits: FaitDePresent[] = [];
+  const types: FaitNarrable[] = [];
   const objetsAAjouter: PresentsTires["objetsAAjouter"] = [];
   let parole: PresentsTires["parole"] = null;
   const pris = new Set<string>();
@@ -260,9 +264,14 @@ export function tirerLesPresents(t: TirageDesPresents): PresentsTires {
     }
     const montre = airDe.get(p.id)!;
     const air = interpelle || montre !== p.humeur ? montre : null;
-    faits.push({ id: p.id, nom: p.name, air, voix, texte: `${p.name} ${geste.texte}${air ? `, l'air ${air}` : ""}.${voix ? ` Sa façon de parler : ${voix}.` : ""}`, geste: geste.texte });
+    const acteur = ref(p.id, p.name);
+    const texte = [
+      fait(types, { sorte: "geste_d_un_present", acteur, texte: geste.texte, ...(air ? { moyen: { cle: "air", nom: air } } : {}) }),
+      ...(voix ? [fait(types, { sorte: "facon_de_parler", acteur, texte: voix })] : []),
+    ].join(" ");
+    faits.push({ id: p.id, nom: p.name, air, voix, texte, geste: geste.texte });
   }
-  return { faits, humeurs, parole, objetsAAjouter, fiches: t.presents.filter((p) => p.aUneFiche).map((p) => p.id), tentative };
+  return { faits, types, humeurs, parole, objetsAAjouter, fiches: t.presents.filter((p) => p.aUneFiche).map((p) => p.id), tentative };
 }
 
 /** Le décor en entrant : deux repères du plan au plus, et une sortie. Rien qui n'y soit. */

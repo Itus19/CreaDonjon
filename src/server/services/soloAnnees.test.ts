@@ -41,7 +41,10 @@ vi.mock("@/src/server/repos/blocks", () => ({
     types.includes("settlement")
       ? ids.filter((id) => id === "page-berton").map((id) => ({ id: "ville-berton", entity_id: id, block_type: "settlement", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: MONDE_ESSAI.sites.find((x) => x.id === "v-berton")!.settlement }))
       : [
-    { id: "gen", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: monde.world, places: [{ siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [], ...(monde.simulation ? { simulation: monde.simulation } : {}) } },
+    // V4-285 : le monde rangé en trois blocs.
+    { id: "gen", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: monde.world, places: [], factions: [] } },
+    { id: "pages", block_type: "world_pages", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, places: [{ siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [] } },
+    { id: "saison", block_type: "world_season", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, ...(monde.simulation ? { simulation: monde.simulation } : {}) } },
     { id: "bloc-frise", block_type: "timeline", version: 3, display: {}, visibility_level: "public", visibility_scope_id: null, data: { __v: 1, entries: [
       { id: "history:house:orsel:s-grania", date: an(200), kind: "founding", title: houseTitle("Orsel"), summary: "", visibility: { level: "gm", scopeId: null } },
       { id: "history:house:dren:s-vriia", date: an(210), kind: "founding", title: houseTitle("Dren"), summary: "", visibility: { level: "gm", scopeId: null } },
@@ -57,7 +60,7 @@ vi.mock("@/src/server/services/runtimeState", () => ({
 }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { id: string; data: { entries?: { id: string }[] } }) => {
-    ecrits.push(p.id === "bloc-frise" ? `frise:${(p.data.entries ?? []).filter((e) => !e.id.startsWith("history:house:")).length}` : p.id === "gen" ? "monde-genere" : `fiche:${p.id}`);
+    ecrits.push(p.id === "bloc-frise" ? `frise:${(p.data.entries ?? []).filter((e) => !e.id.startsWith("history:house:")).length}` : p.id === "gen" ? "monde-genere" : p.id === "saison" ? "saison-du-monde" : `fiche:${p.id}`);
     return { ok: true };
   },
   createBlockWithData: async () => ({ ok: true }),
@@ -126,6 +129,7 @@ describe("laisserPasserLesAnnees (V3.2-158)", () => {
     }
     expect(ecrits.some((e) => e.startsWith("frise:"))).toBe(true);
     expect(ecrits).toContain("monde-genere");
+    expect(ecrits).toContain("saison-du-monde");
     expect((apres.absence?.faits ?? []).some((f) => /Grania|Vriia/.test(f))).toBe(true);
   });
 
@@ -153,6 +157,7 @@ describe("laisserPasserLesAnnees (V3.2-158)", () => {
     monde.simulation = undefined;
     await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 300, scene, epargnes: [] });
     expect(ecrits).not.toContain("monde-genere");
+    expect(ecrits).not.toContain("saison-du-monde");
     expect(ecrits).not.toContain("fiche:ville-berton");
   });
 

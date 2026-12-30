@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fait, ref, type FaitADire, type FaitNarrable } from "../plume/fait";
 import type { DependenceBlockData, SubstanceBlockData } from "../schemas/rule-blocks/substance";
 import { MINUTES_PAR_JOUR, prochaineAube } from "./minutesDeJeu";
 
@@ -82,17 +83,30 @@ export interface Etape {
   /** Les niveaux d'Épuisement à ajouter, ou à retirer s'ils sont négatifs. */
   epuisement: number;
   faits: string[];
+  /** V4-303 : les mêmes faits, en données. */
+  types: FaitNarrable[];
 }
 
 interface Qui {
   /** Le nom du porteur et celui de la substance, pour les faits. */
   qui: string;
   nom: string;
+  /** V4-303 : leurs identifiants, pour le fait typé. */
+  porteur?: string;
+  substance?: string;
 }
 
+/** Une étape et ce qu'elle dit. */
+function etape(etat: Dependance | null, epuisement: number, ...dits: FaitADire[]): Etape {
+  const types: FaitNarrable[] = [];
+  return { etat, epuisement, faits: dits.map((f) => fait(types, f)), types };
+}
+
+/** Ce que tout fait de dépendance porte : qui, et avec quoi. */
+const de = (sorte: FaitADire["sorte"], x: Qui): FaitADire => ({ sorte, acteur: ref(x.porteur ?? "", x.qui), moyen: { cle: x.substance ?? "", nom: x.nom } });
+
 const CARACS_FR: Record<RegleDeDependance["sauvegarde"], string> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
-const jetEnMots = (r: RegleDeDependance, total: number, dd: number) => `JS de ${CARACS_FR[r.sauvegarde]} ${total} contre DD ${dd}`;
-const entre = (nom: string) => `« ${nom} »`;
+const jetDit = (r: RegleDeDependance, total: number, dd: number) => ({ sauvegarde: CARACS_FR[r.sauvegarde], mesures: { total, dd } });
 
 const premiereAubeDuManque = (r: RegleDeDependance, prise: number) => prochaineAube(prise + r.delaiJours * MINUTES_PAR_JOUR);
 const dansLaFenetre = (e: Dependance, maintenant: number) => e.prises.filter((m) => m > maintenant - e.regle.fenetreJours * MINUTES_PAR_JOUR);
@@ -123,21 +137,21 @@ export function prendreUneDose(avant: Dependance | null, regle: RegleDeDependanc
   if (deja) {
     const plusHaut = Math.max(deja.plusHaut, dd);
     const etat: Dependance = { ...sansEpuisement(base), prises, installee: { dd: plusHaut, plusHaut, prochain, reussites: 0 } };
-    const faits = deja.manque ? [`Le manque quitte ${x.qui} aussitôt.`] : [];
-    if (deja.reussites > 0) faits.push(`${x.qui} rechute : le sevrage de ${entre(x.nom)} est à reprendre.`);
-    return { etat, epuisement: -(base.epuisement ?? 0) || 0, faits, tolerance: true };
+    const dits: FaitADire[] = deja.manque ? [de("manque_quitte", x)] : [];
+    if (deja.reussites > 0) dits.push(de("rechute", x));
+    return { ...etape(etat, -(base.epuisement ?? 0) || 0, ...dits), tolerance: true };
   }
   const etat: Dependance = { ...base, prises };
-  if (prises.length < regle.premierJet) return { etat, epuisement: 0, faits: [], tolerance: false };
+  if (prises.length < regle.premierJet) return { ...etape(etat, 0), tolerance: false };
   const total = jet(regle.sauvegarde, "normal");
-  const mots = jetEnMots(regle, total, dd);
-  if (total >= dd) return { etat, epuisement: 0, faits: [`${x.qui} en a envie d'une autre, sans en dépendre (${mots}).`], tolerance: false };
-  return { etat: { ...etat, installee: { dd, plusHaut: dd, prochain, reussites: 0 } }, epuisement: 0, faits: [`${x.qui} dépend maintenant de ${entre(x.nom)} (${mots}).`], tolerance: false };
+  const jetFait = jetDit(regle, total, dd);
+  if (total >= dd) return { ...etape(etat, 0, { ...de("envie_sans_dependre", x), ...jetFait, issue: "reussite" }), tolerance: false };
+  return { ...etape({ ...etat, installee: { dd, plusHaut: dd, prochain, reussites: 0 } }, 0, { ...de("devient_dependant", x), ...jetFait, issue: "echec" }), tolerance: false };
 }
 
 /** Le manque s'arrête : son Épuisement s'en va avec lui. */
-function guerie(e: Dependance, x: Qui, pourquoi: string): Etape {
-  return { etat: null, epuisement: -(e.epuisement ?? 0) || 0, faits: [`${x.qui} ne dépend plus de ${entre(x.nom)} (${pourquoi}).`] };
+function guerie(e: Dependance, x: Qui, pourquoi: Partial<FaitADire>): Etape {
+  return etape(null, -(e.epuisement ?? 0) || 0, { ...de("ne_depend_plus", x), ...pourquoi });
 }
 
 function soulagee(i: Installee): Installee {
@@ -152,32 +166,33 @@ export function passerLeTemps(avant: Dependance, jusqua: number, x: Qui, jet: Je
   const r = avant.regle;
   let etat = avant;
   let epuisement = 0;
-  const faits: string[] = [];
+  const dits: FaitADire[] = [];
   while (etat.installee && etat.installee.prochain <= jusqua) {
     const i = etat.installee;
     const total = jet(r.sauvegarde, i.avantage ? "advantage" : "normal");
-    const mots = jetEnMots(r, total, i.dd);
+    const jetFait = jetDit(r, total, i.dd);
     const suite = { ...soulagee(i), dd: Math.max(r.dd, i.dd - r.parJour), prochain: i.prochain + MINUTES_PAR_JOUR };
     const pose = etat.epuisement ?? 0;
     if (total >= i.dd) {
       const reussites = i.reussites + 1;
       if (reussites >= r.reussites) {
-        const fin = guerie(etat, x, `${mots}, ${reussites} réussite${reussites > 1 ? "s" : ""} d'affilée`);
-        return { etat: null, epuisement: epuisement + fin.epuisement, faits: [...faits, ...fin.faits] };
+        const fin = guerie(etat, x, { sauvegarde: jetFait.sauvegarde, mesures: { ...jetFait.mesures, compte: reussites }, issue: "reussite" });
+        const avantLaFin = etape(null, 0, ...dits);
+        return { etat: null, epuisement: epuisement + fin.epuisement, faits: [...avantLaFin.faits, ...fin.faits], types: [...avantLaFin.types, ...fin.types] };
       }
       epuisement -= pose;
       etat = { ...sansEpuisement(etat), installee: { ...suite, reussites } };
-      faits.push(`À l'aube, ${x.qui} tient sans ${entre(x.nom)} (${mots}, ${reussites} sur ${r.reussites}).`);
+      dits.push({ ...de("tient_sans_sa_substance", x), sauvegarde: jetFait.sauvegarde, mesures: { ...jetFait.mesures, compte: reussites, sur: r.reussites }, issue: "reussite" });
       continue;
     }
     // Le manque ne s'empile pas d'une aube à l'autre : il remonte seulement à ce que dit son degré.
     const voulu = "epuisement" in r.manque ? r.manque.epuisement : 0;
     epuisement += voulu - pose;
     etat = { ...sansEpuisement(etat), ...(voulu > 0 ? { epuisement: voulu } : {}), installee: { ...suite, reussites: 0, manque: true } };
-    faits.push(`À l'aube, ${x.qui} est en manque de ${entre(x.nom)} (${mots}) : ${manqueEnMots(r)} jusqu'à la prochaine aube.`);
+    dits.push({ ...de("en_manque", x), ...jetFait, issue: "echec", texte: manqueEnMots(r) });
   }
-  if (!etat.installee && dansLaFenetre(etat, jusqua).length === 0) return { etat: null, epuisement, faits };
-  return { etat, epuisement, faits };
+  if (!etat.installee && dansLaFenetre(etat, jusqua).length === 0) return etape(null, epuisement, ...dits);
+  return etape(etat, epuisement, ...dits);
 }
 
 /** Un Repos long a retiré un niveau d'Épuisement : c'est celui du manque, quand il n'est pas tenace. */
@@ -192,21 +207,21 @@ export const epuisementTenace = (e: Dependance): number => ("epuisement" in e.re
 /** Un sort de soin : Restauration partielle vaut une réussite et lève l'effet du jour ; les plus fortes guérissent. */
 export function soignerParUnSort(e: Dependance, sort: "partielle" | "complete", x: Qui): Etape {
   const i = e.installee;
-  if (!i) return { etat: e, epuisement: 0, faits: [] };
-  if (sort === "complete") return guerie(e, x, "un soin magique");
+  if (!i) return etape(e, 0);
+  if (sort === "complete") return guerie(e, x, { texte: "un soin magique" });
   const reussites = i.reussites + 1;
-  if (reussites >= e.regle.reussites) return guerie(e, x, "un soin magique");
-  return {
-    etat: { ...sansEpuisement(e), installee: { ...soulagee(i), ...(i.avantage ? { avantage: true as const } : {}), reussites } },
-    epuisement: -(e.epuisement ?? 0) || 0,
-    faits: [`Le soin apaise ${x.qui}, qui tient mieux sans ${entre(x.nom)} (${reussites} sur ${e.regle.reussites}).`],
-  };
+  if (reussites >= e.regle.reussites) return guerie(e, x, { texte: "un soin magique" });
+  return etape(
+    { ...sansEpuisement(e), installee: { ...soulagee(i), ...(i.avantage ? { avantage: true as const } : {}), reussites } },
+    -(e.epuisement ?? 0) || 0,
+    { ...de("soin_apaise", x), mesures: { compte: reussites, sur: e.regle.reussites } },
+  );
 }
 
 /** Un jour de repos sous les soins de quelqu'un : réussi, l'Avantage au prochain jet. */
 export function veillerSurLeSevrage(e: Dependance, total: number, x: Qui): Etape {
-  if (!e.installee) return { etat: e, epuisement: 0, faits: [] };
-  const mots = `Médecine ${total} contre DD ${e.regle.ddDesSoins}`;
-  if (total < e.regle.ddDesSoins) return { etat: e, epuisement: 0, faits: [`Les soins n'aident pas ${x.qui} à se passer de ${entre(x.nom)} (${mots}).`] };
-  return { etat: { ...e, installee: { ...e.installee, avantage: true } }, epuisement: 0, faits: [`Les soins aident ${x.qui} à se passer de ${entre(x.nom)} (${mots}) : Avantage au prochain jet.`] };
+  if (!e.installee) return etape(e, 0);
+  const mesures = { total, dd: e.regle.ddDesSoins };
+  if (total < e.regle.ddDesSoins) return etape(e, 0, { ...de("soins_sans_effet", x), mesures, issue: "echec" });
+  return etape({ ...e, installee: { ...e.installee, avantage: true } }, 0, { ...de("soins_aident", x), mesures, issue: "reussite" });
 }

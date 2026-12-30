@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SeededRng } from "../dice/rng";
 import { PLUME, TOURNURES } from "@/src/i18n/plume";
+import { accordable } from "./accord";
 import { conditionsVraies, type Situation } from "./conditions";
 import { developper, grammaireDe, type Demande, type Lot } from "./grammaire";
 import { SYMBOLES } from "./symboles";
@@ -56,6 +57,13 @@ describe("la grammaire de tournures", () => {
     expect(dire("inconnu", 1)).toBeNull();
   });
 
+  it("un genre inconnu écarte la tournure qui l'accorde, un nom absent aussi (V4-305)", () => {
+    const g = grammaireDe([{ lot: "a", symbole: "s", textes: ["{nom:x} {v.passe:entrer:x}.", "Voilà {nom:x}.", "{le:absent}"] }]);
+    const avec = (genre: "f" | "inconnu") => cent((i) => developper(g, { symbole: "s", vraies: new Set(), noms: { x: accordable("Anna", { genre }) }, rng: new SeededRng(i) })?.texte);
+    expect(avec("inconnu")).toEqual(new Set(["Voilà Anna."]));
+    expect(avec("f")).toEqual(new Set(["Voilà Anna.", "Anna est entrée."]));
+  });
+
   it("ne développe pas une accolade venue d'un nom écrit à la main", () => {
     expect(dire("arrivee", 1, {}, { cases: { ou: "{#ouverture} {nom}" } })!.texte).toContain("{#ouverture} {nom}");
   });
@@ -76,6 +84,20 @@ describe("le vérificateur", () => {
   it("n'a rien à redire aux tournures du jeu", () => {
     expect(verifierLesTournures(TOURNURES, SYMBOLES)).toEqual([]);
     expect(PLUME.size).toBe(Object.keys(SYMBOLES).length);
+  });
+
+  it("une case accordée : son nom est au contrat, son mot au lexique, sa préposition en elle", () => {
+    const s = { ...symboles, arrivee: ["ou", "@lieu", "n"] };
+    const accord = (...textes: string[]) => verifierLesTournures([...ESSAI, { lot: "x", symbole: "arrivee", textes }], s).join("\n");
+    expect(accord("Le chemin mène {a:lieu}.", "{nom:lieu} {v.passe:entrer:lieu}, {adj:secoué:lieu}, en {chiffre:heure:n}.", "On dit que {nom:lieu} dort, vers {le:lieu}.")).toBe("");
+    expect(accord("{a:ville}")).toContain("x:0 : le nom « ville » n'est pas donné");
+    expect(accord("{chiffre:heure:jours}")).toContain("le nombre « jours » n'est pas donné");
+    expect(accord("{v:danser:lieu}")).toContain("« danser » n'est pas au lexique");
+    expect(accord("{adj:mauve:lieu}")).toContain("« mauve » n'est pas au lexique");
+    for (const t of ["{vers:lieu}", "{v:entrer}", "{v.futur:entrer:lieu}", "{a.passe:lieu}", "{le:}"]) expect(accord(t), t).toContain("case accordée mal écrite");
+    for (const t of ["Le pas mène à {le:lieu}.", "Au pied du {nom:lieu}.", "Près d'{un:lieu}."]) expect(accord(t), t).toContain("devant une case qui a le sien");
+    const seule = verifierLesTournures([{ lot: "y", symbole: "s", textes: ["{il:x} dort.", "{nom:x} {v.passe:entrer:x}."] }], { s: ["@x"] });
+    expect(seule).toEqual(["« s » n'a pas de tournure sans accord, pour un genre inconnu"]);
   });
 
   it("nomme la faute et la tournure", () => {

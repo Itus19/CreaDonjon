@@ -41,7 +41,7 @@ export interface GesteLu {
 }
 
 /** La même phrase sans accents ni majuscules, caractère pour caractère : une position vaut dans les deux. */
-function aPlat(phrase: string): string {
+export function aPlat(phrase: string): string {
   return Array.from(phrase, (c) => {
     if (c === "’") return "'";
     const nu = c.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -49,21 +49,21 @@ function aPlat(phrase: string): string {
   }).join("");
 }
 
-const vide = (s: string) => " ".repeat(s.length);
+export const vide = (s: string) => " ".repeat(s.length);
 /** Ce qui est dit n'est pas fait : les paroles citées s'effacent, sans décaler le reste. */
-const sansParoles = (s: string) => s.replace(/«[^»]*(?:»|$)|“[^”]*(?:”|$)|"[^"]*(?:"|$)/g, vide).replace(/ ?:[^]*$/u, vide);
+export const sansParoles = (s: string) => s.replace(/«[^»]*(?:»|$)|“[^”]*(?:”|$)|"[^"]*(?:"|$)/g, vide).replace(/ ?:[^]*$/u, vide);
 
 const echapper = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Un mot du lexique, suivi d'autre chose qu'une lettre (une élision finale colle au mot suivant). */
 const mot = (x: string) => `${echapper(x)}${x.endsWith("'") ? "" : "(?![\\p{L}-])"}`;
-const alternative = (mots: readonly string[]) => [...mots].sort((a, b) => b.length - a.length).map(mot).join("|");
+export const alternative = (mots: readonly string[]) => [...mots].sort((a, b) => b.length - a.length).map(mot).join("|");
 
-const CLITIQUES = "(?:(?:le|la|les|lui|leur|y|en)\\s+|l'\\s*)*";
+export const CLITIQUES = "(?:(?:le|la|les|lui|leur|y|en)\\s+|l'\\s*)*";
 const AVANT_JE = "(?:^|[^\\p{L}'])";
-const JE = new RegExp(`${AVANT_JE}(?:je\\s+|j'\\s*)`, "u");
-const PAS_ENCORE = new RegExp(`${AVANT_JE}(?:${PAS_ENCORE_FR.map(echapper).join("|")})\\s*$`, "u");
-const AUTRE_SUJET = /^(?:il|elle|on|tu|nous|vous|ils|elles|qui|que|qu'|ce|c')(?![\p{L}-])/u;
-const ENTREPRENDRE = `(?:${ENTREPRENDRE_FR.map(echapper).join("|")})\\s*`;
+export const JE = new RegExp(`${AVANT_JE}(?:je\\s+|j'\\s*)`, "u");
+export const PAS_ENCORE = new RegExp(`${AVANT_JE}(?:${PAS_ENCORE_FR.map(echapper).join("|")})\\s*$`, "u");
+export const AUTRE_SUJET = /^(?:il|elle|on|tu|nous|vous|ils|elles|qui|que|qu'|ce|c')(?![\p{L}-])/u;
+export const ENTREPRENDRE = `(?:${ENTREPRENDRE_FR.map(echapper).join("|")})\\s*`;
 
 interface Forme {
   geste: GesteDuPersonnage;

@@ -1,3 +1,4 @@
+import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import srd from "@/data/srd/srd-2024.json";
@@ -33,7 +34,17 @@ const raretes = new Map((srd as unknown as { "Magic-Items": { index: string; rar
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/blocks", () => {
   const lire = (ids: string[], types: string[]) => base.blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type));
-  return { listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => lire(ids, [type]), listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => lire(ids, types) };
+  return {
+    listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => lire(ids, [type]),
+    listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => lire(ids, types),
+    // V4-285 : le monde rangé à l'ancienne se range à sa première écriture.
+    insertBlock: async (_s: unknown, i: { entityId: string; blockType: string; data: unknown; visibilityLevel: string; displayOrder: number }) => {
+      const b: Bloc = { id: `b-${base.blocs.length}`, entity_id: i.entityId, block_type: i.blockType, version: 1, display: {}, visibility_level: i.visibilityLevel, visibility_scope_id: null, display_order: i.displayOrder, data: i.data };
+      base.blocs.push(b);
+      return structuredClone(b);
+    },
+    deleteBlock: async (_s: unknown, id: string) => void (base.blocs = base.blocs.filter((b) => b.id !== id)),
+  };
 });
 vi.mock("@/src/server/repos/worldExport", () => ({
   insertImportedBlocks: async (_s: unknown, items: { entityId: string; blockType: string; data: unknown; visibilityLevel: string; displayOrder: number }[]) => {
@@ -91,11 +102,11 @@ vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async ()
 vi.mock("@/src/server/services/rules", () => ({ resolveEntryBlocksInRulesetBatch: async (_s: unknown, _r: string, cles: string[]) => new Map(cles.map((c) => [c, c])) }));
 vi.mock("@/src/server/services/resolvedRuleset", () => ({ ficheRare: (cle: string) => ({ rarete: raretes.get(cle) ?? null }) }));
 vi.mock("@/src/server/services/maledictionsEtIdentification", () => ({ naturesDesObjets: async (_s: unknown, _r: string, cles: string[]) => new Map(cles.filter((c) => raretes.has(c)).map((c) => [c, { cle: c, nom: `Fiche ${c}` }])) }));
-vi.mock("@/src/server/services/lieuxAlentour", () => ({ lireLaCarte: async () => ({ timelineId: "frise", block: { ...carte() }, map: structuredClone(carte().data) }) }));
+vi.mock("@/src/server/services/lieuxAlentour", () => ({ lireLaCarte: async () => (await import("./carteDuMonde")).carteDesBlocs("frise", structuredClone(base.blocs) as never) }));
 vi.mock("@/src/server/services/menaces", () => ({
   fichesDeLaPartie: async () => ["Undead", "Monstrosity", "Ooze", "Construct", "Fiend"].map((type) => ({ key: type.toLowerCase(), name: type, challengeRating: 0.25, xp: 50, type })),
 }));
-vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
+vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true, canUserEditEntityById: async () => true }));
 
 const { entrerDansLeLieu, histoireDeLieuALArrivee, prendreCeQuOnATrouve, repondreSurLesLieux } = await import("./lieuxAventure");
 const { apprendreLaNature, artefactDeLaLigne } = await import("./artefactsJouables");
@@ -109,7 +120,15 @@ const aLAuberge = (jour = 20): SceneState => {
   return { ...vide, present: [{ entityId: "pj", zone: "near" }, { entityId: "hote", zone: "near" }] as unknown as SceneState["present"], life: { locationId: "auberge", placeType: "inn", settlement: { ...site.settlement, siteId }, workers: [], agenda: [], regime: null, computed: [], news: [] } as unknown as SceneState["life"] };
 };
 const demander = (text: string) => repondreSurLesLieux(supabase, { worldId: "w", campaignId: "c", callerId: "u", entityId: "pj", text });
-const donnees = () => carte().data as GeneratedWorldBlockData;
+const donnees = () => mondeBrutDesBlocs(base.blocs) as GeneratedWorldBlockData;
+/** V4-285 : change le monde là où il est rangé (les listes des pages dans leur bloc, s'il est né ; le reste sur la carte). */
+const modifier = (patch: Partial<GeneratedWorldBlockData>) => {
+  const pages = base.blocs.find((b) => b.block_type === "world_pages");
+  for (const [k, v] of Object.entries(patch)) {
+    const ou = pages && k !== "history" && k !== "world" ? pages : carte();
+    ou.data = { ...(ou.data as object), [k]: v };
+  }
+};
 const entrer = (locationId: string) => entrerDansLeLieu(supabase, { worldId: "w", campaignId: "c", callerId: "u", pcEntityId: "pj", locale: "fr", pcLevel: 3, perceptionPassive: 12, locationId });
 
 beforeEach(() => {
@@ -142,9 +161,9 @@ describe("entendre parler d'un lieu (V4-43)", () => {
     const l = lieux[0]!;
     const nomme = await demander(`Que sais-tu du lieu maudit nommé ${l.name} ?`);
     expect(nomme.facts[0]).toContain(l.name);
-    donnees().history = { ...resume, places: [[0, "Kisber", siteId, 6, l.factId, "h-1", null]] };
-    donnees().placePages = [];
-    donnees().ruinPages = [{ siteId: "h-1", entity: { kind: "entity", id: "page-ruine" } }];
+    modifier({ history: { ...resume, places: [[0, "Kisber", siteId, 6, l.factId, "h-1", null]] } });
+    modifier({ placePages: [] });
+    modifier({ ruinPages: [{ siteId: "h-1", entity: { kind: "entity", id: "page-ruine" } }] });
     await demander("Il y a des ruines ?");
     expect(donnees().placePages).toEqual([{ placeId: "lieu:0:h-1", entity: { kind: "entity", id: "page-ruine" } }]);
     expect(donnees().ruinPages).toHaveLength(1);
@@ -155,7 +174,7 @@ describe("entendre parler d'un lieu (V4-43)", () => {
     base.scene = { ...aLAuberge(), present: [] };
     expect((await demander("Des ruines ?")).facts).toEqual([]);
     base.scene = aLAuberge();
-    donnees().history = { ...resume, places: undefined };
+    modifier({ history: { ...resume, places: undefined } });
     expect((await demander("Il y a des ruines ?")).facts).toEqual([]);
   });
 
@@ -172,7 +191,7 @@ describe("y entrer et y prendre (V4-43)", () => {
     // Chaque lieu du monde d'essai, l'un après l'autre.
     let combats = 0;
     for (const [k, l] of lieux.entries()) {
-      donnees().placePages = [{ placeId: l.id, entity: { kind: "entity", id: `lieu-${k}` } }];
+      modifier({ placePages: [{ placeId: l.id, entity: { kind: "entity", id: `lieu-${k}` } }] });
       base.blocs.push({ id: `i-${k}`, entity_id: `lieu-${k}`, block_type: "infobox", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: { __v: 1, entries: [{ label: "Lieu d'aventure", value: "Tombeau" }] } });
       const attendu = contenuDuLieu(l, MONDE_ESSAI, resume);
       const surgie = await entrer(`lieu-${k}`);

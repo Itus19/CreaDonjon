@@ -13,6 +13,7 @@ import { simulateHistory } from "@/src/core/worldgen/history/simulate";
 import { compresserInstantane, decompresserInstantane, depuisInstantane, zInstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
 import { houseTitle } from "@/src/core/worldgen/history/timeline";
 import { blocHistoire } from "@/src/core/worldgen/history/histoire";
+import { rangerLeMonde } from "@/src/core/worldgen/rangementDuMonde";
 
 /**
  * V3.2-196 (PR 3) — l'année de jeu qui passe. La base est simulée en mémoire,
@@ -43,13 +44,18 @@ const lire = (id: string) => structuredClone(base.get(id)!);
 function remplir() {
   base.clear();
   const bloc = (id: string, entity_id: string, block_type: string, data: unknown, label = ""): Bloc => ({ id, entity_id, block_type, version: 1, display: { label }, visibility_level: "gm", visibility_scope_id: null, data });
-  base.set("gen", bloc("gen", "frise", "generated_world", { __v: 1, world: MONDE_ESSAI, places: [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }, { siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [{ stateId: "s-grania", entity: { kind: "entity", id: "page-grania" } }, { stateId: "s-vriia", entity: { kind: "entity", id: "page-vriia" } }], history: chronique.summary, simulation }));
+  // V4-285 : un monde rangé en trois blocs (la carte, ses pages, sa saison).
+  const range = rangerLeMonde({ __v: 1, world: MONDE_ESSAI, places: [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }, { siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [{ stateId: "s-grania", entity: { kind: "entity", id: "page-grania" } }, { stateId: "s-vriia", entity: { kind: "entity", id: "page-vriia" } }], history: chronique.summary, simulation });
+  base.set("gen", bloc("gen", "frise", "generated_world", range.carte));
+  base.set("pages", bloc("pages", "frise", "world_pages", range.pages));
+  base.set("saison", bloc("saison", "frise", "world_season", range.saison));
   base.set("bloc-frise", bloc("bloc-frise", "frise", "timeline", { __v: 1, entries: [], groupBy: "none" }));
   base.set("ville-hornver", bloc("ville-hornver", "page-hornver", "settlement", MONDE_ESSAI.sites[0]!.settlement));
   for (const page of ["grania", "vriia", "berton"]) base.set(`histoire-${page}`, bloc(`histoire-${page}`, `page-${page}`, "text", blocHistoire([{ year: 54, text: "Naissance." }]), "Histoire"));
 }
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/permissions", () => ({ canUserEditEntityById: async () => true }));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => calendrier }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 7 }));
 const noms: Record<string, string> = { "p-reine": "Isane Calmont", "p-general": "Orm" };
@@ -87,7 +93,7 @@ vi.mock("@/src/server/services/blocks", () => ({
 const { faireVivreLAnneeDeJeu } = await import("./mondeApresLePresent");
 const supabase = {} as SupabaseClient<Database>;
 const scene = (day: number) => emptyScene("page-hornver", { day, hour: 9, minute: 0 });
-const derniereAnnee = () => zInstantaneGarde.parse((base.get("gen")!.data as { simulation: unknown }).simulation).derniereAnnee;
+const derniereAnnee = () => zInstantaneGarde.parse((base.get("saison")!.data as { simulation: unknown }).simulation).derniereAnnee;
 const tick = (jourAvant: number, jour: number) => faireVivreLAnneeDeJeu(supabase, { campaignId: "c", worldId: "w", userId: "u", jourAvant, scene: scene(jour) });
 
 beforeEach(() => {
@@ -103,11 +109,13 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
     const r = await tick(AN, AN + 1);
     expect(r.passees).toBe(1);
     expect(derniereAnnee()).toBe(354);
-    expect(ecritures[0]).toBe("gen");
-    const etat = await decompresserInstantane(zInstantaneGarde.parse((base.get("gen")!.data as { simulation: unknown }).simulation));
+    // V4-285 : la saison d'abord (son instantané dit l'année vécue), puis la carte ; les pages ne bougent pas.
+    expect(ecritures.slice(0, 2)).toEqual(["saison", "gen"]);
+    const etat = await decompresserInstantane(zInstantaneGarde.parse((base.get("saison")!.data as { simulation: unknown }).simulation));
     expect(etat.etat.year).toBe(355);
     // Le résumé suit : son présent est celui de l'année nouvelle.
-    expect((base.get("gen")!.data as { history: { present: unknown } }).history.present).toBeDefined();
+    expect((base.get("saison")!.data as { present: unknown }).present).toBeDefined();
+    expect((base.get("gen")!.data as { history: { present?: unknown } }).history.present).toBeUndefined();
   });
 
   it("une seule fois : la même année refranchie (un double envoi) ne fait rien", async () => {
@@ -123,6 +131,7 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
     const [a, b] = await Promise.all([tick(AN, AN + 1), tick(AN, AN + 1)]);
     expect([a.passees, b.passees].sort()).toEqual([0, 1]);
     expect(derniereAnnee()).toBe(354);
+    expect(ecritures.filter((e) => e === "saison")).toHaveLength(1);
     expect(ecritures.filter((e) => e === "gen")).toHaveLength(1);
   });
 
@@ -140,10 +149,10 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
   });
 
   it("un monde sans état gardé ne bouge pas en cours de partie", async () => {
-    const g = base.get("gen")!;
+    const g = base.get("saison")!;
     const data = { ...(g.data as Record<string, unknown>) };
     delete data.simulation;
-    base.set("gen", { ...g, data });
+    base.set("saison", { ...g, data });
     const r = await tick(AN, AN + 1);
     expect(r.passees).toBe(0);
     expect(ecritures).toEqual([]);
@@ -162,7 +171,7 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
 });
 
 describe("ce qui s'est passé en jeu pèse sur le monde (V4-220)", () => {
-  const etatDuMonde = async () => depuisInstantane(await decompresserInstantane(zInstantaneGarde.parse((base.get("gen")!.data as { simulation: unknown }).simulation)));
+  const etatDuMonde = async () => depuisInstantane(await decompresserInstantane(zInstantaneGarde.parse((base.get("saison")!.data as { simulation: unknown }).simulation)));
   const passer = (faitsQuiPesent?: FaitQuiPese[]) => faireVivreLAnneeDeJeu(supabase, { campaignId: "c", worldId: "w", userId: "u", jourAvant: AN, scene: { ...scene(AN + 1), ...(faitsQuiPesent ? { faitsQuiPesent } : {}) } });
   const coup = (extra: Partial<PcDeedRow>): PcDeedRow => ({ id: "h1", kind: "meurtre", gravity: "marquant", placeEntityId: "page-hornver", occurredHour: 100 * 24, witnessIds: [], anonymousWitnesses: 12, victimEntityId: "p-reine", factionEntityId: null, named: true, isTrue: true, summary: "Ysolde a tué Isane Calmont.", origin: "engine", sourceEventId: null, ...extra });
   const frise = () => (base.get("bloc-frise")!.data as { entries: { id: string; title: string; date: { year: number } }[] }).entries;

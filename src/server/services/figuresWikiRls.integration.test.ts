@@ -64,7 +64,7 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
 
     const passer = async () => {
       const lue = (await lireLaCarte(client, world.id))!;
-      return creerLesPagesDesVilles(client, { worldId: world.id, userId: gm.id, timelineId: lue.timelineId, block: lue.block, map: lue.map, siteIds: [], figureSiteIds: [hornverId] });
+      return creerLesPagesDesVilles(client, { worldId: world.id, userId: gm.id, carte: lue, siteIds: [], figureSiteIds: [hornverId] });
     };
 
     const premier = await passer();

@@ -2,10 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
-import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { ALENTOUR_KM, carteProche, lieuxNommes, ruinesAPortee, sitesToReveal, type LieuDeLaCarte } from "@/src/core/worldgen/reveal";
-import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
+import { lireLeMondeEtSesBlocs, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -16,14 +15,11 @@ type TypedClient = SupabaseClient<Database>;
 /** V3.2-194 — au plus tant de ruines par arrivée : une poignée de pages (docs/QUOTAS.md). */
 const RUINES_MAX = 10;
 
-/** La carte gardée du monde (bloc `generated_world` de la frise), ou `null` pour un monde sans carte. Deux lectures. */
-export async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<{ timelineId: string; block: BlockRow; map: GeneratedWorldBlockData } | null> {
+/** La carte gardée du monde (ses trois blocs sur la frise, V4-285), ou `null` pour un monde sans carte. Deux lectures. */
+export async function lireLaCarte(supabase: TypedClient, worldId: string): Promise<CarteDuMonde | null> {
   const [timeline] = await listEntitiesByKinds(supabase, worldId, [WORLD_TIMELINE_KIND]);
   if (!timeline) return null;
-  const [block] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");
-  const map = block ? zGeneratedWorldBlockData.safeParse(block.data) : null;
-  if (!block || !map?.success) return null;
-  return { timelineId: timeline.id, block, map: map.data };
+  return (await lireLeMondeEtSesBlocs(supabase, timeline.id)).carte;
 }
 
 /**
@@ -58,7 +54,7 @@ export async function faireNaitreAlentour(supabase: TypedClient, p: { worldId: s
   // V3.2-194 : les ruines à une journée de marche naissent aussi, avec le royaume disparu qu'elles nomment.
   const ruinesPlacees = new Set((carte.map.ruinPages ?? []).map((r) => r.siteId));
   const ruinIds = carte.map.history ? ruinesAPortee(carte.map.world, carte.map.history, siteId, { radiusKm: ALENTOUR_KM, placed: ruinesPlacees, max: RUINES_MAX }) : [];
-  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds, ruinIds, figureSiteIds: [siteId] });
+  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, carte, siteIds, ruinIds, figureSiteIds: [siteId] });
   if (!nes.ok) {
     console.error("Lieux alentour : les pages n'ont pas pu naître", p.worldId, siteId, nes.reason);
     return p.scene;
@@ -96,7 +92,7 @@ export async function lieuxDeLaCarteNommes(
     if (carte && (await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) {
       const placees = new Map(carte.map.places.map((pl) => [pl.siteId, pl.entity.id]));
       const aCreer = sansPage.filter((l) => !placees.has(l.siteId)).map((l) => l.siteId);
-      const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, siteIds: aCreer });
+      const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, carte, siteIds: aCreer });
       if (nes.ok) aCreer.forEach((id, k) => nes.created[k] && placees.set(id, nes.created[k]!.id));
       else console.error("Lieu nommé : la page n'a pas pu naître depuis la carte", p.worldId, aCreer, nes.reason);
       carteMaj = alentour.carte.map((l) => (l.entityId || !placees.has(l.siteId) ? l : { ...l, entityId: placees.get(l.siteId)! }));

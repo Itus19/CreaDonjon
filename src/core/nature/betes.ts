@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import { deNom } from "../rules/conduite";
+import { deNom } from "../plume/accord";
 import type { Creature } from "../voyage/rencontre";
 import { deriveSeed } from "../worldgen/seed";
 import { ANIMALS, type Animal, type AnimalRole, type ReserveFamily } from "./catalogue";

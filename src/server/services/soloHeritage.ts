@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { axesHerites, fusionnerHeritage, heritiersPossibles, relationDHeritage, type LienDHeritage } from "@/src/core/rules/heritage";
@@ -55,6 +57,7 @@ export async function recevoirHeritage(
   const defunt = await getEntityById(supabase, params.defuntId);
   const nom = defunt?.name ?? "le défunt";
   const faits: string[] = [];
+  const cible = ref(params.defuntId, nom);
 
   if (params.lien) {
     const lien = await insertRelation(supabase, {
@@ -67,9 +70,9 @@ export async function recevoirHeritage(
       createdBy: params.userId,
     });
     if (!lien.ok && lien.reason !== "duplicate") console.error("Héritage : lien non écrit", params.defuntId, params.heritierId, lien.reason);
-    faits.push(`Le personnage est ${LIEN_LIBELLE[params.lien]} de ${nom}.`);
+    faits.push(dire({ sorte: "heritier_parent", cible, moyen: { cle: params.lien, nom: LIEN_LIBELLE[params.lien] } }));
   } else {
-    faits.push(`Le personnage hérite de ${nom}.`);
+    faits.push(dire({ sorte: "heritier_simple", cible }));
   }
 
   // V4-33 : l'enfant du personnage lui ressemble, là où la page qu'a écrite la personne qui joue ne dit rien.
@@ -77,11 +80,11 @@ export async function recevoirHeritage(
     const scene = await getSceneState(supabase, params.campaignId);
     await poserLesTraitsDeFamille(supabase, { worldId: params.worldId, scene, ids: [params.heritierId], traits: TRAITS_TRANSMIS, callerId: params.userId });
     const airs = await airsDeFamille(supabase, { worldId: params.worldId, entityId: params.heritierId, connus: async () => new Set([params.defuntId]) });
-    faits.push(...airs.map((air) => `Le personnage a ${air}.`));
+    faits.push(...airs.map((air) => dire({ sorte: "air_de_famille", texte: air })));
   }
 
   const objets = await transmettreLesBiens(supabase, params);
-  if (objets !== null) faits.push(`Il ou elle reçoit tout ce qui restait à ${nom} : ${objets} objet${objets > 1 ? "s" : ""} et sa bourse, et ses dettes avec.`);
+  if (objets !== null) faits.push(dire({ sorte: "biens_recus", cible, mesures: { quantite: objets } }));
 
   const avis = await listAllAttitudesTowardTarget(supabase, { campaignId: params.campaignId, targetEntityId: params.defuntId });
   for (const a of avis) {

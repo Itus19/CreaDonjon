@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -14,7 +15,7 @@ import {
   ajouterDesRestes, ajouterUnePeau, apresLaMise, betePistee, ddDeLaPiste, fraisJusquA, issueDeLApproche, jeterLaViandeGatee, MINUTES_DE_TRAQUE, phraseDeLaPiste, phraseDesCarcasses, phraseDuDepecage, phraseSansPiste, traqueEcrite, type Depecage,
 } from "@/src/core/nature/traque";
 import { abilityModifier } from "@/src/core/rules/combat";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 import { encounterBudget } from "@/src/core/rules/encounter";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -59,8 +60,6 @@ export interface TraqueDuTour {
   piste: Piste | null;
 }
 
-const PAS_ICI = "Ici, il n'y a pas de gibier à traquer : il faut d'abord sortir dans la nature.";
-
 export async function tenterUneTraque(
   supabase: TypedClient,
   p: { scene: SceneState; texte: string; worldId: string; campaignId: string; contexte: WeatherContext; motsDuLieu: string; jetDeSurvie: () => number; niveau: number }
@@ -68,7 +67,7 @@ export async function tenterUneTraque(
   const visee = traqueEcrite(p.texte);
   if (!visee || p.scene.activeCombatId) return null;
   const pays = await paysDuTour(supabase, p);
-  if (pays === "pas_ici") return { minutes: null, contree: null, fait: PAS_ICI, piste: null };
+  if (pays === "pas_ici") return { minutes: null, contree: null, fait: dire({ sorte: "pas_de_gibier_ici" }), piste: null };
   const { contree, terrain } = pays;
   const terre = pays.marches ? empreinteDuJour(pays.marches, contree.id, p.scene.time.day, p.contexte.calendar) : TERRE_ORDINAIRE;
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
@@ -95,13 +94,13 @@ export async function approcherLaBete(
   const [admin, fiche] = await Promise.all([isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }), ficheDuSrd(supabase, p.worldId, cle)]);
   if (!admin || !fiche) {
     console.error("Traque : la bête n'a pas pu prendre corps", p.worldId, cle, { admin });
-    return { faits: ["Au bout de la piste, la bête a déjà filé."], combat: false };
+    return { faits: [dire({ sorte: "bete_deja_filee" })], combat: false };
   }
   const discretion = p.jetDeDiscretion();
   const passive = perceptionPassive(fiche);
   const issue = issueDeLApproche(bete, discretion, passive);
-  const jet = `Discrétion ${discretion} contre une Perception passive de ${passive}`;
-  if (issue === "fuite") return { faits: [`L'approche est manquée (${jet}) : la bête lève la tête et détale.`], combat: false };
+  const mesures = { total: discretion, dd: passive };
+  if (issue === "fuite") return { faits: [dire({ sorte: "approche_fuite", issue: "echec", mesures })], combat: false };
 
   const ids = await prendreCorps(supabase, {
     ...p,
@@ -116,7 +115,7 @@ export async function approcherLaBete(
     campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: ids, noms: [bete.name], but: fuit ? "survivre" : "vaincre", surpris: false, creaturesSurprises: issue === "surprise", ...(fuit ? { proies: true } : {}),
   });
   const signe = p.piste.signe ? [phraseDuSigne(p.piste.signe, 1)] : [];
-  return { faits: [issue === "surprise" ? `L'approche réussit (${jet}).` : `L'approche est manquée (${jet}) : la bête fait face.`, ...signe, ...ouvert.faits], combat: ouvert.combat };
+  return { faits: [dire(issue === "surprise" ? { sorte: "approche_reussie", issue: "reussite", mesures } : { sorte: "approche_face", issue: "echec", mesures }), ...signe, ...ouvert.faits], combat: ouvert.combat };
 }
 
 /** Le combat fini, les bêtes tuées pèsent sur la réserve et laissent une carcasse ; la scène oublie la rencontre. */
@@ -164,5 +163,5 @@ export async function jeterLesViandes(supabase: TypedClient, p: { inventaire: In
     const r = jeterLaViandeGatee(sac.inv, p.jour);
     return r.jetees.length > 0 ? { sac: { ...sac, inv: r.inv }, rendu: r.jetees } : null;
   });
-  return jetees ? [`Trop vieux pour se manger, jeté : ${jetees.join(", ")}.`] : [];
+  return jetees ? [dire({ sorte: "vivres_gates", texte: jetees.join(", ") })] : [];
 }

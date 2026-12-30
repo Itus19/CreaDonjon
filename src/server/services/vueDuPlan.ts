@@ -12,7 +12,7 @@ import { goTo } from "@/src/core/rules/scenePositions";
 import { planLight, planSight } from "@/src/core/rules/planSight";
 import { planViewOf, type PlanView } from "@/src/core/rules/planView";
 import { ARMES_DU_PNJ, auSolDeLaPiece } from "@/src/core/rules/auSol";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 import { ambientIn } from "@/src/core/rules/searchReach";
 import type { Point } from "@/src/core/rules/geometry";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";

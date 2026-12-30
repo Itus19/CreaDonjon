@@ -11,6 +11,8 @@ import { createEntity } from "@/src/server/services/entities";
 import { serverRng } from "@/src/server/services/rng";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { listSceneChoices, setScene } from "@/src/server/services/soloScene";
+import { rangerLesFaits } from "@/src/core/plume/fait";
+import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { recevoirHeritage } from "@/src/server/services/soloHeritage";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 
@@ -38,7 +40,9 @@ export type OuvertureErreur = "deja_ouverte" | "lieu_inconnu";
  * liste des lieux, la graine, la pose de scène habituelle (`setScene`), une
  * écriture de la scène et un événement de journal, puis la narration.
  */
-export async function ouvrirLaPartie(
+export const ouvrirLaPartie: typeof ouvrir = (...p) => recueillir(() => ouvrir(...p));
+
+async function ouvrir(
   supabase: TypedClient,
   params: { worldId: string; campaignId: string; userId: string; playerEntityId: string; lieuId: string | null; moment: Moment; accrocheId: string | null }
 ): Promise<{ ok: true; narree: boolean } | { error: OuvertureErreur }> {
@@ -74,6 +78,7 @@ export async function ouvrirLaPartie(
   // ADR 0130 (2c) : l'héritier ou l'héritière reçoit ce qui reste au défunt avant d'entrer en jeu ; la narration le sait.
   if (heritage) faits.push(...(await recevoirHeritage(supabase, { worldId: params.worldId, campaignId: params.campaignId, userId: params.userId, defuntId: heritage.defuntId, heritierId: params.playerEntityId, lien: heritage.lien, mois: absence?.mois ?? 0 })));
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+  const types = rangerLesFaits(faitsRecueillis(), faits);
   const evenement = await insertSessionEvent(supabase, {
     sessionId,
     seq: await nextEventSeq(supabase, sessionId),
@@ -87,6 +92,7 @@ export async function ouvrirLaPartie(
       // V3.2-213 : le nom du lieu, pour que le fil écrive la mise en contexte sans relire la fiche ; `after_absence` pour la redemander telle quelle.
       opening: { location_id: ouverture.lieu.id, location_name: ouverture.lieu.name, hour: ouverture.heure, hook: ouverture.accroche.id, after_absence: Boolean(absence) },
       changes_text: faits,
+      ...(types ? { types } : {}),
       hints_text: [],
       ignored_text: [],
     } as unknown as Json,

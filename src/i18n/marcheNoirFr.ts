@@ -26,9 +26,6 @@ export const NOIR_FR = {
   dejaLa: (nom: string) => `${nom} est là, et vend sous le manteau.`,
   aVendre: (nom: string, offres: readonly { label: string; priceCp: number }[]) =>
     offres.length > 0 ? `${nom} propose : ${offres.map((o) => `${o.label.charAt(0).toLowerCase()}${o.label.slice(1)} ${formatCpFr(o.priceCp)}`).join(", ")}.` : `${nom} n'a rien à vendre en ce moment : le commerce est libre ici.`,
-  vuEnAffaires: "Quelqu'un a vu l'échange, et la garde est prévenue.",
-  vuSansSuite: "Quelqu'un a vu l'échange, mais ici la garde ferme les yeux.",
-  saisie: (lots: readonly string[]) => `La garde saisit la marchandise interdite : ${lots.join(", ")}.`,
   // La porte d'une ville.
   cache: "Le personnage cache ce qu'il porte : à la prochaine porte, il ne déclarera rien.",
   porteLibre: "À la porte de la ville, la garde laisse passer le personnage sans fouiller ce qu'il porte, qui est interdit ici.",

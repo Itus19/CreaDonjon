@@ -83,6 +83,9 @@ Règles.
 - `phraseParDefaut(fait)` redonne la phrase d'aujourd'hui : si une tournure manque, le texte retombe dessus, sans trou.
 - **Le poids au journal.** Le fait se range en clés courtes, sans sa phrase. Il est sous `types` dans le `payload` de l'événement, à côté des `facts` montrés, dont il garde le rang. Plafond : deux fois les octets d'un tour d'aujourd'hui ; un jet passe de 458 à 667 octets (× 1,46), et un test tient le plafond.
 
+- **Le recueil.** Pendant un tour, un service écrit `dire({...})` (`src/server/services/recueilDesFaits.ts`) : la phrase va où elle allait, le fait se range dans le recueil du tour, et l'événement garde ceux dont il montre la phrase. Un module du noyau, lui, reçoit ou rend ses `types`, et le service les verse par `recevoir`.
+- **La liste codée** est `PHRASES_DES_FAITS` (`src/i18n/plume/faits/`, un fichier par famille, 174 sortes) : elle fait foi sur les noms ci-dessous, donnés à titre d'intention pour ce qui reste à convertir.
+
 Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets et les gestes hors combat, **codés** (`action_libre`, `jet`, `reussite_evidente`, `reussite_automatique`, `echec_automatique`, `sans_jet`, `tentative`, `tentative_secrete`, `piste_effacee`, `desamorcage`, `desamorcage_vain`, `rien_a_desamorcer`, `degagement`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
 
 ## 3. Le contexte du tour
@@ -191,12 +194,13 @@ Les cases d'un texte :
 |---|---|
 | `{cle}` | un texte déjà fait, donné par le fait (`{geste}`, `{duree}`), tel quel |
 | `{#symbole}` | développe un autre symbole (emboîtement, profondeur bornée à 4) |
-| `{nom:x}` | le nom, le pronom ou la reprise de `x`, selon le plan |
+| `{nom:x}` | le nom de `x`, ou « tu », « vous » quand le récit lui parle ; la reprise vient avec le plan (V4-306) |
+| `{il:x}` | le pronom : « il », « elle », « iel », « tu », « vous » |
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
-| `{v:verbe:x}` | le verbe conjugué, accordé avec `x` |
+| `{v:verbe:x}` | le verbe au présent, accordé avec `x` ; `{v.imparfait:…}`, `{v.passe:…}` pour les deux autres temps |
 | `{adj:mot:x}` | l'adjectif ou le participe accordé avec `x` |
 | `{fond}` | une touche sensible en complément : « dans la pénombre » (§5) |
-| `{chiffre:cle}` | un nombre écrit comme on le dit (« six », « une dizaine ») |
+| `{chiffre:mot:cle}` | un nombre exact et ce qu'il compte : « une heure », « seize jours », « 24 jours » |
 
 Le choix, à graine fixe (partie, tour, identifiant du fait) :
 
@@ -210,14 +214,14 @@ Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gard�
 
 ## 7. L'accord (V4-305)
 
-`accord.ts` reçoit la tournure développée et rend la phrase.
+**Codé** (`src/core/plume/accord.ts`). La grammaire lui donne chaque case accordée et le nom `x` que l'appelant fournit (`noms`) ; il rend la forme, ou rien, et la grammaire prend alors une autre tournure. Au contrat d'un symbole, un nom accordé s'écrit `@x`.
 
-- **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom propre généré reçoit ces trois traits de son générateur ; un nom de fiche écrit à la main prend le genre de la fiche, et son initiale se déduit de l'orthographe.
+- **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom se lit tel qu'il est écrit, sans rien stocker : son article dit son genre et son nombre (« Le Fanal », « une rousse ») ; sans article, son premier mot s'il est au lexique (« Auberge du Pont ») ; sinon le genre de la fiche. L'initiale se déduit de l'orthographe et d'une liste de h aspirés.
 - **Élision et contraction** : `le`, `la`, `de`, `que`, `ne`, `je`, `se` devant voyelle ou h muet ; `à le` → `au`, `de les` → `des`, etc.
 - **Adjectifs et participes** : quatre formes au lexique, plus la forme neutre choisie par le projet (point médian) quand le genre est `n`.
 - **Verbes** : présent, imparfait, passé composé. Le récit est au présent (comme le texte de scène d'aujourd'hui) ; l'imparfait et le passé composé servent aux rappels (§10) et aux résumés. Les verbes réguliers se conjuguent par règle, les irréguliers sont listés au lexique.
 - **La personne du récit** : `tu`, `vous` ou `il` pour le personnage ; une case `{nom:x}` dont `x` est le personnage rend le bon pronom et accorde le verbe.
-- **La ponctuation** : majuscule en tête, espaces insécables françaises, guillemets « ».
+- **La ponctuation** : majuscule en tête (déjà posée par qui compose la phrase) ; les espaces insécables se posent au rendu du texte (V4-306).
 
 Le lexique (`src/i18n/plume/lexiqueFr.ts`) ne contient que les mots employés par les tournures. Un mot employé et absent fait échouer les tests.
 
@@ -382,6 +386,8 @@ Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 ### 13 bis. Le geste du personnage (V4-319)
 
 Le texte d'un tour s'ouvre sur ce que le personnage fait, redit par le moteur d'après ce qu'il a **lu** de la phrase tapée : un verbe reconnu, une cible, un moyen. Aucun mot tapé n'entre dans le récit hors des guillemets d'une parole. Ce qui n'a pas été lu n'est pas raconté.
+
+**Fait (V4-319).** Les règles tenues par `gesteDuPersonnage.ts` : la tournure dit le geste **entrepris**, jamais son résultat ; l'issue est une phrase à part (`pc_issue`), tirée de l'épreuve et de la marge, et se tait pour une recherche ou une discrétion ; un déplacement ne se raconte que s'il a eu lieu ; après un geste raté, la suite de la phrase se tait. Une tournure du personnage s'écrit une fois pour les trois personnes : « {sujet} [pousses|poussez|pousse] {cible} », sans aucun accord avec le personnage.
 
 ### 13 ter. La première vue (V4-320)
 

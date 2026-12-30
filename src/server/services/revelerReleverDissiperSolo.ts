@@ -1,4 +1,6 @@
 import "server-only";
+import type { FaitNarrable } from "@/src/core/plume/fait";
+import { recevoir } from "@/src/server/services/recueilDesFaits";
 import { emplacementRendu } from "@/src/core/rules/briseurDeSorts";
 import { liensRompus } from "@/src/server/services/maledictionsEtIdentification";
 import { modifierLeSac } from "@/src/server/services/sacEcriture";
@@ -381,7 +383,9 @@ export async function finDEffetsSolo(
       await applyRuntimeStateChange(supabase, { entityId, campaignId: p.campaignId, patch: { conditions: etatHors.conditions.filter((c) => !seuls.includes(c)) }, note: `${p.spellLabel} : états levés`, sessionId, actor: "system", actorUserId: null });
     }
   }
-  const faits = faitsDeDissipation(p.spellLabel, p.targetLabel, r, (k) => nomDEtat(k));
+  const types: FaitNarrable[] = [];
+  const faits = faitsDeDissipation(p.spellLabel, p.targetLabel, r, (k) => nomDEtat(k), types);
+  recevoir(types);
   if (p.emplacementGarde && r.ended.length === 0 && r.conditionsRemoved.length === 0) {
     const etat = await getEntityRuntimeState(supabase, p.casterEntityId, p.campaignId);
     const rendu = emplacementRendu(etat, p.emplacementGarde.niveau, p.emplacementGarde.pacte);

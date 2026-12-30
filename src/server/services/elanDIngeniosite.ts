@@ -5,7 +5,7 @@ import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { elanDIngeniositeDe, type ProfilDElanDIngeniosite } from "@/src/core/rules/declencheursDeMonstre";
 import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
