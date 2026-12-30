@@ -11,6 +11,7 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { discoverEntity, listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { grapheDesRues, minutesDeMarche } from "@/src/core/worldgen/ville/ruesDeVille";
 import { estCache } from "@/src/core/worldgen/lieuxDuVice";
+import { faireNaitreLesLieuxDeLaVille } from "@/src/server/services/lieuxDeLaVille";
 import { lireLaVille } from "@/src/server/services/villeConnue";
 
 type TypedClient = SupabaseClient<Database>;
@@ -23,14 +24,31 @@ type TypedClient = SupabaseClient<Database>;
  * retient les tronçons parcourus. Hors d'une ville, la rue est oubliée (les
  * tronçons parcourus restent, par ville).
  *
- * Rien n'est écrit ici : l'appelant (`setScene`) écrit la scène. Coût : la
+ * V4-363 : dans les rues d'une ville née de la carte, les lieux qui lui
+ * manquent (auberge, marché…) naissent d'abord, une seule fois ; un échec ne
+ * retient pas le personnage.
+ *
+ * La scène n'est pas écrite ici : l'appelant (`setScene`) l'écrit. Coût : la
  * lecture de la ville (`lireLaVille`, une à trois lectures), seulement au
- * changement de lieu ; le plan se retire de sa graine, en mémoire.
+ * changement de lieu, et une relecture quand des lieux viennent de naître ; le
+ * plan se retire de sa graine, en mémoire.
  */
-export async function marcherEnVille(supabase: TypedClient, params: { scene: SceneState; avant: string | null; edges: PartOfEdge[] }): Promise<SceneState> {
-  const { scene, edges } = params;
-  const ville = await lireLaVille(supabase, { locationId: scene.locationId, edges });
+export async function marcherEnVille(supabase: TypedClient, params: { scene: SceneState; avant: string | null; edges: PartOfEdge[]; worldId: string; userId: string }): Promise<SceneState> {
+  const { scene } = params;
+  let { edges } = params;
+  let ville = await lireLaVille(supabase, { locationId: scene.locationId, edges });
   if (!ville) return scene.street ? { ...scene, street: undefined } : scene;
+  if (scene.locationId === ville.townId) {
+    try {
+      const nes = await faireNaitreLesLieuxDeLaVille(supabase, { worldId: params.worldId, userId: params.userId, ville });
+      if (nes.length > 0) {
+        edges = [...edges, ...nes];
+        ville = (await lireLaVille(supabase, { locationId: scene.locationId, edges })) ?? ville;
+      }
+    } catch (e) {
+      console.error("Lieux de la ville non nés à l'arrivée", ville.townId, e);
+    }
+  }
 
   const lieux = new Set(ville.lieux.map((l) => l.id));
   const lieuDe = (chain: readonly string[]) => chain.find((id) => lieux.has(id)) ?? null;

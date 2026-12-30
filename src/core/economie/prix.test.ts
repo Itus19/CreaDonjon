@@ -14,6 +14,7 @@ import { coursDe, coursDeLaVille, denreeEnGros } from "./negoce";
 import { reventeIci } from "./comptoir";
 import { GENRES_DE_BANDE } from "../worldgen/bandes";
 import { ENCADRE, INTERDIT, LIBRE, TAXE, TENU } from "../worldgen/vice";
+import { NATURES_DE_RUINE } from "../worldgen/milieu";
 
 function ville(id: string, biome: Biome, extra: { alt?: number; cote?: boolean; etat?: string; pop?: number } = {}): WorldSite {
   return {
@@ -284,5 +285,24 @@ describe("V4-217 — les drogues et la loi", () => {
     const vente = { scene: null, commerce, siteId: "mine", ouvert: true };
     expect(reventeIci({ ...vente, objet: { ruleKey: null, prixCp: 100, lot: null, famille: "drugs" } }).resaleCp).toBeNull();
     expect(reventeIci({ ...vente, siteId: "plaine", objet: { ruleKey: null, prixCp: 100, lot: null, famille: "drugs" } }).resaleCp).toBeGreaterThan(0);
+  });
+});
+
+describe("V4-327 — la terre à bout", () => {
+  const rasee = histoire({ land: [["mine", NATURES_DE_RUINE.indexOf("deforestation"), 280]] });
+  it("dans une ville dont la forêt a cédé, le bois n'est plus abondant, et la raison nomme la terre", () => {
+    const avant = commerceDuMonde(MONDE, histoire({})).marche("mine")!.timber;
+    expect(["abondant", "surabondant"]).toContain(avant.niveau);
+    const apres = commerceDuMonde(MONDE, rasee).marche("mine")!.timber;
+    expect(["abondant", "surabondant"]).not.toContain(apres.niveau);
+    expect(apres.raison).toBe("terre");
+    expect(apres.coupure).toEqual({ genre: "terre", nature: "deforestation", depuis: 280 });
+    expect(faitDuPrixFr("timber", apres.raison!, apres.coupure)).toMatch(/280/);
+    // Le fer de la mine ne doit rien à la forêt.
+    expect(commerceDuMonde(MONDE, rasee).marche("mine")!.iron).toEqual(commerceDuMonde(MONDE, histoire({})).marche("mine")!.iron);
+  });
+
+  it("un monde sans terre à bout se comporte comme avant", () => {
+    expect(commerceDuMonde(MONDE, histoire({ land: [] })).marche("mine")).toEqual(commerceDuMonde(MONDE, histoire({})).marche("mine"));
   });
 });

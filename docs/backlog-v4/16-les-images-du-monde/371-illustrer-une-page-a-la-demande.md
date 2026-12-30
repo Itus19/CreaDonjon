@@ -1,4 +1,4 @@
-# ☐ V4-358 — « Illustrer » une page : quatre essais, on en garde un (proposition A) · `M` · **avec modèle IA** · Modèle conseillé : Sonnet
+# ☐ V4-371 — « Illustrer » une page : quatre essais, on en garde un (proposition A) · `M` · **avec modèle IA** · Modèle conseillé : Sonnet
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,6 +20,6 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 - [ ] Sur la page d'un lieu, quatre paysages ou intérieurs selon la sorte de lieu.
 - [ ] Un essai refusé ne laisse ni fichier ni ligne `assets`.
 
-**Dépend de.** V4-355, V4-356.
+**Dépend de.** V4-368, V4-369.
 
 **Ce qui a été fait** (à remplir à la clôture).

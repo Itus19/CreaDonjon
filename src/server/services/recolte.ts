@@ -21,7 +21,7 @@ import { TERRAIN_RULES, type TravelTerrain } from "@/src/core/voyage/terrain";
 import { exposureHere } from "@/src/core/weather/perceived";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 import type { Biome } from "@/src/core/worldgen/biomes";
-import { natureDuPresent } from "@/src/core/worldgen/history/present";
+import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/present";
 import type { WorldSite } from "@/src/core/worldgen/world";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
@@ -114,7 +114,7 @@ export async function paysDuTour(supabase: TypedClient, p: { scene: SceneState; 
   const terrainDeRoute = troncon?.terrain ?? null;
   const relief = terrainDeRoute ? reliefDuTroncon(terrainDeRoute, site) : undefined;
   const contree = site
-    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, histoire: natureDuPresent(marches?.history, site.id), ...(relief ? { relief } : {}) })
+    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, histoire: natureDuPresent(marches?.history, site.id), terre: terreDuPresent(marches?.history, site.id), ...(relief ? { relief } : {}) })
     : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
   return { contree: avecSesBetesPerdues(contree, marches?.world), terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0, marches };
 }

@@ -72,6 +72,8 @@ Les clés `zone` et `wealth` sont françaises parce qu'elles reprennent celles q
 
 Ce que la graine devient quand la ville change (incendie, guerre) reste ouvert (§10).
 
+**Les lieux ordinaires** (V4-363). Les auberges, tavernes, marché, temple, ateliers et casernes d'une ville née de la carte se tirent aussi de sa graine (`lieuxOrdinaires.ts`). Leurs pages naissent à l'arrivée du personnage ; un genre de lieu que le wiki porte déjà n'est jamais doublé.
+
 ## 5. Les biomes
 
 La liste fermée d'Azgaar's Fantasy Map Generator (ADR 0109, décision G4), pour que l'import de sa carte s'y branche sans table de traduction : `marine`, `hot_desert`, `cold_desert`, `savanna`, `grassland`, `tropical_seasonal_forest`, `temperate_deciduous_forest`, `tropical_rainforest`, `temperate_rainforest`, `taiga`, `tundra`, `glacier`, `wetland`. Constante : `BIOMES` dans `src/core/worldgen/biomes.ts`.
