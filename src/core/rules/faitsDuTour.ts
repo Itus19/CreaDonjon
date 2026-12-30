@@ -1,4 +1,6 @@
 import { DETRUIRE_FR, phraseDesReserves, RESERVES_FR } from "@/src/i18n/faitsQuiPesentFr";
+import { GESTES_DE_CONTESTATION, phraseDuGesteDeContestation } from "@/src/i18n/contestationDuTourFr";
+import { direLaCause, type PolitiquePresente } from "../worldgen/politiqueEnVille";
 import { ENTREPRENDRE_FR, PAS_ENCORE_FR } from "@/src/i18n/gestesFr";
 import type { Contagion } from "./afflictions";
 import { idDeFait, PERTE_PAR_RANG, type AgregatQuiRemonte, type FaitQuiPese, type RangDeNotable } from "../worldgen/history/sim/faits";
@@ -23,6 +25,8 @@ export interface QuandDuFait {
 export interface VilleDuFait {
   siteId: string;
   population: number;
+  /** V4-277 : le pouvoir et ce qu'on conteste ici (page de la ville). */
+  politique?: PolitiquePresente;
 }
 
 const aPlat = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’]/g, "'").replace(/œ/g, "oe");
@@ -30,30 +34,50 @@ const sansParoles = (s: string) => s.replace(/«[^»]*(?:»|$)|“[^”]*(?:”|
 const choix = (mots: readonly string[]) => `(?:${[...mots].sort((a, b) => b.length - a.length).map((m) => m.replace(/ /g, "\\s+")).join("|")})(?![\\p{L}-])`;
 const ENTREPRENDRE = `(?:${ENTREPRENDRE_FR.map((m) => (m.endsWith("'") ? m : `${m}\\s+`)).join("|")})`;
 const AVANT_JE = `(?<avant>[\\p{L}']+\\s+)?`;
-const GESTE = new RegExp(`(?:${AVANT_JE}(?<![\\p{L}])j(?:e\\s+|'\\s*)(?:${choix(DETRUIRE_FR.present)}|${ENTREPRENDRE}${choix(DETRUIRE_FR.infinitif)})|^\\s*${choix(DETRUIRE_FR.infinitif)})(?<suite>[^]*)$`, "u");
+/** Un geste à la première personne : l'un de ces verbes, et ce qui le suit. */
+const geste = (v: { present: readonly string[]; infinitif: readonly string[] }) =>
+  new RegExp(`(?:${AVANT_JE}(?<![\\p{L}])j(?:e\\s+|'\\s*)(?:${choix(v.present)}|${ENTREPRENDRE}${choix(v.infinitif)})|^\\s*${choix(v.infinitif)})(?<suite>[^]*)$`, "u");
+const DETRUIRE = geste(DETRUIRE_FR);
 const DETERMINANT = "(?:toutes?\\s+|tous\\s+)?(?:l'|(?:le|la|les|leurs?|ses?|son|sa|un|une|des|du|ces?|cette)\\s+)?(?:(?:grande?s?|vieux|vieille|petite?s?)\\s+)?";
 const TOUT = new RegExp(`^\\s*${DETERMINANT}${choix(RESERVES_FR.tout)}`, "u");
 const UN = new RegExp(`^\\s*${DETERMINANT}${choix(RESERVES_FR.un)}`, "u");
 
 /**
- * Détruire des vivres, lu dans la phrase : « un » grenier, « tout », ou `null`.
- * Prudent, comme les gestes (V4-23) : ni question, ni négation, ni hypothèse,
- * ni parole citée, ni geste d'un autre.
+ * Ce qui suit chaque geste que la phrase annonce. Prudent, comme les gestes
+ * (V4-23) : ni question, ni négation, ni hypothèse, ni parole citée, ni geste
+ * d'un autre.
  */
-export function lireDestructionDeReserves(phrase: string): "un" | "tout" | null {
+function suitesDuGeste(phrase: string, re: RegExp): string[] {
+  const out: string[] = [];
   for (const p of sansParoles(aPlat(phrase)).match(/[^.!?;…\n]+[.!?;…\n]*/gu) ?? []) {
     if (p.includes("?")) continue;
     for (const bout of p.split(/,|\s(?:et|puis|mais)\s/u)) {
-      const m = GESTE.exec(bout);
+      const m = re.exec(bout);
       if (!m) continue;
       const avant = m.groups?.avant?.trim();
       if (avant && PAS_ENCORE_FR.includes(avant)) continue;
-      const suite = m.groups?.suite ?? "";
-      if (TOUT.test(suite)) return "tout";
-      if (UN.test(suite)) return "un";
+      out.push(m.groups?.suite ?? "");
     }
   }
+  return out;
+}
+
+/** Détruire des vivres, lu dans la phrase : « un » grenier, « tout », ou `null`. */
+export function lireDestructionDeReserves(phrase: string): "un" | "tout" | null {
+  for (const suite of suitesDuGeste(phrase, DETRUIRE)) {
+    if (TOUT.test(suite)) return "tout";
+    if (UN.test(suite)) return "un";
+  }
   return null;
+}
+
+const CONTESTER = GESTES_DE_CONTESTATION.map((g) => ({ sens: g.sens, force: g.force, verbes: geste(g), objets: new RegExp(`^\\s*${DETERMINANT}${choix(g.objets)}`, "u") }));
+
+/** V4-277 — se mêler d'une loi contestée, lu dans la phrase ; `null` : rien de tel. Le geste le plus fort compte seul. */
+export function lireGesteDeContestation(phrase: string): { sens: "aider" | "briser"; force: number } | null {
+  const lus = CONTESTER.filter((g) => suitesDuGeste(phrase, g.verbes).some((suite) => g.objets.test(suite)));
+  const fort = lus.sort((a, b) => b.force - a.force)[0];
+  return fort ? { sens: fort.sens, force: fort.force } : null;
 }
 
 /** Une ville garde son grain dans un grenier pour tant d'habitants. */
@@ -98,6 +122,15 @@ export function faitsDuTour(p: { quand: QuandDuFait; ville: VilleDuFait; phrase:
     const force = partDesReserves(quoi, p.ville.population);
     faits.push({ ...commun, id: idDeFait("reserves_detruites", p.quand.annee, p.ville.siteId), genre: "reserves_detruites", force: Math.round(force * 1000) / 1000 });
     phrases.push(phraseDesReserves(force));
+  }
+  // V4-277 : sans affaire en cours dans la ville, il n'y a rien à pousser ni à briser.
+  const mele = lireGesteDeContestation(p.phrase);
+  const affaire = p.ville.politique?.contests?.[0];
+  const cause = affaire ? direLaCause(affaire) : null;
+  if (mele && cause && !tourRate(p.detail)) {
+    const genre = mele.sens === "aider" ? ("contest_helped" as const) : ("contest_broken" as const);
+    faits.push({ ...commun, id: idDeFait(genre, p.quand.annee, p.ville.siteId), genre, force: mele.force });
+    phrases.push(phraseDuGesteDeContestation(mele.sens, cause));
   }
   return { faits, phrases };
 }

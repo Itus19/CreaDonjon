@@ -234,6 +234,8 @@ const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
   choc_de_regime: "economie",
   fleau_porte: "catastrophes",
   haut_fait: "politique",
+  contest_helped: "politique",
+  contest_broken: "politique",
 };
 
 export function familleOf(event: HistoryEvent): Famille {

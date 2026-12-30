@@ -6,7 +6,7 @@ import { yearLength } from "@/src/core/calendar/sortKey";
 import { lifeDatesFromCharacter } from "@/src/core/genealogy/lifeDates";
 import { contagionDuSrd } from "@/src/core/rules/afflictions";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { argentDuTour, faitDuFleau, faitDUneMort, faitsDesChocs, faitsDesHautsFaits, faitsDuTour, lireDestructionDeReserves, victimesTuees } from "@/src/core/rules/faitsDuTour";
+import { argentDuTour, faitDuFleau, faitDUneMort, faitsDesChocs, faitsDesHautsFaits, faitsDuTour, lireDestructionDeReserves, lireGesteDeContestation, victimesTuees } from "@/src/core/rules/faitsDuTour";
 import { anneeDuJourDeJeu, saisonDeLaSimulation, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { TimelineEntry } from "@/src/core/schemas/blocks/timeline";
@@ -48,13 +48,14 @@ export async function noterLesFaitsDuTour(
   const rien = { scene: p.scene, phrases: [] };
   const siteId = villeDeLaScene(p.scene);
   if (!siteId || !p.scene.life) return rien;
+  const politique = p.scene.life.settlement.history_present?.politics;
   // La maladie prend en ville quand le personnage y passe la nuit, pas à chaque tour.
   const malade = p.scene.time.day !== p.jourDuTour && p.effets.some((e) => e.affliction?.famille === "contagion" && !e.affliction.dormante);
-  if (!malade && argentDuTour(p.detail) === 0 && lireDestructionDeReserves(p.phrase) === null) return rien;
+  if (!malade && argentDuTour(p.detail) === 0 && lireDestructionDeReserves(p.phrase) === null && !(politique?.contests && lireGesteDeContestation(p.phrase))) return rien;
 
   const quand = saisonDeLaSimulation(p.jourDuTour, await getCalendar(supabase, p.worldId));
   if (!quand) return rien;
-  const ville = { siteId, population: p.scene.life.settlement.population };
+  const ville = { siteId, population: p.scene.life.settlement.population, ...(politique ? { politique } : {}) };
   const { faits, phrases } = faitsDuTour({ quand, ville, phrase: p.phrase, detail: p.detail });
   if (malade) {
     // Un mal que le personnage ne connaît pas est masqué dans ses effets : son vrai nom se relit côté serveur.

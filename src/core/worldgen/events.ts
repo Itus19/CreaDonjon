@@ -1,5 +1,6 @@
 import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { facteurDuTrone } from "./troneEnVille";
+import { causeDeLEvenement, facteurDeLaContestation, semaineDeLAssemblee } from "./politiqueEnVille";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
@@ -119,6 +120,10 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "portes_closes", label: "Portes closes la nuit", scale: "week", place: "street", base: 0.5, sensitivity: { grip: 0.5 }, repression: true, phrase: "On ferme les portes à la nuit tombée : le trône est disputé, et l'on craint les partisans de l'autre camp.", effects: { grip: 3, prosperity: -1 } },
   { key: "recrutement", label: "Recrutement", scale: "week", place: "market", base: 0.15, sensitivity: { stability: -0.5 }, phrase: "Des sergents recrutent sur la place : on dit que le trône aura besoin de bras si la querelle tourne mal.", effects: { grip: 2, prosperity: -2 }, reach: "region" },
   { key: "greve", label: "Grève", scale: "week", place: "workshop", base: 0.02, sensitivity: { prosperity: -1.5, cohesion: -1 }, phrase: "Les ateliers d'une guilde ont cessé le travail.", effects: { prosperity: -6, cohesion: -4 } },
+  // V4-277 : une loi qu'on conteste (`facteurDeLaContestation`), et le jour où l'on s'assemble (`semaineDeLAssemblee`).
+  { key: "supplique", label: "Supplique", scale: "week", place: "market", base: 0.2, sensitivity: {}, hidden: 0.1, phrase: "On fait signer une supplique au marché ; chacun y met son nom ou sa croix.", effects: { legitimacy: -2 } },
+  { key: "refus_de_l_impot", label: "Refus de l'impôt", scale: "week", place: "street", base: 0.15, sensitivity: { grip: -0.5 }, phrase: "Des rues entières ont fermé leur porte à qui venait lever l'impôt.", effects: { legitimacy: -4, stability: -3 }, reach: "region" },
+  { key: "assemblee", label: "Jour d'assemblée", scale: "week", place: "market", base: 0, sensitivity: {}, phrase: "C'est la semaine de l'assemblée : on débat des lois sur la place, et l'on y vote.", effects: { legitimacy: 3, cohesion: 2 } },
 ];
 
 const ARRESTATION: EventType = {
@@ -159,6 +164,8 @@ export function villeDEvenements(settlement: SettlementBlockData, annee?: Repere
 export function facteurDuPresent(key: string, present: SettlementHistoryPresent | undefined): number {
   const trone = facteurDuTrone(key, present?.throne);
   if (trone !== null) return trone;
+  const conteste = facteurDeLaContestation(key, present?.politics);
+  if (conteste !== null) return conteste;
   if (key === "refugies") return present && present.refugees > 0 ? Math.min(10, present.refugees / 100) : 0;
   if (!present) return 1;
   if (key === "disette" && present.famine?.end === null) return 1 + 4 * present.famine.force;
@@ -174,6 +181,10 @@ export function facteurDuPresent(key: string, present: SettlementHistoryPresent 
  * plus ancienne).
  */
 function deLaVilleAuCalendrier(type: EventType, city: EventCity, week: number, span: number): { fois: number; from: string | null } | null {
+  if (type.key === "assemblee") {
+    const semaine = semaineDeLAssemblee(city.seed, city.present?.politics);
+    return { fois: semaine !== null && passageEnCours([semaine], week * JOURS_PAR_SEMAINE, city.annee, span) ? 1 : 0, from: null };
+  }
   const passages = city.present?.passages;
   if (passages === undefined || (type.key !== "foire" && type.key !== "refugies")) return null;
   const ici = passages.filter((p) => p.genre === type.key && passageEnCours(p.weeks, week * JOURS_PAR_SEMAINE, city.annee, span));
@@ -205,6 +216,8 @@ export interface CityEvent {
   culpritSeed?: number;
   /** V4-215 : la ville que fuient les réfugiés. */
   from?: string;
+  /** V4-277 : la loi contestée et qui la conteste, en une phrase. */
+  why?: string;
   /** Le crime qui a causé l'arrestation. */
   causeId?: string;
   /** La peine d'une arrestation, en heures. */
@@ -339,7 +352,8 @@ export function eventsOfWeek(city: EventCity, regime: RegimeValues, week: number
     }
     // V3.2-35 : au-delà d'un an d'absence, on tire par mois (`span` = 4 semaines d'un coup).
     const lambda = type.base * Math.sqrt(thousands) * regimeFactor(type, regime) * span * facteurDuPresent(type.key, city.present) * facteurDeViolence(type.key, city.present) * facteurDeLIntime(type.key, city.present);
-    out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`));
+    const why = causeDeLEvenement(type.key, city.present?.politics);
+    out.push(...draw(city, regime, type, lambda, week * 7, 12, span === 1 ? "w" : `w${span}`).map((ev) => (why === null ? ev : { ...ev, why })));
   }
   return out;
 }
@@ -388,6 +402,6 @@ export function direLEvenement(phrase: string, violenceCrue: boolean): string {
 
 /** La phrase de l'événement pour les faits établis ; un événement étouffé se dit à demi-mot. */
 export function eventPhrase(event: CityEvent): string {
-  const phrase = `${eventTypeOf(event.key)?.phrase ?? event.key}${event.from ? ` Ces gens ont quitté ${event.from}.` : ""}`;
+  const phrase = `${eventTypeOf(event.key)?.phrase ?? event.key}${event.from ? ` Ces gens ont quitté ${event.from}.` : ""}${event.why ? ` ${event.why}` : ""}`;
   return event.visibility === "stifled" ? `${phrase} (l'affaire est vite étouffée)` : phrase;
 }

@@ -1,3 +1,4 @@
+import { poigneDe } from "../../regimeAxes";
 import type { FamilleDeDenree } from "../../../economie/familles";
 import { POIGNES, RECETTE_DANS_L_HISTOIRE, type CauseDEdit, type Poigne, type Politique } from "../../../economie/politiques";
 import { RESSOURCES } from "../../milieu";
@@ -78,10 +79,6 @@ export function editsDeDepart(etats: number): EditsSim {
   return { enVigueur: Array.from({ length: etats }, () => []), dernier: new Array<number | null>(etats).fill(null) };
 }
 
-/** La poigne d'un État, de 0 à 1 : le goût de l'autorité dans sa capitale, et la stabilité qui permet de se faire obéir. */
-export function poigneDe(liberte: number, stabilite: number): number {
-  return Math.min(1, Math.max(0, 0.5 - liberte / 2 + (stabilite - 0.6) / 4));
-}
 export const nomDeLaPoigne = (p: number): Poigne => (p >= FERME ? POIGNES[0] : p < LACHE ? POIGNES[2] : POIGNES[1]);
 
 /** Ce que l'État fait d'une crise ; `null` : il laisse faire. Une guerre se nourrit de réquisitions tant qu'il reste de quoi payer ; le trésor vide, elle se finance comme une dette. */

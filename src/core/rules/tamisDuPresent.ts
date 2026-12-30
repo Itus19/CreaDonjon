@@ -98,6 +98,11 @@ const POIDS_D_UN_EVENEMENT: Record<string, { gravite: number; trace?: true }> = 
   complot_decouvert: { gravite: 0.7 },
   refugies: { gravite: 0.6, trace: true },
   greve: { gravite: 0.4, trace: true },
+  // V4-277 : une loi contestée.
+  supplique: { gravite: 0.35, trace: true },
+  refus_de_l_impot: { gravite: 0.5, trace: true },
+  assemblee: { gravite: 0.3, trace: true },
+  contestation: { gravite: 0.6 },
   // Le présent de l'histoire, venu d'ailleurs (`rumeursDeLHistoire`).
   famine: { gravite: 0.9 },
   guerre: { gravite: 1 },

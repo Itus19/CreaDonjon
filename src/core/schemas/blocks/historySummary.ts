@@ -1,5 +1,8 @@
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
+import { DEGRES } from "../../worldgen/contestation";
+import { zVestige } from "../../worldgen/politiqueEnVille";
+import { VESTIGES_MAX, zRegimeGarde } from "../../worldgen/regimeAxes";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
@@ -212,6 +215,11 @@ export const zHistoryPresent = z.object({
    * Présent, même vide, dans un monde où la parenté vit ; absent sinon.
    */
   kinship: z.array(z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])])).max(5_000).optional(),
+  /**
+   * V4-277 (specs/societes.md §2) — le régime de chaque État vivant : `[État, ses huit axes, ses vestiges, ce qu'on y conteste]`, une contestation
+   * étant `[ville, groupe, nom, loi, degré, année]`. Absent d'un monde au réglage « simple ».
+   */
+  regimes: z.array(z.tuple([zId, zRegimeGarde, z.array(zVestige).max(VESTIGES_MAX), z.array(z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200).nullable(), z.string().min(1).max(200), z.number().int().min(0).max(DEGRES.length - 1), zAnnee])).max(4)])).max(2_000).optional(),
   /**
    * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.

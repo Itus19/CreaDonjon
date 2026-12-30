@@ -1,6 +1,7 @@
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
 import type { RepereDeLAnnee } from "./passages";
+import { affaireNotoire, direLaCause } from "./politiqueEnVille";
 import { deriveSeed } from "./seed";
 import { delaiConnu, etapesDesHeures, phraseDeLaCorrection, phraseDeLaNouvelle, versionDeLaNouvelle, type DelaisDeNouvelles } from "./nouvelles";
 import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
@@ -165,13 +166,18 @@ function cheminDesNouvelles(p: { hereId: string; edges: readonly Arete[]; delais
 const GUERRE_DEFORMEE_SAUTS = 6;
 
 /** La phrase d'une rumeur du présent de l'histoire, ou `null` si elle ne vient pas jusqu'ici. */
-function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
+function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone" | "contestation", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
   const proche = sauts !== null && sauts <= 3;
   if (genre === "guerre") {
     if (proche) return `On dit que ${ville} est en guerre ; les routes de ce côté ne sont plus sûres.`;
     return sauts !== null && sauts <= GUERRE_DEFORMEE_SAUTS ? "Des voyageurs parlent d'une guerre lointaine, sans savoir dire où." : null;
   }
   if (!proche) return null;
+  if (genre === "contestation") {
+    const c = affaireNotoire(h.politics);
+    const cause = c && direLaCause(c);
+    return cause ? `On dit que cela gronde à ${ville}. ${cause}` : null;
+  }
   if (genre === "trone") return h.throne?.trouble?.kind === "regency" ? `À ${ville}, dit-on, c'est une régence qui gouverne : qui a hérité est encore enfant.` : `On dit que le trône dont dépend ${ville} est disputé ; chacun choisit son camp.`;
   if (genre === "famine") return h.famine?.end === null ? `On dit que la famine ronge ${ville} depuis l'an ${h.famine.since}.` : `On dit que ${ville} se relève à peine d'une famine.`;
   return h.epidemic?.end === null ? `Une fièvre frappe ${ville}, dit-on ; on évite d'y aller.` : `${ville} sort d'une épidémie, raconte-t-on.`;
@@ -194,12 +200,15 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
     if (chemin === null) continue;
     const { sauts, delai } = chemin;
     if (params.toWeek < delai) continue;
-    const sujets: Array<["famine" | "epidemie" | "guerre" | "trone", string | null]> = [
+    const affaire = affaireNotoire(h.politics);
+    const sujets: Array<["famine" | "epidemie" | "guerre" | "trone" | "contestation", string | null]> = [
       ["famine", h.famine?.source ?? null],
       ["epidemie", h.epidemic?.source ?? null],
       ["guerre", h.war],
       // V4-44 : la régence ou la crise d'un trône voisin.
       ["trone", h.throne?.trouble?.source ?? null],
+      // V4-277 : du refus de l'impôt à la révolte, on en parle au loin.
+      ["contestation", affaire ? `contest:${affaire.since}:${src.cityId}:${affaire.group}` : null],
     ];
     for (const [genre, source] of sujets) {
       if (!source) continue;

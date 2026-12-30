@@ -43,6 +43,7 @@ import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConve
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
 import type { SceneState } from "@/src/core/rules/scene";
 import { graineCalculee, type SceneLife } from "@/src/core/rules/sceneLife";
+import { contestationsDites, direLeRegimeDIci } from "@/src/core/worldgen/politiqueEnVille";
 import { nouvelleDuTrone, troneSuIci } from "@/src/core/worldgen/troneEnVille";
 import { esquissesIci } from "@/src/core/rules/scenePresence";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
@@ -227,7 +228,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
     },
     fixes: {
       lieu: { description: firstParagraphByEntity(textes.filter((b) => b.entity_id === scene.locationId), lecteurs.joueur).get(scene.locationId) ?? null, secret: secrets.get(scene.locationId) ?? null },
-      nouvelles: (life?.news ?? []).flatMap((n) => (n.change === "event" && n.name ? [{ id: n.id, phrase: n.name }] : [])),
+      nouvelles: [...contestationsDites(life?.settlement.history_present?.politics), ...(life?.news ?? []).flatMap((n) => (n.change === "event" && n.name ? [{ id: n.id, phrase: n.name }] : []))],
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
       proches,
@@ -246,12 +247,14 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
  */
 function troneDesNouvelles(scene: SceneState, life: SceneLife, relations: readonly { source_entity_id: string; target_entity_id: string; relation_type: unknown }[], entites: ReadonlyMap<string, EntiteDuMonde>): Pick<FaitsDesSujetsFixes, "trone"> {
   const page = life.settlement.history_present?.throne;
-  if (!page) return {};
+  // V4-277 : et qui fait la loi, là où l'histoire le sait.
+  const pouvoir = direLeRegimeDIci(life.settlement.history_present);
+  if (!page && pouvoir === null) return {};
   const cityId = life.cityId ?? null;
   const etatId = cityId ? relations.find((r) => r.source_entity_id === cityId && r.relation_type === "part_of" && entites.get(r.target_entity_id)?.kind === "faction")?.target_entity_id : undefined;
   const etat = etatId ? { id: etatId, label: entites.get(etatId)!.name } : null;
-  const su = troneSuIci(page, scene.delaisDeNouvelles, cityId, scene.time.day * 24 + scene.time.hour);
-  return { trone: { dit: nouvelleDuTrone(su, etat?.label ?? null), etat } };
+  const trone = page ? nouvelleDuTrone(troneSuIci(page, scene.delaisDeNouvelles, cityId, scene.time.day * 24 + scene.time.hour), etat?.label ?? null) : null;
+  return { trone: { dit: [trone, pouvoir].filter((x) => x !== null).join(" "), etat } };
 }
 
 async function lireLaPage(supabase: TypedClient, p: QuiParle, scene: SceneState, entiteId: string): Promise<PageDuSujet> {

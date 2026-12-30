@@ -1,3 +1,4 @@
+import { direLaContestationEnCours, direLeRegimeDIci } from "../politiqueEnVille";
 import { phraseDuTrone, phraseDuTrouble } from "../succession";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary";
@@ -9,7 +10,7 @@ import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
 import { marqueEnMots } from "../violenceEnVille";
 import { phraseDeLEdit } from "../../economie/politiques";
-import { editsDuResume, marquesDuResume, tracesDuResume, troneDuResume } from "./present";
+import { editsDuResume, marquesDuResume, politiqueDuResume, presentDe, presentPourLaVille, tracesDuResume, troneDuResume } from "./present";
 
 /**
  * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
@@ -121,6 +122,11 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       const usages = usagesDeLIntime({ intimates: resume.present?.intimates?.find((t) => t[0] === v.siteId)?.[1], mores: resume.present?.mores?.towns.find((t) => t[0] === v.siteId)?.[1], traces: tracesDuResume(resume, v.siteId) ?? [] });
       const marquants = usages === null ? [] : phrasesDesUsages(usages, usagesMarquants(usages));
       if (marquants.length > 0) lignes.push({ year: resume.presentYear, text: marquants.join(" ") });
+      // V4-277 : les lois qu'on y conteste.
+      for (const c of politiqueDuResume(resume, v.masters.at(-1)?.[1], v.siteId)?.contests ?? []) {
+        const dit = direLaContestationEnCours(c);
+        if (dit) lignes.push({ year: resume.presentYear, text: dit });
+      }
       // V4-36 : ce qu'elle garde de ses crises.
       for (const x of tracesDuResume(resume, v.siteId) ?? []) lignes.push({ year: resume.presentYear, text: `${TRACES[x.key].nom} (${origineDeLaTrace(x)}).` });
     }
@@ -142,6 +148,19 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       // V4-44 : comment on y monte sur le trône, et ce qui s'y passe.
       const trone = e.endYear === null ? troneDuResume(resume, e.stateId) : null;
       if (trone) lignes.push({ year: resume.presentYear, text: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter((x) => x !== null).join(" ") });
+      // V4-277 : qui fait la loi, qui a voix, et ce qu'on y conteste, ville par ville.
+      const auSiege = siege === undefined ? null : presentDe(siege, resume);
+      const regime = auSiege && direLeRegimeDIci(presentPourLaVille(auSiege));
+      if (regime) lignes.push({ year: resume.presentYear, text: regime });
+      if (e.endYear === null) {
+        for (const r of resume.present?.regimes ?? []) {
+          if (r[0] !== e.stateId) continue;
+          for (const [site, group, name, law, degree, since] of r[3]) {
+            const dit = direLaContestationEnCours({ group, name, law, degree, since });
+            if (dit) lignes.push({ year: resume.presentYear, text: `À ${ville(site)}, ${dit[0]!.toLowerCase()}${dit.slice(1)}` });
+          }
+        }
+      }
       // V4-87 : ce qu'il règle du commerce.
       if (e.endYear === null) for (const p of editsDuResume(resume, e.stateId)) lignes.push({ year: resume.presentYear, text: phraseDeLEdit(p) });
       // V4-36 : ses lois, celles que sa capitale tient.
