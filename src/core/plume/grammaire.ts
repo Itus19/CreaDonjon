@@ -1,4 +1,6 @@
 import type { Rng } from "../dice/rng";
+import { accoler, accorder, estAccordee, type Accordable } from "./accord";
+import type { Lexique } from "@/src/i18n/plume/lexiqueFr";
 import type { Condition } from "./conditions";
 import type { Symbole } from "./symboles";
 
@@ -10,7 +12,9 @@ import type { Symbole } from "./symboles";
  *
  * Une tournure est une DONNÉE (`src/i18n/plume/`), jamais du code. Deux cases :
  * - `{cle}` : un texte déjà fait que l'appelant fournit ;
- * - `{#symbole}` : un autre symbole, développé à son tour, avec les mêmes cases.
+ * - `{#symbole}` : un autre symbole, développé à son tour, avec les mêmes cases ;
+ * - `{de:x}`, `{v:entrer:x}`, `{adj:pris:x}`… : une forme accordée avec le nom `x`
+ *   que l'appelant fournit (`accord.ts`, V4-305).
  *
  * Module PUR.
  */
@@ -56,6 +60,10 @@ export interface Demande<S extends string = Symbole> {
   /** Ce qui est vrai dans la situation (`conditionsVraies`). */
   vraies: ReadonlySet<string>;
   cases?: Readonly<Record<string, string>>;
+  /** Les noms que la tournure accorde (V4-305). */
+  noms?: Readonly<Record<string, Accordable>>;
+  /** Un autre lexique que celui du jeu, pour les tests. */
+  lexique?: Lexique;
   /** Les tournures lues récemment : elles ne reviennent que s'il n'en reste pas d'autre. */
   dejaDites?: ReadonlySet<string>;
   /** Le tirage, à graine fixe : l'appelant la dérive de la partie, du tour et du fait. */
@@ -99,19 +107,26 @@ function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: st
 
 function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S>, profondeur: number): Developpee | null {
   const tournures = [t.id];
-  let manque = false;
   // Un seul passage : une accolade venue d'un nom écrit à la main n'est jamais développée.
-  const texte = t.texte.replace(CASE, (_, diese: string, cle: string) => {
-    if (manque) return "";
-    if (!diese) {
-      const valeur = d.cases && Object.hasOwn(d.cases, cle) ? d.cases[cle] : undefined;
-      manque = valeur === undefined;
-      return valeur ?? "";
+  let texte = "";
+  let lu = 0;
+  for (const m of t.texte.matchAll(CASE)) {
+    texte += t.texte.slice(lu, m.index);
+    lu = m.index + m[0].length;
+    const [diese, cle] = [m[1]!, m[2]!];
+    if (diese) {
+      const dedans = descendre(g, d, cle, profondeur + 1);
+      if (!dedans) return null;
+      tournures.push(...dedans.tournures);
+      texte += dedans.texte;
+    } else if (estAccordee(cle)) {
+      const valeur = accorder(cle, d, d.lexique);
+      if (valeur === null) return null;
+      texte = accoler(texte, valeur);
+    } else {
+      if (!d.cases || !Object.hasOwn(d.cases, cle)) return null;
+      texte += d.cases[cle]!;
     }
-    const dedans = descendre(g, d, cle, profondeur + 1);
-    manque = dedans === null;
-    tournures.push(...(dedans?.tournures ?? []));
-    return dedans?.texte ?? "";
-  });
-  return manque ? null : { texte, tournures };
+  }
+  return { texte: texte + t.texte.slice(lu), tournures };
 }

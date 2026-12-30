@@ -208,7 +208,7 @@ describe("V4-196 — familiarité suivie, plans, cercles, plantes", () => {
     scene = emptyScene("temple");
     particularites = { temple: { other_plane: false, teleport_circle: true } };
     const tour = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je mémorise la séquence de runes du cercle", jetDInvestigation: () => 1 });
-    expect(tour.faits[0]).toBe("Le personnage étudie le cercle permanent de Temple d'Ostral une minute et en grave la séquence de runes.");
+    expect(tour.faits[0]).toBe("Le personnage étudie le cercle permanent du Temple d'Ostral une minute et en grave la séquence de runes.");
     expect(tour.scene.cerclesConnus?.pj).toEqual([{ locationId: "temple", nom: "Temple d'Ostral" }]);
   });
 

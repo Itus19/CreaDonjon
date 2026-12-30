@@ -1,6 +1,7 @@
 import { FIL_MONTRE_FR } from "@/src/i18n/filsFr";
 import { FAITS_DE_QUETE_FR } from "@/src/i18n/quetesFr";
-import { contre, nom, puis, quoi, qui, reussi, type F, type Phrases } from "./morceaux";
+import { accoler } from "@/src/core/plume/accord";
+import { contre, de, nom, puis, quoi, qui, reussi, type F, type Phrases } from "./morceaux";
 
 /** « En préparant les plantes : … », quand c'est à l'atelier qu'on le voit. */
 const enPreparant = (f: F) => (f.circonstances?.includes("en_preparant") ? "En préparant les plantes : " : "");
@@ -20,9 +21,9 @@ export const MONDE = {
   sosie_devoile: (f) => `${enPreparant(f)}Ce n'était pas « ${texte(f)} » mais « ${quoi(f)} ».`,
   plante_nommee: (f) => `${enPreparant(f)}La plante inconnue est « ${quoi(f)} ».`,
   personne_ne_connait_les_plantes: () => "Personne ici ne s'y connaît en plantes.",
-  recolte_deja_nommee: (f) => `${qui(f)} regarde la récolte de ${nom(f.cible)} : chaque plante porte déjà son vrai nom.`,
+  recolte_deja_nommee: (f) => `${qui(f)} regarde la récolte ${de(f.cible)} : chaque plante porte déjà son vrai nom.`,
   // `texte` : le nom sous lequel le personnage la prenait, s'il se trompait.
-  plante_reconnue: (f) => `${qui(f)} reconnaît « ${quoi(f)} »${f.texte ? `, que ${nom(f.cible)} prenait pour « ${f.texte} »` : ""}.`,
+  plante_reconnue: (f) => `${qui(f)} reconnaît « ${quoi(f)} »${f.texte ? `${accoler(", que ", nom(f.cible))} prenait pour « ${f.texte} »` : ""}.`,
   pas_de_plante_inconnue: (f) => `${qui(f)} n'a pas de plante inconnue dans son sac.`,
   etude_de_plante_vaine: (f) => `${qui(f)} étudie la plante (${quoi(f)}) sans parvenir à la nommer aujourd'hui.`,
   plante_identifiee: (f) => `${qui(f)} étudie la plante : c'est « ${quoi(f)} ».`,

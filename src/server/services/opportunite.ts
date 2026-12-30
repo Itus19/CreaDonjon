@@ -50,7 +50,7 @@ import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core
 import { rollDice } from "@/src/core/dice/roll";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { sanctuaireDe } from "@/src/core/rules/renfortsPnj";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 
 /** V4-130 : une créature stupéfiée par un Coup brutal ne fait pas d'attaque d'opportunité. */
 function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1], definitions: DefinitionsDEtats): boolean {

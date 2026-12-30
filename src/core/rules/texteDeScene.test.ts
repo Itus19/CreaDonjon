@@ -43,7 +43,7 @@ describe("direLaScene", () => {
 
   it("redonne le même texte pour le même tour", () => {
     expect(direLaScene(arrivee)).toEqual(direLaScene({ ...arrivee }));
-    expect(direLaScene(arrivee)!.texte).toContain("Le Fanal");
+    expect(direLaScene(arrivee)!.texte).toContain("Fanal");
   });
 
   it("dix arrivées au même endroit donnent au moins six textes", () => {
@@ -86,7 +86,7 @@ describe("direLaScene", () => {
           const { texte } = direLaScene({ ...calme, tour: `t${i}`, ...s })!;
           expect(texte.toLowerCase()).toContain(nom.toLowerCase());
           expect(texte).toMatch(/^[\p{Lu}]/u);
-          expect(texte).not.toMatch(/[{}]|undefined| {2}|\. \p{Ll}|(?<!\p{L})(?:de|le|la|que) (?:Anna|Élie|Alix|une|l')/u);
+          expect(texte).not.toMatch(/[{}]|undefined| {2}|\. \p{Ll}|(?<!\p{L})(?:(?:de|le|la|que) (?:Anna|Élie|Alix|une)|(?:le|la) l'|(?:de|à) les? )/u);
         }
   });
 
@@ -121,7 +121,7 @@ describe("direLaScene", () => {
 
   it("dit le temps passé à partir d'une heure", () => {
     expect([60, 100, 180, 1440, 2900].map(dureeDite)).toEqual(["une heure", "deux heures", "trois heures", "un jour", "deux jours"]);
-    expect(dureeDite(15 * 60)).toBe("15 heures");
+    expect(dureeDite(15 * 60)).toBe("quinze heures");
     expect(direLaScene({ ...calme, ecoulees: 180 })!.texte.toLowerCase()).toContain("trois heures");
     expect([4, 6, 9, 12, 15, 20, 23].map(momentDuJour)).toEqual(["nuit", "aube", "matin", "midi", "apres_midi", "soir", "nuit"]);
   });

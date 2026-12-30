@@ -1,3 +1,4 @@
+import { aNom, deNom } from "./accord";
 import type { RecitPersonne } from "../campaigns/recit";
 import { SeededRng } from "../dice/rng";
 import { npcNomme } from "../ai/npcAddressed";
@@ -221,11 +222,7 @@ const GRAMMAIRES = Object.fromEntries(
 /** « à la porte », « au coffre », « du garde », « d'Anna ». L'article d'un surnom perd sa majuscule. */
 export function casesDeLaCible(nom: string): { cible: string; a_cible: string; de_cible: string } {
   const cible = nom.replace(/^(?:(?:Les?|La|Une?)(?= )|L['’])/u, (article) => article.toLowerCase());
-  const suite = (n: number) => cible.slice(n);
-  if (cible.startsWith("le ")) return { cible, a_cible: `au ${suite(3)}`, de_cible: `du ${suite(3)}` };
-  if (cible.startsWith("les ")) return { cible, a_cible: `aux ${suite(4)}`, de_cible: `des ${suite(4)}` };
-  const elide = /^[aeiouyh]/iu.test(cible.normalize("NFD"));
-  return { cible, a_cible: `à ${cible}`, de_cible: elide ? `d'${cible}` : `de ${cible}` };
+  return { cible, a_cible: aNom(cible), de_cible: deNom(cible) };
 }
 
 export interface GesteADire {

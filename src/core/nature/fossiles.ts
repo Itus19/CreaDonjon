@@ -1,6 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import { reliefDe } from "../economie/familles";
-import { deNom } from "../rules/conduite";
+import { deNom } from "../plume/accord";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import type { PlaceFossils } from "../schemas/blocks/nature";
 import { deriveSeed } from "../worldgen/seed";

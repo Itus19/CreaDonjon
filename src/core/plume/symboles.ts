@@ -12,7 +12,8 @@ import type { SorteDeReplique } from "../rules/conversation";
  */
 const SCENE = {
   passage: ["duree"],
-  arrivee: ["ou", "fond"],
+  // « @lieu » : un nom que la tournure accorde, « {a:lieu} » (V4-305). Absent dans une pièce : une autre tournure sort.
+  arrivee: ["ou", "fond", "@lieu"],
   // Une touche sensible (V4-307) : les cases viennent toutes du même champ lexical.
   touche: ["nom", "adjectif", "verbe", "image"],
   moment: [],
@@ -26,9 +27,9 @@ const SCENE = {
   "presences.aucune": [],
   "presences.une": [],
   "presences.plusieurs": ["nombre"],
-  "depart.une": ["noms"],
+  "depart.une": ["noms", "@qui"],
   "depart.plusieurs": ["noms"],
-  "venue.une": ["noms"],
+  "venue.une": ["noms", "@qui"],
   "venue.plusieurs": ["noms"],
   "geste.avec_air": ["nom", "geste", "air", "fond"],
   "geste.sans_air": ["nom", "geste", "fond"],
