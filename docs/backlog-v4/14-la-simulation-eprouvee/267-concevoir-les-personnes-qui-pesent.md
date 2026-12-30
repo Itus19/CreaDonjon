@@ -13,9 +13,16 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Coût visé et taille en instantané ; fourchettes du banc.
 
 **Critères d'acceptation**
-- [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-268.
+- [x] ADR proposé, spec écrite, « Lignes directrices » dans V4-268.
 - [ ] Options et recommandation posées à l'auteur ; son choix noté.
 
 **Dépend de.** V4-262 et V4-263 (avoir joué avant d'approfondir).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a choisi).
+- `specs/histoire-du-monde.md` §33 : les deux voies comparées, et une voie mêlée recommandée, en deux temps.
+- Une personne qui pèse est le titulaire d'un **siège** (huit sièges, trois cents vivants au plus), déduit d'une graine et d'un rang comme les chefs de bande ; elle porte un âge, une maison, quatre pôles tirés autour des mœurs de sa ville, une ambition, des rancunes (seules gardées).
+- Huit décisions : le taux d'aujourd'hui devient la pente, multipliée par un facteur borné et symétrique, sur le même tirage ; la personne est nommée comme cause.
+- **Un service, pas une couche** : le gel est respecté.
+- Le mobile après coup et ses quatre versions pour tous les autres faits ; ce que le jeu en reçoit ; le poids (onze kilo-octets au plus).
+- ADR 0212 (proposée). Lignes directrices dans V4-268 ; un ticket de plus, V4-362 (le premier temps, qui ne change aucune histoire).
+- **Limites dites.** Le nombre de sièges d'Anteau n'est pas compté, le temps n'est pas mesuré. L'article de Grinblat et Bucklew n'a pas été relu. Le choix de l'auteur est posé sur une carte.

@@ -1672,3 +1672,143 @@ La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux si
 - **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon, qui attend le banc V4-262).
 
 **Les sources.** Le budget de rencontre, les pièges, les sorts et le poids porté sont ceux des règles (SRD 5.2.1) ; la présence de tables de trésor dans le ruleset reste à vérifier. Les jeux et la méthode des cinq salles sont cités de mémoire. Les nombres de niveaux, de salles et les délais de repeuplement sont des **choix maison**, non mesurés.
+
+---
+
+## 33. Les personnes qui pèsent (V4-267, 30 décembre)
+
+Constat de l'audit du 30 décembre (§5.5) : les figures de l'histoire sont tirées **après** la simulation, d'après les événements. Personne n'a rien causé ; l'histoire est faite par des taux. Cette section dit comment quelques centaines de personnes peuvent peser, sans simuler chaque habitant et sans couche nouvelle. **Elle change les histoires simulées : elle attend le oui de l'auteur et le banc V4-262.** Décision : ADR 0212. Code : V4-362 puis V4-268.
+
+### 33.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les figures | `figuresOf` les tire du journal après coup, avec un rôle, un genre, des entrées de frise ; leurs pages (`pagesDesFigures.ts`) ; leurs légendes (§5.8) | qu'elles aient décidé quelque chose |
+| Les trônes | une loi de succession, des éligibles, un trouble (régence, crise), un mariage avec une maison voisine (`sim/trones.ts`, `successions.ts`) ; les règnes numérotés | le caractère de qui règne |
+| Les bandes | qui mène se **déduit** : une graine par bande, un rang par génération de vingt-cinq ans, plus les chefs tués par le personnage (`sim/chefs.ts`) | qu'un chef ne vaille pas un autre |
+| Les grandes maisons, les institutions, les corps, les fois | leur force, leur siège, leur histoire | une personne à leur tête |
+| La psyché | des pôles de personnalité et de convictions pour toute personne (`src/core/psyche/`), les six mœurs d'une ville | des pôles pour quelqu'un du passé |
+| Les torts | des rancunes entre personnes au présent (`intrigues/wrongs.ts`, V4-235), la famille calculée (V4-238) | des rancunes qui viennent de l'histoire |
+
+`sim/chefs.ts` donne la méthode : **une personne est un siège, une graine et un rang**. Rien d'elle n'est gardé ; la même graine redonne la même personne, dans la frise comme sur la route.
+
+### 33.2 Deux voies, et celle qu'on recommande
+
+| | **A. La personne décide** (Dwarf Fortress) | **B. Le mobile après coup** (Caves of Qud ; Grinblat et Bucklew, 2017) | **C. La voie mêlée** (recommandée) |
+|---|---|---|---|
+| Comment | une personne en place agit ; le fait sort de son choix | le fait est tiré comme aujourd'hui ; on lui trouve ensuite une raison dans ce qu'on sait de la personne | huit décisions penchent selon la personne en place ; tout le reste reçoit un mobile après coup |
+| Ce que cela donne | une cause | un mobile, et plusieurs versions | une cause pour ce qui compte, un mobile pour le reste |
+| Ce que cela change | toutes les histoires ; tous les réglages du banc à refaire | aucune histoire | huit taux, bornés ; les moyennes tiennent par construction (§33.5) |
+| Coût | une simulation de personnes : un état, un pas, une couche | presque rien : un calcul à la lecture | un service sans état propre ; quelques octets par siège |
+
+**On recommande C, en deux temps.** D'abord B seule (V4-362) : elle ne change aucune histoire, n'attend pas le banc, et donne tout de suite des noms et des raisons aux faits. Ensuite les huit décisions (V4-268), après le banc et le oui de l'auteur. La voie A entière est écartée : elle demande une couche, que le gel interdit (V4-261), et défait trois semaines de réglages.
+
+### 33.3 Qui pèse : des sièges
+
+Une **personne qui pèse** est la personne qui tient un **siège**. Huit sièges, fermés :
+
+| Siège | Combien | Rang du titulaire lu sur |
+|---|---|---|
+| `throne` qui règne sur un État | un par État | le numéro du règne (existe) |
+| `heir` qui doit lui succéder | un par État à loi héréditaire | le règne, la loi de succession |
+| `band` qui mène une bande | un par bande | `rangDuChef` (existe) |
+| `faith` qui tient une foi, un courant | un par foi d'État, un par courant vivant | une génération de vingt ans |
+| `house` qui mène une grande maison | une à trois par État, d'après les éligibles et la société (§27) | une génération de vingt-cinq ans |
+| `institution` qui mène une institution forte (0,6 ou plus) | une par ville au plus, la plus forte | une génération de quinze ans |
+| `body` qui mène un corps de plusieurs villes | un par corps (`specs/societes.md` §3.5) | une génération de quinze ans |
+| `command` qui commande les armes, quand ce n'est pas qui règne | un par État dont le commandement est à part (`specs/societes.md` §7.5) | une génération de dix ans, ou la guerre |
+
+**Le budget : trois cents sièges vivants au plus sur Anteau.** Quand il y en a davantage, on garde par ordre : les trônes, les héritiers, les corps, les fois, les bandes de cent personnes ou plus, les commandements, puis les maisons et les institutions par force décroissante. Le nombre réel de sièges d'Anteau **n'a pas été compté** : c'est la première mesure de V4-362.
+
+Un changement de titulaire avant la fin de sa génération (une mort à la guerre, une usurpation, un chef tué par le personnage) avance le rang d'un cran, comme les bandes le font déjà.
+
+### 33.4 Ce que porte une personne
+
+Tout se **déduit** de la graine du siège et du rang. Rien n'est gardé, sauf les rancunes.
+
+| Ce qu'elle porte | D'où |
+|---|---|
+| un nom, un genre | la langue de son peuple (V4-37), comme `nomDuChef` |
+| une espèce, un âge | l'espèce de son peuple ; l'âge à la prise du siège tiré d'après la longévité (V4-41), puis les années tenues |
+| une maison | la maison du trône, ou une des grandes maisons de l'État |
+| quatre pôles | `peace_force` (paix ou force), `order_freedom`, `wealth_honor`, `individual_collective` : tirés **autour des mœurs de sa ville** au jour de sa prise de siège, avec un écart de ± 0,3. Une ville guerrière donne plus souvent quelqu'un de guerrier, pas toujours |
+| une ambition | une parmi cinq, fermées : `keep` tenir, `expand` agrandir, `enrich` enrichir, `avenge` venger, `convert` convertir ; d'après ses pôles et la situation de son siège à son arrivée |
+| des liens | l'union du trône (existe), l'héritier, la maison |
+| **des rancunes** (gardées) | trois au plus par siège : contre quel siège, depuis quelle année, pour quel fait du journal. Elles passent au titulaire suivant s'il est de la même maison, et s'éteignent après deux générations |
+
+### 33.5 Ce qu'elle décide
+
+Huit décisions, fermées. Pour chacune, **le taux d'aujourd'hui devient la pente** : la couche tire comme avant, avec le même tirage, mais contre un taux multiplié par un facteur lu sur la personne en place.
+
+| Décision | Couche qui tire déjà | Ce qui fait pencher |
+|---|---|---|
+| déclarer une guerre, ou la refuser | `guerres` | `peace_force` ; l'ambition `expand` ou `avenge` ; une rancune contre la cible |
+| usurper | `regnes` (la crise du trône) | l'ambition et `order_freedom` de qui peut prétendre : l'héritier écarté, une grande maison, qui commande |
+| réformer (un axe du régime, une loi) | `politique`, `edits` | `order_freedom`, `individual_collective` de qui règne |
+| persécuter | `religions`, `violences` | `order_freedom` ; l'ambition `convert` ; une rancune |
+| prêcher un schisme | `religions`, `courants` | les pôles de qui tient la foi, contre ceux de qui règne |
+| fonder une institution | `societe` | l'ambition ; les valeurs de qui règne ou de la maison |
+| trahir (rompre un pacte, changer de camp) | `guerres`, les pactes | `wealth_honor` ; une rancune |
+| épouser | `regnes` (l'union du trône) | l'ambition ; une rancune l'interdit |
+
+**Trois règles tiennent les moyennes**, pour que les fourchettes du banc restent valables :
+- le facteur est **borné de 0,5 à 2** ;
+- il est **symétrique** : sur l'ensemble des personnes tirées autour d'une même ville, sa moyenne géométrique est 1. Les personnes ne rendent pas le monde plus guerrier ; elles disent **quand** et **par qui** ;
+- **le même tirage** sert : aucun tirage n'est ajouté ni décalé dans la couche. Avec le service coupé, l'histoire est celle d'aujourd'hui à l'octet près.
+
+**La personne est nommée comme cause.** Le fait au journal porte le siège et le rang de qui a décidé, et la raison en trois mots clés (le pôle, l'ambition ou la rancune qui a pesé le plus). Une rancune naît des faits eux-mêmes : une guerre perdue, une union refusée, une trahison, un parent tué.
+
+Une décision par personne et par an, au plus.
+
+### 33.6 Une couche, ou un service ?
+
+**Un service, pas une couche.** `titulaireDe(siège, année)` est une fonction pure, sans pas annuel et sans tirage à elle : elle se lit depuis les couches qui existent. Elle n'entre pas dans `COUCHES`, et le gel (V4-261) est respecté. Les couches ne sont pas récrites : chacune reçoit **une ligne** là où elle compare un tirage à un taux.
+
+Les rancunes sont la seule chose gardée : une petite table dans l'instantané, écrite par les couches au moment où elles écrivent le fait.
+
+### 33.7 Le mobile après coup, et ses versions
+
+Pour **tous les autres faits** (et dès le premier temps, pour tous), un mobile se calcule à la lecture, sans rien changer à l'histoire : `mobileDe(fait, personne)` choisit, dans ce que la personne porte, la raison la plus forte qui va dans le sens du fait. « Elle a fermé les ports : elle tenait à l'ordre, et la guilde l'avait humiliée à son sacre. »
+
+**Plusieurs versions d'un même fait**, toutes calculées, aucune gardée :
+
+| Version | Qui la dit | Ce qu'elle retient |
+|---|---|---|
+| la vraie | le journal, la page réservée au MJ | le fait et la cause |
+| celle du pouvoir | la proclamation, les chroniques (`specs/societes.md` §9) | le mobile le plus honorable que la personne permet |
+| celle de l'adversaire | l'État ou la maison lésée | le mobile le plus bas : la rancune, l'appât |
+| celle des conteurs | la légende (§5.8), après deux générations | un mobile simplifié, la date décalée, un dieu pour cause |
+
+Elles passent par la mémoire et le mensonge (V4-45) et par les biais des voix (`specs/societes.md` §9.4). Rien de neuf n'est gardé : la vérité seule est au journal.
+
+### 33.8 Ce que le jeu en reçoit
+
+- **Les figures du wiki sont ces personnes.** `figuresOf` ne tire plus après coup celles que la simulation a fait vivre ; il garde son tirage pour les figures sans siège (une personne qui a mené un exode, vaincu un fléau).
+- **Au présent**, les titulaires vivants sont des personnes comme les autres : une page, une psyché (ses quatre pôles deviennent ses convictions), un fil de vie (`specs/vie-du-monde.md` §20), des groupes qui les aiment ou les haïssent pour une raison dite (§20.7 là-bas).
+- **Leurs descendants et leurs rancunes existent** : la famille calculée (V4-238) part de la maison du siège ; une rancune de l'histoire devient un tort au présent (V4-235), que le personnage peut servir, apaiser ou exploiter.
+- **Le canal** (§31.5) : la cause d'un fait, la frise et la page de la figure ; ses versions, le récit des voix ; une rancune, un tort dans les intrigues.
+- **Le personnage peut tenir un siège** : c'est la symétrie (V4-292). Tant qu'il le tient, la décision n'est pas tirée : elle lui est posée.
+- **La main du MJ** : la page d'une figure se corrige à la main ; un pôle, une ambition, une rancune écrits l'emportent sur le tirage.
+
+### 33.9 Le poids, le coût, le banc
+
+- **Dans l'instantané** : les rancunes, trois au plus par siège, une douzaine d'octets chacune. À trois cents sièges : **onze kilo-octets au plus**. Les titulaires eux-mêmes ne pèsent rien.
+- **En temps** : une lecture par décision tirée, quelques centaines par an. **Non mesuré** ; le budget est celui de V4-264.
+- **Au banc** (V4-262) : les fourchettes existantes doivent tenir sans retouche, puisque les moyennes sont tenues par construction ; si elles ne tiennent pas, c'est le service qui est faux, pas les fourchettes. Un invariant de plus : toute guerre, usurpation, réforme, persécution, tout schisme, toute fondation, trahison ou union du journal **cite un siège et un rang**.
+- **Un réglage de monde, `personnes`** : `effacees` (défaut : l'histoire d'aujourd'hui), `mobiles` (le premier temps), `decident` (les deux).
+
+### 33.10 Deux souverains, la même année
+
+Le royaume de Sarranque, mœurs plutôt guerrières, sort d'une guerre perdue contre son voisin ; le taux de guerre de l'année est de 6 %. Le tirage de l'année donne 0,08.
+
+- **Aldène III**, tirée près des mœurs : `peace_force` vers la force, ambition `avenge`, une rancune contre le voisin (la guerre perdue par son père). Facteur 2 : le taux passe à 12 %. 0,08 est dessous : elle déclare la guerre. Le journal dit : « Aldène III, pour venger la défaite de son père. »
+- **Aldène III**, tirée à l'écart : `peace_force` vers la paix, ambition `keep`. Facteur 0,5 : 3 %. 0,08 est au-dessus : pas de guerre cette année. Rien au journal, sinon que la rancune demeure pour qui lui succédera.
+
+Même monde, même graine d'année, même tirage : deux histoires. Sur cent souverains de Sarranque, il y a autant de guerres qu'aujourd'hui.
+
+### 33.11 Ce qu'on prend aux jeux, le code, les sources
+
+**Aux jeux** (de mémoire) : à Dwarf Fortress, des personnes qui agissent et dont l'histoire sort ; à Crusader Kings, le caractère de qui règne fait pencher ce qui arrive au royaume, et les rancunes s'héritent ; à Caves of Qud, le mobile trouvé après coup et les versions qui se contredisent. On laisse la simulation de chaque courtisan.
+
+- **Le code** : V4-362 (les sièges, les titulaires déduits, le mobile après coup et ses versions : ne change aucune histoire) puis V4-268 (les huit décisions penchent, les rancunes : attend le banc et le oui de l'auteur).
+- **Les sources.** Grinblat et Bucklew, « Subverting historical cause and effect: generation of mythic biographies in Caves of Qud » (2017) : cité d'après le ticket et de mémoire, **non relu** ce jour. Les bornes du facteur, les durées de génération et le budget sont des **choix maison**.
