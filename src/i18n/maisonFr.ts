@@ -1,4 +1,5 @@
 import { formatCpFr } from "./fr";
+import { accoler, deNom } from "@/src/core/plume/accord";
 import { PALIER_LIBELLE_FR } from "@/src/core/rules/trainDeVie";
 import { vuDeLAutre, type TermesDeLUnion } from "@/src/core/family/unionEnJeu";
 import type { Dette, HeritageRecu, MaisonDuPersonnage, Proposition, SuiteDeMaison, Toit } from "@/src/core/rules/maisonDuPersonnage";
@@ -27,11 +28,11 @@ export function phraseDeLEchange(t: TermesDeLUnion, p: { demande: string; demand
     case "none":
       return "Rien ne s'échange";
     case "dowry":
-      return `La maison de ${donne} apporte une dot de ${formatCpFr(t.montantCp)} à celle de ${recoit}`;
+      return `La maison ${deNom(donne)} apporte une dot de ${formatCpFr(t.montantCp)} à celle ${deNom(recoit)}`;
     case "bridewealth":
-      return `La maison de ${donne} paie ${formatCpFr(t.montantCp)} à celle de ${recoit}, le prix de l'union`;
+      return `La maison ${deNom(donne)} paie ${formatCpFr(t.montantCp)} à celle ${deNom(recoit)}, le prix de l'union`;
     case "service":
-      return `${donne} doit ${jours(t.jours)} de travail chez les parents de ${recoit} avant les noces`;
+      return `${donne} doit ${jours(t.jours)} de travail chez les parents ${deNom(recoit)} avant les noces`;
   }
 }
 
@@ -43,11 +44,11 @@ export function phraseVueDeToi(t: TermesDeLUnion, autre: string): string {
     case "none":
       return "Rien ne s'échange";
     case "dowry":
-      return toi ? `Tu apportes une dot de ${formatCpFr(t.montantCp)}` : `La maison de ${autre} t'apporte une dot de ${formatCpFr(t.montantCp)}`;
+      return toi ? `Tu apportes une dot de ${formatCpFr(t.montantCp)}` : `La maison ${deNom(autre)} t'apporte une dot de ${formatCpFr(t.montantCp)}`;
     case "bridewealth":
-      return toi ? `Tu paies ${formatCpFr(t.montantCp)} à la maison de ${autre}, le prix de l'union` : `La maison de ${autre} te paie ${formatCpFr(t.montantCp)}, le prix de l'union`;
+      return toi ? `Tu paies ${formatCpFr(t.montantCp)} à la maison ${deNom(autre)}, le prix de l'union` : `La maison ${deNom(autre)} te paie ${formatCpFr(t.montantCp)}, le prix de l'union`;
     case "service":
-      return toi ? `Tu dois ${jours(t.jours)} de travail chez les parents de ${autre} avant les noces` : `${autre} doit ${jours(t.jours)} de travail chez les tiens avant les noces`;
+      return toi ? `Tu dois ${jours(t.jours)} de travail chez les parents ${deNom(autre)} avant les noces` : `${autre} doit ${jours(t.jours)} de travail chez les tiens avant les noces`;
   }
 }
 
@@ -62,7 +63,7 @@ export function phraseDeLAnnonce(t: TermesDeLUnion, p: { pj: string; pnj: string
 /** Le jour des noces. */
 export function phraseDuPaiement(t: TermesDeLUnion, p: { pj: string; pnj: string; payeCp: number; detteCp: number }): string | null {
   if (t.montantCp === 0) return null;
-  const donne = t.donne === "demande" ? p.pj : `la maison de ${p.pnj}`;
+  const donne = t.donne === "demande" ? p.pj : `la maison ${deNom(p.pnj)}`;
   const quoi = t.echange === "dowry" ? "la dot" : "le prix de l'union";
   if (p.detteCp === 0) return `Pour ${quoi}, ${donne} verse ${formatCpFr(p.payeCp)}.`;
   const reste = p.payeCp > 0 ? `verse ${formatCpFr(p.payeCp)} et doit encore ${formatCpFr(p.detteCp)}` : `ne verse rien : ${formatCpFr(p.detteCp)} restent dus`;
@@ -77,7 +78,7 @@ const QUI_COMMANDE: Readonly<Record<Parente["authority"], string>> = {
 };
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-const chez = (t: Pick<Toit, "nom">): string => `la maison de ${t.nom}`;
+const chez = (t: Pick<Toit, "nom">): string => `la maison ${deNom(t.nom)}`;
 
 export const phraseDuToit = (t: Toit): string =>
   `${majuscule(chez(t))} s'ouvre au personnage : un lit et une table, au train de vie ${PALIER_LIBELLE_FR[t.palier]}. ${QUI_COMMANDE[t.authority]}, et la maison attendra de lui une part de travail ou d'argent chaque mois.`;
@@ -85,17 +86,17 @@ export const PAS_DE_TOIT = "L'usage d'ici ne donne pas de toit au nouveau couple
 
 export function phraseDuService(p: { nom: string; jours: number; faits: number }): string {
   const reste = p.jours - p.faits;
-  return p.faits === 0 ? `Le personnage doit ${jours(p.jours)} de travail chez les parents de ${p.nom}. Chaque jour passé dans la ville compte.` : `Il reste ${jours(reste)} de service chez les parents de ${p.nom}.`;
+  return p.faits === 0 ? `Le personnage doit ${jours(p.jours)} de travail chez les parents ${deNom(p.nom)}. Chaque jour passé dans la ville compte.` : `Il reste ${jours(reste)} de service chez les parents ${deNom(p.nom)}.`;
 }
 
 export function phraseDeLaSuite(s: SuiteDeMaison): string {
   switch (s.sorte) {
     case "service_fini":
-      return `Le service promis aux parents de ${s.nom} est fini : plus rien n'empêche les noces.`;
+      return `Le service promis aux parents ${deNom(s.nom)} est fini : plus rien n'empêche les noces.`;
     case "demande":
       return s.toit.residence === "longhouse"
         ? `${s.toit.nom} et les siens attendent la part du personnage : ${formatCpFr(s.montantCp)} de ce qu'il a gagné dehors, ou trois jours de travail pour la maison.`
-        : `La maison de ${s.toit.nom} demande un service au personnage : trois jours de travail, ou ${formatCpFr(s.montantCp)}.`;
+        : `La maison ${deNom(s.toit.nom)} demande un service au personnage : trois jours de travail, ou ${formatCpFr(s.montantCp)}.`;
     case "corvee_finie":
       return `Le personnage a fait sa part de travail dans ${chez(s.toit)}.`;
     case "manquement":
@@ -107,18 +108,18 @@ export function phraseDeLaSuite(s: SuiteDeMaison): string {
           ? `Le personnage est resté loin trop longtemps : ${chez(s.toit)} a donné sa place.`
           : `Trois fois le personnage a manqué à sa part : ${chez(s.toit)} lui ferme sa porte.`;
     case "dette_reclamee":
-      return `La maison de ${s.dette.nom} réclame les ${formatCpFr(s.dette.resteCp)} que le personnage lui doit depuis un an.`;
+      return `La maison ${deNom(s.dette.nom)} réclame les ${formatCpFr(s.dette.resteCp)} que le personnage lui doit depuis un an.`;
     case "dette_rendue":
-      return `La maison de ${s.dette.nom} verse ${formatCpFr(s.recuCp)} au personnage${s.finie ? " : elle ne lui doit plus rien." : ", une part de ce qu'elle lui doit."}`;
+      return `La maison ${deNom(s.dette.nom)} verse ${formatCpFr(s.recuCp)} au personnage${s.finie ? " : elle ne lui doit plus rien." : ", une part de ce qu'elle lui doit."}`;
   }
 }
 
 export const phraseDeLaDettePayee = (d: Dette, payeCp: number, finie: boolean): string =>
   payeCp === 0
-    ? `Le personnage voudrait payer sa dette à la maison de ${d.nom}, mais sa bourse est vide.`
+    ? `Le personnage voudrait payer sa dette à la maison ${deNom(d.nom)}, mais sa bourse est vide.`
     : finie
-      ? `Le personnage verse ${formatCpFr(payeCp)} à la maison de ${d.nom} : la dette est éteinte.`
-      : `Le personnage verse ${formatCpFr(payeCp)} à la maison de ${d.nom}. Il reste ${formatCpFr(d.resteCp - payeCp)} à payer.`;
+      ? `Le personnage verse ${formatCpFr(payeCp)} à la maison ${deNom(d.nom)} : la dette est éteinte.`
+      : `Le personnage verse ${formatCpFr(payeCp)} à la maison ${deNom(d.nom)}. Il reste ${formatCpFr(d.resteCp - payeCp)} à payer.`;
 
 export const phraseDeLaReponse = (t: Toit, p: { comment: "travailler" | "payer"; payeCp: number; assez: boolean }): string =>
   !p.assez
@@ -150,7 +151,7 @@ export const phraseDuVeuvage = (nom: string, garde: boolean): string =>
   garde ? `${nom} n'est plus : la maison garde sa place au personnage.` : `${nom} n'est plus. L'usage d'ici veut que le personnage retourne chez les siens : la maison lui ferme sa porte.`;
 
 export const phraseDeLaContestation = (nom: string, gagne: number | null): string =>
-  gagne === null ? `On a écouté le personnage contester l'héritage de ${nom}, et l'usage l'a emporté : rien ne change.` : `On donne raison au personnage sur l'héritage de ${nom} : une part égale lui revient, ${formatCpFr(gagne)}. La maison ne l'oubliera pas.`;
+  gagne === null ? `On a écouté le personnage contester l'héritage ${deNom(nom)}, et l'usage l'a emporté : rien ne change.` : `On donne raison au personnage sur l'héritage ${deNom(nom)} : une part égale lui revient, ${formatCpFr(gagne)}. La maison ne l'oubliera pas.`;
 
 export function phraseDeLaProposition(p: Proposition, pj: string): string {
   if (p.genre === "adoption") return `${p.nom}, qui n'a pas d'enfant, propose d'adopter ${pj}. Cela ouvre un nom, un toit et un héritage ; cela lie aussi : les querelles de cette maison deviendraient les siennes. Au personnage d'accepter ou de refuser.`;
@@ -158,7 +159,7 @@ export function phraseDeLaProposition(p: Proposition, pj: string): string {
   return `${p.nom} demande ${pj} en mariage${p.seconde ? ", comme second conjoint" : ""}.${echange} Au personnage d'accepter ou de refuser ; un refus n'aura pas de suite.`;
 }
 
-export const phraseDuRefus = (p: Proposition): string => `Le personnage refuse la proposition de ${p.nom}. L'affaire en reste là, sans rancune.`;
+export const phraseDuRefus = (p: Proposition): string => `Le personnage refuse la proposition ${deNom(p.nom)}. L'affaire en reste là, sans rancune.`;
 export const phraseDeLAdoption = (nom: string, pj: string): string => `${nom} adopte ${pj} : ${pj} a désormais un nom de plus et une maison, avec ses droits et ses querelles.`;
 
 /** Une ligne de « Ta maison », et les phrases qu'elle propose au champ « Que fais-tu ? ». */
@@ -172,7 +173,7 @@ export interface LigneDeMaison {
 export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | null; noms: ReadonlyMap<string, string>; unions: readonly { avec: string; mariage: boolean }[] }): LigneDeMaison[] {
   const out: LigneDeMaison[] = [];
   for (const x of [...m.propositions].reverse()) {
-    const quoi = x.genre === "adoption" ? `l'adoption que ${x.nom} me propose` : `l'union que ${x.nom} me propose`;
+    const quoi = x.genre === "adoption" ? `l'adoption ${accoler("que ", x.nom)} me propose` : `l'union ${accoler("que ", x.nom)} me propose`;
     const echange = x.termes ? ` ${phraseVueDeToi(vuDeLAutre(x.termes), x.nom)}.` : "";
     out.push({
       sorte: "proposition",
@@ -191,7 +192,7 @@ export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | nu
       gestes: promise ? (pret ? [{ cle: "celebrer", phrase: `${annoncee}, célébrons nos noces !` }] : []) : [{ cle: "demander", phrase: `${annoncee}, veux-tu m'épouser ?` }],
     });
   }
-  if (m.service) out.push({ sorte: "service", texte: `Service chez les parents de ${m.service.nom} : ${m.service.faits} sur ${jours(m.service.jours)}. Chaque jour passé dans la ville compte.`, gestes: [] });
+  if (m.service) out.push({ sorte: "service", texte: `Service chez les parents ${deNom(m.service.nom)} : ${m.service.faits} sur ${jours(m.service.jours)}. Chaque jour passé dans la ville compte.`, gestes: [] });
   for (const t of m.toits) {
     const d = t.demande;
     const ici = t.cityId === p.cityId;
@@ -199,19 +200,19 @@ export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | nu
       out.push({
         sorte: "demande",
         texte: d.enCours ? `Tu travailles pour ${chez(t)} : ${d.faits} sur ${jours(d.jours)}.` : `${majuscule(chez(t))} attend ta part : ${jours(d.jours)} de travail, ou ${formatCpFr(d.montantCp)}.`,
-        gestes: ici && !d.enCours ? [{ cle: "travailler", phrase: `Je travaille pour la maison de ${t.nom}.` }, { cle: "payer", phrase: `Je paie ma part à la maison de ${t.nom}.` }] : [],
+        gestes: ici && !d.enCours ? [{ cle: "travailler", phrase: `Je travaille pour la maison ${deNom(t.nom)}.` }, { cle: "payer", phrase: `Je paie ma part à la maison ${deNom(t.nom)}.` }] : [],
       });
     }
     out.push({ sorte: "toit", texte: `Tu as ta place dans ${chez(t)}, au train de vie ${PALIER_LIBELLE_FR[t.palier]}. ${QUI_COMMANDE[t.authority]}.`, gestes: [] });
   }
-  for (const d of m.dettes) out.push({ sorte: "dette", texte: d.due ? `Tu dois ${formatCpFr(d.resteCp)} à la maison de ${d.nom}.` : `La maison de ${d.nom} te doit ${formatCpFr(d.resteCp)}.`, gestes: d.due ? [{ cle: "rembourser", phrase: `Je paie ma dette à la maison de ${d.nom}.` }] : [] });
+  for (const d of m.dettes) out.push({ sorte: "dette", texte: d.due ? `Tu dois ${formatCpFr(d.resteCp)} à la maison ${deNom(d.nom)}.` : `La maison ${deNom(d.nom)} te doit ${formatCpFr(d.resteCp)}.`, gestes: d.due ? [{ cle: "rembourser", phrase: `Je paie ma dette à la maison ${deNom(d.nom)}.` }] : [] });
   for (const u of p.unions) {
     const nom = nomDe(u.avec);
     if (nom && !(promise && u.avec === m.annonce?.avec)) out.push({ sorte: "conjoint", texte: u.mariage ? `Mariage avec ${nom}.` : `Vie commune avec ${nom}.`, gestes: [] });
   }
   for (const h of m.heritages) {
     const recu = h.recuCp > 0 ? `${formatCpFr(h.recuCp)} reçus` : h.droit === "place" ? "ta place dans la maison" : "rien ne t'est revenu";
-    out.push({ sorte: "heritage", texte: `Héritage de ${h.nom} : ${recu}.`, gestes: h.cityId === p.cityId && !h.conteste && (h.droit === "passed" || h.droit === "share") ? [{ cle: "contester", phrase: `Je conteste l'héritage de ${h.nom}.` }] : [] });
+    out.push({ sorte: "heritage", texte: `Héritage ${deNom(h.nom)} : ${recu}.`, gestes: h.cityId === p.cityId && !h.conteste && (h.droit === "passed" || h.droit === "share") ? [{ cle: "contester", phrase: `Je conteste l'héritage ${deNom(h.nom)}.` }] : [] });
   }
   return out;
 }

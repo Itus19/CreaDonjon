@@ -183,8 +183,8 @@ export async function repondrePourLaMaison(supabase: TypedClient, p: QuiJoue & {
   const poser = (maison: MaisonDuPersonnage) => poserLaMaison(scene, p.pcEntityId, maison);
 
   if (parole === "accepte" || parole === "refuse") {
-    // La plus récente d'abord : c'est à elle qu'on répond.
-    const proposition = m.propositions.at(-1);
+    // Celle dont on dit le nom, sinon la plus récente.
+    const proposition = m.propositions.findLast((x) => p.texte.includes(x.nom)) ?? m.propositions.at(-1);
     if (!proposition) return rien;
     const sans = { ...m, propositions: m.propositions.filter((x) => x !== proposition) };
     if (parole === "refuse") return { scene: poser(sans), faits: [maison(phraseDuRefus(proposition))] };
@@ -192,7 +192,7 @@ export async function repondrePourLaMaison(supabase: TypedClient, p: QuiJoue & {
   }
   if (parole === "paie_dette" || (parole === "paie_maison" && !m.toits.some((t) => t.cityId === cityId && t.demande && !t.demande.enCours))) {
     if (!m.dettes.some((d) => d.due)) return rien;
-    const paye = payerUneDette(m, { bourseCp: await lireLaBourse(supabase, p) });
+    const paye = payerUneDette(m, { bourseCp: await lireLaBourse(supabase, p), avec: m.dettes.find((d) => d.due && p.texte.includes(d.nom))?.avec ?? null });
     if (!paye || !(await bouger(supabase, p, -paye.payeCp))) return rien;
     return { scene: poser(paye.maison), faits: [maison(phraseDeLaDettePayee(paye.dette, paye.payeCp, paye.finie))] };
   }
@@ -204,7 +204,8 @@ export async function repondrePourLaMaison(supabase: TypedClient, p: QuiJoue & {
   }
   if (parole === "conteste" && cityId && scene.life) {
     // Une seule fois, et devant qui juge là où la maison se tient.
-    const h = m.heritages.findLast((x) => x.cityId === cityId && !x.conteste && (x.droit === "passed" || x.droit === "share"));
+    const contestables = m.heritages.filter((x) => x.cityId === cityId && !x.conteste && (x.droit === "passed" || x.droit === "share"));
+    const h = contestables.findLast((x) => p.texte.includes(x.nom)) ?? contestables.at(-1);
     if (!h) return rien;
     const gagne = contesterLePartage({ lois: scene.life.settlement.history_present?.kinship?.laws, aisance: aisanceApparente(scene.trainDeVie?.[p.pcEntityId]?.vecu ?? null), jet: serverRng.nextInt(1_000) / 1_000 });
     const part = gagne ? Math.max(0, Math.floor(h.domaineCp / h.enfants) - h.recuCp) : 0;

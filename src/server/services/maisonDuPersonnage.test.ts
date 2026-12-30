@@ -249,7 +249,7 @@ describe("le Val d'Estène, plusieurs époux (§4.10)", () => {
     })!;
     gens[vieux] = { nom: "Oda", genre: "f", age: 66, axes: { friendship_hostility: 60 } };
     expect(await enSemaineOu(/adopter/)).toContain("Oda, qui n'a pas d'enfant, propose d'adopter Aubin");
-    expect(await dire("J'accepte l'adoption que Oda me propose.")).toContain("Oda adopte Aubin");
+    expect(await dire("J'accepte l'adoption qu'Oda me propose.")).toContain("Oda adopte Aubin");
     expect(relations).toContainEqual({ from: "pj", type: "adopted_by", to: vieux });
     expect(defait).toHaveBeenCalledWith({ kind: "relation_added", source: "pj", type: "adopted_by", target: vieux });
     expect(maison().toits).toMatchObject([{ par: vieux }]);

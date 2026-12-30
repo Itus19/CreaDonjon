@@ -141,7 +141,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-328](328-la-parente-deduite.md) | ☑ | Opus | sans | La parenté déduite : unions, filiation, héritage, âges de la vie (lignes directrices : Fable) |
 | [V4-329](329-le-foyer-suit-la-parente.md) | ☑ | Opus | sans | Le foyer suit la parenté : conjoints, toit, héritier (lignes directrices : Fable) |
 | [V4-330](330-la-parente-dans-l-histoire.md) | ☑ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
-| [V4-331](331-la-parente-en-jeu.md) | ☐ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
+| [V4-331](331-la-parente-en-jeu.md) | ☑ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
 | [V4-332](332-le-regime-de-travail-deduit.md) | ☐ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
 | [V4-333](333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
