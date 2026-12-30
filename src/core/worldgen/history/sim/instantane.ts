@@ -95,6 +95,8 @@ export const zSimSnapshot = z.object({
       regimes: z.record(z.string(), z.unknown()).optional(),
       /** V4-330 — absents d'un instantané écrit avant, et d'un monde à la parenté simple : tout y est neutre jusqu'à la relecture. */
       foyers: z.record(z.string(), z.unknown()).optional(),
+      /** V4-279 — absents d'un instantané écrit avant, et d'un monde au réglage simple : aucun pacte ne tient encore. */
+      diplomatie: z.record(z.string(), z.unknown()).optional(),
       /** V4-217 — absent d'un instantané écrit avant : chaque ville repart de la part ordinaire, chaque État tire ses statuts. */
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */

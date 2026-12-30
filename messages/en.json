@@ -6294,6 +6294,13 @@
         "alive": "Living",
         "aliveAide": "Each state has its own regime, which changes with events. People ask for laws and contest them, from petition to revolt, and some peoples live without towns."
       },
+      "diplomatie": {
+        "titre": "Alliances",
+        "simple": "Simple",
+        "simpleAide": "Two states on good terms follow each other to war, signing nothing.",
+        "alive": "Living",
+        "aliveAide": "States sign pacts against whoever threatens them, keep or betray them, and remember it."
+      },
       "parente": {
         "titre": "Families",
         "simple": "Simple",

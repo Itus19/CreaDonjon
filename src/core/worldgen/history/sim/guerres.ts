@@ -11,6 +11,7 @@ import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
+import { defenseDe, lies, rompre } from "./pactes";
 
 /**
  * V3.2-191, deuxième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -58,6 +59,10 @@ const CONVOITISE = 1.8;
 const COMMERCE_PERDU = 1.6;
 /** Au-dessus de 0,6, deux États sont alliés ; l'allié entre en guerre avec la chance `relation`. */
 const ALLIANCE = 0.6;
+/** V4-279 — qui a juré de défendre vient presque toujours. Un trésor ruiné, ou deux guerres déjà, l'excusent : on sait qu'il ne pouvait pas. */
+const PAROLE_TENUE = 0.96;
+/** V4-279 — ce que garde qui a appelé en vain. */
+const RANCUNE_ABANDON = 1;
 /** Au plus deux guerres à la fois par État. */
 const GUERRES_MAX = 2;
 /** Dix ans sans guerre après une paix entre les deux mêmes États, sauf rancune de poids 3. */
@@ -239,14 +244,14 @@ function forceDuCamp(w: GuerreSim, c: 0 | 1, t: TravailGuerres): number {
 }
 
 /** Le poids des rancunes de `a` contre `b`. */
-function rancuneContre(state: WorldSimState, a: number, b: number): number {
+export function rancuneContre(state: WorldSimState, a: number, b: number): number {
   let poids = 0;
   for (const r of state.guerres.rancunes[a]) if (r.contre === b) poids += r.poids;
   return poids;
 }
 
 /** Les événements d'où viennent les rancunes de `a` contre `b`, relevés seulement quand une guerre éclate. */
-function sourcesDeRancune(state: WorldSimState, a: number, b: number): string[] {
+export function sourcesDeRancune(state: WorldSimState, a: number, b: number): string[] {
   return [...new Set(state.guerres.rancunes[a].filter((r) => r.contre === b).map((r) => r.source))];
 }
 
@@ -604,8 +609,13 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
   state.guerres.enCours.push(w);
 }
 
-/** Les alliés et les vassaux qui suivent un chef dans sa guerre contre `ennemi`. */
-function suivre(state: WorldSimState, chef: number, ennemi: number, graine: number, k: number, pris: Set<number>, t: TravailGuerres): number[] {
+/**
+ * Les alliés et les vassaux qui suivent un chef dans sa guerre contre `ennemi`.
+ * V4-279 : qui a signé un pacte de défense ne suit plus son humeur, mais sa
+ * parole : il vient si l'on attaque un signataire (`defend`), et `absents`
+ * reçoit celui qui ne vient pas.
+ */
+function suivre(state: WorldSimState, chef: number, ennemi: number, graine: number, k: number, pris: Set<number>, t: TravailGuerres, defend: boolean, absents: number[]): number[] {
   const S = state.states.length;
   const g = state.guerres;
   const rel = state.politique.relation;
@@ -613,6 +623,17 @@ function suivre(state: WorldSimState, chef: number, ennemi: number, graine: numb
   for (let c = 0; c < S; c++) {
     if (pris.has(c) || !vivant(state, c) || t.nbGuerres[c] >= GUERRES_MAX) continue;
     const vassal = g.suzerain[c] === chef;
+    const pacte = defenseDe(state, c);
+    if (pacte && !vassal) {
+      if (!defend || !pacte.membres.includes(chef) || pacte.membres.includes(ennemi) || g.suzerain[c] === ennemi || state.economie.tresor[c] < PAIX_TRESOR) continue;
+      if (tirage(graine, k, 100 + c) >= PAROLE_TENUE) {
+        absents.push(c);
+        continue;
+      }
+      out.push(c);
+      pris.add(c);
+      continue;
+    }
     const allie = rel[c][chef] > ALLIANCE && rel[c][ennemi] <= ALLIANCE && g.suzerain[c] !== ennemi && tirage(graine, k, 100 + c) < rel[c][chef];
     if (!vassal && !allie) continue;
     out.push(c);
@@ -713,7 +734,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       if (tp.voisin[a * S + b] === 0 || t.contre[a * S + b] === 1) continue;
       if (!vivant(state, b) || t.nbGuerres[a] >= GUERRES_MAX || t.nbGuerres[b] >= GUERRES_MAX) continue;
       const relation = pol.relation[a][b];
-      if (relation > ALLIANCE) continue;
+      // V4-279 : deux signataires d'un même pacte ne se déclarent pas la guerre ; au réglage vivant, l'entente chiffrée ne vaut plus que pour qui n'a pas de pacte.
+      if (relation > ALLIANCE || lies(state, a, b)) continue;
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
@@ -758,9 +780,14 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : cab >= cba;
       const [att, def, choix] = aAttaque ? [a, b, ab] : [b, a, ba];
       const pris = new Set([a, b]);
-      const alliesAtt = suivre(state, att, def, graine, k, pris, t);
-      const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);
+      const absents: number[] = [];
+      const alliesAtt = suivre(state, att, def, graine, k, pris, t, false, absents);
+      const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t, true, absents);
       ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
+      for (const c of absents) {
+        const pacte = defenseDe(state, c);
+        if (pacte) g.rancunes[def].push({ contre: c, ville: -1, poids: RANCUNE_ABANDON, source: rompre(state, pacte, c, "absent", year, [], emit) });
+      }
     }
   }
 }

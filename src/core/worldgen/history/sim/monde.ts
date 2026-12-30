@@ -1,3 +1,4 @@
+import type { CranDeDiplomatie } from "../../pactes";
 import type { CranDeGuilde } from "../../guilde";
 import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
@@ -57,6 +58,8 @@ export interface MondeSim {
   guilde?: CranDeGuilde;
   /** V4-277 — le réglage du monde ; absent : simple, aucune contestation. */
   politique?: CranDePolitique;
+  /** V4-279 — le réglage du monde ; absent : simple. */
+  diplomatie?: CranDeDiplomatie;
   /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
   parente?: ReglageDeParente;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
@@ -331,6 +334,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     graine: world.seed,
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
+    ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
     ...(world.parente ? { parente: world.parente } : {}),
     peupleIds,
     vieSansVille,

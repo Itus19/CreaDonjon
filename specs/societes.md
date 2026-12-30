@@ -958,6 +958,8 @@ Fermé. Pour chacun : ce qui le fait naître (une condition, jamais un tirage se
 
 **Ce qu'on prend de la recherche, comme choix maison.** On s'allie contre le plus menaçant, pas contre le plus fort (d'après Walt) : la menace est la force du voisin, multipliée par sa proximité et par la rancune qu'il inspire, et le goût de la force de sa capitale (`warlike`). On s'allie plus volontiers entre proches : un faible scandale entre les deux (§1.5), la même foi, le même régime ; **mais l'intérêt l'emporte** : la menace compte double.
 
+*Lot 1 de V4-279* (`worldgen/pactes.ts`) : la menace est le rapport des forces (trois au plus), fois la brouille et la rancune, fois le goût de la force ; elle vaut zéro d'un voisin plus faible. On signe à partir de 0,6, et l'on n'y pense plus sous 0,3. Un État n'a qu'un pacte de défense à la fois, et un vassal n'en signe pas.
+
 ### 3.4 Les ligues
 
 Une ligue est un pacte à trois membres ou plus qui a **une règle et un siège** : c'est un pacte et un corps à la fois (le corps est son conseil). Quatre genres :

@@ -17,6 +17,8 @@ import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique,
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { stepRegimes } from "./regimes";
+import { stepDiplomatie } from "./diplomatie";
+import { diplomatieInitiale } from "./pactes";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
@@ -207,6 +209,8 @@ const politique: Step = (state, year, { world, monde, travailPolitique: travail,
   stepPolitique(state, year, monde, travail, emit, graine);
   // V4-277 : les régimes et les lois contestées, une fois la stabilité de l'année connue ; rien si le monde est au réglage simple.
   stepContestations(state, year, graine, monde, t, travail, emit);
+  // V4-279 : les pactes, sur la force et les guerres de l'année ; rien au réglage simple.
+  stepDiplomatie(state, year, graine, travail, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
@@ -310,6 +314,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("edits")) state.edits = editsDeDepart(state.states.length);
   if (actives.has("politique") && monde.politique === "alive") state.regimes = regimesInitiaux();
   if (actives.has("moeurs") && monde.parente === "alive") state.foyers = foyersInitiaux(monde.siteIds.length);
+  if (actives.has("politique") && monde.diplomatie === "alive") state.diplomatie = diplomatieInitiale();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -553,6 +558,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
     delete state.foyers;
     for (let i = 0; i < monde.siteIds.length; i++) for (const loi of Object.keys(LOIS_DE_FAMILLE) as LoiDeFamille[]) oter(state, i, loi);
   }
+  // V4-279 : de même pour les pactes.
+  if (monde.diplomatie === "alive") state.diplomatie ??= diplomatieInitiale();
+  else delete state.diplomatie;
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
