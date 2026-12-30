@@ -74,7 +74,7 @@ Brouillon de la table de V4-263 : le rangement se fait par motifs (`scripts/part
 
 ## Ce que la partie a fait remarquer
 
-- **Une ville née de la carte n'a aucun lieu où entrer** tant qu'un récit d'IA ou le MJ n'en a pas créé : au cran « sans récit », la rue est vide. Le banc écrit lui-même six lieux dans chaque ville où il arrive, pour pouvoir jouer. Aucun ticket ne le couvre.
+- **Une ville née de la carte n'a aucun lieu où entrer** tant qu'un récit d'IA ou le MJ n'en a pas créé : au cran « sans récit », la rue est vide. Le banc écrit lui-même six lieux dans chaque ville où il arrive, pour pouvoir jouer. Ticket V4-363.
 - **On ne pouvait pas prendre la route depuis la rue d'une ville** (« n'est pas sur la carte ») : corrigé dans ce ticket (`preparerLaRoute`).
 - **Des gens qui ne connaissent que de nom leur propre ville** : « Je connais le nom, guère plus » revient 79 fois, parfois à propos d'Aepielum même.
 - **Des événements qui se répètent mot pour mot** : le client qui file sans payer et le voyageur crotté, 20 fois chacun.
