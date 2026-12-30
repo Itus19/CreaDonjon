@@ -88,6 +88,9 @@ describe("le vérificateur", () => {
     expect(fautes({ textes: ["{#geste}"] })).toContain("« geste » demande la case {nom}");
     expect(fautes({ textes: ["{ou"] })).toContain("accolade orpheline");
     expect(fautes({ textes: ["{ou}", "{ou}"] })).toContain("x:1 : déjà écrite");
+    for (const t of ["Au pied de {ou}.", "L'arrivée à {ou}.", "Voici l'{ou}.", "On dit que {ou} brûle."]) expect(fautes({ textes: [t] }), t).toContain("x:0 : une préposition");
+    expect(fautes({ textes: ["Un pas, et {ou}. Voilà {ou}."] })).toBe("");
+    expect(fautes({ textes: ["Tu entres : {ou}."] })).toContain("x:0 : s'adresse à quelqu'un");
     expect(fautes({ textes: [] })).toContain("x : ");
     expect(fautes({ lot: "arr" })).toContain("deux lots");
     expect(fautes({ code: "alert(1)" })).toContain("x : ");

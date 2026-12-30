@@ -13,6 +13,11 @@ const lotSchema = z.strictObject({
   textes: z.array(z.string().trim().min(1)).min(1),
 });
 
+/** Devant une case, ces mots s'élideraient ou se contracteraient mal : « de Anna », « à le Fanal ». */
+const MOT_QUI_S_ACCROCHE = /(?:(?<!\p{L})(?:à|au|aux|de|du|des|le|la|les|que|chez|vers|dans|par|avec)\s+|(?<!\p{L})(?:qu|[dljmnst])['’])\{(?!#)/iu;
+/** Le récit tient quelle que soit la personne du récit ; seule une réplique s'adresse à quelqu'un. */
+const ADRESSE = /(?<!\p{L})(?:tu|toi|te|ton|ta|tes|vous|votre|vos)(?!\p{L})/iu;
+
 const casesDe = (texte: string) => [...texte.matchAll(CASE)].map((m) => ({ emboite: m[1] === "#", cle: m[2]! }));
 
 /** Une ligne par faute, avec le nom de la tournure. Vide : tout va bien. */
@@ -35,6 +40,8 @@ export function verifierLesTournures(lots: readonly Lot<string>[], symboles: Rea
     lot.textes.forEach((texte, i) => {
       const id = `${lot.lot}:${i}`;
       if (lot.textes.indexOf(texte) < i) fautes.push(`${id} : déjà écrite dans ce lot`);
+      if (MOT_QUI_S_ACCROCHE.test(texte)) fautes.push(`${id} : une préposition ou un article devant une case`);
+      if (!lot.symbole.startsWith("replique.") && ADRESSE.test(texte)) fautes.push(`${id} : s'adresse à quelqu'un hors d'une réplique`);
       if (/[{}]/.test(texte.replace(CASE, ""))) fautes.push(`${id} : accolade orpheline`);
       for (const { emboite, cle } of casesDe(texte)) {
         if (!emboite) {

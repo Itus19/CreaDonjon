@@ -36,14 +36,6 @@ describe("les tournures", () => {
     }
     for (const nom of ["geste-air", "geste"]) expect(lot(nom).length).toBeGreaterThanOrEqual(6);
   });
-
-  it("ne s'adressent à personne, et ne mettent ni préposition ni article devant un nom", () => {
-    for (const { lot: nom, textes: liste } of SCENE)
-      for (const t of liste) {
-        expect(t, nom).not.toMatch(/(?<!\p{L})(?:tu|toi|te|ton|ta|tes|vous|votre)(?!\p{L})/iu);
-        expect(t, nom).not.toMatch(/(?:\bde|\bà|\bdu|\bau|\ble|\bla|\bpar|\bavec|d'|l')\s*\{(?:noms?|ou)\}/i);
-      }
-  });
 });
 
 describe("direLaScene", () => {
