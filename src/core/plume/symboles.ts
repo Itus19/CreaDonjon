@@ -139,6 +139,41 @@ export const SYMBOLES_DU_COMBAT = {
 } as const satisfies Record<string, readonly string[]>;
 export type SymboleDuCombat = keyof typeof SYMBOLES_DU_COMBAT;
 
+/**
+ * Le temps long (V4-315), aux trois personnes du récit lui aussi (`tempsLong.ts`). `duree`, `jours`, `reste` : déjà en
+ * mots ; `quand` : « le sixième jour » ; `marquant` : ce qu'on retient d'un voyage, « un pont emporté » ;
+ * `trouvaille` : ce qu'on reconnaît d'une cueillette, « girolle, ail des ours ».
+ */
+export const SYMBOLES_DU_TEMPS_LONG = {
+  pc_route_depart: ["sujet", "jours", "@lieu"],
+  pc_route_marche: ["sujet", "duree"],
+  pc_route_trafic: ["sujet"],
+  pc_route_traverse: ["sujet", "@lieu"],
+  pc_route_force: ["sujet"],
+  pc_route_halte: ["sujet"],
+  pc_route_relais: ["sujet", "@lieu"],
+  pc_route_reste: ["sujet", "reste", "@lieu"],
+  pc_route_demi_tour: ["sujet", "@lieu"],
+  pc_route_cap: ["sujet", "@lieu"],
+  pc_route_bilan: ["sujet", "jours", "@lieu"],
+  pc_route_temps: ["sujet"],
+  pc_route_marquant: ["sujet", "quand", "marquant"],
+  pc_nuit: ["sujet"],
+  pc_nuit_courte: ["sujet"],
+  pc_nuit_de_trop: ["sujet"],
+  pc_reveil: ["sujet"],
+  pc_nuit_hantee: ["sujet"],
+  pc_pause: ["sujet"],
+  pc_cueillette: ["sujet", "trouvaille"],
+  pc_cueillette_etrange: ["sujet"],
+  pc_traque: ["sujet", "@bete"],
+  pc_approche: ["sujet"],
+  pc_approche_face: ["sujet"],
+  pc_approche_fuite: ["sujet"],
+  pc_depecage: ["sujet", "@bete"],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+export type SymboleDuTempsLong = keyof typeof SYMBOLES_DU_TEMPS_LONG;
+
 /** Le geste du personnage (V4-319) : une famille à part, conjuguée à la personne du récit avant de servir (`gesteDuPersonnage.ts`). */
 export type SymboleDuPersonnage = `pc.${VerbeDeGeste}` | "pc_issue";
 const CASES_DU_GESTE = ["sujet", "cible", "a_cible", "de_cible", "objet", "paroles"];

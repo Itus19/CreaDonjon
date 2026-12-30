@@ -8,11 +8,21 @@ import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repris
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoce";
-import { phraseDeChangement, phraseDepart, phraseDuRelais, phraseDuTrafic, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
-import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
+import { phraseDeChangement, phraseDepart, phraseDuRelais, phraseDuTrafic, phraseProlongee, faitsDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
+import { bilanDuVoyage, lignesDuCarnet, noterLaRoute, tempsDuJour } from "@/src/core/voyage/carnet";
+import type { TempsDuVoyage } from "@/src/core/voyage/etat";
+import { HEURES_DE_MARCHE } from "@/src/core/voyage/vitesse";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
+import { climateOf, DEFAULT_WORLD_CLIMATE, zSettlementClimate } from "@/src/core/weather/climate";
+import { weatherAt } from "@/src/core/weather/weather";
+import type { Biome } from "@/src/core/worldgen/biomes";
+import { seedForGame } from "@/src/core/worldgen/gameSeed";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { avancerLaRoute, cielDeLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type GroupeCroise } from "@/src/core/voyage/passages";
-import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
+import { repereDeLaVille, scenePhase } from "@/src/core/weather/sceneWeather";
 import { getCalendar } from "@/src/server/services/worlds";
 import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
 import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
@@ -92,7 +102,20 @@ export interface TourDeRoute {
   groupe?: GroupeCroise;
 }
 
-const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
+/** V4-315 — une ligne que la plume ne raconte pas : un prix, un refus, une règle. */
+const note = (texte: string): string => dire({ sorte: "route_note", texte });
+/** Ce qu'on voit en chemin : `vu`, sans chiffres, se lit tel quel dans le récit. */
+const imprevuDit = (vu: string, ligne: string = vu): string => dire({ sorte: "route_imprevu", moyen: { cle: "", nom: vu }, texte: ligne });
+const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [note(fait)], lieu: null, epuisement: 0 });
+
+/** Le ciel de midi sur la route ce jour-là, sans lecture : la même graine que la météo de la scène. */
+function tempsDuCarnet(voyage: Voyage, jour: number, calendrier: CalendarConfig, graineDuJeu: number): { temps?: TempsDuVoyage } {
+  const ciel = cielDeLaRoute(voyage);
+  if (!ciel) return {};
+  const lu = zSettlementClimate.safeParse(ciel.climate ?? {});
+  const climate = climateOf({ biome: ciel.biome as Biome, ...(lu.success ? { climate: lu.data } : {}) }, DEFAULT_WORLD_CLIMATE);
+  return { temps: tempsDuJour(weatherAt({ climate, phase: scenePhase(jour, calendrier, climate.latitude), absoluteDay: jour, hour: 12, seed: deriveSeed(seedForGame(graineDuJeu, ciel.seed), "meteo") })) };
+}
 
 const cleDeRoute = (t: TronconDeVoyage) => `${t.from < t.to ? t.from : t.to}|${t.from < t.to ? t.to : t.from}|${t.kind}`;
 
@@ -157,10 +180,10 @@ export async function preparerLaRoute(
         // Pas encore parti de ce lieu : le voyage s'arrête là, le personnage y reste.
         const admin = await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
         const lieu = admin ? await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: r.surPlace }) : null;
-        return { minutes: 0, voyage: undefined, faits: [`Le personnage renonce au voyage et reste à ${noms.get(r.surPlace) ?? r.surPlace}.`], lieu, epuisement: 0 };
+        return { minutes: 0, voyage: undefined, faits: [note(`Le personnage renonce au voyage et reste à ${noms.get(r.surPlace) ?? r.surPlace}.`)], lieu, epuisement: 0 };
       }
       voyage = r.voyage;
-      faits.push(phraseDeChangement({ genre: "demi_tour", voyage }));
+      faits.push(dire({ sorte: "route_demi_tour", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "demi_tour", voyage }) }));
     } else if (part) {
       const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
       const cible = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
@@ -168,17 +191,17 @@ export async function preparerLaRoute(
         const r = nouveauCap(voyage, { world: monde, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
         if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
         voyage = r.voyage;
-        faits.push(phraseDeChangement({ genre: "cap", voyage }));
+        faits.push(dire({ sorte: "route_cap", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "cap", voyage }) }));
       }
     }
     if (changeMoyen && moyenNouveau) {
       const r = changerDeMoyen(voyage, moyenNouveau, rythmeNouveau);
       if ("refus" in r) return refus(RAISON_FR[r.refus], voyage);
       voyage = r.voyage;
-      faits.push(phraseDeChangement({ genre: "moyen", voyage }));
+      faits.push(note(phraseDeChangement({ genre: "moyen", voyage })));
     } else if (rythmeNouveau) {
       voyage = changerDeRythme(voyage, rythmeNouveau);
-      faits.push(phraseDeChangement({ genre: "rythme", voyage }));
+      faits.push(note(phraseDeChangement({ genre: "rythme", voyage })));
     }
     // Un changement sans « je reprends la route » se retient ; la route n'avance pas ce tour.
     if (!avance) return { minutes: null, voyage, faits, lieu: null, epuisement: 0 };
@@ -206,18 +229,26 @@ export async function preparerLaRoute(
     if (prix > 0) {
       const paye = await payerLePassage(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId, prix });
       if (paye === true) {
-        faits.push(`Le personnage paie ${sommeEnMots(prix)} son passage en mer.`);
+        faits.push(note(`Le personnage paie ${sommeEnMots(prix)} son passage en mer.`));
       } else {
         const terre = merDemandee === true ? null : itineraire(monde, origine, destination.siteId, { ...options, mer: false });
         const manque = `Le passage en mer coûte ${sommeEnMots(prix)}${paye === false ? "" : ` ; ${paye}`}`;
         if (!terre?.ok) return refus(`${manque} : le personnage ne peut pas embarquer.`);
-        faits.push(`${manque} : le personnage prend la route de terre.`);
+        faits.push(note(`${manque} : le personnage prend la route de terre.`));
         it = terre;
       }
     }
     const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
     voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null };
-    faits.push(phraseDepart({ origine: noms.get(origine) ?? origine, voyage, itineraire: it }));
+    faits.push(
+      dire({
+        sorte: "route_depart",
+        cible: ref(destination.siteId, destination.name),
+        moyen: { cle: voyage.troncons[0]?.kind === "sea" ? "mer" : "terre", nom: "" },
+        mesures: { jours: Math.max(1, Math.ceil(it.heuresDeMarche / HEURES_DE_MARCHE) + Math.ceil(it.heuresDeMer / 24)) },
+        texte: phraseDepart({ origine: noms.get(origine) ?? origine, voyage, itineraire: it }),
+      })
+    );
   }
 
   // V3.2-226 — les imprévus de l'heure, tirés à graine fixe ; ceux qui retardent sont réglés ici, par le moteur.
@@ -236,7 +267,12 @@ export async function preparerLaRoute(
   }
   const { annee } = voyage;
   /** Ce que la route montre à qui s'y engage ce jour-là. */
-  const surLaRoute = (t: TronconDeVoyage, jour: number) => [phraseDuTrafic({ ...t, trafic: traficDuJour(t, jour, annee) }) ?? [], phrasesDesPassages(t, jour, annee)].flat();
+  const surLaRoute = (t: TronconDeVoyage, jour: number) => {
+    const trafic = traficDuJour(t, jour, annee);
+    const phrase = phraseDuTrafic({ ...t, trafic });
+    // Une foire, un pèlerinage : la phrase se lit telle quelle dans le récit.
+    return [...(phrase && trafic ? [dire({ sorte: "route_trafic", moyen: { cle: trafic.cran, nom: "" }, texte: phrase })] : []), ...phrasesDesPassages(t, jour, annee).map((x) => imprevuDit(x))];
+  };
   if (!enCours || voyage.index !== enCours.index || voyage.troncons.length !== enCours.troncons.length) faits.push(...surLaRoute(voyage.troncons[voyage.index], scene.time.day));
   const admin = await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
   // Les relais ne servent d'étape que si leur page peut naître.
@@ -255,6 +291,8 @@ export async function preparerLaRoute(
     return parBout.get(cle) ?? null;
   };
   const faitsImprevus: string[] = [];
+  /** V4-315 — ce que le carnet retiendra du jour. */
+  let marque: string | undefined;
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
     // V3.2-232 — en mer, le catalogue de la mer ; les DD d'un jet y sont ceux de la côte.
     const terrain = t.kind === "sea" ? "coastal" : t.terrain;
@@ -269,25 +307,28 @@ export async function preparerLaRoute(
     const type = typeImprevu(tire.key);
     if (!type) return null;
     if (tire.genre === "signe") {
-      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed, terreDe(pays.contree)) : null) ?? type.phrase);
+      faitsImprevus.push(imprevuDit((pays ? phraseDesTraces(pays.contree, tire.seed, terreDe(pays.contree)) : null) ?? type.phrase));
       return null;
     }
     if (arreteLaRoute(tire.genre)) {
       arrete = tire;
       // V4-215 : quand un passage l'explique, on sait qui l'on croise, d'où et pourquoi.
       groupe = tire.key === "mercenaires" && bande ? compagnieCroisee(bande) : groupeCroise({ graine, imprevu: tire.key, seed: tire.seed, troncon: t, jour: fin.day, ...(annee ? { annee } : {}) });
-      faitsImprevus.push(groupe?.phrase ?? (type.trafic === "proie" ? phraseDeLEmbuscade(bande) : null) ?? type.phrase);
+      faitsImprevus.push(imprevuDit(groupe?.phrase ?? (type.trafic === "proie" ? phraseDeLEmbuscade(bande) : null) ?? type.phrase));
+      marque = tire.key;
       return { arret: true };
     }
     if (tire.genre === "egarement" && tire.jet) {
       const total = p.jetDeCompetence(tire.jet.competence, avantageDuRythme(t.rythme));
       if (total >= tire.jet.dd) return null; // Retrouvé sans peine : rien à dire.
       const perdues = heuresPerdues(tire.seed);
-      faitsImprevus.push(`${type.phrase} Survie ${total} contre DD ${tire.jet.dd}, raté : ${perdues} h perdue${perdues > 1 ? "s" : ""}.`);
+      marque ??= tire.key;
+      faitsImprevus.push(imprevuDit(type.phrase, `${type.phrase} Survie ${total} contre DD ${tire.jet.dd}, raté : ${perdues} h perdue${perdues > 1 ? "s" : ""}.`));
       return { retardMinutes: perdues * 60 };
     }
     const retard = tire.retardHeures ?? 1;
-    faitsImprevus.push(`${type.phrase} ${retard} h de retard.`);
+    marque ??= tire.key;
+    faitsImprevus.push(imprevuDit(type.phrase, `${type.phrase} ${retard} h de retard.`));
     return { retardMinutes: retard * 60 };
   };
 
@@ -301,12 +342,38 @@ export async function preparerLaRoute(
   // V4-88 — « en cachant le sel » se dit au départ ou en chemin ; la route s'en souvient jusqu'à la porte.
   if (passeEnDouce(text)) voyage = { ...voyage, enDouce: true };
   const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche, etape: (t, de, a, minutesCeJour) => relaisDEtape(relaisDe(t), t, de, a, minutesCeJour)?.km ?? null });
-  faits.push(...faitsImprevus, ...phrasesDuPas(pas, noms));
+  faits.push(...faitsImprevus, ...faitsDuPas(pas, noms).map(dire));
+  pas.voyage = {
+    ...pas.voyage,
+    carnet: noterLaRoute(voyage.carnet ?? [], {
+      jour: scene.time.day,
+      minutes: pas.minutes,
+      terrain: ((t) => (t && t.kind !== "sea" ? (t.terrain ?? "grassland") : null))(pas.voyage.troncons[pas.voyage.index]),
+      ...tempsDuCarnet(pas.voyage, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, reglages === "not_found" ? 0 : reglages.world_seed),
+      ...(marque ? { marque } : {}),
+    }),
+  };
+  if (pas.arret === "arrivee") {
+    const carnet = pas.voyage.carnet ?? [];
+    const bilan = bilanDuVoyage(carnet, pas.fin.day);
+    const enMer = pas.voyage.troncons.at(-1)?.kind === "sea";
+    faits.push(
+      dire({
+        sorte: "route_arrivee",
+        cible: ref(pas.voyage.destinationSiteId, pas.voyage.destinationName),
+        ...(bilan ? { moyen: { cle: bilan.temps ?? "", nom: bilan.marquant?.quoi ?? "" }, mesures: { jours: bilan.jours, ...(bilan.marquant ? { jour: bilan.marquant.rang } : {}) } } : {}),
+        ...(enMer ? { circonstances: ["en_mer"] as const } : {}),
+        texte: `Arrivée à ${pas.voyage.destinationName}.`,
+      }),
+      // Le détail, jour par jour : il se déplie sous le récit du voyage.
+      ...(carnet.length > 1 ? lignesDuCarnet(carnet).map((texte) => dire({ sorte: "route_journee", texte })) : [])
+    );
+  }
   if (pas.traversees.length > 0 && pas.arret !== "arrivee") faits.push(...surLaRoute(pas.voyage.troncons[pas.voyage.index], pas.voyage.derniereMarche?.day ?? scene.time.day));
   const tireArret = arrete as ImprevuTire | null;
   if (pas.arret === "imprevu" && tireArret) {
     const jet = tireArret.jet ? ` Pour en savoir plus, le moteur demandera ${tireArret.jet.competence} DD ${tireArret.jet.dd}.` : "";
-    if (jet) faits.push(jet.trim());
+    if (jet) faits.push(note(jet.trim()));
     pas.voyage = { ...pas.voyage, imprevu: { key: tireArret.key, genre: tireArret.genre, seed: tireArret.seed } };
   }
   // V3.2-228 — le soir ou la nuit : une ville à moins d'une heure se rejoint en forçant la marche ; sinon, on campe.
@@ -316,9 +383,9 @@ export async function preparerLaRoute(
   const proche = auSoir ? villeAPortee(pas.voyage) : null;
   const etape = pas.arret === "relais" || (auSoir && !proche && !forcer) ? relaisDuSoir(relaisDe(ici), ici, pas.voyage.kmFaits) : null;
   const halte = auSoir && !etape;
-  if (etape) faits.push(phraseDuRelais(etape.relais.nom));
+  if (etape) faits.push(dire({ sorte: "route_relais", cible: ref("relais", `le ${etape.relais.nom.charAt(0).toLowerCase()}${etape.relais.nom.slice(1)}`), texte: phraseDuRelais(etape.relais.nom) }));
   if (halte) {
-    faits.push(proche ? `${proche.name} est à ${proche.km} km : une heure de marche forcée pour y dormir à l'abri, ou un campement au bord du chemin.` : "Le personnage établit un campement au bord du chemin.");
+    faits.push(proche ? note(`${proche.name} est à ${proche.km} km : une heure de marche forcée pour y dormir à l'abri, ou un campement au bord du chemin.`) : dire({ sorte: "route_campement", texte: "Le personnage établit un campement au bord du chemin." }));
   }
   const tronconDeLArret = pas.voyage.troncons[pas.voyage.index];
   const tenante = tronconDeLArret ? bandeEnRoute(tronconDeLArret, scene.faitsQuiPesent ?? []) : null;
@@ -342,7 +409,7 @@ export async function preparerLaRoute(
     const total = p.jetDeConstitution();
     const reussi = total >= dd;
     if (!reussi) epuisement++;
-    faits.push(phraseProlongee(heure, dd, total, reussi));
+    faits.push(dire({ sorte: "route_effort", issue: reussi ? "reussite" : "echec", mesures: { total, dd }, sauvegarde: "Constitution", texte: phraseProlongee(heure, dd, total, reussi) }));
   }
 
   if (!admin) {
@@ -406,11 +473,11 @@ async function passerLaPorte(
     tirage: serverRng.nextInt(1_000) / 1_000, total: p.jetDeRuse(p.enDouce ? "normal" : "disadvantage"),
   });
   const faits: string[] = [];
-  if (issue.interdit === "libre") faits.push(NOIR_FR.porteLibre);
-  if (issue.interdit === "cachee") faits.push(NOIR_FR.porteCachee);
-  if (issue.interdit === "pris") faits.push(NOIR_FR.portePrise(caches.map((l) => l.label)));
-  if (issue.peage === "evite") faits.push(NOIR_FR.peageEvite);
-  if (issue.peage === "trahi") faits.push(NOIR_FR.peageTrahi);
+  if (issue.interdit === "libre") faits.push(note(NOIR_FR.porteLibre));
+  if (issue.interdit === "cachee") faits.push(note(NOIR_FR.porteCachee));
+  if (issue.interdit === "pris") faits.push(note(NOIR_FR.portePrise(caches.map((l) => l.label))));
+  if (issue.peage === "evite") faits.push(note(NOIR_FR.peageEvite));
+  if (issue.peage === "trahi") faits.push(note(NOIR_FR.peageTrahi));
   if (issue.peage === "du" || issue.peage === "trahi") {
     const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
     faits.push(

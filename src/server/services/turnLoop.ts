@@ -175,7 +175,8 @@ import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import type { FaitNarrable } from "@/src/core/plume/fait";
-import { faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
+import { reposDit } from "@/src/server/services/reposDit";
+import { dire, faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -496,6 +497,9 @@ export async function playTurn(
   marque("tour des PNJ");
   return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
 }
+
+/** V4-315 — ce que des brigands exigent se lit tel quel dans le récit de la route. */
+const exigence = (texte: string): string => dire({ sorte: "route_imprevu", moyen: { cle: "racket", nom: texte }, texte });
 
 /**
  * V4-313 — le tour a-t-il un geste de combat à raconter ? Un coup, un sort, ou un coup reçu en chemin (rendu ici : le
@@ -1687,7 +1691,7 @@ async function appliquerLeTour(
         if (Object.keys(enVol).length === 0) delete suite.enVol;
         scene = suite;
       }
-      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = dire({ sorte: "temps_passe", mesures: { minutes }, texte: phraseDuree(minutes, scene.time) });
       if (enRoute && route) {
         const suite: typeof scene = { ...scene, voyage: route.voyage };
         if (!route.voyage) delete suite.voyage;
@@ -2040,7 +2044,7 @@ async function appliquerLeTour(
           const lue = await getSceneState(supabase, params.campaignId);
           if (lue?.voyage) {
             await putSceneState(supabase, { campaignId: params.campaignId, state: { ...lue, voyage: { ...lue.voyage, racket: { ...humeur, creatures: surgie.creatures, noms: surgie.noms } } }, updatedBy: params.callerId });
-            route = { ...route, faits: [...route.faits, `${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`] };
+            route = { ...route, faits: [...route.faits, exigence(`${bande ? `On exige, au nom de ${bande.chef},` : "Le chef de la bande exige"} ${PART_FR[partExigee(humeur)]} : payer, refuser ou se battre.`)] };
           }
         }
       } catch (e) {
@@ -2195,6 +2199,7 @@ async function appliquerLeTour(
 
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
+  let reposApplique = true;
   let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos) : null;
   // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
   if (sommeil && nuit) {
@@ -2237,6 +2242,7 @@ async function appliquerLeTour(
     });
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
+      reposApplique = false;
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
     } else if (hasSpellbook(ctx.spellcastingData)) {
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
@@ -2268,7 +2274,8 @@ async function appliquerLeTour(
       const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true, ctx });
       if ("error" in repos) {
         console.error("Repos court du récit non appliqué", repos.error);
-        reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+        reposApplique = false;
+        reposChange = "Le repos court n\'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
         reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` ${ctx.sheet.features.some((f) => f.key === "land-natural-recovery") ? "Ressourcement" : "Restauration magique"} : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
@@ -2279,13 +2286,16 @@ async function appliquerLeTour(
       }
     } catch (e) {
       console.error("Repos court du récit interrompu", e);
-      reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+      reposApplique = false;
+      reposChange = "Le repos court n\'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
     }
   }
   if (hantise && !hantise.tourmente) reposChange = `${hantise.phrase} ${reposChange ?? ""}`.trim();
   if (sommeil?.repos === "applique" && !nuit && !hantise?.tourmente && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
+  // V4-315 — la ligne du repos est complète : son fait, pour la plume.
+  if (reposChange !== null) reposChange = reposDit(reposChange, { sommeil: sommeil?.repos ?? null, pause: pause?.repos ?? null, nuit, hante: !!hantise?.tourmente, applique: reposApplique, heure: scene?.time.hour ?? null, enChemin: !!sceneBefore?.voyage && !fabrication });
   // V4-95 — goûter une potion inconnue, ou étudier un objet pendant le repos court qui vient d'être pris.
   let faitDIdentification: string | null = null;
   try {

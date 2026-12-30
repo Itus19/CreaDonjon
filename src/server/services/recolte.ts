@@ -65,6 +65,16 @@ export interface RecolteDuTour {
   fait: string;
 }
 
+/** V4-315 : l'heure de cueillette, sa ligne chiffrée et ce que la plume en raconte. Une plante inconnue n'y est que comptée (règle 5). */
+export function cueilletteDite(p: Parameters<typeof phraseDeRecolte>[0]): string {
+  const connues = p.trouvailles.filter((t) => t.known && !t.sign).map((t) => t.nom.charAt(0).toLowerCase() + t.nom.slice(1));
+  if (connues.length === 0 && p.eauL > 0 && p.visee !== "eau") connues.push("de l'eau");
+  const nom = connues.length > 3 ? `${connues.slice(0, 3).join(", ")} et d'autres` : connues.join(", ");
+  const reussite = p.trouvailles.length > 0 || p.eauL > 0;
+  const quantite = p.trouvailles.filter((t) => !t.known || t.sign).length;
+  return dire({ sorte: "cueillette", moyen: { cle: p.visee, nom }, issue: reussite ? "reussite" : "echec", ...(quantite > 0 ? { mesures: { quantite } } : {}), texte: phraseDeRecolte(p) });
+}
+
 /** Où l'on est, pour la nature : la contrée, son terrain, et les réglages de la partie. */
 export interface PaysDuTour {
   contree: Contree;
@@ -150,7 +160,7 @@ export async function tenterUneRecolte(
   const apport = apportDeCueillette(serverRng.nextInt(6) + 1, serverRng.nextInt(6) + 1, p.modSagesse);
   if (visee === "eau") {
     const eauL = total >= TERRAIN_RULES[terrain].foragingDc ? apport.eauL : 0;
-    return { heure: { visee, contree: contree.id, total, eauL, trouvailles: [], especes: [], prelevements: null, pieds: null }, fait: phraseDeRecolte({ visee, total, trouvailles: [], eauL }) };
+    return { heure: { visee, contree: contree.id, total, eauL, trouvailles: [], especes: [], prelevements: null, pieds: null }, fait: cueilletteDite({ visee, total, trouvailles: [], eauL }) };
   }
   const gardes = p.scene.prelevements ?? [];
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
@@ -173,7 +183,7 @@ export async function tenterUneRecolte(
   const eauL = recolte && recolte.famille !== "wood" && recolte.famille !== "herbs" ? apport.eauL : 0;
   return {
     heure: { visee, contree: contree.id, total, eauL, trouvailles, especes, prelevements: recolte ? noterUnPrelevement(gardes, { contree: contree.id, famille: recolte.famille, quantite: 1, date }) : null, pieds: pied ? noterUnPied(pieds, contree.id, date.jour, date.joursParAn) : null },
-    fait: phraseDeRecolte({ visee, total, trouvailles, eauL }),
+    fait: cueilletteDite({ visee, total, trouvailles, eauL }),
   };
 }
 

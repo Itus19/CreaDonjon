@@ -6,6 +6,8 @@ import { NIVEAUX } from "./niveauxFr";
 import { PREMIERE_VUE } from "./premiereVueFr";
 import { RAPPELS } from "./rappelsFr";
 import { ATTITUDES, REPLIQUES } from "./repliquesFr";
+import { ROUTE } from "./routeFr";
+import { REPOS } from "./reposFr";
 import { SCENE } from "./sceneFr";
 
 /** Toutes les tournures de la plume (`specs/plume-du-moteur.md`), un fichier par famille. */
@@ -17,3 +19,6 @@ export const TOURNURES_DU_PERSONNAGE = [...GESTES_DU_PERSONNAGE, ...ISSUES_DU_GE
 
 /** Le combat (V4-313), aux trois personnes lui aussi : `combat.ts`. */
 export const TOURNURES_DU_COMBAT = COMBAT;
+
+/** Le temps long (V4-315), aux trois personnes : la route, le repos, le commerce (`tempsLong.ts`). */
+export const TOURNURES_DU_TEMPS_LONG = [...ROUTE, ...REPOS];

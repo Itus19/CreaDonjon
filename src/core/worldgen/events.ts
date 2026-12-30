@@ -1,4 +1,5 @@
 import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
+import { facteurDuTrone } from "./troneEnVille";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
 import type { OccupantPlaceType } from "./occupants";
@@ -114,6 +115,9 @@ export const EVENT_TYPES: readonly EventType[] = [
   { key: "complot_decouvert", label: "Complot découvert", scale: "week", place: "barracks", base: 0.01, sensitivity: { legitimacy: -1.5, grip: 1 }, phrase: "On dit qu'un complot contre le pouvoir a été déjoué.", effects: { grip: 8, legitimacy: -5 }, reach: "loin" },
   // V3.2-195 : n'arrive que dans une ville où l'histoire a laissé des réfugiés (`facteurDuPresent`).
   { key: "refugies", label: "Réfugiés", scale: "week", place: "street", base: 0.05, sensitivity: {}, phrase: "Des familles de réfugiés campent aux portes de la ville, avec ce qu'elles ont pu emporter.", effects: { cohesion: -3, prosperity: -2 }, reach: "region" },
+  // V4-325 : n'arrivent que là où le trône dont dépend la ville est en trouble (`facteurDuTrone`).
+  { key: "portes_closes", label: "Portes closes la nuit", scale: "week", place: "street", base: 0.5, sensitivity: { grip: 0.5 }, repression: true, phrase: "On ferme les portes à la nuit tombée : le trône est disputé, et l'on craint les partisans de l'autre camp.", effects: { grip: 3, prosperity: -1 } },
+  { key: "recrutement", label: "Recrutement", scale: "week", place: "market", base: 0.15, sensitivity: { stability: -0.5 }, phrase: "Des sergents recrutent sur la place : on dit que le trône aura besoin de bras si la querelle tourne mal.", effects: { grip: 2, prosperity: -2 }, reach: "region" },
   { key: "greve", label: "Grève", scale: "week", place: "workshop", base: 0.02, sensitivity: { prosperity: -1.5, cohesion: -1 }, phrase: "Les ateliers d'une guilde ont cessé le travail.", effects: { prosperity: -6, cohesion: -4 } },
 ];
 
@@ -153,6 +157,8 @@ export function villeDEvenements(settlement: SettlementBlockData, annee?: Repere
  * cent, dix au plus). Sans présent, 1 partout, sauf les réfugiés : 0.
  */
 export function facteurDuPresent(key: string, present: SettlementHistoryPresent | undefined): number {
+  const trone = facteurDuTrone(key, present?.throne);
+  if (trone !== null) return trone;
   if (key === "refugies") return present && present.refugees > 0 ? Math.min(10, present.refugees / 100) : 0;
   if (!present) return 1;
   if (key === "disette" && present.famine?.end === null) return 1 + 4 * present.famine.force;
