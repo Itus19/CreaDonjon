@@ -19273,18 +19273,6 @@
       ]
     }
   },
-  "blink": {
-    "_regle": "V4-195 — Clignotement : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Lancez 1d6 à la fin de chacun de vos tours",
-          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; au retour, à la table, sa place prise entre-temps, le jeton passe à l'espace libre le plus proche ; choisir une autre place à 3 m se fait à la main, comme l'action contre une créature éthérée (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "large-form": {
     "_regle": "Forme de géant (Goliath, niveau de personnage 5, V4-118 H7) : action Bonus, taille G pendant 10 minutes (cible `size` à 3, l'indice de « large » dans TAILLES), Avantage aux tests de Force, Vitesse +10 pieds ; une fois par repos long. « Assez d'espace » reste au jugement de la table.",
     "resources": {
