@@ -1,6 +1,6 @@
 import "server-only";
-import { dire } from "@/src/server/services/recueilDesFaits";
-import { genreDeLaFiche, ref } from "@/src/core/plume/fait";
+import { dire, lePersonnage } from "@/src/server/services/recueilDesFaits";
+import { ref } from "@/src/core/plume/fait";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -72,7 +72,6 @@ export async function piegesApresTour(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; entityId: string; text: string; eventId: string | null; aBouge: boolean; /** V4-242 : le détail du tour ; un jet déjà lancé pour ce geste sert, aucun second dé. */ detail?: unknown },
 ): Promise<string[]> {
-  const lePersonnage = (c: CharacterActionContext) => ref(c.entityId, c.entityName, { genre: genreDeLaFiche(c.characterData?.gender), estLePersonnage: true });
   const tournure = premiereTournure(p.text, PIEGES_FR, ["ouvrir", "desarmer", "caler", "couper", "boucher", "effacer", "liberer"]);
   if (!tournure && !p.aBouge) return [];
   const jet = jetDuGeste(p.detail);

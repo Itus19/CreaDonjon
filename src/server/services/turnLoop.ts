@@ -174,7 +174,7 @@ import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import type { FaitNarrable } from "@/src/core/plume/fait";
-import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
+import { faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -1032,18 +1032,22 @@ async function appliquerLeTour(
     params.choiceKind !== null && combatDuTour !== null && (ctx.sheet.worldCapabilities?.["fall.reduce"] ?? 0) > 0 && chuteDemandee(params.text) !== null
       ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId })
       : null;
+  const corps: FaitNarrable[] = [];
   const milieu =
     params.choiceKind !== null
       ? consequencesDuMilieu({
           ...(tourPourLaChute ? { reactionLibre: reactionLibreCeRound(tourPourLaChute.usage, Number(tourPourLaChute.stamp.split(":")[0])) } : {}),
           texte: params.text,
           nom: ctx.entityName,
+          acteur: lePersonnage(ctx),
+          types: corps,
           capacites: ctx.sheet.worldCapabilities,
           modCon: ctx.sheet.abilities.con.mod,
           enCombat: combatDuTour !== null,
           lancerD6: (n) => rollDice(n, 6, serverRng).total,
         })
       : null;
+  recevoir(corps);
   if (milieu?.reactionPrise && tourPourLaChute) {
     await updateCombatParticipant(supabase, tourPourLaChute.ligne.id, { turnUsage: { ...tourPourLaChute.usage, reaction_at: tourPourLaChute.stamp } as unknown as Json });
   }
@@ -1461,6 +1465,7 @@ async function appliquerLeTour(
           achat,
           dort: sommeil?.repos === "applique" && !nuit && !hantise?.tourmente,
           entityId: params.entityId,
+          acteur: lePersonnage(ctx),
           campaignId: params.campaignId,
           callerId: params.callerId,
           jetCon,
@@ -1595,7 +1600,9 @@ async function appliquerLeTour(
       }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
-        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities);
+        const journees: FaitNarrable[] = [];
+        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities, journees);
+        recevoir(journees.map((f) => ({ ...f, acteur: lePersonnage(ctx) })));
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }

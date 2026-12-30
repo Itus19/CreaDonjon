@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { factSansIssue } from "../rules/rollFactDisplay";
 import { conditionsVraies } from "./conditions";
 import { fait, genreDeLaFiche, margeDe, phraseParDefaut, rangerLesFaits, ref, relireLesFaits, situationDuFait, type FaitADire, type FaitNarrable } from "./fait";
-import { PHRASES_DES_FAITS } from "@/src/i18n/plume/faits";
+import { JETS } from "@/src/i18n/plume/faits/jetsFr";
 
 const edran = ref("pj", "Edran", { genre: "m", estLePersonnage: true });
 const mabelle = ref("pnj", "Mabelle", { reprises: ["l'aubergiste"] });
@@ -39,7 +39,7 @@ const faits = (): { types: FaitNarrable[]; phrases: string[] } => {
 describe("la phrase par défaut (V4-303)", () => {
   it.each(DORES)("redonne la phrase d'avant au caractère près (%#)", (f, phrase) => expect(phraseParDefaut(f)).toBe(phrase));
 
-  it("chaque sorte a sa phrase dorée", () => expect(new Set(DORES.map(([f]) => f.sorte))).toEqual(new Set(Object.keys(PHRASES_DES_FAITS))));
+  it("chaque sorte de cette famille a sa phrase dorée", () => expect(new Set(DORES.map(([f]) => f.sorte))).toEqual(new Set(Object.keys(JETS))));
 
   it("aucun chiffre du fait ne manque à la phrase", () => {
     for (const [f, phrase] of DORES) {

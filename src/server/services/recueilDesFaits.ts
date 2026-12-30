@@ -1,6 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { fait, type FaitADire, type FaitNarrable } from "@/src/core/plume/fait";
+import { fait, genreDeLaFiche, ref, type FaitADire, type FaitNarrable, type Ref } from "@/src/core/plume/fait";
 
 /**
  * V4-303 — Le recueil des faits typés d'un tour.
@@ -18,6 +18,9 @@ const recueil = new AsyncLocalStorage<FaitNarrable[]>();
 
 /** Joue `jouer` avec un recueil neuf. */
 export const recueillir = <T>(jouer: () => Promise<T>): Promise<T> => recueil.run([], jouer);
+/** Le personnage joué, tel que la plume le nomme : sa fiche dit son genre. */
+export const lePersonnage = (c: { entityId: string; entityName: string; characterData?: { gender?: unknown } }): Ref =>
+  ref(c.entityId, c.entityName, { genre: genreDeLaFiche(c.characterData?.gender), estLePersonnage: true });
 /** Rend la phrase du fait, et le range. */
 export const dire = (f: FaitADire): string => fait(recueil.getStore() ?? [], f);
 /** Range des faits que le noyau a déjà mis en phrases. */

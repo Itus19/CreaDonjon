@@ -20,7 +20,7 @@ export const ISSUES = ["reussite", "echec", "critique", "fumble", "partielle"] a
 export type Issue = (typeof ISSUES)[number];
 
 /** Ce qui pèse sur le fait, et que la plume peut dire. */
-export const CIRCONSTANCES = ["plein_soleil", "piege_declenche"] as const;
+export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
 
 export type Genre = "f" | "m" | "n" | "inconnu";
@@ -174,6 +174,12 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
   return f.length > 0 ? { v: 1, r, f } : null;
 }
 
+/** Une clé d'une version plus récente s'ignore. */
+function mesuresRelues(n: Readonly<Record<string, number>> | undefined): FaitNarrable["mesures"] {
+  const lues = MESURES.flatMap((m) => (n?.[COURTES[m]] === undefined ? [] : [[m, n[COURTES[m]]] as const]));
+  return lues.length > 0 ? Object.fromEntries(lues) : undefined;
+}
+
 /** Relire `payload.types`. Un événement d'avant, une forme ou une sorte inconnue : rien, ou un fait de moins. `phrase` : son rang dans `facts`. */
 export function relireLesFaits(brut: unknown): (FaitNarrable & { phrase: number | null })[] {
   const lu = zRange.safeParse(brut);
@@ -189,7 +195,7 @@ export function relireLesFaits(brut: unknown): (FaitNarrable & { phrase: number 
     return [
       sansVide({
         id: String(rang), sorte: x.s, acteur: personne(x.a), cible: personne(x.c), moyen: x.m && { cle: x.m[0], nom: x.m[1] }, issue: x.i,
-        mesures: x.n && sansVide(Object.fromEntries(MESURES.map((m) => [m, x.n![COURTES[m]]]))), lien: x.l && { vers: x.l[0], sorte: x.l[1] },
+        mesures: mesuresRelues(x.n), lien: x.l && { vers: x.l[0], sorte: x.l[1] },
         circonstances: circonstances.length > 0 ? circonstances : undefined, chiffres: x.h, seuil: x.e, sauvegarde: x.w, texte: x.q, phrase: x.p ?? null,
       }),
     ];
