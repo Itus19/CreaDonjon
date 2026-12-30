@@ -1,7 +1,7 @@
 # V4-5, V4-6 — construire l'installateur sous Windows et l'essayer pour de vrai :
 # installer, ouvrir, arriver à l'écran de connexion, fermer, ne rien laisser,
-# se mettre à jour. Une étiquette `vX.Y.Z` posée sur master publie ensuite cet
-# installateur (docs/PUBLIER-UNE-VERSION.md).
+# se mettre à jour. Après une fusion sur master qui change l'app, il est publié
+# (docs/PUBLIER-UNE-VERSION.md, ADR 0197).
 # Aucun secret : `poste/base-en-ligne.json` ne porte que des valeurs publiques,
 # et la publication n'emploie que le jeton que GitHub donne à cette action.
 name: Installateur
@@ -10,7 +10,8 @@ on:
   pull_request:
     paths: ["poste/**", ".github/workflows/installateur.yml", "next.config.ts"]
   push:
-    tags: ["v*"]
+    branches: [master]
+  # Relancer à la main : après une migration appliquée en retard, par exemple.
   workflow_dispatch:
 
 permissions:
@@ -18,24 +19,33 @@ permissions:
 
 concurrency:
   group: installateur-${{ github.ref }}
-  # Une publication commencée va au bout.
+  # Une publication commencée va au bout. Pendant ce temps, GitHub ne garde en
+  # attente que la dernière fusion : plusieurs fusions rapprochées font une seule version.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 40
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.choix.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: L'étiquette correspond à la version, et elle est sur master
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: |
-          version="v$(node -p "require('./poste/package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$version" ]; then echo "::error::L'étiquette dit $GITHUB_REF_NAME, poste/package.json dit $version."; exit 1; fi
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || { echo "::error::Cette étiquette n'est pas sur master."; exit 1; }
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: choix
+        run: node poste/scripts/choisir-version.mjs
+
+  windows:
+    needs: version
+    # Une PR qui touche au poste s'essaie toujours ; master, seulement s'il y a une version à publier.
+    if: github.event_name == 'pull_request' || needs.version.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -46,7 +56,19 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
         working-directory: poste
+      - name: Porter le numéro à publier
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+        working-directory: poste
       - run: npm run construire
+        working-directory: poste
+      - name: La base en ligne a reçu les migrations de cette version
+        run: node scripts/verifier-base.mjs
+        # Une PR peut attendre sa migration : elle est prévenue, pas arrêtée.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         working-directory: poste
       - run: npm run essayer
         working-directory: poste
@@ -64,8 +86,8 @@ jobs:
           compression-level: 0
 
   publier:
-    if: github.ref_type == 'tag'
-    needs: windows
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: [version, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -77,5 +99,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        # `gh` envoie les fichiers sur un brouillon, puis publie : un poste ne voit jamais une version à moitié déposée.
-        run: gh release create "$GITHUB_REF_NAME" *.exe *.exe.blockmap latest.yml --title "CreaDonjon ${GITHUB_REF_NAME#v}" --generate-notes
+          VERSION: ${{ needs.version.outputs.version }}
+        # `gh` envoie les fichiers sur un brouillon, puis publie et pose l'étiquette : un poste ne voit jamais une version à moitié déposée.
+        run: gh release create "v$VERSION" *.exe *.exe.blockmap latest.yml --target "$GITHUB_SHA" --title "CreaDonjon $VERSION" --generate-notes
