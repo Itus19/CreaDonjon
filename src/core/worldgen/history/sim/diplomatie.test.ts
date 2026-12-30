@@ -154,7 +154,8 @@ describe("les pactes dans l'histoire", () => {
       expect(present.pacts ?? []).toEqual(pactesDuPresent(s.state));
     }
     const chronique = simulateHistory(mondes[0]!, { years: 700 });
-    const frise = chronicleToTimelineEntries(chronique, mondes[0]!).filter((e) => e.id.startsWith("history:pact_"));
+    // Le journal entier : le tamis de la chronique ne garde que les plus marquants.
+    const frise = chronicleToTimelineEntries({ ...chronique, events: longues[0]!.journal }, mondes[0]!).filter((e) => e.id.startsWith("history:pact_"));
     expect(frise.length).toBeGreaterThan(0);
     for (const e of frise) expect(`${e.title} ${e.summary}`).not.toMatch(/undefined|null|_/);
     const [un, deux, contre] = mondes[0]!.states;

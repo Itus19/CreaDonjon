@@ -5,7 +5,7 @@ import type { WorldSimState } from "./etat";
 import { forceDe, rancuneContre, sourcesDeRancune } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import { ecartDesMoeurs, gouteLaForce } from "./moeurs";
-import { defenseDe, rompre, signer, type PacteSim } from "./pactes";
+import { defenseDe, protege, rompre, signer, type PacteSim } from "./pactes";
 import type { TravailPolitique } from "./politique";
 
 /**
@@ -38,7 +38,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
 
   // 2. Qui craint le même voisin s'entend contre lui.
   for (let e = 0; e < S; e++) {
-    if ((year - state.startYear + e) % PAS_DE_LA_DIPLOMATIE !== 0 || !vit(e) || state.guerres.suzerain[e]! >= 0 || defenseDe(state, e)) continue;
+    if ((year - state.startYear + e) % PAS_DE_LA_DIPLOMATIE !== 0 || !vit(e) || state.guerres.suzerain[e]! >= 0 || defenseDe(state, e) || protege(state, e)) continue;
     let v = -1;
     let pire = 0;
     for (let x = 0; x < S; x++) {
@@ -67,7 +67,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
     let avec = -1;
     let mieux = -Infinity;
     for (let x = 0; x < S; x++) {
-      if (x === e || x === v || !vit(x) || state.guerres.suzerain[x]! >= 0 || defenseDe(state, x) || !signable(x)) continue;
+      if (x === e || x === v || !vit(x) || state.guerres.suzerain[x]! >= 0 || defenseDe(state, x) || protege(state, x) || !signable(x)) continue;
       const note = 2 * menace(x, v) + entente(x);
       if (note > mieux) [avec, mieux] = [x, note];
     }

@@ -562,8 +562,14 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-279 : un convoi qui arrive ne se retient guère ; celui qui n'arrive plus, un peu mieux.
   if ((event.kind === "pact_signed" || event.kind === "pact_broken") && event.pact === "supply") return event.kind === "pact_signed" ? 0.8 : 1;
   // V4-279 : une parole trahie marque plus qu'une signature, et un pacte qui s'éteint, moins.
-  if (event.kind === "pact_signed") return event.joinedId === null ? 2.5 : 1.5;
-  if (event.kind === "pact_broken") return event.reason === "absent" || event.reason === "war" ? 3 : 1;
+  // Ce qui se fait le jour de la paix, ou le temps d'une guerre, est une note au bas de celle-ci.
+  if (event.kind === "pact_signed") return event.pact === "ransom" || event.pact === "passage" ? 0.5 : event.pact !== "defence" || event.joinedId !== null ? 1.5 : 2.5;
+  // La fin d'un long pacte est une date du pays : la frise n'en a pas d'autre pour dire qu'il a existé.
+  if (event.kind === "pact_broken") {
+    if (event.reason === "term" || event.reason === "war_over") return 0.3;
+    const trahi = event.reason === "absent" || event.reason === "war" || event.reason === "perjury";
+    return Math.round(((trahi ? 3 : 1.5) + Math.min(3, (event.year - event.since) / 40)) * 100) / 100;
+  }
   if (event.kind === "law_demand") return event.answer === "refused" ? 0.4 : 0.8;
   const memoire = event.kind === "wolf_winter" ? 2 : event.kind === "edict" ? 0.5 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);

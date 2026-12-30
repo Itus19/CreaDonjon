@@ -283,7 +283,11 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
         coupure = c?.coupure;
       }
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-    return sousLaPolitique({ niveau, facteur, raison, ...(coupure ? { coupure } : {}), ...(monnaie > 1 ? { monnaie } : {}) }, politiqueDe(avecLaLoiDesDrogues(politiques ?? presentIci?.politiques ?? [], presentIci?.vice?.statuts), famille), presentIci?.stabilite ?? undefined);
+    const politique = politiqueDe(avecLaLoiDesDrogues(politiques ?? presentIci?.politiques ?? [], presentIci?.vice?.statuts), famille);
+    // V4-279 : sous un traité de commerce, la taxe ne frappe pas ce qui vient de l'autre pays.
+    const venu = politique === "tax" && present.sansTaxe && present.sansTaxe.size > 0 ? cheminDe(abondance) : [];
+    const exempte = venu.length > 1 && present.sansTaxe!.has(`${etatDe(siteId)}|${etatDe(venu[venu.length - 1]!)}`);
+    return sousLaPolitique({ niveau, facteur, raison, ...(coupure ? { coupure } : {}), ...(monnaie > 1 ? { monnaie } : {}) }, exempte ? null : politique, presentIci?.stabilite ?? undefined);
   };
 
   const sansBandes = new Map<string, CommerceDuMonde>();

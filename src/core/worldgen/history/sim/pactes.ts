@@ -1,5 +1,5 @@
 import type { FamilleNegociee, Paiement } from "../../approvisionnement";
-import type { FinDePacte, GenreDePacte } from "../../pactes";
+import { ROUTES_OUVERTES, type FinDePacte, type GenreDePacte } from "../../pactes";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { HistoryEvent } from "../simulate";
 import type { WorldSimState } from "./etat";
@@ -15,15 +15,20 @@ import type { MondeSim } from "./monde";
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
+/** Ceux que l'état garde : la tutelle et le mariage vivent déjà ailleurs, le rachat des captifs se fait le jour même. */
+export type GenreGarde = Exclude<GenreDePacte, "marriage" | "tutelage" | "ransom">;
+
 export interface PacteSim {
   /** L'événement de sa signature : la cause de tout ce qui en découle. */
   id: string;
-  genre: Extract<GenreDePacte, "defence" | "supply">;
+  genre: GenreGarde;
   /** Les États, par indice ; qui a signé d'abord, puis qui s'est joint. D'un accord d'approvisionnement : qui achète, puis qui livre. */
   membres: number[];
   /** L'ennemi commun ; −1 : le pacte n'est contre personne. */
   contre: number;
   depuis: number;
+  /** L'année où il finit de lui-même. */
+  jusqua?: number;
   /** §3.7 — d'un accord d'approvisionnement seulement. */
   convoi?: ConvoiSim;
 }
@@ -62,15 +67,38 @@ export const diplomatieInitiale = (): DiplomatieSim => ({ pactes: [], ruptures: 
 /** Le pacte de défense de l'État `e` ; un seul à la fois. */
 export const defenseDe = (state: WorldSimState, e: number): PacteSim | undefined => state.diplomatie?.pactes.find((p) => p.genre === "defence" && p.membres.includes(e));
 
-/** Deux États tenus par un même pacte ne se déclarent pas la guerre. */
-export const lies = (state: WorldSimState, a: number, b: number): boolean => state.diplomatie?.pactes.some((p) => p.genre === "defence" && p.membres.includes(a) && p.membres.includes(b)) ?? false;
+const entre = (p: PacteSim, a: number, b: number) => p.membres.includes(a) && p.membres.includes(b);
+export const pacteEntre = (state: WorldSimState, genre: GenreGarde, a: number, b: number): PacteSim | undefined => state.diplomatie?.pactes.find((p) => p.genre === genre && entre(p, a, b));
+
+const ALLIES: ReadonlySet<GenreGarde> = new Set(["defence", "offence", "guarantee"]);
+/** Deux États alliés par un même pacte ne se déclarent pas la guerre. */
+export const lies = (state: WorldSimState, a: number, b: number): boolean => state.diplomatie?.pactes.some((p) => ALLIES.has(p.genre) && entre(p, a, b)) ?? false;
+/** Deux États qui ont juré la paix sans s'aimer : on peut trahir sa parole, et cela se paie. */
+export const paroleEntre = (state: WorldSimState, a: number, b: number): PacteSim | undefined => state.diplomatie?.pactes.find((p) => (p.genre === "truce" || p.genre === "non_aggression") && entre(p, a, b));
+/** Un pacte de `e` contre `ennemi` ; `avec` : que cet autre État a signé aussi (−1 : qui que ce soit). */
+export const pacteContre = (state: WorldSimState, genre: GenreGarde, e: number, avec: number, ennemi: number): PacteSim | undefined => state.diplomatie?.pactes.find((p) => p.genre === genre && p.contre === ennemi && p.membres.includes(e) && (avec < 0 || p.membres.includes(avec)));
+/** L'État `e` vit sous la garantie d'un plus grand : il ne choisit plus ses pactes. */
+export const protege = (state: WorldSimState, e: number): boolean => state.diplomatie?.pactes.some((p) => p.genre === "guarantee" && p.membres[0] === e) ?? false;
+
+/** Les paires d'États (`a × S + b`) entre qui les routes restent ouvertes malgré les guerres des autres : 1 ; 2 pour un traité de commerce ou un péage commun, qui font monter le trafic. `null` : aucune. */
+export function routesOuvertes(state: WorldSimState): Uint8Array | null {
+  const ouvrent = state.diplomatie?.pactes.filter((p) => ROUTES_OUVERTES.has(p.genre)) ?? [];
+  if (ouvrent.length === 0) return null;
+  const S = state.states.length;
+  const out = new Uint8Array(S * S);
+  for (const p of ouvrent) for (const a of p.membres) for (const b of p.membres) if (a !== b) out[a * S + b] = Math.max(out[a * S + b]!, p.genre === "passage" ? 1 : 2);
+  return out;
+}
+
+/** Les États qui se partagent l'eau d'un fleuve. */
+export const partagentLesEaux = (state: WorldSimState, e: number): boolean => e >= 0 && (state.diplomatie?.pactes.some((p) => p.genre === "waters" && p.membres.includes(e)) ?? false);
 
 const ids = (state: WorldSimState, membres: readonly number[]) => membres.map((e) => state.states[e]!.id);
 const idDe = (state: WorldSimState, e: number): string | null => state.states[e]?.id ?? null;
 const nomDuPacte = (genre: GenreDePacte, stateIds: readonly string[], famille?: string) => `${genre}:${stateIds.join("+")}${famille ? `:${famille}` : ""}`;
 
 /** L'événement d'une signature ; `rejoint` : qui entre dans un pacte déjà signé. */
-export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis">, rejoint: number | null, year: number, cause: Cause | undefined, emit: Emit): string {
+export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis" | "genre"> & { genre: GenreDePacte }, rejoint: number | null, year: number, cause: Cause | undefined, emit: Emit): string {
   const event = { kind: "pact_signed" as const, year, pact: p.genre, stateIds: ids(state, p.membres), againstId: idDe(state, p.contre), joinedId: rejoint === null ? null : idDe(state, rejoint), ...(p.convoi ? { family: p.convoi.famille, payment: p.convoi.paiement } : {}) };
   emit(event, cause);
   return eventId("pact_signed", year, nomDuPacte(p.genre, event.stateIds, p.convoi?.famille));
@@ -92,6 +120,13 @@ export function rompre(state: WorldSimState, p: PacteSim, par: number | null, ra
   return eventId("pact_broken", year, nomDuPacte(p.genre, avant, p.convoi?.famille));
 }
 
+/** Signe un pacte et le range avec les autres ; sa durée, si elle est dite, court de cette année. */
+export function sceller(state: WorldSimState, n: { genre: GenreGarde; membres: number[]; contre?: number; duree?: number; because?: string[] }, year: number, emit: Emit): void {
+  const pacte = { genre: n.genre, membres: n.membres, contre: n.contre ?? -1, ...(n.duree !== undefined ? { jusqua: year + n.duree } : {}) };
+  const id = signer(state, pacte, null, year, n.because && n.because.length > 0 ? { kind: "pacte", because: n.because } : undefined, emit);
+  state.diplomatie!.pactes.push({ ...pacte, id, depuis: year });
+}
+
 /** Tout ce qui lie deux États vivants aujourd'hui : `[genre, membres, contre qui, depuis]` ; les convois sont à part (`present.supplies`). */
 export function pactesDuPresent(state: WorldSimState): [GenreDePacte, string[], string | null, number][] {
   const vit = (e: number) => state.states[e] !== undefined && state.states[e]!.founded && state.states[e]!.mort === null;
@@ -99,7 +134,7 @@ export function pactesDuPresent(state: WorldSimState): [GenreDePacte, string[], 
   for (const p of state.diplomatie?.pactes ?? []) {
     if (p.convoi) continue;
     const membres = p.membres.filter(vit);
-    if (membres.length >= 2 && vit(p.contre)) out.push([p.genre, ids(state, membres), state.states[p.contre]!.id, p.depuis]);
+    if (membres.length >= 2 && (p.contre < 0 || vit(p.contre))) out.push([p.genre, ids(state, membres), idDe(state, p.contre), p.depuis]);
   }
   const g = state.guerres;
   for (let e = 0; e < state.states.length; e++) {

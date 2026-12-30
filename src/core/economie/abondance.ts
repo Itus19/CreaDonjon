@@ -4,7 +4,7 @@ import { ouvertureDuLien } from "../worldgen/history/sim/economie";
 import { enMer, PRESSION_MAX } from "../worldgen/history/sim/territoires";
 import { GENRES_DE_BANDE, type GenreDeBande } from "../worldgen/bandes";
 import { APPORT, PART_QUI_COUPE, type FamilleNegociee } from "../worldgen/approvisionnement";
-import type { FinDePacte } from "../worldgen/pactes";
+import { ROUTES_OUVERTES, type FinDePacte } from "../worldgen/pactes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../worldgen/milieu";
@@ -81,6 +81,9 @@ export interface PresentDuCommerce {
   maitres?: ReadonlyMap<string, string | null>;
   /** V4-327 — les villes dont la terre a cédé (`present.land`), et depuis quand. */
   terres?: ReadonlyMap<string, { nature: NatureDeRuine; depuis: number }>;
+  /** V4-279 — les paires d'États dont un pacte garde les routes ouvertes malgré les guerres des autres ; celles d'un traité de commerce, dont les taxes ne frappent pas l'autre. */
+  routesOuvertes?: ReadonlySet<string>;
+  sansTaxe?: ReadonlySet<string>;
   /** V4-279 — les accords d'approvisionnement : la capitale servie ne manque pas de cette denrée tant que chaque lien de la route est ouvert. */
   convois?: readonly Convoi[];
   /** V4-279 — ceux qui ont rompu depuis peu : ils n'apportent plus rien, et disent pourquoi. */
@@ -227,7 +230,7 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
     const ea = etatDe(a);
     const eb = etatDe(b);
     const entre = ea !== null && eb !== null && ennemis.has(`${ea}|${eb}`);
-    const ailleurs = !entre && ((ea !== null && enGuerre.has(ea)) || (eb !== null && enGuerre.has(eb)));
+    const ailleurs = !entre && !(ea !== null && eb !== null && present?.routesOuvertes?.has(`${ea}|${eb}`)) && ((ea !== null && enGuerre.has(ea)) || (eb !== null && enGuerre.has(eb)));
     const mer = link.kind === "sea";
     const abime = mer && ports !== undefined && (ports.has(link.a) || ports.has(link.b));
     const hostile = ea !== null && eb !== null && embargo.has(`${ea}|${eb}`);
@@ -485,6 +488,8 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
     return part === undefined ? [] : [{ id, genre: GENRES_DE_BANDE[genre], chef: chefs[0], effectif, mer: enMer({ genre: GENRES_DE_BANDE[genre] }), origine, vers: vers.map(([v]) => v), part: part / 100 }];
   });
   out.embargos = p.embargoes ?? [];
+  const paires = (genres: ReadonlySet<string>) => new Set((p.pacts ?? []).flatMap(([genre, membres]) => (genres.has(genre) ? membres.flatMap((a) => membres.flatMap((b) => (a === b ? [] : [`${a}|${b}`]))) : [])));
+  if (p.pacts) [out.routesOuvertes, out.sansTaxe] = [paires(ROUTES_OUVERTES), paires(new Set(["trade"]))];
   if (p.supplies) out.convois = p.supplies.map(([famille, acheteur, vendeur, route]) => ({ famille, acheteur, vendeur, route }));
   if (p.brokenSupplies) out.convoisRompus = p.brokenSupplies.map(([famille, acheteur, vendeur, route, annee, raison, lien, bande]) => ({ famille, acheteur, vendeur, route, annee, raison, lien, bande }));
   if (p.wars) {

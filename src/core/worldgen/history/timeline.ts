@@ -344,7 +344,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         title: signe ? (qui ? `${capitalize(nameOf(qui))} rejoint le pacte contre ${contre ?? ""}` : pacte) : qui ? `${capitalize(nameOf(qui))} quitte le pacte contre ${contre ?? ""}` : `Fin du ${pacte[0]!.toLowerCase()}${pacte.slice(1)}`,
         summary: signe ? `Désormais, ${CATALOGUE_DES_PACTES[event.pact].change}.${echange}` : `${PHRASE_DE_LA_FIN[event.reason]} ${route.trimStart()}${route ? " " : ""}Il tenait depuis ${event.since}.`,
         visibility,
-        scope: !signe && (event.reason === "absent" || event.reason === "war") ? "major" : "notable",
+        scope: !signe && (event.reason === "absent" || event.reason === "war" || event.reason === "perjury") ? "major" : "notable",
       };
     }
     if (event.kind === "treaty") {
