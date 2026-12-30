@@ -360,7 +360,7 @@ Une ligne dont la source manque ne s'écrit pas. Deux villes voisines du même p
 
 Le nom qu'on donne à une société quand quelques valeurs et jugements passent ensemble un seuil. Déduit, jamais gardé ; calculé pour une ville, et pour un État sur sa capitale. Au plus deux portraits par ville, les plus nets d'abord. Les seuils sont exigeants exprès : le banc de V4-270 demande au moins un portrait par monde, et aucun porté par plus d'un tiers des États.
 
-Liste à valider par l'auteur. « Haut » veut dire au moins 0,5 ; « bas », au plus −0,5.
+Liste à valider par l'auteur. « Haut » veut dire au moins 0,5 ; « bas », au plus −0,5. *Réglé au banc (V4-270, lot 3) : 0,7 pour les mœurs et l'intime, 0,3 pour les valeurs nouvelles, qui s'écartent moins.*
 
 | Portrait | Ce qui le fait |
 |---|---|
@@ -840,6 +840,8 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 | la charte | une révolte gagnée, ou un pouvoir faible qui cède | la trace « charte de franchises », et le régime se déplace (§2.4) |
 | la scission | un groupe d'un autre peuple, une ville loin de la capitale | la sécession, par sa porte actuelle |
 | le départ | personne ne cède, la route est ouverte | une migration ; la ville perd des gens et des métiers |
+
+**Trois bornes, posées au réglage** (V4-277, lot 3 ; choix maison). Un tort léger, sans norme violée ni attente déçue, ne dépasse pas la supplique ; une supplique sans réponse s'oublie après quinze ans ; des meneurs achetés se taisent dix ans, des meneurs pris, vingt, puis le murmure reprend. Sans elles, les mêmes villes contestaient les mêmes lois sans fin.
 
 **Ce qui se garde** : les contestations en cours, quatre au plus par État : la ville, le groupe, la loi, le degré, l'année. Une contestation finie n'est plus qu'un fait du journal.
 

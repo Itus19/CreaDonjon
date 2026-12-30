@@ -23,7 +23,7 @@ Dans l'ordre, un commit par étape, tests d'abord :
 À ne pas faire : garder un jugement, une fête ou un portrait ; ajouter une couche à `COUCHES` ; toucher au plancher d'âge de V4-49 ; lire les trois tableaux de valeurs ailleurs que dans `valeursDe`. Les nombres (bases, poids, seuils) se règlent au banc : la spec donne les signes, pas les valeurs.
 
 **Critères d'acceptation**
-- [ ] Sur dix graines d'Anteau, au moins un portrait nommé par monde, et aucun porté par plus d'un tiers des États (banc).
+- [x] Sur dix graines d'Anteau, au moins un portrait nommé par monde, et aucun porté par plus d'un tiers des États (banc).
 - [ ] Deux peuples partis des mêmes valeurs, séparés mille ans : des coutumes différentes (test).
 - [ ] Rien de déduit n'est stocké (règle 16) ; budget de V4-264 tenu.
 
@@ -45,3 +45,9 @@ Dans l'ordre, un commit par étape, tests d'abord :
 - `loi.ts` : cinq délits de coutume à la fin de `DELITS` ; chacun n'a de peine que si sa pratique est punie (l'impensable prend la peine la plus lourde que la ville connaisse, la geôle au moins), toléré sinon, et n'existe alors pas chez elle (`existeIci`, `delitsDeLaVille` : la page, « demander la loi » et la plume ne le montrent pas). Un monde sans valeurs nouvelles n'en a aucun.
 - L'usage `modesty` de l'intime se lit sur la valeur `modesty` quand elle existe.
 - Critère « deux peuples partis des mêmes valeurs, séparés mille ans : des coutumes différentes » : test dans `coutumes.test.ts`.
+
+*Lot 3 (30 décembre, étapes 8 et 9, sans migration).*
+- `worldgen/culture/` : `tirage.ts` (le peuple le plus nombreux, sa graine `ancestry.seed` + clé, tirages pondérés) ; `peuple.ts` (`cultureDuPeuple` : deux ou trois motifs parmi quarante, penchés par le climat du berceau ; un ou deux arts forme + instrument + occasion, penchés par les valeurs ; rites de naissance et de majorité ; geste d'hospitalité penché par les motifs ; deuil de 9 à 365 jours et son signe ; délai des funérailles ; `beteInterdite`, `aUnArtDArmes`) ; `tenue.ts` (`tenueDeLaVille`, quatre mots fermés, le froid couvre dehors et pas à l'étuve, la parure monte un jour de fête) ; `fetes.ts` (`fetesDeLAnnee` : deux à quatre fêtes de saison datées depuis `coldestMonth`, jour des morts, jeûne, jeux, concours, fête à l'envers, une fête par foi tirée par la foi, jour chômé de la semaine, jour du souvenir, foire ; nom = forme + motif ; gestes fermés) ; `singularite.ts` (`singulariteDeLaVille`, cinq lignes au plus, une ligne sans source ne s'écrit pas). Libellés et phrases : `src/i18n/cultureFr.ts`.
+- `worldgen/portraits.ts` : les 21 portraits du §1.8 en données, au plus deux, les plus nets d'abord, aucun sans valeurs nouvelles. Seuils réglés au banc : « haut » vaut 0,7 pour les mœurs et l'intime, 0,3 pour les valeurs nouvelles, qui passent rarement ±0,4 en deux mille ans (à 0,5 partout, le portrait guerrier tenait 4 États sur 9 et une graine n'en avait aucun).
+- Banc : thème « coutumes » dans `sim/coherence/coutumes.ts` (`portrait_par_monde` au moins 100 % ; `portrait_le_plus_porte` au plus un tiers, pire monde, sans objet sous six États). Dix graines d'Anteau, 2 000 ans : chaque monde a un portrait au moins ; le plus porté tient au plus 3 États sur 9 (graines 1 et 7, juste au tiers). Le calcul des portraits coûte environ 0,4 s pour les 681 villes d'un monde.
+- Limites : le berceau d'un peuple n'est lu que par son climat (la côte et la montagne ne sont pas sur la page) ; les arts, rites et fêtes se penchent sur les valeurs de la ville, qui sont celles de son peuple sauf écart d'au moins trois dixièmes.

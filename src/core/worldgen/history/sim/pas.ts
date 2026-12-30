@@ -15,6 +15,7 @@ import { successionsInitiales } from "./trones";
 import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
@@ -99,6 +100,7 @@ interface Context {
   travailServitude: TravailServitude;
   travailSociete: TravailSociete;
   travailPuissances: TravailPuissances;
+  travailContestations: TravailContestations;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -194,8 +196,12 @@ const population: Step = (state, year, { monde, travailPopulation: travail, emit
 // V4-79 : la nature, après la population (la faim et les gens de l'année sont connus) ; elle réagit, elle ne tire aucun dé.
 const nature: Step = (state, year, { monde, travailNature: t, emit }) => stepNature(state, year, monde, t, emit);
 
-const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
-  stepPolitique(state, year, monde, travail, emit, graineDeLAnnee(world.seed, "politique", year));
+const politique: Step = (state, year, { world, monde, travailPolitique: travail, travailContestations: t, emit }) => {
+  const graine = graineDeLAnnee(world.seed, "politique", year);
+  stepPolitique(state, year, monde, travail, emit, graine);
+  // V4-277 : les régimes et les lois contestées, une fois la stabilité de l'année connue ; rien si le monde est au réglage simple.
+  stepContestations(state, year, graine, monde, t, travail, emit);
+};
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
 const convergence: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailConvergence, emit }) =>
@@ -292,6 +298,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
   if (actives.has("edits")) state.edits = editsDeDepart(state.states.length);
+  if (actives.has("politique") && monde.politique === "alive") state.regimes = regimesInitiaux();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -378,6 +385,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailServitude: travailServitude(monde),
     travailSociete: travailSociete(monde),
     travailPuissances: travailPuissances(world, monde),
+    travailContestations: travailContestations(world, monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -430,6 +438,9 @@ function sansConvergence(ctx: Context): void {
 
 /** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
 function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
+  // Un État né l'an dernier a déjà sa place ici : la monnaie, les édits et le vice passent avant la politique et lisent sa
+  // capitale. Sans cela, dix fois un an ne vaudraient pas dix ans.
+  assurerTaillePolitique(state, ctx.monde, ctx.travailPolitique);
   ctx.travailReponses.debutDuJournal = ctx.journal.length;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
   ctx.travailServitude.debutDuJournal = ctx.journal.length;
@@ -511,6 +522,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.monnaie ??= monnaieDeDepart(state.states.length);
   // V4-87 : et ses États n'ont encore rien édicté.
   state.edits ??= editsDeDepart(state.states.length);
+  // V4-277 : le réglage peut changer en cours de partie. Éteint, tout ce qu'il gardait s'efface ; allumé, chaque État lit son régime.
+  if (monde.politique === "alive") state.regimes ??= regimesInitiaux();
+  else delete state.regimes;
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

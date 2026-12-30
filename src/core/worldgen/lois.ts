@@ -1,11 +1,11 @@
-import { FAMILLES_NOURRICIERES, type FamilleDeDenree } from "../economie/familles";
+import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree } from "../economie/familles";
 import type { Politique } from "../economie/politiques";
 import type { Groupe } from "./groupes";
 import type { CleDeTrace } from "./reponses";
 import type { FormeDeServitude } from "./servitude";
 import { INSTITUTIONS, type Classe, type CleDInstitution } from "./societe";
 import type { Valeur } from "./valeurs";
-import type { CommerceDeLOmbre, StatutLegal } from "./vice";
+import { COMMERCES_DE_L_OMBRE, type CommerceDeLOmbre, type StatutLegal } from "./vice";
 
 /**
  * V4-277 (`specs/societes.md` §2.7, ADR 0200) — ce qu'une loi fait à chaque
@@ -46,6 +46,17 @@ export function cleDeLoi(l: Loi): string {
       return `vice:${l.commerce}:${l.statut}`;
   }
 }
+
+/** La loi d'une clé gardée ; `null` : une clé qu'on ne reconnaît pas. */
+export function loiDeLaCle(cle: string): Loi | null {
+  const [sorte, a = "", b = ""] = cle.split(":");
+  if (sorte === "edict" && a in EFFETS_DES_EDITS && (FAMILLES_DE_DENREES as readonly string[]).includes(b)) return { sorte, politique: a as Politique, famille: b as FamilleDeDenree };
+  if (sorte === "trace" && estUneTraceLoi(a)) return { sorte, trace: a };
+  if (sorte === "bondage" && a in EFFETS_DE_LA_SERVITUDE) return { sorte, forme: a as FormeDeServitude };
+  if (sorte === "vice" && (COMMERCES_DE_L_OMBRE as readonly string[]).includes(a) && b in EFFETS_DU_VICE) return { sorte, commerce: a as CommerceDeLOmbre, statut: b as Exclude<StatutLegal, "free"> };
+  return null;
+}
+export const estUneTraceLoi = (cle: string): cle is CleDeTraceLoi => cle in EFFETS_DES_TRACES_LOIS;
 
 /** Ce qu'une loi change à un groupe, de −2 à 2 : ce qu'il possède, ce qui le protège, l'honneur qu'on lui fait, ce qu'il peut faire. */
 export const ECHELLES_DE_LOI = ["purse", "safety", "rank", "liberty"] as const;
@@ -172,9 +183,17 @@ const DENREES_DU_METIER: readonly (readonly [RegExp, readonly FamilleDeDenree[]]
 ];
 const sansAccent = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Une dizaine de métiers, lus des centaines de milliers de fois par histoire : on ne relit chaque nom qu'une fois. */
+const DEJA_LUS = new Map<string, readonly FamilleDeDenree[]>();
+const DEJA_LUS_MAX = 500;
+
 export function denreesDuMetier(cle: string): readonly FamilleDeDenree[] {
+  const lues = DEJA_LUS.get(cle);
+  if (lues) return lues;
   const nom = sansAccent(cle);
-  return DENREES_DU_METIER.find(([motif]) => motif.test(nom))?.[1] ?? [];
+  const denrees = DENREES_DU_METIER.find(([motif]) => motif.test(nom))?.[1] ?? [];
+  if (DEJA_LUS.size < DEJA_LUS_MAX) DEJA_LUS.set(cle, denrees);
+  return denrees;
 }
 
 const GUILDES: ReadonlySet<string> = new Set<CleDInstitution>(["merchant_guild", "craft_guilds"]);
