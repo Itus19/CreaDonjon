@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -41,6 +41,10 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **secteur** | L'un des cinq pans du travail d'une ville : `land`, `wilds`, `mines`, `workshops`, `trade` (§5.2). Chaque famille de denrées appartient à un seul. | à créer |
 | **régime de travail** | Pour un secteur d'une ville : qui possède, sur quel lien on travaille, qui fixe le prix, qui a le droit d'exercer (§5.2, §5.7). Déduit, jamais stocké. | à créer |
 | **porte du secours** | Ce qu'une personne sans revenu reçoit, et de qui (§5.5). | à créer ; `relief_house` existe |
+| **interdit** | Une chose que la loi d'ici punit, de l'un des treize genres fermés (§6.2). | les lois existent ; la liste est à créer |
+| **envers** | Ce qui reste d'un interdit : combien, à quel degré de l'ombre, à quel prix, tenu par qui (§6.3 à §6.5). Déduit, jamais stocké. | à créer ; le marché noir en est le premier cas |
+| **refuge** | Là où l'on échappe à un interdit : sept genres fermés (§6.6). Seul le village de fugitifs est gardé, comme une bande. | à créer |
+| **confiance** | Ce qu'un milieu de l'ombre accorde à une personne, en quatre crans (§6.7). | à créer |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1493,3 +1497,173 @@ Tout vaut pour un PNJ, par les mêmes fonctions.
 - **Le code** : V4-332 (le régime de travail déduit), V4-333 (le travail dans l'histoire), V4-334 (le travail en jeu), V4-335 (le crédit entre les gens).
 
 **Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : les huit principes d'Ostrom (*Governing the Commons*, 1990) ; Ogilvie, « The Economics of Guilds », *Journal of Economic Perspectives* 28(4), 2014 ; Scheidel, *The Great Leveler* (guerre de masse, révolution, effondrement de l'État, grande épidémie) ; l'ordonnance de 1349 et le statut de 1351 (plafond voté, mal tenu ; l'ampleur de la hausse des salaires est discutée). De mémoire, non relus : Polanyi, Finley, Patterson, Epstein, Card et Krueger, les essais de revenu de base, les quatre jeux. **Choix maison** : toutes les tables de conditions, les parts retenues du §5.4, les intérêts, les bornes.
+
+---
+
+## 6. L'envers de la loi (V4-282)
+
+Ce n'est pas parce qu'une loi l'interdit que cela n'existe plus. Une loi ne supprime pas une pratique : elle en change **le prix, le lieu, le risque et les gens qui la tiennent**. Le moteur le fait déjà par morceaux, chacun avec sa règle ; cette section pose **une seule règle** pour tout interdit, et dit comment chaque morceau s'y range sans changer. Décision : ADR 0204.
+
+### 6.1 Ce qui existe, et ce qui manque
+
+| Morceau | Ce qu'il fait | Sa règle aujourd'hui |
+|---|---|---|
+| Le marché noir d'une denrée (V4-88, `economie/marcheNoir.ts`) | dit s'il existe, son prix, le DD pour le trouver, la chance d'être pris, la porte qu'on passe en douce | `forceAuNoir`, `ddDuMarcheNoir`, `chanceDEtrePris`, d'après le zèle de la garde |
+| Les lieux du vice (V4-217, `lieuxDuVice.ts`) | quatre commerces, cinq statuts ; interdits, seuls certains les indiquent | le statut `banned` |
+| Les façades d'une personne (`specs/vie-du-monde.md`) | elle vit autre chose que ce qu'elle montre | par personne |
+| La « résistance cachée » (trace `hidden_resistance`, §15 de l'histoire) | une ville conquise garde une opposition | une trace |
+| La compagnie de l'ombre (institution `smugglers`, cachée) | tient le recel et la fraude | une institution |
+| Les contrebandiers (genre de bande) | tiennent un lien | une bande |
+| Les événements cachés sous un régime dur | un fait existe et ne se sait pas | l'emprise |
+| La délation (pente `inform` de `condition.ts`) | une personne pressée vend ce qu'elle sait | la pression |
+| Le zèle et la corruption de la garde (`loiDeLaVille`) | de 0 à 1 | l'emprise, les traces, la corruption |
+
+**Ce qui manque** : une même réponse, pour *tout* interdit, à quatre questions. Combien il en reste ; où cela vit ; comment on y entre ; ce que l'on risque. Et ce qui n'a aucun morceau aujourd'hui : un culte proscrit, un peuple persécuté, une façon d'aimer réprimée, un savoir interdit, une opposition, une personne en fuite.
+
+### 6.2 Treize genres d'interdit
+
+Un **interdit** est une chose que la loi d'ici punit. La liste des genres est fermée, et chacun se lit là où le moteur le garde déjà : **cette section n'ajoute aucune loi**.
+
+| Genre | Ce qui est interdit | Où la loi se lit |
+|---|---|---|
+| `goods` | une denrée | la politique `ban` sur sa famille (V4-87) |
+| `substance` | une drogue | le statut `banned` du commerce `drugs` |
+| `vice` | le jeu, les maisons closes, les fosses | le statut `banned` des trois autres commerces ; l'usage `sex_work` |
+| `faith` | un culte | une foi non admise (V4-52) |
+| `current` | un courant religieux ou d'idées | un courant condamné (`courants.ts`) |
+| `magic` | la magie, ou une école | le droit de magie (§2.6), le délit `public_magic` |
+| `custom` | une coutume | une pratique au cran « punie » (§1.4), l'usure (§5.8), un métier exercé sans droit (§5.7) |
+| `union` | une union | le délit `forbidden_union` ; la seconde union sous `one_spouse` (§4.5) |
+| `love` | une façon d'aimer | l'usage `acceptance` au cran `repressed` |
+| `knowledge` | un livre, un savoir | posé par V4-284 ; ici, seule la place |
+| `dissent` | s'opposer au pouvoir | le régime (§2.4) : aucune voie légale, emprise haute |
+| `people` | être d'un peuple | un droit d'appartenance refusé (§2.6), une trace de persécution |
+| `flight` | fuir une servitude, une peine, une dette | la loi de servitude, le délit `jailbreak`, la fuite pour dette (§5.8) |
+
+### 6.3 La règle : ce qu'il en reste
+
+`enversDe(ville, interdit)` est une fonction pure. Elle lit trois grandeurs, toutes déjà là, et **ne garde rien**.
+
+- **La demande** `d`, de 0 à 1 : ce que les gens veulent vraiment. Pour une pratique, c'est le jugement que la ville en aurait **sans la loi** (§1.5, calculé sur les valeurs seules : « due » vaut 1, « impensable » 0). Pour une denrée, le manque sur l'étal. Pour une foi, un peuple, la part des gens qui en sont. Pour l'opposition, le grief du groupe le plus lésé (§2.9).
+- **Le soutien** `s`, de 0 à 1 : la part du poids des groupes (§2.2) qui ont réclamé l'interdit ou y gagnent.
+- **Le zèle** `z` : celui de `loiDeLaVille`, qui compte déjà l'emprise et la corruption.
+
+La **pression** est `p = z × (0,5 + 0,5 × s)`. Un interdit que personne ne soutient ne tient qu'à moitié, même sous une garde zélée : c'est une loi de papier. Un interdit que la ville approuve n'a pas besoin de garde, parce que `d` y est déjà basse.
+
+**Le reste** est ce qui se pratique encore : `d × (1 − 0,7 × p)` pendant les dix premières années de l'interdit, puis `d × (1 − 0,35 × p)`. L'interdit mord fort, puis l'usage remonte : c'est ce que mesurent Miron et Zwiebel pour l'alcool (relu, §6.13 : tombé au tiers, remonté aux deux tiers). Les deux coefficients sont un choix maison calé sur cet ordre de grandeur.
+
+**Ce qu'on est ne se réprime pas.** Pour `faith`, `people`, `love` et `dissent`, le reste dit ce qui se **montre**, pas ce qui existe : les gens ne disparaissent pas, ils se taisent. La part qui ne se montre plus vit au dernier degré de l'ombre.
+
+### 6.4 Où cela vit : cinq degrés de l'ombre
+
+| Degré | Identifiant | Ce que c'est | Quand |
+|---|---|---|---|
+| 1 | `open_secret` | toléré au grand jour : la garde ferme les yeux | `p` sous 0,2 |
+| 2 | `district` | un quartier, une rue où c'est su | `p` sous 0,4, et la ville passe deux mille âmes |
+| 3 | `front` | un lieu à double usage : l'arrière-salle, l'étuve, la confrérie pieuse qui est autre chose | `p` sous 0,6 |
+| 4 | `network` | des personnes, sans lieu | `p` sous 0,8 |
+| 5 | `inward` | le for intérieur : on croit, on aime, on est, et on se tait | au-delà |
+
+Une petite ville n'a pas de quartier : elle saute du premier au troisième degré. Le degré dit **le type de lieu** que le moteur matérialise à la découverte (un lieu de type existant pour 1 à 3, comme `lieuxDuVice.ts` le fait ; aucune page de lieu pour 4 et 5, seulement des personnes) et **le DD** pour le trouver.
+
+### 6.5 Ce que cela coûte, et ce que cela rapporte
+
+| Effet | La règle | Source |
+|---|---|---|
+| Le prix | pour une denrée, `facteurAuNoir` ne change pas ; pour tout le reste, ce qui se paie (une dose, une passe, un livre, un passage) coûte `1 + p` fois son prix | la hausse du prix sous interdit : Miron, relu ; le facteur : choix maison |
+| La qualité | la chance qu'une marchandise soit altérée (`economie/alterees.ts`, existant) croît avec `p` | choix maison |
+| La violence | personne ne juge un litige de l'ombre : les règlements de comptes sont des événements de la couche `violences`, d'autant plus fréquents que `reste × p` est haut | Miron 1999, relu : plus on réprime une prohibition, plus l'homicide monte |
+| Le chantage et la délation | qui sait peut vendre : la pente `inform` existe ; un secret d'interdit est un fait qui se vend (V4-275) | choix maison |
+| La corruption | un interdit à fort reste paie la garde : il pèse sur l'agrégat de corruption de la ville, borné | choix maison |
+| La garde | elle coûte : une dépense de l'État, comptée par V4-283 | sans objet |
+| Qui le tient | dans l'ordre : le groupe lui-même s'il en est un (une foi, un peuple : « organisé en secret », §2.2) ; la compagnie de l'ombre si elle vit dans la ville ; une bande de contrebandiers qui tient un lien ; sinon des personnes seules | l'existant |
+
+### 6.6 Les refuges
+
+Sept genres, fermés, tous déduits sauf un :
+
+| Refuge | Ce que c'est | Quand il existe |
+|---|---|---|
+| `franchise` | un quartier réservé, une cité franche | le statut `regulated` d'un commerce du vice (existant) ; un peuple admis avec un quartier (§2.2) |
+| `sanctuary` | l'asile d'un temple | une institution `temple_order` et `piety` qui n'est pas basse ; la garde n'y entre pas (la coutume d'asile du §2.8) |
+| `border` | la frontière qu'on passe | un lien vers un autre État, à moins de trois jours |
+| `neighbour` | la ville voisine où c'est permis | la plus proche sur les liens où `enversDe` ne trouve pas d'interdit ; on y voyage, et ces voyages sont des passages (V4-215) |
+| `wilds` | la montagne, le marais, la forêt où le pouvoir ne monte pas | un lien mal tenu de la ville (ce que `bandes` lit déjà : `route_mal_gardee`) |
+| `ship` | le navire | une ville de port |
+| `maroon` | le village de fugitifs | **gardé** : c'est une bande de genre `fugitifs`, ajouté à la fin des genres de bande |
+
+**Le village de fugitifs** naît d'une cause : une ville dont la part asservie passe un cinquième sous une forme dure, ou dont un peuple est persécuté, avec un refuge `wilds` à portée. Il a ce qu'a une bande (origine, effectif, graine, cause au journal), compte dans les soixante-quatre bandes, et vit de ce qu'une bande vit. **Il peut devenir un lieu du monde** par la porte qui existe : une bande assez forte prend la plus petite ville faible de son territoire et fonde un État (`sim/bandes.ts`). **Limite dite** : le moteur ne crée pas de ville nouvelle, les sites viennent de la carte ; un village de fugitifs reste un repaire (une page de lieu à la découverte, comme `bandeAuPresent.ts`) tant qu'il n'a pas pris un site.
+
+### 6.7 Comment on y entre
+
+**La confiance** d'un milieu envers une personne a quatre crans : `outsider`, `introduced`, `tested`, `trusted`. Elle vaut pour le personnage comme pour un PNJ ; celle des PNJ se déduit (qui en est, qui en vit), celle du personnage est gardée avec sa partie, par ville et par interdit rencontré.
+
+| Par où | Ce que c'est | Ce que cela donne |
+|---|---|---|
+| un contact | quelqu'un qui en est vous y mène ; il répond de vous | `introduced` ; si vous trahissez, il paie aussi |
+| le renom | ce que le groupe pense de vous (la réputation par groupe, V4-273) | `introduced` sans contact au-delà d'un seuil |
+| un signe | un mot, un vêtement, un geste : les motifs du §1.8, que l'on connaît ou non (une facette de connaissance) | reconnaît qui en est ; ouvre la porte d'un lieu `front` |
+| une compétence | chercher, faire parler : `ddDuMarcheNoir` généralisé, DD 10, 12, 15, 18 du premier au quatrième degré | trouve le lieu ou une personne, sans confiance |
+| le hasard | être là quand il ne fallait pas | un fait vu ; on vous achète, on vous menace, ou on vous prend |
+
+- **Le cinquième degré ne se trouve pas** : il se confie. Une personne dit ce qu'elle tait à qui elle aime ou estime assez (les seuils d'amitié existants), jamais à une compétence.
+- **Qui en est** entre autrement : un personnage de cette foi, de ce peuple, de cet usage part de `introduced` dès qu'il se fait reconnaître, et risque ce que risquent les siens.
+- **L'épreuve** : passer de `introduced` à `tested` demande un acte que le milieu choisit dans une liste fermée (porter quelque chose, cacher quelqu'un, se taire devant la garde, payer). Passer à `trusted` demande du temps et aucune faute.
+- **Ce qui la fait perdre** : être vu avec la garde, parler, une rafle après votre passage (le milieu ne cherche pas la preuve), une dette. La confiance tombe d'un cran ou de tous.
+
+### 6.8 Qui protège, qui dénonce, et ce qui remonte au jour
+
+- **Couvrent** : les groupes dont la demande est haute, ceux qui en vivent, la garde achetable (`gardeAchetable`, existant). **Livrent** : les groupes qui ont réclamé l'interdit, un rival, une personne sous pression (la pente `inform`).
+- **La rafle, le procès, la purge** sont des événements de la couche `violences`, qui les fait déjà (arrestations, persécution, purges). Ils reçoivent une cause de plus : l'interdit visé, et ce qui a déclenché (une délation, un nouveau maître, un édit). Une rafle fait descendre l'envers d'un degré pour dix ans.
+- **Desserrer** : quand la loi tombe ou que le zèle s'effondre, ce qui était caché **sort au jour en un pas**, événement `coming_to_light`. **Serrer** : l'envers descend d'un degré par pas, jamais plus.
+- **La cascade.** Sous une emprise haute, un groupe lésé ne montre que le premier degré de l'échelle du §2.9, le murmure ; son grief, lui, continue de monter. Quand l'emprise tombe, l'échelle saute d'un coup à son vrai degré. C'est ce qui rend un régime dur stable longtemps, puis fragile d'un seul coup : la lecture retenue de Kuran et du « texte caché » de Scott (relus, §6.13). Choix maison pour la règle ; elle précise le §2.9 sans y ajouter de degré.
+- **Dans l'histoire** : rien n'est gardé de plus, parce que rien n'a été effacé. La foi proscrite garde sa part dans la ville, le peuple persécuté aussi, les valeurs continuent de dire ce que les gens veulent. Un culte, une langue, une coutume **reviennent** donc d'eux-mêmes quand la pression tombe, avec leur cause au journal. Une chose ne meurt vraiment que si sa demande tombe à zéro : par les valeurs qui changent, ou par les gens qui partent ou sont tués.
+
+### 6.9 En jeu, et ce qui n'est jamais envoyé
+
+Six gestes, pour le personnage comme pour un PNJ : **chercher** (une compétence, §6.7), **être introduit**, **être mis à l'épreuve**, **fréquenter** (acheter, prier, aimer, apprendre : chaque visite a sa chance d'être pris, `chanceDEtrePris` généralisée, et sa peine lue sur la loi du lieu, V4-47), **protéger** (cacher quelqu'un, payer la garde, mentir), **trahir** (livrer contre de l'argent, une grâce ou un rang : le milieu s'en souvient, et la marque suit le personnage dans les villes où ce milieu a des liens).
+
+**Rien de caché n'est envoyé à qui n'y est pas entré** (règles 5 et 11) :
+- un lieu de l'ombre, une appartenance cachée, un secret d'interdit sont des blocs ou des segments au `visibility_level` du MJ ; ils ne passent à la vue du personnage que par une découverte, écrite comme les autres ;
+- le bloc « Ville » ne dit d'un interdit que la loi (ce qui est puni, de quelle peine), jamais l'envers ;
+- la narration reçoit l'envers d'un lieu dans sa part réservée au MJ, avec la consigne de ne jamais le dire (ADR 0117) ; la marque `spoiler` n'y a aucun rôle (règle 6) ;
+- un PNJ qui en est ne le dit pas dans un dialogue tant que la confiance n'y est pas : c'est une décision du moteur, pas une retenue du modèle.
+
+Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risque, la confiance), événement de la ville (la rafle, la sortie au jour), nouvelle (un procès), fait pour la plume (seulement ce que le personnage a découvert).
+
+### 6.10 Les morceaux existants, rangés
+
+| Morceau | Sa place dans la règle | Ce qui change dans son code |
+|---|---|---|
+| le marché noir | le genre `goods` ; `forceAuNoir` est son `reste`, `ddDuMarcheNoir` son entrée par compétence | rien en réglage `simple` ; en `vivante`, le DD lit le degré |
+| les lieux du vice | les genres `vice` et `substance`, aux degrés 2 et 3 | rien ; ils gagnent les degrés 4 et 5 |
+| les façades | le degré 5 d'une personne | rien : elles deviennent la forme générale |
+| la résistance cachée | le genre `dissent` | la trace reste ; la cascade la lit |
+| la compagnie de l'ombre, les contrebandiers | « qui le tient » (§6.5) | rien |
+| les événements cachés | la règle de visibilité du §6.9 | rien |
+
+### 6.11 Trois cas et un refuge, de bout en bout
+
+**Une substance interdite : la cendre-bleue à Kharsel.** La régie (§5.12) interdit la drogue : statut `banned`. Les valeurs seules la jugeraient « privée » (`d` = 0,6). Le clergé et les charges ont réclamé l'interdit : `s` = 0,5. La garde est zélée : `z` = 0,8. Donc `p` = 0,6 : le reste vaut 0,35 les dix premières années, puis 0,47. Degré 4, `network` : aucune fumerie, des personnes. Le prix est à 1,6 fois ; une dose sur trois est coupée. La compagnie de l'ombre tient le commerce, et deux règlements de comptes en dix ans sont au journal. Refuges : la ville voisine, à deux jours, où cela se fume au grand jour. **Le personnage** peut chercher (DD 18), se faire introduire par un saunier qu'il a aidé, acheter au risque de la prison, ou livrer le réseau à la régie contre une inscription au grain : les sauniers de trois villes le sauront.
+
+**Une minorité persécutée : les gens de la Rive à Sarranque.** Un peuple venu d'ailleurs, un huitième de la ville, à qui un nouveau maître retire le droit de posséder et de témoigner. `d` est leur part ; ce qu'ils sont ne se réprime pas. `s` est haut (les marchands rivaux ont réclamé la loi), `z` moyen : `p` = 0,5, degré 3. Ils tiennent des échoppes au nom d'un prête-nom, une confrérie de secours qui est leur conseil, un signe au seuil des portes. Qui couvre : leurs clients, leurs débiteurs. Qui livre : leurs créanciers pressés. Une rafle, cause « une délation après une dette », descend tout au degré 4 pour dix ans ; un quart part pour la ville voisine. Trente ans plus tard le maître change, la loi tombe : la confrérie rouvre au grand jour, événement `coming_to_light`. **Le personnage** qui est de la Rive est reconnu au signe et part de `introduced` ; étranger, il peut cacher une famille pendant la rafle (la confiance monte, le risque est la peine du lieu) ou la vendre.
+
+**Un culte proscrit : les Veilleurs de Corvelune.** Une conquête impose la foi du vainqueur ; l'ancienne devient non admise. `d` = 0,9 (presque toute la ville), `s` presque nul, `z` haut : `p` = 0,45, une loi de papier. Degré 3 : le culte vit dans les maisons longues, sous couvert des veillées des morts que le vainqueur tolère. Personne ne livre. Soixante ans plus tard l'État vainqueur se défait ; le culte sort au jour en un pas, intact, et le journal dit pourquoi. **Le personnage** étranger voit des veillées ; il n'apprend ce qu'elles sont que si une maison le lui confie.
+
+**Un refuge qui devient un lieu : les Hautes-Sagnes.** Les mines de Port-Cendre (§5.12) tournent à la servitude dure, et un marais mal tenu borde la route. Cause réunie : une bande de genre `fugitifs` naît, quatre-vingts âmes. Elle vit de troc avec les villages et de coups de main sur les convois. Port-Cendre monte deux expéditions, au journal. En quarante ans la bande passe quatre cents âmes et prend le bourg le plus faible de la vallée : un État naît, par la porte des bandes, dont la loi interdit toute servitude. **Le personnage** asservi qui s'enfuit a un endroit où aller, à condition de le trouver (un contact parmi les asservis, ou trois jours de marais) ; un chasseur de primes peut le vendre.
+
+### 6.12 Ce qu'on prend aux jeux, le réglage, le poids et le code
+
+**Aux jeux** (de mémoire) : à Crusader Kings 3, la foi cachée et le secret qui se découvre et se monnaie ; à Dwarf Fortress et Caves of Qud, des cultes et des sociétés qui vivent sans que personne les règle ; à Cultist Simulator, l'entrée par degrés ; à Disco Elysium, le ton : on apprend l'envers d'une ville par les gens, jamais par un panneau. On laisse les compteurs de « suspicion » globaux : ici le risque est par visite, lu sur la loi.
+
+- **Le MJ garde la main** : il peut écrire un lieu de l'ombre comme n'importe quel lieu, avec sa visibilité ; le lieu écrit l'emporte sur le lieu déduit.
+- **Un réglage de monde, `ombre`** : `simple` (défaut : les morceaux existants, tels quels) ou `vivante` (la règle vaut pour les treize genres). Les réglages de contenu coupent la mise en scène, jamais les faits.
+- **Le poids** : rien dans l'instantané pour la règle. Les villages de fugitifs sont des bandes, dans leur plafond. La confiance du personnage : quelques octets par milieu rencontré, avec sa partie. Les rafles et les sorties au jour sont des événements des couches existantes : moins de 1 ko au journal.
+- **Aucune couche nouvelle** : `violences` porte les rafles et les règlements de comptes, `bandes` les fugitifs, `politique` la cascade, `moeurs` la demande.
+- **Le code** : V4-336 (la règle), V4-337 (les morceaux existants la lisent), V4-338 (l'envers dans l'histoire), V4-339 (l'envers en jeu).
+
+### 6.13 Les sources, et ce qui a été relu
+
+- **Relus ce jour (30 décembre 2026)** par leurs résumés en ligne : Miron et Zwiebel 1991 (la consommation d'alcool tombe à environ 30 % de son niveau d'avant la Prohibition, puis remonte à 60 ou 70 %) : **le ticket disait « baisse peu l'usage », ce qui est trop fort** ; la règle retient une forte baisse, puis une remontée. Miron 1999 (l'application d'une prohibition va avec plus d'homicides). Kuran, *Private Truths, Public Lies* (ce qu'on pense et qu'on tait ; les retournements soudains). Scott, le texte public et le texte caché.
+- **De mémoire, non relus** : Scott sur Zomia et les montagnes où l'on fuit l'État ; l'histoire du marronnage, des cultes cachés et des quartiers réservés ; les jeux.
+- **Choix maison** : la formule de la pression, les deux coefficients du reste, les seuils des cinq degrés, les DD, le facteur de prix, les crans de confiance.
