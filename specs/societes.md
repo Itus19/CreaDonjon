@@ -1672,6 +1672,8 @@ Six gestes, pour le personnage comme pour un PNJ : **chercher** (une compétence
 - la narration reçoit l'envers d'un lieu dans sa part réservée au MJ, avec la consigne de ne jamais le dire (ADR 0117) ; la marque `spoiler` n'y a aucun rôle (règle 6) ;
 - un PNJ qui en est ne le dit pas dans un dialogue tant que la confiance n'y est pas : c'est une décision du moteur, pas une retenue du modèle.
 
+**Précision (V4-339).** Le bloc « Ville » porte l'histoire dont l'envers se déduit (les fois cachées, la résistance, les rafles). Son niveau de visibilité ne suffit donc pas : le serveur en retire l'envers pour quiconque n'est pas MJ, même quand le MJ montre le bloc (`enversCache.ts`). Un refus, un silence et une absence se disent avec les mêmes mots.
+
 Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risque, la confiance), événement de la ville (la rafle, la sortie au jour), nouvelle (un procès), fait pour la plume (seulement ce que le personnage a découvert).
 
 ### 6.10 Les morceaux existants, rangés
