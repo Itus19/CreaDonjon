@@ -13,6 +13,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Critères d'acceptation**
 - [ ] À graine fixe, deux États menacés par un troisième signent un pacte de défense, et il tombe quand la menace disparaît.
+- [ ] Un accord d'approvisionnement rompu (route coupée, embargo, mauvaise récolte chez le vendeur) vide l'étal de la ville qui en dépendait, et les gens en disent la cause.
 - [ ] Une ligue marchande change le commerce de ses villes et se lit en jeu dans une ville membre.
 - [ ] Chaque pacte rompu a sa cause au journal et laisse une rancune.
 - [ ] Le temps du pas annuel ne monte pas de plus de 5 % sur Anteau.
