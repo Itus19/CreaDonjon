@@ -6,8 +6,9 @@ import type { BandeSim, WorldSimState } from "./etat";
 import { forceDe } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { convoisArmes } from "./maisons";
 import { gouteLaForce } from "./moeurs";
-import { lies, rompre, signer, type ConvoiSim, type PacteSim } from "./pactes";
+import { lies, rompre, signer, tientParole, type ConvoiSim, type PacteSim } from "./pactes";
 import type { TravailPolitique } from "./politique";
 import { resteDeLaBande } from "./mesures";
 import { pille, enMer } from "./territoires";
@@ -17,7 +18,7 @@ import { pille, enMer } from "./territoires";
  * le pas de la politique : une capitale qui manque de grain, de sel, de fer ou
  * de bois cherche tous les deux ans qui lui en livrera, par une route ouverte
  * de bout en bout ; l'accord se relit chaque année, et se rompt avec sa cause.
- * Aucun dé : la condition décide de tout.
+ * Aucun dé : la condition décide de tout, sauf pour qui a trahi sa parole.
  */
 
 const PAS_DES_CONVOIS = 2;
@@ -45,7 +46,7 @@ const BOIS = FAMILLES_NEGOCIEES.indexOf("timber");
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 type Coupure = { raison: FinDePacte; lien: [number, number]; bande?: BandeSim; because: string[] };
 
-export function stepApprovisionnement(state: WorldSimState, year: number, monde: MondeSim, tp: TravailPolitique, emit: Emit): void {
+export function stepApprovisionnement(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, emit: Emit): void {
   const d = state.diplomatie;
   if (d === undefined) return;
   const S = state.states.length;
@@ -72,7 +73,7 @@ export function stepApprovisionnement(state: WorldSimState, year: number, monde:
     return tenus.get((i * n + j) * 2 + (mer ? 1 : 0));
   };
   /** Ce qui ferme un lien à un convoi, ou `null`. */
-  const fermeture = (i: number, j: number, mer: boolean): Coupure | null => {
+  const fermeture = (i: number, j: number, mer: boolean, arme: boolean): Coupure | null => {
     const lien: [number, number] = [i, j];
     if (!state.sites[i]!.founded || !state.sites[j]!.founded) return { raison: "road_lost", lien, because: [] };
     const [a, b] = [maitre[i]!, maitre[j]!];
@@ -81,15 +82,16 @@ export function stepApprovisionnement(state: WorldSimState, year: number, monde:
     if (sousEmbargo(state, a, b)) return { raison: "embargo", lien, because: [] };
     const port = state.catastrophes.portAbimeJusqua;
     if (mer && ((port[i] ?? -1) >= year || (port[j] ?? -1) >= year)) return { raison: "port", lien, because: [] };
-    const bande = bandeSur(i, j, mer);
+    // Les convois d'une compagnie à charte ont leur garde : une bande ne les arrête pas.
+    const bande = arme ? undefined : bandeSur(i, j, mer);
     return bande ? { raison: "band", lien, bande, because: bande.because.slice(0, 1) } : null;
   };
   /** La route entière : un lien par mer et un par terre entre les deux mêmes villes se valent, il suffit d'un ouvert. */
-  const coupureDe = (route: readonly number[]): Coupure | null => {
+  const coupureDe = (route: readonly number[], arme: boolean): Coupure | null => {
     for (let k = 0; k + 1 < route.length; k++) {
       const [i, j] = [route[k]!, route[k + 1]!];
       let coupure: Coupure | null = { raison: "road_lost", lien: [i, j], because: [] };
-      for (let v = 0; v < monde.voisins[i]!.length && coupure; v++) if (monde.voisins[i]![v] === j) coupure = fermeture(i, j, monde.voisinsMer[i]![v] === 1);
+      for (let v = 0; v < monde.voisins[i]!.length && coupure; v++) if (monde.voisins[i]![v] === j) coupure = fermeture(i, j, monde.voisinsMer[i]![v] === 1, arme);
       if (coupure) return coupure;
     }
     return null;
@@ -114,7 +116,7 @@ export function stepApprovisionnement(state: WorldSimState, year: number, monde:
     if (!vit(e) || !vit(s)) finir(p, c, "member_gone");
     else if (maitre[source] !== s || tp.capitale[e] !== ici) finir(p, c, "source_lost");
     else {
-      const coupure = coupureDe(c.route);
+      const coupure = coupureDe(c.route, convoisArmes(state, e) || convoisArmes(state, s));
       if (coupure) {
         finir(p, c, coupure.raison, coupure);
         continue;
@@ -148,10 +150,11 @@ export function stepApprovisionnement(state: WorldSimState, year: number, monde:
   for (let e = 0; e < S; e++) {
     if ((year - state.startYear + e) % PAS_DES_CONVOIS !== 0 || !vit(e)) continue;
     const ici = tp.capitale[e]!;
-    if (state.guerres.occupeePar[ici]! >= 0) continue;
+    if (state.guerres.occupeePar[ici]! >= 0 || !tientParole(state, e, year, graine)) continue;
     const cherche = FAMILLES_NEGOCIEES.map((_, f) => f).filter((f) => solde(f, ici) < MANQUE && !d.pactes.some((p) => p.convoi?.famille === FAMILLES_NEGOCIEES[f] && p.membres[0] === e));
     if (cherche.length === 0) continue;
-    const { atteintes, cout, avant } = aLaRonde(monde, ici, fermeture);
+    const arme = convoisArmes(state, e);
+    const { atteintes, cout, avant } = aLaRonde(monde, ici, (i, j, mer) => fermeture(i, j, mer, arme));
     for (const f of cherche) {
       const famille = FAMILLES_NEGOCIEES[f]!;
       // Ce que les marchands apportent d'eux-mêmes suffit parfois.
@@ -159,7 +162,7 @@ export function stepApprovisionnement(state: WorldSimState, year: number, monde:
       const affame = f === GRAIN && affamee(ici);
       const relation = (s: number) => state.politique.relation[e]![s]!;
       const note = (i: number) => (lies(state, e, maitre[i]!) ? 1 : 0) + relation(maitre[i]!) - cout[i]! / PORTEE_D_UN_ACCORD;
-      const sources = atteintes.filter((i) => maitre[i]! >= 0 && maitre[i] !== e && vit(maitre[i]!) && solde(f, i) >= DE_RESTE && !(f === GRAIN && affamee(i))).sort((a, b) => note(b) - note(a) || a - b);
+      const sources = atteintes.filter((i) => maitre[i]! >= 0 && maitre[i] !== e && vit(maitre[i]!) && solde(f, i) >= DE_RESTE && tientParole(state, maitre[i]!, year, graine) && !(f === GRAIN && affamee(i))).sort((a, b) => note(b) - note(a) || a - b);
       for (const source of sources) {
         const s = maitre[source]!;
         if (refuseDeVendre({ affame, gout: gouteLaForce(state, tp.capitale[s]!), forceVendeur: force(s), forceAcheteur: force(e) })) continue;

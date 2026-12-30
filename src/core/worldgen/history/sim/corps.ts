@@ -1,0 +1,259 @@
+import { CATALOGUE_DES_CORPS, CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX, type FinDeCorps, type GenreDeCorps } from "../../corps";
+import type { HistorySummary } from "../../../schemas/blocks/historySummary";
+import { MAGIE_CONNUE } from "../../puissances";
+import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
+import { CLES_D_INSTITUTIONS } from "../../societe";
+import type { HistoryEvent } from "../simulate";
+import * as Co from "./couches";
+import type { WorldSimState } from "./etat";
+import { eventId, type Cause } from "./journal";
+import type { MondeSim } from "./monde";
+import { routesOuvertes } from "./pactes";
+import { centresDesReligions, cheminsVers } from "./pelerinages";
+import type { TravailPolitique } from "./politique";
+import { religionPremiere } from "./religions";
+
+/**
+ * V4-279 (`specs/societes.md` §3.5) — les corps vivants : ce qui les fait
+ * naître, ce qui leur ouvre ou leur ferme des maisons, et ce qui les finit.
+ * Dans le pas de la politique, tous les cinq ans, sans couche nouvelle. Ce
+ * qu'ils changent est lu là où cela pèse (guerres, légitimité, crédit, savoirs,
+ * garde des routes, convois), par les lectures d'en bas.
+ */
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+export interface CorpsSim {
+  /** L'événement de sa fondation. */
+  id: string;
+  genre: GenreDeCorps;
+  /** La ville du siège, par indice. */
+  siege: number;
+  depuis: number;
+  /** Les villes où il a une maison, le siège compris, par indice. */
+  maisons: number[];
+  /** La foi d'une Église ou d'une confrérie (rang dans `religions.ids`) ; −1 : aucune. */
+  foi: number;
+  /** L'État qui a donné sa charte à une compagnie ; −1 : il n'est d'aucun État. */
+  etat: number;
+}
+
+const PAS = 5;
+const PAS_DES_PELERINS = 25;
+/** Une institution fonde un corps à partir de là, depuis vingt ans ; sa maison ferme sous la moitié. */
+const FORTE = 0.5;
+const FAIBLE = 0.25;
+const ANCIENNE = 20;
+const MAISONS_POUR_NAITRE = 3;
+const ETATS_POUR_NAITRE = 2;
+/** Deux maisons sont reliées à trois étapes au plus, comme un pèlerinage. */
+const ETAPES = 3;
+/** Un comptoir est loin : deux à quatre étapes. */
+const ETAPES_DU_COMPTOIR = 4;
+/** Une guilde riche devient une banque. */
+const RICHE = 1.3;
+/** Une même institution ne se donne pas plus de tant de têtes dans un monde : la place reste aux autres (choix maison). */
+const TETES_MAX = 6;
+const SCHISME_RECENT = 50;
+/** Un trône endetté mais solide saisit les biens d'un ordre ou d'une banque, une fois sur dix tous les cinq ans. */
+const TRESOR_QUI_SAISIT = -1;
+const POIGNE_QUI_SAISIT = 0.5;
+const CHANCE_DE_SAISIR = 0.1;
+const BUTIN = 1;
+const TRESOR_EN_FAILLITE = -1.5;
+/** Ce que le commerce lointain rapporte à la ville du siège, tous les cinq ans. */
+const GAIN_DU_COMPTOIR = 1.01;
+
+const RANG = (cle: string) => (CLES_D_INSTITUTIONS as readonly string[]).indexOf(cle);
+const TRACE = (cle: CleDeTrace) => CLES_DE_TRACES.indexOf(cle);
+const aLaTrace = (state: WorldSimState, i: number, cle: CleDeTrace) => state.reponses?.traces[i]?.some((x) => x[0] === TRACE(cle)) ?? false;
+
+/** Les villes à `max` étapes au plus de `i`, avec leur distance ; `i` compris. */
+function autour(state: WorldSimState, monde: MondeSim, i: number, max: number): Map<number, number> {
+  const vues = new Map([[i, 0]]);
+  let front = [i];
+  for (let pas = 1; pas <= max && front.length > 0; pas++) {
+    const apres: number[] = [];
+    for (const x of front) for (const j of monde.voisins[x]!) if (!vues.has(j) && state.sites[j]!.founded) {
+      vues.set(j, pas);
+      apres.push(j);
+    }
+    front = apres;
+  }
+  return vues;
+}
+
+export function stepCorps(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, centresDeLaCarte: ArrayLike<number>, emit: Emit): void {
+  const d = state.diplomatie;
+  if (d === undefined || (year - state.startYear) % PAS !== 0) return;
+  const n = monde.siteIds.length;
+  const S = state.states.length;
+  const maitre = state.politique.maitre;
+  const r = state.religions;
+  const vivante = (i: number) => state.sites[i]!.founded;
+  const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null;
+  const foi = (i: number) => (r ? religionPremiere(r, i) : -1);
+  const institution = (i: number, rang: number) => state.societe?.villes[i]?.find((x) => x[0] === rang);
+  const etatsDe = (villes: readonly number[]) => new Set(villes.map((i) => maitre[i]!).filter((e) => e >= 0)).size;
+
+  const finir = (c: CorpsSim, raison: FinDeCorps, because: string[] = []) => {
+    d.corps.splice(d.corps.indexOf(c), 1);
+    emit({ kind: "body_ended", year, body: c.genre, siteId: monde.siteIds[c.siege]!, since: c.depuis, reason: raison }, { kind: "corps", because: [c.id, ...because] });
+  };
+  const fonder = (genre: GenreDeCorps, siege: number, maisons: number[], because: string[], plus: { foi?: number; etat?: number } = {}) => {
+    const k = plus.foi ?? -1;
+    const e = plus.etat ?? -1;
+    const siteId = monde.siteIds[siege]!;
+    emit({ kind: "body_founded", year, body: genre, siteId, siteIds: maisons.map((i) => monde.siteIds[i]!), faithName: k >= 0 ? r!.noms[k]! : null, stateId: e >= 0 ? state.states[e]!.id : null }, { kind: "corps", because });
+    d.corps.push({ id: eventId("body_founded", year, `${genre}:${siteId}`), genre, siege, depuis: year, maisons, foi: k, etat: e });
+  };
+
+  // 1. Ceux d'hier : leurs maisons, puis ce qui les finit.
+  for (const c of [...d.corps]) {
+    if (c.genre === "council_of_faiths") {
+      // Un siège peut passer d'une ville à l'autre : il suffit que chaque Église tienne encore la ville où elle s'était assise, et que la paix dure chez l'une.
+      const eglises = new Set(c.maisons.map((i) => d.corps.find((x) => x.genre === "church" && x.maisons.includes(i))));
+      if (eglises.has(undefined) || eglises.size < 2 || !c.maisons.some((i) => aLaTrace(state, i, "religious_peace"))) finir(c, "council_broken");
+      continue;
+    }
+    if (c.genre === "chartered_company") {
+      const [ici, la] = c.maisons as [number, number];
+      const e = c.etat;
+      if (!vit(e) || !vivante(ici) || maitre[ici] !== e || !state.edits?.enVigueur[e]?.some((x) => x.politique === "monopoly")) finir(c, "charter_withdrawn");
+      else if (state.economie.tresor[e]! <= TRESOR_EN_FAILLITE) finir(c, "bankrupt");
+      else if (!vivante(la) || (maitre[la]! >= 0 && tp.guerre[e * S + maitre[la]!] === 1)) finir(c, "counter_lost");
+      else state.economie.richesse[ici]! *= GAIN_DU_COMPTOIR;
+      continue;
+    }
+    if (c.genre === "brotherhood") {
+      if (!vivante(c.siege) || foi(c.siege) !== c.foi) finir(c, "shrine_fallen");
+      else c.maisons = c.maisons.filter((i) => i === c.siege || vivante(i));
+      continue;
+    }
+    const rang = RANG(CATALOGUE_DES_CORPS[c.genre].institution!);
+    // Un trône aux abois se sert chez qui a des coffres.
+    if (c.genre === "military_order" || c.genre === "bank") {
+      const e = maitre[c.siege]!;
+      if (e >= 0 && vit(e) && state.economie.tresor[e]! < TRESOR_QUI_SAISIT && state.states[e]!.stabilite >= POIGNE_QUI_SAISIT && Co.tirage(graine, 9_500_000 + c.siege, rang) < CHANCE_DE_SAISIR) {
+        for (const i of c.maisons) if (maitre[i] === e) {
+          const x = institution(i, rang);
+          if (x) x[1] = Math.max(0, x[1] - FORTE);
+        }
+        state.economie.tresor[e]! += BUTIN;
+        const dette = state.monnaie?.detteEn[e] ?? null;
+        finir(c, "seized", dette === null ? [] : [eventId("debt", dette, state.states[e]!.id)]);
+        continue;
+      }
+    }
+    const avant = c.maisons;
+    c.maisons = avant.filter((i) => vivante(i) && (institution(i, rang)?.[1] ?? 0) >= FAIBLE && (c.foi < 0 || foi(i) === c.foi));
+    if (c.maisons.length < 2) {
+      finir(c, ...pourquoi(c, avant));
+      continue;
+    }
+    if (!c.maisons.includes(c.siege)) c.siege = doyenne(c.maisons, rang);
+  }
+
+  /** Ce qui a fermé les maisons d'un corps. */
+  function pourquoi(c: CorpsSim, avant: readonly number[]): [FinDeCorps, string[]] {
+    if (c.genre === "church" && r) {
+      const courant = r.ids.findIndex((_, k) => r.parent[k] === c.foi && r.naissance[k] !== null && year - r.naissance[k]! <= SCHISME_RECENT);
+      return courant < 0 ? ["lost_faith", []] : ["schism", [eventId("schism", r.naissance[courant]!, r.ids[courant]!)]];
+    }
+    if (c.genre === "military_order") return ["peace", []];
+    if (c.genre === "guild_league" || c.genre === "bank") return ["trade_ruined", []];
+    if (avant.some((i) => aLaTrace(state, i, "magic_ban"))) return ["magic_banned", []];
+    return [avant.some((i) => aLaTrace(state, i, "inquisition")) ? "purged" : "scattered", []];
+  }
+
+  /** La plus ancienne des maisons, la première de la carte à égalité. */
+  function doyenne(villes: readonly number[], rang: number): number {
+    let choisie = villes[0]!;
+    for (const i of villes) if ((institution(i, rang)?.[2] ?? Infinity) < (institution(choisie, rang)?.[2] ?? Infinity)) choisie = i;
+    return choisie;
+  }
+
+  // 2. La même institution, forte dans trois villes reliées de deux États, se donne une tête ; une ville de plus rejoint celle qui existe.
+  const commerce = routesOuvertes(state);
+  const p = state.population;
+  const peuple = (i: number) => {
+    let best = 0;
+    for (let k = 1; k < p.nbParts; k++) if (p.parts[i * p.nbParts + k]! > p.parts[i * p.nbParts + best]!) best = k;
+    return best;
+  };
+  /** Ce qui unit deux villes : un traité de commerce pour les guildes, une foi pour les temples ; sinon l'une ou l'autre des parentés. */
+  const seTiennent = (cle: string, i: number, j: number): boolean => {
+    if (cle === "merchant_guild") return maitre[i] === maitre[j] || (maitre[i]! >= 0 && maitre[j]! >= 0 && commerce?.[maitre[i]! * S + maitre[j]!] === 2);
+    const memeFoi = foi(i) >= 0 && foi(i) === foi(j);
+    return cle === "temple_order" ? memeFoi : memeFoi || peuple(i) === peuple(j);
+  };
+  for (const cle of ["temple_order", "military_order", "merchant_guild", "school"] as const) {
+    const rang = RANG(cle);
+    const genres = GENRES_DE_CORPS.filter((g) => CATALOGUE_DES_CORPS[g].institution === cle);
+    const prises = new Set(d.corps.flatMap((c) => (genres.includes(c.genre) ? c.maisons : [])));
+    const fortes: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = vivante(i) && !prises.has(i) ? institution(i, rang) : undefined;
+      if (x && x[1] >= FORTE && year - x[2] >= ANCIENNE) fortes.push(i);
+    }
+    if (fortes.length === 0) continue;
+    const libres = new Set(fortes.sort((a, b) => institution(a, rang)![2] - institution(b, rang)![2] || a - b));
+    for (const i of fortes) {
+      if (!libres.has(i)) continue;
+      const pres = autour(state, monde, i, ETAPES);
+      const dela = d.corps.find((c) => genres.includes(c.genre) && c.maisons.length < MAISONS_MAX && (c.foi < 0 || c.foi === foi(i)) && c.maisons.some((j) => pres.has(j) && seTiennent(cle, i, j)));
+      if (dela) {
+        dela.maisons.push(i);
+        libres.delete(i);
+        continue;
+      }
+      if (d.corps.length >= CORPS_MAX || d.corps.filter((c) => genres.includes(c.genre)).length >= TETES_MAX) continue;
+      const maisons = fortes.filter((j) => libres.has(j) && pres.has(j) && seTiennent(cle, i, j)).slice(0, MAISONS_MAX);
+      if (maisons.length < MAISONS_POUR_NAITRE || etatsDe(maisons) < ETATS_POUR_NAITRE) continue;
+      // Une foi n'a qu'une Église.
+      if (cle === "temple_order" && d.corps.some((c) => c.genre === "church" && c.foi === foi(i))) continue;
+      const genre: GenreDeCorps = cle === "temple_order" ? "church" : cle === "military_order" ? "military_order" : cle === "merchant_guild" ? (state.economie.richesse[i]! >= RICHE ? "bank" : "guild_league") : (state.puissances?.magie[i] ?? 0) >= MAGIE_CONNUE ? "circle" : "university";
+      fonder(genre, i, maisons, [eventId("institution_founded", institution(i, rang)![2], `${monde.siteIds[i]!}:${cle}`)], cle === "temple_order" ? { foi: foi(i) } : {});
+      for (const j of maisons) libres.delete(j);
+    }
+  }
+
+  // 3. Deux Églises qui ont chacune admis l'autre se réunissent.
+  if (d.corps.length < CORPS_MAX && !d.corps.some((c) => c.genre === "council_of_faiths")) {
+    const enPaix = d.corps.filter((c) => c.genre === "church" && aLaTrace(state, c.siege, "religious_peace"));
+    if (enPaix.length >= 2) fonder("council_of_faiths", enPaix[0]!.siege, enPaix.slice(0, 2).map((c) => c.siege), enPaix.slice(0, 2).map((c) => c.id));
+  }
+
+  // 4. Un monopole donné à une guilde forte devient une compagnie, si elle a où aller.
+  for (let e = 0; e < S && d.corps.length < CORPS_MAX; e++) {
+    const edit = vit(e) ? state.edits?.enVigueur[e]?.find((x) => x.politique === "monopoly") : undefined;
+    if (!edit || state.economie.tresor[e]! < 0 || d.corps.some((c) => c.etat === e)) continue;
+    let ici = -1;
+    for (let i = 0; i < n; i++) if (maitre[i] === e && vivante(i) && (institution(i, RANG("merchant_guild"))?.[1] ?? 0) >= FORTE && (ici < 0 || state.economie.richesse[i]! > state.economie.richesse[ici]!)) ici = i;
+    if (ici < 0) continue;
+    let la = -1;
+    let loin = 1;
+    for (const [j, etapes] of autour(state, monde, ici, ETAPES_DU_COMPTOIR)) {
+      const f = maitre[j]!;
+      if (f < 0 || f === e || tp.guerre[e * S + f] === 1) continue;
+      if (etapes > loin || (etapes === loin && la >= 0 && state.economie.richesse[j]! > state.economie.richesse[la]!)) [la, loin] = [j, etapes];
+    }
+    if (la >= 0) fonder("chartered_company", ici, [ici, la], [eventId("edict", edit.depuis, `${state.states[e]!.id}:${edit.politique}:${edit.famille}:issued`)], { etat: e });
+  }
+
+  // 5. Sur le chemin d'un sanctuaire que l'on vient voir de plusieurs pays, une confrérie ouvre ses maisons.
+  if (r && (year - state.startYear) % PAS_DES_PELERINS === 0 && d.corps.length < CORPS_MAX) {
+    const premieres = Int32Array.from({ length: n }, (_, i) => (vivante(i) ? foi(i) : -1));
+    centresDesReligions(state, premieres, centresDeLaCarte).forEach((centre, k) => {
+      if (centre < 0 || d.corps.length >= CORPS_MAX || (institution(centre, RANG("temple_order"))?.[1] ?? 0) < FORTE || d.corps.some((c) => c.genre === "brotherhood" && c.foi === k)) return;
+      const etapes = cheminsVers(monde, centre, (i) => premieres[i] === k, (i, j) => vivante(i) && vivante(j)).map((x) => x.de);
+      const maisons = [centre, ...etapes].slice(0, MAISONS_MAX);
+      if (maisons.length > MAISONS_POUR_NAITRE && etatsDe(maisons) >= ETATS_POUR_NAITRE) fonder("brotherhood", centre, maisons, [eventId("institution_founded", institution(centre, RANG("temple_order"))![2], `${monde.siteIds[centre]!}:temple_order`)], { foi: k });
+    });
+  }
+}
+
+/** Les corps du présent : `[genre, siège, maisons, depuis, foi, États]`. */
+export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
+  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, c.etat >= 0 ? [state.states[c.etat]!.id] : []]);
+}

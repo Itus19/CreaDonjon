@@ -18,6 +18,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { stepRegimes } from "./regimes";
 import { stepAccords } from "./accords";
+import { stepCorps } from "./corps";
 import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
@@ -206,15 +207,16 @@ const population: Step = (state, year, { monde, travailPopulation: travail, emit
 // V4-79 : la nature, après la population (la faim et les gens de l'année sont connus) ; elle réagit, elle ne tire aucun dé.
 const nature: Step = (state, year, { monde, travailNature: t, emit }) => stepNature(state, year, monde, t, emit);
 
-const politique: Step = (state, year, { world, monde, travailPolitique: travail, travailContestations: t, emit }) => {
+const politique: Step = (state, year, { world, monde, travailPolitique: travail, travailContestations: t, travailReligions, emit }) => {
   const graine = graineDeLAnnee(world.seed, "politique", year);
   stepPolitique(state, year, monde, travail, emit, graine);
   // V4-277 : les régimes et les lois contestées, une fois la stabilité de l'année connue ; rien si le monde est au réglage simple.
   stepContestations(state, year, graine, monde, t, travail, emit);
   // V4-279 : les pactes, sur la force et les guerres de l'année ; rien au réglage simple.
   stepDiplomatie(state, year, graine, travail, emit);
-  stepApprovisionnement(state, year, monde, travail, emit);
+  stepApprovisionnement(state, year, graine, monde, travail, emit);
   stepAccords(state, year, graine, monde, travail, emit);
+  stepCorps(state, year, graine, monde, travail, travailReligions.centres, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.

@@ -285,6 +285,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis la fondation d'une institution en ${cause.year}`;
     case "kinship_shift":
       return `depuis que les maisons ont changé d'usage, en ${cause.year}`;
+    case "body_founded":
+      return `depuis la fondation d'un corps en ${cause.year}`;
+    case "body_ended":
+      return `après la fin d'un corps en ${cause.year}`;
     case "pact_signed":
       return `depuis le pacte de ${cause.year}`;
     case "pact_broken":

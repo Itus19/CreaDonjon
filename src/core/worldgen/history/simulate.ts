@@ -26,6 +26,7 @@ import type { ReponseAuDemandeur } from "../demandes";
 import type { FaitDuRegime } from "../deplacements";
 import type { AxeDuRegime } from "../regimeAxes";
 import type { Paiement } from "../approvisionnement";
+import type { FinDeCorps, GenreDeCorps } from "../corps";
 import type { FinDePacte, GenreDePacte } from "../pactes";
 import type { AxeDeParente, ConditionDeParente, CranDeParente, LoiDeFamille } from "../parente";
 import { tronesDeLHistoire } from "./sim/successions";
@@ -251,6 +252,10 @@ export type HistoryEvent =
   | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue }
   /** V4-277 — un axe du régime d'un État se déplace, et le fait qui l'a déplacé (`deplacements.ts`). */
   | { kind: "regime_change"; year: number; stateId: string; axis: AxeDuRegime; from: string; to: string; fact: FaitDuRegime | "voice_granted" }
+  /** V4-279 — un corps qui n'est d'aucun État se donne un siège : `siteIds`, ses maisons ; `faithName`, la foi d'une Église ou d'une confrérie ; `stateId`, qui a donné sa charte à une compagnie. */
+  | { kind: "body_founded"; year: number; body: GenreDeCorps; siteId: string; siteIds: string[]; faithName: string | null; stateId: string | null }
+  /** V4-279 — un corps qui finit ; `siteId` : son dernier siège. */
+  | { kind: "body_ended"; year: number; body: GenreDeCorps; siteId: string; since: number; reason: FinDeCorps }
   /** V4-279 — un pacte entre États, ou un État qui s'y joint (`joinedId`) ; `stateIds` : tous ses membres, qui se joint compris. */
   | { kind: "pact_signed"; year: number; pact: GenreDePacte; stateIds: string[]; againstId: string | null; joinedId: string | null; /** Un accord d'approvisionnement : l'acheteur, puis le vendeur, dans `stateIds` ; la denrée, et ce qu'on donne contre elle. */ family?: FamilleDeDenree; payment?: Paiement }
   /** V4-279 — un pacte qui finit, ou un membre qui en sort (`byStateId`, `ended` à faux s'il tient sans lui). */
@@ -384,6 +389,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   contest: 56,
   pact_signed: 60,
   pact_broken: 61,
+  body_founded: 62,
+  body_ended: 63,
   law_demand: 57,
   regime_change: 58,
   kinship_shift: 59,

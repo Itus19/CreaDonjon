@@ -4,6 +4,7 @@ import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
 import type { HistoryEvent } from "../simulate";
+import { preteAuLoin } from "./maisons";
 import { effetDesInstitutions } from "./societe";
 
 /**
@@ -23,6 +24,8 @@ import { effetDesInstitutions } from "./societe";
 const PRETEUSE_POPULATION = 2_000;
 /** L'État s'adresse d'abord aux siens : une de ses villes compte trois fois son commerce. */
 const CHEZ_SOI = 3;
+/** V4-279 : une banque prête plus volontiers que personne. */
+const UNE_BANQUE = 1.5;
 /** Une créancière s'enrichit d'un centième par an, et perd trois dixièmes de sa richesse quand l'État fait défaut. */
 const INTERET = 0.01;
 const PERTE_DU_DEFAUT = 0.3;
@@ -102,9 +105,11 @@ function chercherPreteuse(state: WorldSimState, e: number, monde: MondeSim, t: T
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded || i === capitale || state.population.pop[i] < PRETEUSE_POPULATION) continue;
     const f = maitre[i];
+    // V4-279 : une guilde ou une banque de plusieurs pays prête à un trône où elle a une maison.
+    const maison = preteAuLoin(state, i, e);
     if (f !== e) {
       if (f >= 0 && t.guerre[e * S + f] === 1) continue;
-      let reliee = false;
+      let reliee = maison !== null;
       for (const j of monde.voisins[i]) if (maitre[j] === e && state.sites[j].founded) reliee = true;
       if (!reliee) continue;
     }
@@ -113,6 +118,7 @@ function chercherPreteuse(state: WorldSimState, e: number, monde: MondeSim, t: T
     // V4-39 : une guilde ou un temple riche prête plus volontiers, et de plus loin.
     volume *= effetDesInstitutions(state, i, "credit");
     if (f === e) volume *= CHEZ_SOI;
+    if (maison === "bank") volume *= UNE_BANQUE;
     if (volume <= plusFort) continue;
     plusFort = volume;
     choisie = i;

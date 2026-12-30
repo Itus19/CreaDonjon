@@ -4,6 +4,7 @@ import { demandeDeLaCle } from "../demandes";
 import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
+import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "../corps";
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
@@ -326,6 +327,22 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: event.reason === "conquete" ? "Ses dernières villes sont conquises." : event.reason === "effondrement" ? "Le royaume se défait : ses provinces vont chacune leur chemin." : event.reason === "annexion" ? "Vassal depuis des générations, il est rattaché à son suzerain." : event.reason === "reglement" ? "Ses dernières villes se partagent entre ses voisins." : "",
         visibility,
         scope: "major",
+      };
+    }
+    // V4-279 — les corps qui ne sont d'aucun État.
+    if (event.kind === "body_founded" || event.kind === "body_ended") {
+      const nom = nomDuCorps(event.body, siteName.get(event.siteId) ?? "?");
+      const ne = event.kind === "body_founded";
+      const ailleurs = ne ? event.siteIds.filter((id) => id !== event.siteId).flatMap((id) => siteName.get(id) ?? []) : [];
+      const dOu = ne && event.faithName !== null ? ` Sa foi : ${event.faithName}.` : ne && event.stateId !== null ? ` Sa charte lui vient ${de(nameOf(event.stateId))}.` : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: ne ? `Fondation : ${nom}` : `Fin : ${nom}`,
+        summary: ne ? `Désormais, ${CATALOGUE_DES_CORPS[event.body].fait}.${dOu}${ailleurs.length > 0 ? ` Ses maisons, hors du siège : ${ailleurs.slice(0, 3).join(", ")}${ailleurs.length > 3 ? " et d'autres" : ""}.` : ""}` : `${PHRASE_DE_LA_FIN_D_UN_CORPS[event.reason]} C'était là depuis ${event.since}.`,
+        visibility,
+        scope: "notable",
       };
     }
     // V4-279 — les pactes, signés et défaits.

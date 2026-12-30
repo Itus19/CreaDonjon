@@ -103,6 +103,8 @@ export type Cause =
   | { kind: "contestation"; because: string[] }
   /** V4-279 — un pacte : ce que l'ennemi commun a fait à qui signe ; à sa fin, sa signature et ce qui l'a défait. */
   | { kind: "pacte"; because: string[] }
+  /** V4-279 — un corps : ce dont il est né (une institution, un édit, deux Églises) ; à sa fin, sa fondation et ce qui l'a défait. */
+  | { kind: "corps"; because: string[] }
   /** V4-277 — un régime déplacé par un fait de l'année ; une loi qu'un groupe a obtenue ; ce que vise une demande. */
   | { kind: "regime" | "demande"; because: string[] }
   /**
@@ -210,6 +212,9 @@ export function idOf(event: HistoryEvent): string {
     case "institution_founded":
     case "institution_ended":
       return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
+    case "body_founded":
+    case "body_ended":
+      return eventId(event.kind, event.year, `${event.body}:${event.siteId}`);
     case "kinship_shift":
       return eventId(event.kind, event.year, event.siteId);
     case "contest":
@@ -325,6 +330,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "town_renamed":
     case "institution_founded":
     case "institution_ended":
+    case "body_founded":
+    case "body_ended":
     case "contest":
     case "law_demand":
     case "regime_change":
@@ -367,6 +374,10 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "institution_founded":
     case "institution_ended":
     case "kinship_shift":
+      return { etats: [], villes: [event.siteId] };
+    case "body_founded":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
+    case "body_ended":
       return { etats: [], villes: [event.siteId] };
     case "contest":
     case "law_demand":
@@ -559,6 +570,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "contest") return Math.round((0.5 * DEGRES.indexOf(event.degree) + (rang > 0 ? 0.5 : 0) + (event.outcome === "charter" ? 2 : 0)) * 100) / 100;
   // V4-277 : un nouveau maître de la loi est une date du pays ; une main de plus ou un mot de plus, une note.
   if (event.kind === "regime_change") return event.axis === "lawmaker" ? 4 : event.axis === "voice" ? 2.5 : 1;
+  // V4-279 : un corps qui naît ou finit est l'affaire de plusieurs pays ; un vieux corps qui tombe, davantage.
+  if (event.kind === "body_founded") return 2.5;
+  if (event.kind === "body_ended") return Math.round((1 + Math.min(3, (event.year - event.since) / 60)) * 100) / 100;
   // V4-279 : un convoi qui arrive ne se retient guère ; celui qui n'arrive plus, un peu mieux.
   if ((event.kind === "pact_signed" || event.kind === "pact_broken") && event.pact === "supply") return event.kind === "pact_signed" ? 0.8 : 1;
   // V4-279 : une parole trahie marque plus qu'une signature, et un pacte qui s'éteint, moins.
