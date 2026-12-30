@@ -84,6 +84,13 @@ describe("le grief et le seuil (§2.9)", () => {
     expect(seuilDe(SAUNIERS, { ouverture: true, exemple: true })).toBe(0);
   });
 
+  it("les gens sans attaches risquent plus volontiers, et seulement qui travaille (V4-330)", () => {
+    const l: Loi = { sorte: "trace", trace: "entail" };
+    const [libres, tenus] = [griefContre(l, g("class", "workers"), { ...M, sansAttaches: true })!, griefContre(l, g("class", "workers"), M)!];
+    expect(libres.elan - tenus.elan).toBeCloseTo(0.05);
+    expect(griefContre(REQUISITION, SAUNIERS, { ...M, sansAttaches: true })!.elan).toBe(griefContre(REQUISITION, SAUNIERS, M)!.elan);
+  });
+
   it("une légitimité entière éteint tout grief", () => {
     for (const x of griefsDe([TAXE_DU_SEL, REQUISITION], [SAUNIERS, g("class", "workers")], { ...M, legitimite: 1 })) expect(agit(x)).toBe(false);
   });

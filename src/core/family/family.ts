@@ -80,6 +80,8 @@ export interface ParenteDuFoyer {
   seuls: { hommes: number; femmes: number };
   /** `kinship` haute : le sang passe avant l'adoption. */
   lignage: boolean;
+  /** V4-330 : la loi n'y reconnaît qu'une union, l'usage en garde plusieurs ; les autres restent, sans droits. */
+  uneSeuleReconnue?: true;
   /** Ce que la ville fait d'un enfant né hors union. */
   enfants: UsagesDeLIntime["children"];
 }
@@ -300,7 +302,9 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     }
     const enfants = naissances
       .sort((a, b) => b.age - a.age || a.mere.localeCompare(b.mere))
-      .map((n, rang): Proche => ({ id: kinId(key, "child", rang), lien: "child", age: n.age, vivant: n.vivant, calcule: true, genre: genreDe(kinId(key, "child", rang)), mere: n.mere }));
+      .map((n, rang): Proche => ({ id: kinId(key, "child", rang), lien: "child", age: n.age, vivant: n.vivant, calcule: true, genre: genreDe(kinId(key, "child", rang)), mere: n.mere,
+        // V4-330 : aux yeux de la loi, seule la première union compte ; les enfants des autres sont nés hors d'elle.
+        ...(u.uneSeuleReconnue && n.mere !== (centre ? spouse.id : key) ? { horsUnion: true as const } : {}) }));
     if (centre) return { ...base, extraConjoints: epouses, children: enfants };
     return { ...base, coConjoints: epouses, children: enfants.filter((c) => c.mere === key), autresEnfants: enfants.filter((c) => c.mere !== key) };
   }

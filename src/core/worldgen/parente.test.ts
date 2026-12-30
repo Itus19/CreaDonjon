@@ -4,15 +4,21 @@ import {
   AXES_DE_PARENTE,
   CLES_DE_PARENTE,
   deduireLaParente,
+  loisQueLUsageContredit,
+  MORCELE_MAX,
+  morcelerUneGeneration,
   parenteDeLaVille,
   partDesFoyersAPlusieurs,
   partDesPossedants,
+  partSansAttaches,
   partSansConjoint,
   premiereBascule,
+  SANS_ATTACHES_MAX,
   TABLES_DE_PARENTE,
   zParenteEcrite,
   type AxeDeParente,
   type Parente,
+  type VilleDeParente,
 } from "./parente";
 import { CORVELUNE, HAUTS_PRES, SARRANQUE, VAL_D_ESTENE, ville } from "./parenteEssai";
 
@@ -63,6 +69,32 @@ describe("la parenté déduite — V4-328 (§4.3)", () => {
     expect([tenue.unions, tenue.inheritance]).toEqual(["one", "partition"]);
     // Deux lois contraires : la plus ancienne a fait l'usage.
     expect(parenteDeLaVille({ ...SARRANQUE, lois: { entail: 80, equal_shares: 45 } }).inheritance).toBe("eldest");
+  });
+
+  it("la loi que l'usage contredit fait l'écart ; suivie, ou là où les unions sont libres, elle n'en fait pas (V4-330)", () => {
+    const lois = { one_spouse: 5, entail: 5, no_bride_price: 5 };
+    expect(loisQueLUsageContredit(lois, parenteDeLaVille({ ...SARRANQUE, lois }))).toEqual(["one_spouse", "no_bride_price"]);
+    const tenues = { one_spouse: 30, no_bride_price: 30 };
+    expect(loisQueLUsageContredit(tenues, parenteDeLaVille({ ...SARRANQUE, lois: tenues }))).toEqual([]);
+    expect(loisQueLUsageContredit({ one_spouse: 5 }, { unions: "free", inheritance: "none", exchange: "none" })).toEqual([]);
+    expect(loisQueLUsageContredit(undefined, parenteDeLaVille(SARRANQUE))).toEqual([]);
+  });
+
+  it("qui n'a ni conjoint ni part : à Sarranque les deux, à Corvelune personne, sauf si la loi y donne tout à un seul (V4-330)", () => {
+    const part = (v: VilleDeParente) => partSansAttaches(v, parenteDeLaVille(v));
+    expect(part(SARRANQUE)).toBeGreaterThan(0.25);
+    expect(part(SARRANQUE)).toBeLessThanOrEqual(SANS_ATTACHES_MAX);
+    expect(part(CORVELUNE)).toBe(0);
+    expect(part({ ...CORVELUNE, lois: { entail: 3 } })).toBeGreaterThan(0);
+  });
+
+  it("les domaines partagés s'émiettent par génération, jamais au-delà de la moitié, et se refont (V4-330)", () => {
+    const partage = { inheritance: "partition" as const };
+    let m = 0;
+    for (let k = 0; k < 30; k++) m = morcelerUneGeneration(m, { terre: "short" }, partage);
+    expect(m).toBe(MORCELE_MAX);
+    expect(morcelerUneGeneration(0, { terre: "ample" }, partage)).toBe(0);
+    expect(morcelerUneGeneration(m, { terre: "short" }, { inheritance: "eldest" })).toBeLessThan(m);
   });
 
   it("le MJ garde la main : un axe écrit l'emporte, les autres se déduisent", () => {

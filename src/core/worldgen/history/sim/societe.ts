@@ -5,6 +5,7 @@ import { classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
+import { morceleDe } from "./foyers";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { misere } from "./garde";
 import type { MondeSim } from "./monde";
@@ -138,7 +139,7 @@ export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
   const axe = (a: number) => state.moeurs?.villes[i * NB_AXES + a] ?? 0;
   let armee = 0;
   for (const x of state.reponses?.traces[i] ?? []) if (x[0] === ARMEE) armee = x[1];
-  return classesDe({
+  const classes = classesDe({
     richesse: state.economie.richesse[i],
     misere: misere(state, i),
     piete: axe(PIETE),
@@ -149,6 +150,13 @@ export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
     clerge: forceDe(state, i, "temple_order"),
     asservis: state.servitude?.asservis[i] ?? 0,
   });
+  // V4-330 : des domaines partagés trop de fois, et qui possédait travaille.
+  const perdu = classes[0]! * morceleDe(state, i);
+  if (perdu > 0) {
+    classes[0]! -= perdu;
+    classes[1]! += perdu;
+  }
+  return classes;
 }
 
 /** Ce que la société de la ville `i` fait à la chance d'une révolte : la tension de ses classes, et ses institutions. */
