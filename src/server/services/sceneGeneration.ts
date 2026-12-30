@@ -125,7 +125,7 @@ export async function generateForScene(
   for (const section of tool.sections) {
     const blockId = await findGeneratorBlockIdByKey(supabase, generatorsEntity.id, section.key);
     if (!blockId) continue;
-    const draw = await drawTableSlotsFromGeneratorBlock(supabase, blockId, rng, { variant: variantKeys });
+    const draw = await drawTableSlotsFromGeneratorBlock(supabase, blockId, rng, { variant: variantKeys, seulementDuMj: true });
     if (!draw) continue;
 
     const emptyProse = Object.fromEntries(draw.proseSlots.map((s) => [s.key, ""]));
