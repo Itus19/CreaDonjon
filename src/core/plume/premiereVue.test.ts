@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { ARTICLES_DES_TRAITS } from "@/src/i18n/plume/premiereVueFr";
+import { SeededRng } from "../dice/rng";
+import { isFacetKey } from "../rules/facets";
+import { direLaScene, type SceneADire } from "../rules/texteDeScene";
+import { encadreDesTraits, lireLesTraits, repartitionDuPeuple, tirerLesTraits, VALEURS_DES_TRAITS, type TraitsPhysiques } from "../worldgen/traits";
+import { creatureVue, traitsMarquants, vueDuLieu, vuesADire, type LieuVu, type VuDansLaPiece } from "./premiereVue";
+
+const lus = (traits: TraitsPhysiques) => lireLesTraits(encadreDesTraits(traits).entries);
+const quelquUn = (id: string, plus: Partial<VuDansLaPiece> = {}): VuDansLaPiece => ({
+  id, nom: "Mabelle", connues: new Set(), portes: [], blesse: false, creature: null,
+  traits: lus(tirerLesTraits({ id, texte: "", peuples: [{ repartition: repartitionDuPeuple(3, "nord"), part: 1 }] })),
+  ...plus,
+});
+const calme: SceneADire = {
+  graine: 42, tour: "t", moment: { day: 1, hour: 10, minute: 0 }, lumiere: "bright", lieu: "Le Fanal", piece: null, entre: false, ecoulees: 5, meteo: null,
+  reperes: [], presences: null, mouvements: [], gestes: [], phrases: [], dejaDites: [],
+};
+/** Ce que le récit dit de ces gens, et la partie d'après. */
+const voir = (vus: VuDansLaPiece[], plus: Partial<SceneADire> = {}, entre = false) => direLaScene({ ...calme, ...plus, entre, vues: vuesADire({ graine: 42, vus, entre, adresseId: null }) });
+const apres = (v: VuDansLaPiece, dite: ReturnType<typeof direLaScene>): VuDansLaPiece => ({ ...v, connues: new Set([...v.connues, ...(dite?.decrits.find((d) => d.id === v.id)?.facettes ?? [])]) });
+
+describe("une personne", () => {
+  it("se décrit par des traits de sa page, le plus rare d'abord", () => {
+    const traits = lus({ stature: "average", build: "average", eyes: "brown" });
+    const marquants = traitsMarquants(traits, new SeededRng(1)).map((t) => t.cle);
+    expect(marquants).not.toContain("stature");
+    expect(marquants).not.toContain("build");
+    for (let i = 0; i < 40; i++) {
+      const v = quelquUn(`p${i}`);
+      const dits = vuesADire({ graine: 42, vus: [v], entre: false, adresseId: null })[0]!.phrases[0]!.cases;
+      const page = Object.values(v.traits.mots).join(" | ");
+      for (const cas of [dits.trait, dits.autre]) for (const mot of cas!.replace(/^(?:une?|des?|de) /, "").replace(/^(?:cheveux|yeux) /, "").split(", ")) expect(page).toContain(mot);
+      expect(voir([v])!.texte).toContain("Mabelle");
+    }
+  });
+
+  it("dont la page ne montre rien ne se décrit pas", () => {
+    expect(vuesADire({ graine: 1, vus: [quelquUn("a", { traits: lireLesTraits([]) })], entre: true, adresseId: null })).toEqual([]);
+  });
+
+  it("ne se redécrit pas la deuxième fois : seulement ce qui a changé, une fois", () => {
+    const v = quelquUn("a", { portes: ["cape"] });
+    const revue = apres(v, voir([v]));
+    expect(voir([revue])).toBeNull();
+    const vues = vuesADire({ graine: 42, vus: [{ ...revue, portes: ["cape", "epee"] }], entre: true, adresseId: null });
+    expect(vues[0]!.phrases).toMatchObject([{ symbole: "revoir.porte", objets: ["epee"] }]);
+    const blessee = { ...revue, blesse: true };
+    const dite = voir([blessee]);
+    expect(dite!.texte).toContain("Mabelle");
+    expect(voir([apres(blessee, dite)])).toBeNull();
+    // Déjà blessée la première fois : ce n'est pas un changement.
+    const d = quelquUn("b", { blesse: true });
+    expect(voir([apres(d, voir([d]))])).toBeNull();
+  });
+
+  it("dix personnes au hasard, dix moules différents, dans plusieurs parties", () => {
+    for (let partie = 0; partie < 8; partie++) {
+      let dejaDites: string[] = [];
+      const moules = Array.from({ length: 10 }, (_, i) => {
+        const dite = voir([quelquUn(`${partie}-${i}`)], { tour: `t${i}`, dejaDites })!;
+        dejaDites = [...dejaDites, ...dite.tournures];
+        return dite.tournures.join();
+      });
+      expect(new Set(moules).size).toBe(10);
+    }
+  });
+
+  it("deux en entrant, une ensuite, celle à qui l'on parle d'abord", () => {
+    const vus = ["a", "b", "c"].map((id) => quelquUn(id));
+    expect(vuesADire({ graine: 1, vus, entre: true, adresseId: null })).toHaveLength(2);
+    expect(vuesADire({ graine: 1, vus, entre: false, adresseId: "c" }).map((v) => v.id)).toEqual(["c"]);
+  });
+
+  it("chaque article va à une valeur de la page", () => {
+    for (const [trait, articles] of Object.entries(ARTICLES_DES_TRAITS))
+      for (const cle of Object.keys(articles)) expect(VALEURS_DES_TRAITS[trait as "stature"]).toHaveProperty(cle);
+  });
+});
+
+describe("une créature", () => {
+  it("se dit par sa sorte, sa taille et ce que son corps laisse deviner", () => {
+    const creature = creatureVue({ type: "dragon", gabarit: "huge", vitesse: "12 m, vol 24 m", ca: "armure naturelle" });
+    expect(creature).toEqual({ genre: "dragon", gabarit: "huge", distinctions: ["vole", "cuirasse"] });
+    const v = quelquUn("d", { nom: "la bête", traits: lireLesTraits([]), creature });
+    const dite = voir([v])!;
+    expect(dite.decrits).toEqual([{ id: "d", facettes: ["seen"] }]);
+    expect(voir([apres(v, dite)])).toBeNull();
+    expect(creatureVue({ type: "chaise", gabarit: null, vitesse: "", ca: undefined })).toBeNull();
+  });
+});
+
+describe("un lieu", () => {
+  const auberge: LieuVu = { id: "l", connues: new Set(), piece: null, sorte: { type: "inn", richesse: "reputee" }, surface: 120, saison: null };
+  it("se décrit une fois, puis tait ses repères", () => {
+    const arrivee = { ...calme, entre: true, reperes: ["le comptoir"] };
+    const vue = vueDuLieu(auberge);
+    const dite = direLaScene({ ...arrivee, lieuVu: vue })!;
+    expect(vue.phrases.map((p) => p.symbole)).toEqual(["vue.lieu", "vue.grandeur"]);
+    expect(dite.texte).toContain("comptoir");
+    const revu = vueDuLieu({ ...auberge, connues: new Set(dite.decrits[0]!.facettes) });
+    expect(revu).toMatchObject({ dejaVu: true, phrases: [], facettes: [] });
+    expect(direLaScene({ ...arrivee, lieuVu: revu })!.texte).not.toContain("comptoir");
+  });
+  it("dehors, la saison qui a tourné se remarque une fois", () => {
+    const place: LieuVu = { ...auberge, saison: "winter", connues: new Set(["seen", "seen:season_autumn"]) };
+    expect(vueDuLieu(place)).toMatchObject({ phrases: [{ symbole: "revoir.saison" }], facettes: ["seen:season_winter"] });
+    expect(vueDuLieu({ ...place, connues: new Set(["seen", "seen:season_winter"]) }).phrases).toEqual([]);
+  });
+  it("n'écrit que des facettes valides", () => {
+    const salle = vueDuLieu({ ...auberge, piece: "L'arrière-salle, à l'étage", saison: "summer" });
+    const v = quelquUn("a", { blesse: true, portes: ["pnj-1", "épée longue"] });
+    for (const f of [...salle.facettes, ...vuesADire({ graine: 1, vus: [v], entre: true, adresseId: null })[0]!.facettes]) expect(isFacetKey(f), f).toBe(true);
+  });
+});

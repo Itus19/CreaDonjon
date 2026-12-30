@@ -359,7 +359,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
   const echange = echangeDuDetail(result.record.detail);
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, detail: result.record.detail, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, detail: result.record.detail, monde: { slug: world.slug, locale }, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
       // V4-230 : la liste des sujets repart avec la réponse du tour, sans seconde requête de l'écran (docs/QUOTAS.md).

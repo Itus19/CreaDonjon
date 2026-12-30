@@ -23,6 +23,7 @@ let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 let effets: { payload: unknown }[];
 let atre: boolean;
+let connues: Map<string, Set<string>>;
 let surnom: string | null;
 let personne: "tu" | "vous" | "il";
 const ecritures = { reglages: [] as unknown[], effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
@@ -49,8 +50,8 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: asyn
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => etats }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForEntity: async () => (ecritures.effets.push(1), effets) }));
-vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
-vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => void ecritures.facettes.push([p.entityId, ...p.facets]) }));
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => connues }));
+vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => void ecritures.facettes.push([p.entityId, ...p.facets]), nameInventoryItems: async (_s: unknown, p: { items: { id: string }[] }) => p.items.map((i) => ({ id: i.id, name: `Objet ${i.id}` })) }));
 vi.mock("@/src/server/services/narratedItems", () => ({ addNarratedItem: async (_s: unknown, p: { name: string }) => (ecritures.objets.push(p.name), { ok: true, itemId: "recit-0", added: true }) }));
 vi.mock("@/src/server/services/npcChecks", () => ({ jouerJetDePnj: async (_s: unknown, p: unknown) => (ecritures.jets.push(p), "Issue décidée par le moteur : réussite.") }));
 vi.mock("@/src/server/services/scenePlan", () => ({
@@ -84,6 +85,7 @@ beforeEach(() => {
   etats = [];
   effets = [];
   atre = false;
+  connues = new Map();
   surnom = "Le vieux buveur";
   personne = "tu";
   evenements = [];
@@ -236,6 +238,8 @@ describe("presentsDuTour", () => {
     const muet = async () => (await presentsDuTour(supabase, base)).faits;
     scene.present[1] = { entityId: LOUP, zone: "near" };
     blocs = [bloc(LOUP, "statblock", fiche("Beast"))];
+    // Déjà décrit (V4-320) : il ne reste que les gestes, et il n'en fait pas.
+    connues.set(LOUP, new Set(["seen"]));
     expect(await muet()).toEqual([]);
     scene.present[1] = { entityId: ODON, zone: "near", disposition: "compagnon" };
     expect(await muet()).toEqual([]);
@@ -247,6 +251,40 @@ describe("presentsDuTour", () => {
       expect(e.payload.gestes).toEqual({});
       expect(lireLaSceneDite(e.payload.scene)?.texte ?? "").not.toMatch(/Loup|buveur|Odon/);
     }
+  });
+
+  it("V4-320 — décrit une fois qui se voit, d'après ce que sa page montre, jamais ce qu'elle cache", async () => {
+    const encadre = (visibility_level: string) => ({ ...bloc(ODON, "infobox", { __v: 1, entries: [{ label: "Yeux", value: "vairons" }, { label: "Cheveux", value: "roux" }] }), display: { label: "Traits physiques" }, visibility_level });
+    const inventaire = bloc(ODON, "inventory", {
+      ...(defaultBlockData("inventory") as Record<string, unknown>),
+      items: [{ id: "cape", label: "Cape", qty: 1, equipped: true }, { id: "dague", label: "Dague", qty: 1, equipped: true, concealed: true }, { id: "lettre", label: "Lettre", qty: 1 }],
+    });
+    const lire = async (plus: object = {}) => {
+      evenements = [];
+      ecritures.facettes.length = 0;
+      await presentsDuTour(supabase, { ...base, monde: { slug: "m", locale: "fr" }, ...plus });
+      return lireLaSceneDite(evenements[0]!.payload.scene)?.texte ?? "";
+    };
+    blocs = [encadre("gm"), inventaire];
+    expect(await lire()).not.toMatch(/vairons|roux/);
+    blocs = [encadre("players"), inventaire];
+    const texte = await lire();
+    expect(texte).toMatch(/vairons/);
+    expect(texte).toContain("objet cape");
+    expect(texte).not.toMatch(/dague|lettre|Odon/);
+    expect(ecritures.facettes).toContainEqual([ODON, "seen", "seen:i_cape"]);
+    // Dans le noir, rien ne se voit ; ce qui a été décrit ne l'est plus.
+    scene.lighting = "dark";
+    expect(await lire()).not.toMatch(/vairons|roux/);
+    scene.lighting = "bright";
+    connues.set(ODON, new Set(["seen", "seen:i_cape"]));
+    expect(await lire()).not.toMatch(/vairons|roux|cape/);
+    // Une bête a sa première vue ; déguisée ou invisible, elle se tait.
+    scene.present[1] = { entityId: LOUP, zone: "near" };
+    blocs = [bloc(LOUP, "statblock", fiche("Beast"))];
+    expect(await lire({ text: "J'attends." })).toMatch(/Loup/i);
+    etats = [{ entity_id: LOUP, state: { ...defaultRuntimeState(), conditions: ["invisible"] } }];
+    expect(await lire({ text: "J'attends." })).not.toMatch(/Loup/i);
   });
 
   it("rien en combat, rien pour qui n'est pas MJ de son monde", async () => {

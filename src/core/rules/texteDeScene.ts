@@ -5,6 +5,7 @@ import { deriveSeed } from "../worldgen/seed";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
 import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
+import type { VueADire } from "../plume/premiereVue";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
 import { accordable, compter, nomme, type Accordable } from "../plume/accord";
 import { developper } from "../plume/grammaire";
@@ -62,6 +63,10 @@ export interface SceneADire {
   sensible?: Situation | null;
   /** V4-319 — Ce que le personnage vient de faire, tel que le moteur l'a lu : il ouvre le texte. Absent ou vide, rien n'en est dit. */
   geste?: GesteADire;
+  /** V4-320 — Le lieu où l'on entre, à la première vue ou changé ; `dejaVu` : ses repères ont été dits, ils ne se redisent pas. */
+  lieuVu?: VueADire & { dejaVu: boolean };
+  /** V4-320 — Qui se voit pour la première fois, ou a changé. */
+  vues?: readonly VueADire[];
   /** Les tournures du texte précédent (`TexteDeScene.tournures`). */
   dejaDites: readonly string[];
 }
@@ -73,6 +78,8 @@ export interface TexteDeScene {
   phrases: { texte: string; moule: string | null }[];
   /** V4-307 : la cause de chaque touche sensible du texte, pour le banc et la vérification. */
   causes: { champ: string; cause: string }[];
+  /** V4-320 : ce qui a bien été décrit ; une phrase restée sans tournure ne compte pas. */
+  decrits: { id: string; facettes: readonly string[] }[];
 }
 
 /** En dessous, le temps qui passe ne se dit pas. */
@@ -126,6 +133,9 @@ export function cleDuTemps(meteo: NonNullable<SceneADire["meteo"]>): string {
 const PLACE = {
   passage: { ordre: 0, poids: 4 },
   arrivee: { ordre: 1, poids: INDISPENSABLE },
+  // Une description a sa place en plus (V4-320) : elle ne vient qu'une fois.
+  lieu_vu: { ordre: 1.5, poids: INDISPENSABLE },
+  vue: { ordre: 9.5, poids: INDISPENSABLE },
   moment: { ordre: 2, poids: 1 },
   lumiere: { ordre: 3, poids: 2 },
   temps: { ordre: 4, poids: 3 },
@@ -151,6 +161,7 @@ interface Element extends ElementDuRecit {
   noms?: Readonly<Record<string, Accordable>>;
   geste?: Geste;
   touche?: Deduction;
+  vue?: VueADire;
   /** Une phrase déjà faite. */
   texte?: string;
 }
@@ -217,6 +228,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   };
   if (longtemps) ajouter("passage", { symbole: "passage", cases: { duree: dureeDite(s.ecoulees!) } });
   const arrivee = s.entre ? ajouter("arrivee", { symbole: "arrivee", cases: { ou: s.piece ? `${s.piece}, ${lieu}` : lieu }, noms: s.piece ? {} : { lieu: accordable(s.lieu) } }) : null;
+  if (s.entre && s.lieuVu && s.lieuVu.phrases.length > 0) ajouter("lieu_vu", { vue: s.lieuVu });
   if (s.entre || longtemps) {
     // On arrive À cette heure : les deux vont ensemble.
     ajouter("moment", { symbole: "moment", ...(arrivee ? { lien: { vers: arrivee.id, sorte: "simultane" as const } } : {}) });
@@ -225,7 +237,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   if (temps && !tempsDejaDit) ajouter("temps", { symbole: temps.symbole });
   let presences: Element | null = null;
   if (s.entre) {
-    if (s.reperes.length > 0) ajouter("decor", { symbole: "decor", cases: { reperes: s.reperes.join(" ; ") } });
+    if (s.reperes.length > 0 && !s.lieuVu?.dejaVu) ajouter("decor", { symbole: "decor", cases: { reperes: s.reperes.join(" ; ") } });
     if (s.presences !== null)
       presences = ajouter("presences", s.presences === 0 ? { symbole: "presences.aucune" } : s.presences === 1 ? { symbole: "presences.une" } : { symbole: "presences.plusieurs", cases: { nombre: nombreDit(s.presences) } });
   }
@@ -240,6 +252,8 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     });
   }
   for (const m of s.mouvements) if (m.change === "event") ajouter("evenement", { texte: majuscule(m.nom) });
+
+  for (const vue of s.vues ?? []) ajouter("vue", { vue });
 
   const restantes = [...s.phrases];
   let gesteDAvant: Element | null = null;
@@ -258,7 +272,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // 2. Le plan. Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
   if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length) return null;
-  const longueur = s.entre ? LONGUEURS.arrivee : longtemps ? LONGUEURS.temps_passe : LONGUEURS.calme;
+  const longueur = (s.entre ? LONGUEURS.arrivee : longtemps ? LONGUEURS.temps_passe : LONGUEURS.calme) + elements.filter((e) => e.vue).length;
   const seules = touches.map((touche, i): Element => ({ id: `touche-${i}`, sorte: "touche", ...PLACE.touche, touche, ...(touche.champ.startsWith("corps_") ? { poids: CE_QUE_SENT_LE_CORPS } : {}) }));
   const prevoir = (dites: readonly Element[]) => planifier([...elements, ...dites], { longueur, seFondent: (a, b) => seFondent(a, b) && !(aGlisser && b.sorte === "moment") }).phrases;
   /** La touche qui cherche une phrase où se glisser. */
@@ -271,7 +285,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // 3. L'écriture, phrase après phrase : chacune sait par quoi s'ouvrait celle d'avant, et qui elle nommait.
   const connus = new Map(s.gestes.map((g) => [g.nom, g]));
-  const tousLesNoms = [...new Set([...connus.keys(), ...s.mouvements.filter((m) => m.change !== "event").map((m) => m.nom), ...(s.geste?.personne === "il" ? [s.geste.nom] : [])])];
+  const tousLesNoms = [...new Set([...connus.keys(), ...s.mouvements.filter((m) => m.change !== "event").map((m) => m.nom), ...(s.vues ?? []).flatMap((v) => v.phrases[0]?.cases.nom ?? []), ...(s.geste?.personne === "il" ? [s.geste.nom] : [])])];
   const mentions = suivreLesMentions([...connus.values()].map((g) => ({ nom: g.nom, accord: accordable(g.nom, { genre: g.genre ?? "inconnu" }), reprises: g.reprises ?? [] })));
   let avant: { texte: string; attaque: string } | null = null;
   const ecrites: Ecrite[] = [];
@@ -326,7 +340,32 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   };
 
   for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : []) poser(g);
+  const decrits: TexteDeScene["decrits"] = [];
+  /** Le nom entier dans chaque phrase : ses tournures le mettent où un pronom n'irait pas (« devant Bran »). */
+  const decrire = (vue: VueADire) => {
+    let dit = false;
+    for (const p of vue.phrases) {
+      const dite = developper(PLUME, {
+        symbole: p.symbole,
+        vraies: conditionsVraies(p.situation),
+        cases: p.cases,
+        dejaDites,
+        rng: new SeededRng(deriveSeed(s.graine, "scene", s.tour, p.symbole, vue.id)),
+        // Deux traits à dire : une tournure qui n'en porte qu'un perdrait l'autre.
+        garder: (t) => t.si.includes("deux_traits") === (p.situation.deux_traits === true),
+        convient: (texte) => sEnchaine(avant, texte, tousLesNoms),
+      });
+      if (!dite) continue;
+      dit = true;
+      poser({ texte: majuscule(dite.texte), tournures: dite.tournures, ...(p.detail ? { detail: p.detail } : {}) }, p.cases.nom ? [p.cases.nom] : []);
+    }
+    if (dit) decrits.push({ id: vue.id, facettes: vue.facettes });
+  };
+  // Un lieu dont la fiche ne dit rien est vu quand même : ses repères se diront.
+  if (s.entre && s.lieuVu && s.lieuVu.phrases.length === 0) decrits.push({ id: s.lieuVu.id, facettes: s.lieuVu.facettes });
+
   const ecrireUn = (a: Element) => {
+    if (a.vue) return decrire(a.vue);
     if (a.touche) return ecrireLaTouche(a.touche);
     if (a.texte !== undefined) return poser({ texte: a.texte, tournures: [] });
     const nom = a.acteur && a.sorte !== "mouvement" ? mentions.nommer(a.acteur) : null;
@@ -353,6 +392,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     texte: ecrites.map((p) => p.texte).join(" "),
     tournures: ecrites.flatMap((p) => p.tournures),
     phrases: ecrites.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? [...p.tournures, ...(p.detail ? [p.detail] : [])].join("+") : null })),
+    decrits,
     causes: ecrites.flatMap((p) => (p.touche ? [{ champ: p.touche.champ, cause: p.touche.cause }] : [])),
   };
 }
