@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VOIX_ECRITES, type VoixEcrites } from "../plume/voix";
 
 /**
  * V3.2-5 (élargi le 26 novembre 2026) — Le réglage « Récit » d'une partie :
@@ -6,7 +7,8 @@ import { z } from "zod";
  * si les scènes intimes sont permises, et (V3.2-91) la violence crue et les
  * thèmes durs, coupés par défaut comme elles. Il vit dans
  * `campaigns.table_settings.recit` (jsonb, aucune migration) et ne voyage
- * que jusqu'à la consigne du modèle : le moteur n'en lit rien.
+ * que jusqu'à la consigne du modèle : le moteur n'en lit rien, sauf `voix`, que
+ * la plume lit pour écrire les répliques (V4-309).
  *
  * V3.2-174 — Chaque contenu mature a un ton préréglé (`MATURE_TONES` :
  * pudique, romancé, cru) qui choisit une consigne écrite d'avance
@@ -68,6 +70,8 @@ export interface RecitSettings {
    */
   ia_propose: boolean;
   personne: RecitPersonne;
+  /** V4-309 — les façons de prononcer dans les répliques : bien marquées, légères, ou dites en une phrase à côté. Vaut à tous les crans. */
+  voix: VoixEcrites;
   /** Le ton général, en texte libre. */
   registre: string;
   /** Coupé par défaut. Allumé, `style_intime` rejoint la consigne. */
@@ -97,6 +101,7 @@ export const DEFAULT_RECIT: RecitSettings = {
   cran: DEFAULT_RECIT_CRAN,
   ia_propose: true,
   personne: "tu",
+  voix: "marquees",
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
   ton_intime: DEFAULT_MATURE_TONE,
@@ -115,6 +120,7 @@ export const zRecitPatch = z
     cran: z.enum(RECIT_CRANS).optional(),
     ia_propose: z.boolean().optional(),
     personne: z.enum(RECIT_PERSONNES).optional(),
+    voix: z.enum(VOIX_ECRITES).optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
     ton_intime: zMatureTone.optional(),
@@ -147,6 +153,7 @@ export function parseRecit(raw: unknown): RecitSettings {
     cran: cran.success ? cran.data : DEFAULT_RECIT_CRAN,
     ia_propose: source.ia_propose !== false,
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
+    voix: z.enum(VOIX_ECRITES).safeParse(source.voix).data ?? DEFAULT_RECIT.voix,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
     ton_intime: lireTon(source.ton_intime),
@@ -166,6 +173,7 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     cran: patch.cran ?? current.cran,
     ia_propose: patch.ia_propose ?? current.ia_propose,
     personne: patch.personne ?? current.personne,
+    voix: patch.voix ?? current.voix,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
     ton_intime: patch.ton_intime ?? current.ton_intime,

@@ -222,32 +222,28 @@ Un tour où rien ne bouge n'a toujours pas de texte.
 
 ## 9. Les voix (V4-309, V4-310)
 
-Une réplique arrive en **segments**, jamais en une seule chaîne : `{ texte, protege }`. Les noms propres, les chiffres et les noms de sujets de conversation sont protégés à la composition ; aucun filtre ne les touche.
+Une réplique passe par `segmenter`, qui la découpe en **segments** `{ texte, protege }` avant tout filtre. Sont protégés, et sortent tels quels : les noms que le moteur connaît (la personne, les entités, les sujets de conversation, l'endroit où elle renvoie), les nombres en chiffres ou en lettres avec leur pièce (« 4 pc »), et tout mot à majuscule au milieu d'une phrase ou suivi d'un autre. Limite connue : un nom d'un seul mot, en tête de phrase et absent du wiki, n'est pas reconnu.
 
-```ts
-interface Voix {
-  accent: readonly RegleDeVoix[];     // du peuple d'origine, seulement s'il est étranger ici
-  facon: FaconDePrononcer | null;     // le trait de la personne
-  volume: "murmure" | "normal" | "porte";
-}
-```
+La **façon de prononcer** est un seul trait, `personality.speech.voice`, tiré une fois avec la façon de parler (`faconDeParler`, graine de la partie et de la personne) : douze personnes sur cent en ont une, et jamais une que leur façon de parler contredit (« à voix basse » et une voix qui porte). Une esquisse garde la sienne en devenant une fiche. Le MJ la change dans le bloc Personnalité. L'accent d'un peuple s'y ajoutera, calculé et jamais stocké (V4-310).
 
-Les façons de prononcer, liste fermée :
+| Façon | Clé | Règle d'écriture | Exemple |
+|---|---|---|---|
+| zozotement | `lisp` | `s`, `ss`, `ç`, `c` doux, `j`, `g` doux → `z` | « Ze vous zure que z'ai rien vu. » |
+| chuintement | `hushing` | `s`, `ss`, `ç`, `c` doux → `ch` | « Ch'est pas moi, cheigneur. » |
+| bégaiement | `stutter` | la première consonne d'un mot redoublée, un mot sur cinq au plus, à graine fixe | « Je ne sais p-pas. » |
+| nasillement | `nasal` | dit en incise seulement (aucune écriture lisible) | « C'est dit du nez. » |
+| mots mangés | `clipped` | finales en `-re`, `-le` après consonne tombent ; `ne` tombe ; `je` et `le` se collent | « J'peux pas vous l'rendre. » |
+| débit haché | `halting` | une virgule devient un point | « Non. Pas ici. Pas ce soir. » |
+| voix qui porte | `loud` | majuscules, deux phrases au plus | « PAS ICI ! » |
+| murmure | `whisper` | dit en incise, points de suspension en tête | « … pas ici. » |
 
-| Façon | Règle d'écriture | Exemple |
-|---|---|---|
-| zozotement | `s`, `ss`, `ç`, `c` doux, `j`, `g` doux → `z` | « Ze vous zure que z'ai rien vu. » |
-| chuintement | `s`, `ss` → `ch` | « Ch'est pas moi, cheigneur. » |
-| bégaiement | la première consonne d'un mot redoublée, un mot sur cinq au plus, à graine fixe | « J-je… je sais pas. » |
-| nasillement | dit en incise seulement (aucune écriture lisible) | « dit-elle du nez » |
-| mots mangés | finales en `-re`, `-le` après consonne tombent ; `ne` tombe | « J'peux pas vous l'rend'. » |
-| débit haché | une virgule devient un point | « Non. Pas ici. Pas ce soir. » |
-| voix qui porte | majuscules sur la réplique, deux phrases au plus | « PAS ICI ! » |
-| murmure | dit en incise, points de suspension en tête | « … pas ici. » |
+Le `s` final, le plus souvent muet, et le `s` entre deux voyelles, qui sonne déjà `z`, ne bougent pas.
 
 Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
 
-**La limite de lisibilité** : au plus un mot touché sur trois dans une réplique ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six. Au réglage `non`, la réplique est intacte et une incise dit la façon (« dit-il en zozotant »), la première fois seulement.
+**La limite de lisibilité** : un mot touché sur trois dans une réplique (arrondi au-dessus, pour qu'une phrase courte garde la voix) ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six, un bégaiement sur dix, une virgule sur deux et une seule phrase criée. Au réglage `non`, la réplique est intacte et une phrase sans accord suit les guillemets (« C'est dit en zozotant. »), à la première réponse d'une conversation seulement.
+
+Le réglage vit dans `table_settings.recit.voix`, marqué par défaut, et vaut à tous les crans. La façon s'apprend comme le reste : dite la première fois qu'on entend la personne, avec sa façon de parler (facette `speech`). Ce qui entre au wiki ou dans la mémoire des PNJ est le contenu net, jamais la réplique récrite.
 
 L'ordre des filtres : accent, puis façon, puis volume.
 

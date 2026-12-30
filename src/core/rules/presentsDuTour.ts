@@ -1,4 +1,5 @@
 import { SeededRng } from "../dice/rng";
+import { tirerLaVoix } from "../plume/voix";
 import { bandTierFor } from "../psyche/bands";
 import { PERSONALITY_POLE_KEYS, RELATIONSHIP_AXIS_KEYS, type PersonalityPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
@@ -200,10 +201,11 @@ export function humeurDuMoteur(disposition: string | undefined): boolean {
   return disposition === undefined || (disposition !== "hostile" && AIRS.has(disposition));
 }
 
-/** Sa façon de parler : toujours la même pour une même partie et une même personne. */
+/** Sa façon de parler et sa voix : toujours les mêmes pour une même partie et une même personne. */
 export function faconDeParler(graine: number, id: string, archetype: string | null): FaconDeParler {
   const rng = new SeededRng(deriveSeed(graine, "parler", id));
-  return tirer(rng, [...((archetype && PARLERS_PAR_ARCHETYPE[archetype]) || []), ...(archetype && PARLERS_PAR_ARCHETYPE[archetype] ? [] : PARLERS_COMMUNS)]);
+  const parle = tirer(rng, [...((archetype && PARLERS_PAR_ARCHETYPE[archetype]) || []), ...(archetype && PARLERS_PAR_ARCHETYPE[archetype] ? [] : PARLERS_COMMUNS)]);
+  return { ...parle, voice: tirerLaVoix(new SeededRng(deriveSeed(graine, "voix", id)), parle.register) };
 }
 
 /** Ce que cette personne pourrait tenter : la défiance d'abord, puis son but, puis son métier. */

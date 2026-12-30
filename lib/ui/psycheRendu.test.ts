@@ -53,7 +53,7 @@ describe("rendu public : aucun nombre", () => {
       lines: [],
       limits: [],
       baseline: { trust: 0, affinity: 0, respect: 0, fear: 0 },
-      speech: { register: "", tics: [] },
+      speech: { register: "", tics: [], voice: null },
     } as PersonalityBlockData;
     const texte = enTexte(avec(createElement(PublicPersonalityBlock, { data, events: [evenement("e1", { curiosity_caution: 20, empathy_hardness: -35 })], calendar: null })));
     expect(texte).toContain("Curiosité forte");

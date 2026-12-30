@@ -5,6 +5,7 @@ import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import type { EchangeDuTour } from "@/src/core/rules/conversation";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import type { SceneState } from "@/src/core/rules/scene";
+import type { FaconDeParler } from "@/src/i18n/presentsFr";
 import { avecHumeurs } from "@/src/core/rules/observations";
 import { decorEnEntrant, humeurDuMoteur, quiEstAppele, reperesEnEntrant, tirerLesPresents, type PresentATirer, type PresentsTires } from "@/src/core/rules/presentsDuTour";
 import { marquerDites } from "@/src/core/rules/sceneLife";
@@ -264,9 +265,9 @@ async function garderCeQuiSeVoit(supabase: TypedClient, p: ParamsPresentsDuTour,
   }
 }
 
-async function ecrireSaFaconDeParler(supabase: TypedClient, p: ParamsPresentsDuTour, parole: { id: string; parle: { register: string; tics: readonly string[] } }): Promise<boolean> {
+async function ecrireSaFaconDeParler(supabase: TypedClient, p: ParamsPresentsDuTour, parole: { id: string; parle: FaconDeParler }): Promise<boolean> {
   const [bloc] = await listBlocksByTypesForEntities(supabase, [parole.id], ["personality"]);
-  const speech = { register: parole.parle.register, tics: [...parole.parle.tics] };
+  const speech = { register: parole.parle.register, tics: [...parole.parle.tics], voice: parole.parle.voice ?? null };
   if (!bloc) {
     const cree = await createBlockWithData(supabase, {
       entityId: parole.id,

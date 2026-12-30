@@ -1,4 +1,6 @@
 import { PERSONALITY_POLES_FR, WORLDVIEW_POLES_FR } from "@/src/i18n/fr";
+import type { FaconDePrononcer } from "../plume/voix";
+import { texteDeParole } from "../rules/observations";
 import { bandTierFor } from "./bands";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS, type PersonalityPoleKey, type WorldviewPoleKey } from "./keys";
 import { poleBandLabel } from "./poles";
@@ -42,7 +44,7 @@ export interface PsychePersonnalite {
   aspirations: readonly { id: string; text: string; intensity: number; visibility: Visibilite }[];
   lines: readonly string[];
   limits: readonly string[];
-  speech: { register: string; tics: readonly string[] };
+  speech: { register: string; tics: readonly string[]; voice?: FaconDePrononcer | null };
 }
 
 export interface PsycheConvictions {
@@ -138,9 +140,9 @@ export function vuePsyche(p: {
       const source = connu(`limit:${i}`, p.blocsVisibles);
       if (source) vue.limites.push({ texte, source });
     });
-    const parole = [pers.speech.register.trim(), pers.speech.tics.length > 0 ? `tics : ${pers.speech.tics.map((t) => `« ${t} »`).join(", ")}` : ""].filter((t) => t !== "").join(" ; ");
-    const source = parole !== "" ? connu("speech", p.blocsVisibles) : null;
-    if (source) vue.parle = { texte: parole, source };
+    const parole = texteDeParole(pers.speech);
+    const source = parole !== null ? connu("speech", p.blocsVisibles) : null;
+    if (parole !== null && source) vue.parle = { texte: parole, source };
   }
   for (const pole of [...(p.worldview?.poles ?? [])].sort((a, b) => Math.abs(b.value) - Math.abs(a.value))) {
     const neutre = bandTierFor(pole.value) === "neutral";

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { promoteGeneratorResultSchema } from "@/lib/generators/schemas";
+import { tirerLaVoix } from "@/src/core/plume/voix";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         lines: slots["ligne-rouge"] ? [slots["ligne-rouge"]] : [],
         limits: slots.limite ? [slots.limite] : [],
         baseline: { trust: 0, affinity: 0, respect: 0, fear: 0 },
-        speech: { register: slots.registre ?? "", tics: slots.tic ? [slots.tic] : [] },
+        speech: { register: slots.registre ?? "", tics: slots.tic ? [slots.tic] : [], voice: tirerLaVoix(serverRng, slots.registre ?? "") },
       },
     };
   }
