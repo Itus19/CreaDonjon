@@ -2,7 +2,7 @@
 
 Comment le moteur raconte lui-même, sans modèle d'IA. Conçu par V4-302 (30 décembre 2026), décidé par l'ADR 0198. Les tickets sont au thème 15 du backlog V4 (`docs/backlog-v4/15-la-plume-du-moteur/`).
 
-**Sommaire** : 0 le but · 1 la chaîne · 2 le fait typé · 3 le contexte du tour · 4 le plan du récit · 5 les déductions sensibles · 6 la grammaire de tournures · 7 l'accord · 8 les registres · 9 les voix · 10 la mémoire · 11 le texte rendu · 12 l'atelier et les cibles · 13 trois tours suivis · 14 écrire une tournure · 15 les dépendances · 16 ce qui reste ouvert
+**Sommaire** : 0 le but · 1 la chaîne · 2 le fait typé · 3 le contexte du tour · 4 le plan du récit · 5 les déductions sensibles · 6 la grammaire de tournures · 7 l'accord · 8 les registres · 9 les voix · 9 bis le niveau de langue · 10 la mémoire · 11 le texte rendu · 12 l'atelier et les cibles · 13 trois tours suivis · 14 écrire une tournure · 15 les dépendances · 16 ce qui reste ouvert
 
 ---
 
@@ -250,6 +250,24 @@ Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de let
 **La limite de lisibilité** : au plus un mot touché sur trois dans une réplique ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six. Au réglage `non`, la réplique est intacte et une incise dit la façon (« dit-il en zozotant »), la première fois seulement.
 
 L'ordre des filtres : accent, puis façon, puis volume.
+
+## 9 bis. Le niveau de langue et l'adresse (V4-318)
+
+Deux déductions de plus, pour les répliques seulement. Le récit garde le registre de la partie (§8).
+
+**Le niveau de langue** de qui parle : `populaire`, `courant`, `soigne`, `soutenu`. Il part de la classe de la personne (V4-39), monte d'un cran pour un métier de lettres ou de culte, descend d'un cran sous la colère ou l'ivresse quand le moteur les porte. C'est une condition de tournure et un rang du lexique : « bouffer », « manger », « se restaurer », « souper ».
+
+**L'adresse** envers le personnage :
+
+| Écart de rang (celui qui parle, face au rang qu'il prête au personnage) | Attitude amicale | Attitude neutre | Attitude hostile |
+|---|---|---|---|
+| Parle à plus haut que soi | « messire », vous, déférence | vous, titre | vous, sec, sans titre |
+| Parle à un égal | tu ou vous selon le niveau, « l'ami » | vous | tu, sans égard |
+| Parle à plus bas que soi | tu, bienveillant | tu ou vous distant | tu, « toi là » |
+
+Le rang du personnage est celui qu'on **lui prête** : sa tenue, ses armes, sa réputation, une charge connue. Jamais sa fiche. Les usages d'un peuple peuvent déplacer la table quand ses mœurs le disent.
+
+Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, familier, V4-229) et avec la voix (§9) : les trois sont indépendants. Rien n'est stocké.
 
 ## 10. La mémoire (V4-311)
 
