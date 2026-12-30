@@ -11,6 +11,8 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Les retouches : le format d'une retouche par palier, le bloc réservé au MJ qui les range, et les deux points à trancher par l'auteur (ce que la simulation fait d'une ville retirée ; le sort d'une carte réimportée).
 - Vérifier le lien entre l'empreinte d'un bâtiment et le plan de ses pièces, et dire comment les emboîter.
 - Esquisses de l'écran : le sélecteur de palier dans l'onglet Carte, le passage d'un palier à l'autre, le mode retouche du MJ. Une forme de `specs/grammaire-des-mecaniques.md` si elle convient.
+- **Regarder les six générateurs de watabou** (watabou.github.io, piste de l'auteur du 30 décembre) : Realm pour la contrée, Village, City, Cave/Glade, Dungeon, Dwelling pour l'intérieur d'un bâtiment. Ils couvrent nos paliers un par un. Seule une ancienne version de City est en code ouvert (GPL-3.0, déjà portée chez nous) ; les autres sont gratuits à l'usage mais fermés, donc on ne les embarque pas. À en tirer : la méthode et le rendu, comme références pour les bâtisseurs de V5-11, les villages de V5-13 et l'emboîtement des pièces ; et dire si un import de leur export JSON (City, Village, Dungeon) vaut un ticket pour le MJ, à côté de V5-14.
+- Évaluer `maphub` (voluminor, MPL-2.0), qui réécrit plusieurs de ces générateurs : qualité, langage, ce qu'on pourrait en reprendre. Toute dépendance passe par `docs/SECURITE.md` §6 et le oui de l'auteur.
 - Un bloc « Lignes directrices » dans V5-11 à V5-14.
 
 **Critères d'acceptation**
