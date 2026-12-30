@@ -95,7 +95,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 |---|---|---|---|---|
 | [V4-260](260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions |
 | [V4-261](261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée |
-| [V4-262](262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA |
+| [V4-262](262-le-banc-de-partie-entiere.md) | ☑ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA |
 | [V4-263](263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » |
 | [V4-264](264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test |
 | [V4-265](265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire |
@@ -122,7 +122,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
 | [V4-287](287-concevoir-l-information-et-la-parole.md) | ☑ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
 | [V4-288](288-concevoir-le-logement-et-le-prix-des-services.md) | ☑ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville |
-| [V4-289](289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire |
+| [V4-289](289-une-route-coupee-vide-l-etal.md) | ☑ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire |
 | [V4-290](290-concevoir-la-guilde-d-aventure.md) | ☑ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde |
 | [V4-291](291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde |
 | [V4-292](292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner |
@@ -173,6 +173,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-360](360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
 | [V4-361](361-le-fil-de-vie-se-voit.md) | ☐ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](362-les-sieges-et-le-mobile-apres-coup.md) | ☐ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
+| [V4-363](363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

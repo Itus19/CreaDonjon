@@ -17,14 +17,20 @@
 //   npm run apercu:coherence -- anteau.json               dix graines d'Anteau, vingt d'essai, 2 000 ans
 //   npm run apercu:coherence -- anteau.json 1 2000 1      Anteau et sa seule graine : le budget
 //   npm run apercu:coherence -- - 10 300                  dix graines d'essai, 300 ans
+//
+// V4-262 : écrit en plus le relevé (.json) et sa page lisible (.html, à ouvrir
+// d'un double-clic) dans node_modules/.cache/, ou là où dit --sortie page.html ;
+// --avec ancien.json met un relevé d'avant à côté de celui-ci.
 
 import { existsSync, readFileSync } from "node:fs";
 import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { deriveSeed } from "../src/core/worldgen/seed";
 import { evaluer, passer, VERIFICATIONS, type Passage, type Resultat, type Verification } from "../src/core/worldgen/history/sim/coherence";
+import { ecrireLeReleve, lireLesOptions } from "./partie/fichiers";
+import { courbesDe, mesuresDe, tempsDe, type MesureDeCoherence } from "./partie/page";
 
-const [carteArg, grainesArg, anneesArg, grainesCarteArg] = process.argv.slice(2);
+const { positionnels: [carteArg, grainesArg, anneesArg, grainesCarteArg], sortie, avec } = lireLesOptions(process.argv.slice(2));
 const graines = grainesArg === undefined ? 20 : Number(grainesArg);
 const grainesCarte = grainesCarteArg === undefined ? 10 : Number(grainesCarteArg);
 const annees = anneesArg === undefined ? 2_000 : Number(anneesArg);
@@ -66,6 +72,7 @@ const fourchette = (r: Resultat): string => {
 console.log(`Banc de cohérence : ${anteau.length > 0 ? `${anteau.length} graine(s) d'Anteau et ` : "(sans Anteau) "}${graines} graines du monde d'essai, ${annees} ans.`);
 console.log(`Temps : ${(tTotal / 1000).toFixed(1)} s en tout${anteau.length > 0 ? `, dont ${(tAnteau / 1000).toFixed(1)} s pour Anteau` : ""}.\n`);
 let ecarts = 0;
+const mesures: MesureDeCoherence[] = [];
 for (const { theme, verifications } of VERIFICATIONS) {
   console.log(`— ${theme} —`);
   console.log(`  ${"Vérification".padEnd(36)}  ${"Anteau".padStart(12)}  ${"Essai".padStart(12)}  Fourchette`);
@@ -75,6 +82,7 @@ for (const { theme, verifications } of VERIFICATIONS) {
     const enEcart = [surAnteau?.ecart ? "Anteau" : null, surEssai.ecart && jugeSurEssai(v, surEssai) ? "essai" : null].filter((x) => x !== null);
     if (enEcart.length > 0) ecarts += 1;
     const ref = surAnteau ?? surEssai;
+    mesures.push({ ...mesuresDe(theme, v, ref), ecart: enEcart.length > 0 });
     console.log(
       `  ${v.cle.padEnd(36)}  ${(surAnteau ? format(surAnteau) : "-").padStart(12)}  ${format(surEssai).padStart(12)}  ${fourchette(ref).padEnd(14)}${enEcart.length > 0 ? `  écart (${enEcart.join(", ")})` : ""}`,
     );
@@ -82,6 +90,11 @@ for (const { theme, verifications } of VERIFICATIONS) {
     if (enEcart.length > 0) console.log(`      ${v.libelle}${details.length > 0 ? ` : ${details.join(", ")}` : ""}`);
   }
   console.log("");
+}
+const premier = anteau[0] ?? essais[0];
+if (premier) {
+  const titre = anteau.length > 0 ? `Banc de cohérence, ${anteau.length} graine(s) d'Anteau, ${annees} ans` : `Banc de cohérence, ${graines} graines du monde d'essai, ${annees} ans`;
+  ecrireLeReleve("apercu-coherence", { __v: 1, titre, quand: new Date().toLocaleDateString("fr-FR", { dateStyle: "long" }), courbes: courbesDe(premier), coherence: mesures, temps: tempsDe(premier) }, { sortie, avec });
 }
 console.log(ecarts === 0 ? "Aucun écart." : `${ecarts} vérification(s) en écart.`);
 if (anteau.length === 0) console.log("Sans Anteau, les fourchettes du §12.8 et le budget du §12.9 ne sont pas jugés : donner l'export JSON « Complet » d'Azgaar en premier argument.");

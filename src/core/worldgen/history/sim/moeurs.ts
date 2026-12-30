@@ -7,6 +7,7 @@ import type { WorldSimState } from "./etat";
 import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
+import { penchantsDesPeuples, type PenchantDuPeuple } from "../../penchants";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -16,8 +17,10 @@ const NB_AXES = NOMBRE_D_AXES;
  * chacun des six axes de `worldgen/moeurs.ts`, à plat comme les parts de
  * peuples.
  *
- * - **Au départ**, chaque peuple tire ses mœurs, sans lien avec son espèce ni
- *   son climat ; une ville naît avec celles de ses peuples, à un écart près.
+ * - **Au départ**, chaque peuple tire ses mœurs ; V4-272 : le tirage d'une
+ *   histoire neuve penche d'après le berceau du peuple et son espèce
+ *   (`worldgen/penchants.ts`), d'un tiers au plus. Une ville naît avec les
+ *   mœurs de ses peuples, à un écart près.
  * - **La dérive** : chaque région a son courant, chaque ville ses inflexions,
  *   et le temps ramène lentement vers la mesure. Une ville sans voisines ne
  *   suit que sa propre dérive : elle diverge de son peuple.
@@ -104,13 +107,15 @@ const borne = (v: number) => (v < -1 ? -1 : v > 1 ? 1 : v);
  * Les mœurs au départ (ou celles d'un instantané écrit avant V4-35, d'après
  * les peuples du jour). Une ville sans peuple connu suit un tirage de sa région.
  */
-export function moeursInitiales(world: AbstractWorld, monde: MondeSim, state: WorldSimState): MoeursSim {
+export function moeursInitiales(world: AbstractWorld, monde: MondeSim, state: WorldSimState, options: { penchants?: boolean } = {}): MoeursSim {
   const graine = graineDeLAnnee(world.seed, "moeurs", -1);
   const n = monde.siteIds.length;
   const K = monde.peupleIds.length;
   const tirer = (cle: number, a: number) => TIRAGE_DU_PEUPLE * (2 * tirage(graine, cle, a) - 1);
+  // V4-272 : seule une histoire neuve penche ; un instantané plus ancien garde le tirage d'avant.
+  const penchants = options.penchants ? penchantsDesPeuples(world, monde.peupleIds) : null;
   const peuples = new Array<number>(K * NB_AXES);
-  for (let k = 0; k < K; k++) for (let a = 0; a < NB_AXES; a++) peuples[k * NB_AXES + a] = tirer(k, a);
+  for (let k = 0; k < K; k++) for (let a = 0; a < NB_AXES; a++) peuples[k * NB_AXES + a] = borne(tirer(k, a) + (penchants?.[k]!.moeurs[a] ?? 0));
   const villes = new Array<number>(n * NB_AXES);
   const p = state.population;
   for (let i = 0; i < n; i++) {
@@ -126,7 +131,7 @@ export function moeursInitiales(world: AbstractWorld, monde: MondeSim, state: Wo
       villes[i * NB_AXES + a] = borne(v + ECART_DE_DEPART * (2 * tirage(graine, 2_000_000 + i, a) - 1));
     }
   }
-  return { villes, peuples, intimes: intimesInitiaux(world, monde, state, villes) };
+  return { villes, peuples, intimes: intimesInitiaux(world, monde, state, villes, penchants) };
 }
 
 /** Ce que les mœurs de la ville `i` font attendre d'un axe de l'intime (−1 à 1). */
@@ -141,7 +146,7 @@ function attenduDesMoeurs(villes: ArrayLike<number>, i: number, a: number): numb
  * plus ancien : un tirage de chaque peuple, mêlé à ce que les mœurs de la ville
  * font attendre, et un écart de la ville. Après les mœurs, sans y toucher.
  */
-export function intimesInitiaux(world: AbstractWorld, monde: MondeSim, state: WorldSimState, villes: readonly number[]): number[] {
+export function intimesInitiaux(world: AbstractWorld, monde: MondeSim, state: WorldSimState, villes: readonly number[], penchants: readonly PenchantDuPeuple[] | null = null): number[] {
   const graine = graineDeLAnnee(world.seed, "moeurs", -2);
   const K = monde.peupleIds.length;
   const p = state.population;
@@ -153,7 +158,7 @@ export function intimesInitiaux(world: AbstractWorld, monde: MondeSim, state: Wo
       let v = 0;
       for (let k = 0; k <= K; k++) {
         const part = habitee ? (p.parts[i * p.nbParts + k] ?? 0) : k === monde.peuple[i] ? 1 : 0;
-        if (part > 0) v += part * tirer(k < K ? k : 1_000_000 + monde.region[i], a);
+        if (part > 0) v += part * (k < K ? borne(tirer(k, a) + (penchants?.[k]!.intimes[a] ?? 0)) : tirer(1_000_000 + monde.region[i], a));
       }
       out[i * NB_INTIMES + a] = borne((1 - PART_DES_MOEURS) * v + PART_DES_MOEURS * attenduDesMoeurs(villes, i, a) + ECART_DE_DEPART * (2 * tirage(graine, 2_000_000 + i, a) - 1));
     }

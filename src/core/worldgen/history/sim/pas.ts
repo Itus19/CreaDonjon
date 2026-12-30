@@ -281,7 +281,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   // V3.2-199 : les religions de la carte, quand elle en a et que la couche est active.
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
-  if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state, { penchants: true });
   if (actives.has("routes")) state.routes = routesInitiales(state, monde);
   if (actives.has("bandes")) state.bandes = bandesInitiales();
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);

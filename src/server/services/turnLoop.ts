@@ -1461,7 +1461,7 @@ async function appliquerLeTour(
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
       if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
         try {
-          deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
+          deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId });
         } catch (e) {
           // Le tour passe d'abord : le personnage reste où il est.
           console.error("Déplacement de la phrase non lu", e);
