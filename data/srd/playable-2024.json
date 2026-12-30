@@ -19271,15 +19271,6 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous touchez physiquement une créature consentante",
-          "missing": "Le souffle se donne au lanceur ou à la créature touchée, qui l'exhale avec le DD du lanceur ; une créature menée par le moteur (compagnon, monstre) ne l'exhale pas d'elle-même, le MJ ou le récit la fait souffler (V4-195).",
-          "brick": "other"
-        }
-      ]
     }
   },
   "blink": {
