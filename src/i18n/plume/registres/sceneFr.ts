@@ -198,7 +198,7 @@ export const REGISTRES_DE_LA_SCENE = deuxRegistres<Symbole>([
       "Une demi-lumière flotte sur toute chose.",
       "Le jour et l'ombre ont conclu ici une trêve.",
       "La lumière s'attarde sur le proche et renonce au lointain.",
-      "Les choses se tiennent à demi dans l'ombre, à demi dehors.",
+      "Les choses ne sortent de l'ombre qu'à demi.",
       "Un peu de clarté survit, qui ne promet rien.",
     ],
   },

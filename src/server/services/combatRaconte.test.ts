@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 let journal: { id: string; seq: number; kind: string; actor: string; payload: unknown }[] = [];
 let panne = false;
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "sess" }));
-vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 7, recit: { personne: "vous" } }) }));
+vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 7, recit: { personne: "vous", registre_plume: "sobre" } }) }));
 vi.mock("@/src/server/repos/sessions", () => ({
   nextEventSeq: async () => journal.length + 1,
   listRecentEventsByKinds: async () => {
