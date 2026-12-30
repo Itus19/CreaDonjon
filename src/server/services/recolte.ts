@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
@@ -63,8 +64,6 @@ export interface RecolteDuTour {
   } | null;
   fait: string;
 }
-
-const PAS_ICI = "Ici, il n'y a rien à cueillir ni à pêcher : il faut d'abord sortir dans la nature.";
 
 /** Où l'on est, pour la nature : la contrée, son terrain, et les réglages de la partie. */
 export interface PaysDuTour {
@@ -143,7 +142,7 @@ export async function tenterUneRecolte(
   if (!visee || p.scene.activeCombatId) return null;
   if (p.scene.voyage?.troncons[p.scene.voyage.index]?.kind === "sea") return null;
   const pays = await paysDuTour(supabase, p);
-  if (pays === "pas_ici") return gesteDeRecolte(p.texte) ? { heure: null, fait: PAS_ICI } : null;
+  if (pays === "pas_ici") return gesteDeRecolte(p.texte) ? { heure: null, fait: dire({ sorte: "rien_a_cueillir_ici" }) } : null;
   const { contree, terrain, reglages } = pays;
 
   // Les dés sont lancés dans tous les cas : un lieu vide se joue comme un autre.
@@ -191,7 +190,7 @@ export async function rangerLaRecolte(
   const repas = mangerLesTrouvailles(trouvailles, p.mange, p.scene.locationId);
   const faits: string[] = [];
   const mangees = [...p.mange.values()].reduce((s, n) => s + n, 0);
-  if (mangees > 0) faits.push(mangees > 1 ? `${mangees} portions sont mangées sur place.` : "Une portion est mangée sur place.");
+  if (mangees > 0) faits.push(dire({ sorte: "mange_sur_place", mesures: { quantite: mangees } }));
   // Les pages d'abord : ce qu'un sosie avalé apprendra corrige ce qu'on vient d'y écrire.
   await ecrireLesPages(supabase, p);
   faits.push(...(await rangerLesTrouvailles(supabase, { ...p, repas })));

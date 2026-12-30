@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -85,7 +86,7 @@ export async function repondreALaConfrontation(
 
   if (face.sorte === "embuscade") {
     const voit = p.perceptionPassive >= DD_DE_L_EMBUSCADE;
-    return combattre([voit ? "Vous l'avez vu venir : il n'a pas l'avantage de la surprise." : "Vous ne l'avez pas vu venir."], !voit);
+    return combattre([dire({ sorte: voit ? "embuscade_vue_venir" : "embuscade_subie" })], !voit);
   }
   if (!p.enAttente) return null;
 
@@ -95,7 +96,7 @@ export async function repondreALaConfrontation(
   const geste = gesteRecevable(face.sorte, lu);
   const week = weekOfDay(p.scene.time.day);
 
-  if (geste === "attaquer") return combattre(["Le personnage attaque."], false);
+  if (geste === "attaquer") return combattre([dire({ sorte: "attaque_de_face" })], false);
 
   const faits: string[] = [];
   let paye: boolean | undefined;
@@ -113,14 +114,14 @@ export async function repondreALaConfrontation(
           console.error("Confrontation : la bourse n'a pas pu être débitée", p.pcEntityId, ecrit.error);
           return null;
         }
-        faits.push(`Le personnage paie ${formatCpFr(face.prixCp)}.`);
+        faits.push(dire({ sorte: "paiement_en_face", mesures: { pc: face.prixCp }, texte: formatCpFr(face.prixCp) }));
       }
       paye = true;
     }
   } else if (geste === "mentir") {
     const total = p.jetDeCompetence("deception", "normal");
     reussi = total >= DD_DU_MENSONGE;
-    faits.push(`Tromperie ${total} contre DD ${DD_DU_MENSONGE}, ${reussi ? "réussi" : "raté"}.`);
+    faits.push(dire({ sorte: "mensonge_en_face", issue: reussi ? "reussite" : "echec", mesures: { total, dd: DD_DU_MENSONGE } }));
   }
 
   const note = await noterLaReponseALaFace(supabase, {

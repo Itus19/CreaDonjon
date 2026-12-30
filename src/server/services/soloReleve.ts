@@ -1,4 +1,5 @@
 import "server-only";
+import { fait as ranger, rangerLesFaits, ref, type FaitNarrable } from "@/src/core/plume/fait";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { chroniqueDuJournal } from "@/src/core/rules/chronique";
@@ -132,7 +133,8 @@ export async function passerLaMain(
 /** 2b — le premier fait du fil neuf : sans ouverture, il dit qui reprend. Écrit par le moteur, qu'« Annuler ce tour » ne défait pas. */
 async function premierFaitDuCompagnon(supabase: TypedClient, params: { campaignId: string; compagnonId: string; defuntNom: string | null }): Promise<void> {
   const nom = (await getEntityById(supabase, params.compagnonId))?.name ?? "Ton compagnon";
-  const fait = params.defuntNom ? `${nom} reprend la route, là où ${params.defuntNom} a trouvé la mort.` : `${nom} reprend la route.`;
+  const types: FaitNarrable[] = [];
+  const fait = ranger(types, { sorte: "compagnon_reprend", acteur: ref(params.compagnonId, nom), ...(params.defuntNom ? { cible: ref("", params.defuntNom) } : {}) });
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   await insertSessionEvent(supabase, {
     sessionId,
@@ -140,7 +142,7 @@ async function premierFaitDuCompagnon(supabase: TypedClient, params: { campaignI
     kind: "rule_application",
     actor: "system",
     actorUserId: null,
-    payload: { __v: 1, source: RELEVE_SOURCE, releve: { entity_id: params.compagnonId }, changes_text: [fait], hints_text: [], ignored_text: [] } as unknown as Json,
+    payload: { __v: 1, source: RELEVE_SOURCE, releve: { entity_id: params.compagnonId }, changes_text: [fait], types: rangerLesFaits(types, [fait]), hints_text: [], ignored_text: [] } as unknown as Json,
   });
 }
 

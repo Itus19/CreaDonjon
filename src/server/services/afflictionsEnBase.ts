@@ -24,6 +24,8 @@ import { avecLesSecrets, ecrireLeSecret } from "@/src/server/services/affliction
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
+import { dire, recevoir } from "@/src/server/services/recueilDesFaits";
+import { ref } from "@/src/core/plume/fait";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import type { ApplyEffectsOutcome } from "@/src/server/services/targetedRoll";
 import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
@@ -277,13 +279,14 @@ export async function jouerLaConsequence(
 
   // L'Épuisement d'un PJ : son état de jeu, borné de 0 à 6. Une créature du combat le tient sur sa contagion (et sa marque, plus haut).
   const faits = [...c.faits];
+  recevoir(c.types);
   for (const [cle, niveaux] of parPorteur) {
     const x = porteurDe(cle);
     if (!niveaux || !x) continue;
     if (!x.estPj || !x.entityId) {
       // Pas d'état de jeu : le niveau vit sur la contagion qui l'a donné (`affliction.epuisement`), le moteur le relit de là.
       const apres = Math.max(0, Math.min(6, epuisementDeLaCreature(x, p.avant) + niveaux));
-      faits.push(`${x.nom} : Épuisement ${apres}.`);
+      faits.push(dire({ sorte: "epuisement_actuel", acteur: ref(x.cle, x.nom), mesures: { epuisement: apres } }));
       continue;
     }
     const etat = await getEntityRuntimeState(supabase, x.entityId, p.campaignId);
@@ -327,7 +330,7 @@ export async function avancerLesAfflictionsEnBase(
       qui: () => x.nom,
       epuisement: () => niveau,
     });
-    c = { ...c, degats: [...c.degats, ...r.degats], epuisement: [...c.epuisement, ...r.epuisement], poser: [...c.poser, ...r.poser], remplacer: [...c.remplacer, ...r.remplacer], retirer: [...c.retirer, ...r.retirer], faits: [...c.faits, ...r.faits] };
+    c = { ...c, degats: [...c.degats, ...r.degats], epuisement: [...c.epuisement, ...r.epuisement], poser: [...c.poser, ...r.poser], remplacer: [...c.remplacer, ...r.remplacer], retirer: [...c.retirer, ...r.retirer], faits: [...c.faits, ...r.faits], types: [...c.types, ...r.types] };
   }
   if (c.faits.length === 0 && c.poser.length === 0 && c.remplacer.length === 0 && c.retirer.length === 0) return [];
   return jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: concernes, consequence: c, avant: effets, note: p.note ?? "Afflictions (V4-94)", moteur: p.moteur });
@@ -489,7 +492,7 @@ export async function propagationAuContact(
   ]);
   const versY = propagationParContact(effets, { cle: y.cle, qui: y.nom, ...natureY }, x.cle, maintenant, jets.get(y.cle)!);
   const versX = propagationParContact(effets, { cle: x.cle, qui: x.nom, ...natureX }, y.cle, maintenant, jets.get(x.cle)!);
-  const c = { ...versY, poser: [...versY.poser, ...versX.poser], faits: [...versY.faits, ...versX.faits] };
+  const c = { ...versY, poser: [...versY.poser, ...versX.poser], faits: [...versY.faits, ...versX.faits], types: [...versY.types, ...versX.types] };
   if (c.faits.length === 0 && c.poser.length === 0) return [];
   return jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [x, y], consequence: c, avant: effets, note: "Contagion au contact", moteur: p.moteur });
 }

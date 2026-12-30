@@ -472,6 +472,7 @@ export async function POST(request: NextRequest) {
     world: { id: world.id, slug: world.slug },
     locale,
     text: aTerre ?? parsed.data.text,
+    ...(tourATerre ? { typesDuTexte: tourATerre.types } : {}),
     corrected: parsed.data.corrected,
     choice,
   };

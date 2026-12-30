@@ -1,4 +1,6 @@
 import "server-only";
+import { rangerLesFaits, ref } from "@/src/core/plume/fait";
+import { dire, faitsRecueillis, recevoir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
@@ -38,9 +40,6 @@ export const PRESENTS_SOURCE = "presents";
 
 /** Les événements relus pour connaître les derniers gestes : trois ou quatre tours. */
 const EVENEMENTS_RELUS = 12;
-
-/** Personne ne répond à l'appel : la conteuse ne doit pas faire venir quelqu'un. */
-const PERSONNE_NE_VIENT = "Personne ne répond à l'appel du personnage : personne de nouveau n'entre dans la scène.";
 
 export interface PresentsDuTour {
   faits: string[];
@@ -117,6 +116,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
     dejaVus: derniers.gestes,
   });
   const faits = tires.faits.map((f) => f.texte);
+  recevoir(tires.types);
   let sceneARelire = false;
 
   const humeurs = tires.humeurs.filter((h) => humeurDuMoteur((scene.present.find((x) => x.entityId === h.id) ?? scene.sketches.find((s) => s.id === h.id))?.disposition));
@@ -144,11 +144,14 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   if (appele) {
     const venu = await drawSketchForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, sessionId: p.sessionId, callerId: p.callerId, ...(appele === "quelqu'un" ? {} : { role: appele }) });
     if (venu.ok) {
-      phrases.push(venu.anchored ? `À l'appel du personnage, ${venu.entity.name} entre dans la scène.` : `À l'appel du personnage, une personne entre dans la scène : ${venu.sketch.name} (${venu.sketch.trait}).`);
+      phrases.push(
+        dire(venu.anchored ? { sorte: "venue_a_l_appel", acteur: ref(venu.entity.id, venu.entity.name) } : { sorte: "silhouette_a_l_appel", acteur: ref(venu.sketch.id, venu.sketch.name), texte: venu.sketch.trait })
+      );
       sceneARelire = true;
     } else {
       console.warn(`Personne n'a pu répondre à l'appel (${venu.reason})`);
-      phrases.push(PERSONNE_NE_VIENT);
+      // Dit aussi à la conteuse : elle ne doit pas faire venir quelqu'un.
+      phrases.push(dire({ sorte: "appel_sans_reponse" }));
     }
   }
 
@@ -180,6 +183,8 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
     console.error("Scène impossible à dire", erreur);
   }
 
+  // L'issue d'une tentative garde son fait dans son propre événement.
+  const types = rangerLesFaits(faitsRecueillis(), faits);
   if (faits.length > 0 || issue || (dite && (dite.texte !== null || dite.meteo !== derniers.scene?.meteo))) {
     await insertSessionEvent(supabase, {
       sessionId: p.sessionId,
@@ -193,6 +198,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
         // Pas `from_event` : ce nom désigne l'application du tour lui-même, une seule par tour (`findEventByFromEvent`).
         du_tour: p.eventId,
         faits: issue ? [...faits, issue] : faits,
+        ...(types ? { types } : {}),
         gestes: Object.fromEntries(tires.faits.map((f) => [f.id, f.geste])),
         ...(parole?.annonce ? { annonce: parole.annonce } : {}),
         ...(echange ? { conversation: echange.auJournal } : {}),

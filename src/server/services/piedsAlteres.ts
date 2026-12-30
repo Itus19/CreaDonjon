@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire, lePersonnage } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
@@ -89,12 +91,12 @@ async function faireEffet(supabase: TypedClient, p: Ici & { nom: string; pied: P
   if (!joue) return [];
   const { faits } = joue;
   const consequence = { ...joue.consequence, epuisement: regle.epuisement ? [{ porteur: pj.cle, niveaux: regle.epuisement }] : [] };
-  if (regle.epuisement) consequence.faits.push(`${p.nom} en sort à bout de forces : Épuisement +${regle.epuisement}.`);
+  if (regle.epuisement) consequence.faits.push(dire({ sorte: "a_bout_de_forces", acteur: ref(p.entityId, p.nom, { estLePersonnage: true }), mesures: { epuisement: regle.epuisement } }));
   if (consequence.faits.length > 0) faits.push(...(await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId, porteurs: [pj], consequence, avant: [], note, moteur: MOTEUR_DES_AFFLICTIONS })));
   return faits;
 }
 
-const cetait = (pied: Pied) => `Cette plante étrange est « ${pied.label} » : ${alteration(pied.altered).sign}.`;
+const cetait = (pied: Pied) => dire({ sorte: "plante_etrange_revelee", moyen: { cle: pied.altered, nom: pied.label }, texte: alteration(pied.altered).sign });
 
 /**
  * « Je mange la givrelle », « je frotte l'ortie étrange sur mes bras »,
@@ -120,7 +122,7 @@ async function ouvrirUnLotAltere(supabase: TypedClient, p: Ici & { ctx: Characte
     const apres = ouvrirUnLot(sac.inv, lu.ligne.id, { label, id: nouvelId(), poidsLb: portionEnLivres(portionAuSac(denree).family) });
     return apres ? { sac: { ...sac, inv: apres }, rendu: apres } : null;
   });
-  const faits = inv ? [`${p.ctx.entityName} ouvre « ${labelDe(lu.ligne)} » : ${denree.portions} portions de ${label.toLowerCase()}.`] : ["Le sac n'a pas pu être mis à jour : rien n'a été ouvert."];
+  const faits = inv ? [dire({ sorte: "lot_ouvert", acteur: lePersonnage(p.ctx), moyen: { cle: "", nom: labelDe(lu.ligne) }, mesures: { quantite: denree.portions! }, texte: label.toLowerCase() })] : ["Le sac n'a pas pu être mis à jour : rien n'a été ouvert."];
   return { inv, consomme: lu.consomme, faits };
 }
 
@@ -141,7 +143,7 @@ async function gesteSurUnPied(supabase: TypedClient, p: Ici & { ctx: CharacterAc
     });
     if (!vus) return null;
     for (const pied of vus) await apprendre(supabase, p, pied);
-    return vus.map((pied) => `${qui} s'arrête devant « ${labelDe(pied.ligne)} » : la magie l'a changée, c'est « ${pied.label} ».`);
+    return vus.map((pied) => dire({ sorte: "pied_reconnu", acteur: ref("", qui), moyen: { cle: pied.altered, nom: pied.label }, texte: labelDe(pied.ligne) }));
   }
 
   const visee = lu.ligne;
@@ -159,9 +161,9 @@ async function gesteSurUnPied(supabase: TypedClient, p: Ici & { ctx: CharacterAc
             const x = ligne ? lireLePied(ligne, secrets) : null;
             return x ? { sac: revelerLEspece(sac, x.ligne.wild!.species, secrets), rendu: x } : null;
           });
-    if (!pied) return [`${nom} étudie « ${labelDe(visee)} » sans comprendre ce que la magie y a fait.`];
+    if (!pied) return [dire({ sorte: "etude_de_pied_vaine", acteur: lePersonnage(p.ctx), moyen: { cle: "", nom: labelDe(visee) } })];
     await apprendre(supabase, p, pied);
-    return [`${nom} étudie la plante (Arcanes ${total}). ${cetait(pied)}`];
+    return [`${dire({ sorte: "etude_de_pied", acteur: lePersonnage(p.ctx), mesures: { total } })} ${cetait(pied)}`];
   }
 
   // Ce qu'on sait sans effet direct ne se gaspille pas : il se prépare ou se vend.
@@ -175,8 +177,8 @@ async function gesteSurUnPied(supabase: TypedClient, p: Ici & { ctx: CharacterAc
     return { sac: revelerLEspece(retirerDuSac(sac, x.ligne.id, 1, 0, secrets, nouvelId), x.ligne.wild!.species, secrets), rendu: x };
   });
   if (!pied) return ["Le sac n'a pas pu être mis à jour : rien n'a été pris."];
-  const geste = lu.geste === "gouter" ? "goûte" : lu.geste === "manger" ? "mange" : "emploie";
-  const faits = [`${nom} ${geste} une portion : ${labelDe(visee)}.`, ...(await faireEffet(supabase, { ...p, nom, pied, aPeine: lu.geste === "gouter" }))];
+  const geste = lu.geste === "gouter" ? "portion_goutee" : lu.geste === "manger" ? "portion_mangee" : "portion_employee";
+  const faits = [dire({ sorte: geste, acteur: lePersonnage(p.ctx), moyen: { cle: "", nom: labelDe(visee) } }), ...(await faireEffet(supabase, { ...p, nom, pied, aPeine: lu.geste === "gouter" }))];
   if (pied.appris) {
     faits.push(cetait(pied));
     await apprendre(supabase, p, pied);
@@ -232,7 +234,7 @@ export function piedPourLOuvrage(supabase: TypedClient, p: QuiAgit & { texte: st
     doses: regle.doses,
     payer: () =>
       changerLeSac(supabase, p, (sac, secrets) =>
-        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [ligne.wild ? `Une portion de « ${labelDe(ligne)} » entre dans l'ouvrage.` : `« ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
+        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [dire({ sorte: ligne.wild ? "portion_dans_l_ouvrage" : "matiere_dans_l_ouvrage", moyen: { cle: "", nom: labelDe(ligne) } })] } : null
       ),
   };
 }
@@ -246,7 +248,7 @@ export function resteDeBetePourLOuvrage(supabase: TypedClient, p: QuiAgit & { te
     valeurCp,
     payer: () =>
       changerLeSac(supabase, p, (sac, secrets) =>
-        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [`« ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
+        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [dire({ sorte: "matiere_dans_l_ouvrage", moyen: { cle: "", nom: labelDe(ligne) } })] } : null
       ),
   };
 }

@@ -20,7 +20,9 @@ export const ISSUES = ["reussite", "echec", "critique", "fumble", "partielle"] a
 export type Issue = (typeof ISSUES)[number];
 
 /** Ce qui pèse sur le fait, et que la plume peut dire. */
-export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre"] as const;
+export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre",
+  /** Le milieu et les découvertes (V4-303). */
+  "couverture", "avantage", "desavantage", "pluie", "en_preparant", "ailleurs", "secoue"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
 
 export type Genre = "f" | "m" | "n" | "inconnu";
@@ -44,6 +46,13 @@ const COURTES = {
   /** « 2 sur 3 » : des réussites comptées, et combien il en faut. */
   compte: "k", sur: "o",
   minutes: "m", heures: "h", jour: "j", jours: "y", metres: "l", quantite: "q",
+  /** Une température, et ce que le DD gagne à chaque fois. */
+  degres: "c", dd_pas: "u",
+  /** Un poids, et ce qu'on peut en porter. */
+  kg: "g", kg_max: "f",
+  reussites: "r", echecs: "z",
+  /** Une somme, en pièces d'or ou en pièces de cuivre. */
+  po: "w", pc: "p",
 } as const;
 export type Mesure = keyof typeof COURTES;
 export const MESURES = Object.keys(COURTES) as Mesure[];
