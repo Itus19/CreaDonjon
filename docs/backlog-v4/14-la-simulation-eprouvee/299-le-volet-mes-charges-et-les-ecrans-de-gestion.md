@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Chaque chiffre affiché se retrouve dans le compte du moteur ; l'écran ne calcule rien.
 - [ ] Aucun émoji ; textes épicènes dans `messages/`.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.15 (esquisse A du volet « Mes charges »). ADR 0213.
+
 **Dépend de.** V4-294 à 297.

@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Une saison de vingt fonctions tenues coûte moins d'une milliseconde (mesuré).
 - [ ] Aucune valeur dérivée n'est stockée (règle 16).
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.2, §12.13 (les neuf fonctions, `compteDeSaison`, les quatre faits nouveaux). ADR 0213.
+
 **Dépend de.** V4-292 (conception), V4-281, V4-288.

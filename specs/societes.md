@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287) · §10 le logement et le prix des services (V4-288) · §11 la guilde d'aventure (V4-290). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287) · §10 le logement et le prix des services (V4-288) · §11 la guilde d'aventure (V4-290) · §12 la place du personnage (V4-292). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -62,6 +62,8 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **guilde d'aventure** | Le corps `adventurers_guild` né de trois maisons fortes (§11.2). Gardé, comme tout corps. | à créer |
 | **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
 | **compagnie** | Un groupe de gens d'aventure : qui mène, des membres, un partage, une caisse (§11.7). Gardée avec la partie. À ne pas confondre avec une bande (V4-216) ni avec une compagnie à charte (§3.5). | à créer ; les compagnons existent |
+| **fonction** | Ce qu'une personne tient : un bien, une affaire, des gens, un corps, une charge (§12.2). Neuf fonctions fermées ; le même calcul pour le personnage et pour un PNJ. | à créer |
+| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | à créer |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -2573,3 +2575,275 @@ Pendant ce temps une compagnie de rang D prend les morts du gué. Au septième j
 - **Le code** : V4-352 (la maison et la guilde dans l'histoire, le statut, le réglage), V4-353 (les rangs et le tableau), V4-354 (les compagnies, la sienne et les autres), V4-355 (la guilde en jeu : lieux, plaque, onglet). Ce qui change l'histoire simulée (V4-352, et l'effet sur la prime) attend le banc V4-262.
 
 **Les sources.** Les quatre paliers de jeu et le facteur de puissance sont ceux des règles (SRD 5.2.1). Les jeux sont cités de mémoire. **Tous les chiffres de cette section sont des choix maison** : seuils de points, part de la guilde, chances de réussite, pyramide des rangs. Aucun n'a été mesuré ; ils sont à régler en partie réelle.
+
+---
+
+## 12. La place du personnage : posséder, appartenir, tenir, fonder, régner (V4-292)
+
+Les onze sections qui précèdent décrivent une société du point de vue du monde. Celle-ci la relit du point de vue de la personne qui joue. Le cap dit « la liberté d'abord » ; l'auteur a posé deux règles le 30 décembre : **la symétrie** (ce qu'un PNJ peut être, le personnage peut le devenir, avec les mêmes règles et les mêmes chiffres) et **la gestion voulue, jamais imposée** (qui ne veut pas gérer délègue ou n'y touche pas, et le monde tourne). Décision : ADR 0213. Code : V4-293 à V4-301, écrits d'avance et réajustés ici.
+
+### 12.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| L'argent | acheter, vendre, vivre du négoce (V4-86), le train de vie et les gens à gages (V4-97), fabriquer (V4-89) et l'écran de l'atelier (V4-212) | rien qui dure sans le personnage |
+| Les siens | une famille calculée, se marier (V4-238, V4-49), un compagnon, la relève (ADR 0130) | une maison qu'on mène |
+| Le renom | hauts faits, surnoms, humeur de la ville | un rang, une charge |
+| Appartenir | rejoindre une bande (`join_gang`) | tout le reste |
+| Peser sur le monde | huit faits fermés (`sim/faits.ts` : mort de notable, réserves détruites, richesse déplacée, bande touchée, captifs libérés, choc de régime, fléau porté, haut fait) | tenir quelque chose |
+| Les bastions | absents du SRD 5.2.1 (`docs/couverture-regles-generales.md`) ; une règle personnelle de l'auteur | un accord avec la propriété simulée |
+
+Aucun mot dans le noyau sur un bien, une charge, un titre ou un domaine du personnage.
+
+### 12.2 Une fonction : une donnée, un calcul
+
+Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des gens, un corps, une charge. Neuf fonctions, fermées. Chacune a les mêmes cinq choses : des **leviers** (ce qu'on y décide, en liste fermée), des **recettes**, des **coûts**, des **risques**, et ce que **la loi du lieu** exige pour la tenir.
+
+| Fonction | Ce qu'on tient | Leviers | Règle posée par |
+|---|---|---|---|
+| `household` mener une maison | son foyer, ses proches | qui vit sous le toit, les unions qu'on arrange, ce qu'on donne à qui, la résidence | §4 |
+| `owner` posséder | une maison, une terre, un navire, un troupeau, des parts | habiter, louer (à qui, combien), entretenir, vendre, hypothéquer | §5, §10.4 |
+| `keeper` tenir une affaire | un atelier, une échoppe, une auberge | quoi produire, à quel prix, quels stocks, investir dans l'outil | §5, V4-89, V4-86 |
+| `employer` employer | des personnes | embaucher, renvoyer, les gages, former, les conditions | §5.2, §10.3 |
+| `company` mener une compagnie | une compagnie d'aventure, une bande, un navire armé | les contrats, le partage, qui entre et sort | §11.7, V4-216 |
+| `master` mener un corps | une guilde, un temple, une école, un comptoir, un refuge | ses règles, qui est reçu, ses prix, ce qu'il réclame au pouvoir | §3.5, §5.7, §6.6, §8, §11 |
+| `office` tenir une charge | juger, commander la garde, percevoir, siéger au conseil | ce que la charge permet, et rien d'autre : une peine, une patrouille, une remise, une voix | §2.4, §2.5, §7 |
+| `lord` tenir un fief | une terre et ses gens, de quelqu'un au-dessus | l'impôt local, la justice basse, la levée, les corvées, ce qu'on doit au-dessus | §2, §5, §7 |
+| `ruler` régner | un État, ou sa régence | les lois et les édits, l'impôt et la dépense, les pactes, la guerre, les nominations | §2, §3, §7, V4-87 |
+
+**Le calcul est le même, qui que ce soit.** `compteDeSaison(fonction, titulaire, ville, graine)` rend recettes, coûts et incidents de la saison. Il ne sait pas si le titulaire est le personnage. C'est le test de la symétrie : la même fonction, tenue par le personnage puis par un PNJ, avec la même graine et les mêmes décisions, rend les mêmes comptes.
+
+**Le pas est la saison**, jamais le tour : rien de tout cela ne ralentit le jeu. Il se rattrape à l'arrivée, comme la ville.
+
+**Où cela se range.** Pour un PNJ, tenir une fonction se **déduit** : l'aubergiste tient l'auberge, le titulaire d'un siège (`specs/histoire-du-monde.md` §33) tient sa charge. Rien n'est gardé. Pour le personnage, ce qu'il tient et ce qu'il y a décidé se garde avec la partie ; les comptes se recalculent. Le ticket de code dit si un bloc existant suffit ; **un changement de schéma l'arrête et se demande**.
+
+### 12.3 Posséder
+
+Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le troupeau, les parts (d'une compagnie à charte, d'une mine, d'un navire).
+
+| | Règle |
+|---|---|
+| **Le prix** | quinze ans de son loyer (§10.4), selon la ville et le quartier ; une terre, quinze ans de sa rente (§5.4) |
+| **Qui peut acheter** | lu sur le rang d'appartenance (§2.6) : *des nôtres*, tout ; *habitant*, une maison et une échoppe, pas la terre ; *hôte*, louer seulement, sauf charte ; *sans droit*, rien. Là où les murs ne se vendent pas (`landlord` : `kin`, `commons`, `crown`, §10.4), on ne les achète pas : on les reçoit par alliance, par charge ou par faveur |
+| **Ce que cela rapporte** | habiter chez soi remplace le loyer dans le train de vie ; louer rapporte le loyer du lieu ; une terre, sa rente ; des parts, leur part des comptes de l'affaire |
+| **Ce que cela coûte** | l'entretien (un dixième du loyer, par saison), l'impôt du régime fiscal (§7.2), les gages de qui garde |
+| **Les locataires** | des personnes au fil de vie (`specs/vie-du-monde.md` §20) : qui ne paie plus a une cause lisible, et les quatre marches du §10.4 sont à la main de qui possède (attendre, remettre, saisir, chasser), chacune jugée par la ville |
+| **En son absence** | tenu par une personne déléguée (§12.8) ; sinon le bien décline : un quart de son rapport en moins par saison, jusqu'au quart ; après un an sans impôt payé, la saisie ; une maison vide deux ans est occupée |
+| **Le perdre** | saisie pour dette (§5.8), confiscation (une peine, un changement de régime), sinistre (les catastrophes de l'histoire), guerre (la ville prise), expropriation (la loi `enclosure`) |
+| **À la mort** | il passe selon l'héritage **du lieu** (§4, l'axe `inheritance`) : la relève du personnage hérite si la coutume la désigne ; sinon elle reçoit ce que la coutume lui laisse, et peut contester |
+
+### 12.4 Appartenir
+
+Sept portes. Chacune dit ce qu'il faut, ce que cela donne, et ce que cela oblige.
+
+| Porte | Ce qu'il faut, lu sur | Ce que cela donne | Ce que cela oblige |
+|---|---|---|---|
+| être reçu parmi les nôtres | l'axe `belonging` (§2.4) : le **sang**, par union ou adoption seulement ; le **sol**, après des années de résidence ; le **serment**, devant témoins ; la **foi**, par conversion ; l'**achat**, à prix dit ; l'**espèce**, jamais | les droits du rang (§2.6) : acheter, voter, être jugé comme les siens | l'impôt, la levée, les jugements de la ville sur ses pratiques |
+| entrer dans un métier | l'axe `entry` du secteur (§5.2) : libre, apprentissage, chef-d'œuvre, héritage | le droit d'exercer et de tenir boutique | les prix et les règles du corps |
+| entrer dans un ordre, un culte | la foi, une épreuve, un parrainage | le toit, le soin, la protection, une voix | ses interdits, l'obéissance |
+| la guilde d'aventure | l'inscription (§11.9) | le tableau, le rang | la cotisation, l'appel |
+| une maison, un clan | l'union ou l'adoption, selon la parenté du lieu (§4) | un nom, des alliés, une part d'héritage | ses rancunes, ses unions arrangées |
+| une bande | la pente `join_gang`, ou y être reçu | une part du butin, un refuge | la loi sur sa tête |
+| un corps de l'ombre | la confiance, en quatre crans (§6.7) | ce que le jour refuse | le silence |
+
+Appartenir n'est pas une fonction : c'est ce qui **ouvre** les fonctions. On ne tient pas d'échoppe sans être du métier là où le métier est fermé ; on ne siège pas sans être des nôtres.
+
+### 12.5 Tenir une charge
+
+**Comment on l'obtient** se lit sur l'axe `selection` du régime (§2.4). Le moteur ne tire rien de plus : il applique au personnage la règle qu'il applique aux PNJ.
+
+| `selection` | Ce que fait le personnage | Ce qui décide |
+|---|---|---|
+| la naissance | être de la maison, par le sang, l'union ou l'adoption | la loi de succession (V4-44) |
+| l'élection | se porter candidat, et faire campagne par quatre gestes fermés : **parler** (un test, DD posé par le moteur), **promettre** une loi (elle le lie : ne pas la prendre coûte la légitimité), **donner** (licite ou non selon la loi), **obtenir l'appui** d'un groupe | le vote se **calcule** : chaque groupe qui a voix (§2.2, l'axe `voice`) pèse son poids fois son avis sur chaque candidat (le renom auprès de lui, ce que les promesses font à son intérêt, §2.7), plus un aléa de graine, petit |
+| le sort | être éligible | un tirage à graine fixe |
+| la cooptation | être présenté par un membre, être agréé | l'avis des membres en place, comme un vote restreint |
+| l'épreuve | passer l'examen, le combat, le chef-d'œuvre | un test du moteur |
+| l'achat | payer la charge | des années de ce qu'elle rapporte |
+| le choix des dieux | un signe, un haut fait, une prophétie tenue | le clergé, d'après la foi |
+
+**Ce qu'on y décide** est la liste des leviers de la charge, et rien d'autre (§12.2). **Ce qu'elle rapporte** : des gages (§10.3), des droits, parfois des épices, licites ou non. **Comment on la perd** : la fin du mandat (l'axe `term`), un vote, une disgrâce, une contestation qui aboutit (§2.9), une faute jugée.
+
+### 12.6 Fonder
+
+Sept choses qu'on peut fonder. Chacune est un **fait au journal**, avec sa cause, et suit ensuite les règles de son genre.
+
+| Ce qu'on fonde | Ce qu'il faut | Ce que cela devient |
+|---|---|---|
+| une compagnie | deux membres, un nom (§11.7) | la fonction `company` |
+| un corps de métier | trois affaires du même métier dans la ville, et le pouvoir qui laisse faire ou donne charte (§5.7) | une institution de ville, puis `master` |
+| une école | un savoir tenu (§8), un toit, des élèves | un porteur de savoir ; `master` |
+| un culte | une foi ou un courant (V4-52), des fidèles, un lieu | un courant de plus, avec le statut que la loi lui donne (admis, toléré, persécuté) |
+| un comptoir | le rang A (§11.5), ou une charte de commerce | une maison de plus pour le corps |
+| un refuge | un lieu hors de portée, des gens qui fuient (§6.6) | l'un des sept refuges |
+| un hameau | une terre reçue ou prise, dix foyers, de quoi tenir un hiver | **un lieu rattaché à la ville voisine**, pas une ville de plus |
+
+**Limite dite.** La simulation ne crée pas de ville : les sites viennent de la carte. Un hameau fondé par le personnage est un lieu du wiki, peuplé de personnes au fil de vie, compté dans la ville dont il dépend. Il ne devient une ville simulée que si la carte a un site libre à cet endroit ; ce cas attend la carte à la demande (V5).
+
+### 12.7 Régner
+
+Cinq chemins vers un trône ou un fief, tous par des règles qui existent :
+
+| Chemin | Par quelle règle |
+|---|---|
+| recevoir un fief | d'un pouvoir, pour un haut fait `marquant` ou plus, ou contre un service (une levée, une dette remise) ; `lord` |
+| épouser un trône | l'union (V4-49), la parenté du lieu (§4), les éligibles de la loi de succession |
+| être élu, coopté, désigné | §12.5, à l'échelle de l'État |
+| usurper, mener une révolte | l'échelle de la contestation (§2.9) : le personnage peut la monter degré par degré, et son issue « coup » ou « révolte gagnée » le porte au pouvoir |
+| prendre une ville avec une bande | ce que les bandes font déjà : une bande qui prend une ville faible fonde un État (`sim/bandes.ts`) ; le personnage qui la mène en est le premier titulaire |
+
+**Ce que le moteur joue, et ce qu'il résume.**
+
+| Joué | Résumé |
+|---|---|
+| les décisions, à la saison : lois, édits, impôt, dépense, pactes, nominations, guerre déclarée | l'administration de chaque ville |
+| les audiences, les conseils, les suppliques, comme des scènes | les batailles : la guerre se résout à l'année, par les forces (`forceDe`), comme pour tout État |
+| la contestation, degré par degré, et ce qu'on y répond | la vie de chaque sujet |
+| une bataille où le personnage est en personne, comme une scène de combat à son échelle, dont l'issue pèse comme un fait | le reste du front |
+
+Le personnage qui règne tient un **siège** (`specs/histoire-du-monde.md` §33) : les décisions qui penchaient selon un tirage lui sont **posées**.
+
+### 12.8 Déléguer, et ce qui arrive sans personne
+
+Toute fonction se confie à une personne : intendant, contremaître, lieutenant, régent.
+
+- **Une consigne courte**, parmi trois : `hold` tenir, `grow` étendre, `save` épargner.
+- **Ce que fait la personne** se calcule à la saison, d'après trois choses : son **talent** (trois crans, lus sur ses maîtrises), sa **loyauté** (le même agrégat que pour une compagnie, §11.7), ses **valeurs**.
+
+| Conduite | Quand | Ce que le compte montre |
+|---|---|---|
+| bien gérer | loyauté au-dessus de 0,6, ou talent haut et loyauté moyenne | le rapport plein, plus ou moins son talent |
+| mal gérer | talent bas, ou consigne `grow` au-dessus de ses moyens | un rapport en baisse, des pertes honnêtes |
+| détourner | loyauté sous 0,3, **et** une gêne (sa pression, `specs/vie-du-monde.md` §20.5) ou une valeur d'appât, **et** une occasion (le personnage au loin depuis deux saisons) | un rapport plausible et faux : un dixième à un tiers manque |
+| s'approprier | loyauté sous 0,15, une ambition, et le personnage absent depuis un an ou cru mort | le bien, la charge ou la régence sont à elle ; c'est un fait, et une affaire |
+
+- **Le compte par saison** est écrit par le moteur. Le personnage le reçoit à son retour, ou par une lettre s'il en attend une. **Ce qu'il peut vérifier** : les livres (un test d'Investigation), des témoins, un second regard payé. Un détournement laisse toujours une trace trouvable.
+- **Sans personne**, la fonction décline par une règle écrite : un bien, le §12.3 ; une affaire ferme au bout d'une saison ; des gens non payés partent (V4-97) ; une compagnie élit quelqu'un d'autre ; une charge élective est déclarée vacante après une saison, une charge achetée après un an ; un trône sans régent ouvre une crise (V4-44).
+- **Les PNJ délèguent par la même règle** : d'où les intendants véreux et les régents ambitieux, sans rien écrire pour eux.
+
+### 12.9 Les PNJ gèrent avec les mêmes leviers
+
+Un PNJ qui tient une fonction décide à la saison, **par un choix calculé** : parmi les leviers de sa fonction, celui qui sert le mieux son intérêt, pesé par ses valeurs, départagé à graine fixe. Jamais un appel de modèle. Un patron d'en face baisse ses prix quand il perd sa clientèle ; une propriétaire rachète la maison voisine quand sa bourse monte de deux crans.
+
+- **Seulement pour qui compte** : les personnes qui ont un fil (quarante par ville visitée) et les titulaires de siège. Les autres restent des agrégats.
+- **Pour qui règne**, ce choix **est** la décision qui penche du §33 de l'histoire : un seul mécanisme, pas deux. V4-298 le lit ainsi.
+- **Une rivalité qui dure devient une intrigue** (thème 12), pas un système de plus.
+
+### 12.10 Gouverner : un seul écran, de la maison à l'État
+
+Le même écran à toutes les échelles. Il ne lit **que** ce que la simulation lit : nos lois (§2.6 à §2.8), nos édits (V4-87), nos groupes (§2.2), les effets du tableau sourcé (§2.7, où un effet contesté vaut zéro), le trésor (§7). Aucun coefficient propre à l'écran, et aucun repris d'un autre jeu.
+
+| Échelle | Les leviers | Les « groupes » | Le trésor |
+|---|---|---|---|
+| une maison | ceux de `household` | les membres du foyer, un par un | la bourse commune |
+| un atelier, une compagnie | ceux de `keeper`, `employer`, `company` | les personnes employées, les membres | la caisse |
+| un corps | ceux de `master` | ses membres par rang, ses rivaux | le coffre |
+| une ville, un fief | les édits, l'impôt local, la garde, les secours | les groupes de la ville | le trésor de ville |
+| un État | les lois, les édits, l'impôt, la dépense, les pactes, la guerre | les groupes de l'État, ses villes | le trésor (§7.3) |
+| un siège dans une ligue | une voix, une proposition | les autres membres | la part commune |
+
+**Quatre zones**, toujours les mêmes : ce qui est en vigueur ; ce qu'on peut prendre ; ce que chaque groupe en pense, **et pourquoi** ; les crises en cours.
+
+**L'effet attendu se lit avant de trancher**, et c'est celui que le moteur applique : la même fonction calcule l'annonce et l'effet.
+
+**Ce qu'on ne décide pas seul se voit.** Lu sur `lawmaker`, `powers`, `popular_vote` (§2.4) : un prince décrète, et en paie le prix en grief (§2.9) ; une personne élue d'assemblée **propose**, et l'écran dit qui vote, qui peut bloquer, combien de voix manquent. Convaincre passe par les gestes de campagne du §12.5.
+
+### 12.11 Le domaine, et les bastions de D&D 2024
+
+Les bastions ne sont pas au SRD : ce sont une règle personnelle de l'auteur, saisie comme telle (en base, jamais dans le dépôt). **Un seul système** : la propriété simulée. Un bastion est un bien de la fonction `owner`, dont chaque installation **est** l'une de nos fonctions : un atelier est un `keeper`, des gardes sont un `employer`, une bibliothèque tient un savoir (§8). Les ordres qu'on y donne se rangent sous nos leviers, le « tour de bastion » sous notre pas (la saison, ou la durée que la fiche dit). La fiche de règle porte la correspondance, installation par installation ; ce qui n'en a pas ne se joue pas, et le dit. Le niveau exigé par la règle, s'il y en a un, reste une condition de la fiche.
+
+### 12.12 Le temps long
+
+- **Une longue absence** : chaque fonction se rattrape à la saison (§12.8). Un an, quatre comptes par fonction.
+- **Vieillir** : l'âge et la longévité de l'espèce (V4-41) valent pour le personnage. Une charge à vie se quitte par la mort ou l'abdication.
+- **Mourir** : la relève (ADR 0130) reçoit ce que la coutume du lieu lui donne (§12.3). Les biens et les dettes passent ; une charge élue ne passe pas ; une charge de naissance passe selon la loi de succession ; une compagnie choisit qui la mène. Ce qui est contesté devient une intrigue.
+
+### 12.13 Les faits nouveaux
+
+Quatre genres s'ajoutent, à la fin, aux faits qui pèsent (`sim/faits.ts`). Sous leur seuil, le monde ne s'en aperçoit pas, comme pour les autres.
+
+| Genre | Quand | Seuil pour remonter à l'histoire |
+|---|---|---|
+| `fonction_prise` | le personnage acquiert une fonction | à partir d'une charge de ville |
+| `fonction_perdue` | il la cède, la perd, en est chassé | de même |
+| `decision_publique` | une loi, un édit, un impôt, un pacte pris par lui | toujours : c'est la même écriture que pour un PNJ au pouvoir |
+| `fondation` | un corps, une école, un culte, un comptoir, un refuge, un hameau | à partir de trois villes touchées, ou d'un statut donné par la loi |
+
+Une décision de gestion à petite échelle (un prix, un renvoi) n'est pas un fait qui pèse : elle vit dans les comptes de la fonction.
+
+### 12.14 Ce que le personnage peut faire, conception par conception
+
+| Conception | Ce que le personnage peut y faire |
+|---|---|
+| §1 les coutumes | suivre ou heurter une pratique et en être jugé ; adopter une coutume ; en porter une ailleurs. Il ne change pas les valeurs d'un peuple seul : elles dérivent par les faits |
+| §2 le pouvoir | appartenir, voter, faire campagne, tenir une charge, contester, régner (§12.5, §12.7) |
+| §3 les pactes | siéger dans une ligue, négocier un pacte s'il règne, mener un corps |
+| §4 la parenté | épouser, adopter, hériter, mener une maison, arranger une union |
+| §5 le travail | exercer, être reçu, employer, posséder la terre ou l'atelier, prêter et emprunter |
+| §6 l'envers | y entrer cran par cran, y tenir un commerce, fonder un refuge, dénoncer |
+| §7 l'impôt et les armes | payer, frauder, percevoir, lever, commander ; régnant, fixer l'impôt et la dépense |
+| §8 le savoir | apprendre, enseigner, tenir une école, rapporter un savoir d'une ruine |
+| §9 la parole | lancer un bruit, tenir une voix, censurer s'il gouverne |
+| §10 le logement | louer, acheter, loger quelqu'un, être propriétaire |
+| §11 la guilde | s'inscrire, monter, mener une compagnie, tenir un comptoir, siéger |
+| les donjons (`specs/histoire-du-monde.md` §32) | explorer, s'y établir : un lieu vidé peut devenir un bien ou un refuge |
+| le fil de vie (`specs/vie-du-monde.md` §20) | aider, ruiner, employer, loger : il est la première cause dans la vie des gens qu'il croise |
+| les personnes qui pèsent (§33 de l'histoire) | tenir un siège : les décisions lui sont posées |
+
+### 12.15 À l'écran
+
+**Rien n'apparaît tant qu'on ne tient rien.** Un volet « Mes charges » liste ce que le personnage tient ; chaque ligne ouvre l'écran de sa fonction.
+
+Trois esquisses du volet :
+
+**A. Une liste de cartes, une par fonction** (recommandée) : le nom, qui la tient pour vous, le solde de la dernière saison, un signe si quelque chose attend une décision.
+
+```
+Mes charges
+┌──────────────────────────────────────────────┐
+│ La maison du Gué, Brumeval        propriété  │
+│ louée à Odile · + 12 po la saison            │
+├──────────────────────────────────────────────┤
+│ L'atelier de teinture               affaire  │
+│ confié à Maëre (tenir) · − 4 po  · à voir    │
+├──────────────────────────────────────────────┤
+│ Échevin de Brumeval                  charge  │
+│ deux ans encore · une loi en débat           │
+└──────────────────────────────────────────────┘
+```
+
+**B. Un tableau de comptes**, une ligne par fonction, une colonne par saison : plus dense, moins lisible à 1388 × 794.
+
+**C. Sur la carte** : chaque fonction épinglée à son lieu. Parlant pour un domaine étendu, lourd pour une seule échoppe.
+
+Trois esquisses de l'écran de gouvernement : **le tableau** (recommandé : une ligne par levier, une colonne par groupe, l'effet attendu dans la case ; c'est la seule forme qui rend aussi bien un atelier de six personnes qu'un État de huit groupes) ; **le graphe** (leviers reliés aux groupes, lisible à l'échelle de l'État, vide à celle d'une maison) ; **le conseil** (des personnes qui portent chacune un dossier : la plus incarnée, mais elle demande des personnes à chaque échelle).
+
+```
+Brumeval · échevinage            trésor : 1,4 an    crises : la route du nord
+                               guilde   métiers  temple  journaliers
+En vigueur
+  péage aux portes              +        −        ·        −
+  secours du temple             ·        ·        +        +
+On peut prendre
+  plafond des gages             +        +        ·        − −   (grief attendu : moyen)
+  ouvrir les greniers           −        ·        +        + +   (coûte 0,2 an de trésor)
+Il faut 4 voix sur 7 · acquises : 3 · la guilde peut bloquer
+```
+
+Chaque chiffre affiché sort du compte du moteur ; l'écran ne calcule rien. Une mécanique prend l'une des sept formes de `specs/grammaire-des-mecaniques.md`. Le MJ humain a le même écran en lecture pour suivre ce que décident les PNJ au pouvoir, et peut donner ou retirer une fonction à la main.
+
+### 12.16 Deux exemples, de bout en bout
+
+**Posséder.** À Brumeval, ville `merchant`, les murs sont aux maisons (`houses`) et se vendent. Le personnage, reçu habitant après un an, achète une maison du quartier du marché : quinze ans de loyer. Il y loge (son train de vie baisse du loyer), puis la loue à Odile en partant. Il la confie à Maëre, consigne `hold`. Deux saisons plus tard, la disette : Odile ne paie plus. Maëre, loyale, attend une saison puis écrit. Au retour, le compte dit : deux loyers perçus, un dû, l'entretien payé. Le personnage remet la dette ; Odile s'en souvient. S'il meurt au loin, la maison va, selon la coutume de Brumeval (`partition`), à sa relève et à son conjoint, par parts.
+
+**Tenir une charge.** Brumeval élit ses échevins (`selection` : l'élection ; `voice` : qui possède). Propriétaire, le personnage a voix et peut se présenter. Il parle aux métiers (un test), promet d'ouvrir les greniers, obtient l'appui du temple. Le vote se calcule : le temple et les journaliers n'ont pas voix, les métiers le suivent, la guilde non ; il passe de peu. Échevin, il propose d'ouvrir les greniers : il lui manque une voix, la guilde bloque. Il la gagne en renonçant au plafond des gages. La promesse est tenue : sa légitimité monte. Parti à l'aventure une saison sans délégué, il trouve au retour sa charge déclarée vacante.
+
+### 12.17 Ce qu'on prend aux jeux, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Democracy 4, la lisibilité d'un écran où chaque levier montre qui il fâche (on en laisse les coefficients, que l'auteur juge biaisés) ; à Crusader Kings 3, le domaine, le conseil, déléguer ; à Mount and Blade, les ateliers, les fiefs, la compagnie ; à Suzerain, gouverner par décisions qui engagent ; à Recettear et Moonlighter, l'échoppe ; à Fable 2 et 3, acheter des maisons puis régner. On laisse la gestion obligatoire : ici, qui ne s'en occupe pas n'est pas puni, il laisse faire quelqu'un.
+
+- **Le réglage** : aucun. Tenir une fonction est un choix de la personne qui joue, pas un réglage de monde.
+- **Le poids.** Avec la partie : ce que le personnage tient et ce qu'il a décidé, quelques centaines d'octets par fonction. Rien pour les PNJ. Le temps par saison **n'a pas été mesuré** : V4-293 vise moins d'une milliseconde pour vingt fonctions.
+- **Aucune couche nouvelle.** Ce qui change l'histoire (un PNJ au pouvoir qui choisit, V4-298 ; les rivaux, V4-301) attend le banc V4-262.
+- **Le code** : V4-293 (le registre), V4-294 (posséder), V4-295 (l'affaire), V4-296 (les personnes employées), V4-297 (déléguer), V4-298 (gouverner), V4-299 et V4-300 (les écrans), V4-301 (les PNJ gèrent). Chacun renvoie à sa sous-section.
+- **Les sources.** Les jeux sont cités de mémoire. Les parts, délais et seuils (entretien, déclin, détournement) sont des **choix maison**. Les bastions sont cités sans aucun chiffre de leur règle.
