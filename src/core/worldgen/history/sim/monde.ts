@@ -4,6 +4,7 @@ import type { CranDeGuilde } from "../../guilde";
 import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
 import { SECTEURS, SECTEUR_DE_LA_FAMILLE, type CranDeTravail } from "../../travail";
+import type { CranDeSavoirs } from "../../savoirs";
 import { denreesAlterees } from "../../../economie/alterees";
 import { DROGUES_DU_BIOME, FAMILLES_DE_DENREES, productionDuBiome } from "../../../economie/familles";
 import { BESOIN, besoinDe, CRAN_KM, FACTEUR_MER, lieuDe as lieuDeProduction, PORTEE_DES_DROGUES, productionDe } from "../../../economie/production";
@@ -69,6 +70,8 @@ export interface MondeSim {
   parente?: ReglageDeParente;
   /** V4-332 — le réglage du monde ; absent : simple, le travail ne se lit pas. */
   travail?: CranDeTravail;
+  /** V4-343 — le réglage du monde ; absent : simple, les savoirs d'avant, sans exigence. */
+  savoirs?: CranDeSavoirs;
   /** V4-332 — ce que chaque ville produit, secteur par secteur (cinq par ville, dans l'ordre de `SECTEURS`) ; présent seulement là où le travail se lit. */
   secteurs?: Float64Array;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
@@ -378,6 +381,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.ombre ? { ombre: world.ombre } : {}),
     ...(world.parente ? { parente: world.parente } : {}),
     ...(world.travail ? { travail: world.travail } : {}),
+    ...(world.savoirs ? { savoirs: world.savoirs } : {}),
     ...(world.travail === "alive" ? { secteurs: secteursDuMonde(world, siteIds) } : {}),
     peupleIds,
     vieSansVille,

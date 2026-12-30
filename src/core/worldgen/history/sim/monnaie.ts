@@ -6,6 +6,7 @@ import type { TravailPolitique } from "./politique";
 import type { HistoryEvent } from "../simulate";
 import { preteAuLoin } from "./maisons";
 import { effetDesInstitutions } from "./societe";
+import { effetDe } from "./reponses";
 
 /**
  * V4-48 (specs/histoire-du-monde.md §18) — La monnaie et la dette. Un État dont
@@ -117,6 +118,8 @@ function chercherPreteuse(state: WorldSimState, e: number, monde: MondeSim, t: T
     for (let v = t.debut[i]; v < t.debut[i + 1]; v++) volume += t.volume[v];
     // V4-39 : une guilde ou un temple riche prête plus volontiers, et de plus loin.
     volume *= effetDesInstitutions(state, i, "credit");
+    // V4-343 : une ville qui tient des comptes prouve ses dettes, et l'on y prête plus volontiers.
+    if (monde.savoirs === "alive") volume *= effetDe(state, i, "credit");
     if (f === e) volume *= CHEZ_SOI;
     if (maison === "bank") volume *= UNE_BANQUE;
     if (volume <= plusFort) continue;

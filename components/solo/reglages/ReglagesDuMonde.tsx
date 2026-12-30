@@ -22,6 +22,7 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       <Choix libelle={t("parente.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`parente.${x}`) }))} actuelle={v.parente} aide={t(`parente.${v.parente}Aide`)} occupe={occupe} onChange={(parente) => onChange({ parente })} />
       <Choix libelle={t("ombre.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`ombre.${x}`) }))} actuelle={v.ombre} aide={t(`ombre.${v.ombre}Aide`)} occupe={occupe} onChange={(ombre) => onChange({ ombre })} />
       <Choix libelle={t("travail.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`travail.${x}`) }))} actuelle={v.travail} aide={t(`travail.${v.travail}Aide`)} occupe={occupe} onChange={(travail) => onChange({ travail })} />
+      <Choix libelle={t("savoirs.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`savoirs.${x}`) }))} actuelle={v.savoirs} aide={t(`savoirs.${v.savoirs}Aide`)} occupe={occupe} onChange={(savoirs) => onChange({ savoirs })} />
       <Choix libelle={t("guilde.titre")} options={CRANS_DE_GUILDE.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={v.guilde} aide={t(corpsPermis(v.guilde) && v.diplomatie === "simple" ? "guilde.sansAlliances" : `guilde.${v.guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
     </>
   );

@@ -12,6 +12,8 @@ import { melangerReligions, schismesDeLAnDernier } from "./religions";
 import { oubliDesSavoirs } from "./maisons";
 import { effetDesInstitutions } from "./societe";
 import { compterLeScandale, jugementsDuPeuple } from "./scandales";
+import { estUnNouveauSavoir, estUnSavoir, peutTenir } from "../../savoirs";
+import { villeDuSavoirDe } from "./savoirs";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -81,11 +83,12 @@ const INCENDIE_MARQUANT = 0.25;
 const VILLES_NOMMEES = 20;
 
 const NC = CRISES.length;
+const ECRIT = CLES_DE_TRACES.indexOf("writing");
 const NT = CLES_DE_TRACES.length;
 const RANG_DE = Object.fromEntries(CLES_DE_TRACES.map((k, r) => [k, r])) as Record<CleDeTrace, number>;
 
 type Facteur = Exclude<keyof EffetsDeTrace, "stabilite">;
-const FACTEURS = ["contagion", "virulence", "faim", "secheresse", "recolte", "terre", "croissance", "richesse", "accueil", "catastrophe", "guerre", "siege", "revolte"] as const satisfies readonly Facteur[];
+const FACTEURS = ["contagion", "virulence", "faim", "secheresse", "recolte", "terre", "croissance", "richesse", "accueil", "catastrophe", "guerre", "siege", "revolte", "mer", "chemins", "credit", "oubli"] as const satisfies readonly Facteur[];
 /** L'écart à 1 de chaque facteur, par trace : lu à chaque ville et chaque année, donc à plat et sans objet. */
 const ECART: Record<Facteur, Float64Array> = Object.fromEntries(FACTEURS.map((f) => [f, Float64Array.from(CLES_DE_TRACES, (k) => (TRACES[k].effets[f] ?? 1) - 1)])) as Record<Facteur, Float64Array>;
 const STABILITE = Float64Array.from(CLES_DE_TRACES, (k) => TRACES[k].effets.stabilite ?? 0);
@@ -191,10 +194,20 @@ export function poidsDe(r: ReponsePossible, s: Societe): number {
   return r.base * f;
 }
 
+/** Le réglage `savoirs` simple : les savoirs de V4-343 ne naissent pas, le reste naît comme avant. */
+const SANS_LES_NOUVEAUX = (cle: CleDeTrace) => !estUnNouveauSavoir(cle);
+
+/** Le réglage `savoirs` vivant : un savoir ne naît ni n'arrive là où ce qu'il exige manque (§8.2, §8.4). */
+function admiseIci(state: WorldSimState, monde: MondeSim, i: number): (cle: CleDeTrace) => boolean {
+  if (monde.savoirs !== "alive") return SANS_LES_NOUVEAUX;
+  return (cle) => !estUnSavoir(cle) || peutTenir(villeDuSavoirDe(state, monde, i, cle), cle);
+}
+
 /** La réponse que cette société tire de l'éventail d'une crise, `null` si elle la subit (pur ; `u` dans [0, 1)). */
-export function choisirReponse(crise: Crise, s: Societe, u: number): CleDeTrace | null {
+export function choisirReponse(crise: Crise, s: Societe, u: number, admise: (cle: CleDeTrace) => boolean = SANS_LES_NOUVEAUX): CleDeTrace | null {
   const eventail = REPONSES[crise];
-  const poids = eventail.map((r) => poidsDe(r, s));
+  // V4-343 : une réponse que la ville ne peut tenir pèse zéro ; l'éventail et le tirage restent ceux d'avant.
+  const poids = eventail.map((r) => (admise(r.trace) ? poidsDe(r, s) : 0));
   let reste = u * poids.reduce((x, y) => x + y, POIDS_DE_SUBIR / (1 + 0.3 * Math.min(3, s.vecu)));
   for (let q = 0; q < poids.length; q++) {
     reste -= poids[q];
@@ -252,10 +265,15 @@ export function oter(state: WorldSimState, i: number, cle: CleDeTrace): void {
 }
 
 /** Une ville fondée ou refondée : elle repart de zéro, avec les usages que ses colons apportent de leur mère. */
-export function heriterDesTraces(state: WorldSimState, i: number, mere: number, year: number): void {
+export function heriterDesTraces(state: WorldSimState, i: number, mere: number, year: number, monde?: MondeSim): void {
   const r = state.reponses;
   if (r === undefined) return;
   r.traces[i] = mere < 0 ? [] : r.traces[mere].filter((x) => x[1] >= 0.5).map((x) => [x[0], x[1] * 0.8, year, x[3], 1]);
+  // V4-343 : les colons n'emportent que les savoirs que leur nouvelle ville peut tenir.
+  if (monde?.savoirs === "alive") {
+    const admise = admiseIci(state, monde, i);
+    r.traces[i] = r.traces[i].filter((x) => !SAVOIR[x[0]] || admise(CLES_DE_TRACES[x[0]]!));
+  }
   relireFacteurs(r, i);
   for (let c = 0; c < NC; c++) {
     r.vecu[i * NC + c] = 0;
@@ -423,7 +441,7 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
     const choix = new Map<number, number[]>();
     const repondre = (i: number): number | null => {
       if (i < 0 || !state.sites[i].founded || !eprouver(r, i, c, year)) return null;
-      const cle = choisirReponse(epreuve.crise, societeDe(state, monde, i, c), tirage(graine, i, c));
+      const cle = choisirReponse(epreuve.crise, societeDe(state, monde, i, c), tirage(graine, i, c), admiseIci(state, monde, i));
       r.vecu[i * NC + c] += 1;
       if (cle === null) return null;
       const trace = RANG_DE[cle];
@@ -490,16 +508,18 @@ function parLExode(state: WorldSimState, e: Extract<HistoryEvent, { kind: "exodu
     if (j < 0 || !state.sites[j].founded || tirage(graine, j, 40) >= PAR_L_EXODE) continue;
     const sources = monde.regionVilles[region].filter((i) => i !== j && state.reponses!.traces[i].length > 0);
     const source = sources[Math.floor(tirage(graine, j, 41) * sources.length)];
-    if (source !== undefined) transmettre(state, source, j, tirage(graine, j, 42), 0, 1, year);
+    if (source !== undefined) transmettre(state, monde, source, j, tirage(graine, j, 42), 0, 1, year);
   }
 }
 
 /** `i` offre à `j` l'une de ses traces, prise au hasard ; `j` la prend d'autant plus qu'elle va à ses mœurs. */
-function transmettre(state: WorldSimState, i: number, j: number, lequel: number, u: number, chance: number, year: number): void {
+function transmettre(state: WorldSimState, monde: MondeSim, i: number, j: number, lequel: number, u: number, chance: number, year: number): void {
   const r = state.reponses!;
   const offertes = r.traces[i];
   const x = offertes[Math.floor(lequel * offertes.length)];
   if (x === undefined || x[1] < 0.4 || INTIME[x[0]]) return;
+  // V4-343 : l'art des navires n'entre pas dans une ville sans port.
+  if (monde.savoirs === "alive" && SAVOIR[x[0]] && !admiseIci(state, monde, j)(CLES_DE_TRACES[x[0]]!)) return;
   // Un usage contraire à l'un des siens, bien vivant, ne prend pas.
   for (const y of r.traces[j]) if (y[0] === x[0] || (EXCLUES[x[0]][y[0]] === 1 && y[1] >= x[1])) return;
   let gout = 1;
@@ -521,9 +541,11 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     const usure = PAS_DES_TRACES * USURE * (p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
     let oublie = false;
     const oubli = effetDesInstitutions(state, i, "savoirs") * oubliDesSavoirs(state, i);
+    // V4-343 : l'écrit garde les autres savoirs de la ville (1 sans lui).
+    const ecrit = oubli * r.facteurs[i * PAR_VILLE + RANG_DU_FACTEUR.oubli];
     for (const x of liste) {
       // V4-39 : une école garde les savoirs que la ville a appris ; un tribunal de la foi les use.
-      x[1] -= SAVOIR[x[0]] ? usure * oubli : usure;
+      x[1] -= SAVOIR[x[0]] ? usure * (x[0] === ECRIT ? oubli : ecrit) : usure;
       if (x[1] < OUBLI) oublie = true;
       if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
       if (intimes) for (const [a, v] of POUSSEES_INTIMES[x[0]]) intimes[i * NB_INTIMES + a] = borner(intimes[i * NB_INTIMES + a] + v * x[1], -1, 1);
@@ -542,7 +564,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
       const i = voisins[v];
       if (r.traces[i].length > 0) {
         const chance = VOYAGE * voisins.length * state.economie.ouverture[j] * (1 / (1 + monde.voisinsKm[j][v] / 50)) * (1 + 0.5 * (m?.[j * NB_AXES + 2] ?? 0));
-        transmettre(state, i, j, tirage(graine, j, 51), tirage(graine, j, 52), Math.min(0.9, chance), year);
+        transmettre(state, monde, i, j, tirage(graine, j, 51), tirage(graine, j, 52), Math.min(0.9, chance), year);
       }
     }
     const e = state.politique.maitre[j] ?? -1;
