@@ -34,6 +34,9 @@ Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4
             V4-275 (le savoir comme monnaie, à tout moment)
             V4-276 (concevoir les lois et la contestation) ─▶ V4-277
             V4-278 (concevoir ce qui dépasse les États) ─▶ V4-279
+            puis, après 269 et 276 : V4-280 (famille), V4-281 (travail), V4-282 (envers de la loi), V4-283 (impôt, armée), V4-284 (savoir), V4-287 (information), V4-288 (logement et prix des services)
+Brancher    V4-289 (une route coupée vide l'étal : petit, peut partir tout de suite)
+Éprouver, suite  V4-285 (ranger à part) ─▶ V4-286 (villes voisines), après le banc
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```
@@ -44,6 +47,7 @@ Les conceptions (Fable) peuvent partir tout de suite ; leur code attend le banc.
 
 Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 269) décrivent la même chose sous des angles voisins : ce qu'est un peuple. Pour qu'elles ne posent pas chacune son vocabulaire :
 
+- **L'inventaire d'abord** (demande de l'auteur, 30 décembre : pas de doublon). Chaque conception commence par relever ce que le backlog et le code font déjà sur son sujet, le reprend, et ne conçoit que ce qui manque entre les morceaux. Chaque ticket du thème porte un paragraphe « Déjà là » ; s'il se révèle incomplet, la conception le corrige avant d'aller plus loin.
 - **Un seul jeu d'axes par peuple.** V4-269 pose les valeurs (elles remplacent ou prolongent les dix axes des mœurs) ; V4-276 n'en invente pas d'autres : la forme de société, le régime, l'appartenance et la légitimité se **lisent** sur ces valeurs et sur le journal. V4-278 lit à son tour le régime et les valeurs. L'ordre de conception est donc 269, puis 276, puis 278 ; 272 se cale sur 269.
 - **Une seule liste de groupes.** Les classes, institutions, cultes, clans, bandes et corps de plusieurs villes sont des groupes au même sens : un intérêt, des membres, un poids. V4-276 pose ce sens ; V4-273 (qui est aimé ou haï de quel groupe), V4-275 (quel groupe cherche quel fait) et V4-278 (corps de plusieurs États) le reprennent.
 - **Les personnes viennent après les structures.** V4-267 (les personnes qui pèsent) se conçoit après 276 : un chef de mouvement, un prince qui convoque des états, un prélat qui arbitre sont des rôles que 276 et 278 auront nommés.
@@ -52,13 +56,13 @@ Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 2
 - **Le récit.** Chaque fait nouveau est un fait de plus à donner à un petit modèle. V4-263 dit par quel canal il arrive au jeu ; une conception qui n'a pas de canal le dit.
 - **Les contenus durs** (régimes qui persécutent, purges, misère, prostitution) suivent les réglages de contenu de la partie, comme l'intime : le réglage coupe la mise en scène, jamais les faits.
 
-## Ce qui n'a pas encore de ticket
+## Ce que la relecture a ajouté (30 décembre, « je veux tout » de l'auteur)
 
-- Les recommandations 8 et 9 de l'audit : ranger la carte, le résumé et l'instantané séparément (avant la V5) ; rattraper à la saison les villes voisines de celle du personnage.
-- **La justice** : qui juge, selon quelle procédure, quelles peines. V4-276 dit qui fait la loi, pas comment on l'applique.
-- **L'impôt et la dépense** : ce que le pouvoir prélève sur chaque groupe et ce qu'il en fait (armée, greniers, murs, secours, faste).
-- **Le savoir** : écoles, écrit, techniques qui se répandent ; aujourd'hui seulement des traces de crise.
-- **L'armée** : levée, soldats de métier, mercenaires, et qui la commande.
+- V4-280 la famille et la parenté ; V4-281 le travail et la propriété ; V4-282 l'envers de la loi (les « lieux de résistance » de l'auteur) ; V4-283 l'impôt, la dépense et l'armée ; V4-284 le savoir. Ce sont des conceptions : leur code se découpe en tickets à leur clôture.
+- V4-285 et V4-286 : les recommandations 8 et 9 de l'audit.
+- V4-287 l'information et la parole ; V4-288 le logement et le prix des services (les denrées suivent déjà la ville, pas les services). Les droits selon le genre, le peuple et l'âge, et le statut de la magie, sont dans V4-276 ; les âges de la vie dans V4-280 ; le crédit dans V4-281 ; le soin dans V4-283.
+- **La réputation est faite** (V3.2-165 à 170, `specs/reputation.md`) : aucun ticket ; V4-275 et V4-287 s'en servent.
+- **La justice a déjà son ticket** : V4-47 (fait) donne à chaque ville ses délits, ses peines, le zèle et la corruption de sa garde. Ce qui manque encore, qui juge et selon quelle procédure, se conçoit dans V4-276 avec le régime.
 
 ## Tickets de ce thème
 
@@ -84,3 +88,13 @@ Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 2
 | [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
 | [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
+| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☐ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
+| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☐ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
+| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
+| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
+| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
+| [V4-285](285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change |
+| [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
+| [V4-287](287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
+| [V4-288](288-concevoir-le-logement-et-le-prix-des-services.md) | ☐ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville |
+| [V4-289](289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire |

@@ -46,7 +46,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
-| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 279) |
+| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 289) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -325,6 +325,16 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-277](backlog-v4/14-la-simulation-eprouvee/277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) | V4-276 |
 | [V4-278](backlog-v4/14-la-simulation-eprouvee/278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun | — |
 | [V4-279](backlog-v4/14-la-simulation-eprouvee/279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) | V4-278 |
+| [V4-280](backlog-v4/14-la-simulation-eprouvee/280-concevoir-la-famille-et-la-parente.md) | ☐ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison | — |
+| [V4-281](backlog-v4/14-la-simulation-eprouvee/281-concevoir-le-travail-et-la-propriete.md) | ☐ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi | — |
+| [V4-282](backlog-v4/14-la-simulation-eprouvee/282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve | — |
+| [V4-283](backlog-v4/14-la-simulation-eprouvee/283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes | — |
+| [V4-284](backlog-v4/14-la-simulation-eprouvee/284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent | — |
+| [V4-285](backlog-v4/14-la-simulation-eprouvee/285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change | — |
+| [V4-286](backlog-v4/14-la-simulation-eprouvee/286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage | — |
+| [V4-287](backlog-v4/14-la-simulation-eprouvee/287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire | — |
+| [V4-288](backlog-v4/14-la-simulation-eprouvee/288-concevoir-le-logement-et-le-prix-des-services.md) | ☐ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville | — |
+| [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
 
 ---
 
