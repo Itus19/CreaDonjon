@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 240 | 4 | 95 | 339 | 71 % |
+| Sorts | 241 | 3 | 95 | 339 | 71 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 838 | 189 | 463 | 1490 | 56 % |
+| **Ensemble** | 839 | 188 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 14 |
+| `other` (Autre) | 13 |
 
 ## Règles concernées, par brique
 
@@ -298,9 +298,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 14
+### `other` (Autre) — 13
 
-- Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
@@ -320,9 +319,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 1
+### Sorts non jouables, niveaux 0 à 3 — 0
 
-- niveau 3 : Animation des morts (`animate-dead`), partielle
 
 ## Par classe et par niveau
 
@@ -386,7 +384,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 85 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 75 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 76 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -408,7 +406,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 75 jouable(s) sur 107
 | 0 | 7 | 7 | 100 % |
 | 1 | 15 | 15 | 100 % |
 | 2 | 17 | 17 | 100 % |
-| 3 | 18 | 19 | 95 % |
+| 3 | 19 | 19 | 100 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
 | 6 | 4 | 10 | 40 % |
@@ -644,7 +642,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 50 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 144 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 145 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -665,7 +663,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 144 jouable(s) sur 214
 | 0 | 15 | 15 | 100 % |
 | 1 | 30 | 30 | 100 % |
 | 2 | 34 | 34 | 100 % |
-| 3 | 27 | 28 | 96 % |
+| 3 | 28 | 28 | 100 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
 | 6 | 5 | 19 | 26 % |
