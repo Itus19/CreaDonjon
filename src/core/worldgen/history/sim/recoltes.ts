@@ -11,6 +11,15 @@ import { pille } from "./territoires";
 
 /** V4-333 : ce qu'une razzia ôte à la récolte, faute de bêtes pour labourer. */
 export const PERTE_DU_BETAIL = 0.05;
+function villesRazziees(state: WorldSimState): Set<number> {
+  const out = new Set<number>();
+  for (const b of state.bandes ?? []) {
+    if (!pille(b)) continue;
+    out.add(b.origine);
+    for (const l of b.liens) out.add(l);
+  }
+  return out;
+}
 
 /**
  * V3.2-187 (specs/histoire-du-monde.md §5.2, lignes directrices du ticket) —
@@ -347,6 +356,9 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
     }
   }
 
+  // V4-333 : les villes dont une bande razzie les routes cette année (le réglage `travail` vivant seul).
+  const razziees = monde.travail === "alive" ? villesRazziees(state) : undefined;
+
   // 2. La récolte de chaque ville, à l'automne.
   for (let i = 0; i < n; i++) {
     if (!fondee[i]) continue;
@@ -364,7 +376,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
       indice *= malus;
     }
     // V4-333 (§5.9) : une ville dont une bande razzie les routes a perdu ses bêtes de trait, et laboure moins (choix maison).
-    if (monde.travail === "alive" && (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)))) indice *= 1 - PERTE_DU_BETAIL;
+    if (razziees?.has(i) === true) indice *= 1 - PERTE_DU_BETAIL;
     for (let k = 0; k < TERMES; k++) rec.perte[i * TERMES + k] = PERTE_MEMOIRE * rec.perte[i * TERMES + k] + termes[k];
     if (rec.volcan[i] > 0) rec.volcan[i] -= 1;
     rec.indice[i] = indice;

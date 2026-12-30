@@ -49,7 +49,7 @@ function mortsIci(state: WorldSimState, monde: MondeSim, i: number, v: VilleDeFo
 }
 
 const [PLAFOND, ENCLOSURE] = [CLES_DE_TRACES.indexOf("wage_cap"), CLES_DE_TRACES.indexOf("enclosure")];
-function lesLoisDuTravail(state: WorldSimState, i: number): Pick<VilleDuTravail, "lois"> | Record<string, never> {
+export function lesLoisDuTravail(state: WorldSimState, i: number): Pick<VilleDuTravail, "lois"> | Record<string, never> {
   const traces = state.reponses?.traces[i];
   if (!traces || traces.length === 0) return {};
   const wage_cap = traces.some((x) => x[0] === PLAFOND);
