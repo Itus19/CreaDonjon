@@ -1,3 +1,4 @@
+import { lireLesReglagesDuMonde } from "@/src/server/services/reglagesDuMonde";
 import { sacPourLeNavigateur } from "@/src/server/services/maledictionsEtIdentification";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -120,7 +121,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   ];
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);
   const t = await getTranslations("shell");
-  const [scene, choices, calendar, wiki, quests, nonJouables, reglages] = await Promise.all([
+  const [scene, choices, calendar, wiki, quests, nonJouables, reglages, histoireDuMonde] = await Promise.all([
     loadSceneView(supabase, { campaignId: campaign.id, worldId: world.id, perceivedBy: entityId }),
     listSceneChoices(supabase, world.id),
     getCalendar(supabase, world.id),
@@ -130,6 +131,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     unplayableAmong(supabase, { worldId: world.id, keys: data.ruleKeys, locale }),
     // V3.2-20 : les réglages de la partie (DD et issue des jets), une lecture légère dans la même vague.
     getCampaignTableSettingsRaw(supabase, campaign.id),
+    // V4-277 : ce que l'histoire du monde simule, trois valeurs du bloc, dans la même vague.
+    lireLesReglagesDuMonde(supabase, world.id),
   ]);
   marque("lecteur, scène, wiki, quêtes, règles, réglages");
   // V3.2-105 : les réglages de la partie, déjà lus dans la vague ci-dessus, pour le volet « Réglages ».
@@ -182,7 +185,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
                 solo_destiny: reglagesPartie.solo_destiny,
                 solo_road_danger: reglagesPartie.solo_road_danger,
               },
-              lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null },
+              lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null, histoire: histoireDuMonde },
             }}
           />
         }

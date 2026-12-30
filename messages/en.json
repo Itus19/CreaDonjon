@@ -4253,7 +4253,26 @@
         "prosperity": "Prosperity",
         "crime": "Crime",
         "corruption": "Corruption"
-      }
+      },
+      "pouvoir": "The state's power",
+      "aidePouvoir": "Only in a capital. What is written here overrides the simulation, from the next year of history.",
+      "calcule": "As history has it",
+      "axes": {
+        "lawmaker": "Who makes the law",
+        "voice": "Who has a voice",
+        "belonging": "How one belongs",
+        "selection": "How offices are filled",
+        "popular_vote": "Voting on laws",
+        "powers": "Division of powers",
+        "term": "Length of office",
+        "legitimacy_source": "What it claims to rest on"
+      },
+      "lois": "Laws imposed or lifted",
+      "loi": "Law",
+      "sensLoi": "Imposed or lifted",
+      "posee": "Imposed",
+      "retiree": "Lifted",
+      "ajouterLoi": "+ law"
     },
     "intrigue": {
       "avertissement": "GM only. The engine advances the intrigue every game week; it cannot be edited.",
@@ -6262,6 +6281,34 @@
       "titre": "Game settings",
       "enregistre": "Saved",
       "erreur": "This setting couldn't be saved."
+    },
+    "histoire": {
+      "titre": "The world's history",
+      "aideDepart": "What history simulates. The more it simulates, the longer it takes to compute; everything can be changed during play.",
+      "aideEnCours": "Takes effect from the next year: the past is never rewritten.",
+      "politique": {
+        "titre": "Power and laws",
+        "simple": "Simple",
+        "simpleAide": "States tax, forbid and fall; nobody contests a law.",
+        "alive": "Living",
+        "aliveAide": "Each state has its own regime, which changes with events. People ask for laws and contest them, from petition to revolt, and some peoples live without towns."
+      },
+      "parente": {
+        "titre": "Families",
+        "simple": "Simple",
+        "simpleAide": "People marry and inherit much the same everywhere.",
+        "alive": "Living",
+        "aliveAide": "Who inherits, where couples live and who runs the house depend on each town, and change with it."
+      },
+      "guilde": {
+        "titre": "The adventurers' guild",
+        "none": "None",
+        "noneAide": "Towns pay bounties, with no hall to run them.",
+        "small": "A few halls",
+        "smallAide": "A town that often pays bounties ends up opening an adventurers' hall.",
+        "everywhere": "Everywhere",
+        "everywhereAide": "A single bounty is enough to found a hall."
+      }
     }
   },
   "calculHistoire": {

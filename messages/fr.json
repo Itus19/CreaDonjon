@@ -4255,7 +4255,26 @@
         "prosperity": "Prospérité",
         "crime": "Criminalité",
         "corruption": "Corruption"
-      }
+      },
+      "pouvoir": "Le pouvoir de l'État",
+      "aidePouvoir": "Seulement dans une capitale. Ce qui est écrit ici l'emporte sur le calcul, dès l'année suivante de l'histoire.",
+      "calcule": "Comme l'histoire le veut",
+      "axes": {
+        "lawmaker": "Qui fait la loi",
+        "voice": "Qui a voix",
+        "belonging": "Comment on est des siens",
+        "selection": "Comment on désigne",
+        "popular_vote": "Le vote des lois",
+        "powers": "Le partage des pouvoirs",
+        "term": "La durée des charges",
+        "legitimacy_source": "Ce dont il se réclame"
+      },
+      "lois": "Lois posées ou retirées",
+      "loi": "Loi",
+      "sensLoi": "Posée ou retirée",
+      "posee": "Posée",
+      "retiree": "Retirée",
+      "ajouterLoi": "+ loi"
     },
     "intrigue": {
       "avertissement": "Réservé au MJ. Le moteur fait avancer l'intrigue chaque semaine de jeu ; elle ne s'édite pas.",
@@ -6263,6 +6282,34 @@
       "titre": "Réglages de la partie",
       "enregistre": "Enregistré",
       "erreur": "Ce réglage n'a pas pu être enregistré."
+    },
+    "histoire": {
+      "titre": "L'histoire du monde",
+      "aideDepart": "Ce que l'histoire simule. Plus elle en simule, plus son calcul est long ; tout se change en cours de partie.",
+      "aideEnCours": "Vaut dès l'année suivante : le passé ne se réécrit pas.",
+      "politique": {
+        "titre": "Le pouvoir et les lois",
+        "simple": "Simple",
+        "simpleAide": "Les États taxent, interdisent et tombent ; personne ne conteste une loi.",
+        "alive": "Vivant",
+        "aliveAide": "Chaque État a son régime, qui change avec les faits. On réclame des lois, on les conteste, de la supplique à la révolte, et des peuples vivent sans ville."
+      },
+      "parente": {
+        "titre": "Les familles",
+        "simple": "Simples",
+        "simpleAide": "On s'unit et l'on hérite à peu près partout pareil.",
+        "alive": "Vivantes",
+        "aliveAide": "Qui hérite, où vit le couple et qui commande la maison dépendent de chaque ville, et changent avec elle."
+      },
+      "guilde": {
+        "titre": "La guilde d'aventure",
+        "none": "Aucune",
+        "noneAide": "Les villes paient des primes, sans maison pour les tenir.",
+        "small": "Quelques maisons",
+        "smallAide": "Une ville qui paie souvent des primes finit par ouvrir une maison d'aventure.",
+        "everywhere": "Partout",
+        "everywhereAide": "Une seule prime suffit à faire naître une maison."
+      }
     }
   },
   "calculHistoire": {

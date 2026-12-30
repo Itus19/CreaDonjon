@@ -17,6 +17,8 @@ import { chargerLesEspeces } from "@/lib/histoire/especes";
 import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
 import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
+import ReglagesDuMonde from "@/components/solo/reglages/ReglagesDuMonde";
+import type { ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
 import { memesReglages, type ReglagesDeCarte } from "@/lib/monde/reglagesDeCarte";
 import { useCarteNeuve } from "@/lib/monde/useCarteNeuve";
 import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
@@ -77,6 +79,8 @@ export default function NouvellePartie({
   // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine et les réglages affichés.
   const { carte: neuve, generer: genererLaCarteNeuve, annuler: annulerLaCarteNeuve } = useCarteNeuve();
   const [reglagesDeCarte, setReglagesDeCarte] = useState<ReglagesDeCarte>({});
+  // V4-277 : ce que l'histoire de la carte simule.
+  const [reglagesDuMonde, setReglagesDuMonde] = useState<Reglages>({});
   const [nomPropose, setNomPropose] = useState(nom);
 
   const valeurs: ValeursReglagesPartie = {
@@ -167,7 +171,7 @@ export default function NouvellePartie({
         // V4-41 : les peuples d'une carte importée suivent le choix de l'écran ; ceux d'un monde neuf, leur nom, comme un import qu'on ne retouche pas.
         const importee = source === "carte" ? carte : null;
         const especes = especesChoisies(importee ? especesDesPeuples : choixDOffice(peuplesDeLaCarte(carteDuMonde.json)), importee ? importee.especes : await chargerLesEspeces());
-        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}) });
+        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde });
         // Annulé : rien n'est écrit, l'écran reste tel quel.
         if (!calcule) return;
         const { data } = calcule;
@@ -328,6 +332,19 @@ export default function NouvellePartie({
               ageMinimum={carteDuMonde?.minYears ?? null}
               ageBornes={{ min: WORLD_AGE_MIN, max: WORLD_AGE_MAX }}
             />
+            {(source === "neuf" || source === "carte") && (
+              <Section titre={t("histoire.titre")} aide={t("histoire.aideDepart")}>
+                <ReglagesDuMonde
+                  valeurs={reglagesDuMonde}
+                  occupe={occupe}
+                  onChange={(p) => {
+                    // Comme l'âge du monde : un autre réglage arrête le calcul en cours.
+                    histoire.annuler();
+                    setReglagesDuMonde((avant) => ({ ...avant, ...p }));
+                  }}
+                />
+              </Section>
+            )}
           </>
         }
       />

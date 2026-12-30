@@ -400,6 +400,21 @@ export async function getTonguesForWorld(supabase: TypedClient, worldId: string)
   return ligne ? { tongues: ligne.tongues, seed: ligne.seed } : null;
 }
 
+/** V4-277 — Les réglages de l'histoire d'un monde généré, sans le reste du bloc : quelques octets. `null` pour un monde sans carte, ou pour qui ne peut pas la lire (RLS). */
+export async function getWorldSettingsRaw(supabase: TypedClient, worldId: string): Promise<{ politique: Json | null; parente: Json | null; guilde: Json | null } | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("politique:data->world->politique, parente:data->world->parente, guilde:data->world->guilde, entities!inner(world_id, deleted_at)")
+    .eq("block_type", "generated_world")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .order("created_at")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const ligne = (data as unknown as { politique: Json | null; parente: Json | null; guilde: Json | null }[] | null)?.[0];
+  return ligne ? { politique: ligne.politique, parente: ligne.parente, guilde: ligne.guilde } : null;
+}
+
 /**
  * V4-326 — Les fois au présent du monde généré et ce que chaque ville en
  * pratique, sans le reste du bloc : 25 ko pour Anteau. Le présent vit dans

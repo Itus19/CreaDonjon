@@ -1,5 +1,8 @@
 import { useTranslations } from "next-intl";
 import { REGIME_AGGREGATES, effectiveEquilibrium, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { motDeLAxe } from "@/src/core/worldgen/direLaContestation";
+import { CLES_D_AXES } from "@/src/core/worldgen/regimeAxes";
+import { TRACES } from "@/src/core/worldgen/reponses";
 import { INTEREST_LABELS_FR } from "@/src/core/psyche/interests";
 
 /**
@@ -36,6 +39,18 @@ export default function RegimeView({ data }: { data: RegimeBlockData }) {
           <div className="contents">
             <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("normes")}</dt>
             <dd className="col-span-2 text-ink">{data.norms.map((n) => `${INTEREST_LABELS_FR[n.key]} ${n.value > 0 ? "+" : ""}${n.value}`).join(", ")}</dd>
+          </div>
+        )}
+        {CLES_D_AXES.filter((a) => data.power?.axes[a]).map((a) => (
+          <div key={a} className="contents">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t(`axes.${a}`)}</dt>
+            <dd className="col-span-2 text-ink">{motDeLAxe(a, data.power!.axes[a]!)}</dd>
+          </div>
+        ))}
+        {(data.power?.laws.length ?? 0) > 0 && (
+          <div className="contents">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("lois")}</dt>
+            <dd className="col-span-2 text-ink">{data.power!.laws.map((l) => `${TRACES[l.law].nom} (${t(l.posed ? "posee" : "retiree").toLowerCase()})`).join(", ")}</dd>
           </div>
         )}
       </dl>

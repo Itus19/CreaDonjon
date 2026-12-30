@@ -129,3 +129,8 @@ const MOT_DE_L_AXE: { [A in AxeDuRegime]: Record<Regime[A], string> } = {
   legitimacy_source: { tradition: "il se réclame de la tradition", law: "il se réclame de la loi", person: "il ne se réclame que d'une personne", faith: "il se réclame de la foi", force: "il ne se réclame que de la force", people: "il se réclame du peuple" },
 };
 export const direLAxe = (axe: AxeDuRegime, valeur: string): string => (MOT_DE_L_AXE[axe] as Record<string, string>)[valeur] ?? "le pouvoir n'est plus le même";
+/** La même valeur, pour une liste où l'on choisit : « Une seule personne fait la loi ». */
+export const motDeLAxe = (axe: AxeDuRegime, valeur: string): string => {
+  const mot = valeur === "never" ? "le peuple ne vote pas les lois" : direLAxe(axe, valeur);
+  return `${mot[0]!.toUpperCase()}${mot.slice(1)}`;
+};
