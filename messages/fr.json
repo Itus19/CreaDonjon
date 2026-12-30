@@ -4078,8 +4078,12 @@
     }
   },
   "combatJoueur": {
-    "verbe": {"tenter": "Tenter", "retendre": "Retendre", "ramasser": "Ramasser", "eteindre": "Éteindre", "secouer": "Secouer", "enflammer": "Enflammer"},
+    "verbe": {"tenter": "Tenter", "retendre": "Retendre", "ramasser": "Ramasser", "eteindre": "Éteindre", "secouer": "Secouer", "enflammer": "Enflammer", "couvrir": "Couvrir", "decouvrir": "Découvrir"},
     "coutAction": "Action",
+    "coutInteraction": "Interaction",
+    "couvrirObjet": "Couvrir l'objet de {objet}",
+    "decouvrirObjet": "Découvrir l'objet de {objet}",
+    "erreurCouvrir": "L'objet n'a pas pu être couvert.",
     "dd": "DD {dd}",
     "dansLAuraDe": "Dans l'aura de {nom}",
     "seLiberer": "Se libérer de {zone}",

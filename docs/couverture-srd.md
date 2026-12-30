@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 230 | 14 | 95 | 339 | 68 % |
+| Sorts | 231 | 13 | 95 | 339 | 68 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 828 | 199 | 463 | 1490 | 56 % |
+| **Ensemble** | 829 | 198 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 27 |
+| `other` (Autre) | 26 |
 
 ## Règles concernées, par brique
 
@@ -298,10 +298,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 27
+### `other` (Autre) — 26
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
-- Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
 - Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
@@ -333,10 +332,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 11
+### Sorts non jouables, niveaux 0 à 3 — 10
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
-- niveau 3 : Clignotement (`blink`), partielle
 - niveau 2 : Flamme éternelle (`continual-flame`), partielle
 - niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 3 : Lumière du jour (`daylight`), partielle
@@ -603,7 +601,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 102 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 103 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -626,7 +624,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 0 | 15 | 16 | 94 % |
 | 1 | 20 | 20 | 100 % |
 | 2 | 21 | 24 | 88 % |
-| 3 | 17 | 20 | 85 % |
+| 3 | 18 | 20 | 90 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
 | 6 | 4 | 9 | 44 % |
@@ -667,7 +665,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 48 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 136 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 137 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -688,7 +686,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 136 jouable(s) sur 214
 | 0 | 14 | 15 | 93 % |
 | 1 | 30 | 30 | 100 % |
 | 2 | 30 | 34 | 88 % |
-| 3 | 24 | 28 | 86 % |
+| 3 | 25 | 28 | 89 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
 | 6 | 5 | 19 | 26 % |

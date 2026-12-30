@@ -4076,8 +4076,12 @@
     }
   },
   "combatJoueur": {
-    "verbe": {"tenter": "Attempt", "retendre": "Reset", "ramasser": "Pick up", "eteindre": "Put out", "secouer": "Shake", "enflammer": "Set on fire"},
+    "verbe": {"tenter": "Attempt", "retendre": "Reset", "ramasser": "Pick up", "eteindre": "Put out", "secouer": "Shake", "enflammer": "Set on fire", "couvrir": "Cover", "decouvrir": "Uncover"},
     "coutAction": "Action",
+    "coutInteraction": "Interaction",
+    "couvrirObjet": "Cover the object of {objet}",
+    "decouvrirObjet": "Uncover the object of {objet}",
+    "erreurCouvrir": "The object could not be covered.",
     "dd": "DC {dd}",
     "dansLAuraDe": "In {nom}'s aura",
     "seLiberer": "Break free of {zone}",

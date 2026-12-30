@@ -18,6 +18,7 @@ import { activateFeature } from "@/src/server/services/featureActivation";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { feuALaToileSolo } from "@/src/server/services/toileEnFeu";
+import { couvertureSolo } from "@/src/server/services/objetCouvertSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -49,6 +50,9 @@ export async function objetJeteSolo(
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; enCombat: boolean },
 ): Promise<ObjetJeteJoue | null> {
   if (!p.enCombat) return null;
+  // V4-195 (Ténèbres, Lumière du jour) : « je couvre l'objet », au contact de l'objet du sort.
+  const couverture = await couvertureSolo(supabase, p);
+  if (couverture) return couverture;
   // V4-195 (Toile d'araignée) : « je mets le feu à la toile », une flamme nue en main.
   const feu = await feuALaToileSolo(supabase, p);
   if (feu) return feu;
