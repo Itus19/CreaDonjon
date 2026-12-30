@@ -1,10 +1,10 @@
 import { cranDuTrafic, type CranDuTrafic } from "./crans";
-import { ouvertureDuLien, volumeDuLien, BONUS_D_UNE_ROUTE } from "./economie";
-import { etatsEnGuerre, pairKey, type WorldSimState } from "./etat";
+import { ouvertureDuLien, sousEmbargo, volumeDuLien, BONUS_D_UNE_ROUTE } from "./economie";
+import { etatsEnGuerre, pairKey, type BandeSim, type WorldSimState } from "./etat";
 import { passagesDuDemiLien } from "./migrations";
 import type { MondeSim } from "./monde";
 import { gardeDuLien } from "./garde";
-import { bandeEntre, demiLien, ouvertureSousPression, pille } from "./territoires";
+import { bandeEntre, demiLien, enMer, ouvertureSousPression, pille } from "./territoires";
 
 export { garde, gardeDeLEtat, gardeDuLien, misere } from "./garde";
 
@@ -43,9 +43,19 @@ function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, e
     const jusqua = state.catastrophes.portAbimeJusqua[k];
     return jusqua !== null && jusqua >= annee;
   };
-  const ouverture = ouvertureDuLien(lienFerme(state, annee, i, j), combat(i) || combat(j), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), false);
+  const ouverture = ouvertureDuLien(lienFerme(state, annee, i, j), combat(i) || combat(j), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), sousEmbargo(state, state.politique.maitre[i], state.politique.maitre[j]));
   const l = monde.duDemi[monde.debutLiens[i] + v];
   return volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsKm[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
+}
+
+/** V4-289 — ce qu'une bande laisse passer, au présent, de chaque lien qu'elle tient : de 0,7 à 1 (V4-216). */
+export function resteDeLaBande(state: WorldSimState, monde: MondeSim, bande: BandeSim): number {
+  if (!pille(bande)) return 1;
+  const annee = state.year - 1;
+  const enGuerre = new Set<string>();
+  etatsEnGuerre(state, annee, enGuerre);
+  const debut = monde.debutLiens[bande.origine];
+  return ouvertureSousPression(bande.effectif, bande.liens.reduce((n, x) => n + volumeAuPresent(state, monde, annee, enGuerre, bande.origine, demiLien(monde, bande.origine, x, enMer(bande)) - debut), 0));
 }
 
 /**
@@ -70,7 +80,7 @@ export function traficDuLien(state: WorldSimState, monde: MondeSim, a: string, b
   const libre = volumeAuPresent(state, monde, annee, enGuerre, i, v);
   // V4-216 : ce que la bande qui tient ce lien en détourne, d'après ce qui passe sur tout son territoire.
   const bande = bandeEntre(state, i, j, mer);
-  const volume = bande && pille(bande) ? libre * ouvertureSousPression(bande.effectif, bande.liens.reduce((n, x) => n + volumeAuPresent(state, monde, annee, enGuerre, bande.origine, demiLien(monde, bande.origine, x, mer) - monde.debutLiens[bande.origine]), 0)) : libre;
+  const volume = bande ? libre * resteDeLaBande(state, monde, bande) : libre;
   const passages = passagesDuDemiLien(state, annee, monde, i, v) + passagesDuDemiLien(state, annee, monde, j, w);
   const valeur = trafic(volume, passages);
   return { trafic: valeur, cran: cranDuTrafic(valeur), garde: gardeDuLien(state, i, j) };

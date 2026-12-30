@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as mots from "../../i18n/presentsFr";
 import { estUneArmeOuArmure } from "./narratedItem";
+import { rangerLesFaits } from "../plume/fait";
 import { FAITS_MAX, airDuPresent, decorEnEntrant, faconDeParler, gestesPossibles, humeurDuMoteur, quiEstAppele, reperesEnEntrant, tirerLesPresents, type PresentATirer, type TirageDesPresents } from "./presentsDuTour";
 
 const present = (id: string, archetype: string | null, plus: Partial<PresentATirer> = {}): PresentATirer => ({
@@ -32,6 +33,13 @@ const tours = (n: number, plus: Partial<TirageDesPresents> = {}) => Array.from({
 const tousLesGestes = [...Object.values(mots.GESTES_A_L_OUVRAGE).flat(), ...Object.values(mots.GESTES_PROPRES).flat(), ...mots.GESTES_ATTABLES, ...mots.GESTES_COMMUNS];
 
 describe("tirerLesPresents", () => {
+  it("range chaque fait en données à côté de sa phrase (V4-303)", () => {
+    for (const t of tours(30, { adresseId: "mabelle" })) {
+      const ranges = rangerLesFaits(t.types, t.faits.map((f) => f.texte));
+      expect(ranges?.f.length ?? 0).toBe(t.types.length);
+      expect(new Set(t.types.map((x) => x.acteur!.id))).toEqual(new Set(t.faits.map((f) => f.id)));
+    }
+  });
   it("donne les mêmes faits au même tour, d'autres au suivant", () => {
     expect(tirerLesPresents(auberge("a"))).toEqual(tirerLesPresents(auberge("a")));
     const differents = new Set(tours(10).map((t) => t.faits.map((f) => f.texte).join("|")));

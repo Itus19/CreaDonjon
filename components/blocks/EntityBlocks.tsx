@@ -115,6 +115,7 @@ import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
 import KnownPricesView from "@/components/blocks/KnownPricesView";
@@ -188,6 +189,8 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   intrigue: "Intrigue",
   space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
+  world_pages: "Pages du monde",
+  world_season: "Saison du monde",
   traps: "Pièges",
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
@@ -378,8 +381,8 @@ export function BlockDataEditor({
       );
     }
     case "generated_world": {
-      // G-7b : la carte se lit, elle ne s'édite pas ici ; ses villes naissent à la découverte.
-      const monde = block.data as GeneratedWorldBlockData;
+      // G-7b : la carte se lit, elle ne s'édite pas ici ; ses villes naissent à la découverte. V4-285 : ses pages à côté.
+      const monde = mondeBrutDesBlocs([{ block_type: "generated_world", data: block.data }, ...siblings.map((b) => ({ block_type: b.blockType, data: b.data }))]) as GeneratedWorldBlockData;
       return (
         <p className="text-sm text-ink-soft">
           {monde.world.sites.length} villes sur la carte, dont {monde.places.length} avec leur page ; {monde.world.states.length} États.
@@ -396,10 +399,14 @@ export function BlockDataEditor({
         </p>
       );
     }
+    case "world_pages":
+    case "world_season":
+      // V4-285 : deux parties du monde généré, écrites par le moteur à leur rythme ; elles se lisent avec lui.
+      return <p className="text-sm text-ink-soft">{block.blockType === "world_pages" ? "Les pages déjà nées du monde généré, tenues à jour par le moteur." : "Le présent de l'histoire et l'état de la simulation, tenus à jour par le moteur à chaque saison."}</p>;
     case "map_geometry": {
       // V3.2-141 : posée par l'import, elle ne s'édite pas. V3.2-142 : le MJ y voit toute la carte, dessinée.
       const geo = block.data as MapGeometryBlockData;
-      const monde = siblings.find((b) => b.blockType === "generated_world")?.data as GeneratedWorldBlockData | undefined;
+      const monde = mondeBrutDesBlocs(siblings.map((b) => ({ block_type: b.blockType, data: b.data }))) as GeneratedWorldBlockData | undefined;
       return (
         <div className="flex flex-col gap-2">
           {monde && <CarteDuMondeMj geometry={geo} generated={monde} />}
@@ -667,6 +674,9 @@ export function BarreAjoutBloc({
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
               type !== "map_geometry" &&
+              // V4-285 : les pages et la saison du monde naissent avec lui.
+              type !== "world_pages" &&
+              type !== "world_season" &&
               (!restrictAddableTypes || restrictAddableTypes.includes(type)) &&
               !(
                 (type === "personality" || type === "worldview") &&

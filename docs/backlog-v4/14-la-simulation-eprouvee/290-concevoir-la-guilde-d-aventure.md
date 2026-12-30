@@ -40,6 +40,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Douze genres de quête, chacun né d'un fait du moteur et constaté par une vérification (deux à créer) ; les quêtes que d'autres prennent, et leur issue.
 - Les compagnies : quatre façons d'en être, quatre partages, la loyauté en quatre marches, trois compagnons au plus en jeu ; les compagnies rivales, les noms, les légendes.
 - Trois esquisses d'écran (A recommandée : un onglet « Guilde » du volet « Réputation ») ; les sujets non cités triés ; la face sombre.
-- ADR 0209 (proposée). Le code : V4-352 à V4-355.
+- ADR 0215 (proposée). Le code : V4-352 à V4-355.
 - **Sources.** Paliers et facteur de puissance : SRD 5.2.1. Jeux cités de mémoire. Tous les chiffres sont des choix maison.
 - **Limites dites.** Rien n'est codé ni mesuré. Le temps par tour à quatre n'est pas connu : c'est un critère de V4-354. L'assurance, la rançon, les classements et les tournois sont laissés. Les donjons où mènent les quêtes de reconnaissance : V4-291.

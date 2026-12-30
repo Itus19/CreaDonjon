@@ -2,6 +2,7 @@ import { WORLD_EXPORT_FORMAT_VERSION, type WorldExport } from "../schemas/worldE
 import { defaultBlockDisplay } from "../schemas/blocks/registry";
 import type { TimelineBlockData } from "../schemas/blocks/timeline";
 import type { GeneratedWorldBlockData } from "../schemas/blocks/generatedWorld";
+import { rangerLeMonde } from "./rangementDuMonde";
 import type { MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_ENTITY_NAME, WORLD_TIMELINE_KIND } from "../timeline/worldTimeline";
 import type { AbstractWorld } from "./world";
@@ -85,14 +86,13 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     factions: world.states.map((s) => ({ stateId: s.id, entity: { kind: "entity", id: stateRef(s.id) } })),
     ...(options.chronicle?.summary ? { history: options.chronicle.summary } : {}),
   };
-  blocks.push({
-    entityRef: timelineRef,
-    blockType: "generated_world",
-    display: defaultBlockDisplay("generated_world", "Monde généré"),
-    data: generated,
-    displayOrder: 1,
-    visibilityLevel: "gm",
-  });
+  // V4-285 (ADR 0215) : rangé par rythme d'écriture, la carte, ses pages et sa saison.
+  const range = rangerLeMonde(generated);
+  blocks.push(
+    { entityRef: timelineRef, blockType: "generated_world", display: defaultBlockDisplay("generated_world", "Monde généré"), data: range.carte, displayOrder: 1, visibilityLevel: "gm" },
+    { entityRef: timelineRef, blockType: "world_pages", display: defaultBlockDisplay("world_pages", "Pages du monde"), data: range.pages, displayOrder: 3, visibilityLevel: "gm" },
+    { entityRef: timelineRef, blockType: "world_season", display: defaultBlockDisplay("world_season", "Saison du monde"), data: range.saison, displayOrder: 4, visibilityLevel: "gm" }
+  );
   // V3.2-141 : de quoi dessiner la carte, quand le fichier le permet (ADR 0133).
   if (options.geometry) {
     blocks.push({

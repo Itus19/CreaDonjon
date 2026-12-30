@@ -63,6 +63,9 @@ const NEEDS_SERVER_RESOLUTION: readonly BlockType[] = [
   // generated_world (G-7b) : toute la carte d'un monde généré et les fiches
   // qu'elle a déjà créées. Écarté de la réponse publique avant tout filtrage.
   "generated_world",
+  // world_pages (V4-285) : les fiches que la carte d'un monde généré a déjà créées. Toujours réservé au MJ, et
+  // écarté de la réponse publique avant tout filtrage, comme la carte.
+  "world_pages",
   // intrigue (V3.2-109) : l'état d'une intrigue, qui cite ses protagonistes par
   // identifiant. Toujours réservée au MJ, et écartée de la réponse publique
   // avant tout filtrage, comme la carte d'un monde généré.
@@ -113,6 +116,9 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`),
   // et écarté de la réponse publique avant tout filtrage.
   "map_geometry",
+  // world_season (V4-285) : le présent de l'histoire et l'instantané, par identifiant de ville de la carte,
+  // aucun identifiant d'entité. Toujours réservé au MJ, et écarté de la réponse publique avant tout filtrage.
+  "world_season",
   // traps (V4-96) : les pièges d'un lieu (clés de fiches du SRD, pièce, objet, état),
   // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`), et
   // écarté de la réponse publique avant tout filtrage.

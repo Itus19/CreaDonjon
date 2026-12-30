@@ -52,6 +52,9 @@ function heureDe(v: unknown): GameTime | null {
 
 const enMinutes = (t: GameTime): number => t.day * DAY_MINUTES + t.hour * 60 + t.minute;
 
+/** Ce que les autres événements du tour montrent. */
+const lignes = (tour: readonly JournalEvent[], sauf: JournalEvent): string[] => tour.flatMap((e) => (e.kind === "rule_application" && e !== sauf ? textes(e.payload.changes_text) : []));
+
 /** La scène relevée au début d'un tour, telle que `turnIntent.ts` l'écrit. */
 function sceneAvant(e: JournalEvent): { time: GameTime | null; combat: boolean } | null {
   const before = e.payload.undo_before;
@@ -108,7 +111,9 @@ export function summarizeTurns(events: readonly JournalEvent[], maintenant: Game
     let worldNotes = 0;
     for (const e of tour) {
       if (e.kind === "rule_application") {
-        changes.push(...textes(e.payload.changes_text).filter((l) => !estPhraseDuree(l)));
+        // V4-303 : les suites reprennent tout ce que le monde a dit ; ce qu'un autre événement du tour montre déjà ne se redit pas.
+        const deja = new Set(typeof e.payload.suites_de === "string" ? [...changes, ...lignes(tour, e)] : []);
+        changes.push(...textes(e.payload.changes_text).filter((l) => !estPhraseDuree(l) && !deja.has(l)));
         hints.push(...textes(e.payload.hints_text));
         ignored.push(...textes(e.payload.ignored_text));
       } else if (e.kind === "world_update" && typeof e.payload.note === "string" && e.payload.note !== "" && !demandeHonoree(e)) {

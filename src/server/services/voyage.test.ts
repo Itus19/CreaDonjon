@@ -42,9 +42,16 @@ vi.mock("@/src/server/repos/entities", () => ({
 vi.mock("@/src/server/repos/blocks", () => ({
   // V4-240 : aucune menace dans ce monde.
   listBlocksOfTypeForWorld: async () => [],
-  listBlocksByTypeForEntities: async (_s: unknown, _ids: string[], type: string) => type === "settlement" ? (base.ville ? [{ id: "ville", data: base.ville }] : []) : [
-    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads, ...base.lieux, ...(base.simulation ? { simulation: base.simulation } : {}) } },
-  ],
+  listBlocksByTypeForEntities: async (_s: unknown, _ids: string[], type: string) => (type === "settlement" ? (base.ville ? [{ id: "ville", data: base.ville }] : []) : []),
+  // V4-285 : le monde rangé en trois blocs ; une page née n'écrit que le bloc des pages.
+  listBlocksByTypesForEntities: async () => {
+    const ligne = (id: string, block_type: string, data: unknown) => ({ id, block_type, created_at: "2026-12-30", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
+    return [
+      ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
+      ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [], roads: base.roads, ...(base.lieux.placePages ? { placePages: base.lieux.placePages } : {}) }),
+      ligne("saison", "world_season", { __v: 1, ...(base.simulation ? { simulation: base.simulation } : {}) }),
+    ];
+  },
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
 vi.mock("@/src/server/services/entities", () => ({

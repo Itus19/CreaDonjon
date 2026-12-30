@@ -1,3 +1,4 @@
+import { mondeBrutDesBlocs } from "./rangementDuMonde";
 import { describe, expect, it } from "vitest";
 import { worldToExport } from "./toWorldExport";
 import { MONDE_ESSAI } from "./history/mondeEssai";
@@ -68,9 +69,10 @@ describe("worldToExport", () => {
 
   it("garde la carte entière sur la frise, réservée au MJ, avec les pages déjà créées", () => {
     const frise = exp.entities.find((e) => e.entityKind === WORLD_TIMELINE_KIND);
-    const bloc = exp.blocks.find((b) => b.blockType === "generated_world");
-    expect(bloc).toMatchObject({ entityRef: frise?.ref, visibilityLevel: "gm" });
-    const data = zGeneratedWorldBlockData.parse(bloc?.data);
+    // V4-285 : la carte, ses pages et sa saison, trois blocs de la frise réservés au MJ.
+    for (const type of ["generated_world", "world_pages", "world_season"]) expect(exp.blocks.find((b) => b.blockType === type)).toMatchObject({ entityRef: frise?.ref, visibilityLevel: "gm" });
+    expect(zGeneratedWorldBlockData.parse(exp.blocks.find((b) => b.blockType === "generated_world")?.data).places).toEqual([]);
+    const data = zGeneratedWorldBlockData.parse(mondeBrutDesBlocs(exp.blocks.map((b) => ({ block_type: b.blockType, data: b.data }))));
     expect(data.world.sites).toHaveLength(MONDE_ESSAI.sites.length);
     const hornver = exp.entities.find((e) => e.name === "Hornver");
     expect(data.places).toContainEqual({ siteId: "v-hornver", entity: { kind: "entity", id: hornver?.ref } });
@@ -81,8 +83,8 @@ describe("worldToExport", () => {
 
   it("recale les pages de la carte sur les fiches créées à l'import", () => {
     const idMap = new Map(exp.entities.map((e, k) => [e.ref, `uuid-${k}`]));
-    const bloc = exp.blocks.find((b) => b.blockType === "generated_world");
-    const recale = zGeneratedWorldBlockData.parse(remapEntityIds(bloc?.data, idMap));
+    const recale = zGeneratedWorldBlockData.parse(remapEntityIds(mondeBrutDesBlocs(exp.blocks.map((b) => ({ block_type: b.blockType, data: b.data }))), idMap));
+    expect(recale.places.length).toBeGreaterThan(0);
     for (const p of recale.places) expect(p.entity.id).toMatch(/^uuid-/);
     for (const f of recale.factions) expect(f.entity.id).toMatch(/^uuid-/);
   });

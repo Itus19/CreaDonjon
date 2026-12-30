@@ -34,6 +34,7 @@ import { DEFAULT_THREAT_BLOCK_DATA, zThreatBlockData } from "./threat";
 import { DEFAULT_WRONGS_BLOCK_DATA, zWrongsBlockData } from "./wrongs";
 import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./generatedWorld";
 import { zMapGeometryBlockData, DEFAULT_MAP_GEOMETRY_BLOCK_DATA } from "./mapGeometry";
+import { zWorldPagesBlockData, DEFAULT_WORLD_PAGES_BLOCK_DATA, zWorldSeasonBlockData, DEFAULT_WORLD_SEASON_BLOCK_DATA } from "./mondeRange";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { zTrapsBlockData, DEFAULT_TRAPS_BLOCK_DATA } from "./traps";
 import { zPlaceTraitsBlockData, DEFAULT_PLACE_TRAITS_BLOCK_DATA } from "./placeTraits";
@@ -137,6 +138,11 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * G-7b (ADR 0109) : generated_world — « Monde généré », toute la carte d'un
  * monde créé depuis Azgaar, posée sur la frise du monde, réservée au MJ ;
  * ses villes naissent à la découverte. Jamais dans la palette.
+ * V4-285 (ADR 0215) : world_pages — « Pages du monde », ce qui a déjà sa page
+ * (villes, routes, figures…), et world_season — « Saison du monde », le présent de
+ * l'histoire et l'instantané de la simulation : deux parties du monde généré,
+ * écrites à leur rythme, posées à côté de lui. Toujours réservées au MJ. Jamais
+ * dans la palette.
  * V3.2-124 (ADR 0132) : space_plan — « Plans des pièces », les retouches
  * des plans tirés à la demande (meuble déplacé, retiré, brisé ; objet posé),
  * posé par le moteur, toujours réservé au MJ. Jamais dans la palette.
@@ -195,6 +201,8 @@ export const BLOCK_TYPES = [
   "intrigue",
   "space_plan",
   "map_geometry",
+  "world_pages",
+  "world_season",
   "traps",
   "place_traits",
   "world_magic",
@@ -211,7 +219,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
  * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
  */
-export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat"];
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat"];
 
 /** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
 export function imposedVisibility(
@@ -254,6 +262,8 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   regime: "key_values",
   generated_world: "key_values",
   map_geometry: "key_values",
+  world_pages: "key_values",
+  world_season: "key_values",
   intrigue: "key_values",
   space_plan: "key_values",
   traps: "key_values",
@@ -297,6 +307,8 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   regime: zRegimeBlockData,
   generated_world: zGeneratedWorldBlockData,
   map_geometry: zMapGeometryBlockData,
+  world_pages: zWorldPagesBlockData,
+  world_season: zWorldSeasonBlockData,
   intrigue: zIntrigueBlockData,
   space_plan: zSpacePlanBlockData,
   traps: zTrapsBlockData,
@@ -409,6 +421,8 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   regime: DEFAULT_REGIME_BLOCK_DATA,
   generated_world: DEFAULT_GENERATED_WORLD_BLOCK_DATA,
   map_geometry: DEFAULT_MAP_GEOMETRY_BLOCK_DATA,
+  world_pages: DEFAULT_WORLD_PAGES_BLOCK_DATA,
+  world_season: DEFAULT_WORLD_SEASON_BLOCK_DATA,
   intrigue: DEFAULT_INTRIGUE_BLOCK_DATA,
   space_plan: DEFAULT_SPACE_PLAN_BLOCK_DATA,
   traps: DEFAULT_TRAPS_BLOCK_DATA,

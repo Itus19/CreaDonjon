@@ -24,6 +24,7 @@ import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { getCombatParticipantById, listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { recevoir } from "@/src/server/services/recueilDesFaits";
 import { effetsDesPorteurs, jetsDuPorteur, jouerLaConsequence, porteursDeLaCampagne, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { armeDuPersonnage, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -78,6 +79,7 @@ export async function afflictionsSolo(supabase: TypedClient, p: { ctx: Character
     if ("refus" in r) return { geste, fait: r.refus };
     await consommerUneDose(supabase, p, dose.item.id);
     await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [pj], consequence: { ...consequenceVide(), poser: [r.effet] }, avant: [], note: "Arme enduite", moteur: MOTEUR_DES_AFFLICTIONS });
+    recevoir(r.types);
     return { geste, fait: `${r.fait}${p.enCombat ? " (action Bonus)" : ""}` };
   }
 
@@ -120,8 +122,9 @@ export async function afflictionsSolo(supabase: TypedClient, p: { ctx: Character
   const de = outil.avantage ? Math.max(d20(), d20()) : d20();
   const total = de + bonus;
   const minutes = dureeDeRecolte({ sauvegarde: () => 0, de: (f) => serverRng.nextInt(f) + 1 });
-  const issue = recolterPoison(possible.poison, total, nom);
+  const issue = recolterPoison(possible.poison, total, nom, AFFLICTIONS_SRD, pj.cle);
   if (issue.kind === "impossible") return { geste: null, fait: issue.raison };
+  recevoir(issue.types);
   const faits = [`${nom} travaille ${minutes} minute${minutes > 1 ? "s" : ""} sur ${cible.label}.`, issue.fait];
   if (issue.kind === "dose") {
     await updateCombatParticipant(supabase, cible.id, { resourcesUsed: { ...((cible.resources_used as Record<string, unknown> | null) ?? {}), [POISON_RECUEILLI]: true } as unknown as Json });

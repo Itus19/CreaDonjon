@@ -84,10 +84,10 @@ export async function azgaarFileToWorldExportAvecInstantane(json: unknown, optio
   return avecLInstantaneGarde(azgaarFileToWorldExport(json, { ...options, instantane: true }));
 }
 
-/** L'instantané compressé posé dans le bloc `generated_world` (V3.2-196) ; partagé avec le calcul en Web Worker (V3.2-197). */
+/** L'instantané compressé posé dans le bloc `world_season` (V3.2-196, V4-285) ; partagé avec le calcul en Web Worker (V3.2-197). */
 export async function avecLInstantaneGarde({ data, summary, instantane }: ExportDeCarte): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
   if (!instantane) return { data, summary };
   const simulation = await compresserInstantane(instantane);
-  const blocks = data.blocks.map((b) => (b.blockType === "generated_world" ? { ...b, data: { ...(b.data as Record<string, unknown>), simulation } } : b));
+  const blocks = data.blocks.map((b) => (b.blockType === "world_season" ? { ...b, data: { ...(b.data as Record<string, unknown>), simulation } } : b));
   return { data: { ...data, blocks }, summary };
 }

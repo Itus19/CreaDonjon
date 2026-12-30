@@ -12,6 +12,7 @@ import { familleDuPlat } from "./plats";
 import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, commerceDuMonde, facteurEnBonneMonnaie, facteurPourQuiVend, marchesDuMonde } from "./prix";
 import { coursDe, coursDeLaVille, denreeEnGros } from "./negoce";
 import { reventeIci } from "./comptoir";
+import { GENRES_DE_BANDE } from "../worldgen/bandes";
 import { ENCADRE, INTERDIT, LIBRE, TAXE, TENU } from "../worldgen/vice";
 
 function ville(id: string, biome: Biome, extra: { alt?: number; cote?: boolean; etat?: string; pop?: number } = {}): WorldSite {
@@ -123,6 +124,38 @@ describe("les prix suivent la rareté", () => {
     expect(guerre.iron.raison).toBe("guerre");
     // Ce que la ville produit elle-même ne bouge pas.
     expect(guerre.grain).toEqual(paix.grain);
+  });
+
+  // V4-289 : la ville minière n'est reliée à la plaine que par cette route.
+  const BRIGANDS: NonNullable<NonNullable<HistorySummary["present"]>["bands"]>[number] = ["b-1", GENRES_DE_BANDE.indexOf("brigands"), 40, "mine", 0, ["Maud", "Odon"], [["plaine", "mine – plaine"]], "une grotte"];
+  const RETENUE = histoire({ bands: [BRIGANDS], tolls: [["b-1", 30]] });
+
+  it("une bande qui tient la seule route renchérit ce qui venait d'ailleurs, et la raison la nomme", () => {
+    const libre = marchesDuMonde(MONDE, histoire({}))("plaine")!;
+    const tenue = marchesDuMonde(MONDE, RETENUE)("plaine")!;
+    expect(tenue.iron.facteur).toBeGreaterThan(libre.iron.facteur);
+    expect(tenue.grain).toEqual(libre.grain);
+    expect(tenue.precious).toMatchObject({ niveau: "penurie", raison: "bande", coupure: { genre: "bande", bande: "brigands", chef: "Maud", de: "plaine", a: "mine", ici: true } });
+    expect(faitDuPrixFr("iron", "bande", tenue.precious.coupure)).toBe("C'est cher ici : la route de mine est tenue par la bande de brigands de Maud, et l'arrivée du fer en souffre.");
+    // Plus loin sur le chemin, la raison dit entre quelles villes la route est tenue.
+    const auPort = marchesDuMonde(MONDE, RETENUE)("port")!.iron;
+    expect(faitDuPrixFr("iron", auPort.raison!, auPort.coupure)).toContain("la route entre plaine et mine est tenue");
+    // Un résumé d'avant ce ticket ne dit pas ce que prend la bande : rien ne change.
+    expect(marchesDuMonde(MONDE, histoire({ bands: [BRIGANDS] }))("plaine")).toEqual(libre);
+  });
+
+  it("la bande dispersée par le personnage rouvre la route aussitôt ; seulement blessée, elle la tient encore", () => {
+    const commerce = commerceDuMonde(MONDE, RETENUE);
+    const touchee = (force: number) => [{ genre: "bande_touchee" as const, bande: "b-1", force }];
+    expect(commerce.apresLesFaits(touchee(40)).marche("plaine")).toEqual(marchesDuMonde(MONDE, histoire({}))("plaine"));
+    expect(commerce.apresLesFaits(touchee(5)).marche("plaine")).toEqual(commerce.marche("plaine"));
+    expect(commerce.apresLesFaits([])).toBe(commerce);
+  });
+
+  it("un embargo ferme la route sans guerre, et la raison nomme les deux pays", () => {
+    const m = marchesDuMonde(MONDE, histoire({ embargoes: [["s-a", "s-b"]] }))("plaine")!;
+    expect(m.iron).toMatchObject({ niveau: "rare", raison: "embargo", coupure: { genre: "embargo", qui: "A", aQui: "B" } });
+    expect(ligneDuMarcheFr({ famille: "iron", raison: m.iron.raison!, absente: true, coupure: m.iron.coupure })).toBe("Il n'y a plus rien à vendre ici du côté du fer : « A » ne laisse plus rien passer vers « B », et l'arrivée du fer en souffre.");
   });
 
   it("reste entre 0,5 et 3, famine et guerre comprises", () => {

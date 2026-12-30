@@ -2,7 +2,7 @@
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Objectif.** Faire naître, vivre et tomber la guilde d'aventure dans l'histoire simulée, d'après la conception [V4-290](290-concevoir-la-guilde-d-aventure.md) (`specs/societes.md` §11.2 à §11.4, ADR 0209).
+**Objectif.** Faire naître, vivre et tomber la guilde d'aventure dans l'histoire simulée, d'après la conception [V4-290](290-concevoir-la-guilde-d-aventure.md) (`specs/societes.md` §11.2 à §11.4, ADR 0215).
 
 **Lignes directrices** (Fable, 30 décembre). Noyau pur, tests d'abord :
 1. `adventurers_hall` ajoutée **à la fin** de `INSTITUTIONS` (l'ordre gardé ne change pas) ; sa naissance d'après les primes payées au journal, sa force, son usure.

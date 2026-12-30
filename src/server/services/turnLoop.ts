@@ -173,6 +173,8 @@ import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
+import type { FaitNarrable } from "@/src/core/plume/fait";
+import { faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -402,6 +404,11 @@ export type ServerTurnOutcome = TurnOutcome & {
   indicesRemarques?: { seed: number; text: string }[];
   /** V4-20 — le personnage a changé de lieu, de pièce ou de rue ce tour : la route du tour relit la scène pour l'écran (un drapeau sans donnée). */
   sceneARelire?: true;
+  /**
+   * V4-303 — ce que le monde a fait de ce tour (route, faim, poison, vol, repos…) : déjà dans `changes`, mais dans
+   * aucun événement. Les suites du tour le gardent au journal ; sans récit, c'est le seul endroit où il se lit.
+   */
+  duMonde?: { faits: string[]; types: readonly FaitNarrable[] };
 };
 
 export async function playTurn(
@@ -648,7 +655,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = { ...lu, changes: [...lu.changes, ...ajouts] };
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts], ...(ajouts.length > 0 ? { duMonde: { faits: [...(lu.duMonde?.faits ?? []), ...ajouts], types: lu.duMonde?.types ?? [] } } : {}) };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -736,7 +743,10 @@ async function attaqueEncorePossible(
   return null;
 }
 
-async function applyResolvedTurn(
+/** V4-303 : tout ce que le tour dit passe par un recueil, qui en garde les faits typés. */
+const applyResolvedTurn: typeof appliquerLeTour = (...p) => recueillir(() => appliquerLeTour(...p));
+
+async function appliquerLeTour(
   supabase: TypedClient,
   params: {
     entityId: string;
@@ -1022,18 +1032,22 @@ async function applyResolvedTurn(
     params.choiceKind !== null && combatDuTour !== null && (ctx.sheet.worldCapabilities?.["fall.reduce"] ?? 0) > 0 && chuteDemandee(params.text) !== null
       ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId })
       : null;
+  const corps: FaitNarrable[] = [];
   const milieu =
     params.choiceKind !== null
       ? consequencesDuMilieu({
           ...(tourPourLaChute ? { reactionLibre: reactionLibreCeRound(tourPourLaChute.usage, Number(tourPourLaChute.stamp.split(":")[0])) } : {}),
           texte: params.text,
           nom: ctx.entityName,
+          acteur: lePersonnage(ctx),
+          types: corps,
           capacites: ctx.sheet.worldCapabilities,
           modCon: ctx.sheet.abilities.con.mod,
           enCombat: combatDuTour !== null,
           lancerD6: (n) => rollDice(n, 6, serverRng).total,
         })
       : null;
+  recevoir(corps);
   if (milieu?.reactionPrise && tourPourLaChute) {
     await updateCombatParticipant(supabase, tourPourLaChute.ligne.id, { turnUsage: { ...tourPourLaChute.usage, reaction_at: tourPourLaChute.stamp } as unknown as Json });
   }
@@ -1451,6 +1465,7 @@ async function applyResolvedTurn(
           achat,
           dort: sommeil?.repos === "applique" && !nuit && !hantise?.tourmente,
           entityId: params.entityId,
+          acteur: lePersonnage(ctx),
           campaignId: params.campaignId,
           callerId: params.callerId,
           jetCon,
@@ -1585,7 +1600,9 @@ async function applyResolvedTurn(
       }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
-        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities);
+        const journees: FaitNarrable[] = [];
+        const bilan = finirLesJournees(survie.etat, scene.time.day, jetCon, ctx.sheet.worldCapabilities, journees);
+        recevoir(journees.map((f) => ({ ...f, acteur: lePersonnage(ctx) })));
         survie = { etat: bilan.etat, epuisement: survie.epuisement + bilan.epuisement, faits: [...survie.faits, ...bilan.faits] };
         scene = { ...scene, survival: { ...(scene.survival ?? {}), [params.entityId]: survie.etat } };
       }
@@ -2339,6 +2356,7 @@ async function applyResolvedTurn(
     // verrouille) : la narration, si elle existe, est ajoutee par
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
+    ...(extra.length + horsBudget.length > 0 ? { duMonde: { faits: [...extra, ...horsBudget], types: faitsRecueillis() } } : {}),
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
     ...(sceneDeplacee ? { sceneARelire: true as const } : {}),
     ...(embuscade ? { embuscade: true as const } : {}),

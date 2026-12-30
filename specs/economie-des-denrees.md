@@ -70,11 +70,13 @@ Cinq niveaux, dits en mots : **pénurie, rare, ordinaire, abondant, surabondant*
 abondance = production(biome, relief, côte, fleuve, ressources, réserves de la nature)
           − besoin(population, richesse)
           + apports des routes(volume des liens, abondance chez les voisins)
-          ± présent(famine, guerre, siège, embargo, port abîmé)
+          ± présent(famine, guerre, siège, embargo, port abîmé, bande sur la route)
 ```
 
 - La **production** est une table maison, 13 biomes × familles, corrigée par le relief (la pierre et le fer en montagne, le sel sur la côte ou dans un désert) et par les ressources de V4-40.
 - Les **apports** réutilisent le volume des liens de `sim/economie.ts` : une denrée coule de la ville où elle abonde vers celle où elle manque, et s'amenuise avec la distance. Une route coupée par la guerre n'apporte plus rien.
+- **Une bande qui pille** (V4-289) coûte un cran sur chaque lien qu'elle tient, comme un port abîmé, plus la part que l'histoire lui voit prendre. Dispersée par le personnage, elle ne coûte plus rien aussitôt, sans attendre l'année. **Un embargo** ferme le lien sans guerre.
+- **La raison d'un prix cher** (V4-289) se trouve en refaisant le calcul sans la cause : sans bandes, puis sans embargo. Si le prix baisse, le marché nomme la première coupure sur le chemin de la denrée (« la route de … est tenue par la bande de brigands de … », « « … » ne laisse plus rien passer vers « … » »). Ce sont les seuls noms qu'une raison de prix donne : tout le marché les répète.
 - Le **prix** : facteur de 0,5 (surabondant) à 3 (pénurie), sans recompter la famine ni la guerre, déjà dans l'abondance (la famine garde un prix plancher sur la nourriture, V4-85), puis multiplié par la monnaie (V4-48) et la politique du lieu (§6).
 - **La monnaie** (V4-48) : dans un État qui rogne ses pièces, chaque facteur est encore multiplié par le niveau de ses prix (jusqu'à 2), hors de la fourchette. La revente et les rumeurs comparent en bonne monnaie (`histoire-du-monde.md` §18).
 

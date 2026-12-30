@@ -31,9 +31,15 @@ vi.mock("@/src/server/repos/entities", () => ({
   getEntityById: async () => null,
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async () => {
+  // V4-285 : le monde rangé en trois blocs, lus ensemble.
+  listBlocksByTypesForEntities: async () => {
     base.lectures += 1;
-    return [{ id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: MONDE, places: base.places, factions: [{ stateId: "s-grania", entity: { kind: "entity", id: "f-grania" } }] } }];
+    const ligne = (id: string, block_type: string, data: unknown) => ({ id, block_type, created_at: "2026-12-30", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
+    return [
+      ligne("carte", "generated_world", { __v: 1, world: MONDE, places: [], factions: [] }),
+      ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [{ stateId: "s-grania", entity: { kind: "entity", id: "f-grania" } }] }),
+      ligne("saison", "world_season", { __v: 1 }),
+    ];
   },
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));

@@ -4,7 +4,6 @@ import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
-import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/schemas/blocks/settlement";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
@@ -19,6 +18,7 @@ import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { updateBlockContent } from "@/src/server/services/blocks";
 import { accorderLeRegime } from "@/src/server/services/mondeApresLePresent";
+import { ecrireLeMonde, lireLeMondeEtSesBlocs } from "@/src/server/services/carteDuMonde";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
 
@@ -67,11 +67,10 @@ export async function rattraperLaVilleDeLaScene(
 
   const [fiche] = await listEntitiesByKinds(supabase, p.worldId, [WORLD_TIMELINE_KIND]);
   if (!fiche) return scene;
-  const blocs = await listBlocksByTypesForEntities(supabase, [fiche.id], ["generated_world", "timeline"]);
-  const blocGenere = blocs.find((b) => b.block_type === "generated_world");
-  const genere = zGeneratedWorldBlockData.safeParse(blocGenere?.data);
-  if (!blocGenere || !genere.success || !genere.data.simulation) return scene;
-  const g = genere.data;
+  // V4-285 : le monde rassemblé de ses trois blocs, et la frise, en une lecture.
+  const { carte, blocs } = await lireLeMondeEtSesBlocs(supabase, fiche.id, ["timeline"]);
+  if (!carte?.map.simulation) return scene;
+  const g = carte.map;
   const simulation = g.simulation!;
 
   let instantane;
@@ -90,16 +89,8 @@ export async function rattraperLaVilleDeLaScene(
     const resume = g.history ? resumeApresLeRattrapage(g.history, siteId, presentApres(g.world, etat, r.events), etat.year) : null;
     const base = resume ?? g.history;
     const histoire = base ? avecLaNatureDe(base, siteId, r.changements.nature) : null;
-    const ecrit = await updateBlockContent(supabase, {
-      id: blocGenere.id,
-      expectedVersion: blocGenere.version,
-      display: blocGenere.display,
-      data: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) },
-      visibilityLevel: blocGenere.visibility_level,
-      visibilityScopeId: blocGenere.visibility_scope_id,
-      changedBy: p.userId,
-      sansRevision: true,
-    });
+    // V4-285 : une saison ne change que le présent et l'instantané : seul le bloc de la saison s'écrit.
+    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) }, parties: ["saison"], userId: p.userId });
     if (!ecrit.ok) {
       // Un autre onglet a rattrapé la ville (ou fait passer l'année) : on ne dit rien de ce qu'on n'a pas écrit.
       console.error("Rattrapage de la ville : monde généré non écrit", p.worldId, ecrit.reason);

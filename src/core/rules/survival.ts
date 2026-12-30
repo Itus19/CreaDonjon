@@ -1,3 +1,4 @@
+import { fait, ref, type FaitNarrable, type Ref } from "../plume/fait";
 import { z } from "zod";
 import type { PriceListGroup } from "../schemas/blocks/priceList";
 import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
@@ -89,7 +90,7 @@ export function reposRetireEpuisement(etat: SurvieEtat): boolean {
  * `jourCourant` (exclu). `jetCon` lance la sauvegarde de Constitution et rend
  * son total ; il n'est appelé que quand la règle demande un jet.
  */
-export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number, capacites?: WorldCapabilities): { etat: SurvieEtat; epuisement: number; faits: string[] } {
+export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: () => number, capacites?: WorldCapabilities, /** V4-303 : les faits typés s'y rangent. */ types: FaitNarrable[] = []): { etat: SurvieEtat; epuisement: number; faits: string[] } {
   if (jourCourant <= etat.jour) return { etat, epuisement: 0, faits: [] };
   // V4-172 (Autosubsistance) : les journées passent, sans Épuisement ni soif qui dure.
   if (aLaCapacite(capacites, "sustenance.none")) {
@@ -105,19 +106,18 @@ export function finirLesJournees(etat: SurvieEtat, jourCourant: number, jetCon: 
     if (courant.eauL < EAU_QUOTA_L / 2) {
       epuisement++;
       soifEnCours = true;
-      faits.push(`Fin du jour ${jour} : moins de ${EAU_QUOTA_L / 2} litres d'eau bus, la soif coûte 1 niveau d'Épuisement.`);
+      faits.push(fait(types, { sorte: "soif_du_jour", mesures: { jour, sur: EAU_QUOTA_L / 2, epuisement: 1 } }));
     }
     const joursSansManger = courant.nourritureKg > 0 ? 0 : courant.joursSansManger + 1;
     if (joursSansManger >= JOURS_DE_JEUNE) {
       epuisement++;
-      faits.push(`Fin du jour ${jour} : ${joursSansManger} jours sans manger, 1 niveau d'Épuisement sans jet.`);
+      faits.push(fait(types, { sorte: "jeune", mesures: { jour, jours: joursSansManger, epuisement: 1 } }));
     } else if (courant.nourritureKg < NOURRITURE_QUOTA_KG / 2) {
       const total = jetCon();
       const reussi = total >= DD_MALNUTRITION;
       if (!reussi) epuisement++;
-      faits.push(
-        `Fin du jour ${jour} : trop peu mangé, sauvegarde de Constitution ${total} contre DD ${DD_MALNUTRITION}, ${reussi ? "réussie" : "ratée : 1 niveau d'Épuisement"}.`
-      );
+      const issue = reussi ? { issue: "reussite" as const } : { issue: "echec" as const };
+      faits.push(fait(types, { sorte: "faim_du_jour", sauvegarde: "Constitution", mesures: { jour, total, dd: DD_MALNUTRITION, ...(reussi ? {} : { epuisement: 1 }) }, ...issue }));
     }
     courant = { jour: jour + 1, eauL: 0, nourritureKg: 0, joursSansManger, soifEnCours };
   }
@@ -260,6 +260,9 @@ export function consequencesDuMilieu(p: {
   modCon: number;
   enCombat: boolean;
   lancerD6: (nombre: number) => number;
+  /** V4-303 : qui tombe ; les faits typés se rangent dans `types`. */
+  acteur?: Ref;
+  types?: FaitNarrable[];
   /** V4-172 (Chute ralentie) : en combat, la Réaction du personnage est-elle encore libre ? Absent : oui (hors combat). */
   reactionLibre?: boolean;
 }): { degats: number | null; aTerre: boolean; faits: string[]; reactionPrise: boolean } {
@@ -268,9 +271,11 @@ export function consequencesDuMilieu(p: {
   let aTerre = false;
   let reactionPrise = false;
   const metres = chuteDemandee(p.texte);
+  const types = p.types ?? [];
+  const acteur = p.acteur ?? ref("", p.nom);
   if (metres !== null) {
     const chute = degatsDeChute({ metres, capacites: p.capacites });
-    if (chute.lente) faits.push(`${p.nom} descend lentement de ${metres} m (chute lente) : aucun dégât, toujours debout.`);
+    if (chute.lente) faits.push(fait(types, { sorte: "chute_lente", acteur, mesures: { metres } }));
     else if (chute.des > 0) {
       const lances = p.lancerD6(chute.des);
       // V4-172 (Chute ralentie) : la Réaction du moine retire 5 × son niveau de Moine aux dégâts.
@@ -280,9 +285,13 @@ export function consequencesDuMilieu(p: {
       degats = lances - amorti;
       aTerre = p.enCombat && degats > 0;
       faits.push(
-        amorti > 0
-          ? `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${lances}, ${amorti} amortis par Chute ralentie (Réaction) : ${degats} dégâts contondants${aTerre ? ", à terre à l'arrivée" : ""}.`
-          : `${p.nom} tombe de ${metres} m : ${chute.des}d6 = ${degats} dégâts contondants, à terre à l'arrivée.`
+        fait(types, {
+          sorte: "chute",
+          acteur,
+          mesures: { metres, degats },
+          chiffres: `${chute.des}d6 = ${lances}${amorti > 0 ? `, ${amorti} amortis par Chute ralentie (Réaction)` : ""}`,
+          ...(aTerre || amorti === 0 ? { circonstances: ["a_terre" as const] } : {}),
+        })
       );
     }
   }
