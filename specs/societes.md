@@ -613,7 +613,7 @@ C'est ce sens que reprennent V4-273 (qui est aimé ou haï de quel groupe), V4-2
 
 ### 2.3 La forme de société
 
-Une ville n'est pas toujours faite d'ordres. `formeDeSociete(ville)` lit sa forme sur ce qui existe, jamais sur un tirage : sa taille, ses valeurs, ses parts, sa servitude, ses institutions. Neuf formes, fermées ; la première dont les conditions tiennent l'emporte, dans cet ordre.
+Une ville n'est pas toujours faite d'ordres. `formeDeSociete(ville)` lit sa forme sur ce qui existe, jamais sur un tirage : sa taille, ses valeurs, ses parts, sa servitude, ses institutions. Huit formes, fermées ; la première dont les conditions tiennent l'emporte, dans cet ordre.
 
 | Forme | Ce qui la fait | Les groupes qui y portent les intérêts | Ce qui y tient lieu de loi |
 |---|---|---|---|
@@ -625,6 +625,8 @@ Une ville n'est pas toujours faite d'ordres. `formeDeSociete(ville)` lit sa form
 | `merchant` marchande | `commerce` haute, guildes fortes, ville riche | les guildes, les métiers, les maisons marchandes | la charte, le contrat |
 | `scribal` tenue par des scribes | `law` haute, `knowledge` haute, emprise haute, une école | les charges, les lettrés | la loi écrite et l'examen |
 | `orders` à ordres | tout le reste : c'est la société d'aujourd'hui | les cinq parts, telles quelles | la loi du prince et la coutume |
+
+*Lot 1 de V4-277* : « haute » veut dire 0,4 pour les mœurs et 0,2 pour les valeurs nouvelles, qui bougent dans une bande plus étroite sur Anteau ; 0,5 pour la pureté et le rang d'une société de castes, qui doit rester rare. Une société de maisons qui n'en nomme aucune en a une par cent cinquante âmes, de deux à six.
 
 **Ce que deviennent les cinq parts.** Elles restent la **mesure** : tout ce qui les lit (la richesse, la condition des gens, les institutions) continue de les lire. La forme dit seulement **quels groupes parlent** : dans une société de lignages, une loi ne lèse pas « qui travaille », elle lèse telle maison. Les cinq parts sont donc gardées comme un cas, la société à ordres, et comme une mesure partout.
 
@@ -673,6 +675,8 @@ Huit petits entiers par État sont **gardés**, parce qu'un régime dépend du c
 | la mort de la personne sur qui tout reposait (`legitimacy_source` : une personne) | une crise de succession, toujours | choix maison |
 
 **Les restes.** Un régime qui change laisse un vestige : un vieux conseil sans pouvoir, une charte qu'on invoque encore, un titre vide. Trois au plus par État (l'axe, son ancienne valeur, l'année), gardés. Un vestige se réveille : un groupe qui conteste s'en réclame, et sa demande en est plus légitime.
+
+*Lot 1 de V4-277* : quand aucun des quatorze noms ne convient (un conseil de maîtres d'esclaves, des représentants élus sans trône), le régime n'a pas de mot, et l'on dit seulement qui fait la loi et qui a voix. L'écart d'un cran au départ ne touche que les axes qui ont des crans (le vote, le nombre de mains, le mandat), et un État sur deux environ.
 
 **Ce que chaque axe change.**
 
@@ -836,6 +840,8 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 | la charte | une révolte gagnée, ou un pouvoir faible qui cède | la trace « charte de franchises », et le régime se déplace (§2.4) |
 | la scission | un groupe d'un autre peuple, une ville loin de la capitale | la sécession, par sa porte actuelle |
 | le départ | personne ne cède, la route est ouverte | une migration ; la ville perd des gens et des métiers |
+
+**Trois bornes, posées au réglage** (V4-277, lot 3 ; choix maison). Un tort léger, sans norme violée ni attente déçue, ne dépasse pas la supplique ; une supplique sans réponse s'oublie après quinze ans ; des meneurs achetés se taisent dix ans, des meneurs pris, vingt, puis le murmure reprend. Sans elles, les mêmes villes contestaient les mêmes lois sans fin.
 
 **Ce qui se garde** : les contestations en cours, quatre au plus par État : la ville, le groupe, la loi, le degré, l'année. Une contestation finie n'est plus qu'un fait du journal.
 

@@ -25,7 +25,7 @@ describe.skipIf(!hasCreds)("les données du modèle du monde (V3.1-185, integrat
   const ids: Record<string, string> = {};
   const client = () => gm.client as unknown as SupabaseClient<Database>;
 
-  async function personnage(slug: string, classe: string, niveau: number, extra: { subclass?: string; known?: string[] } = {}) {
+  async function personnage(slug: string, classe: string, niveau: number, extra: { subclass?: string; known?: string[]; arme?: string } = {}) {
     const { data: e } = await admin.from("entities").insert({ world_id: worldId, slug, name: slug, entity_kind: "character", created_by: gm.id }).select("id").single();
     const blocs: Database["public"]["Tables"]["blocks"]["Insert"][] = [{
       entity_id: e!.id, block_type: "character", display: { label: "Personnage", layout: "character" }, created_by: gm.id, visibility_level: "players",
@@ -35,6 +35,12 @@ describe.skipIf(!hasCreds)("les données du modèle du monde (V3.1-185, integrat
       blocs.push({
         entity_id: e!.id, block_type: "spellcasting", display: { label: "Incantation", layout: "spellcasting" }, created_by: gm.id, visibility_level: "players",
         data: { __v: 1, sources: [{ class: classe, ability: "int" }], known: extra.known.map((k) => ({ ref: { kind: "rule", key: k }, origin: "granted" })), prepared: [], slot_override: null } as unknown as Json,
+      });
+    }
+    if (extra.arme) {
+      blocs.push({
+        entity_id: e!.id, block_type: "inventory", display: { label: "Inventaire", layout: "inventory" }, created_by: gm.id, visibility_level: "players",
+        data: { __v: 1, items: [{ id: "arme", ref: { kind: "rule", key: extra.arme }, qty: 1, equipped: true, slot: "main_hand" }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } } as unknown as Json,
       });
     }
     const { error } = await admin.from("blocks").insert(blocs);
@@ -53,7 +59,7 @@ describe.skipIf(!hasCreds)("les données du modèle du monde (V3.1-185, integrat
     const { data: campaign } = await admin.from("campaigns").insert({ world_id: worldId, name: "Campagne", ruleset_id: official!.id, mode: "campaign", gm_user_id: gm.id }).select("id").single();
     campaignId = campaign!.id;
     await personnage("sylve", "druid", 2);
-    await personnage("aldric", "paladin", 5, { subclass: "oath-of-devotion" });
+    await personnage("aldric", "paladin", 5, { subclass: "oath-of-devotion", arme: "longsword" });
     await personnage("grom", "barbarian", 15);
   }, 120000);
 
@@ -85,6 +91,7 @@ describe.skipIf(!hasCreds)("les données du modèle du monde (V3.1-185, integrat
     expect(await activer("aldric", "paladin-lay-on-hands", "lay-on-hands", { amount: 26 })).toMatchObject({ ok: false });
   }, 120000);
 
+  // V4-146 : l'effet se lie à l'arme tenue ; sans arme en main, il est refusé.
   it("Arme sacrée : l'effet qui dure fait de son porteur une source de lumière (6 m vive, 6 m faible)", async () => {
     expect((await fiche("aldric")).sheet.light).toBeNull();
     const r = await activer("aldric", "devotion-sacred-weapon", "sacred-weapon");

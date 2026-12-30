@@ -85,12 +85,13 @@ describe.skipIf(!hasCreds)("les actions modifiées du SRD (V3.1-167, integration
 
   // V4-169 : relu sur le relevé du 12 décembre (docs/couverture-srd.md) ; le sort Bouclier (V4-150), Arme sacrée (V4-146)
   // et la Métamagie (V4-134) sont devenus jouables. Abjuration d'ennemis garde une lacune.
-  it("la couverture se lit : Bouclier, Arme sacrée et Métamagie jouables, Abjuration d'ennemis partielle", async () => {
+  it("la couverture se lit : Bouclier, Arme sacrée, Métamagie et Abjuration d'ennemis jouables", async () => {
     const etat = async (k: string) => (await getRuleEntryForWorld(client(), worldId, k, "fr"))?.coverage?.state;
     expect(await etat("shield-spell")).toBe("playable");
     // V4-169 : l’ancienne fiche « shield » du SRD 2014 a quitté la base au réimport ; la clé ne désigne plus que l’armure, sans couverture.
     expect(await etat("devotion-sacred-weapon")).toBe("playable");
     expect(await etat("sorcerer-metamagic")).toBe("playable");
-    expect(await etat("paladin-abjure-foes")).toBe("partial");
+    // V4-191 : jouable depuis les dernières aptitudes de classe.
+    expect(await etat("paladin-abjure-foes")).toBe("playable");
   });
 });

@@ -1218,7 +1218,7 @@ Un monopole ou une régie porte d'abord sur ce que donne la terre (sel, métal, 
 
 ### 28.2 Ce que fait un édit, et comment il finit
 
-Chaque année, il rapporte au trésor (de 0,02 à 0,06 année de recette), pèse sur la stabilité et un peu sur la richesse des villes (`EFFETS_DANS_L_HISTOIRE`). Chaque taxe compte pour un dixième de plus dans les prix qui font éclater la révolte de l'impôt (§18.1).
+Chaque année, il rapporte au trésor (de 0,02 à 0,06 année de recette, `RECETTE_DANS_L_HISTOIRE`). Depuis V4-277, il ne coûte plus par nature ni stabilité ni richesse : ce qu'il fait, il le fait à des groupes (`worldgen/lois.ts`, `specs/societes.md` §2.7). Chaque taxe compte pour un dixième de plus dans les prix qui font éclater la révolte de l'impôt (§18.1).
 
 Il est levé après quelques années sans sa crise : une pour une réquisition, trois pour un prix fixé, cinq pour un interdit, quinze à quarante-cinq pour une recette. Au bout de 120 ans, il tombe en désuétude.
 

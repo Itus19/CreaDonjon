@@ -110,7 +110,8 @@ export function chanceDeLaPurge(p: { pouvoirSansPartage: boolean; liberte: numbe
   return p.pouvoirSansPartage ? PURGE_POUVOIR : p.liberte <= PURGE_AUTORITE ? PURGE_MOEURS : 0;
 }
 
-function marquer(state: WorldSimState, i: number, year: number, forme: FormeDeMarque, force: number, auteur: number, peuple: number): void {
+/** Écrit une marque sur la ville `i` ; la plus légère s'en va au-delà du plafond. */
+export function marquer(state: WorldSimState, i: number, year: number, forme: FormeDeMarque, force: number, auteur: number, peuple: number): void {
   const liste = state.violences!.marques[i];
   liste.push([year, FORMES_DE_MARQUE.indexOf(forme), Math.min(1, force), auteur, peuple]);
   if (liste.length <= MARQUES_MAX) return;
