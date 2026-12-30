@@ -67,6 +67,8 @@ La conception en tire une **échelle** fermée (murmure, résistance du quotidie
 
 **À rendre.** Une section de `specs/histoire-du-monde.md` et une de `specs/vie-du-monde.md` ; le tableau des effets avec ses sources ; un ADR si les cinq parts changent ; les lignes directrices de V4-277. Les questions qui demandent un choix de l'auteur sont posées à part, avec une recommandation.
 
+**Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Le bloc « Régime » de chaque ville (`worldgen/regime.ts`, `specs/vie-du-monde.md` §11) tient déjà sept agrégats, dont la **légitimité**, l'**emprise**, la cohésion, le crime et la corruption, jusqu'à quatre **groupes d'intérêt** tirés des métiers avec leur satisfaction, et des normes par centre d'intérêt. La légitimité et l'emprise de ce ticket sont ces agrégats-là, auxquels on ajoute leur **source** ; les groupes partent de ces groupes d'intérêt et des classes et institutions de V4-39. La loi de chaque ville et ses peines : V4-47. Les lois de succession et qui peut régner : V4-44. Les édits : V4-87. Les réponses aux crises : V4-36. Une cause pour chaque fait politique : V4-231. Ce ticket relie ces morceaux et comble ce qui manque entre eux ; il ne pose pas un second régime à côté du premier.
+
 **Critères d'acceptation**
 - [ ] Chaque effet du tableau porte une source vérifiée ou « choix maison ».
 - [ ] Au moins une forme de société sans classes et une sans État sont décrites de bout en bout : leurs groupes, ce qui y tient lieu de loi, comment on y conteste.

@@ -10,6 +10,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Les mondes déjà simulés ne changent pas : le penchant ne s'applique qu'à une histoire neuve.
 - Se conçoit avec V4-269 (mêmes valeurs) : si V4-269 n'est pas tranché, le ticket ne couvre que les axes actuels et laisse la table extensible par la fin.
 
+**Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). V4-40 (fait) fait déjà peser le milieu sur l'histoire : fertilité, ressources, métiers, et les **mœurs des villes isolées** qui dérivent à part. Ce ticket ne touche que le tirage de départ et ne refait pas cette dérive.
+
 **Critères d'acceptation**
 - [ ] Sur dix graines, les peuples des pays chauds sont en moyenne moins couverts que ceux des pays froids, sans que ce soit vrai de tous (banc, lecture).
 - [ ] Sans climat connu (monde d'essai), le tirage est celui d'aujourd'hui (test).
