@@ -1,4 +1,5 @@
 import { clamp } from "../psyche/apply";
+import { jugementDuDelit, type DelitDeCoutume } from "./coutumes";
 import { raisonDuZele, zeleDuTrone } from "./troneEnVille";
 import type { DeedKind } from "../reputation/natures";
 import { SeededRng } from "../dice/rng";
@@ -23,8 +24,13 @@ import { deriveSeed } from "./seed";
  */
 
 /** L'ordre des clés est celui de l'affichage. Elles servent aussi de facettes découvertes (`law:theft`). */
-export const DELITS = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
+export const DELITS_DE_LOI = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
+type DelitDeLoi = (typeof DELITS_DE_LOI)[number];
+/** V4-270 (`specs/societes.md` §1.4) — les cinq délits de coutume, à la fin : ils n'existent dans une ville que si une pratique qui y mène y est punie. */
+export const DELITS_DE_COUTUME = ["indecency", "perjury", "forbidden_fare", "outrage_to_dead", "breach_of_hospitality"] as const satisfies readonly DelitDeCoutume[];
+export const DELITS = [...DELITS_DE_LOI, ...DELITS_DE_COUTUME] as const;
 export type Delit = (typeof DELITS)[number];
+const deCoutume = (d: Delit): d is DelitDeCoutume => (DELITS_DE_COUTUME as readonly string[]).includes(d);
 
 /** De la plus légère à la plus lourde. */
 export const PEINES = ["tolerated", "fine", "jail", "banishment", "death"] as const;
@@ -65,7 +71,7 @@ interface DelitDef {
   plafond?: Peine;
 }
 
-const DEFS: Record<Delit, DelitDef> = {
+const DEFS: Record<DelitDeLoi, DelitDef> = {
   murder: { nom: "Meurtre", avecArticle: "le meurtre", base: 0.8, moeurs: { freedom: -0.35, warlike: 0.15, mutual_aid: 0.1 }, amendeCp: 20_000, plancher: "jail" },
   assault: { nom: "Coups et blessures", avecArticle: "les coups et blessures", base: -0.12, moeurs: { warlike: -0.5, freedom: -0.25 }, amendeCp: 500, plancher: "tolerated" },
   theft: { nom: "Vol", avecArticle: "le vol", base: 0.02, moeurs: { freedom: -0.45, mutual_aid: 0.2, novelty: -0.15 }, traces: { debt_relief: -0.1 }, amendeCp: 1_000, plancher: "fine" },
@@ -79,8 +85,21 @@ const DEFS: Record<Delit, DelitDef> = {
   forbidden_union: { nom: "Union hors de l'usage", avecArticle: "les unions hors de l'usage", base: -0.75, moeurs: { freedom: -0.35, piety: 0.25 }, intimes: { acceptance: -0.45, couple: -0.25, pleasure: -0.35 }, traces: { inquisition: 0.25, chaste_orders: 0.15, imposed_unions: 0.2, free_unions: -0.4 }, amendeCp: 1_000, plancher: "tolerated", plafond: "banishment" },
 };
 
-export const nomDuDelit = (d: Delit): string => DEFS[d].nom;
-export const delitAvecArticle = (d: Delit): string => DEFS[d].avecArticle;
+/** V4-270 — les délits de coutume : leur nom, et leur amende de base en cuivre. La peine vient du jugement de la pratique. */
+const COUTUMES: Record<DelitDeCoutume, Pick<DelitDef, "nom" | "avecArticle" | "amendeCp">> = {
+  indecency: { nom: "Indécence", avecArticle: "l'indécence", amendeCp: 500 },
+  perjury: { nom: "Parjure", avecArticle: "le parjure", amendeCp: 2_000 },
+  forbidden_fare: { nom: "Table interdite", avecArticle: "la table interdite", amendeCp: 300 },
+  outrage_to_dead: { nom: "Outrage aux morts", avecArticle: "l'outrage aux morts", amendeCp: 1_500 },
+  breach_of_hospitality: { nom: "Hospitalité rompue", avecArticle: "l'hospitalité rompue", amendeCp: 2_500 },
+};
+const nomsDe = (d: Delit) => (deCoutume(d) ? COUTUMES[d] : DEFS[d]);
+export const nomDuDelit = (d: Delit): string => nomsDe(d).nom;
+export const delitAvecArticle = (d: Delit): string => nomsDe(d).avecArticle;
+/** V4-270 — un délit de coutume que la ville tolère n'existe pas chez elle : sa page ne le montre pas. */
+export const existeIci = (d: Delit, peines: Partial<Record<Delit, Peine>>): boolean => !deCoutume(d) || (peines[d] !== undefined && peines[d] !== "tolerated");
+/** Les délits qui existent dans cette ville, dans l'ordre de `DELITS`. */
+export const delitsDeLaVille = (loi: Pick<LoiDeLaVille, "peines">): Delit[] => DELITS.filter((d) => existeIci(d, loi.peines));
 
 /** Ce que l'emprise du pouvoir et quelques traces ajoutent à toutes les peines. */
 const POIDS_DE_L_EMPRISE = 0.3;
@@ -129,7 +148,7 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
 
   const peines = {} as Record<Delit, Peine>;
   const amendesCp = {} as Record<Delit, number>;
-  for (const d of DELITS) {
+  for (const d of DELITS_DE_LOI) {
     const def = DEFS[d];
     const rng = new SeededRng(deriveSeed(ville.seed, "loi", d));
     const ecart = ((rng.nextInt(2_001) - 1_000) / 1_000) * ECART_LOCAL;
@@ -139,6 +158,16 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
     peines[d] = rangDePeine(peine) < rangDePeine(def.plancher) ? (def.plancher === "jail" && sansGeole ? "banishment" : def.plancher) : peine;
     // En pièces d'or entières : une amende se dit et se paie d'un geste.
     amendesCp[d] = Math.max(100, Math.round((def.amendeCp * RICHESSE[ville.wealth] * (1 + clamp(score, -0.5, 1))) / 100) * 100);
+  }
+
+  // V4-270 : un délit de coutume n'a de peine que si sa pratique y est punie ; l'impensable prend la peine la plus lourde que la ville connaisse.
+  const plusLourde = DELITS_DE_LOI.reduce((m, d) => Math.max(m, rangDePeine(peines[d])), rangDePeine("fine"));
+  for (const d of DELITS_DE_COUTUME) {
+    const j = jugementDuDelit(d, ville);
+    const punie = j !== null && (j.cran === "punished" || j.cran === "unthinkable");
+    const peine: Peine = !punie ? "tolerated" : j!.cran === "unthinkable" ? PEINES[Math.max(plusLourde, rangDePeine("jail"))]! : j!.reprobation < 0.9 ? "fine" : sansGeole || ferme ? "banishment" : "jail";
+    peines[d] = peine === "jail" && sansGeole ? "banishment" : peine;
+    amendesCp[d] = Math.max(100, Math.round((COUTUMES[d].amendeCp * RICHESSE[ville.wealth]) / 100) * 100);
   }
 
   const corruption = clamp((jour.corruption + 100) / 200 + (traces.has("charter") ? -0.1 : 0), 0, 1);
@@ -159,7 +188,7 @@ export const peineEnMots = (p: Peine): string => PEINE_EN_MOTS[p];
 /** Du plus lourd au plus léger, les délits de même peine ensemble : « mort : meurtre ; geôle : vol, évasion ». */
 export function peinesGroupees(peines: Partial<Record<Delit, Peine>>): { peine: Peine; delits: Delit[] }[] {
   return [...PEINES].reverse().flatMap((peine) => {
-    const delits = DELITS.filter((d) => peines[d] === peine);
+    const delits = DELITS.filter((d) => peines[d] === peine && existeIci(d, peines));
     return delits.length === 0 ? [] : [{ peine, delits }];
   });
 }

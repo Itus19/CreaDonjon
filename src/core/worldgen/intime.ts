@@ -71,6 +71,8 @@ export interface SocieteIntime {
   traces?: readonly Pick<TracePresente, "key">[] | undefined;
   /** V4-217 : la loi de l'État sur les commerces de l'ombre. */
   vice?: { laws: readonly number[] } | undefined;
+  /** V4-270 : les valeurs nouvelles ; la pudeur se lit sur la valeur `modesty` quand elle existe. */
+  values?: readonly number[] | undefined;
 }
 
 const cran = <T,>(v: number, seuils: readonly number[], mots: readonly T[]): T => mots[seuils.filter((s) => v >= s).length]!;
@@ -94,7 +96,8 @@ export function usagesDeLIntime(s: SocieteIntime | null | undefined): UsagesDeLI
     // Qui arrange : le pouvoir là où on obéit, le temple là où on prie, sinon les familles.
     arranged_by: garde("imposed_unions") ? "state" : choix >= 0.1 || garde("free_unions") ? "persons" : axe("freedom") <= -0.45 ? "state" : axe("piety") >= 0.4 ? "temple" : "families",
     acceptance: cran(accueil, [-0.45, -0.1, 0.25], USAGES.acceptance),
-    modesty: cran(0.6 * plaisir + 0.2 * axe("novelty") - 0.2 * axe("piety"), [-0.25, 0.2], USAGES.modesty),
+    // V4-270 : la pudeur se lit sur la valeur du corps couvert ou montré ; dans un monde plus ancien, elle se déduit comme avant.
+    modesty: cran(s.values ? s.values[0]! / 10 /* `modesty`, rang 0 de NOUVELLES_VALEURS */ : 0.6 * plaisir + 0.2 * axe("novelty") - 0.2 * axe("piety"), [-0.25, 0.2], USAGES.modesty),
     pleasure: cran(plaisir, [-0.3, 0.3], USAGES.pleasure),
     separation: cran(0.5 * choix + 0.4 * axe("freedom") - 0.4 * axe("piety"), [-0.25, 0.2], USAGES.separation),
     children: cran(0.4 * couple + 0.4 * axe("mutual_aid") + 0.2 * plaisir, [-0.25, 0.1], USAGES.children),

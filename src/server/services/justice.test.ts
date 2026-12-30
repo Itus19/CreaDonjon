@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { Mores } from "@/src/core/worldgen/moeurs";
-import { DELITS } from "@/src/core/worldgen/loi";
+import { DELITS_DE_LOI } from "@/src/core/worldgen/loi";
 import type { Affaire } from "@/src/core/reputation/justice";
 import type { ActeVu } from "./justice";
 
@@ -112,7 +112,7 @@ describe("suivreLaJustice — V4-47", () => {
   it("demander la loi l'apprend, une seule fois", async () => {
     const { faits } = await suivre(scene(DURES), "Je demande à l'aubergiste quelles sont les lois ici.");
     expect(faits[0]).toContain("On y met au cachot pour");
-    expect(revele.mock.calls[0]![1].facets).toHaveLength(DELITS.length);
+    expect(revele.mock.calls[0]![1].facets).toHaveLength(DELITS_DE_LOI.length); // les délits de coutume tolérés n'existent pas dans cette ville (V4-270)
     // V4-87 : et ce que l'État règle du commerce, quand il règle quelque chose.
     const reglee = scene(DURES);
     reglee.life!.settlement = { ...reglee.life!.settlement, policies: [{ policy: "monopoly", family: "salt" }] };

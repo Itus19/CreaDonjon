@@ -5,7 +5,7 @@ import type { NiveauDAbondance } from "../economie/familles";
 import { facetteDEdit, nomDeLEdit, type PolitiqueDuLieu } from "../economie/politiques";
 import { NEWS_KEPT, regimeDeLaVie, villeDe, type SceneLife } from "../rules/sceneLife";
 import { eventsAt } from "../worldgen/events";
-import { DELITS, delitAvecArticle, facetteDeLoi, loiDeLaVille } from "../worldgen/loi";
+import { delitAvecArticle, delitsDeLaVille, facetteDeLoi, loiDeLaVille } from "../worldgen/loi";
 import type { OccupantPlaceType } from "../worldgen/occupants";
 import { deriveSeed } from "../worldgen/seed";
 import { fouleDe } from "./sensible";
@@ -80,7 +80,8 @@ export function sujetsDuLieu(p: {
   }
   if (connues) {
     const { peines } = loiDeLaVille(life.settlement, regime);
-    for (const d of DELITS) {
+    // V4-270 : un délit de coutume que la ville tolère n'existe pas chez elle.
+    for (const d of delitsDeLaVille({ peines })) {
       const facette = facetteDeLoi(d);
       if (!connues.has(facette)) sujets.push({ sorte: "loi", id: facette, facette, dit: une(LOI_RAPPORTEE[peines[d]], facette).replace("{delit}", delitAvecArticle(d)) });
     }

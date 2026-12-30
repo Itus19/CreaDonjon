@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { editsConnus, estUneFacetteDEdit, phraseDeLEdit } from "@/src/core/economie/politiques";
 import { politiquesDeLaVille, zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import { DELITS, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
+import { delitsDeLaVille, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
 import { phrasesDesUsages, usagesConnus, usagesDeLIntime } from "@/src/core/worldgen/intime";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -56,5 +56,5 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const usages = usagesDeLaVille === null ? [] : phrasesDesUsages(usagesDeLaVille, usagesSus);
   // L'édit appris a pu être levé depuis.
   if (lois.length === 0 && commerce.length === 0 && usages.length === 0) return null;
-  return { lois, commerce, usages, resteAApprendre: connus.length < DELITS.length };
+  return { lois, commerce, usages, resteAApprendre: connus.length < delitsDeLaVille({ peines }).length };
 }
