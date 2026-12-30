@@ -1,3 +1,4 @@
+import { NOUVEAUX_SAVOIRS } from "../../savoirs";
 import { describe, expect, it } from "vitest";
 import { NB_AXES } from "../../moeurs";
 import { CLES_DE_TRACES, CRISES, REPONSES, VALEURS_DES_TRACES, type CleDeTrace, type Crise } from "../../reponses";
@@ -39,8 +40,10 @@ describe("la couche des réponses aux crises (V4-36)", () => {
       for (let g = 0; g < 20; g++) {
         const moeurs = Array.from({ length: NB_AXES }, (_, a) => (deriveSeed(g, "moeurs", a) % 1_000) / 500 - 1);
         for (let u = 0; u < 100; u++) {
-          const r = choisirReponse(crise, societe(moeurs, { magie: g / 19 }), (u + 0.5) / 100);
+          // Tout admis : les savoirs de V4-343 ne naissent qu'au réglage `savoirs` vivant, là où ils sont tenus.
+          const r = choisirReponse(crise, societe(moeurs, { magie: g / 19 }), (u + 0.5) / 100, () => true);
           if (r) vues.add(r);
+          expect(NOUVEAUX_SAVOIRS as readonly string[]).not.toContain(choisirReponse(crise, societe(moeurs, { magie: g / 19 }), (u + 0.5) / 100));
         }
       }
       expect([...vues].sort(), crise).toEqual(REPONSES[crise].map((r) => r.trace).sort());

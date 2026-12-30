@@ -10,6 +10,7 @@ import { REGLAGES_DE_PARENTE } from "./parente";
 import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_FINANCES } from "./finances";
 import { CRANS_DE_TRAVAIL } from "./travail";
+import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
@@ -170,6 +171,8 @@ export const zAbstractWorld = z
     ombre: z.enum(REGLAGES_DE_L_OMBRE).optional(),
     /** V4-332 — des régimes de travail déduits par secteur, lus par l'histoire ; absent : simple. */
     travail: z.enum(CRANS_DE_TRAVAIL).optional(),
+    /** V4-343 — seize savoirs qui exigent ce qu'il faut pour naître ; absent : simple, les onze d'avant. */
+    savoirs: z.enum(CRANS_DE_SAVOIRS).optional(),
     /** V4-340 — l'impôt, la dépense et la levée lus sur le régime de chaque État ; absent : simple, les comptes d'avant. */
     finances: z.enum(CRANS_DE_FINANCES).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */

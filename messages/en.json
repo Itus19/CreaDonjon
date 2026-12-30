@@ -6339,6 +6339,13 @@
         "alive": "Alive",
         "aliveAide": "Who owns land and workshops, on what terms people work and who sets wages depend on each town; wealth is shared out accordingly."
       },
+      "savoirs": {
+        "titre": "Knowledge",
+        "simple": "Simple",
+        "simpleAide": "Knowledge is born of crises and spreads from town to town, the same everywhere.",
+        "alive": "Living",
+        "aliveAide": "Sixteen kinds of knowledge, including seafaring, metalwork, writing, accounts and roads; each is born or arrives only where what it requires is found."
+      },
       "ombre": {
         "titre": "The shadow of the law",
         "simple": "Simple",

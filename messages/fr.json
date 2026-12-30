@@ -6340,6 +6340,13 @@
         "alive": "Vivant",
         "aliveAide": "Qui possède la terre et l'atelier, sur quel lien on travaille et qui fixe le prix du travail dépendent de chaque ville ; la richesse se partage en conséquence."
       },
+      "savoirs": {
+        "titre": "Les savoirs",
+        "simple": "Simples",
+        "simpleAide": "Les savoirs naissent des crises et voyagent de ville en ville, partout pareil.",
+        "alive": "Vivants",
+        "aliveAide": "Seize savoirs, dont la marine, le métal, l'écrit, les comptes et les routes ; chacun ne naît et n'arrive que là où ce qu'il exige est réuni."
+      },
       "ombre": {
         "titre": "L'ombre des lois",
         "simple": "Simple",

@@ -1954,6 +1954,8 @@ Les onze qui existent, et **cinq nouveaux**, ajoutés **à la fin** de `TRACES` 
 
 **Les effets des cinq nouveaux** sont des facteurs du même ordre que les anciens (entre 0,9 et 1,1 sur la grandeur lue), un **choix maison** à régler au banc.
 
+**Précisions du code (V4-343).** Les effets : `shipwrights` porte les liens de mer et `road_building` les liens de terre (× 1,1 sur le volume du lien, le bout qui tient le savoir l'emporte) ; `fine_metal`, l'effet `guerre` (× 1,1) ; `writing`, l'usure des autres savoirs (× 0,9) ; `accounts`, le crédit (× 1,1). Le réglage se nomme `savoirs`, de crans `simple` et `alive` (comme les autres réglages du code). En `alive`, l'exigence vaut aussi pour ce qu'une voisine transmet et pour ce que des colons emportent. Une eau à retenir est une rivière ; un commerce, deux mille âmes ou un port ; un temple, un ordre du temple ; le bois tient lieu de charbon.
+
 ### 8.3 Qui sait
 
 Pour chaque savoir d'une ville, **qui le tient** est un axe fermé, `keeper`, déduit (rien n'est gardé de plus que la trace) :
