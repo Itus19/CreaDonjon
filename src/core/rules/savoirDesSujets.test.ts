@@ -117,6 +117,15 @@ describe("les sujets fixes", () => {
     expect(plus.find((x) => x.dit === "Une noce.")!.rang).toBe(etapes[0]!.rang);
   });
 
+  it("V4-325 — les nouvelles disent qui gouverne ; cela s'écrit sur la page de l'État, qui devient connue", () => {
+    const f = { ...fixes, nouvelles: [{ id: "a", phrase: "Un incendie." }], trone: { dit: "Le trône de Valmont est tenu, et nul ne le dispute.", etat: { id: "valmont", label: "Valmont" } } };
+    const etapes = sur("news", monde(), qui(), f).etapes;
+    const trone = etapes.find((x) => x.dit.startsWith("Le trône"))!;
+    expect(trone).toMatchObject({ couche: "ouverte", sorte: "nouvelle", nomme: ["valmont"], surLaPage: { id: "valmont", label: "Valmont" } });
+    // Sans trône, rien ne change.
+    expect(sur("news", monde(), qui(), { ...fixes, nouvelles: [{ id: "a", phrase: "Un incendie." }] }).etapes.map((x) => x.dit)).toEqual(["Un incendie."]);
+  });
+
   it("une personne sans fiche n'a que des étapes ouvertes, et ne se nomme pas par son allure", () => {
     const q = qui({ vraiNom: null, secret: "x", present: present({ id: "calc-1", aUneFiche: false, confidences: [{ repere: "limit:0", texte: "y" }] }) });
     expect(sur("self", monde(), q).etapes).toEqual([{ rang: 0, couche: "ouverte", sorte: "se_presenter", dit: "Aubergiste.", nomme: [] }]);

@@ -13,6 +13,7 @@ import { TRIGGER_ZONES, type TriggerZone } from "./triggers";
 import { budgetForTurn, zActionBudget, type ActionBudget } from "./actionBudget";
 import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey";
 import type { CalendarConfig, GameDate } from "../calendar/types";
+import type { AnneeDesNouvelles } from "../worldgen/troneEnVille";
 import { NOUVELLES_SUES_MAX, zDelaisDeNouvelles, zNouvelleSue, type DelaisDeNouvelles, type NouvelleSue } from "../worldgen/nouvelles";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
@@ -1368,6 +1369,20 @@ export function anneeDuJourDeJeu(jour: number, calendar: CalendarConfig): number
   const base = calendar.currentDate?.year;
   if (base === undefined || base === null) return null;
   return base + Math.floor((jour - 1) / (yearLength(calendar) || 365));
+}
+
+/**
+ * V4-325 — où tombe l'année au calendrier pour le jour de scène `jour` : son
+ * numéro, le jour de scène où elle a commencé et sa longueur, que la scène
+ * garde avec les délais des nouvelles. Absent sans date réglée au jour.
+ */
+export function anneeDesNouvelles(jour: number, calendar: CalendarConfig): AnneeDesNouvelles | undefined {
+  const date = sceneCalendarDate(jour, calendar);
+  const longueur = yearLength(calendar);
+  if (date === null || date.month === null || date.day === null || longueur <= 0) return undefined;
+  const debutDeLAnnee = computeSortKey({ year: date.year, month: 1, day: 1 }, calendar);
+  const aujourdhui = computeSortKey(date, calendar);
+  return { an: date.year, premierJour: jour - (aujourdhui - debutDeLAnnee), longueur };
 }
 
 /**

@@ -41,7 +41,8 @@ import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
 import type { SceneState } from "@/src/core/rules/scene";
-import { graineCalculee } from "@/src/core/rules/sceneLife";
+import { graineCalculee, type SceneLife } from "@/src/core/rules/sceneLife";
+import { nouvelleDuTrone, troneSuIci } from "@/src/core/worldgen/troneEnVille";
 import { esquissesIci } from "@/src/core/rules/scenePresence";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -219,9 +220,26 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
       proches,
+      ...(t.cle === "news" && life ? troneDesNouvelles(scene, life, relations, t.entites) : {}),
     },
     enQuete: new Set([...t.entites.keys()].filter((id) => quetes.some((q) => q.includes(id)))),
   };
+}
+
+/**
+ * V4-325 — qui gouverne la ville où l'on est, tel qu'on le sait ici (le
+ * trouble de l'année arrive après son délai de route), et la page de l'État
+ * dont elle fait partie, qui reçoit ce qu'on en apprend. Tout est déjà lu :
+ * aucune requête de plus.
+ */
+function troneDesNouvelles(scene: SceneState, life: SceneLife, relations: readonly { source_entity_id: string; target_entity_id: string; relation_type: unknown }[], entites: ReadonlyMap<string, EntiteDuMonde>): Pick<FaitsDesSujetsFixes, "trone"> {
+  const page = life.settlement.history_present?.throne;
+  if (!page) return {};
+  const cityId = life.cityId ?? null;
+  const etatId = cityId ? relations.find((r) => r.source_entity_id === cityId && r.relation_type === "part_of" && entites.get(r.target_entity_id)?.kind === "faction")?.target_entity_id : undefined;
+  const etat = etatId ? { id: etatId, label: entites.get(etatId)!.name } : null;
+  const su = troneSuIci(page, scene.delaisDeNouvelles, cityId, scene.time.day * 24 + scene.time.hour);
+  return { trone: { dit: nouvelleDuTrone(su, etat?.label ?? null), etat } };
 }
 
 async function lireLaPage(supabase: TypedClient, p: QuiParle, scene: SceneState, entiteId: string): Promise<PageDuSujet> {
@@ -540,9 +558,10 @@ async function apprendre(
 
   // Sur quelle page cela s'écrit : celle dont on parle ; celle du proche, qui la reçoit s'il n'en a pas ; la sienne ; celle du lieu.
   const proche = !menti ? etape.proche : undefined;
-  const page = proche ? null : t.entite ?? (cle === "place" ? t.lieuId : cle === "self" || cle === "job" || cle === "family" ? (t.entites.has(present.id) ? present.id : null) : null);
+  const surLaPage = !menti ? etape.surLaPage : undefined;
+  const page = proche ? null : surLaPage ? surLaPage.id : t.entite ?? (cle === "place" ? t.lieuId : cle === "self" || cle === "job" || cle === "family" ? (t.entites.has(present.id) ? present.id : null) : null);
   if (!proche && !page) return nommes;
-  const absent: Absent = proche ? { id: proche.id, notableId: proche.id, label: proche.label, deQui: present.id } : { id: page!, notableId: null, label: t.sujet };
+  const absent: Absent = proche ? { id: proche.id, notableId: proche.id, label: proche.label, deQui: present.id } : { id: page!, notableId: null, label: surLaPage?.label ?? t.sujet };
   const note = await noterTemoignage(supabase, { ...commun, sessionId: p.sessionId, sessionEventId: p.eventId, propose: { informant_id: present.id, about_id: absent.id, claim: t.parole }, informants: [{ id: present.id, name: present.name }], absents: [absent] });
   if (note.ok) return [note.entityId, ...nommes];
   console.warn(`Réponse non notée au wiki (${note.raison})`);

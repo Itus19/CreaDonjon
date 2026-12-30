@@ -4,7 +4,8 @@ import type { Database } from "@/src/types/database";
 import { eventTypeOf } from "@/src/core/worldgen/events";
 import { delaisPerimes, heuresDesNouvelles, marquerLAnnonce, nouvelleAnnoncee, nouvellesEnAvance, nouvelleUtile, phraseDeLAnnonce } from "@/src/core/worldgen/nouvelles";
 import { seasonOfDate } from "@/src/core/calendar/startDate";
-import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { anneeDesNouvelles, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { capitaleDuMaitre } from "@/src/core/worldgen/history/present";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -20,6 +21,9 @@ type TypedClient = SupabaseClient<Database>;
  * V4-46 (specs/vie-du-monde.md §8.1) — Les délais des nouvelles vers la ville
  * où l'on est, par les routes de la carte, gardés dans la scène : les rumeurs
  * des autres villes, la réputation et le récit les lisent sans rien relire.
+ *
+ * V4-325 : avec eux, le délai depuis la capitale de l'État et l'année du
+ * calendrier, lus dans les mêmes lectures.
  *
  * Coût (docs/QUOTAS.md) : rien tant qu'ils valent (même ville, moins d'un
  * mois) ni pour une ville hors d'une carte ; sinon trois lectures (la carte,
@@ -40,7 +44,10 @@ export async function connaitreLesDelais(supabase: TypedClient, p: { worldId: st
     const lu = zSettlementBlockData.safeParse(b.data);
     if (lu.success && lu.data.siteId) heures[b.entity_id] = parSite.get(lu.data.siteId) ?? null;
   }
-  return { ...p.scene, delaisDeNouvelles: { cityId, week, heures } };
+  // V4-325 : d'où partent les nouvelles du trône, et où tombe l'année, pour savoir quand un trouble de l'année arrive ici.
+  const capitale = capitaleDuMaitre(carte.map.history ?? null, siteId);
+  const annee = anneeDesNouvelles(p.scene.time.day, calendrier);
+  return { ...p.scene, delaisDeNouvelles: { cityId, week, heures, ...(capitale ? { trone: parSite.get(capitale.capitalSiteId) ?? null } : {}), ...(annee ? { annee } : {}) } };
 }
 
 /** Ce que retient un présent à qui le personnage apprend quelque chose : un service pour une alerte, de l'intérêt pour le reste. */

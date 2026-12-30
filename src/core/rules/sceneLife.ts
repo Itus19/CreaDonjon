@@ -1,4 +1,5 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { troneSuIci } from "../worldgen/troneEnVille";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
@@ -252,8 +253,10 @@ export function secretDesMoeurs(scene: SceneState | null): { name: string; text:
 
 /** V4-44 — le trône dont la ville dépend, réservé au MJ : sa loi, et la régence ou la crise dont on parle. */
 export function secretDuTrone(scene: SceneState | null): { name: string; text: string }[] {
-  const trone = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.throne : undefined;
-  if (!trone) return [];
+  const page = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.throne : undefined;
+  if (!page || scene === null) return [];
+  // V4-325 : un trouble de l'année n'est su ici qu'après son délai de route depuis la capitale.
+  const trone = troneSuIci(page, scene.delaisDeNouvelles, scene.life?.cityId ?? null, scene.time.day * 24 + scene.time.hour);
   const trouble = phraseDuTrouble(trone);
   return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
 }

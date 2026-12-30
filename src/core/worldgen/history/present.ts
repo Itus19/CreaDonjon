@@ -2,7 +2,7 @@ import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
-import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
+import { etatDuResume, villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
@@ -160,6 +160,15 @@ export function troneDuResume(resume: HistorySummary | undefined, stateId: strin
     heirs: ELIGIBLES[qui]!,
     ...(trouble ? { trouble: { kind, since: trouble[1], reason: RAISONS_DE_CRISE[trouble[2]] ?? null, source: `succession:${trouble[1]}:${id}:${kind}` } } : {}),
   };
+}
+
+/** V4-325 — l'État qui tient la ville au présent, et sa capitale d'aujourd'hui, d'où partent les nouvelles du trône ; `null` hors de tout État. */
+export function capitaleDuMaitre(resume: HistorySummary | null | undefined, siteId: string): { stateId: string; capitalSiteId: string } | null {
+  const brut = resume?.towns.find((t) => t[0] === siteId);
+  const maitre = brut ? villeDuResume(brut).masters.at(-1)?.[1] : undefined;
+  const etat = maitre ? resume!.states.map(etatDuResume).find((e) => e.stateId === maitre && e.endYear === null) : undefined;
+  const capitale = etat?.capitals.at(-1)?.[1];
+  return etat && capitale ? { stateId: etat.stateId, capitalSiteId: capitale } : null;
 }
 
 /** V4-87 — les édits en vigueur d'un État au présent. */

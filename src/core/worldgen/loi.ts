@@ -1,4 +1,5 @@
 import { clamp } from "../psyche/apply";
+import { raisonDuZele, zeleDuTrone } from "./troneEnVille";
 import type { DeedKind } from "../reputation/natures";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -43,6 +44,8 @@ export interface LoiDeLaVille {
   /** De 0 à 1 ; à partir de `SEUIL_DU_POT_DE_VIN`, la garde se laisse acheter. */
   corruption: number;
   privilege: Privilege;
+  /** V4-325 : pourquoi elle est plus zélée qu'à l'ordinaire, en fin de phrase ; absent sans trouble au trône. */
+  raisonDuZele?: string;
 }
 
 interface DelitDef {
@@ -139,10 +142,13 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
   }
 
   const corruption = clamp((jour.corruption + 100) / 200 + (traces.has("charter") ? -0.1 : 0), 0, 1);
-  const zele = clamp(0.5 + (0.35 * jour.grip) / 100 + (traces.has("strong_rule") ? 0.15 : 0) + (traces.has("inquisition") ? 0.05 : 0) - 0.2 * Math.max(0, corruption - 0.5), 0.1, 0.95);
+  // V4-325 : un trône disputé fait doubler les rondes ; une régence, un peu.
+  const trone = ville.history_present?.throne;
+  const zele = clamp(0.5 + (0.35 * jour.grip) / 100 + (traces.has("strong_rule") ? 0.15 : 0) + (traces.has("inquisition") ? 0.05 : 0) + zeleDuTrone(trone) - 0.2 * Math.max(0, corruption - 0.5), 0.1, 0.95);
+  const raison = raisonDuZele(trone);
   // Une charte protège tout le monde du pouvoir, donc personne n'est au-dessus d'elle.
   const privilege: Privilege = traces.has("charter") || traces.has("council") ? "none" : corruption >= 0.6 ? "rich" : axe("freedom") <= -0.3 ? "nobles" : "none";
-  return { peines, amendesCp, zele, corruption, privilege };
+  return { peines, amendesCp, zele, corruption, privilege, ...(raison ? { raisonDuZele: raison } : {}) };
 }
 
 // ——— Dire la loi, en mots ———————————————————————————————————————————————
@@ -179,7 +185,7 @@ export function phraseDeLaGarde(loi: LoiDeLaVille): string {
   const zele = loi.zele >= 0.65 ? "La garde est zélée" : loi.zele <= 0.4 ? "La garde regarde ailleurs plus souvent qu'à son tour" : "La garde fait son travail, sans plus";
   const argent = gardeAchetable(loi) ? "et se laisse acheter" : "et ne se laisse pas acheter";
   const qui = loi.privilege === "rich" ? " ; qui vit richement échappe à la justice" : loi.privilege === "nobles" ? " ; la noblesse échappe à la justice" : "";
-  return `${zele} ${argent}${qui}.`;
+  return `${zele} ${argent}${qui}${loi.raisonDuZele ? ` ; ${loi.raisonDuZele}` : ""}.`;
 }
 
 // ——— Ce que le personnage en sait ————————————————————————————————————————
