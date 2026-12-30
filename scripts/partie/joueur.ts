@@ -1,7 +1,8 @@
 import { SeededRng } from "../../src/core/dice/rng";
+import type { OccupantPlaceType } from "../../src/core/worldgen/occupants";
 import type { Ecran, Partie, TourJoue } from "./ecran";
 import { jouer } from "./ecran";
-import { ecrireLaVille, villesVoisines, type Ville } from "./villes";
+import { lireLaVilleDuBanc, villesVoisines, type Ville } from "./villes";
 
 /**
  * V4-262 — Le joueur automatique : une journée type, à graine fixe, sans IA.
@@ -40,6 +41,17 @@ async function dire(j: Joueur, phrase: string, options: Parameters<typeof jouer>
   j.ecran = tour.apres;
   j.noter(tour);
   return tour;
+}
+
+/** Va dans un lieu de ce genre, le premier de la ville ; `false` si elle n'en a pas (un hameau n'a pas de marché). */
+async function allerA(j: Joueur, ...genres: readonly OccupantPlaceType[]): Promise<boolean> {
+  for (const genre of genres) {
+    const lieu = j.ville.lieux.find((l) => l.type === genre);
+    if (!lieu) continue;
+    await dire(j, `je vais à ${lieu.nom}`);
+    return true;
+  }
+  return false;
 }
 
 const presents = (j: Joueur): { id: string; nom: string }[] => [
@@ -123,8 +135,7 @@ async function voyager(j: Joueur): Promise<void> {
       if (!choisie) return;
       j.destination = choisie.nom;
     }
-    await dire(j, "je vais au marché");
-    await revendre(j);
+    if (await allerA(j, "market")) await revendre(j);
     await dire(j, "je sors dans la rue");
     await dire(j, `je prends la route pour ${j.destination}`);
   } else await dire(j, "je reprends la route");
@@ -140,26 +151,28 @@ export async function jouerUneJournee(j: Joueur, jour: number): Promise<boolean>
     const { scene } = j.ecran;
     if (!scene.voyage && scene.locationName === j.destination) {
       // Arrivée : une ville où l'on ira à l'auberge ce soir.
-      j.ville = await ecrireLaVille(j.partie, { id: scene.locationId, nom: scene.locationName });
+      j.ville = await lireLaVilleDuBanc(j.partie, { id: scene.locationId, nom: scene.locationName });
       j.destination = null;
-      await dire(j, "je vais à l'auberge");
+      await allerA(j, "inn");
       await parler(j, new Set());
     }
   } else {
     const deja = new Set<string>();
     await dire(j, "je me lève et je descends dans la salle commune");
     await parler(j, deja);
-    await dire(j, "je vais au marché");
-    await parler(j, deja);
-    await revendre(j);
-    await acheter(j);
-    await dire(j, `je vais ${auHasard(j.rng, ["à l'atelier", "au temple", "à la caserne"])!}`);
+    if (await allerA(j, "market")) {
+      await parler(j, deja);
+      await revendre(j);
+      await acheter(j);
+    }
+    await allerA(j, auHasard(j.rng, ["workshop", "temple", "barracks"] as const)!, "workshop");
     await parler(j, deja);
     await dire(j, "je travaille quatre heures");
-    await dire(j, genreDeLaJournee(jour) === "se battre" ? "je vais à la taverne" : "je vais à l'auberge");
+    if (genreDeLaJournee(jour) === "se battre") await allerA(j, "tavern", "inn");
+    else await allerA(j, "inn");
     if (genreDeLaJournee(jour) === "se battre") {
       await seBattre(j);
-      if (!fini(j)) await dire(j, "je vais à l'auberge");
+      if (!fini(j)) await allerA(j, "inn");
     }
     await acheter(j);
     if (!fini(j)) await dire(j, "je monte dans ma chambre");

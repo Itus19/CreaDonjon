@@ -45,6 +45,18 @@ const SCENE = {
   // Deux personnes au même moment : la première et son geste, l'autre et la suite.
   "geste.ensemble": ["@qui", "geste", "@autre", "suite"],
   voix: ["voix"],
+  // La première vue (V4-320), et ce qui a changé quand on revoit.
+  "vue.personne": ["nom", "trait", "autre"],
+  "vue.allure": ["nom", "allure"],
+  "vue.porte": ["nom", "porte"],
+  "vue.creature": ["nom"],
+  "vue.gabarit": ["nom"],
+  "vue.distinction": ["nom"],
+  "vue.lieu": [],
+  "vue.grandeur": [],
+  "revoir.blesse": ["nom"],
+  "revoir.porte": ["nom", "porte"],
+  "revoir.saison": [],
 } as const;
 
 const REPLIQUES = {

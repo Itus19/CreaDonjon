@@ -1,4 +1,4 @@
-# ☐ V4-320 — La première vue : un lieu, une personne, une créature, un objet se décrivent d'après leur fiche · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+# ☑ V4-320 — La première vue : un lieu, une personne, une créature, un objet se décrivent d'après leur fiche · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,8 +17,18 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : compter les traits disponibles par sorte de fiche.
 
 **Critères d'acceptation**
-- [ ] Une personne jamais vue est décrite par des traits de sa fiche, et jamais par un trait caché (test).
-- [ ] La deuxième rencontre ne redit pas la description (test).
-- [ ] Dix personnes tirées au hasard donnent dix descriptions de moules différents (test).
+- [x] Une personne jamais vue est décrite par des traits de sa fiche, et jamais par un trait caché (test).
+- [x] La deuxième rencontre ne redit pas la description (test).
+- [x] Dix personnes tirées au hasard donnent dix descriptions de moules différents (test).
 
 **Dépend de.** V4-304, V4-305 ; V4-31 (fait).
+
+**Ce qui a été fait (30 décembre 2026).**
+- `src/core/plume/premiereVue.ts` choisit ce qui se décrit ce tour : deux personnes en entrant, une ensuite, celle à qui l'on parle d'abord. 299 tournures par Fable (`src/i18n/plume/premiereVueFr.ts`).
+- Une personne : ses deux traits les plus rares (`partDuTrait`, d'après les poids du tirage ; une taille moyenne ne se dit pas), puis son allure ou ce qu'elle porte à découvert ; l'air vient avec son geste, comme avant. Une créature : sa sorte, sa taille, une chose que son corps laisse deviner. Un lieu : sa sorte, son rang, sa grandeur au plan, ses repères.
+- Rien de caché : l'encadré des traits ne sert que s'il est lisible de qui joue ; un objet dissimulé, une créature invisible ou déguisée se taisent ; dans le noir sans flamme, rien ne se décrit.
+- Le « déjà vu » tient dans les facettes découvertes (`seen`, `seen:<quoi>`), sans migration, et seulement pour ce qui est bien dans le texte. À la revoyure : une blessure (la moitié des points de vie perdue), un objet nouveau, la saison dehors ; un lieu revu ne redit pas ses repères. La foule se dit à chaque entrée, comme avant.
+- Le portrait de secours (`portraitDeSecours.ts`) reste pour le portrait de la page, en une liste ; ici, les mêmes traits se mettent en phrases.
+- Traits par sorte de fiche : 9 pour une personne, 3 pour une créature (sorte, taille, cinq distinctions possibles), 3 pour un lieu.
+
+**Ce qui n'y est pas.** Un objet posé ne se décrit pas : le moteur n'en connaît que le nom. Une esquisse non plus : elle n'a pas de fiche, son nom la décrit déjà. La vision dans le noir du personnage ne compte pas encore : la description attend la première lumière. Une blessure ne se remarque qu'une fois par personne. Une page dont les traits ne sont qu'en texte libre ne donne pas de description.

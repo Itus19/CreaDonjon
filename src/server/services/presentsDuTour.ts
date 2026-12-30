@@ -30,9 +30,10 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { drawSketchForScene } from "@/src/server/services/sceneSketches";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
+import type { Locale } from "@/src/i18n/request";
 import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
 import { direLaSceneDuTour } from "@/src/server/services/sceneDite";
-import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresents";
+import { lireLaPiece, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
 import { direLaParole } from "@/src/server/services/parolesDuTour";
 
@@ -70,6 +71,8 @@ export interface ParamsPresentsDuTour {
   echange?: EchangeDuTour;
   /** V4-319 — le détail du tour joué (le jet, l'échange, le sort) : la scène dite raconte le geste avec son issue. */
   detail?: Readonly<Record<string, unknown>>;
+  /** V4-320 — pour nommer, dans la langue de la partie, ce que quelqu'un porte. Absent : ces objets se taisent. */
+  monde?: { slug: string; locale: Locale };
   /** V4-24 — quelqu'un vient de confier une tâche : c'est la parole de ce tour. */
   seTaisent?: boolean;
 }
@@ -108,7 +111,8 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
   const ids = quiPeutParler(scene, p.playerEntityId);
-  const [graine, presents, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLesPresents(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
+  const [graine, piece, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
+  const { presents } = piece;
 
   const tires = tirerLesPresents({
     graine,
@@ -135,10 +139,10 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   await garderCeQuiSeVoit(supabase, p, tires);
 
   let reperes: string[] = [];
-  let plan: SpacePlan | null = null;
+  let plan: { plan: SpacePlan; espace: string } | null = null;
   if (p.entre) {
     const lu = await planDeLaPiece(supabase, scene);
-    plan = lu?.plan ?? null;
+    plan = lu ? { plan: lu.plan, espace: lu.spaceKey } : null;
     // Une sortie vers une pièce du wiki garde sa destination pour elle : son nom vient de ce que le personnage connaît (`turnContext`).
     if (lu) reperes = reperesEnEntrant(planDuRecitPour(lu, scene, { pcId: p.playerEntityId, roomsVues: [], people: [] }), deriveSeed(graine, "decor", scene.locationId, lu.spaceKey));
     const decor = decorEnEntrant(reperes);
@@ -186,6 +190,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       presences: appele || ids.length !== autres.length || presents.length !== ids.length + esquissesIci(scene).length ? null : presents.length,
       reperes,
       plan,
+      piece,
       phrases,
       avant: derniers.scene,
     });
