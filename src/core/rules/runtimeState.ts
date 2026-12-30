@@ -40,6 +40,8 @@ export interface RuntimeStatePatch {
   ordre_des_effets?: RuntimeState["ordre_des_effets"];
   /** V4-197 — les PV gardés du compagnon primitif ; `null` les efface (PV au maximum). */
   companion_hp?: number | null;
+  /** V4-195 (Animation des morts, à la table) : la liste remplacée entière. */
+  morts_animes?: RuntimeState["morts_animes"];
   /** V4-197 (Chaos maîtrisé) : `null` efface le double tirage en attente ; `undefined` n'y touche pas. */
   table_choice?: RuntimeState["table_choice"];
 }
@@ -63,6 +65,7 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     ...(patch.dawn_checked_at !== undefined ? { dawn_checked_at: patch.dawn_checked_at } : current.dawn_checked_at !== undefined ? { dawn_checked_at: current.dawn_checked_at } : {}),
     ...(patch.ordre_des_effets !== undefined ? { ordre_des_effets: patch.ordre_des_effets } : current.ordre_des_effets !== undefined ? { ordre_des_effets: current.ordre_des_effets } : {}),
     ...(patch.companion_hp !== undefined ? { companion_hp: patch.companion_hp } : current.companion_hp !== undefined ? { companion_hp: current.companion_hp } : {}),
+    ...(patch.morts_animes !== undefined ? { morts_animes: patch.morts_animes } : current.morts_animes !== undefined ? { morts_animes: current.morts_animes } : {}),
     ...(patch.table_choice !== undefined ? { table_choice: patch.table_choice } : current.table_choice !== undefined ? { table_choice: current.table_choice } : {}),
   };
 }
