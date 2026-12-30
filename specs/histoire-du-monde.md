@@ -1405,7 +1405,7 @@ Un ticket par couche à brancher, à la suite du thème 14 ; chacun branche une 
 
 | Couche | L'effet visible proposé | Forme | Ticket |
 |---|---|---|---|
-| `terres` | la terre à bout se voit : la réserve de cueillette et de chasse du pays baisse, la ressource épuisée n'est plus sur l'étal, et la raison est dite | rien de propre : le moteur applique, la ligne de résultat le dit | V4-324 |
+| `terres` | la terre à bout se voit : la réserve de cueillette et de chasse du pays baisse, la ressource épuisée n'est plus sur l'étal, et la raison est dite | rien de propre : le moteur applique, la ligne de résultat le dit | V4-327 |
 | `regnes` | « demander les nouvelles » dit qui règne et depuis quand ; un trône en trouble se voit en ville : garde plus nerveuse, portes fermées la nuit, un événement de la ville | rien de propre ; une ligne de la page de l'État | V4-325 |
 | `religions`, `courants` | chaque foi pratiquée a son lieu dans la ville (un temple, une chapelle, un lieu caché pour une foi persécutée) ; les soins et les sorts payants (V4-97) dépendent de la foi du lieu ; une foi persécutée se pratique en cachette et se découvre | les lieux se matérialisent comme ceux du vice ; aucun écran nouveau | V4-326 |
 

@@ -1,4 +1,4 @@
-# ☐ V4-324 — La terre à bout se voit : réserve, étal et raison dite · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V4-327 — La terre à bout se voit : réserve, étal et raison dite · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
