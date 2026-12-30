@@ -91,6 +91,7 @@ export async function lireLesPresents(supabase: TypedClient, p: { campaignId: st
         // Ce que sa page montre déjà à la personne qui joue n'est plus une confidence.
         confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: ["public", "players"].includes(lire("personality")[0]!.visibility_level) } }) : [],
         sait: savoirs.filter((k) => k.knowerId === id),
+        metier: metierDesEntrees(infobox),
       },
     ];
   });
