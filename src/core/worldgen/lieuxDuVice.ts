@@ -2,6 +2,8 @@ import { SeededRng } from "../dice/rng";
 import { normalizeForMatching } from "../linker/normalize";
 import type { InfoboxBlockData } from "../schemas/blocks/infobox";
 import type { SettlementBlockData, SettlementZone } from "../schemas/blocks/settlement";
+import type { DegreDeLOmbre, Envers } from "./envers";
+import { aUnLieu, enversDUn, seCacheIci } from "./enversEnVille";
 import type { OccupantPlaceType } from "./occupants";
 import { deriveSeed } from "./seed";
 import { COMMERCES_DE_L_OMBRE, ENCADRE, INTERDIT, LIBRE, TAXE, TENU } from "./vice";
@@ -65,8 +67,25 @@ export function loiDuLieu(settlement: SettlementBlockData, type: OccupantPlaceTy
   return commerce < 0 ? null : (settlement.history_present?.vice?.laws[commerce] ?? null);
 }
 
-/** Un lieu interdit n'a pas d'enseigne : on ne le remarque pas en passant. */
-export const estCache = (settlement: SettlementBlockData, type: OccupantPlaceType | null): boolean => loiDuLieu(settlement, type) === INTERDIT;
+/** V4-337 — ce qui reste d'un commerce que la ville interdit ; `null` au réglage « simple », ou s'il n'est pas interdit. */
+export function enversDuCommerce(settlement: SettlementBlockData, commerce: number): Envers | null {
+  const cle = COMMERCES_DE_L_OMBRE[commerce];
+  return cle === undefined ? null : enversDUn(settlement, cle === "drugs" ? "substance" : "vice", cle);
+}
+
+/** Un lieu interdit n'a pas d'enseigne : on ne le remarque pas en passant. Là où la garde ferme les yeux (V4-337), il en a une. */
+export function estCache(settlement: SettlementBlockData, type: OccupantPlaceType | null): boolean {
+  if (loiDuLieu(settlement, type) !== INTERDIT) return false;
+  const envers = enversDuCommerce(settlement, vuePar(type));
+  return envers === null || seCacheIci(envers.degre);
+}
+
+/** La part des maisons qui restent ouvertes sous un interdit ; aucune quand il n'en reste que des personnes (degrés 4 et 5). */
+function resteDesMaisons(settlement: SettlementBlockData, commerce: number): number {
+  const e = enversDuCommerce(settlement, commerce);
+  if (!e) return RESTE_SOUS_INTERDIT;
+  return aUnLieu(e.degre) && e.demande > 0 ? e.reste / e.demande : 0;
+}
 
 /** Les lieux du vice de la ville, commerce par commerce. */
 export function lieuxDuVice(settlement: SettlementBlockData): LieuDuVice[] {
@@ -76,9 +95,10 @@ export function lieuxDuVice(settlement: SettlementBlockData): LieuDuVice[] {
     const type = LIEU_DU_COMMERCE[commerce]!;
     const statut = vice.laws[commerce] ?? LIBRE;
     const part = cle === "drugs" ? vice.users : vice.weight;
-    const attendus = ((settlement.population * part * PART_DU_COMMERCE[commerce]!) / HABITUES_PAR_LIEU) * (statut === INTERDIT ? RESTE_SOUS_INTERDIT : 1);
+    const attendus = ((settlement.population * part * PART_DU_COMMERCE[commerce]!) / HABITUES_PAR_LIEU) * (statut === INTERDIT ? resteDesMaisons(settlement, commerce) : 1);
     const rng = new SeededRng(deriveSeed(settlement.seed, "lieux-du-vice", cle));
-    const nombre = Math.min(MAX_PAR_ZONE[settlement.zone], Math.floor(attendus + rng.nextInt(1000) / 1000));
+    const tire = rng.nextInt(1000) / 1000;
+    const nombre = attendus === 0 ? 0 : Math.min(MAX_PAR_ZONE[settlement.zone], Math.floor(attendus + tire));
     const premier = rng.nextInt(NOMS[type].length);
     return Array.from({ length: nombre }, (_, i) => ({ commerce, type, name: NOMS[type][(premier + i) % NOMS[type].length]!, statut }));
   });
@@ -123,10 +143,12 @@ export function saitOuCEst(commerce: number, qui: { archetype: string; consomme?
   return qui.archetype === "joueur" || (cle !== "gambling" && qui.archetype === "pilier_de_bar");
 }
 
-/** Le fait établi, pour le récit. */
-export function reponseSurLeVice(p: { commerce: number; lieu: { name: string; statut: number | null } | null; interdit: boolean; dit: boolean }): string {
+/** Le fait établi, pour le récit. `degre` (V4-337) : où vit un commerce interdit ; absent, la réponse d'avant. */
+export function reponseSurLeVice(p: { commerce: number; lieu: { name: string; statut: number | null } | null; interdit: boolean; dit: boolean; degre?: DegreDeLOmbre }): string {
   const type = LIEU_DU_COMMERCE[p.commerce]!;
   if (p.interdit && !p.dit) return `La loi interdit les ${PLURIEL_FR[type]} ici : personne de présent ne dira s'il y en a. Il faudrait demander à quelqu'un du milieu.`;
+  if (!p.lieu && p.degre === "network") return `Il n'y a pas de ${typeDuLieuFr(type)} dans cette ville : sous cet interdit, cela se fait chez des gens, jamais deux fois à la même adresse. On n'y va que si quelqu'un y mène.`;
+  if (p.lieu && p.degre === "open_secret") return `On lui indique « ${p.lieu.name} », ${typeDuLieuFr(type)} de la ville. La loi l'interdit, et la garde ferme les yeux. Le personnage en connaît maintenant le chemin, sans y être encore.`;
   if (!p.lieu) return `Il n'y a pas de ${typeDuLieuFr(type)} dans cette ville.`;
   return `${p.interdit ? "À voix basse, on lui indique" : "On lui indique"} « ${p.lieu.name} », ${typeDuLieuFr(type)} de la ville${p.interdit ? ", que la loi interdit" : p.lieu.statut === TENU ? ", que tient l'État" : ""}. Le personnage en connaît maintenant le chemin, sans y être encore.`;
 }

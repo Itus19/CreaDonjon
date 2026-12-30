@@ -6322,6 +6322,13 @@
         "alive": "Vivantes",
         "aliveAide": "Qui hérite, où vit le couple et qui commande la maison dépendent de chaque ville, et changent avec elle."
       },
+      "ombre": {
+        "titre": "L'ombre des lois",
+        "simple": "Simple",
+        "simpleAide": "Le marché noir et les lieux interdits ont chacun leur règle.",
+        "alive": "Vivante",
+        "aliveAide": "Ce qu'une loi interdit ne disparaît pas : selon la garde et les gens qui y tiennent, cela se tolère, se cache dans une arrière-salle, ou ne vit plus que chez des personnes."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",

@@ -11,6 +11,7 @@ import { phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiq
 import { politiquesDeLaVille } from "@/src/core/schemas/blocks/settlement";
 import { delitsDeLaVille, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import { repressionDuMarche } from "@/src/core/worldgen/enversEnVille";
 import { TRACE_FR } from "@/src/i18n/marcheNoirFr";
 import { lotsInterdits, saisirDesLots } from "@/src/server/services/contrebande";
 import { ecrireHautsFaits, type ScenaDuHautFait } from "@/src/server/services/hautsFaits";
@@ -112,7 +113,7 @@ async function laisserUneTrace(supabase: TypedClient, p: { ou: ScenaDuHautFait; 
 export async function risqueDuTrafic(supabase: TypedClient, p: { ou: ScenaDuHautFait; scene: SceneState; lots: number }): Promise<{ scene: SceneState; faits: string[] }> {
   const { scene, lots } = p;
   const ici = villeDeLaLoi(scene);
-  if (!ici || serverRng.nextInt(1_000) / 1_000 >= chanceDEtrePris({ repression: ici.loi.zele, lots })) return { scene, faits: [] };
+  if (!ici || !scene.life || serverRng.nextInt(1_000) / 1_000 >= chanceDEtrePris({ repression: repressionDuMarche(scene.life.settlement, ici.loi.zele), lots })) return { scene, faits: [] };
   const palier = palierVu(scene, p.ou.pcEntityId);
   const affaire = affaireDeContrebande(ici.loi, { gravite: lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur", heure: p.ou.hour, lieuId: scene.locationId, surPlace: false, ...(palier ? { palier } : {}) });
   await laisserUneTrace(supabase, { ou: p.ou, cityId: ici.cityId, lots, phrase: TRACE_FR.trafic, poursuivi: affaire !== null });

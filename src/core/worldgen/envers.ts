@@ -306,8 +306,10 @@ export const resteDe = (demande: number, pression: number, ans: number | null): 
 export const DEGRES_DE_L_OMBRE = ["open_secret", "district", "front", "network", "inward"] as const;
 export type DegreDeLOmbre = (typeof DEGRES_DE_L_OMBRE)[number];
 export const rangDuDegre = (d: DegreDeLOmbre): number => DEGRES_DE_L_OMBRE.indexOf(d);
-/** La pression sous laquelle on reste à chaque degré ; au-delà du dernier seuil, le for intérieur. */
-export const SEUILS_DE_L_OMBRE = [0.2, 0.4, 0.6, 0.8] as const;
+/** La pression sous laquelle on reste à chaque degré ; au-delà du dernier seuil, le for intérieur.
+ * Le premier valait 0,2 : aucune ville tirée n'y descendait (V4-337). À 0,25, une loi que personne ne soutient se pratique
+ * au grand jour dès que la garde est moins zélée que l'ordinaire. */
+export const SEUILS_DE_L_OMBRE = [0.25, 0.4, 0.6, 0.8] as const;
 /** Il faut plus de monde que cela pour qu'une rue ait sa réputation. */
 export const AMES_D_UN_QUARTIER = 2_000;
 
