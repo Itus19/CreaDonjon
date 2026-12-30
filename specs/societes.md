@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -35,6 +35,9 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **pacte** | Un accord nommé entre des États : genre, membres, année, cause, clause, fin. Quinze genres fermés (§3.3). Gardé. | à créer ; la tutelle, le tribut et le mariage d'alliance existent |
 | **ligue** | Un pacte à trois membres ou plus qui a une règle et un siège (§3.4). | à créer |
 | **corps** | Un groupe de genre `body` qui n'est d'aucun État : une Église, un ordre, une banque, une assemblée (§3.5, §3.6). Gardé. | à créer ; les institutions par ville existent |
+| **parenté** | Les douze axes fermés qui disent, pour une ville, les unions, la filiation, la résidence, l'héritage, l'échange, l'autorité, qui élève, l'âge d'union et les âges de la vie (§4.2, §4.6). Déduite, jamais stockée. | à créer ; précise les usages de V4-49 |
+| **foyer** | Les personnes qui vivent sous un toit, calculées à graine fixe autour d'une ancre (`familleDe`). | existe (V4-238) |
+| **maison** | Une lignée qui a un nom, un bien et un héritier ou une règle de partage (`family/houses.ts`). Un groupe de genre maison au sens du §2.2. | existe (V4-238) |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1049,3 +1052,218 @@ Et l'accord d'approvisionnement : Mirval manque de grain deux ans ; Ostrelande e
 - **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel.
 - **Tant que la convergence existe** (V4-265 non fait) : les pactes du passé sont libres. Ceux du présent doivent rejoindre la diplomatie de la carte (§6 de l'histoire) : dix ans avant le présent, un pacte entre deux États que la carte donne pour ennemis se rompt, cause `reglement` ; deux États que la carte donne pour alliés ou suzerain et vassal reçoivent le pacte correspondant s'ils ne l'ont pas. Dans un monde sans convergence (V5), rien de cela.
 - **Le récit** : un pacte de l'État d'ici et un corps présent dans la ville, une phrase chacun ; tout le reste passe par des canaux du moteur (§3.10).
+
+---
+
+## 4. La famille et la parenté (V4-280)
+
+Par qui passe le nom, qui hérite, où l'on vit, combien d'unions une personne peut tenir, ce qui s'échange quand deux maisons s'allient, et ce qu'une société fait de ses enfants, de ses vieilles gens et de celles et ceux qui restent seuls. Cette section **précise** ce qui existe (les usages de V4-49, le foyer de V4-238, les lois de succession de V4-44) et ne le refait pas. Décision : ADR 0202.
+
+### 4.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le nombre d'unions | l'usage `couple` (`one`, `several`, `free`), déduit de la valeur `couple` (`worldgen/intime.ts`) | `several` ne dit pas *qui* a plusieurs unions, ni qui y a droit en pratique |
+| Qui choisit, la séparation, les enfants nés hors union | les usages `arranged_by`, `separation`, `children` | rien : ils restent tels quels |
+| Le foyer | `familleDe` (`src/core/family/family.ts`) : un couple, des parents, une fratrie, 2,3 à 3,2 enfants ; les conjoints écrits au-delà du premier sont déjà portés (`extraConjoints`) | le foyer calculé suppose partout un couple seul, la même taille et le même toit |
+| L'héritier d'une maison | `heritierDe` (`family/houses.ts`) : l'aîné vivant non déshérité, partout | la règle ne change jamais d'un peuple à l'autre |
+| Le trône | `LOIS_DE_SUCCESSION` (`primogeniture`, `partition`, `election`, `designation`) et `ELIGIBLES` (`all`, `men`, `women`) | le trône et la ferme ne parlent pas la même langue |
+| Les âges | la maturité et la longévité par espèce (`longevite.ts`), l'âge adulte à 18 ans au moins (`family/ages.ts`) | ce qu'une société *fait* de chaque âge |
+| La forme du rite de majorité | §1.6 | ce que la majorité ouvre |
+
+Rien n'est mort dans cet existant : tout se lit en jeu. La parenté s'y ajoute comme une **lecture de plus des mêmes valeurs**, à la manière des usages.
+
+### 4.2 La parenté d'une ville : huit axes fermés
+
+La **parenté** d'une ville est un jeu de huit axes fermés, `PARENTE`, **déduits et jamais stockés** (règle 16), exactement comme `usagesDeLIntime` déduit les huit usages. Elle appartient à la ville, parce que les valeurs appartiennent à la ville ; deux villes d'un même peuple ont presque toujours la même, et l'écart, quand il existe, est un fait à raconter.
+
+| Axe | Crans (identifiants) | En clair |
+|---|---|---|
+| `unions` | `one` · `many_wives` · `many_husbands` · `group` · `free` | le nombre : un seul lien ; un homme et plusieurs épouses ; une femme et plusieurs époux ; une union de groupe ; des liens libres |
+| `descent` | `father` · `mother` · `both` | par qui passent le nom et la maison |
+| `residence` | `his` · `hers` · `apart` · `longhouse` | où vit le couple : dans la maison de l'époux, de l'épouse, à part, ou sous le grand toit d'un lignage |
+| `inheritance` | `eldest` · `partition` · `youngest` · `daughter` · `undivided` · `none` | qui hérite : l'aîné·e, tous à parts égales, le ou la dernier-né, la fille, personne car la maison reste indivise, personne car tout revient au groupe |
+| `exchange` | `dowry` · `bridewealth` · `service` · `none` | ce qui s'échange à l'union : la dot, le prix de la fiancée, un temps de service chez les beaux-parents, rien |
+| `authority` | `father` · `mothers_kin` · `elders` · `couple` | qui commande dans la maison : le père ; la mère et son frère ; les plus âgé·es ; le couple |
+| `rearing` | `parents` · `mothers_kin` · `house` · `community` | qui élève les enfants |
+| `union_age` | `early` · `settled` · `late` | quand on s'unit : dès la majorité ; une fois établi·e (un métier, une terre) ; tard |
+
+**Rien n'est doublé avec V4-49.** `unions` est la précision de l'usage `couple` : `couple = one` donne toujours `unions = one`, `couple = free` donne toujours `free`, et seul `couple = several` se précise en `many_wives`, `many_husbands` ou `group`. Les usages `arranged_by`, `separation`, `children`, `acceptance` ne sont pas repris : la parenté les lit.
+
+**Les unions entre personnes de même genre** suivent l'usage `acceptance`, inchangé. Là où il vaut `tolerated` ou `ordinary`, l'union se noue comme une autre ; les mots « épouses » et « époux » des crans ci-dessus décrivent la forme la plus courante, pas une condition. La maison se continue alors par l'adoption (§4.4).
+
+**Les unions entre espèces de longévités différentes** ne sont pas un axe : ce sont des conséquences. Quand la longévité de l'un passe le double de celle de l'autre (`longevite.ts`), le veuvage est certain et le moteur le sait. Trois suites, toutes déduites : une ville de valeur `openness` basse les juge (le jugement de la pratique `wed_outsider`, à ajouter à la fin de la liste des pratiques du §1.3, penchants `openness −`, `purity +`, `kinship +`) ; les enfants suivent l'axe `descent` pour la maison et la règle des espèces (V4-41) pour le corps ; et l'héritage d'une personne à longue vie s'ouvre si tard que ses héritiers à vie courte meurent avant elle : le moteur passe alors à la génération vivante suivante, sans règle de plus.
+
+### 4.3 D'où vient chaque axe
+
+Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage.
+
+**`unions`** (seulement quand l'usage `couple` vaut `several`) :
+
+| Condition | Cran | Pourquoi |
+|---|---|---|
+| la terre manque (la ville est à saturation de ses terres depuis vingt ans) **et** `kinship` haute **et** l'héritage n'est pas `partition` | `many_husbands` | des frères partagent une épouse pour ne pas partager le domaine (Goldstein, relu, §4.14) |
+| `rank` haute, ou la part possédante tient plus du tiers de la richesse | `many_wives` | plusieurs épouses sont une marque de rang et de richesse |
+| `mutual_aid` haute et `rank` basse | `group` | une maisonnée d'adultes liés entre eux, les enfants à tous |
+| sinon | `many_wives` | la forme de loin la plus répandue quand plusieurs unions sont admises (Henrich, Boyd et Richerson, relu) |
+
+**Qui y a droit en pratique.** Une société `many_wives` n'est jamais une société où chaque homme a plusieurs épouses : il y a autant de femmes que d'hommes. La part des foyers à plusieurs épouses est **la part possédante de la ville, bornée à un foyer sur cinq** ; tous les autres foyers sont à un seul couple. Ce que cela laisse : une part d'hommes pauvres **sans épouse**, égale au nombre d'épouses en plus. Le moteur la compte (§4.7). De même en `many_husbands` : la pratique est celle des maisons qui ont une terre à garder, les autres vivent en couple, et il reste des femmes sans époux.
+
+**`descent`** :
+
+| Condition | Cran |
+|---|---|
+| `warlike` haute, ou forme `slave` ou `castes`, ou une armée de métier | `father` |
+| les hommes sont au loin la moitié de l'année (une ville de gens de mer, de caravanes, de troupeaux, ou en guerre depuis dix ans) et `warlike` n'est pas haute | `mother` |
+| `kinship` basse, ou forme `merchant` ou `scribal` | `both` |
+| sinon | `father` |
+
+**`residence`** : `longhouse` si l'héritage est `undivided` ou la forme `lineages` avec `kinship` haute ; `apart` si `kinship` est basse, ou la forme `merchant`, ou une ville de plus de dix mille âmes ; sinon `hers` quand la filiation est `mother`, `his` dans les autres cas.
+
+**`inheritance`** :
+
+| Condition | Cran | Pourquoi |
+|---|---|---|
+| forme `bands`, ou forme `temple` pour les terres du temple | `none` | il n'y a rien à transmettre que le groupe ne tienne déjà |
+| `kinship` haute et (la terre manque, ou forme `lineages`) | `undivided` | la maison est la propriétaire ; on n'en sort pas sa part |
+| filiation `mother` et `kinship` qui n'est pas basse | `daughter` | la maison passe par les filles |
+| `rank` haute, ou la terre manque | `eldest` | un domaine partagé ne tient plus son rang |
+| la terre abonde (une ville jeune, une frontière) et `freedom` haute | `youngest` | les aîné·es partent tôt s'établir ; qui reste garde les parents et la maison |
+| sinon | `partition` | |
+
+**`exchange`** : `none` si `union_choice` est haute et `kinship` basse ; `bridewealth` si l'union est `many_wives` (les épouses sont recherchées, les maisons se les disputent) ; `dowry` si l'héritage est `eldest` ou `partition` et la ville a des classes (formes `orders`, `castes`, `merchant`, `scribal`) : la dot est la part d'héritage de la fille, donnée d'avance (Goody, relu) ; `service` si la ville est pauvre ou de forme `bands` ; sinon `bridewealth` : la maison qui perd une personne et son travail est dédommagée.
+
+**`authority`** : `elders` si `ancestors` est haute ou la résidence `longhouse` ; `mothers_kin` si la filiation est `mother` ; `couple` si `freedom` est haute ou `kinship` basse ; sinon `father`. Ce que chaque genre peut faire dans la maison (posséder, témoigner, quitter) reste la table des droits du §2.6 : `authority` dit qui tranche, pas qui a des droits.
+
+**`rearing`** : `community` si `mutual_aid` est haute et la forme `bands` ou l'union `group` ; `house` si la résidence est `longhouse` ; `mothers_kin` si la filiation est `mother` et la résidence n'est pas `his` ; sinon `parents`.
+
+**`union_age`** : `late` si la longévité de l'espèce dominante passe 150 ans, ou si l'échange est `bridewealth` et que l'union est `many_wives` ou la ville pauvre (il faut réunir le prix) ; `settled` si la forme est `merchant` ou `orders`, ou l'héritage `eldest` ; sinon `early`. **Jamais avant l'âge adulte** : `early` veut dire « dès la maturité de l'espèce et dix-huit ans au moins », la règle de V4-49, que rien ici ne peut abaisser.
+
+**La cause est au journal.** Les valeurs bougent par pas de dix ans dans la couche `moeurs` (§1.15). À chaque pas, cette couche recalcule la parenté avec les valeurs d'avant et celles d'après ; quand un cran change, elle écrit un événement `kinship_shift` qui nomme l'axe, l'ancien cran, le nouveau, et la condition qui a basculé (« la terre manque depuis vingt ans », « les possédants tiennent le tiers de la richesse »). Rien n'est gardé pour cela : les deux états sont dans la main de la couche au moment du pas. **Au plus un axe change par ville et par pas**, le premier dans l'ordre de la table du §4.2 ; les autres attendent le pas suivant. C'est ce qui fait qu'une parenté ne se renverse pas en une nuit.
+
+### 4.4 L'adoption, les enfants nés hors union, les secondes unions
+
+- **L'adoption** existe partout (la relation `adopted_by` du wiki, déjà lue par le foyer). Ce qu'elle vaut pour l'héritage suit `kinship` : basse, l'enfant adopté hérite comme un autre ; haute, il ou elle hérite seulement si la maison n'a pas d'autre héritier. Une maison sans enfant en `undivided` ou `eldest` adopte **toujours** un neveu, une nièce ou un·e adulte de valeur : c'est la suite ordinaire d'une lignée qui s'éteint, avant la crise `no_heir`.
+- **Les enfants nés hors union** suivent l'usage `children` de V4-49 (`outcast`, `lesser`, `equal`) : `equal` hérite, `lesser` hérite après tous les autres, `outcast` n'hérite pas et porte un tort (§4.7).
+- **Qui survit à son conjoint** suit `inheritance` et `authority` : en `father` et `eldest`, la veuve dépend de l'héritier ; en `mothers_kin`, le veuf retourne chez les siens ; en `undivided`, rien ne change, la maison continue ; en `couple`, qui survit garde tout jusqu'à sa mort. Se remarier suit l'usage `separation` : là où se séparer est `forbidden`, le veuvage se porte à vie.
+- **Le lévirat** (épouser la veuve de son frère) n'est pas un cran : c'est ce que fait d'elle-même une maison `father` à `bridewealth`, qui a payé et ne veut pas perdre. Le moteur le propose comme l'union arrangée la plus probable d'une veuve dans ces villes, rien de plus.
+
+### 4.5 La loi et l'usage
+
+La parenté est un **usage**. La loi d'un État peut le contredire, et c'est là que naissent les histoires. Quatre lois de famille entrent dans le catalogue des lois du §2.7, avec leurs gagnants et leurs perdants, réclamées et contestées comme les autres :
+
+| Loi | Ce qu'elle impose | Qui la réclame | Qui y perd |
+|---|---|---|---|
+| `one_spouse` | une seule union reconnue | le clergé d'une foi qui tient le couple pour sacré ; qui travaille, dans une ville `many_wives` (les hommes sans épouse) | les possédants à plusieurs épouses (rang −1) |
+| `equal_shares` | le partage forcé entre tous les enfants | les cadet·tes, qui travaille | les maisons à domaine (rang −1, bourse −1) |
+| `entail` | le domaine indivisible, à un seul héritier | qui possède, la couronne (des vassaux solides) | les cadet·tes (bourse −1) |
+| `no_bride_price` | ni dot ni prix : l'union ne s'achète pas | un courant d'idées à `freedom` haute | les maisons qui en vivaient (bourse −1) |
+
+Une loi qui contredit l'usage ne change pas la parenté de la ville : elle crée un **écart**, que le moteur lit comme le §1.4 lit un délit de coutume. La seconde épouse existe toujours, mais elle n'a pas de droits devant un tribunal, ses enfants tombent sous l'usage `children`, et la chose se sait ou se cache (un secret de famille de plus pour V4-239). La loi ne finit par changer l'usage que d'une façon : **tenue trente ans** sans être abrogée, elle l'emporte au pas suivant de la couche `moeurs`, qui écrit la bascule de l'axe concerné avec sa cause, « la loi, tenue une génération » (les lois sont datées ; trente ans est un choix maison). Abrogée avant, elle ne laisse que ses secrets. Le détail de la double vie sous la loi appartient à V4-282.
+
+**Le trône parle la même langue.** Les lois de succession ne changent pas ; la correspondance est écrite une fois : `primogeniture` est l'héritage `eldest` appliqué au trône, `partition` est `partition`, et `election` et `designation` n'ont pas d'équivalent domestique. `ELIGIBLES` se lit avec `descent` : un État né dans une ville à filiation `mother` naît avec `women`, à filiation `father` avec `men`, à filiation `both` avec `all`, **au moment de sa fondation seulement** ; ensuite la loi du trône vit sa vie (§23 de l'histoire du monde) et peut s'écarter de l'usage des maisons. Un trône `primogeniture` au-dessus de maisons `partition` est un écart comme un autre, que les maisons nobles vivent mal.
+
+### 4.6 Les âges de la vie
+
+Quatre axes de plus, déduits de la même façon, dans la même fonction. Les âges eux-mêmes viennent de l'espèce (`longevite.ts`) : ceci est ce qu'on en fait.
+
+| Axe | Crans | D'où il vient |
+|---|---|---|
+| `childhood` | `home` · `apprenticed` · `schooled` | `schooled` si `knowledge` haute et la ville a une école ; `apprenticed` si `craft` ou `commerce` haute, ou des guildes ; sinon `home` (l'enfant apprend en aidant les siens) |
+| `coming_of_age` | `rite` · `service` · `union` · `none` | `service` si `warlike` haute ou une armée de conscrits (un temps d'armes ou de corvée) ; `rite` si `ancestors`, `piety` ou `kinship` haute (la forme du rite est celle du §1.6) ; `union` si `union_age` vaut `early` et `kinship` haute (on est adulte quand on est uni) ; sinon `none` |
+| `old_age` | `rule` · `honoured` · `set_aside` | `rule` si `authority` vaut `elders` ; `set_aside` si `novelty` haute et `ancestors` basse, ou une ville en disette depuis cinq ans ; sinon `honoured` |
+| `care` | `kin` · `house` · `guild` · `temple` · `nobody` | qui recueille les orphelins, les veufs et les veuves, les vieilles gens sans enfants : `house` si la résidence est `longhouse` ; `temple` si `piety` haute et un temple ; `guild` si la forme est `merchant` ; `kin` si `kinship` n'est pas basse ; sinon `nobody` |
+
+- **L'enfance ne se met pas en scène.** Un enfant est un fait du foyer : son âge, qui l'élève, ce qu'il apprend. Aucune action intime, aucune union, aucun rite d'union ne le concerne, quels que soient les réglages de contenu (règle de V4-49, répétée ici parce que `union_age` existe).
+- **`coming_of_age`** donne au personnage et aux PNJ leur entrée dans la classe d'âge (`age_set`, §2.2) et, là où il vaut `service`, un passé commun avec celles et ceux de la même année.
+- **`care = nobody`** est ce qui remplit la part « à l'écart » de la ville : c'est une cause, lue par la condition matérielle des personnes (V4-273), pas un effet chiffré de plus.
+- **`old_age = set_aside`** est un fait et un jugement, jamais une mise à mort : la pratique d'abandonner ses vieilles gens n'entre pas au catalogue.
+
+### 4.7 Ce que cela change
+
+Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
+
+| Ce qui change | La règle | Canal | Source |
+|---|---|---|---|
+| La taille du foyer | `longhouse` : trois à cinq couples et leurs enfants sous un toit ; `many_wives` chez les possédants : deux à quatre épouses ; `apart` : le couple et ses enfants ; `undivided` : les frères et sœurs adultes restent | écran (la famille), décision du moteur (le foyer calculé) | choix maison |
+| Les naissances | un facteur de plus à côté de `facteurDesNaissances`, borné à ±10 % : `many_husbands` −10 %, `union_age = late` −8 %, `early` +5 % | décision du moteur (la démographie) | la polyandrie fait moins de naissances par maison : Goldstein, relu ; les chiffres sont un choix maison |
+| Les hommes sans épouse | en `many_wives`, leur part (au plus un homme sur cinq) grossit ce qui recrute déjà : les compagnies et les pillards (`bandes`), le risque du groupe « qui travaille » dans la contestation (§2.9, risque −0,05) | décision du moteur, nouvelle | Henrich, Boyd et Richerson 2012, relu : l'effet sur la violence est leur thèse, discutée ; il vaut donc **zéro** sur la sûreté de la ville, et seul le recrutement est compté (choix maison) |
+| Les cadet·tes sans terre | en `eldest` et `entail`, chaque maison donne des adultes sans part : ils et elles nourrissent le clergé, l'armée, les compagnies, la migration vers une ville jeune (les réponses aux crises existantes) et sont un vivier d'aventuriers | décision du moteur, fait pour la plume | choix maison |
+| Le morcellement | en `partition`, quand la terre manque, la part « qui possède » maigrit d'une génération à l'autre au profit de « qui travaille » ; quand la terre abonde, rien | décision du moteur (les parts de classes) | choix maison |
+| Qui possède | `daughter` et `mothers_kin` : les maisons sont au nom des femmes ; le droit de posséder du §2.6 se lit avec | écran (la ville, la maison) | choix maison |
+| Les alliances entre maisons | `facteurDesAlliances` existe ; l'échange s'y ajoute : `dowry` rapproche des maisons de même rang, `bridewealth` et `service` laissent une dette entre deux maisons tant que le prix n'est pas payé | décision du moteur, événement de la ville | choix maison |
+| Trois torts de plus | le cadet ou la cadette sans part (`eldest`, `entail`), le sort de qui survit à son conjoint (`father`), l'enfant mis à l'écart (`children = outcast`) : ce sont des torts au sens des intrigues, portés par des proches calculés | intrigue (V4-239), fait pour la plume | choix maison |
+| Le fil de vie | l'âge d'union, qui élève, le service, le veuvage posent les étapes du fil de vie d'une personne | lu par V4-273 | sans objet |
+
+**Ce qui n'a pas d'effet.** La filiation, la résidence et l'autorité ne changent **ni la richesse ni la stabilité** d'une ville. La thèse de Todd, qui lie le type familial à l'idéologie d'un pays, est discutée : elle vaut zéro, et le régime continue de se déduire du §2.4 sans lire la parenté.
+
+### 4.8 Ce que le foyer calculé en fait
+
+`ContexteFamilial` reçoit un champ optionnel de plus, `parente`, la parenté déduite de la ville. **Absent, le calcul d'aujourd'hui ne change pas d'un octet** : c'est ce qui garde les parties en cours.
+
+| Ce que le calcul fait aujourd'hui | Ce qu'il fait avec une parenté |
+|---|---|
+| un seul conjoint tiré | `many_wives`, `many_husbands` : des conjoints en plus pour les seuls foyers qui y ont droit (§4.3), tirés à graine fixe, identifiants `kin:<ancre>:spouse:<rang>` (le rang existe déjà) ; `group` : deux à quatre adultes liés ; `free` : comme aujourd'hui, la situation de V4-49 décide |
+| 2,3 à 3,2 enfants par couple | la même moyenne **par mère**, fois le facteur des naissances |
+| le nom tiré d'après l'ancre (`nomDuProche`) | le nom de maison suit `descent` : celui du père, de la mère, ou les deux accolés |
+| les parents de l'ancre | la résidence dit **quels** parents vivent sous le même toit : ceux de l'époux (`his`), de l'épouse (`hers`), aucun (`apart`), tout le lignage de la ligne de `descent` (`longhouse`) |
+| `heritierDe` : l'aîné vivant | l'héritier selon `inheritance` : l'aîné·e ; personne en particulier (`partition`, `undivided`, `none`) ; le ou la plus jeune ; la fille aînée. En `partition`, `undivided` et `none`, la maison n'a pas d'héritier unique et les querelles d'héritier de V4-239 deviennent des querelles de partage |
+| un adulte de plus dans une maison noble | inchangé |
+
+**Se reconnaître reste vrai** : la famille d'un proche est toujours celle de son ancre vue depuis lui. Une coépouse calculée depuis l'ancre retrouve les mêmes coépouses, parce qu'elle projette le même foyer. **Le wiki l'emporte toujours** : une relation écrite remplace la part calculée qu'elle contredit, comme aujourd'hui.
+
+### 4.9 Ce que le personnage voit et peut faire
+
+Le personnage et les PNJ suivent les mêmes règles : tout ce qui suit vaut pour un PNJ qui demande, hérite ou adopte, avec les mêmes fonctions.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit la parenté en une ou deux phrases, à la suite des usages (`phrasesDesUsages`), et seulement les axes **qui s'écartent des mœurs de sa ville d'origine**, comme les usages singuliers aujourd'hui. Ce qu'il sait d'une ville étrangère suit les facettes de connaissance (`facetteDeLUsage`) : on apprend les usages d'une ville en y vivant ou en le demandant. La fiche d'une personne montre sa famille avec ses mots justes : coépouse, oncle maternel, aîné·es de la maison.
+- **Demander une union** (`demandeEnMariage`, V4-49) veut maintenant dire quelque chose de précis, que l'écran annonce **avant** la demande : qui répond (l'usage `arranged_by`, inchangé) et **ce qui s'échange**. `dowry` : la maison de l'épouse donne ; `bridewealth` : la maison de l'époux paie ; `service` : une saison à un an de travail chez les beaux-parents, que le jeu traite comme un emploi ; `none` : rien. Le montant vient des règles, jamais de l'IA : **un an du train de vie de la maison qui reçoit** (les trains de vie de V4-97), un choix maison. Un prix qui n'est pas payé est une dette entre deux maisons.
+- **Une seconde union** est possible là où `unions` l'admet et où le personnage y a droit en pratique (§4.3) : il faut l'accord du ou des conjoints déjà là, qui se joue comme une demande (les seuils de V4-49). Être demandé·e comme second conjoint se refuse sans suite.
+- **Où l'on vit** : la résidence dit quelle maison s'ouvre au personnage uni. `his`, `hers`, `longhouse` lui donnent un toit et des obligations (l'autorité de la maison peut lui demander un service) ; `apart` ne lui donne rien.
+- **Hériter.** À la mort d'un parent, la règle de la ville où se tient la maison s'applique au personnage comme aux autres : en `eldest`, un personnage cadet ne reçoit rien et le sait d'avance ; en `partition`, sa part ; en `undivided`, sa place dans la maison tant qu'il y reste. Il peut contester un partage devant qui juge (§2.5).
+- **Adopter et être adopté·e** : une maison sans héritier peut le proposer à un personnage adulte qu'elle estime (amitié haute, service rendu). C'est une proposition du moteur, avec ce qu'elle ouvre (un nom, un toit, un héritage) et ce qu'elle lie (les torts de la maison deviennent les siens).
+- **L'étranger.** L'union se noue selon l'usage **de la ville où elle se célèbre** et la loi de son État ; ce qu'elle vaut ailleurs suit la ville d'ailleurs. Deux épouses reconnues ici, une seule là-bas : l'écart est un fait que les PNJ de là-bas jugent (§1.5).
+- **Au récit**, la parenté arrive comme des faits pour la plume : « chez les Hauts-Prés, la maison passe par les filles » ; jamais une liste d'axes.
+
+### 4.10 Quatre sociétés, de bout en bout
+
+**Une société à plusieurs épouses : Sarranque.** Ville de foire, riche, `rank` haute, `couple` haute (usage `several`), les possédants tiennent quatre dixièmes de la richesse. Déduit : `many_wives`, `father`, `his`, `eldest`, `bridewealth`, `father`, `parents`, `late` (le prix est lourd, les hommes pauvres attendent). Un foyer sur cinq a deux à quatre épouses ; un homme sur sept n'en aura pas. Ils s'engagent aux compagnies : la ville recrute facilement, et son groupe « qui travaille » est plus prompt à contester. Le clergé d'une foi venue du nord réclame `one_spouse` ; si la loi passe, les secondes épouses perdent leurs droits devant le tribunal, pas leur maison, et la ville compte un secret de plus par grande maison. **Le personnage**, homme sans fortune, apprend à l'écran que demander la main de la fille d'un marchand coûte un an du train de vie de cette maison ; riche, il peut demander une seconde union si la première épouse y consent ; femme, on peut la demander comme seconde épouse, et elle refuse sans suite.
+
+**Une société à plusieurs époux : le Val d'Estène.** Haute vallée, terres à saturation depuis trente ans, `kinship` haute, usage `several`. Déduit : `many_husbands`, `father`, `longhouse`, `undivided`, `bridewealth`, `elders`, `house`, `early`. Les maisons à terre marient deux ou trois frères à une seule épouse ; le domaine ne se partage jamais ; les naissances baissent d'un dixième, et la vallée tient sur ses terres sans famine. Il reste des femmes sans époux : elles tiennent les métiers, le temple, ou partent. Un frère cadet qui trouve mieux ailleurs s'en va (la cause de rupture qu'observe Goldstein) : c'est un départ au journal de la maison. **Le personnage** qui épouse dans une maison du Val épouse aussi une place parmi des frères, sous l'autorité des aîné·es ; s'il est le cadet d'une maison, la demande de son aîné vaut pour lui, et il peut partir.
+
+**Une société où la maison passe par les mères : les Hauts-Prés.** Ville pauvre de bergers, les hommes sont en estive la moitié de l'année, `warlike` moyenne. Déduit : `one`, `mother`, `hers`, `daughter`, `service`, `mothers_kin`, `mothers_kin`, `early`. La maison est au nom de la mère et passe à la fille aînée ; l'époux vient vivre chez elle après une saison de service ; l'oncle maternel élève et répond des enfants. L'État, lui, est né d'une conquête venue de la plaine : son trône est `primogeniture` et `men`. L'écart est là, et il se voit : un gouverneur veut traiter avec « le chef de maison » et on lui présente une femme et son frère. **Le personnage** homme qui épouse aux Hauts-Prés doit une saison de travail et n'aura pas de maison à lui ; ses enfants porteront le nom de leur mère. Veuf, il retourne chez les siens.
+
+**Une société à maisons indivises : Corvelune** (les gens du §2.11). Forme `lineages`, `kinship` et `ancestors` hautes. Déduit : `one`, `father`, `longhouse`, `undivided`, `bridewealth`, `elders`, `house`, `early`. Neuf maisons longues, quatre couples chacune ; personne ne possède en propre ; les aîné·es tranchent ; les orphelins sont à la maison. On entre dans l'âge adulte par l'épreuve (§1.6) et l'union suit. Il n'y a pas d'héritier à déshériter : les querelles sont des querelles de place, et la seule sortie est la scission, quand une maison trop pleine en fonde une autre (un événement de la ville). **Le personnage** uni à Corvelune reçoit un toit, une table et des aîné·es à qui obéir ; ce qu'il gagne dehors, la maison s'attend à en voir une part, et le garder pour soi est un écart que la maison juge.
+
+### 4.11 Ce qu'on prend aux jeux, et ce qu'on laisse
+
+Cités de mémoire, non relus ce jour.
+
+| Jeu | Ce qu'on prend | Ce qu'on laisse |
+|---|---|---|
+| Crusader Kings 3 | des doctrines fermées par foi et par culture (nombre de conjoints, héritage, genre des héritiers) ; le partage qui défait un domaine | le mariage comme pur outil de joueur : ici la maison d'en face décide d'après ses usages |
+| Dwarf Fortress | les unions et les familles sortent des valeurs et de l'histoire, personne ne les règle | l'opacité : ici chaque bascule a sa cause au journal |
+| RimWorld Ideology | des préceptes lisibles sur le couple, que les personnes jugent | des malus d'humeur fixes par précepte : ici le jugement est celui du §1.5 |
+
+### 4.12 La main du MJ, le réglage, le poids et le gel
+
+- **Le MJ garde la main.** Le bloc `settlement` reçoit un champ optionnel `kinship` (les douze axes, chacun optionnel) : un axe écrit l'emporte sur l'axe déduit, comme pour les usages. Aucune migration : c'est un champ optionnel d'un bloc existant. À signaler à V4-272, qui pose les mœurs de départ par milieu.
+- **Un réglage de monde, `parente`** : `simple` (défaut) ou `vivante`. `simple` donne le monde d'aujourd'hui : `unions` suit `couple` sans le préciser, le foyer se calcule comme aujourd'hui, l'héritier est l'aîné. `vivante` ouvre tout ce qui précède. Les réglages de contenu de la partie coupent la **mise en scène** (l'intime), jamais les faits (qui est uni à qui).
+- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans, en pratique quelques dizaines sur toute une histoire, **moins de 1 ko**. Le calcul : douze lectures de table par ville tous les dix ans, dans le budget de la couche `moeurs` (750 ms, §1.15) sans le changer.
+- **Aucune couche nouvelle** (gel V4-261). `moeurs` déduit la parenté et écrit les bascules ; `demographie` lit le facteur des naissances ; `societe` lit le morcellement ; `bandes` lit les hommes sans épouse et les cadet·tes ; `politique` porte les quatre lois de famille comme les autres lois.
+- **Tant que la convergence existe** (V4-265 non fait) : la parenté du présent se déduit des valeurs du présent, qui convergent déjà ; rien à régler de plus.
+
+### 4.13 Le découpage du code
+
+Quatre tickets, qui attendent le banc V4-262 comme tout le code du thème :
+
+- **V4-328** — la parenté déduite : `worldgen/parente.ts` (les douze axes, les tables du §4.3 et du §4.6, les phrases), la bascule au journal dans `moeurs`, le réglage de monde, le champ du MJ. Opus, tests d'abord.
+- **V4-329** — le foyer suit la parenté : `ContexteFamilial.parente`, les conjoints en plus, la résidence, l'héritier par règle, les trois torts (§4.8, §4.7). Opus.
+- **V4-330** — la parenté dans l'histoire : le facteur des naissances, les hommes sans épouse, les cadet·tes, le morcellement, les quatre lois de famille (§4.5, §4.7). Opus ; dépend de V4-277.
+- **V4-331** — la parenté en jeu : les phrases du bloc « Ville », la demande d'union avec son échange, la seconde union, l'héritage et l'adoption pour le personnage et les PNJ (§4.9). Opus pour les règles, l'écran à Sonnet.
+
+### 4.14 Les sources, et ce qui a été relu
+
+- **Relu ce jour (30 décembre 2026)**, par leurs résumés en ligne : Henrich, Boyd et Richerson, « The puzzle of monogamous marriage », *Phil. Trans. R. Soc. B* 367, 2012 (environ 85 % des sociétés connues ont admis qu'un homme ait plusieurs épouses ; la monogamie imposée réduirait la concurrence entre hommes : c'est une thèse, d'où l'effet à zéro sur la sûreté) ; Goody et Tambiah, *Bridewealth and Dowry*, 1973 (la dot comme héritage donné d'avance aux filles, le prix de la fiancée comme transfert entre deux groupes de parents) ; Goldstein sur la polyandrie fraternelle au Tibet et à Limi (garder le domaine entier là où la terre manque ; les cadets partent quand une autre voie s'ouvre ; d'autres explications existent et sont discutées).
+- **De mémoire, non relu** : les fréquences de l'*Ethnographic Atlas* de Murdock pour la filiation et la résidence (elles ne fondent aucun chiffre ici) ; Lévi-Strauss sur l'alliance ; Todd, dont la thèse vaut zéro (§4.7) ; les trois jeux du §4.11.
+- **Choix maison** : toutes les tables de conditions du §4.3 et du §4.6, les bornes (un foyer sur cinq, ±10 % sur les naissances, un an de train de vie), et l'ordre des axes. Ce sont des points de départ, à régler au banc.
