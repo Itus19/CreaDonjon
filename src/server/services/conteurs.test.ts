@@ -1,3 +1,4 @@
+import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -28,7 +29,17 @@ const carte = () => base.blocs.find((x) => x.id === "carte")!;
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/blocks", () => {
   const lire = (ids: string[], types: string[]) => base.blocs.filter((x) => ids.includes(x.entity_id) && types.includes(x.block_type));
-  return { listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => lire(ids, [type]), listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => lire(ids, types) };
+  return {
+    listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => lire(ids, [type]),
+    listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => lire(ids, types),
+    // V4-285 : le monde rangé à l'ancienne se range à sa première écriture.
+    insertBlock: async (_s: unknown, i: { entityId: string; blockType: string; data: unknown; visibilityLevel: string }) => {
+      const b: Bloc = { id: `b-${base.blocs.length}`, entity_id: i.entityId, block_type: i.blockType, version: 1, display: {}, visibility_level: i.visibilityLevel, visibility_scope_id: null, data: i.data };
+      base.blocs.push(b);
+      return structuredClone(b);
+    },
+    deleteBlock: async (_s: unknown, id: string) => void (base.blocs = base.blocs.filter((b) => b.id !== id)),
+  };
 });
 vi.mock("@/src/server/repos/entities", () => ({
   listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "chien" ? "Rex" : "Bran", entity_kind: id === "chien" ? "creature" : "character" })),
@@ -50,9 +61,9 @@ vi.mock("@/src/server/services/blocks", () => ({
 }));
 vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async (_s: unknown, p: { entityId: string; level: string }) => void base.connues.push(`${p.entityId}:${p.level}`) }));
 vi.mock("@/src/server/services/entities", () => ({ createImportedEntities: async (_s: unknown, p: { items: { name: string }[] }) => p.items.map((i) => ({ id: `page-${++base.pages}`, slug: i.name, name: i.name })) }));
-vi.mock("@/src/server/services/lieuxAlentour", () => ({ lireLaCarte: async () => ({ timelineId: "frise", block: { ...carte() }, map: structuredClone(carte().data) }) }));
+vi.mock("@/src/server/services/lieuxAlentour", () => ({ lireLaCarte: async () => (await import("./carteDuMonde")).carteDesBlocs("frise", structuredClone(base.blocs) as never) }));
 vi.mock("@/src/server/services/lieuxAventure", () => ({ faireConnaitreLeLieu: async (_s: unknown, p: { lieu: { name: string } }) => void base.connues.push(`lieu:${p.lieu.name}`) }));
-vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => base.admin }));
+vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => base.admin, canUserEditEntityById: async () => true }));
 vi.mock("@/src/server/services/turnContext", () => ({ knownAsByTarget: async () => new Map() }));
 
 const { chansonALArrivee, raconterUneHistoire } = await import("./conteurs");
@@ -68,7 +79,7 @@ const scene = (siteId: string, presents = ["pj", "hote"], jour = 20): SceneState
   };
 };
 const demander = (text: string) => raconterUneHistoire(supabase, { worldId: "w", campaignId: "c", callerId: "u", entityId: "pj", text });
-const donnees = () => carte().data as GeneratedWorldBlockData;
+const donnees = () => mondeBrutDesBlocs(base.blocs) as GeneratedWorldBlockData;
 const lisible = (page: string) => JSON.stringify(base.blocs.filter((x) => x.entity_id === page && x.visibility_level === "public").map((x) => x.data));
 
 beforeEach(() => {
@@ -103,7 +114,7 @@ describe("demander une histoire (V4-45)", () => {
   it("les traces sur place tranchent", async () => {
     await demander("Bran, parle-moi de la guerre");
     const lieu = lieuxDuResume(resume)[0]!;
-    const faits = await preuveDuLieu(supabase, { worldId: "w", campaignId: "c", userId: "u", carte: { timelineId: "frise", block: carte() as never, map: donnees() }, lieu });
+    const faits = await preuveDuLieu(supabase, { worldId: "w", campaignId: "c", userId: "u", carte: { timelineId: "frise", block: carte() as never, pages: null, saison: null, map: donnees() }, lieu });
     expect(faits[0]).toContain("Morts : 120 d'un côté, 900 de l'autre.");
     expect(lisible("page-1")).toContain("Selon les traces sur place (Vieux donjon)");
   });
@@ -113,7 +124,7 @@ describe("demander une histoire (V4-45)", () => {
     base.scene = scene(a!.capitalSiteId, ["pj", "chien"]);
     expect((await demander("Connais-tu une légende ?")).facts).toEqual([]);
     base.scene = scene(a!.capitalSiteId);
-    donnees().history = { ...resume, accounts: undefined, legends: undefined };
+    carte().data = { ...(carte().data as object), history: { ...resume, accounts: undefined, legends: undefined } };
     expect((await demander("Connais-tu une légende ?")).facts).toEqual([]);
     expect(base.pages).toBe(0);
   });

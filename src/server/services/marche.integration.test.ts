@@ -52,7 +52,8 @@ describe.skipIf(!hasCreds)("la carte d'un lieu au prix de sa ville (integration,
     const carte = azgaarFileToWorldExport(petiteCarte()).data;
     const bloc = carte.blocks.find((b) => b.blockType === "generated_world")!;
     const data = bloc.data as GeneratedWorldBlockData;
-    const [mine, marais] = data.places.map((p) => p.siteId);
+    // V4-285 : les pages des villes vivent dans leur bloc, à côté de la carte.
+    const [mine, marais] = (carte.blocks.find((b) => b.blockType === "world_pages")!.data as GeneratedWorldBlockData).places.map((p) => p.siteId);
     const sites = data.world.sites.map((s) => {
       if (s.id === mine) return { ...s, settlement: { ...s.settlement, biome: "temperate_deciduous_forest" as const, climate: { elevation_m: 2_600 } } };
       if (s.id === marais) return { ...s, settlement: { ...s.settlement, biome: "wetland" as const, climate: { elevation_m: 50 } } };
@@ -66,7 +67,7 @@ describe.skipIf(!hasCreds)("la carte d'un lieu au prix de sa ville (integration,
     if (error) throw new Error(error.message);
 
     // Les pages des villes, telles que l'import les a remappées.
-    const { data: ligne, error: lecture } = await admin.from("blocks").select("data, entities!inner(world_id)").eq("block_type", "generated_world").eq("entities.world_id", worldId).single();
+    const { data: ligne, error: lecture } = await admin.from("blocks").select("data, entities!inner(world_id)").eq("block_type", "world_pages").eq("entities.world_id", worldId).single();
     if (lecture) throw new Error(lecture.message);
     const places = (ligne.data as unknown as GeneratedWorldBlockData).places;
     for (const [slug, siteId] of [["auberge-mine", mine], ["auberge-marais", marais]] as const) {

@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { lireLeMondeEtSesBlocs, retenirLesPages, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/reveal";
@@ -14,10 +15,9 @@ import { especesDuMonde } from "@/src/core/worldgen/longevite";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { TRAITS_LABEL, repartitionsDeLaVille } from "@/src/core/worldgen/traits";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
-import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
-import { updateBlockContent } from "@/src/server/services/blocks";
 import { createImportedEntities } from "@/src/server/services/entities";
 import { blocsDesArtefacts } from "@/src/server/services/artefactsJouables";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -54,16 +54,16 @@ export async function revealPlacesAround(
 
   const [timeline] = await listEntitiesByKinds(supabase, params.worldId, [WORLD_TIMELINE_KIND]);
   if (!timeline) return { ok: false, reason: "no_map" };
-  const [block] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");
-  if (!block) return { ok: false, reason: "no_map" };
-  const map: GeneratedWorldBlockData = zGeneratedWorldBlockData.parse(block.data);
+  const carte = (await lireLeMondeEtSesBlocs(supabase, timeline.id)).carte;
+  if (!carte) return { ok: false, reason: "no_map" };
+  const { map } = carte;
 
   const origin = map.places.find((p) => p.entity.id === entity.id);
   if (!origin) return { ok: false, reason: "not_on_map" };
 
   const placed = new Set(map.places.map((p) => p.siteId));
   const siteIds = sitesToReveal(map.world, origin.siteId, { radiusKm: params.radiusKm, placed, max: REVEAL_MAX_PLACES });
-  return creerLesPagesDesVilles(supabase, { worldId: params.worldId, userId: params.userId, timelineId: timeline.id, block, map, siteIds, figureSiteIds: [origin.siteId] });
+  return creerLesPagesDesVilles(supabase, { worldId: params.worldId, userId: params.userId, carte, siteIds, figureSiteIds: [origin.siteId] });
 }
 
 /**
@@ -97,16 +97,13 @@ export async function creerLesPagesDesVilles(
   params: {
     worldId: string;
     userId: string;
-    timelineId: string;
-    block: BlockRow;
-    map: GeneratedWorldBlockData;
+    carte: CarteDuMonde;
     siteIds: readonly string[];
     ruinIds?: readonly string[];
     figureSiteIds?: readonly string[];
   }
 ): Promise<RevealResult> {
-  const { map, block } = params;
-  const timeline = { id: params.timelineId };
+  const { map } = params.carte;
   const resume = map.history;
 
   const graineDesTraits = deriveSeed(0, params.worldId);
@@ -153,7 +150,7 @@ export async function creerLesPagesDesVilles(
   type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
   const blocsHistoire: Bloc[] = [];
   if (resume) {
-    const [frise] = await listBlocksByTypeForEntities(supabase, [timeline.id], "timeline");
+    const [frise] = await listBlocksByTypeForEntities(supabase, [params.carte.timelineId], "timeline");
     const parsed = frise ? zTimelineBlockData.safeParse(frise.data) : null;
     const entries = parsed?.success ? parsed.data.entries : [];
     const histoire = (entityId: string, sujet: SujetHistoire): Bloc[] => {
@@ -273,42 +270,32 @@ export async function creerLesPagesDesVilles(
   const newFallen = royaumes.map((roy, k) => ({ stateId: roy.stateId, entity: ref(pageDeRoyaume(k).id) }));
   const newFigures = figures.map((f, k) => ({ figureId: f.id, entity: ref(pageDeFigure(k).id) }));
   const newArtefacts = artefacts.map((a, k) => ({ artefactId: a.id, entity: ref(pageDArtefact(k).id) }));
-  let current = block;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const base = attempt === 0 ? map : zGeneratedWorldBlockData.parse(current.data);
-    const known = new Set(base.places.map((p) => p.siteId));
-    const knownRuins = new Set((base.ruinPages ?? []).map((p) => p.siteId));
-    const knownFallen = new Set((base.fallenStates ?? []).map((p) => p.stateId));
-    const knownFigures = new Set((base.figurePages ?? []).map((p) => p.figureId));
-    const knownArtefacts = new Set((base.artefactPages ?? []).map((p) => p.artefactId));
-    const next: GeneratedWorldBlockData = {
-      ...base,
-      places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))],
-      ...(newRuins.length > 0 ? { ruinPages: [...(base.ruinPages ?? []), ...newRuins.filter((p) => !knownRuins.has(p.siteId))] } : {}),
-      ...(newFallen.length > 0 ? { fallenStates: [...(base.fallenStates ?? []), ...newFallen.filter((p) => !knownFallen.has(p.stateId))] } : {}),
-      ...(newFigures.length > 0 ? { figurePages: [...(base.figurePages ?? []), ...newFigures.filter((p) => !knownFigures.has(p.figureId))] } : {}),
-      ...(newArtefacts.length > 0 ? { artefactPages: [...(base.artefactPages ?? []), ...newArtefacts.filter((p) => !knownArtefacts.has(p.artefactId))] } : {}),
-    };
-    const saved = await updateBlockContent(supabase, {
-      id: current.id,
-      expectedVersion: current.version,
-      display: current.display,
-      data: next,
-      visibilityLevel: current.visibility_level,
-      visibilityScopeId: current.visibility_scope_id,
-      changedBy: params.userId,
-      sansRevision: true,
-    });
-    if (saved.ok) {
-      await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id) });
-      return { ok: true, created: created.map((e) => ({ id: e.id, slug: e.slug, name: e.name })) };
-    }
-    if (saved.reason !== "conflict") return { ok: false, reason: saved.reason === "not_found" ? "no_map" : "forbidden" };
-    const [reread] = await listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world");
-    if (!reread) return { ok: false, reason: "no_map" };
-    current = reread;
+  // V4-285 : seul le bloc des pages s'écrit.
+  const saved = await retenirLesPages(supabase, {
+    carte: params.carte,
+    userId: params.userId,
+    deja: () => false,
+    changer: (base) => {
+      const known = new Set(base.places.map((p) => p.siteId));
+      const knownRuins = new Set((base.ruinPages ?? []).map((p) => p.siteId));
+      const knownFallen = new Set((base.fallenStates ?? []).map((p) => p.stateId));
+      const knownFigures = new Set((base.figurePages ?? []).map((p) => p.figureId));
+      const knownArtefacts = new Set((base.artefactPages ?? []).map((p) => p.artefactId));
+      return {
+        ...base,
+        places: [...base.places, ...newPlaces.filter((p) => !known.has(p.siteId))],
+        ...(newRuins.length > 0 ? { ruinPages: [...(base.ruinPages ?? []), ...newRuins.filter((p) => !knownRuins.has(p.siteId))] } : {}),
+        ...(newFallen.length > 0 ? { fallenStates: [...(base.fallenStates ?? []), ...newFallen.filter((p) => !knownFallen.has(p.stateId))] } : {}),
+        ...(newFigures.length > 0 ? { figurePages: [...(base.figurePages ?? []), ...newFigures.filter((p) => !knownFigures.has(p.figureId))] } : {}),
+        ...(newArtefacts.length > 0 ? { artefactPages: [...(base.artefactPages ?? []), ...newArtefacts.filter((p) => !knownArtefacts.has(p.artefactId))] } : {}),
+      };
+    },
+  });
+  if (saved.ok) {
+    await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id) });
+    return { ok: true, created: created.map((e) => ({ id: e.id, slug: e.slug, name: e.name })) };
   }
-  return { ok: false, reason: "conflict" };
+  return { ok: false, reason: saved.reason === "not_found" ? "no_map" : saved.reason };
 }
 
 /**

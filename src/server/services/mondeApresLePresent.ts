@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { villesQuiOntChange, type GuerreRacontee, type VilleRacontee } from "@/src/core/rules/annees";
 import { anneeDuJourDeJeu, type SceneState } from "@/src/core/rules/scene";
-import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zTimelineBlockData, type TimelineEntry } from "@/src/core/schemas/blocks/timeline";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
@@ -26,6 +26,7 @@ import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, type BlockRo
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { listRelationsOfTypeFromSources } from "@/src/server/repos/relations";
 import { updateBlockContent } from "@/src/server/services/blocks";
+import { ecrireLeMonde, lireLeMondeEtSesBlocs } from "@/src/server/services/carteDuMonde";
 import { rassemblerLesFaits, souverainsMorts } from "@/src/server/services/faitsQuiPesent";
 import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -87,14 +88,13 @@ export async function faireVivreLesAnnees(
 ): Promise<AnneesDuMonde> {
   const [fiche] = await listEntitiesByKinds(supabase, p.worldId, [WORLD_TIMELINE_KIND]);
   if (!fiche) return RIEN;
-  const blocs = await listBlocksByTypesForEntities(supabase, [fiche.id], ["generated_world", "timeline"]);
-  const blocGenere = blocs.find((b) => b.block_type === "generated_world");
-  const genere = zGeneratedWorldBlockData.safeParse(blocGenere?.data);
+  // V4-285 : le monde rassemblé de ses trois blocs, et la frise, en une lecture.
+  const { carte, blocs } = await lireLeMondeEtSesBlocs(supabase, fiche.id, ["timeline"]);
   const blocFrise = blocs.find((b) => b.block_type === "timeline");
   const frise = zTimelineBlockData.safeParse(blocFrise?.data);
-  if (!blocGenere || !genere.success || !blocFrise || !frise.success) return RIEN;
+  if (!carte || !blocFrise || !frise.success) return RIEN;
 
-  const g = genere.data;
+  const g = carte.map;
   const simulation = g.simulation;
   const jusquA = typeof p.jusquA === "number" ? p.jusquA : p.jusquA(g.world);
   // Une année déjà passée ne repasse pas : ni le monde, ni les règnes.
@@ -105,12 +105,13 @@ export async function faireVivreLesAnnees(
   // V4-44 : quand le monde a vécu ces années, les règnes finissent aux dates et selon les lois qu'il a jouées.
   const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null, morts: souverainsMorts(absence?.faits ?? []), ...(absence ? { trones: absence.trones } : {}) });
 
-  // 1. Le monde généré d'abord : c'est lui qui dit qu'une année est passée (version lue, sinon refus).
+  // 1. Le monde généré d'abord : c'est lui qui dit qu'une année est passée (version lue, sinon refus). V4-285 : la
+  // saison d'abord, car son instantané porte l'année vécue (un second onglet est refusé là) ; puis la carte.
   if (absence) {
     const resume = g.history ? resumeApres(g.history, absence) : undefined;
     const world: AbstractWorld = { ...absence.world, sites: absence.world.sites.map((s) => climatDuSite(s, resume)) };
     const data: GeneratedWorldBlockData = { ...g, world, simulation: await compresserInstantane(absence.instantane), ...(resume ? { history: resume } : {}) };
-    const ecrit = await updateBlockContent(supabase, { id: blocGenere.id, expectedVersion: blocGenere.version, display: blocGenere.display, data, visibilityLevel: blocGenere.visibility_level, visibilityScopeId: blocGenere.visibility_scope_id, changedBy: p.userId, sansRevision: true });
+    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: data, parties: ["saison", "carte"], userId: p.userId });
     if (!ecrit.ok) {
       // Un autre onglet a déjà fait passer ces années (ou l'écriture a échoué) : rien d'autre ne s'écrit.
       console.error("Monde après le présent : monde généré non écrit, les années ne passent pas", p.worldId, ecrit.reason);

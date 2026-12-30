@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { altitudeDuTroncon, estAcclimate, minutesDeMarcheEnAltitude } from "@/src/core/rules/milieu";
-import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
@@ -29,10 +29,10 @@ import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { carteAvecLesLieux, lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
-import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
-import { updateBlockContent } from "@/src/server/services/blocks";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { createImportedEntities } from "@/src/server/services/entities";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { ecrireLeMonde, lireLeMondeEtSesBlocs, retenirSurLaCarte, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { menacesSurLesRoutes } from "@/src/server/services/menaces";
 import { decrireLaRoute, pageDuRelais, traficDesTroncons } from "@/src/server/services/traficDuVoyage";
@@ -362,7 +362,7 @@ export async function preparerLaRoute(
     return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement, ...(porte?.contrebande ? { contrebande: porte.contrebande } : {}) };
   }
 
-  const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
+  const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, carte, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   if (etape) {
     const lieu = await lieuDuRelais(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, troncon: ici, relais: etape.relais });
     if (lieu) return { minutes: pas.minutes, voyage: { ...pas.voyage, kmFaits: etape.km, relais: { entityId: lieu, nom: etape.relais.nom, km: etape.km }, troncons: pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t)) }, faits, lieu, epuisement };
@@ -428,7 +428,7 @@ export async function pageDeLaVille(
 ): Promise<string | null> {
   const placee = p.carte.map.places.find((pl) => pl.siteId === p.siteId)?.entity.id ?? p.carte.map.placePages?.find((x) => x.placeId === p.siteId)?.entity.id;
   if (placee) return placee;
-  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: p.carte.timelineId, block: p.carte.block, map: p.carte.map, siteIds: [p.siteId] });
+  const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, carte: p.carte, siteIds: [p.siteId] });
   if (nes.ok) return nes.created[0]?.id ?? null;
   console.error("Voyage : la ville n'a pas pu naître", p.worldId, p.siteId, nes.reason);
   return null;
@@ -441,11 +441,11 @@ export async function pageDeLaVille(
  */
 async function pageDeLaRoute(
   supabase: TypedClient,
-  p: { worldId: string; userId: string; timelineId: string; block: BlockRow; map: GeneratedWorldBlockData; troncon: TronconDeVoyage; noms: ReadonlyMap<string, string> }
+  p: { worldId: string; userId: string; carte: CarteDuMonde; troncon: TronconDeVoyage; noms: ReadonlyMap<string, string> }
 ): Promise<string | null> {
   if (p.troncon.roadEntityId) return p.troncon.roadEntityId;
   const key = cleDeRoute(p.troncon);
-  const connue = p.map.roads?.find((r) => r.key === key);
+  const connue = p.carte.map.roads?.find((r) => r.key === key);
   if (connue) return connue.entity.id;
 
   const [a, b] = key.split("|").map((id) => p.noms.get(id) ?? id);
@@ -456,27 +456,18 @@ async function pageDeLaRoute(
   // V4-214 — la page dit la route telle qu'elle est ce jour-là ; elle ne se corrige pas toute seule.
   await decrireLaRoute(supabase, { entityId: cree.id, userId: p.userId, troncon: p.troncon });
 
-  let current = p.block;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const base = attempt === 0 ? p.map : zGeneratedWorldBlockData.parse(current.data);
-    if (base.roads?.some((r) => r.key === key)) return base.roads.find((r) => r.key === key)!.entity.id;
-    const next: GeneratedWorldBlockData = { ...base, roads: [...(base.roads ?? []), { key, entity: { kind: "entity", id: cree.id } }] };
-    const saved = await updateBlockContent(supabase, {
-      id: current.id,
-      expectedVersion: current.version,
-      display: current.display,
-      data: next,
-      visibilityLevel: current.visibility_level,
-      visibilityScopeId: current.visibility_scope_id,
-      changedBy: p.userId,
-      sansRevision: true,
-    });
-    if (saved.ok) return cree.id;
-    if (saved.reason !== "conflict") break;
-    const [reread] = await listBlocksByTypeForEntities(supabase, [p.timelineId], "generated_world");
-    if (!reread) break;
-    current = reread;
-  }
+  let ne = cree.id;
+  const retenue = await retenirSurLaCarte(supabase, {
+    carte: p.carte,
+    userId: p.userId,
+    deja: (base) => {
+      const deja = base.roads?.find((r) => r.key === key);
+      if (deja) ne = deja.entity.id;
+      return deja !== undefined;
+    },
+    changer: (base) => ({ ...base, roads: [...(base.roads ?? []), { key, entity: { kind: "entity", id: cree.id } }] }),
+  });
+  if (retenue) return ne;
   console.error("Voyage : la carte n'a pas retenu la page de la route", p.worldId, key);
   return cree.id;
 }
@@ -529,26 +520,16 @@ async function lieuDuRelais(supabase: TypedClient, p: { worldId: string; userId:
   const key = cleDeRoute(p.troncon);
   let ne: string | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.timelineId], "generated_world");
-    const map = bloc ? zGeneratedWorldBlockData.safeParse(bloc.data) : null;
-    if (!bloc || !map?.success) return ne;
-    const route = map.data.roads?.find((r) => r.key === key);
+    const carte = (await lireLeMondeEtSesBlocs(supabase, p.timelineId)).carte;
+    if (!carte) return ne;
+    const route = carte.map.roads?.find((r) => r.key === key);
     const connu = route?.relais?.find((r) => r.rang === p.relais.rang);
     if (connu) return connu.entity.id;
-    const noms = new Map(map.data.world.sites.map((s) => [s.id, s.name]));
+    const noms = new Map(carte.map.world.sites.map((s) => [s.id, s.name]));
     ne ??= await pageDuRelais(supabase, { worldId: p.worldId, userId: p.userId, relais: p.relais, route: `${noms.get(p.troncon.from) ?? p.troncon.from} – ${p.troncon.toName}` });
     if (!ne || !route) return ne;
     const inscrit = { rang: p.relais.rang, nom: p.relais.nom, entity: { kind: "entity" as const, id: ne } };
-    const saved = await updateBlockContent(supabase, {
-      id: bloc.id,
-      expectedVersion: bloc.version,
-      display: bloc.display,
-      data: { ...map.data, roads: map.data.roads?.map((r) => (r.key === key ? { ...r, relais: [...(r.relais ?? []), inscrit] } : r)) },
-      visibilityLevel: bloc.visibility_level,
-      visibilityScopeId: bloc.visibility_scope_id,
-      changedBy: p.userId,
-      sansRevision: true,
-    });
+    const saved = await ecrireLeMonde(supabase, { carte, suivant: { ...carte.map, roads: carte.map.roads?.map((r) => (r.key === key ? { ...r, relais: [...(r.relais ?? []), inscrit] } : r)) }, parties: ["pages"], userId: p.userId });
     if (saved.ok) return ne;
     if (saved.reason !== "conflict") break;
   }

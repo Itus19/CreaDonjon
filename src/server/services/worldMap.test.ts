@@ -24,7 +24,7 @@ vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ca
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByKinds: async () => (frise ? [{ id: "frise" }] : []) }));
 vi.mock("@/src/server/services/discoveries", () => ({ listDiscoveredEntityIds: async () => decouvertes }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, _ids: string[], type: string) => (blocs[type] ? [{ data: blocs[type] }] : []),
+  listBlocksByTypesForEntities: async (_s: unknown, _ids: string[], types: string[]) => types.filter((t) => blocs[t]).map((t) => ({ block_type: t, data: blocs[t] })),
 }));
 
 const { loadKnownWorldMap } = await import("./worldMap");
@@ -32,7 +32,7 @@ const supabase = {} as SupabaseClient<Database>;
 const charger = () => loadKnownWorldMap(supabase, { campaignId: "c", userId: "u" });
 
 beforeEach(() => {
-  blocs = { generated_world: bloc("generated_world"), map_geometry: bloc("map_geometry") };
+  blocs = { generated_world: bloc("generated_world"), world_pages: bloc("world_pages"), map_geometry: bloc("map_geometry") };
   decouvertes = new Set();
   campagne = { world_id: "monde" };
   frise = true;
