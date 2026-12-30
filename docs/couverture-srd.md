@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 235 | 9 | 95 | 339 | 69 % |
+| Sorts | 236 | 8 | 95 | 339 | 70 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 833 | 194 | 463 | 1490 | 56 % |
+| **Ensemble** | 834 | 193 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 20 |
+| `other` (Autre) | 19 |
 
 ## Règles concernées, par brique
 
@@ -298,7 +298,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 20
+### `other` (Autre) — 19
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
@@ -319,21 +319,19 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mur de pierre (`wall-of-stone`) : Le mur peut prendre toute forme de votre choix
 - Mur de pierre (`wall-of-stone`) : Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent
 - Mur de pierre (`wall-of-stone`) : ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ
-- Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
 
 ## Fréquentes d'abord
 
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 6
+### Sorts non jouables, niveaux 0 à 3 — 5
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
-- niveau 2 : Toile d’araignée (`web`), partielle
 
 ## Par classe et par niveau
 
@@ -591,7 +589,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 106 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 107 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -613,7 +611,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 16 | 16 | 100 % |
 | 1 | 20 | 20 | 100 % |
-| 2 | 22 | 24 | 92 % |
+| 2 | 23 | 24 | 96 % |
 | 3 | 19 | 20 | 95 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
@@ -655,7 +653,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 49 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 140 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 141 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -675,7 +673,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 140 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 15 | 15 | 100 % |
 | 1 | 30 | 30 | 100 % |
-| 2 | 32 | 34 | 94 % |
+| 2 | 33 | 34 | 97 % |
 | 3 | 25 | 28 | 89 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
