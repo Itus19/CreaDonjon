@@ -26,6 +26,6 @@ Le moteur connaît les formes de servitude, les guildes, les édits, la conditio
 
 ## Conséquences
 
-- En réglage `vivant`, l'effet `richesse` des deux guildes de `societe.ts` vaut 1 : c'est un changement de nombre existant, à valider par l'auteur.
+- En réglage `vivant`, l'effet `richesse` des deux guildes de `societe.ts` vaut 1 : c'est un changement de nombre existant, validé par l'auteur le 30 décembre.
 - Les gages de V4-97 varient d'une ville à l'autre (±30 %).
 - Le code : V4-332 à V4-335.
