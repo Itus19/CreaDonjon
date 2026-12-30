@@ -1,0 +1,58 @@
+# Backlog V4 — 14. La simulation éprouvée, puis approfondie
+
+Demande de l'auteur (30 décembre 2026, fil « Auditer le moteur de simulation ») : un moteur de simulation le plus réaliste possible sur la machine la plus légère possible ; des sociétés qui s'inventent par émergence, à la manière de Dwarf Fortress ; des PNJ qui ont leur propre vie. L'audit est dans `docs/audit/2026-12-30-moteur-de-simulation.md`.
+
+## Ce que l'audit a trouvé
+
+- **Le calcul est léger** : toute l'histoire en quelques secondes une fois, une année de jeu en moins d'un dixième de seconde. Ce qui pèse est le modèle d'IA, les allers-retours avec la base et ce qu'on y range.
+- **La largeur n'a jamais été éprouvée** : 24 couches annuelles, aucune partie jouée de bout en bout, aucune somme du coût d'un tour.
+- **Les cibles ne retiennent rien** : budgets dépassés, 15 écarts au banc sur `master`.
+- **L'émergence est combinatoire mais courte** : les causes s'enchaînent, mais tout vocabulaire est une liste fermée de quelques entrées, et aucune personne ne cause rien.
+- **Les personnes ordinaires n'ont pas de vie qui avance.**
+
+## Le gel de la largeur (V4-261, décision de l'auteur du 30 décembre)
+
+Aucune couche nouvelle n'entre dans le pas annuel (`COUCHES`, `sim/couches.ts`) tant que V4-262 (le banc de partie entière) et V4-263 (la table des couches) ne sont pas cochés. Restent permis : corriger, régler, brancher une couche existante sur le jeu, étendre une couche existante, et concevoir. Un ticket qui demande une couche nouvelle avant cela s'arrête et demande.
+
+## Les règles qui tiennent
+
+- Noyau pur, graine fixe, tests d'abord ; une cause pour chaque fait.
+- Rien de déduit n'est stocké (règle 16).
+- **Éprouver avant d'approfondir** : les tickets qui changent les histoires (V4-266, V4-268) attendent le banc et le oui de l'auteur sur leur conception.
+- Tout chantier dit ce qu'il coûte en temps, en octets et en requêtes (`docs/QUOTAS.md`).
+- L'intime, la nudité et la sexualité : adultes seulement, et le réglage des contenus matures coupe la mise en scène, jamais les faits (V4-49).
+
+## Ordre
+
+```
+Éprouver    V4-260 (révisions) ─▶ V4-262 (banc de partie entière) ─▶ V4-263 (table des couches)
+            V4-264 (mesure sur la Surface, cibles qui retiennent)      [V4-261 : gel, fait]
+
+Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4-271 (en jeu)
+            V4-272 (mœurs de départ, avec V4-269)
+            V4-273 (concevoir le fil de vie) ─▶ V4-274
+Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
+            V4-267 ─▶ V4-268 (les personnes qui pèsent)
+```
+
+Les conceptions (Fable) peuvent partir tout de suite ; leur code attend le banc.
+
+## Tickets de ce thème
+
+| Ticket | État | Claude | IA du jeu | Titre |
+|---|---|---|---|---|
+| [V4-260](260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions |
+| [V4-261](261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée |
+| [V4-262](262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA |
+| [V4-263](263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » |
+| [V4-264](264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test |
+| [V4-265](265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire |
+| [V4-266](266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) |
+| [V4-267](267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire |
+| [V4-268](268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) |
+| [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
+| [V4-270](270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) |
+| [V4-271](271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) |
+| [V4-272](272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce |
+| [V4-273](273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance |
+| [V4-274](274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |

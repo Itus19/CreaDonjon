@@ -1,0 +1,20 @@
+# ☐ V4-272 — Des mœurs de départ penchées par le milieu et par l'espèce · `M` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Chaque peuple tire aujourd'hui ses mœurs « sans lien avec son espèce ni son climat » (`specs/histoire-du-monde.md` §14.2). L'auteur veut que la culture sorte de la terre, et se demande si cela dépend du générateur de carte. **Cela n'en dépend pas** : le monde abstrait porte déjà, pour toute carte importée ou générée, le biome, la température, les pluies, l'altitude, la côte (`milieu.ts`, V4-40) et l'espèce de chaque peuple (V4-41). Ce ticket ne lit que le monde abstrait : un futur générateur maison n'aura qu'à le remplir.
+
+**À faire.**
+- Une fonction pure `penchantDuMilieu(lieu, espece)` : un petit déplacement par valeur (chaleur et vêtement, rareté et entraide, isolement et méfiance, côte et accueil, longévité et tradition…), d'après le berceau du peuple (ses villes les plus anciennes). **Un penchant, jamais une règle** : au plus un tiers de l'amplitude du tirage, pour que deux peuples du désert restent différents.
+- Les penchants sont des données (une table), validées par l'auteur.
+- Les mondes déjà simulés ne changent pas : le penchant ne s'applique qu'à une histoire neuve.
+- Se conçoit avec V4-269 (mêmes valeurs) : si V4-269 n'est pas tranché, le ticket ne couvre que les axes actuels et laisse la table extensible par la fin.
+
+**Critères d'acceptation**
+- [ ] Sur dix graines, les peuples des pays chauds sont en moyenne moins couverts que ceux des pays froids, sans que ce soit vrai de tous (banc, lecture).
+- [ ] Sans climat connu (monde d'essai), le tirage est celui d'aujourd'hui (test).
+- [ ] La fonction ne lit rien d'Azgaar en propre.
+
+**Dépend de.** V4-269 pour les valeurs nouvelles ; rien pour les axes actuels.
+
+**Ce qui a été fait** (à remplir à la clôture).

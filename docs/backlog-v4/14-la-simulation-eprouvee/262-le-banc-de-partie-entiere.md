@@ -1,0 +1,25 @@
+# ☐ V4-262 — Le banc de partie entière : cent jours joués par un script, sans IA · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Personne ne sait ce que coûte un tour en entier, ni ce que la simulation montre vraiment à la personne qui joue (`docs/audit/2026-12-30-moteur-de-simulation.md` §4.3, §5.1). Une fois le ticket fait, une commande joue cent jours de jeu au cran « sans récit » (V4-225) et rend un relevé qu'on rejoue après chaque changement du moteur.
+
+**À faire.**
+- Un script `npm run apercu:partie`, contre la base **locale** (`supabase start`) ou les comptes de test, jamais en boucle contre la base en ligne (`docs/QUOTAS.md` §3). Il dit ce qu'il consomme.
+- Un joueur automatique à graine fixe, sans IA : une journée type par archétype de jeu (habiter une ville : se lever, parler à trois présents, acheter, travailler, dormir ; voyager : prendre la route vers une ville voisine ; se battre une fois par semaine). Il passe par les mêmes services qu'un vrai tour (`turnLoop`), sans les contourner.
+- Le relevé, par tour puis en somme : nombre de lectures et d'écritures en base, octets écrits, temps du moteur, taille de la scène ; et par jour de jeu : croissance de `entity_revisions`, de `session_events`, du bloc `generated_world`.
+- Le relevé de ce qui s'est **montré** : chaque fait donné au récit ou à l'écran, rangé par la couche ou le module qui l'a produit (régime, événement de l'heure, de la semaine, rumeur, tamis du présent, nouvelle, intrigue, condition d'un PNJ, mœurs, loi, prix…). C'est l'entrée de V4-263.
+- Le compte des requêtes se fait par un client Supabase enveloppé dans le script, pas dans le code de l'app.
+- Règles : 8 (les dés restent au serveur), 12 (aucun appel d'IA).
+
+**Sous-tâches Haiku** : mettre le relevé en tableau dans `docs/historique/`.
+
+**Critères d'acceptation**
+- [ ] Cent jours joués de bout en bout, deux fois : même graine, même relevé des faits montrés.
+- [ ] Le tableau « un tour ordinaire, un tour d'arrivée en ville, un changement de saison, un passage d'année » : requêtes, octets, millisecondes.
+- [ ] La liste des couches du pas annuel dont aucun fait n'a été montré en cent jours.
+- [ ] `docs/QUOTAS.md` cite la somme mesurée d'un tour.
+
+**Dépend de.** V4-260 (sinon le banc mesure un défaut connu).
+
+**Ce qui a été fait** (à remplir à la clôture).
