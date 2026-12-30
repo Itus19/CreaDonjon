@@ -404,7 +404,7 @@ Une issue qui change qui règne écrit le fait `mort_de_notable` (ADR 0182) : c'
 
 ### 16.4 Les querelles, telles que codées (V4-239, 25 décembre 2026)
 
-`src/core/intrigues/querelles.ts` (déclencheurs, ouverture, issue), `gabaritsDeMaison.ts` (les sept gabarits). Une querelle garde le fait qui l'ouvre dans son bloc `intrigue` : `houseTrigger { houseId, about }` (une personne, une paire de maisons, une guerre). Un même fait n'ouvre pas deux fois le même gabarit.
+`src/core/intrigues/querelles.ts` (déclencheurs, ouverture, issue), `gabaritsDeMaison.ts` (les huit gabarits). Une querelle garde le fait qui l'ouvre dans son bloc `intrigue` : `houseTrigger { houseId, about }` (une personne, une paire de maisons, une guerre). Un même fait n'ouvre pas deux fois le même gabarit.
 
 - **Un fait compte vingt-six semaines** (`FENETRE_D_UN_FAIT`) : une ville pleine d'histoires n'oublie pas une mort. Une mort sans date connue n'ouvre rien.
 - **Les morts** viennent des états d'intrigue, des torts `death` (le personnage compris) et de `character.death` sur la fiche d'un membre d'une maison.
@@ -565,6 +565,7 @@ Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize a
 | Clé | Déclencheur | Rôles | Étapes | Torts de l'issue |
 |---|---|---|---|---|
 | `succession_disputee` | Mort d'un chef de maison qui laisse deux prétendants adultes | deux prétendants, soutien de chacun | les soutiens comptés · le testament cherché · l'épreuve de force | `dispossession` du perdant |
+| `part_refusee` (V4-329) | Mort d'un chef là où la maison se partage ou reste indivise ; ou qui survit et dépend de l'héritier, ou l'enfant mis à l'écart | qui demande, qui tient la maison, un témoin | la demande · on compte · le partage ou la rupture | rien de grave si la part est donnée ; `dispossession` sinon |
 | `tutelle_d_un_heritier` | Mort d'un chef dont l'héritier est trop jeune | tuteur, héritier, parent écarté | la tutelle prise · les biens gérés · la majorité approche | `dispossession` ou `death` de l'héritier / `dishonor` du tuteur |
 | `alliance_rompue` | Ruine, défaite ou tort entre deux maisons alliées | chef qui rompt, maison lésée, promis·e | les froideurs · le nouvel accord cherché · la rupture publique | `broken_oath` porté par l'autre maison |
 | `mariage_qui_deplait` | Fiançailles entre deux maisons, une tierce lésée | chef de la tierce maison, promis·es | l'offre concurrente · la calomnie · l'empêchement | `dishonor` ou `abduction` / `humiliation` de la tierce maison |

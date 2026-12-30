@@ -1,9 +1,9 @@
 import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput } from "./template";
 
 /**
- * V4-239 — Les sept gabarits de maison (specs/intrigues.md §18.3, ADR 0184) :
+ * V4-239 — Les gabarits de maison (specs/intrigues.md §18.3, ADR 0184) :
  * successions, tutelles, alliances, mariages, enfants cachés, déshérités,
- * otages.
+ * otages ; V4-329 : la part refusée, là où la maison ne va pas à un seul.
  *
  * Un gabarit de maison ne se tire jamais au sort (liste à part, comme les
  * gabarits de suite) : un fait l'ouvre (`opensOn`), et `declencheursDeMaison`
@@ -49,6 +49,31 @@ const RAW: IntrigueTemplateInput[] = [
       failure: [
         { kind: "wrong", wrong: "dispossession", victim: "pretendant", author: "rival", gravity: "marquant" },
         { kind: "attitude", from: "pretendant", toward: "rival", affinity: -25, trust: -20 },
+      ],
+    },
+  },
+  {
+    key: "part_refusee",
+    label: "La part refusée",
+    summary: "Quelqu'un de la maison réclame ce qui lui revient, et qui la tient ne veut rien lâcher.",
+    opensOn: ["death"],
+    roles: [
+      { key: "demandeur", kind: "instigator", label: "La personne qui réclame sa part", conditions: [{ kind: "age", adult: true }] },
+      { key: "tenant", kind: "target", label: "La personne qui tient la maison", playerEligible: true, conditions: [{ kind: "house", same: true, as: "demandeur" }, { kind: "age", adult: true }] },
+      { key: "arbitre", kind: "ally", label: "La personne qu'on prend à témoin", optional: true, playerEligible: true, conditions: [{ kind: "relation", types: [...PROCHES], to: "tenant", direction: "any" }] },
+    ],
+    stages: [
+      { key: "demande", label: "La demande", weeks: { min: 1, max: 4 }, clues: [{ key: "eclats", label: "Des éclats de voix derrière une porte, puis un compte de champs et de coffres", on: { place: "home", of: "tenant" }, difficulty: "easy" }] },
+      { key: "compte", label: "On compte ce qu'il y a", weeks: { min: 2, max: 6 }, clues: [{ key: "bornes", label: "Des bornes neuves au milieu d'un champ, et la terre encore fraîche autour", on: { place: "market" }, difficulty: "medium" }] },
+      { key: "partage", label: "Le partage ou la rupture", weeks: { min: 1, max: 3 }, clues: [{ key: "charrette", label: "Une charrette chargée de meubles qui attend, sans qu'on sache où elle va", on: { place: "street", of: "demandeur" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [
+        { kind: "attitude", from: "tenant", toward: "demandeur", affinity: -15, trust: -10 },
+      ],
+      failure: [
+        { kind: "wrong", wrong: "dispossession", victim: "demandeur", author: "tenant", gravity: "marquant" },
+        { kind: "attitude", from: "demandeur", toward: "tenant", affinity: -25, trust: -20 },
       ],
     },
   },

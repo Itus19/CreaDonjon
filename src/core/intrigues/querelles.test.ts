@@ -1,3 +1,5 @@
+import type { MaisonDetaillee } from "../family/houses";
+import type { RegleDHeritage } from "../family/heritage";
 import { describe, expect, it } from "vitest";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
@@ -47,8 +49,8 @@ function rattraper(over: Partial<CityCatchUpInput> = {}) {
 }
 
 describe("les gabarits de maison", () => {
-  it("sont sept, hors de la banque tirée au sort, et trouvés par leur clé", () => {
-    expect(HOUSE_TEMPLATES).toHaveLength(7);
+  it("sont huit, hors de la banque tirée au sort, et trouvés par leur clé", () => {
+    expect(HOUSE_TEMPLATES).toHaveLength(8);
     for (const t of HOUSE_TEMPLATES) {
       expect(t.opensOn?.length).toBeGreaterThan(0);
       expect(INTRIGUE_TEMPLATES.some((x) => x.key === t.key)).toBe(false);
@@ -153,6 +155,45 @@ describe("la succession", () => {
     expect(gagne(0)).toBeLessThan(150);
     expect(gagne(60)).toBeLessThan(gagne(-60));
     expect(gagne(0, { soutien_pretendant: "x" })).toBeGreaterThan(gagne(0, { soutien_rival: "x" }));
+  });
+});
+
+describe("la règle d'héritage de la ville (V4-329)", () => {
+  const regle = (inheritance: RegleDHeritage["inheritance"], plus: Partial<RegleDHeritage> = {}) => ({ inheritance, authority: "couple" as const, lignage: false, enfants: "lesser" as const, ...plus });
+  const avec = (r: RegleDHeritage): MaisonDetaillee => ({
+    ...VALOMBRE,
+    regle: r,
+    enfantsCaches: [],
+    foyers: { ...VALOMBRE.foyers, orso: VALOMBRE.foyers.orso!.map((m) => ({ ...m, genre: m.id === "renaud" ? ("m" as const) : ("f" as const) })) },
+  });
+
+  it("l'aîné, le plus jeune ou la fille aînée mène la maison ensuite", () => {
+    const chef = (i: RegleDHeritage["inheritance"]) => regneDe(avec(regle(i)), mort("orso"), 12).chefId;
+    expect([chef("eldest"), chef("youngest"), chef("daughter")]).toEqual(["renaud", "isaure", "isaure"]);
+  });
+
+  it("là où la maison se partage, on se dispute sa part et non sa tête ; là où rien n'est à personne, rien", () => {
+    for (const i of ["partition", "undivided"] as const) {
+      const d = declencheursDeMaison(avec(regle(i)), mort("orso"), 12, { maisons: SEULES });
+      expect(d.map((x) => x.templateKey)).toEqual(["part_refusee"]);
+      expect(d[0]!.roles).toEqual({ demandeur: "isaure", tenant: "renaud" });
+    }
+    expect(cles(avec(regle("none")), mort("orso"))).toEqual([]);
+  });
+
+  it("qui survit à son conjoint et dépend de l'héritier réclame sa part ; l'enfant mis à l'écart aussi", () => {
+    const m = avec(regle("eldest", { authority: "father", enfants: "outcast" }));
+    expect(declencheursDeMaison(m, mort("orso"), 12, { maisons: SEULES }).find((x) => x.templateKey === "part_refusee")?.roles).toEqual({ demandeur: "aude", tenant: "renaud" });
+    const ecartee = { ...m, regle: { ...m.regle!, authority: "couple" as const }, foyers: { ...m.foyers, orso: m.foyers.orso!.map((x) => (x.id === "isaure" ? { ...x, horsUnion: true as const } : x)) } };
+    const d = declencheursDeMaison(ecartee, mort("orso"), 12, { maisons: SEULES });
+    expect(d.map((x) => [x.templateKey, x.roles.demandeur])).toEqual([["part_refusee", "isaure"]]);
+  });
+
+  it("une part refusée s'obtient une fois sur deux, plus souvent sous un pouvoir légitime", () => {
+    const obtenues = (legitimacy: number) => Array.from({ length: 300 }, (_, seed) => issueDeLaQuerelle({ templateKey: "part_refusee", seed, roles: {} } as unknown as IntrigueState, { legitimacy })).filter((x) => x === "success").length;
+    expect(obtenues(0)).toBeGreaterThan(110);
+    expect(obtenues(0)).toBeLessThan(190);
+    expect(obtenues(60)).toBeGreaterThan(obtenues(-60));
   });
 });
 
