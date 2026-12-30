@@ -3,6 +3,7 @@ import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
+import type { TrapInstance } from "@/src/core/schemas/blocks/traps";
 import { listBlocksByTypeForEntities, listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { tropGrandPourEtreDeplace } from "@/src/core/rules/deplacementForce";
@@ -1936,9 +1937,21 @@ async function jouerLActivation(
       glyphes.push(`${ctx.entityName} trace un glyphe (${chiffres}) : le MJ le pose dans les pièges du lieu.`);
       continue;
     }
+    // V4-195 (Glyphe à sort) : le sort rangé, nommé par la phrase du lancer, dépense son emplacement.
+    let range: NonNullable<NonNullable<TrapInstance["sort"]>["range"]> | undefined;
+    if (e.stores_spell) {
+      const { rangerLeSortDuGlyphe } = await import("@/src/server/services/glypheASort");
+      const r = await rangerLeSortDuGlyphe(supabase, { campaignId: params.campaignId, casterId: params.entityId, callerId: params.callerId, text: params.phrase ?? "", emplacement: e.level ?? 3 });
+      if (!r.ok) {
+        glyphes.push(`${ctx.entityName} trace un glyphe à sort : ${r.phrase} ; le glyphe se dissipe.`);
+        continue;
+      }
+      range = r.range;
+    }
     const { poserLePiegeDuSort } = await import("@/src/server/services/pieges");
-    const pose = await poserLePiegeDuSort(supabase, { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice }, userId: params.callerId });
-    glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${chiffres}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${chiffres}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
+    const pose = await poserLePiegeDuSort(supabase, { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice, ...(range ? { range } : {}) }, userId: params.callerId });
+    const quoi = range ? `un glyphe qui garde ${range.nom}, DD ${e.dc}` : chiffres;
+    glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${quoi}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${quoi}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
   }
 
   // V4-197 (Foulée des fées) : une seule option par téléportation : la place de départ est consommée (ligne relue,

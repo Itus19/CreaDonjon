@@ -46,7 +46,16 @@ export const zTrapInstance = z.object({
    * V4-195 (Glyphe de garde) : posé par un sort, ses chiffres viennent du lanceur et non de la fiche : le DD de ses
    * sorts (détection et sauvegarde), le type de dégâts choisi et le nombre de d8 selon l'emplacement. Facultatif.
    */
-  sort: z.object({ dd: z.number().int().min(1).max(40), type: z.string().regex(/^[a-z]{1,20}$/), des: z.number().int().min(1).max(20) }).strict().optional(),
+  sort: z
+    .object({
+      dd: z.number().int().min(1).max(40),
+      type: z.string().regex(/^[a-z]{1,20}$/),
+      des: z.number().int().min(1).max(20),
+      /** V4-195 (Glyphe à sort) : le sort rangé, joué sur qui déclenche avec le bonus d'attaque et le niveau du lanceur. */
+      range: z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), nom: z.string().min(1).max(80), niveau: z.number().int().min(1).max(9), attaque: z.number().int().min(-10).max(30) }).strict().optional(),
+    })
+    .strict()
+    .optional(),
 });
 export type TrapInstance = z.infer<typeof zTrapInstance>;
 
