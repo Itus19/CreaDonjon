@@ -1,3 +1,4 @@
+import { direLePacte } from "../pactes";
 import { direLaContestationEnCours, direLeRegimeDIci } from "../politiqueEnVille";
 import { phraseDuTrone, phraseDuTrouble } from "../succession";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
@@ -159,6 +160,13 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
             const dit = direLaContestationEnCours({ group, name, law, degree, since });
             if (dit) lignes.push({ year: resume.presentYear, text: `À ${ville(site)}, ${dit[0]!.toLowerCase()}${dit.slice(1)}` });
           }
+        }
+      }
+      // V4-279 : ce qui le lie à d'autres États, ou ce qui se noue contre lui.
+      if (e.endYear === null) {
+        for (const [genre, membres, contre, depuis] of resume.present?.pacts ?? []) {
+          if (!membres.includes(e.stateId) && contre !== e.stateId) continue;
+          lignes.push({ year: resume.presentYear, text: `${direLePacte(genre, membres.map((x) => etat(x) ?? x), etat(contre))} (depuis ${depuis}).` });
         }
       }
       // V4-87 : ce qu'il règle du commerce.

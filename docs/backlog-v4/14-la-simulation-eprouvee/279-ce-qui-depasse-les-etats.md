@@ -37,4 +37,6 @@ Dans l'ordre, un commit par étape, tests d'abord :
 
 **Dépend de.** V4-278. Attend le banc de partie V4-262, comme les autres codes du thème.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (en lots, une PR chacun ; à compléter à la clôture).
+- **Lot 1 : la menace et le pacte de défense** (étapes 1 à 3), derrière le réglage du monde `diplomatie` (« Les alliances », *simple* par défaut), choisi au départ ou en cours de partie. `worldgen/pactes.ts` : la menace, l'affinité, qui signe, le catalogue. `sim/diplomatie.ts`, dans le pas de la politique : un pacte naît d'un voisin plus fort et brouillé avec les deux, accueille jusqu'à six États, et finit quand l'ennemi tombe, que la menace passe, qu'un membre se soumet, ou que des signataires se battent. `guerres.ts` : qui a signé vient défendre et n'attaque plus un signataire ; un sur vingt-cinq ne vient pas, sort du pacte et laisse une rancune ; un trésor ruiné ou deux guerres déjà l'excusent. La tutelle et le mariage d'alliance se lisent comme des pactes là où ils sont déjà gardés. La frise les date, la page d'un État dit les siens et ceux qui se nouent contre lui. Au réglage simple, l'histoire est la même à l'octet près. Anteau, 2 000 ans, quatre graines : de 65 à 136 pactes signés, quarante ans de durée médiane, sans surcoût mesurable.
+- **Écart au plan** : le catalogue ne porte que les pactes que le moteur joue ; chacun des autres s'y ajoute avec son code. `corps.ts` attend le lot des corps.

@@ -25,6 +25,7 @@ import type { Degre, Issue } from "../contestation";
 import type { ReponseAuDemandeur } from "../demandes";
 import type { FaitDuRegime } from "../deplacements";
 import type { AxeDuRegime } from "../regimeAxes";
+import type { FinDePacte, GenreDePacte } from "../pactes";
 import type { AxeDeParente, ConditionDeParente, CranDeParente, LoiDeFamille } from "../parente";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
@@ -249,6 +250,10 @@ export type HistoryEvent =
   | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue }
   /** V4-277 — un axe du régime d'un État se déplace, et le fait qui l'a déplacé (`deplacements.ts`). */
   | { kind: "regime_change"; year: number; stateId: string; axis: AxeDuRegime; from: string; to: string; fact: FaitDuRegime | "voice_granted" }
+  /** V4-279 — un pacte entre États, ou un État qui s'y joint (`joinedId`) ; `stateIds` : tous ses membres, qui se joint compris. */
+  | { kind: "pact_signed"; year: number; pact: GenreDePacte; stateIds: string[]; againstId: string | null; joinedId: string | null }
+  /** V4-279 — un pacte qui finit, ou un membre qui en sort (`byStateId`, `ended` à faux s'il tient sans lui). */
+  | { kind: "pact_broken"; year: number; since: number; pact: GenreDePacte; stateIds: string[]; againstId: string | null; reason: FinDePacte; byStateId: string | null; ended: boolean }
   /** V4-277 — un groupe de la capitale réclame une loi, sa fin, ou la voix (`cleDeDemande`), et ce que le pouvoir répond. */
   | { kind: "law_demand"; year: number; stateId: string; siteId: string; group: string; groupName: string | null; demand: string; answer: ReponseAuDemandeur }
   /**
@@ -376,6 +381,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   institution_founded: 54,
   institution_ended: 55,
   contest: 56,
+  pact_signed: 60,
+  pact_broken: 61,
   law_demand: 57,
   regime_change: 58,
   kinship_shift: 59,

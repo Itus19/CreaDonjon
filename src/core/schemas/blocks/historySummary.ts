@@ -1,3 +1,4 @@
+import { GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
 import { DEGRES } from "../../worldgen/contestation";
@@ -220,6 +221,11 @@ export const zHistoryPresent = z.object({
    * étant `[ville, groupe, nom, loi, degré, année]`. Absent d'un monde au réglage « simple ».
    */
   regimes: z.array(z.tuple([zId, zRegimeGarde, z.array(zVestige).max(VESTIGES_MAX), z.array(z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200).nullable(), z.string().min(1).max(200), z.number().int().min(0).max(DEGRES.length - 1), zAnnee])).max(4)])).max(2_000).optional(),
+  /**
+   * V4-279 (specs/societes.md §3) — ce qui lie les États vivants : `[genre, membres, contre qui, depuis]`. Une tutelle nomme qui est tenu,
+   * puis qui tient. Absent d'un monde au réglage « simple ».
+   */
+  pacts: z.array(z.tuple([z.enum(GENRES_DE_PACTE), z.array(zId).min(2).max(MEMBRES_MAX), zId.nullable(), zAnnee])).max(500).optional(),
   /**
    * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
