@@ -97,6 +97,7 @@ import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
+import { milieuCherche } from "@/src/server/services/milieux";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -702,7 +703,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-88 : ce jet cherche le marché noir de la ville. */ marcheNoir?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-88 : ce jet cherche le marché noir de la ville. */ marcheNoir?: true; /** V4-339 : ce jet cherche un milieu de l'ombre (la clé de l'interdit). */ milieu?: string; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -1655,6 +1656,7 @@ function buildPendingBasis(
       ...(choice.marchandage ? { marchandage: true as const } : {}),
       ...(choice.estimation ? { estimation: choice.estimation } : {}),
       ...(choice.marcheNoir ? { marche_noir: true as const } : {}),
+      ...(choice.milieu ? { milieu: choice.milieu } : {}),
     };
   }
 
@@ -2692,7 +2694,7 @@ async function finishResolution(
   }
 
   // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
-  const sceneAvantMarchandage = pending.marchandage || pending.estimation || pending.marche_noir ? await getSceneState(supabase, params.campaignId) : null;
+  const sceneAvantMarchandage = pending.marchandage || pending.estimation || pending.marche_noir || pending.milieu ? await getSceneState(supabase, params.campaignId) : null;
   const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
 
   // V4-102 : ce que vaut un objet : su ou non, une fois pour toutes.
@@ -2706,6 +2708,16 @@ async function finishResolution(
       marcheNoir = (await marcheNoirApresTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, locale: params.locale, text: pending.player_action_text ?? "", recherche: verdict === "success" ? "reussie" : "ratee" })).facts;
     } catch (erreur) {
       console.error("Marché noir impossible à chercher", erreur);
+    }
+  }
+
+  // V4-339 : la recherche d'un milieu de l'ombre. Best-effort, comme le marché noir.
+  let milieu: string[] = [];
+  if (pending.milieu && verdict !== null && ctx) {
+    try {
+      milieu = await milieuCherche(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, ban: pending.milieu, issue: verdict === "success" ? "reussie" : "ratee" });
+    } catch (erreur) {
+      console.error("Milieu de l'ombre impossible à chercher", erreur);
     }
   }
 
@@ -2728,6 +2740,7 @@ async function finishResolution(
     ...(marchandage ? [fait(types, marchandage)] : []),
     ...(estimation ? [estimation] : []),
     ...marcheNoir,
+    ...milieu,
   ];
   const intent = {
     text: pending.player_action_text,
@@ -2745,6 +2758,7 @@ async function finishResolution(
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
     // V4-88 : une personne est entrée dans la scène : l'écran la relit (`apresTour.ts`).
     ...(marcheNoir.length > 0 ? { marche_noir: true } : {}),
+    ...(milieu.length > 0 ? { milieu: true } : {}),
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });

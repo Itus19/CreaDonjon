@@ -2641,6 +2641,17 @@
         "contester": "Contest"
       }
     },
+    "milieux": {
+      "titre": "Your circles",
+      "gestes": {
+        "seFairePresenter": "Find someone to take you there",
+        "faireSesPreuves": "Prove yourself",
+        "porter": "Carry the parcel",
+        "cacher": "Hide the person",
+        "verser": "Pay the sum",
+        "frequenter": "Go there"
+      }
+    },
     "reputation": {
       "chargement": "Loading…",
       "erreur": "Your reputation cannot be shown.",

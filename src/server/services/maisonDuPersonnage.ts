@@ -85,7 +85,7 @@ export async function lireLaBourse(supabase: TypedClient, p: Pick<QuiJoue, "pcEn
 }
 
 /** Fait entrer (positif) ou sortir (négatif) de l'argent de la bourse ; `false` : rien n'a bougé. */
-async function bouger(supabase: TypedClient, p: Pick<QuiJoue, "pcEntityId" | "campaignId" | "callerId">, cp: number): Promise<boolean> {
+export async function bouger(supabase: TypedClient, p: Pick<QuiJoue, "pcEntityId" | "campaignId" | "callerId">, cp: number): Promise<boolean> {
   if (cp === 0) return true;
   const system = await readCurrencySystemForEntity(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId });
   const ecrit = await changeCurrency(supabase, { entityId: p.pcEntityId, delta: { cp }, actorUserId: p.callerId, system });

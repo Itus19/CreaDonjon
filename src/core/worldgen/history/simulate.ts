@@ -261,7 +261,7 @@ export type HistoryEvent =
   /** V4-277 — un axe du régime d'un État se déplace, et le fait qui l'a déplacé (`deplacements.ts`). */
   | { kind: "regime_change"; year: number; stateId: string; axis: AxeDuRegime; from: string; to: string; fact: FaitDuRegime | "voice_granted" }
   /** V4-279 — un corps qui n'est d'aucun État se donne un siège : `siteIds`, ses maisons ; `faithName`, la foi d'une Église ou d'une confrérie ; `stateId`, qui a donné sa charte à une compagnie. */
-  | { kind: "body_founded"; year: number; body: GenreDeCorps; siteId: string; siteIds: string[]; faithName: string | null; stateId: string | null }
+  | { kind: "body_founded"; year: number; body: GenreDeCorps; siteId: string; siteIds: string[]; faithName: string | null; stateId: string | null; /** Les États membres d'une ligue. */ stateIds?: string[] }
   /** V4-279 — un corps qui finit ; `siteId` : son dernier siège. */
   | { kind: "body_ended"; year: number; body: GenreDeCorps; siteId: string; since: number; reason: FinDeCorps }
   /** V4-279 — un pacte entre États, ou un État qui s'y joint (`joinedId`) ; `stateIds` : tous ses membres, qui se joint compris. */

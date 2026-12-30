@@ -38,6 +38,7 @@ import { preparerLaConversation } from "@/src/server/services/conversation";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
 import { ddPourLeMarcheNoir } from "@/src/server/services/marcheNoir";
+import { ddPourUnMilieu } from "@/src/server/services/milieux";
 import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
@@ -339,6 +340,11 @@ export async function POST(request: NextRequest) {
     !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && estimation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
       ? await ddPourLeMarcheNoir(supabase, { worldId: world.id, campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text })
       : null;
+  // V4-339 : « je cherche la résistance » — un milieu de l'ombre, au DD de son degré ; un essai par jour.
+  const milieu =
+    !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && estimation === null && marcheNoir === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
+      ? await ddPourUnMilieu(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text })
+      : null;
   marque("avant le tour (à terre, quête, négociation)");
 
   // V4-228 (ADR 0183) : parler à un présent d'un sujet, choisi dans la liste ou tapé ; le moteur a décidé de la réponse avant tout récit.
@@ -405,6 +411,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (marcheNoir !== null) {
     choice = { kind: "skill_check", actionId: marcheNoir.competence, targetId: null, advantage: "normal", dc: marcheNoir.dc, marcheNoir: true };
+  } else if (milieu !== null && milieu.issue === "deja") {
+    choice = { kind: "free" };
+  } else if (milieu !== null) {
+    choice = { kind: "skill_check", actionId: milieu.competence, targetId: null, advantage: "normal", dc: milieu.dc, milieu: milieu.ban };
   } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
     // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
     choice = { kind: "free" };
@@ -584,6 +594,7 @@ export async function POST(request: NextRequest) {
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       estimation: estimationSansDe,
       marcheNoir: typeof marcheNoir === "string" ? marcheNoir : marcheNoir !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "reussie" : null,
+      milieu: milieu === null ? null : milieu.issue === "deja" ? { ban: milieu.ban, issue: "deja" } : common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { ban: milieu.ban, issue: "reussie" } : null,
       indicesRemarques,
       ...(duMonde ? { duMonde } : {}),
       sceneARelire,

@@ -390,7 +390,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "labour_shift":
       return { etats: [], villes: [event.siteId] };
     case "body_founded":
-      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
+      return { etats: event.stateIds ?? (event.stateId === null ? [] : [event.stateId]), villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
     case "body_ended":
       return { etats: [], villes: [event.siteId] };
     case "crackdown":

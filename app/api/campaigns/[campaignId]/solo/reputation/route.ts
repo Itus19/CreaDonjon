@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { lireTaMaison } from "@/src/server/services/maisonDuPersonnage";
+import { lireTesMilieux } from "@/src/server/services/milieux";
 import { lireTaReputation } from "@/src/server/services/reputation";
 
 const zParams = z.object({ campaignId: z.string().uuid() });
@@ -23,6 +24,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const lu = await lireTaReputation(supabase, { campaignId: adresse.data.campaignId, userId: user.id });
   if ("refus" in lu) return NextResponse.json({ error: lu.refus === "introuvable" ? "Partie introuvable." : "Cette partie n'est pas la tienne." }, { status: lu.refus === "introuvable" ? 404 : 403 });
   // V4-331 : sa maison, dans la même rubrique (ses dettes, ses toits, ce qu'on lui propose).
-  const maison = await lireTaMaison(supabase, { campaignId: adresse.data.campaignId, userId: user.id });
-  return NextResponse.json({ ...lu, maison }, { status: 200 });
+  // V4-339 : les milieux de l'ombre qu'il a rencontrés, et jamais ceux qu'il ignore (règle 5).
+  const qui = { campaignId: adresse.data.campaignId, userId: user.id };
+  const [maison, milieux] = await Promise.all([lireTaMaison(supabase, qui), lireTesMilieux(supabase, qui)]);
+  return NextResponse.json({ ...lu, maison, milieux }, { status: 200 });
 }

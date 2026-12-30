@@ -19,6 +19,7 @@ import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { repondreSurLesCultes } from "@/src/server/services/lieuxDeCulte";
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
+import { milieuCherche } from "@/src/server/services/milieux";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/services/marcheNoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
@@ -91,6 +92,8 @@ export interface ParamsApresTour {
   estimation?: EstimationSansDe | null;
   /** V4-88 : une recherche du marché noir sans dé (réussite automatique, déjà tentée aujourd'hui, ou contact déjà connu). */
   marcheNoir?: IssueDeLaRecherche;
+  /** V4-339 : la recherche d'un milieu de l'ombre sans dé (réussite automatique, ou déjà tentée aujourd'hui). */
+  milieu?: { ban: string; issue: "reussie" | "deja" } | null;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-303 — ce que le monde a fait du tour, qu'aucun événement ne garde encore (`ServerTurnOutcome.duMonde`). */
@@ -272,7 +275,16 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     }
     // V4-88 — le marché noir : trouvé sans dé, ou le personnage retourne voir quelqu'un.
     // Cherché au dé, tout s'est joué en résolvant le jet (`turnIntent.ts`) : il ne reste qu'à relire la scène.
-    if (result.record.detail.marche_noir === true) return { ...sortie, sceneARelire: true };
+    if (result.record.detail.marche_noir === true || result.record.detail.milieu === true) return { ...sortie, sceneARelire: true };
+    if (p.milieu) {
+      try {
+        const trouve = await milieuCherche(supabase, { worldId: world.id, campaignId, callerId, entityId, ...p.milieu });
+        return { facts: [...sortie.facts, ...trouve], sceneARelire: true };
+      } catch (erreur) {
+        console.error("Milieu de l'ombre impossible à chercher", erreur);
+        return sortie;
+      }
+    }
     try {
       const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? null });
       return { facts: [...sortie.facts, ...noir.facts.map(uneLigne)], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
@@ -285,6 +297,8 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
   // V4-43 — « y a-t-il des ruines par ici ? » : ce qu'on raconte d'un lieu des environs. N'écrit ni la scène, ni le sac.
   // V4-45 — « connais-tu une vieille légende ? » : d'abord ce qu'un présent a une raison de raconter. Une seule chaîne : les deux écrivent la carte du monde.
   const chaineLieux = async (): Promise<SortieChaine> => {
+    // V4-339 : un milieu cherché au dé a déjà sa réponse ; en redemander le chemin la contredirait.
+    if (p.milieu || result.record.detail.milieu === true) return { facts: [], sceneARelire: false };
     try {
       const histoire = await raconterUneHistoire(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
       if (histoire.facts.length > 0) return histoire;

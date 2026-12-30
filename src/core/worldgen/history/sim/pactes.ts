@@ -6,7 +6,7 @@ import type { CorpsSim } from "./corps";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
-import { parjureDepuis } from "./maisons";
+import { parjureDepuis, uneSeuleCouronne } from "./maisons";
 import type { MondeSim } from "./monde";
 
 /**
@@ -90,10 +90,16 @@ export const protege = (state: WorldSimState, e: number): boolean => state.diplo
 /** Les paires d'États (`a × S + b`) entre qui les routes restent ouvertes malgré les guerres des autres : 1 ; 2 pour un traité de commerce ou un péage commun, qui font monter le trafic. `null` : aucune. */
 export function routesOuvertes(state: WorldSimState): Uint8Array | null {
   const ouvrent = state.diplomatie?.pactes.filter((p) => ROUTES_OUVERTES.has(p.genre)) ?? [];
-  if (ouvrent.length === 0) return null;
+  // §3.4 : dans une fédération, les péages sont communs.
+  const federations = state.diplomatie?.corps.filter((c) => c.genre === "federation") ?? [];
+  // §3.6 : une trêve des dieux épargne les marchands.
+  const treves = state.diplomatie?.corps.filter((c) => c.genre === "gods_truce") ?? [];
+  if (ouvrent.length + federations.length + treves.length === 0) return null;
   const S = state.states.length;
   const out = new Uint8Array(S * S);
   for (const p of ouvrent) for (const a of p.membres) for (const b of p.membres) if (a !== b) out[a * S + b] = Math.max(out[a * S + b]!, p.genre === "passage" ? 1 : 2);
+  for (const c of treves) for (const a of c.membres!) for (const b of c.membres!) if (a !== b) out[a * S + b] = Math.max(out[a * S + b]!, 1);
+  for (const c of federations) for (const a of c.membres!) for (const b of c.membres!) if (a !== b) out[a * S + b] = 2;
   return out;
 }
 
@@ -152,7 +158,7 @@ export function pactesDuPresent(state: WorldSimState): [GenreDePacte, string[], 
   const g = state.guerres;
   for (let e = 0; e < state.states.length; e++) {
     if (!vit(e)) continue;
-    if (vit(g.suzerain[e]!)) out.push(["tutelage", ids(state, [e, g.suzerain[e]!]), null, g.vassalDepuis[e]!]);
+    if (vit(g.suzerain[e]!) && !uneSeuleCouronne(state, e, g.suzerain[e]!)) out.push(["tutelage", ids(state, [e, g.suzerain[e]!]), null, g.vassalDepuis[e]!]);
     const m = state.successions?.trones[e]?.mariage;
     // Chacun des deux trônes garde le sien : on ne le dit qu'une fois, et seulement tant qu'ils se répondent.
     if (m && m.etat > e && vit(m.etat) && state.successions!.trones[m.etat]?.mariage?.etat === e) out.push(["marriage", ids(state, [e, m.etat]), null, m.annee]);

@@ -5,6 +5,7 @@ import type { WorldSimState } from "./etat";
 import { forceDe, rancuneContre, sourcesDeRancune } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import { ecartDesMoeurs, gouteLaForce } from "./moeurs";
+import { ligueDuPacte } from "./maisons";
 import { defenseDe, protege, rompre, signer, tientParole, type PacteSim } from "./pactes";
 import type { TravailPolitique } from "./politique";
 
@@ -85,13 +86,16 @@ function finir(state: WorldSimState, p: PacteSim, year: number, tp: TravailPolit
   const S = state.states.length;
   const fini = () => !state.diplomatie!.pactes.includes(p);
   const chute = (e: number) => (state.states[e]!.mort === null ? [] : [eventId("state_fall", state.states[e]!.mort!, state.states[e]!.id)]);
-  if (!vit(p.contre)) return void rompre(state, p, null, "enemy_gone", year, chute(p.contre), emit);
+  // §3.4 : une ligue survit à l'ennemi qui l'a fait naître, et à la peur.
+  const ligue = ligueDuPacte(state, p.id) !== undefined;
+  if (ligue && p.contre >= 0 && !vit(p.contre)) p.contre = -1;
+  if (!ligue && !vit(p.contre)) return void rompre(state, p, null, "enemy_gone", year, chute(p.contre), emit);
   for (const m of [...p.membres]) {
     if (fini()) return;
     if (!vit(m)) rompre(state, p, m, "member_gone", year, chute(m), emit);
-    else if (state.guerres.suzerain[m] === p.contre) rompre(state, p, m, "submitted", year, [], emit);
+    else if (p.contre >= 0 && state.guerres.suzerain[m] === p.contre) rompre(state, p, m, "submitted", year, [], emit);
     // Une guerre de la carte, ou un suzerain que l'on suit, a mis deux signataires face à face.
     else if (p.membres.some((x) => tp.guerre[m * S + x] === 1)) rompre(state, p, m, "war", year, [], emit);
   }
-  if (!fini() && year > p.depuis && (year - p.depuis) % PAS_DE_LA_DIPLOMATIE === 0 && p.membres.every((m) => menace(m, p.contre) < MENACE_PASSEE)) rompre(state, p, null, "threat_gone", year, [], emit);
+  if (!ligue && !fini() && year > p.depuis && (year - p.depuis) % PAS_DE_LA_DIPLOMATIE === 0 && p.membres.every((m) => menace(m, p.contre) < MENACE_PASSEE)) rompre(state, p, null, "threat_gone", year, [], emit);
 }

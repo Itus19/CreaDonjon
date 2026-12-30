@@ -335,8 +335,8 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     if (event.kind === "body_founded" || event.kind === "body_ended") {
       const nom = nomDuCorps(event.body, siteName.get(event.siteId) ?? "?");
       const ne = event.kind === "body_founded";
-      const ailleurs = ne ? event.siteIds.filter((id) => id !== event.siteId).flatMap((id) => siteName.get(id) ?? []) : [];
-      const dOu = ne && event.faithName !== null ? ` Sa foi : ${event.faithName}.` : ne && event.stateId !== null ? ` Sa charte lui vient ${de(nameOf(event.stateId))}.` : "";
+      const ailleurs = ne && !event.stateIds ? event.siteIds.filter((id) => id !== event.siteId).flatMap((id) => siteName.get(id) ?? []) : [];
+      const dOu = ne && event.faithName !== null ? ` Sa foi : ${event.faithName}.` : ne && event.stateId !== null ? ` Sa charte lui vient ${de(nameOf(event.stateId))}.` : ne && event.stateIds ? ` Ses membres : ${event.stateIds.map(nameOf).join(", ")}.` : "";
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
