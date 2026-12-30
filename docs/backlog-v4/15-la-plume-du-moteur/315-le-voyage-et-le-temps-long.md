@@ -1,4 +1,4 @@
-# ☐ V4-315 — Le voyage, le repos, le commerce et le temps long racontés · `L` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+# ☑ V4-315 — Le voyage, le repos, le commerce et le temps long racontés · `L` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,8 +16,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 
 **Critères d'acceptation**
 - [x] Dix jours de route donnent un texte de la longueur visée, et le détail jour par jour reste dépliable (test).
-- [ ] Un achat marchandé se raconte avec son prix exact dessous (test).
-- [ ] Le compteur de faits écrits en dur (V4-303) est à zéro pour ces familles.
+- [x] Un achat marchandé se raconte avec son prix exact dessous (test).
+- [x] Le compteur de faits écrits en dur (V4-303) est à zéro pour ces familles.
 
 **Dépend de.** V4-303, V4-304, V4-306.
 
@@ -29,3 +29,19 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
    - **Le carnet de route** (`Voyage.carnet`, dans la scène, sans migration) garde un jour par ligne : durée, terrain, temps qu'il faisait, imprévu. À l'arrivée, un voyage de deux jours ou plus tient en trois phrases : la durée, le temps qui a dominé, le jour marquant. Le détail jour par jour est dessous, dans les lignes du tour qui se déplient.
    - Une embuscade coupe la route : le chemin fait se raconte quand même, avant les coups.
    - Coût : le ciel du carnet se calcule sans lecture ; un tour de route lit une fois de plus les réglages de la partie.
+2. **Le repos, la cueillette et la chasse** (30 décembre 2026).
+   - Neuf sortes de faits (`faits/reposFr.ts`), et les trois approches d'une bête déjà typées. Les lignes gardent tous les chiffres.
+   - Une nuit se raconte selon l'heure du réveil et selon qu'on dort en chemin ; un sommeil trop court, de trop, coupé ou hanté a ses mots. Ce qui réveille se dit avant le réveil. Une halte se dit aussi.
+   - La cueillette suit ce qu'on cherchait. Une plante que le personnage ne reconnaît pas est comptée, jamais nommée ; un pays vide et un jet raté donnent le même fait.
+   - Un repos que la base a refusé, une pause trop courte : la ligne suffit.
+3. **Le commerce et la fabrication** (30 décembre 2026).
+   - Un échange, son prix et ce qui l'explique passent au fait typé (`echangeDit.ts`). Le geste (V4-319) ouvre le texte, puis viennent l'issue du marchandage et la raison du prix. Le prix exact ne se lit que dans la ligne (test dans `presentsDuTour.test.ts`).
+   - Des journées d'atelier se racontent selon l'atelier (forge, établi, alambic, écritoire) et disent elles-mêmes leurs nuits ; un ouvrage fini a ses phrases.
+   - Un marchandage tranché au dé arrive au texte comme celui qui se passe de dé : la scène relit les faits typés du jet.
+4. **Le train de vie et les nouvelles** (30 décembre 2026).
+   - Une semaine se dit selon le palier vécu, ou plus bas que voulu ; plusieurs semaines rattrapées ne font qu'une phrase. Une personne à gages qui part a la sienne.
+   - Une nouvelle garde sa phrase datée mot pour mot : la plume ne fait que l'amener. Annoncer une nouvelle se raconte aussi.
+
+**Compteur (V4-303).** Plus aucun fait écrit en dur dans ces familles : voyage, brigands, repos, cueillette, chasse, commerce, fabrication, train de vie, gages, nouvelles. Une rencontre d'affaires (connaisseurs, marché noir) garde sa phrase, rangée comme une note que la plume ne reprend pas.
+
+**Reste à vérifier.** Rien de tout cela n'a encore été lu dans une vraie partie ; c'est à faire avec les essais de fin de backlog.

@@ -12,6 +12,7 @@ import { classeDeLaPersonne } from "../worldgen/societeEnVille";
 import { deriveSeed } from "../worldgen/seed";
 import { reperesEnEntrant, tirerLesPresents, type PresentATirer } from "../rules/presentsDuTour";
 import { composerLaReplique, maniereDe } from "../rules/repliques";
+import { memoireDe, TOURS_RELUS, type TraceDUnTexte } from "./memoire";
 import { cleDuTemps, direLaScene } from "../rules/texteDeScene";
 
 /**
@@ -71,7 +72,7 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
   const dernieres = new Map<string, string>();
   let minutes = 24 * 60 + 9 * 60;
   let endroit = ENDROITS[0]!;
-  let dejaDites: string[] = [];
+  const traces: TraceDUnTexte[] = [];
   let avant: { minutes: number; meteo: string } | null = null;
 
   for (let n = 0; ; n++) {
@@ -125,12 +126,12 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
       gestes: tires.faits,
       phrases: [],
       sensible,
-      dejaDites,
+      dejaDites: memoireDe(traces).dejaDites,
     });
     avant = { minutes, meteo: cle };
-    dejaDites = dite?.tournures ?? [];
 
     let replique: TourDEssai["replique"] = null;
+    const { dejaDites } = memoireDe(traces);
     if (parleA) {
       const [qui, archetype] = parleA;
       const parle = tires.parole?.id === qui ? tires.parole.parle : null;
@@ -141,10 +142,14 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
       const r = composerLaReplique({
         graine, pnj: qui, cle: null, echange: n, sorte: SORTES[rng.nextInt(SORTES.length)]!,
         maniere, ton, langue: { niveau, adresse: adresseEnvers({ parle: rangDe(rang), prete: 1, ton, niveau, maniere, genre: "n" }) },
-        tics: [], dit: DITS[rng.nextInt(DITS.length)]!, vers: ENDROITS[rng.nextInt(ENDROITS.length)]!.nom, derniere: dernieres.get(qui) ?? null,
+        tics: [], dit: DITS[rng.nextInt(DITS.length)]!, vers: ENDROITS[rng.nextInt(ENDROITS.length)]!.nom, derniere: dernieres.get(qui) ?? null, dejaDites,
       });
       dernieres.set(qui, r.tournure);
       replique = { qui, ...r };
+    }
+    if (dite || replique) {
+      traces.unshift({ tournures: [...(replique ? [replique.tournure] : []), ...(dite?.tournures ?? [])], passage: null, gestes: [] });
+      traces.length = Math.min(traces.length, TOURS_RELUS);
     }
     yield { causes: dite?.causes ?? [], lieu: endroit.nom, jour: day, heure: hour, action, texte: dite?.texte ?? null, phrases: dite?.phrases ?? [], replique };
   }

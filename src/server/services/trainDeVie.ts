@@ -1,4 +1,5 @@
 import "server-only";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -97,5 +98,5 @@ export async function comptesDeLaVie(
     gages: { ...(scene.gages ?? {}), [params.entityId]: gages.engages },
     ...(vie ? { trainDeVie: { ...(scene.trainDeVie ?? {}), [params.entityId]: vie.etat } } : {}),
   };
-  return { scene, faits: [...gages.faits, ...(vie?.faits ?? [])] };
+  return { scene, faits: [...gages.faits, ...(vie?.faits ?? [])].map(dire) };
 }

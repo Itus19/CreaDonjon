@@ -1022,7 +1022,7 @@ export const SCENE: readonly Lot[] = [
     "Puis l'attention va sur {nom}, qui {geste}.",
     "{nom}, dans l'intervalle, {geste}.",
   ] },
-  { lot: "geste-deux", symbole: "geste.deux", textes: ["{nom} {geste}, puis {suite}.", "{nom} {geste} et {suite}.", "D'abord, {nom} {geste} ; ensuite, {suite}.", "{nom} {geste} et, l'instant d'après, {suite}."] },
+  { lot: "geste-deux", symbole: "geste.deux", textes: ["{nom} {geste}, puis {suite}.", "{nom} {geste} et {suite}.", "D'abord, {nom} {geste} ; ensuite, {suite}.", "{nom} {geste} et, l'instant d'après, {suite}.", "{nom} {geste}, et aussitôt {suite}.", "{nom} {geste} ; après quoi, {suite}.", "On voit {nom}, qui {geste}, puis {suite}.", "{nom} {geste}, puis, sans attendre, {suite}.", "Voilà {nom}, qui {geste} et {suite}.", "{nom} {geste}, et dans le même mouvement {suite}.", "Un temps, {nom} {geste} ; puis {suite}.", "{nom} {geste} d'abord, et {suite} ensuite."] },
   // Deux personnes au même moment.
   { lot: "geste-ensemble", symbole: "geste.ensemble", textes: [
     "{nom:qui} {geste} tandis que {nom:autre} {suite}.",

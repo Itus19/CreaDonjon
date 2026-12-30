@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
@@ -142,6 +142,7 @@ export default function SoloScreen({
   sansRecit: sansRecitInitial = false,
   iaClasse: iaClasseInitial = true,
   fichesConnues,
+  rappel,
 }: {
   worldSlug: string;
   campaignId: string;
@@ -158,6 +159,8 @@ export default function SoloScreen({
   iaClasse?: boolean;
   /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
   fichesConnues?: FicheConnue[];
+  /** V4-322 : « La dernière fois », sous le fil, jusqu'au premier geste de la séance. */
+  rappel?: ReactNode;
 }) {
   const router = useRouter();
   const t = useTranslations("solo");
@@ -214,6 +217,8 @@ export default function SoloScreen({
   const lastSeqRef = useRef<number | null>(null);
   /** V3.2-244 : le fil montré, lu sans attendre un rendu, pour demander seulement la suite. */
   const filRef = useRef<FilItem[] | null>(null);
+  /** V4-322 : où s'arrêtait le fil à l'ouverture de l'écran ; le rappel s'efface dès qu'il s'allonge. */
+  const [finALOuverture, setFinALOuverture] = useState<number | null>(null);
 
   /**
    * V3.2-244 : lit le fil ; avec `complet` faux et un fil déjà affiché, seulement
@@ -237,6 +242,7 @@ export default function SoloScreen({
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
     setFilItems(items);
+    if (connus === null) setFinALOuverture(items.at(-1)?.seq ?? null);
     // V4-18 : le fil porte maintenant le récit qui s'écrivait ; un récit encore en route reste affiché.
     effacerRecitFini();
     definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
@@ -561,6 +567,7 @@ export default function SoloScreen({
             sansRecit={sansRecit}
             recitAttendu={tourEnCours && !sansRecit}
           />
+          {filItems !== null && !tourEnCours && filItems.at(-1)?.seq === finALOuverture && rappel}
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),
               et V4-119 quand un dé lancé depuis la fiche ou l'outil attend « Relancer » ou « Garder ». */}

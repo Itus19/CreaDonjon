@@ -1,3 +1,4 @@
+import type { Atelier } from "../plume/conditions";
 import { SKILL_LABELS_FR } from "../../i18n/fr";
 import { SeededRng } from "../dice/rng";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
@@ -335,6 +336,14 @@ export function conditionsDuJour(p: { plan: PlanDOuvrage; perso: PersoArtisan; a
 }
 
 /** Le refus en une phrase, pour les faits du tour. */
+const ATELIERS: Readonly<Record<string, Atelier>> = {
+  "smiths-tools": "forge", "jewelers-tools": "forge", "tinkers-tools": "forge", "glassblowers-tools": "forge",
+  "alchemists-supplies": "alambic", "brewers-supplies": "alambic", "cooks-utensils": "alambic", "herbalism-kit": "alambic", "poisoners-kit": "alambic",
+  "calligraphers-supplies": "ecritoire", "cartographer-tools": "ecritoire", "forgery-kit": "ecritoire", "painters-supplies": "ecritoire",
+};
+/** V4-315 : où l'ouvrage se fait, pour le raconter : la forge, l'alambic, l'écritoire, sinon l'établi. */
+export const atelierDe = (plan: Pick<PlanDOuvrage, "genre" | "outils">): Atelier => (plan.genre === "parchemin" ? "ecritoire" : (ATELIERS[plan.outils[0] ?? ""] ?? "etabli"));
+
 export function phraseDuRefus(nom: string, raisons: readonly string[]): string {
   return `Impossible de travailler à ${nom} aujourd'hui : ${raisons.join(" ; ")}.`;
 }

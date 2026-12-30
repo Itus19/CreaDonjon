@@ -400,6 +400,30 @@ export async function getTonguesForWorld(supabase: TypedClient, worldId: string)
   return ligne ? { tongues: ligne.tongues, seed: ligne.seed } : null;
 }
 
+/**
+ * V4-326 — Les fois au présent du monde généré et ce que chaque ville en
+ * pratique, sans le reste du bloc : 25 ko pour Anteau. Le présent vit dans
+ * `world_season` (ADR 0215), ou dans la carte d'un monde rangé à l'ancienne.
+ * `null` pour un monde sans histoire, ou pour qui ne peut pas la lire (RLS).
+ */
+export async function getFaithsForWorld(supabase: TypedClient, worldId: string): Promise<{ creeds: Json | null; faiths: Json | null } | null> {
+  const lire = async (type: "world_season" | "generated_world", chemin: string) => {
+    const { data, error } = await supabase
+      .from("blocks")
+      .select(`creeds:data->${chemin}->creeds, faiths:data->${chemin}->faiths, entities!inner(world_id, deleted_at)`)
+      .eq("block_type", type)
+      .eq("entities.world_id", worldId)
+      .is("entities.deleted_at", null)
+      .order("created_at")
+      .limit(1);
+    if (error) throw new Error(error.message);
+    return (data as unknown as { creeds: Json | null; faiths: Json | null }[] | null)?.[0] ?? null;
+  };
+  const saison = await lire("world_season", "present");
+  const lu = saison ?? (await lire("generated_world", "history->present"));
+  return lu ? { creeds: lu.creeds, faiths: lu.faiths } : null;
+}
+
 export interface WorldBlockRow extends BlockRow {
   entity_name: string;
   entity_slug: string;

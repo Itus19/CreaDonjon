@@ -1,4 +1,5 @@
 import { sacPourLeNavigateur } from "@/src/server/services/maledictionsEtIdentification";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ import { listSceneChoices, loadSceneView } from "@/src/server/services/soloScene
 import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { unplayableAmong } from "@/src/server/services/rulePlayableBlocks";
+import { lireLeRappel } from "@/src/server/services/recapitulatif";
 import { buildWikiColumn, buildQuestColumn } from "@/src/server/services/soloWorldColumn";
 import EmptyState from "@/components/shell/EmptyState";
 import ColonneMonde, { ColonneMondeTelephone } from "@/components/solo/ColonneMonde";
@@ -22,6 +24,7 @@ import EnTeteEtat from "@/components/solo/EnTeteEtat";
 import FicheJouableSolo from "@/components/solo/FicheJouableSolo";
 import AvertissementReglesNonJouables from "@/components/solo/AvertissementReglesNonJouables";
 import SoloScreen from "@/components/solo/SoloScreen";
+import RappelDOuverture from "@/components/solo/RappelDOuverture";
 import SoloShell from "@/components/solo/SoloShell";
 import BandeMonde from "@/components/solo/BandeMonde";
 import RondsPresents from "@/components/solo/RondsPresents";
@@ -137,6 +140,24 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // V3.2-215 : la saison n'est plus collée à la date ; la météo la dit déjà, en fin de bandeau (elle seule la connaît).
   const dateLabel = scene ? sceneDateLabel(scene.time.day, calendar) : null;
 
+  // V4-322 : « La dernière fois », composé par le moteur quand la partie n'a pas été jouée depuis une heure. Part avec la
+  // page sans la retenir ; une panne n'empêche pas de jouer.
+  const rappel =
+    campaign.mode === "solo" && scene
+      ? lireLeRappel(supabase, {
+          campaignId: campaign.id,
+          userId: user.id,
+          pc: { id: entityId, nom: data.actor.name, gender: ctx.characterData?.gender },
+          personne: reglagesPartie.recit.personne,
+          graine: reglagesPartie.world_seed,
+          scene,
+          quetes: quests,
+        }).catch((e: unknown) => {
+          console.error("Rappel d'ouverture impossible à composer", e);
+          return null;
+        })
+      : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <AvertissementReglesNonJouables worldSlug={worldSlug} regles={nonJouables} />
@@ -194,6 +215,13 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             locations={choices.locations}
             candidates={choices.candidates}
             montrerIssue={reglagesPartie.solo_show_outcome}
+            rappel={
+              rappel && (
+                <Suspense fallback={null}>
+                  <RappelDOuverture rappel={rappel} />
+                </Suspense>
+              )
+            }
             sansRecit={sansRecit(reglagesPartie.recit)}
             iaClasse={iaPropose(reglagesPartie.recit)}
             // V3.2-120 (ADR 0129) : le récit ne lie que ce que l'onglet Wiki montre déjà, aucune lecture de plus.

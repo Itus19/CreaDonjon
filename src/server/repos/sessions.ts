@@ -134,6 +134,69 @@ export async function listRecentEventsByKind(supabase: TypedClient, sessionId: s
   return data;
 }
 
+/**
+ * V4-311 — Les tournures des derniers textes du moteur, du plus récent au plus
+ * ancien : seulement ces champs, jamais le texte ni les faits (docs/QUOTAS.md Q1).
+ */
+export async function listTracesDesTextes(supabase: TypedClient, sessionId: string, source: string, limit: number): Promise<{ tournures: unknown; passage: unknown; gestes: unknown; replique: unknown }[]> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("tournures:payload->scene->tournures, passage:payload->scene->passage, gestes:payload->scene->gestes, replique:payload->conversation->tournure")
+    .eq("session_id", sessionId)
+    .eq("kind", "rule_application")
+    .eq("payload->>source", source)
+    .order("seq", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** V4-322 — Le dernier événement d'une partie : une ligne sans contenu, pour savoir depuis quand personne n'y a joué. */
+export async function dernierEvenementDeLaPartie(supabase: TypedClient, campaignId: string): Promise<{ sessionId: string; ecritLe: string } | null> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("session_id, created_at, sessions!inner(campaign_id)")
+    .eq("sessions.campaign_id", campaignId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const ligne = data[0];
+  return ligne ? { sessionId: ligne.session_id, ecritLe: ligne.created_at } : null;
+}
+
+/** V4-322 — Ce qu'un récapitulatif relit d'un événement (`lireLEvenement`). */
+export interface LigneVecue {
+  id: string;
+  seq: number;
+  created_at: string;
+  temps: unknown;
+  lieu: unknown;
+  combat: unknown;
+  presents: unknown;
+  bourse: unknown;
+  types: unknown;
+  annule: unknown;
+}
+
+/**
+ * V4-322 — Les événements qui disent ce qui s'est passé (débuts de tour, faits typés, annulations), du plus récent au
+ * plus ancien, avant `avant` (un `seq`, exclu). Seulement ces champs : ni les textes, ni les états relevés, qui pèsent
+ * l'essentiel d'un événement (docs/QUOTAS.md Q1).
+ */
+export async function listEvenementsVecus(supabase: TypedClient, sessionId: string, p: { avant: number | null; limit: number }): Promise<LigneVecue[]> {
+  let requete = supabase
+    .from("session_events")
+    .select(
+      "id, seq, created_at, temps:payload->undo_before->scene->time, lieu:payload->undo_before->scene->locationId, combat:payload->undo_before->scene->activeCombatId, presents:payload->undo_before->scene->present, bourse:payload->undo_before->inventory->currency, types:payload->types, annule:payload->undo_turn->event_ids"
+    )
+    .eq("session_id", sessionId)
+    .or("payload->undo_before.not.is.null,payload->types.not.is.null,payload->undo_turn.not.is.null");
+  if (p.avant !== null) requete = requete.lt("seq", p.avant);
+  const { data, error } = await requete.order("seq", { ascending: false }).limit(p.limit);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** Comme `listRecentEventsByKind`, pour plusieurs sortes en UNE requête : la narration solo relit ses narrations, les actions du joueur et les annulations d'un coup (docs/QUOTAS.md Q1). */
 export async function listRecentEventsByKinds(supabase: TypedClient, sessionId: string, kinds: string[], limit: number): Promise<SessionEventRow[]> {
   const { data, error } = await supabase

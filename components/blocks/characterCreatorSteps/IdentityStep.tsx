@@ -1,8 +1,10 @@
 "use client";
 
 import PronomsField from "@/components/blocks/PronomsField";
+import type { FoiProposee } from "@/src/core/worldgen/foisDuMonde";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import Dropdown from "@/components/shared/Dropdown";
+import FoiField from "./FoiField";
 import { BirthFields, NameFields, GENDER_OPTIONS, genderDropdownValue } from "../CharacterSheetHeader";
 
 /**
@@ -16,9 +18,12 @@ import { BirthFields, NameFields, GENDER_OPTIONS, genderDropdownValue } from "..
 export default function IdentityStep({
   character,
   patchCharacter,
+  foi,
 }: {
   character: CharacterBlockData;
   patchCharacter: (fields: Partial<CharacterBlockData>) => void;
+  /** V4-326 : absente quand l'assistant ne demande pas la foi (fiche déjà en place : son infobox la dit). */
+  foi?: { value: string; onChange: (foi: string) => void; fois: readonly FoiProposee[] };
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -54,6 +59,7 @@ export default function IdentityStep({
         <PronomsField value={character.pronouns} onChange={(pronouns) => patchCharacter({ pronouns })} formulaire />
       </div>
       <BirthFields character={character} patchCharacter={patchCharacter} className="w-24" formulaire />
+      {foi && <FoiField {...foi} />}
     </div>
   );
 }

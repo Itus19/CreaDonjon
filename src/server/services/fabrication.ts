@@ -17,6 +17,7 @@ import { splitCp } from "@/src/core/rules/tradeIntent";
 import { formatCpFr } from "@/src/i18n/fr";
 import {
   abandonnerLOuvrage,
+  atelierDe,
   bonusEcrit,
   conditionsDuJour,
   maitriseQuiManque,
@@ -44,6 +45,7 @@ import {
   type PlanDOuvrage,
   type ValeursDuParchemin,
 } from "@/src/core/rules/fabrication";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { FABRICATION_SRD, type CategorieHorsListe } from "@/src/core/rules/fabricationSrd";
 import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
 import { tailleDuLieu } from "@/src/core/rules/sortsPayants";
@@ -211,6 +213,11 @@ async function aidesDuSolo(supabase: TypedClient, p: { scene: SceneState; ctx: C
   return aides;
 }
 
+const note = (texte: string): string => dire({ sorte: "fabrication_note", texte });
+/** V4-315 : des journées de travail, leur ligne chiffrée et ce que la plume en raconte. */
+const ouvrageDit = (plan: PlanDOuvrage, jours: number, fini: boolean, texte: string): string =>
+  dire({ sorte: "ouvrage", moyen: { cle: atelierDe(plan), nom: plan.nom }, issue: fini ? "reussite" : "partielle", mesures: { jours }, texte });
+
 /**
  * Les journées, une à une ; la première condition qui manque arrête tout (l'imprévu). Rend le sac avec
  * l'ouvrage avancé, ou l'objet livré au dernier jour.
@@ -235,7 +242,7 @@ function jouerLesJournees(p: {
   while (jours < p.demandes) {
     const c = jours === 0 && p.premier ? p.premier : conditionsDuJour({ plan, perso: persoArtisan(ctx, inventaire), aides: p.aides, ...(ouvrage.tool ? { outilImpose: ouvrage.tool } : {}), ...(ouvrage.max_helpers !== undefined ? { maxAides: ouvrage.max_helpers } : {}) });
     if (!c.ok) {
-      faits.push(phraseDuRefus(plan.nom, c.raisons));
+      faits.push(note(phraseDuRefus(plan.nom, c.raisons)));
       break;
     }
     refusees = c.aidesRefusees;
@@ -244,16 +251,16 @@ function jouerLesJournees(p: {
     ouvrage = j.ouvrage;
     if (j.fini) {
       inventaire = livrerLOuvrage({ inventaire, ouvrage, plan, nouvelId: () => crypto.randomUUID(), ...(plan.genre === "parchemin" ? { parchemin: valeursDuParchemin(ctx, plan) } : {}), composanteId: c.composanteId });
-      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${quantiteLivree(plan, ouvrage) > 1 ? ` (${quantiteLivree(plan, ouvrage)})` : ""} et entre dans le sac.`);
+      faits.push(ouvrageDit(plan, jours, true, `${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${quantiteLivree(plan, ouvrage) > 1 ? ` (${quantiteLivree(plan, ouvrage)})` : ""} et entre dans le sac.`));
       livre = true;
       break;
     }
     if (jours === p.demandes) {
       const reste = plan.jours - ouvrage.progress;
-      faits.push(jours > 1 ? `${jours} journées de travail sur ${plan.nom} : ${reste} journée${reste > 1 ? "s" : ""} de travail restent.` : j.fait);
+      faits.push(ouvrageDit(plan, jours, false, jours > 1 ? `${jours} journées de travail sur ${plan.nom} : ${reste} journée${reste > 1 ? "s" : ""} de travail restent.` : j.fait));
     }
   }
-  for (const r of refusees) faits.push(`${r.nom} ne peut pas aider : ${r.raison}.`);
+  for (const r of refusees) faits.push(note(`${r.nom} ne peut pas aider : ${r.raison}.`));
   if (!livre) inventaire = poserLOuvrage(inventaire, ouvrage);
   return { inventaire, jours, faits, livre };
 }
@@ -324,7 +331,7 @@ export async function tourDeFabrication(
   const lue = lireFabrication(params.texte);
   if (!lue) return null;
   const { ctx, scene } = params;
-  if (scene.activeCombatId) return { minutes: null, jours: 0, faits: ["On ne fabrique rien en plein combat."] };
+  if (scene.activeCombatId) return { minutes: null, jours: 0, faits: [note("On ne fabrique rien en plein combat.")] };
 
   const charge = await loadInventory(supabase, ctx.entityId);
   let inventaire: InventoryBlockData = charge?.data ?? { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
@@ -344,14 +351,14 @@ export async function tourDeFabrication(
   if (ouvrage) {
     const demande: DemandeDOuvrage = ouvrage.kind === "parchemin" && ouvrage.spell ? { sort: { cle: ouvrage.spell, nom: ctx.ruleNameByKey[ouvrage.spell] ?? ouvrage.spell } } : { cle: ouvrage.key, nom: ouvrage.label.replace(/\s*\(.*\)$/, ""), ...(ouvrage.base ? { base: { cle: ouvrage.base.key, nom: ctx.ruleNameByKey[ouvrage.base.key] ?? ouvrage.base.key } } : {}) };
     const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande });
-    if (!lu.ok) return { minutes: null, jours: 0, faits: [lu.raison] };
+    if (!lu.ok) return { minutes: null, jours: 0, faits: [note(lu.raison)] };
     plan = lu.plan;
   } else {
     if (lue.kind === "continuer") return null;
     const demande = await demandeDeLaPhrase(supabase, ctx, params.texte, lue.kind === "parchemin");
-    if (!demande) return { minutes: null, jours: 0, faits: [lue.kind === "parchemin" ? "Aucun sort que le personnage connaît ne porte ce nom : rien à recopier." : "Rien dans les règles de la partie ne porte ce nom : rien à fabriquer."] };
+    if (!demande) return { minutes: null, jours: 0, faits: [note(lue.kind === "parchemin" ? "Aucun sort que le personnage connaît ne porte ce nom : rien à recopier." : "Rien dans les règles de la partie ne porte ce nom : rien à fabriquer.")] };
     const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande });
-    if (!lu.ok) return { minutes: null, jours: 0, faits: [lu.raison] };
+    if (!lu.ok) return { minutes: null, jours: 0, faits: [note(lu.raison)] };
     plan = lu.plan;
     // Un ouvrage du même objet déjà commencé se reprend plutôt que de payer deux fois.
     const meme = ouvrages.find((o) => o.key === plan!.cle && (o.spell ?? null) === (plan!.sort?.cle ?? null) && (o.base?.key ?? null) === (plan!.base?.cle ?? null));
@@ -361,7 +368,7 @@ export async function tourDeFabrication(
   const perso = persoArtisan(ctx, inventaire);
   const aides = await aidesDuSolo(supabase, { scene, ctx, plan, campaignId: params.campaignId });
   const premier = conditionsDuJour({ plan, perso, aides, ...(ouvrage?.tool ? { outilImpose: ouvrage.tool } : {}), ...(ouvrage?.max_helpers !== undefined ? { maxAides: ouvrage.max_helpers } : {}) });
-  if (!premier.ok) return { minutes: null, jours: 0, faits: [phraseDuRefus(plan.nom, premier.raisons)] };
+  if (!premier.ok) return { minutes: null, jours: 0, faits: [note(phraseDuRefus(plan.nom, premier.raisons))] };
 
   // Un ouvrage nouveau : les matières se paient d'abord, auprès d'un commerce du lieu (ADR 0110).
   if (!ouvrage) {
@@ -385,28 +392,28 @@ export async function tourDeFabrication(
           const ecrit = await writeInventory(supabase, charge, retenirLEssai(inventaire, dispo.essai), params.callerId);
           if ("error" in ecrit) console.error("Essai de matières non retenu", ctx.entityId, ecrit.error);
         }
-        return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${dispo.raison}.`] };
+        return { minutes: null, jours: 0, faits: [note(`Pas de matières pour ${plan.nom} : ${dispo.raison}.`)] };
       }
     } else if (!taille && reste > 0) {
-      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${apport && apport.valeurCp > 0 ? `les ${deQuoi} en valent ${formatCpFr(apport.valeurCp)} sur ${formatCpFr(cout)}, et ` : ""}aucun marchand ici.`] };
+      return { minutes: null, jours: 0, faits: [note(`Pas de matières pour ${plan.nom} : ${apport && apport.valeurCp > 0 ? `les ${deQuoi} en valent ${formatCpFr(apport.valeurCp)} sur ${formatCpFr(cout)}, et ` : ""}aucun marchand ici.`)] };
     }
     const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
     const bourse = totalValueCp(inventaire.currency, systeme);
-    if (bourse < reste) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(reste)}${reste < cout ? ` en plus des ${deQuoi}` : ""} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
+    if (bourse < reste) return { minutes: null, jours: 0, faits: [note(`Les matières de ${plan.nom} coûtent ${formatCpFr(reste)}${reste < cout ? ` en plus des ${deQuoi}` : ""} ; la bourse n'en a que ${formatCpFr(bourse)}.`)] };
     if (apport && apport.valeurCp > 0) {
       const tri = await apport.payer();
-      if (!tri) return { minutes: null, jours: 0, faits: [`Impossible de prendre les ${deQuoi} pour ${plan.nom} : le sac a changé, recommence.`] };
+      if (!tri) return { minutes: null, jours: 0, faits: [note(`Impossible de prendre les ${deQuoi} pour ${plan.nom} : le sac a changé, recommence.`)] };
       inventaire = (await loadInventory(supabase, ctx.entityId))?.data ?? inventaire;
-      faits.push(...tri, `${reliquat ? "Restes de bête employés" : pied ? "Matières altérées prises" : "Plantes du sac prises"} pour ${plan.nom} : ${reliquat ? "ils" : "elles"} valent ${formatCpFr(apport.valeurCp)}.`);
+      faits.push(...tri, note(`${reliquat ? "Restes de bête employés" : pied ? "Matières altérées prises" : "Plantes du sac prises"} pour ${plan.nom} : ${reliquat ? "ils" : "elles"} valent ${formatCpFr(apport.valeurCp)}.`));
     }
     if (reste > 0) {
       const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(reste).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });
-      if ("error" in paye || "status" in paye) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} n'ont pas pu être payées.`] };
+      if ("error" in paye || "status" in paye) return { minutes: null, jours: 0, faits: [note(`Les matières de ${plan.nom} n'ont pas pu être payées.`)] };
       inventaire = paye.block.data;
     }
     ouvrage = nouvelOuvrage({ id: crypto.randomUUID(), plan, jour: scene.time.day, baseItemId: baseDuSac?.id ?? null });
     if (pied && pied.doses > 1) ouvrage = { ...ouvrage, doses: pied.doses };
-    if (reste > 0 || cout === 0) faits.push(`Matières achetées pour ${plan.nom} : ${formatCpFr(reste)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`);
+    if (reste > 0 || cout === 0) faits.push(note(`Matières achetées pour ${plan.nom} : ${formatCpFr(reste)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`));
   }
 
   const joue = jouerLesJournees({ ctx, inventaire, ouvrage, plan, aides, premier, demandes: Math.min(JOURS_MAX_PAR_TOUR, lue.jours ?? 1), jour: scene.time.day });
@@ -417,12 +424,12 @@ export async function tourDeFabrication(
   const actuel = await loadInventory(supabase, ctx.entityId);
   if (!actuel) {
     console.error("Fabrication : sac introuvable à l'écriture", ctx.entityId);
-    return { minutes: null, jours: 0, faits: ["Le sac du personnage est introuvable : rien n'a été fabriqué."] };
+    return { minutes: null, jours: 0, faits: [note("Le sac du personnage est introuvable : rien n'a été fabriqué.")] };
   }
   const ecrit = await writeInventory(supabase, actuel, inventaire, params.callerId);
   if ("error" in ecrit) {
     console.error("Fabrication non écrite", ctx.entityId, ecrit.error);
-    return { minutes: null, jours: 0, faits: ["Le sac a changé pendant le travail : rien n'a été compté, recommence."] };
+    return { minutes: null, jours: 0, faits: [note("Le sac a changé pendant le travail : rien n'a été compté, recommence.")] };
   }
   const minutes = jours === 0 ? null : (jours - 1) * 24 * 60 + FABRICATION_SRD.minutesParJour;
   return { minutes, jours, faits };
@@ -556,10 +563,10 @@ export async function jouerUnGesteDeFabrication(
       }
       if (g.travailFait !== undefined) corrige.progress = g.travailFait;
       inventaire = poserLOuvrage(inventaire, corrige);
-      faits.push(`Le MJ corrige l'ouvrage ${o.label}.`);
+      faits.push(note(`Le MJ corrige l'ouvrage ${o.label}.`));
     } else {
       inventaire = abandonnerLOuvrage(inventaire, trouve!.id);
-      faits.push(`${ctx.entityName} abandonne ${trouve!.label} ; les matières payées sont perdues.`);
+      faits.push(note(`${ctx.entityName} abandonne ${trouve!.label} ; les matières payées sont perdues.`));
     }
   } else if (g.kind === "declarer") {
     const cles = [g.itemKey, g.baseKey, g.spellKey].filter((c): c is string => !!c);
@@ -586,7 +593,7 @@ export async function jouerUnGesteDeFabrication(
     }
     const jour = Math.max(0, ...ouvrages.map((o) => o.last_day ?? o.started_day));
     inventaire = poserLOuvrage(inventaire, nouvelOuvrage({ id: crypto.randomUUID(), plan, jour, baseItemId: baseDuSac?.id ?? null }));
-    faits.push(`${ctx.entityName} commence ${plan.nom} : ${formatCpFr(cout)} de matières, ${plan.jours} journée${plan.jours > 1 ? "s" : ""} de travail.`);
+    faits.push(note(`${ctx.entityName} commence ${plan.nom} : ${formatCpFr(cout)} de matières, ${plan.jours} journée${plan.jours > 1 ? "s" : ""} de travail.`));
   } else {
     const o = trouve!;
     const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande: demandeDeLOuvrage(ctx, o) });

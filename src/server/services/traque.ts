@@ -1,4 +1,5 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -60,6 +61,9 @@ export interface TraqueDuTour {
   piste: Piste | null;
 }
 
+const laBete = (a: Animal) => ref(a.key, a.name.toLowerCase());
+const depecageDit = (d: Depecage) => dire({ sorte: "depecage", cible: laBete(d.bete), issue: d.portions > 0 || d.peau || d.restes ? "reussite" : "echec", texte: phraseDuDepecage(d) });
+
 export async function tenterUneTraque(
   supabase: TypedClient,
   p: { scene: SceneState; texte: string; worldId: string; campaignId: string; contexte: WeatherContext; motsDuLieu: string; jetDeSurvie: () => number; niveau: number }
@@ -78,8 +82,8 @@ export async function tenterUneTraque(
   const bete = betePistee(contree, date.jour, niveaux, visee.especes, pxMax, terre);
   // Le dé est lancé dans tous les cas : un pays vide se joue comme un autre.
   const total = p.jetDeSurvie();
-  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseSansPiste, piste: null };
-  return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseDeLaPiste(bete, total), piste: { bete, ...(estAlteree(bete.key) ? { signe: signeDeLaBete(terre.teinte) } : {}), contree: contree.id, joursParAn: date.joursParAn } };
+  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: dire({ sorte: "traque", issue: "echec", mesures: { minutes: MINUTES_DE_TRAQUE }, texte: phraseSansPiste }), piste: null };
+  return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: dire({ sorte: "traque", issue: "reussite", cible: laBete(bete), mesures: { minutes: MINUTES_DE_TRAQUE }, texte: phraseDeLaPiste(bete, total) }), piste: { bete, ...(estAlteree(bete.key) ? { signe: signeDeLaBete(terre.teinte) } : {}), contree: contree.id, joursParAn: date.joursParAn } };
 }
 
 const perceptionPassive = (f: StatblockBlockData) => 10 + (Object.entries(f.skills ?? {}).find(([cle]) => /^perception$/i.test(cle))?.[1] ?? abilityModifier(f.abilities.wis));
@@ -114,7 +118,7 @@ export async function approcherLaBete(
   const ouvert = await ouvrirLeCombat(supabase, {
     campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: ids, noms: [bete.name], but: fuit ? "survivre" : "vaincre", surpris: false, creaturesSurprises: issue === "surprise", ...(fuit ? { proies: true } : {}),
   });
-  const signe = p.piste.signe ? [phraseDuSigne(p.piste.signe, 1)] : [];
+  const signe = p.piste.signe ? [dire({ sorte: "note", texte: phraseDuSigne(p.piste.signe, 1) })] : [];
   return { faits: [dire(issue === "surprise" ? { sorte: "approche_reussie", issue: "reussite", mesures } : { sorte: "approche_face", issue: "echec", mesures }), ...signe, ...ouvert.faits], combat: ouvert.combat };
 }
 
@@ -150,10 +154,10 @@ export async function rangerLaCarcasse(
       const avecPeau = peau ? ajouterUnePeau(avec.inv, bete, nouvelId()) : avec.inv;
       return { sac: { ...avec, inv: restes ? ajouterDesRestes(avecPeau, restes, nouvelId()) : avecPeau }, rendu: true };
     });
-    if (!range) return { fait: "La viande n'a pas pu être rangée dans le sac : la carcasse reste là.", carcasses: p.scene.carcasses ?? [] };
+    if (!range) return { fait: dire({ sorte: "note", texte: "La viande n'a pas pu être rangée dans le sac : la carcasse reste là." }), carcasses: p.scene.carcasses ?? [] };
     await ecrireLesPages(supabase, { ...p, trouvailles: [{ ...viande, nom: bete.name, edible: (bete.meatKg ?? 0) > 0 }], especes: await blocsDEspece(supabase, p.worldId) });
   }
-  return { fait: phraseDuDepecage(p.depecage), carcasses: p.depecage.carcasses };
+  return { fait: depecageDit(p.depecage), carcasses: p.depecage.carcasses };
 }
 
 /** Un jour a passé : ce qui s'est gâté quitte le sac. */

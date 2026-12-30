@@ -101,8 +101,8 @@ export const REPLIQUES: readonly Lot[] = [
 
 /** L'attitude montrée, en un mot de plus, selon que la personne donne quelque chose ou non. Neutre : rien. */
 export const ATTITUDES: readonly Lot[] = [
-  { lot: "attitude-froid-donne", symbole: "attitude.donne", si: ["ton:froid"], textes: ["Et maintenant, du vent.", "Et ce n'est pas par sympathie.", "Ce sera tout ?"] },
-  { lot: "attitude-froid-garde", symbole: "attitude.garde", si: ["ton:froid"], textes: ["Et pas la peine d'insister.", "Autre chose ?", "La conversation s'arrête là."] },
-  { lot: "attitude-chaleureux-donne", symbole: "attitude.donne", si: ["ton:chaleureux"], textes: ["C'est toujours un plaisir.", "Voilà, et de bon cœur.", "Ça fait du bien de parler."] },
-  { lot: "attitude-chaleureux-garde", symbole: "attitude.garde", si: ["ton:chaleureux"], textes: ["Sans rancune.", "Mais le cœur y est.", "Une autre fois, avec plaisir."] },
+  { lot: "attitude-froid-donne", symbole: "attitude.donne", si: ["ton:froid"], textes: ["Et maintenant, du vent.", "Et ce n'est pas par sympathie.", "Ce sera tout ?", "Et rien de plus.", "Voilà, et c'est déjà beaucoup.", "Qu'on n'y revienne pas.", "C'est dit, et c'est tout.", "Affaire réglée.", "Pas la peine de remercier.", "Et que ça suffise.", "Maintenant, de l'air.", "Voilà, sans plaisir."] },
+  { lot: "attitude-froid-garde", symbole: "attitude.garde", si: ["ton:froid"], textes: ["Et pas la peine d'insister.", "Autre chose ?", "La conversation s'arrête là.", "Inutile d'y revenir.", "Et ce sera tout.", "Fin de la discussion.", "Rien à ajouter.", "C'est comme ça.", "Restons-en là.", "Et pas un mot de plus.", "Passons.", "Voilà tout."] },
+  { lot: "attitude-chaleureux-donne", symbole: "attitude.donne", si: ["ton:chaleureux"], textes: ["C'est toujours un plaisir.", "Voilà, et de bon cœur.", "Ça fait du bien de parler.", "Avec plaisir.", "Ça me fait plaisir d'aider.", "C'est de bon cœur.", "Voilà, et volontiers.", "C'est bien volontiers.", "On est là pour ça.", "Ça fait plaisir de rendre service.", "Et sans façons.", "Voilà, c'est donné de grand cœur."] },
+  { lot: "attitude-chaleureux-garde", symbole: "attitude.garde", si: ["ton:chaleureux"], textes: ["Sans rancune.", "Mais le cœur y est.", "Une autre fois, avec plaisir.", "Ce n'est pas faute de vouloir.", "J'aurais aimé faire mieux.", "Sans mauvaise volonté.", "Ce sera pour une autre fois.", "C'est dommage, vraiment.", "Rien de personnel.", "L'envie d'aider ne manque pas.", "À regret.", "Le cœur n'y est pour rien."] },
 ];

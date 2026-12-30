@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import type { RecitPersonne } from "../campaigns/recit";
 import { dureeDite, majuscule } from "./duree";
+import { momentDuJour } from "../rules/texteDeScene";
 import { TEMPS_DU_VOYAGE } from "../voyage/etat";
 import { deriveSeed } from "../worldgen/seed";
 import { TOURNURES_DU_TEMPS_LONG } from "@/src/i18n/plume";
@@ -45,11 +46,15 @@ type Lecture = (f: FaitNarrable, tous: readonly FaitNarrable[]) => Lu[];
 const nomDe = (f: FaitNarrable): { lieu: Accordable } | Record<string, never> => (f.cible ? { lieu: accordableDe(f.cible) } : {});
 const jours = (n: number) => compter(n, "jour")!;
 /** Une clé du moteur, si la plume la connaît sur cet axe. */
-const surLAxe = (axe: "terrain" | "trafic" | "temps_du_voyage", cle: string | undefined): Situation => (cle && estUneCondition(`${axe}:${cle}`) ? ({ [axe]: cle } as Situation) : {});
+const surLAxe = (axe: "terrain" | "trafic" | "temps_du_voyage" | "visee" | "negoce" | "atelier" | "palier", cle: string | undefined): Situation => (cle && estUneCondition(`${axe}:${cle}`) ? ({ [axe]: cle } as Situation) : {});
 /** Un voyage de deux jours ou plus se raconte à l'arrivée : ce qu'il a fait ce jour-là s'y fond. */
 const longVoyageFini = (tous: readonly FaitNarrable[]) => tous.some((f) => f.sorte === "route_arrivee" && (f.mesures?.jours ?? 1) > 1);
 /** Une journée de marche : au-delà, ce qui reste se compte en jours. */
 const HEURES_PAR_JOUR = 8;
+
+const estDehors = (f: FaitNarrable) => f.circonstances?.includes("dehors") === true;
+const laBete = (f: FaitNarrable): Readonly<Record<string, Accordable>> => (f.cible ? { bete: accordableDe(f.cible) } : {});
+const NUITS: Readonly<Record<string, SymboleDuTempsLong>> = { applique: "pc_nuit", trop_court: "pc_nuit_courte", trop_tot: "pc_nuit_de_trop" };
 
 const LECTURES: Partial<Record<FaitNarrable["sorte"], Lecture>> = {
   route_depart: (f) => {
@@ -87,6 +92,50 @@ const LECTURES: Partial<Record<FaitNarrable["sorte"], Lecture>> = {
       ...(rang && f.moyen?.nom ? [{ symbole: "pc_route_marquant" as const, ordre: 2, poids: 8, cases: { quand: `le ${rang} jour`, marquant: f.moyen.nom } }] : []),
     ];
   },
+
+  // --- le repos : la fin du jour vient après la route ---
+  repos_long: (f, tous) => {
+    // Plusieurs journées d'atelier passent aussi leurs nuits : l'ouvrage les raconte.
+    if (tous.some((x) => x.sorte === "ouvrage")) return [];
+    const symbole = NUITS[f.moyen?.cle ?? ""];
+    return symbole ? [{ symbole, ordre: 8, poids: INDISPENSABLE, situation: { dehors: estDehors(f), ...(f.mesures?.heure === undefined ? {} : { moment: momentDuJour(f.mesures.heure) }) } }] : [];
+  },
+  nuit_coupee: (f) => [
+    ...(f.moyen?.nom ? [{ texte: f.moyen.nom, ordre: 8, poids: INDISPENSABLE }] : []),
+    { symbole: "pc_reveil", ordre: 9, poids: INDISPENSABLE, situation: { dehors: estDehors(f) } },
+  ],
+  nuit_hantee: () => [{ symbole: "pc_nuit_hantee", ordre: 8, poids: INDISPENSABLE }],
+  repos_court: (f) => (f.issue === "reussite" ? [{ symbole: "pc_pause", ordre: 8, poids: INDISPENSABLE, situation: { dehors: estDehors(f) } }] : []),
+
+  // --- la cueillette et la chasse ---
+  cueillette: (f): Lu[] => {
+    const connu = f.moyen?.nom ?? "";
+    const etranges = (f.mesures?.quantite ?? 0) > 0;
+    return [
+      // Rien que l'on reconnaisse : seule la trouvaille étrange se dit.
+      ...(etranges && !connu ? [] : [{ symbole: "pc_cueillette" as const, ordre: 1, poids: INDISPENSABLE, situation: { ...surLAxe("visee", f.moyen?.cle), issue: f.issue ?? null }, cases: connu ? { trouvaille: connu } : {} }]),
+      ...(etranges ? [{ symbole: "pc_cueillette_etrange" as const, ordre: 2, poids: INDISPENSABLE }] : []),
+    ];
+  },
+  traque: (f) => [{ symbole: "pc_traque", ordre: 1, poids: INDISPENSABLE, situation: { issue: f.issue ?? null }, noms: laBete(f) }],
+  approche_reussie: () => [{ symbole: "pc_approche", ordre: 2, poids: INDISPENSABLE, situation: { issue: "reussite" } }],
+  approche_face: () => [{ symbole: "pc_approche_face", ordre: 2, poids: INDISPENSABLE }],
+  approche_fuite: () => [{ symbole: "pc_approche_fuite", ordre: 2, poids: INDISPENSABLE }],
+  depecage: (f) => [{ symbole: "pc_depecage", ordre: 1, poids: INDISPENSABLE, situation: { issue: f.issue ?? null }, noms: laBete(f) }],
+
+  // --- le commerce, l'ouvrage, les nouvelles ---
+  marchandage: (f) => [{ symbole: "pc_marchandage", ordre: 0, poids: INDISPENSABLE, situation: surLAxe("negoce", f.moyen?.nom) }],
+  prix_explique: (f) => (f.texte ? [{ texte: f.texte, ordre: 1, poids: 8 }] : []),
+  ouvrage: (f) => {
+    const n = f.mesures?.jours ?? 1;
+    const cases = { ...(f.moyen?.nom ? { ouvrage: f.moyen.nom } : {}), ...(n > 1 ? { jours: jours(n) } : {}) };
+    return [{ symbole: f.issue === "reussite" ? "pc_ouvrage_fini" : "pc_ouvrage", ordre: 1, poids: INDISPENSABLE, situation: { ...surLAxe("atelier", f.moyen?.cle), longue: n > 1 }, cases }];
+  },
+  // Un mois de rattrapage ne fait qu'une phrase : la dernière semaine, celle qui compte encore.
+  train_de_vie: (f, tous) => (tous.findLast((x) => x.sorte === "train_de_vie") === f ? [{ symbole: "pc_semaine", ordre: 10, poids: 5, situation: { ...surLAxe("palier", f.moyen?.cle), descendu: f.issue === "echec" } }] : []),
+  gages_finis: (f): Lu[] => (f.acteur ? [{ symbole: "pc_gages_finis", ordre: 11, poids: 8, situation: { issue: f.issue ?? null }, noms: { qui: accordableDe(f.acteur) } }] : []),
+  nouvelle_apprise: (f): Lu[] => (f.texte ? [{ symbole: "pc_nouvelle", ordre: 12, poids: 8 }, { texte: f.texte, ordre: 13, poids: 8 }] : []),
+  nouvelle_annoncee: () => [{ symbole: "pc_annonce", ordre: 12, poids: INDISPENSABLE }],
 };
 
 /** Ce fait peut-il donner une phrase ? Le service s'épargne une lecture quand aucun ne le peut. */

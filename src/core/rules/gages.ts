@@ -1,3 +1,4 @@
+import { ref, type FaitADire } from "../plume/fait";
 import { z } from "zod";
 import { formatCpFr } from "../../i18n/fr";
 import { SERVICES_SRD, type TablesDeServices } from "./servicesSrd";
@@ -118,18 +119,19 @@ export function payerLesGages(p: { engages: readonly Engagement[]; jour: number;
   engages: Engagement[];
   payeCp: number;
   partis: string[];
-  faits: string[];
+  faits: FaitADire[];
 } {
   let bourse = p.bourseCp;
   let payeCp = 0;
   const restent: Engagement[] = [];
   const partis: string[] = [];
-  const faits: string[] = [];
+  const faits: FaitADire[] = [];
+  const part = (e: Engagement, issue: "echec" | "partielle", texte: string) => faits.push({ sorte: "gages_finis", acteur: ref(e.entityId, e.nom), issue, texte });
   for (const e of p.engages) {
     const amitie = p.amities.get(e.entityId);
     if (amitie !== undefined && amitie <= SEUIL_D_HOSTILITE) {
       partis.push(e.entityId);
-      faits.push(`${e.nom} s'en va : plus question de servir.`);
+      part(e, "partielle", `${e.nom} s'en va : plus question de servir.`);
       continue;
     }
     const jours = Math.max(0, p.jour - e.payeJusqua);
@@ -141,10 +143,10 @@ export function payerLesGages(p: { engages: readonly Engagement[]; jour: number;
     const montant = payables * e.parJourCp;
     bourse -= montant;
     payeCp += montant;
-    if (montant > 0) faits.push(`${e.nom} reçoit ses gages : ${formatCpFr(montant)}.`);
+    if (montant > 0) faits.push({ sorte: "gages_verses", acteur: ref(e.entityId, e.nom), mesures: { pc: montant }, texte: `${e.nom} reçoit ses gages : ${formatCpFr(montant)}.` });
     if (payables < jours) {
       partis.push(e.entityId);
-      faits.push(`${e.nom} s'en va : ses gages ne sont plus payés.`);
+      part(e, "echec", `${e.nom} s'en va : ses gages ne sont plus payés.`);
       continue;
     }
     restent.push({ ...e, payeJusqua: p.jour });

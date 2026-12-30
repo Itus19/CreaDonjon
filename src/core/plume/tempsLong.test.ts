@@ -81,3 +81,79 @@ describe("la route racontée (V4-315)", () => {
     expect(dire(faits({ sorte: "route_note", texte: "Ce lieu n'est pas sur la carte de ce monde." }))).toEqual([]);
   });
 });
+
+describe("le repos, la cueillette et la chasse (V4-315)", () => {
+  const cas: Record<string, FaitADire[]> = {
+    nuit: [{ sorte: "repos_long", moyen: { cle: "applique", nom: "" }, mesures: { heure: 7 }, texte: "Repos long." }],
+    "nuit en chemin": [{ sorte: "repos_long", moyen: { cle: "applique", nom: "" }, mesures: { heure: 6 }, circonstances: ["dehors"], texte: "Repos long." }],
+    "nuit trop courte": [{ sorte: "repos_long", moyen: { cle: "trop_court", nom: "" }, texte: "Moins de 8 heures." }],
+    "nuit de trop": [{ sorte: "repos_long", moyen: { cle: "trop_tot", nom: "" }, texte: "Déjà pris." }],
+    "nuit coupée": [{ sorte: "nuit_coupee", moyen: { cle: "nuit", nom: "Une porte claque dans la maison." }, mesures: { minutes: 180 }, texte: "…" }],
+    cauchemar: [{ sorte: "nuit_hantee", texte: "…" }],
+    pause: [{ sorte: "repos_court", issue: "reussite", texte: "…" }],
+    cueillette: [{ sorte: "cueillette", moyen: { cle: "mushrooms", nom: "girolle, ail des ours" }, issue: "reussite", mesures: { quantite: 1 }, texte: "Une heure…" }],
+    "cueillette vaine": [{ sorte: "cueillette", moyen: { cle: "fish", nom: "" }, issue: "echec", texte: "…" }],
+    bois: [{ sorte: "cueillette", moyen: { cle: "wood", nom: "bois mort" }, issue: "reussite", texte: "…" }],
+    eau: [{ sorte: "cueillette", moyen: { cle: "eau", nom: "" }, issue: "reussite", texte: "…" }],
+    traque: [{ sorte: "traque", issue: "reussite", cible: ref("elk", "élan"), texte: "…" }, { sorte: "approche_fuite", issue: "echec", mesures: { total: 8, dd: 12 } }],
+    depecage: [{ sorte: "depecage", issue: "reussite", cible: ref("elk", "élan"), texte: "…" }],
+  };
+  it.each(Object.entries(cas))("%s : une à trois phrases, sans chiffre, aux trois personnes", (nom, fs) => {
+    const vues = new Set<string>();
+    for (const personne of ["tu", "vous", "il"] as const)
+      for (let i = 0; i < 40; i++) {
+        const t = texte(faits(...fs), { personne, tour: `t${i}` });
+        expect(t).not.toMatch(/\d|[{}[\]|]| {2}|undefined|de élan/);
+        expect(t).toMatch(/^\p{Lu}/u);
+        vues.add(t);
+        if (i < 5 && process.env.LIRE) console.log(`${nom} | ${t}`);
+      }
+    expect(vues.size).toBeGreaterThanOrEqual(4);
+  });
+  it("ce qui réveille se dit avant le réveil", () => {
+    expect(texte(faits(...cas["nuit coupée"]!))).toMatch(/^Une porte claque/);
+  });
+  it("un repos refusé par la base ou une pause trop courte restent des lignes", () => {
+    expect(texte(faits({ sorte: "repos_court", issue: "echec", texte: "…" }, { sorte: "repos_non_applique", texte: "…" }))).toBe("");
+  });
+});
+
+describe("le commerce, l'ouvrage, la semaine et les nouvelles (V4-315)", () => {
+  const ouvrage = (jours: number, issue: "reussite" | "partielle", atelier = "forge"): FaitADire => ({ sorte: "ouvrage", moyen: { cle: atelier, nom: "épée longue" }, issue, mesures: { jours }, texte: "…" });
+  const cas: Record<string, FaitADire[]> = {
+    "marchandage réussi": [{ sorte: "marchandage", moyen: { cle: "achat", nom: "reussite" }, texte: "…" }],
+    "marchandage vexant": [{ sorte: "marchandage", moyen: { cle: "achat", nom: "vexe" }, texte: "…" }],
+    "marchandage sans effet": [{ sorte: "marchandage", moyen: { cle: "vente", nom: "tenu" }, texte: "…" }],
+    "un jour de forge": [ouvrage(1, "partielle")],
+    "cinq jours d'écritoire": [ouvrage(5, "partielle", "ecritoire")],
+    "ouvrage fini": [ouvrage(3, "reussite")],
+    "semaine modeste": [{ sorte: "train_de_vie", moyen: { cle: "modeste", nom: "" }, issue: "reussite", texte: "…" }],
+    "semaine descendue": [{ sorte: "train_de_vie", moyen: { cle: "pauvre", nom: "" }, issue: "echec", texte: "…" }],
+    "gages finis": [{ sorte: "gages_finis", acteur: ref("b", "Brann"), issue: "echec", texte: "…" }],
+    annonce: [{ sorte: "nouvelle_annoncee", texte: "…" }],
+  };
+  it.each(Object.entries(cas))("%s : des phrases sans chiffre, aux trois personnes", (nom, fs) => {
+    const vues = new Set<string>();
+    for (const personne of ["tu", "vous", "il"] as const)
+      for (let i = 0; i < 40; i++) {
+        const t = texte(faits(...fs), { personne, tour: `t${i}` });
+        expect(t).not.toMatch(/\d|[{}[\]|]| {2}|undefined/);
+        expect(t).toMatch(/^\p{Lu}/u);
+        vues.add(t);
+        if (i < 6 && process.env.LIRE) console.log(`${nom} | ${t}`);
+      }
+    expect(vues.size).toBeGreaterThanOrEqual(3);
+  });
+  it("une nouvelle garde sa phrase datée, mot pour mot, après son amorce", () => {
+    const dit = "On dit au marché que le sel manque à Gué-Salé (la nouvelle a 3 jours).";
+    const dites = dire(faits({ sorte: "nouvelle_apprise", texte: dit }));
+    expect(dites).toHaveLength(2);
+    expect(dites[1]!.texte).toBe(dit);
+  });
+  it("des journées d'atelier racontent aussi leurs nuits ; un mois de vie ne fait qu'une phrase", () => {
+    const nuit: FaitADire = { sorte: "repos_long", moyen: { cle: "applique", nom: "" }, texte: "…" };
+    expect(dire(faits(ouvrage(5, "partielle"), nuit))).toHaveLength(1);
+    const semaine = cas["semaine modeste"]![0]!;
+    expect(dire(faits(semaine, semaine, semaine))).toHaveLength(1);
+  });
+});

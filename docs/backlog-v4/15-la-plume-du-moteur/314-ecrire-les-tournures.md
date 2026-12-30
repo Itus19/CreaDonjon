@@ -79,4 +79,31 @@ La cible des dix heures est tenue **sur la partie d'essai du banc** (une seule g
 
 **Ce qui reste.** 79 situations sous leurs 12 moules, que la partie d'essai ne lit presque jamais : les croisements d'un niveau de langue et d'une manière (2 moules), l'attitude montrée d'un mot (3), et des situations nées d'autres tickets pendant ce lot (`geste.deux`, `revoir.saison`). Lots suivants, dans l'ordre du ticket : les jets et les gestes, le combat (V4-313), le voyage et le temps long (V4-315), le commerce, les rappels (V4-311) ; chacun attend la brique qu'il nourrit.
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 et 2.
+### Lot 3 — la première vue et l'attitude (30 décembre 2026)
+
+390 tournures de plus : dans `premiereVueFr.ts`, la sorte d'une créature (huit de plus pour chacune des quatorze sortes, vraies de toute la sorte), sa taille par comparaison, ce que son corps laisse deviner, la sorte d'un lieu (huit de plus pour chacun des onze), la place qu'il y a, le lieu revu à une autre saison, ce qui a changé chez une personne revue ; dans `repliquesFr.ts`, l'attitude montrée d'un mot (neuf de plus par ton) ; dans `sceneFr.ts`, deux gestes à la suite. Règles tenues : `{nom}` sans genre ni préposition qui s'élide, ni vêtement, ni bruit, ni lumière, ni jugement.
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| Situations de la scène et des répliques sous leur cible | 79 sur 376 | 0 sur 376 | 0 |
+| Phrase relue au mot près en dix heures | 4,5 % | 4,4 % | moins de 5 % |
+
+Ces situations ne sont presque jamais jouées par la partie d'essai (aucune lecture) : le banc dit qu'elles ont leurs douze moules, pas comment elles se lisent en partie.
+
+**Ce qui reste.** Le combat a son propre compteur (`npm run plume:banc -- toutes`, second tableau) : 115 situations sur 122 sous leur cible (blessure, coup porté ou reçu, état, garde…). C'est le lot 4. Viendront ensuite le voyage et le temps long (V4-315), le commerce, les rappels (V4-311), quand leurs briques seront là.
+
+### Lot 4 — le combat (30 décembre 2026)
+
+515 tournures de plus dans `src/i18n/plume/combatFr.ts`, en fin de lot : la parade, le coup critique et le coup raté du tout au tout, ce que fait le coup, la gravité et la façon d'encaisser, tomber, mourir, fuir, se rendre, tenir, se relever, approcher, les dix états (pour une créature et pour le personnage), la sauvegarde contre un sort, le soin, les coups groupés, la fin du combat. Règles tenues : rien de chiffré, aucune partie du corps, une chute n'est pas une mort, pas de sang hors du réglage cru, les trois personnes du récit.
+
+| Mesure (second tableau de `npm run plume:banc -- toutes`) | Avant | Après | Cible |
+|---|---|---|---|
+| Situations du combat sous leur cible | 115 sur 122 | 38 sur 122 | 0 |
+
+**Deux leçons de ce lot.**
+- Les 38 situations qui restent sont le coup porté ou reçu selon sa marge. Un test (`combat.test.ts`) veut qu'un coup manqué de peu et un coup manqué de loin n'aient que trois tournures en commun : on ne les enrichit donc pas par les tournures sans marge, il faut en écrire pour chaque marge. À faire dans un lot à part.
+- Une tournure ajoutée peut casser un test loin d'elle : le lot 3 avait ajouté à la vue en gris une phrase sans le mot « gris », qu'un test de `presentsDuTour` attend (corrigé ici), et le lot 2 une entrée en matière qu'un test de conversation n'attendait pas (assoupli par V4-311). Avant chaque fusion d'un lot : `npx vitest related <fichiers changés> --run --project unit`, et non les seuls tests de la plume.
+
+**Ce qui reste.** Le coup selon sa marge (38 situations), et quatre situations nées de V4-311 (`rappel.personne`, `rappel.lieu`, `premiere.neige`, `premiere.mort`).
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 4.

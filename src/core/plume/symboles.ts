@@ -60,6 +60,13 @@ const SCENE = {
   "revoir.saison": [],
   // Ce que dit la table voisine (V4-321), entre guillemets.
   entendu: ["nom", "dit"],
+  // Le récit se souvient, et les premières fois (V4-311).
+  "rappel.lieu": ["quand"],
+  "rappel.personne": ["nom", "quand"],
+  "rappel.foule": [],
+  "rappel.geste": ["fois", "rang"],
+  "premiere.neige": [],
+  "premiere.mort": [],
 } as const;
 
 const REPLIQUES = {
@@ -134,7 +141,8 @@ export type SymboleDuCombat = keyof typeof SYMBOLES_DU_COMBAT;
 
 /**
  * Le temps long (V4-315), aux trois personnes du récit lui aussi (`tempsLong.ts`). `duree`, `jours`, `reste` : déjà en
- * mots ; `quand` : « le sixième jour » ; `marquant` : ce qu'on retient d'un voyage, « un pont emporté ».
+ * mots ; `quand` : « le sixième jour » ; `marquant` : ce qu'on retient d'un voyage, « un pont emporté » ;
+ * `trouvaille` : ce qu'on reconnaît d'une cueillette, « girolle, ail des ours ».
  */
 export const SYMBOLES_DU_TEMPS_LONG = {
   pc_route_depart: ["sujet", "jours", "@lieu"],
@@ -150,6 +158,26 @@ export const SYMBOLES_DU_TEMPS_LONG = {
   pc_route_bilan: ["sujet", "jours", "@lieu"],
   pc_route_temps: ["sujet"],
   pc_route_marquant: ["sujet", "quand", "marquant"],
+  pc_nuit: ["sujet"],
+  pc_nuit_courte: ["sujet"],
+  pc_nuit_de_trop: ["sujet"],
+  pc_reveil: ["sujet"],
+  pc_nuit_hantee: ["sujet"],
+  pc_pause: ["sujet"],
+  pc_cueillette: ["sujet", "trouvaille"],
+  pc_cueillette_etrange: ["sujet"],
+  pc_traque: ["sujet", "@bete"],
+  pc_approche: ["sujet"],
+  pc_approche_face: ["sujet"],
+  pc_approche_fuite: ["sujet"],
+  pc_depecage: ["sujet", "@bete"],
+  pc_marchandage: ["sujet"],
+  pc_ouvrage: ["sujet", "jours", "ouvrage"],
+  pc_ouvrage_fini: ["sujet", "jours", "ouvrage"],
+  pc_semaine: ["sujet"],
+  pc_gages_finis: ["sujet", "@qui"],
+  pc_nouvelle: ["sujet"],
+  pc_annonce: ["sujet"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type SymboleDuTempsLong = keyof typeof SYMBOLES_DU_TEMPS_LONG;
 
@@ -160,3 +188,39 @@ export const SYMBOLES_DU_PERSONNAGE: Readonly<Record<string, readonly string[]>>
   ...Object.fromEntries(Object.keys(LEXIQUE_DES_GESTES).map((v) => [`pc.${v}`, CASES_DU_GESTE])),
   pc_issue: ["sujet"],
 };
+
+/**
+ * Le récapitulatif (V4-322), aux trois personnes : ce qui s'est passé, au passé composé, et où l'on en était, à
+ * l'imparfait. Un « pc_moment » s'écrit avec « {quand} » (« la veille », « le lendemain ») et sans : le second suit
+ * un autre fait du même jour.
+ */
+export const SYMBOLES_DU_RECAPITULATIF = {
+  // Ce qui s'est passé.
+  pc_moment_acte: ["sujet", "quand", "@victime"],
+  pc_moment_combat: ["sujet", "quand", "@ennemi"],
+  pc_moment_capture: ["sujet", "quand"],
+  pc_moment_mal: ["sujet", "quand", "mal"],
+  pc_moment_quete_prise: ["sujet", "quand", "quete"],
+  pc_moment_quete_etape: ["sujet", "quand", "quete", "etape"],
+  pc_moment_quete_reussie: ["sujet", "quand", "quete"],
+  pc_moment_quete_perdue: ["sujet", "quand", "quete"],
+  pc_moment_quete_laissee: ["sujet", "quand", "quete"],
+  pc_moment_rencontre: ["sujet", "quand", "noms"],
+  pc_moment_lieu: ["sujet", "quand", "@lieu"],
+  pc_moment_gain: ["sujet", "quand", "somme"],
+  pc_moment_perte: ["sujet", "quand", "somme"],
+  // Où l'on en était : le rappel d'ouverture.
+  pc_rappel_lieu: ["sujet", "@lieu"],
+  pc_rappel_route: ["sujet", "@lieu"],
+  pc_rappel_avec: ["sujet", "noms"],
+  pc_rappel_seul: ["sujet"],
+  pc_rappel_combat: ["sujet"],
+  pc_rappel_quete: ["sujet", "quete", "etape"],
+  pc_rappel_quete_finie: ["sujet", "quete"],
+  pc_rappel_calme: ["sujet"],
+  // La journée, dans le carnet.
+  pc_journee_ici: ["sujet", "quand", "@lieu"],
+  pc_journee_ailleurs: ["sujet", "quand", "lieux"],
+  pc_journee_calme: ["sujet"],
+} as const;
+export type SymboleDuRecapitulatif = keyof typeof SYMBOLES_DU_RECAPITULATIF;

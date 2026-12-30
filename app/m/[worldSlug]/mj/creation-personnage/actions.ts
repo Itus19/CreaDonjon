@@ -14,6 +14,8 @@ export interface CreateCharacterFromWizardInput {
   spellcasting?: unknown;
   /** V3.2-104 : les paragraphes de l'étape « Description ». */
   description?: unknown;
+  /** V4-326 : la foi du personnage. */
+  faith?: string;
 }
 
 /**
@@ -48,6 +50,7 @@ export async function createCharacterFromWizardAction(
     inventory: parsed.data.inventory,
     spellcasting: parsed.data.spellcasting,
     description: parsed.data.description,
+    faith: parsed.data.faith,
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");

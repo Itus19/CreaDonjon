@@ -175,6 +175,7 @@ import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import type { FaitNarrable } from "@/src/core/plume/fait";
+import { reposDit } from "@/src/server/services/reposDit";
 import { dire, faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
@@ -1447,7 +1448,7 @@ async function appliquerLeTour(
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
       if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !os && !scene.activeCombatId) {
         if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
-          faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
+          faitsDuPlan.push(dire({ sorte: "fabrication_note", texte: `Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.` }));
         } else {
           try {
             fabrication = await tourDeFabrication(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId });
@@ -1690,7 +1691,7 @@ async function appliquerLeTour(
         if (Object.keys(enVol).length === 0) delete suite.enVol;
         scene = suite;
       }
-      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = phraseDuree(minutes, scene.time);
+      if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = dire({ sorte: "temps_passe", mesures: { minutes }, texte: phraseDuree(minutes, scene.time) });
       if (enRoute && route) {
         const suite: typeof scene = { ...scene, voyage: route.voyage };
         if (!route.voyage) delete suite.voyage;
@@ -2198,6 +2199,7 @@ async function appliquerLeTour(
 
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
+  let reposApplique = true;
   let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos) : null;
   // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
   if (sommeil && nuit) {
@@ -2240,6 +2242,7 @@ async function appliquerLeTour(
     });
     if ("error" in repos) {
       console.error("Repos long du récit non appliqué", repos.error);
+      reposApplique = false;
       reposChange = "Le repos long n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos long ».";
     } else if (hasSpellbook(ctx.spellcastingData)) {
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
@@ -2271,7 +2274,8 @@ async function appliquerLeTour(
       const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: des, actorUserId: params.callerId, locale: params.locale, advanceClock: false, arcaneRecovery: true, ctx });
       if ("error" in repos) {
         console.error("Repos court du récit non appliqué", repos.error);
-        reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+        reposApplique = false;
+        reposChange = "Le repos court n\'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
         reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` ${ctx.sheet.features.some((f) => f.key === "land-natural-recovery") ? "Ressourcement" : "Restauration magique"} : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
@@ -2282,13 +2286,16 @@ async function appliquerLeTour(
       }
     } catch (e) {
       console.error("Repos court du récit interrompu", e);
-      reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
+      reposApplique = false;
+      reposChange = "Le repos court n\'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
     }
   }
   if (hantise && !hantise.tourmente) reposChange = `${hantise.phrase} ${reposChange ?? ""}`.trim();
   if (sommeil?.repos === "applique" && !nuit && !hantise?.tourmente && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
+  // V4-315 — la ligne du repos est complète : son fait, pour la plume.
+  if (reposChange !== null) reposChange = reposDit(reposChange, { sommeil: sommeil?.repos ?? null, pause: pause?.repos ?? null, nuit, hante: !!hantise?.tourmente, applique: reposApplique, heure: scene?.time.hour ?? null, enChemin: !!sceneBefore?.voyage && !fabrication });
   // V4-95 — goûter une potion inconnue, ou étudier un objet pendant le repos court qui vient d'être pris.
   let faitDIdentification: string | null = null;
   try {

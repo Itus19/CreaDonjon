@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { eventTypeOf } from "@/src/core/worldgen/events";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { delaisPerimes, heuresDesNouvelles, marquerLAnnonce, nouvelleAnnoncee, nouvellesEnAvance, nouvelleUtile, phraseDeLAnnonce } from "@/src/core/worldgen/nouvelles";
 import { seasonOfDate } from "@/src/core/calendar/startDate";
 import { anneeDesNouvelles, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
@@ -98,5 +99,5 @@ export async function annoncerLaNouvelle(
     });
     if (!r.ok) console.error("Souvenir d'une nouvelle annoncée non écrit", npcId, r.reason);
   }
-  return { scene: { ...scene, nouvellesSues: marquerLAnnonce(scene.nouvellesSues ?? [], nouvelle.id, cityId) }, fait: phraseDeLAnnonce(nouvelle) };
+  return { scene: { ...scene, nouvellesSues: marquerLAnnonce(scene.nouvellesSues ?? [], nouvelle.id, cityId) }, fait: dire({ sorte: "nouvelle_annoncee", moyen: { cle: nouvelle.key, nom: nouvelle.ville }, texte: phraseDeLAnnonce(nouvelle) }) };
 }
