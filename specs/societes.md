@@ -2548,7 +2548,7 @@ Compagnie « les Trois Lanternes »    parts égales
 
 **C. Tout dans la scène** : aucune page, le rang et la compagnie se lisent en parlant au comptoir. Le plus sobre ; mais on ne retrouve pas ses quêtes loin d'une maison.
 
-**Le tableau n'est dans aucun menu** : c'est un objet du lieu. On le lit en y allant, ce qui est un geste du tour ; la liste s'affiche alors comme une carte de choix (une forme de `specs/grammaire-des-mecaniques.md`), une ligne par affiche : rang, titre, somme, échéance, commanditaire. La loyauté d'un membre n'est jamais montrée en chiffre : une phrase.
+**Le tableau n'est dans aucun menu** : c'est un objet du lieu. On le lit en y allant, ce qui est un geste du tour ; la liste s'affiche alors comme une demande (la première des sept formes de `specs/grammaire-des-mecaniques.md`), une ligne par affiche : rang, titre, somme, échéance, commanditaire. La loyauté d'un membre n'est jamais montrée en chiffre : une phrase.
 
 **Ce que le personnage peut faire**, et tout PNJ de même : s'inscrire, prendre et rendre une affiche, afficher lui-même une quête et la payer, passer une épreuve, fonder, rejoindre et quitter une compagnie, racheter et vendre au change, emprunter au coffre, tenir un comptoir et siéger (V4-292), tricher sur son rang, prendre ce qui s'affiche sous le manteau.
 
