@@ -1,3 +1,4 @@
+import { CORPS_MAX } from "../../corps";
 import { regimeDepuisRangs } from "../../regimeAxes";
 import type { CranDeParente } from "../../parente";
 import { ELIGIBLES, ELIGIBLES_SELON_LA_FILIATION, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
@@ -188,7 +189,10 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
     { kind: "succession", year, endYear: null, stateId: state.states[e].id, otherStateId: state.states[b].id, outcome: "union", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: "no_heir", siteIds: [] },
     { kind: "mariage", because: [mariage, finDuRegne(state, e, year)] },
   );
-  if (fondu < 0) {
+  // V4-279 (§3.4) : un seul trône, deux lois ; les deux pays ne se fondent qu'après deux règnes (`ligues.ts`).
+  const unis = state.diplomatie !== undefined && state.diplomatie.corps.length < CORPS_MAX && !g.suzerain.includes(e) && g.suzerain[b] < 0 && tp.capitale[b] >= 0 && tp.capitale[e] >= 0;
+  if (unis) state.diplomatie!.corps.push({ id: eventId("succession", year, `${state.states[e].id}:union`), genre: "union", siege: tp.capitale[b], depuis: year, maisons: [tp.capitale[b], tp.capitale[e]], foi: -1, etat: -1, membres: [b, e], regne: state.states[b].reignOrdinal });
+  if (unis || fondu < 0) {
     g.suzerain[e] = b;
     g.vassalDepuis[e] = year;
     return true;

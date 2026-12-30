@@ -5,6 +5,7 @@ import { etatsEnGuerre, pairKey, type BandeSim, type WorldSimState } from "./eta
 import { passagesDuDemiLien } from "./migrations";
 import type { MondeSim } from "./monde";
 import { gardeDuLien } from "./garde";
+import { blocusDesLigues } from "./maisons";
 import { bandeEntre, demiLien, enMer, ouvertureSousPression, pille } from "./territoires";
 
 export { garde, gardeDeLEtat, gardeDuLien, misere } from "./garde";
@@ -46,7 +47,9 @@ function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, e
   };
   const [ea, eb] = [state.politique.maitre[i], state.politique.maitre[j]];
   const traite = ea >= 0 && eb >= 0 && ea !== eb ? (routesOuvertes(state)?.[ea * state.states.length + eb] ?? 0) : 0;
-  const ouverture = ouvertureDuLien(lienFerme(state, annee, i, j), traite === 0 && (combat(i) || combat(j)), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), sousEmbargo(state, state.politique.maitre[i], state.politique.maitre[j]));
+  const blocus = blocusDesLigues(state);
+  const bloque = blocus !== null && ((eb >= 0 && blocus[i * state.states.length + eb] === 1) || (ea >= 0 && blocus[j * state.states.length + ea] === 1));
+  const ouverture = ouvertureDuLien(bloque || lienFerme(state, annee, i, j), traite === 0 && (combat(i) || combat(j)), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), sousEmbargo(state, state.politique.maitre[i], state.politique.maitre[j]));
   const l = monde.duDemi[monde.debutLiens[i] + v];
   return volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsKm[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
 }

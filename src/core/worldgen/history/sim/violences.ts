@@ -6,6 +6,7 @@ import { tirage } from "./couches";
 import type { GuerreSim, WorldSimState } from "./etat";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { oubliDeLaVille } from "./longevite";
+import { usagesCommuns } from "./maisons";
 import type { MondeSim } from "./monde";
 import { mortsSousGarde } from "./puissances";
 import { GENERATION, partir } from "./reponses";
@@ -47,6 +48,7 @@ const SAC_RANCUNE = 0.25;
 const SAC_MURAILLES = 1.4;
 const SAC_ETRANGER = 1.3;
 const SAC_MAX = 0.85;
+const SAC_EPARGNE = 0.25;
 /** Il tue de 4 à 16 % des gens, en chasse de 5 à 15 %, et emporte la moitié de la richesse. */
 const SAC_MORTS: readonly [number, number] = [0.04, 0.12];
 const SAC_FUITE: readonly [number, number] = [0.05, 0.1];
@@ -165,7 +167,8 @@ function sacs(state: WorldSimState, year: number, graine: number, monde: MondeSi
       murailles: murailles[i] === 1,
       etranger: premier < monde.peupleIds.length && chef.cultureId !== null && monde.peupleIds[premier] !== chef.cultureId,
     });
-    if (tirage(graine, i, 0) >= chance) continue;
+    // V4-279 (§3.6) : sous une trêve des dieux ou un congrès, on épargne une ville qui s'est rendue.
+    if (tirage(graine, i, 0) >= (usagesCommuns(state, preneur, vaincu) ? SAC_EPARGNE : 1) * chance) continue;
     const morts = entre(SAC_MORTS, tirage(graine, i, 1)) * mortsSousGarde(state, i);
     const avant = p.pop[i];
     p.pop[i] *= 1 - morts;
