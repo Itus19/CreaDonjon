@@ -22,11 +22,18 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Ajout du troisième passage (30 décembre).** La langue comme barrière : une nouvelle, une affiche ou une rumeur ne passe que vers qui la comprend ; les interprètes et les langues de commerce (posées par V4-269).
 
 **Critères d'acceptation**
-- [ ] Les voix d'une ville et qui les tient forment un catalogue fermé.
-- [ ] Un même fait arrive au personnage en deux versions selon la ville et la voix, et le fait vrai reste au journal (règle écrite pour un test).
-- [ ] Nouvelles, récits des peuples et réputation sont repris, pas doublés.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Les voix d'une ville et qui les tient forment un catalogue fermé.
+- [x] Un même fait arrive au personnage en deux versions selon la ville et la voix, et le fait vrai reste au journal (règle écrite pour un test).
+- [x] Nouvelles, récits des peuples et réputation sont repris, pas doublés.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-276. À lire avec V4-282.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §9 : sept voix fermées (crieur, prêche, marché, colporteurs, lettres, murs, théâtre), chacune avec qui la tient, son public, sa langue et sa vitesse.
+- Le régime de la parole d'un État en trois axes déduits (taire, faire dire, surveiller), six sujets interdits, un seul délit de plus (`sedition`).
+- Cinq biais ; la version entendue compose la déformation de la distance, qui existe, et le biais de la voix. La règle écrite pour un test : deux voix, deux phrases, le même fait au journal, rien d'écrit.
+- Le dit et le pensé (la cascade de §6.8 vue d'en bas) ; la rumeur sur le personnage selon que le pouvoir le sert ou le craint ; sept gestes par des faits qui pèsent ; le risque de dire ; la langue comme barrière.
+- Deux faits de bout en bout. ADR 0207 (proposée). Le code : V4-346, V4-347, V4-348.
+- **Sources.** Kuran et Scott relus ce jour par leurs résumés (§6.13). Darnton, Eisenstein et les jeux : de mémoire. Listes, tables et prix : choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré. La censure et la propagande n'ont volontairement aucun effet direct sur la stabilité : elles changent ce qu'on entend et quand.

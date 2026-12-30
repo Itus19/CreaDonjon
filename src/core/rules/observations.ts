@@ -6,18 +6,20 @@
  * Module PUR.
  */
 
+import { FACONS_FR } from "@/src/i18n/plume/voixFr";
+import type { FaconDePrononcer } from "../plume/voix";
 import type { SceneState } from "./scene";
 
-type Parole = { register: string; tics: readonly string[] } | null | undefined;
+type Parole = { register: string; tics: readonly string[]; voice?: FaconDePrononcer | null } | null | undefined;
 
 export function parlerConnu(parole: Parole): boolean {
-  return parole !== null && parole !== undefined && (parole.register.trim() !== "" || parole.tics.length > 0);
+  return parole !== null && parole !== undefined && (parole.register.trim() !== "" || parole.tics.length > 0 || Boolean(parole.voice));
 }
 
-/** « sec ; tics : « hein ? » » — `null` quand le wiki n'en dit rien. */
+/** « sec, en zozotant ; tics : « hein ? » » — `null` quand le wiki n'en dit rien. */
 export function texteDeParole(parole: Parole): string | null {
   if (!parlerConnu(parole)) return null;
-  const registre = parole!.register.trim();
+  const registre = [parole!.register.trim(), parole!.voice ? FACONS_FR[parole!.voice] : ""].filter((t) => t !== "").join(", ");
   const tics = parole!.tics.length > 0 ? `tics : ${parole!.tics.map((t) => `« ${t} »`).join(", ")}` : "";
   return [registre, tics].filter((t) => t !== "").join(" ; ");
 }

@@ -1,4 +1,4 @@
-# ☐ V4-278 — Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-278 — Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -39,13 +39,17 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À rendre.** Une section de `specs/histoire-du-monde.md` ; le catalogue fermé des pactes et des corps, avec pour chacun ses causes, ses effets (source ou « choix maison », même règle que V4-276) et ses fins ; les lignes directrices de V4-279.
 
 **Critères d'acceptation**
-- [ ] Le catalogue est fermé ; chaque entrée dit ce qui la fait naître, ce qu'elle change, ce qui la finit.
-- [ ] Une ligue marchande, une alliance de défense, un corps religieux de plusieurs États et une assemblée commune sont décrits de bout en bout.
-- [ ] Chaque effet porte sa source ou « choix maison ».
-- [ ] Un État en manque obtient une denrée contre une autre chez un voisin, l'accord a un nom, une route et une cause, et sa rupture vide l'étal (règle écrite pour un test).
-- [ ] Ce qui existe déjà (relation, tutelle, tribut, mariages, religions) est repris, pas doublé.
-- [ ] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
+- [x] Le catalogue est fermé ; chaque entrée dit ce qui la fait naître, ce qu'elle change, ce qui la finit.
+- [x] Une ligue marchande, une alliance de défense, un corps religieux de plusieurs États et une assemblée commune sont décrits de bout en bout.
+- [x] Chaque effet porte sa source ou « choix maison ».
+- [x] Un État en manque obtient une denrée contre une autre chez un voisin, l'accord a un nom, une route et une cause, et sa rupture vide l'étal (règle écrite pour un test).
+- [x] Ce qui existe déjà (relation, tutelle, tribut, mariages, religions) est repris, pas doublé.
+- [x] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
 
 **Dépend de.** À lire avec V4-276 (régimes, échelle, légitimité) ; peut se concevoir en même temps.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
+- `specs/societes.md` §3 (règle « une seule spec » du contexte, et non une section de `specs/histoire-du-monde.md`), glossaire complété. ADR 0201 proposé. Lignes directrices dans V4-279.
+- Deux objets gardés, le pacte et le corps ; quinze pactes, quatre ligues, huit corps, cinq assemblées, chacun avec ce qui le fait naître, ce qu'il change, ce qui le finit ; l'accord d'approvisionnement en sept règles ; la marque de parjure ; le tri de ce que l'auteur n'avait pas cité ; ce qu'on en voit en jeu ; quatre exemples de bout en bout et l'accord grain contre fer.
+- **Sources** : aucune relue ce jour. Tous les effets sont marqués « choix maison » ; Walt, Axelrod, Keohane et Ostrom sont cités de mémoire.
+- **Choix faits sans attendre** : deux objets et non un par genre ; le seuil de 0,6 remplacé par les pactes ; plafonds de 48 et 24 ; réglage `diplomatie` simple par défaut ; l'espionnage renvoyé au savoir qui se vend (V4-275), les otages aux personnes qui pèsent (V4-267).

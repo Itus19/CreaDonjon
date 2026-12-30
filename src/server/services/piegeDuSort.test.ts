@@ -31,6 +31,14 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
   },
 }));
 
+const signes: { locationId: string; userId: string; detections: readonly string[]; trap: object }[] = [];
+vi.mock("@/src/server/services/engineSigning", () => ({
+  placeSpellTrapForEngine: async (_s: unknown, p: (typeof signes)[number]) => {
+    signes.push(p);
+    return "glyph-of-warding-3";
+  },
+}));
+
 const { poserLePiegeDuSort } = await import("./pieges");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -54,5 +62,15 @@ describe("V4-195 — le Glyphe de garde posé par le sort", () => {
     const pose = await poserLePiegeDuSort(supabase, { campaignId: "c", locationId: "lieu", piece: null, objet: null, cle: "glyph-of-warding", sort: { dd: 14, type: "fire", des: 6 }, userId: "u" });
     expect(pose?.id).toBe("glyph-of-warding-2");
     expect((majs[0]!.data as { traps: unknown[] }).traps).toHaveLength(2);
+  });
+});
+
+describe("V4-195 — le glyphe d'une personne qui joue, signé", () => {
+  it("le piège part sans identifiant, avec les détections que le lanceur connaît et l'affichage du bloc", async () => {
+    const { poserLePiegeDuSortSigne } = await import("./pieges");
+    const id = await poserLePiegeDuSortSigne(supabase, { campaignId: "c", locationId: "lieu", piece: null, objet: "coffre", cle: "glyph-of-warding", sort: { dd: 15, type: "fire", des: 5 }, userId: "u" });
+    expect(id).toBe("glyph-of-warding-3");
+    expect(signes[0]).toMatchObject({ locationId: "lieu", userId: "u", detections: ["glyphe"], trap: { cle: "glyph-of-warding", objet: "coffre", sort: { dd: 15 } } });
+    expect(signes[0]!.trap).not.toHaveProperty("id");
   });
 });

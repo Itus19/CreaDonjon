@@ -115,6 +115,14 @@ L'esthétique actuelle, remise au cordeau : une échelle de cinq tailles de text
 - **Pour** : le moins de travail ; aucun risque ; corrige tout le §2.
 - **Contre** : reste un tableau de bord. Ne répond pas à « le plus joli possible ».
 
+### Deuxième passe : le retour de l'auteur (30 décembre, après lecture)
+
+- **Le grimoire (B) est écarté** : l'auteur ne l'aime pas du tout. Il ne sert plus de référence, y compris pour « la lecture de B » citée ci-dessous : lire « une colonne de lecture calme ».
+- **Le wiki publié lui convient tel qu'il est** : on le change peu. Trois retouches proposées, pas plus : un bandeau d'image en tête de fiche, des titres à filet, l'encadré à droite.
+- **Sa question : comment « la scène d'abord » tient pour le MJ, qui a beaucoup d'outils ?** Réponse dessinée : le MJ a deux temps. *Mener* : la scène que voit la table est au centre, les outils l'entourent à des places fixes (ordre du tour en haut, groupe à droite, outil ouvert dessous, gestes rapides sous le plan). *Préparer* : la scène se replie et l'outil prend toute la place, dans le registre sobre du verre minéral resserré. Les vingt outils se rangent en quatre tiroirs (Jouer, Préparer, Le monde, Régler).
+- **Une piste nouvelle à la place du grimoire, « les cartes sur la table »** : un tapis sombre, et tout ce qu'on manipule est une carte claire qu'on pose (un jet, une personne présente, une demande du MJ, la fiche) ; les outils du MJ sont quatre pioches. Pour : très lisible, le geste de la table. Contre : fatigue sur une longue lecture, mode clair à réinventer.
+- La page d'esquisses montre désormais chaque direction sur quatre écrans : à la table, en solo, le MJ qui mène, le wiki publié.
+
 ### Recommandation
 
 **A pour jouer, la lecture de B pour consulter, les fondations de C partout.** Concrètement : les écrans de jeu (solo, jeu à distance, bataille, table du MJ) suivent « la scène d'abord » ; le wiki et les règles prennent une colonne de lecture calme, avec un serif pour les titres et le parchemin déjà codé pour les créatures ; tous partagent une seule échelle de texte, d'espacement, de rayon et d'ombre. Deux registres, une seule grammaire : on sait toujours si l'on joue ou si l'on lit.

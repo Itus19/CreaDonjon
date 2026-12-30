@@ -3,6 +3,8 @@ import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
+import { ANIMATION_DES_MORTS_TABLE, animerDesMortsALaTable } from "@/src/server/services/mortsAnimesALaTable";
+import { objetNomme } from "@/src/core/rules/objetDuMonde";
 import type { TrapInstance } from "@/src/core/schemas/blocks/traps";
 import { listBlocksByTypeForEntities, listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -1926,15 +1928,15 @@ async function jouerLActivation(
       : [];
   const illusionsALaTable =
     campaign.mode === "solo" ? [] : plan.plan.effects.flatMap((e) => (e.action === "create_illusion" && e.appearance ? [{ apparence: e.appearance, dd: e.dc }] : []));
-  // V4-195 (Glyphe de garde) : à la table, le MJ qui lance le sort pose le glyphe dans les pièges du lieu de la scène ;
-  // pour une personne qui joue, le bloc « Pièges » lui est fermé (réservé au MJ) : la phrase dit au MJ ses chiffres.
+  // V4-195 (Glyphe de garde) : à la table, le glyphe va dans les pièges du lieu de la scène, sur l'objet que la phrase
+  // nomme : écrit par le MJ, ou signé par le moteur pour une personne qui joue (le bloc « Pièges » lui est fermé).
   const glyphes: string[] = [];
   for (const e of campaign.mode === "solo" ? [] : plan.plan.effects) {
     if (e.action !== "set_trap") continue;
     const chiffres = `${e.dice}d8 ${DAMAGE_TYPE_LABELS_FR[e.damage_type] ?? e.damage_type}, DD ${e.dc}`;
-    const scene = params.callerIsGm ? await getSceneState(supabase, params.campaignId) : null;
+    const scene = await getSceneState(supabase, params.campaignId);
     if (!scene?.locationId) {
-      glyphes.push(`${ctx.entityName} trace un glyphe (${chiffres}) : le MJ le pose dans les pièges du lieu.`);
+      glyphes.push(`${ctx.entityName} trace un glyphe (${e.stores_spell ? "à sort" : chiffres}) : la scène n'a pas de lieu du wiki, le MJ le pose à la main.`);
       continue;
     }
     // V4-195 (Glyphe à sort) : le sort rangé, nommé par la phrase du lancer, dépense son emplacement.
@@ -1948,11 +1950,19 @@ async function jouerLActivation(
       }
       range = r.range;
     }
-    const { poserLePiegeDuSort } = await import("@/src/server/services/pieges");
-    const pose = await poserLePiegeDuSort(supabase, { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice, ...(range ? { range } : {}) }, userId: params.callerId });
+    // Le MJ écrit le bloc « Pièges » ; une personne qui joue, qui ne le lit pas, passe par l'écriture signée.
+    const { poserLePiegeDuSort, poserLePiegeDuSortSigne } = await import("@/src/server/services/pieges");
+    const aPoser = { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: params.phrase ? objetNomme(params.phrase) : null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice, ...(range ? { range } : {}) }, userId: params.callerId };
+    const pose = params.callerIsGm ? await poserLePiegeDuSort(supabase, aPoser) : await poserLePiegeDuSortSigne(supabase, aPoser);
     const quoi = range ? `un glyphe qui garde ${range.nom}, DD ${e.dc}` : chiffres;
-    glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${quoi}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${quoi}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
+    glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${quoi}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${quoi}) : le glyphe n'a pas pu être posé (le lieu a changé entre-temps), le MJ le pose à la main.`);
   }
+
+  // V4-195 (Animation des morts, à la table) : l'emprise de 24 heures notée sur l'état de jeu du lanceur ; le solo a la sienne.
+  const phrasesDesMorts =
+    campaign.mode !== "solo" && params.ruleKey === ANIMATION_DES_MORTS_TABLE
+      ? await animerDesMortsALaTable(supabase, { campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, callerIsGm: params.callerIsGm, callerId: params.callerId, slotLevel: params.spell?.slotLevel ?? 3, variantId })
+      : [];
 
   // V4-197 (Foulée des fées) : une seule option par téléportation : la place de départ est consommée (ligne relue,
   // le compte du tour a pu changer pendant l'activation).
@@ -1979,7 +1989,7 @@ async function jouerLActivation(
     ok: true,
     targets,
     ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
-    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...phrasesObjets, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...phrasesDesMorts, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...phrasesObjets, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

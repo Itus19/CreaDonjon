@@ -102,22 +102,22 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-266](266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) |
 | [V4-267](267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire |
 | [V4-268](268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) |
-| [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
+| [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
 | [V4-270](270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) |
 | [V4-271](271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) |
 | [V4-272](272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce |
 | [V4-273](273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance |
 | [V4-274](274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
-| [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☐ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
+| [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
 | [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
-| [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
+| [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☑ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
-| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☐ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
-| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☐ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
-| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
-| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
-| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
+| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
+| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
+| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☑ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
+| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☑ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
+| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☑ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
 | [V4-285](285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change |
 | [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
 | [V4-287](287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
@@ -135,9 +135,37 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |
 | [V4-300](300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
 | [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
-| [V4-324](324-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
 | [V4-325](325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
 | [V4-326](326-chaque-foi-a-son-lieu.md) | ☐ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
+| [V4-327](327-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
+| [V4-328](328-la-parente-deduite.md) | ☐ | Opus | sans | La parenté déduite : unions, filiation, héritage, âges de la vie (lignes directrices : Fable) |
+| [V4-329](329-le-foyer-suit-la-parente.md) | ☐ | Opus | sans | Le foyer suit la parenté : conjoints, toit, héritier (lignes directrices : Fable) |
+| [V4-330](330-la-parente-dans-l-histoire.md) | ☐ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
+| [V4-331](331-la-parente-en-jeu.md) | ☐ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
+| [V4-332](332-le-regime-de-travail-deduit.md) | ☐ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
+| [V4-333](333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
+| [V4-334](334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
+| [V4-335](335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
+| [V4-336](336-la-regle-de-l-envers.md) | ☐ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
+| [V4-337](337-les-morceaux-lisent-l-envers.md) | ☐ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
+| [V4-338](338-l-envers-dans-l-histoire.md) | ☐ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
+| [V4-339](339-l-envers-en-jeu.md) | ☐ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
+| [V4-340](340-le-regime-fiscal-et-les-armes.md) | ☐ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
+| [V4-341](341-la-depense-et-la-levee-dans-l-histoire.md) | ☐ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
+| [V4-342](342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☐ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
+| [V4-343](343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
+| [V4-344](344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
+| [V4-345](345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
+| [V4-346](346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
+| [V4-347](347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
+| [V4-348](348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
+| [V4-349](349-le-facteur-des-services-et-le-gage-du-jour.md) | ☐ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
+| [V4-350](350-le-logement.md) | ☐ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
+| [V4-351](351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
+| [V4-352](352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☐ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
+| [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
+| [V4-354](354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
+| [V4-355](355-la-guilde-en-jeu.md) | ☐ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

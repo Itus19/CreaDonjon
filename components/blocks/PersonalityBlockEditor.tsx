@@ -273,7 +273,11 @@ export default function PersonalityBlockEditor({
 
       <FaconDeParler
         register={data.speech.register}
+        voice={data.speech.voice}
         tics={data.speech.tics}
+        onVoice={(voice) =>
+          onChange({ ...data, speech: { ...data.speech, voice } })
+        }
         onRegister={(register) =>
           onChange({ ...data, speech: { ...data.speech, register } })
         }

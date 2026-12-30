@@ -80,3 +80,10 @@ export async function springTrapSigned(supabase: TypedClient, payload: string, s
   const { error } = await supabase.rpc("engine_spring_trap", { p_payload: payload, p_signature: signature });
   if (error) throw new Error(`Piège refusé : ${error.message}`);
 }
+
+/** V4-195 (Glyphe de garde) : le glyphe d'une personne qui joue, ajouté aux pièges du lieu. Rend l'identifiant donné. */
+export async function placeSpellTrapSigned(supabase: TypedClient, payload: string, signature: string): Promise<string> {
+  const { data, error } = await supabase.rpc("engine_place_spell_trap", { p_payload: payload, p_signature: signature });
+  if (error || typeof data !== "string") throw new Error(`Glyphe refusé : ${error?.message ?? "sans identifiant"}`);
+  return data;
+}

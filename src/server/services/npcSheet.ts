@@ -6,6 +6,8 @@ import { createBlockWithData } from "@/src/server/services/blocks";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { npcSheetFrom, npcSheetKey } from "@/src/core/rules/npcSheet";
 import { npcGear } from "@/src/core/rules/npcGear";
+import type { FaconDeParler } from "@/src/i18n/presentsFr";
+import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import type { SettlementWealth } from "@/src/core/schemas/blocks/settlement";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { seenAtAGlance } from "@/src/core/rules/facets";
@@ -87,6 +89,25 @@ export async function giveNpcGear(
     data: gear,
   });
   return created.ok ? { ok: true, gear } : { ok: false };
+}
+
+/**
+ * V4-309 — La façon de parler d'une personne qui s'ancre, voix comprise, sur sa
+ * fiche : l'identifiant change en s'ancrant, et une autre voix se tirerait.
+ * Coût : une création de bloc, une fois par personne ancrée.
+ */
+export async function giveNpcSpeech(supabase: TypedClient, params: { entityId: string; parle: FaconDeParler; callerId: string }): Promise<{ ok: boolean }> {
+  const { register, tics, voice } = params.parle;
+  const cree = await createBlockWithData(supabase, {
+    entityId: params.entityId,
+    blockType: "personality",
+    label: "Personnalité",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    createdBy: params.callerId,
+    data: { ...(defaultBlockData("personality") as Record<string, unknown>), speech: { register, tics: [...tics], voice: voice ?? null } },
+  });
+  return { ok: cree.ok };
 }
 
 /** Sans ville en agrégat connue : une richesse moyenne. */

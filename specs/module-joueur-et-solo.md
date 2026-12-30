@@ -374,6 +374,8 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 
 **Se répéter.** Quand il n'y a rien de plus à savoir, la personne redit ce qu'elle a déjà dit, vrai ou faux. Elle ne le fait ni pour une réponse longue, ni si elle en veut au personnage. Une ignorance feinte se tient jusqu'au bout.
 
+**La voix.** Une fois composée, la réplique passe par la façon de prononcer de la personne (V4-309, `specs/plume-du-moteur.md` §9) : zozotement, bégaiement, voix qui porte… L'accent de son peuple passe avant, quand elle n'est pas d'ici (V4-310).
+
 **Ce qui se rapporte.** Un trait ou un secret écrit sur sa propre fiche à la troisième personne ne se met pas dans sa bouche : « Bran se confie : « Que cela reste entre nous. » Ce que le personnage en retient : … ».
 
 ### B4.13 L'écran (V4-230)

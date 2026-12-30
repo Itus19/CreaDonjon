@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { rangerLesFaits, type FaitNarrable } from "@/src/core/plume/fait";
 import type { Database, Json } from "@/src/types/database";
 import { findEventSuitesDuTour, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 
@@ -17,8 +18,9 @@ export const SUITES_SOURCE = "suites";
  *
  * Coût (docs/QUOTAS.md) : rien quand il n'y a pas de fait, le cas ordinaire.
  */
-export async function noterLesSuites(supabase: TypedClient, p: { sessionId: string; eventId: string; faits: readonly string[]; sansRecit: boolean }): Promise<void> {
+export async function noterLesSuites(supabase: TypedClient, p: { sessionId: string; eventId: string; faits: readonly string[]; types?: readonly FaitNarrable[]; sansRecit: boolean }): Promise<void> {
   if (p.faits.length === 0) return;
+  const types = rangerLesFaits(p.types ?? [], p.faits);
   await insertSessionEvent(supabase, {
     sessionId: p.sessionId,
     seq: await nextEventSeq(supabase, p.sessionId),
@@ -26,7 +28,7 @@ export async function noterLesSuites(supabase: TypedClient, p: { sessionId: stri
     actor: "system",
     actorUserId: null,
     // `suites_de`, pas `from_event` ni `du_tour` : chacun de ces noms désigne un seul événement par tour.
-    payload: { __v: 1, source: SUITES_SOURCE, suites_de: p.eventId, faits: [...p.faits], changes_text: p.sansRecit ? p.faits.map(sansConsigne).filter((f) => f !== "") : [], hints_text: [], ignored_text: [] } as unknown as Json,
+    payload: { __v: 1, source: SUITES_SOURCE, suites_de: p.eventId, faits: [...p.faits], ...(types ? { types } : {}), changes_text: p.sansRecit ? p.faits.map(sansConsigne).filter((f) => f !== "") : [], hints_text: [], ignored_text: [] } as unknown as Json,
   });
 }
 

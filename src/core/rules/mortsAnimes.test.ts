@@ -64,3 +64,17 @@ describe("mortsQuiSuivent", () => {
     expect(mortsQuiSuivent(scene, "autre")).toEqual([]);
   });
 });
+
+describe("V4-195 — Animation des morts à la table", () => {
+  it("les morts animés gardent leur nom (celui de leur ligne de combat) et l'échéance, la numérotation continue", async () => {
+    const { animesALaTable } = await import("./mortsAnimes");
+    const deja = [{ entityId: "Squelette 1", jusqua: 100, cle: "skeleton" }];
+    const nouveaux = animesALaTable(deja, { cle: "skeleton", nomDeBase: "Squelette", total: 3, jusqua: 2000 });
+    expect(nouveaux.map((m) => m.entityId)).toEqual(["Squelette 2", "Squelette 3", "Squelette 4"]);
+    expect(nouveaux.every((m) => m.jusqua === 2000 && m.cle === "skeleton")).toBe(true);
+  });
+  it("l'échéance se dit en jour et en heure du monde", async () => {
+    const { echeanceEnClair } = await import("./mortsAnimes");
+    expect(echeanceEnClair(3 * 1440 + 14 * 60 + 5)).toBe("jour 3, 14 h 05");
+  });
+});

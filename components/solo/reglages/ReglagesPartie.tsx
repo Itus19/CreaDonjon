@@ -14,6 +14,7 @@ import {
   type RecitPersonne,
   type RecitSettings,
 } from "@/src/core/campaigns/recit";
+import { VOIX_ECRITES } from "@/src/core/plume/voix";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
 import { PALIERS_DE_VIE, SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -85,6 +86,25 @@ export default function ReglagesPartie({
               {libelles[p]}
             </button>
           ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-xs text-ink-muted">{t("recit.voix")}</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.voix")}>
+            {VOIX_ECRITES.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={recit.voix === v}
+                disabled={occupe}
+                onClick={() => v !== recit.voix && onChange({ recit: { voix: v } })}
+                className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${recit.voix === v ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+              >
+                {t(`recit.voix_${v}`)}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-accent">{t(`recit.voixAide_${recit.voix}`)}</p>
         </div>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-ink-muted">{t("recit.registre")}</span>

@@ -1,4 +1,4 @@
-# ☐ V4-195 — Les briques qui manquent aux sorts de classe des niveaux 0 à 3 · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-195 — Les briques qui manquent aux sorts de classe des niveaux 0 à 3 · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -300,3 +300,16 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 - **Au déclenchement** (`frapperAvecLePiege`, donc en solo, au pas sur le plan et pour le MJ) : la charge du sort rangé, lue sur sa fiche résolue dans le ruleset de la campagne, joue à la place de l'explosion sur la seule créature qui déclenche, avec le DD, le bonus d'attaque et le niveau figés à la pose, sans Concentration (`chargeDuSortRange`). Choix : un sort de zone ne touche que cette créature (le glyphe se déclenche sur elle). Une fiche introuvable : le MJ tranche.
 - **Où** : en solo (`mondeRepondAuxSortsSolo`) et quand le MJ lance le sort à la table (`featureActivation`, la phrase du lancer).
 - **Reste** : le glyphe tracé par une personne qui joue à la table (le bloc « Pièges » est réservé au MJ ; il faut une écriture signée, donc une migration) : lot suivant.
+
+## Fait, quarante-cinquième lot : le glyphe d'une personne qui joue (30 décembre)
+
+- **À la table, une personne qui joue trace son glyphe** comme le MJ : il va dans les pièges du lieu de la scène, sur l'objet que la phrase du lancer nomme, explosif ou à sort. Le bloc « Pièges » lui restant fermé (ni lecture ni écriture), le moteur signe le piège (genre `glyphe`, `zEngineSpellTrapPlace`) et la base l'ajoute (`engine_place_spell_trap`, migration `20261230140000`) : seulement un piège posé par un sort, avec le premier identifiant libre ; le bloc est créé s'il n'existe pas ; le lanceur connaît ses détections (`poserLePiegeDuSortSigne`).
+- L'entrée de couverture de Glyphe de garde part : le sort est entièrement joué.
+
+## Fait, quarante-sixième et dernier lot : Animation des morts à la table (30 décembre)
+
+- **L'emprise de 24 heures suivie par le moteur à la table**, sans page : chaque mort-vivant animé est noté sur l'état de jeu de son lanceur (`morts_animes`, champ jsonb facultatif, sans migration) avec son nom (« Squelette 2 », la numérotation continue), sa sorte et la minute du monde de la scène où l'emprise finit (`animesALaTable`, `echeanceEnClair`, `animerDesMortsALaTable`). Le lancer dit l'échéance en clair. En combat, les lignes viennent toujours de la convocation.
+- **Réaffirmer l'emprise** : une variante de la fiche jouable (« Réaffirmer l'emprise ») reprend ceux qui obéissent encore, les plus proches de l'échéance d'abord, quatre au 3e niveau et deux de plus par niveau, sans en animer de nouveau.
+- **L'échéance** (`echeancesALaTable`) se lit quand le MJ fait passer un jour (« Un jour passe »), après un repos court ou long, et à chaque nouveau lancer : les morts-vivants échus quittent la liste et cessent d'obéir (la phrase va au journal par la note de l'état de jeu). En combat, le MJ voit leurs lignes changer de camp ; une personne qui joue ne réécrit pas les lignes, la phrase le dit au MJ. Coût (QUOTAS) : « Un jour passe » lit en plus l'état de jeu de chaque PJ, un repos celui du personnage.
+- Choix : à la table, les morts-vivants n'ont pas de page du wiki (le MJ garde la main sur ce qui vit hors combat) ; en solo, ils gardent la leur.
+- **Ticket terminé** : tous les sorts des niveaux 0 à 3 du SRD sont jouables (`docs/couverture-srd.md`).

@@ -168,6 +168,9 @@ function languePure(rng: SeededRng, consonnes: number, voyelles: number): Langue
   return { onsets, nuclei, codas, places, people, houses: terminaisons(rng, nuclei, codas, 5, true, new Set([...places, ...people])) };
 }
 
+/** Une langue tirée seule, pour un peuple dont le monde ne garde pas la langue (V4-310). */
+export const langueTiree = (rng: SeededRng): Langue => languePure(rng, rng.nextInt(PALETTES.length), rng.nextInt(VOYELLES_PALETTES.length));
+
 /** Des glissements comme en font les langues : une consonne en devient une autre, partout. */
 const GLISSEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^p$/, "b"], [/^t$/, "d"], [/^k$/, "g"], [/^c$/, "ch"], [/^f$/, "v"], [/^s$/, "z"], [/^b$/, "v"], [/^d$/, "th"], [/^g$/, "gu"], [/^w$/, "v"], [/^h$/, ""], [/^kr$/, "gr"], [/^tr$/, "dr"], [/^qu$/, "k"], [/^ch$/, "sh"], [/^j$/, "dj"],

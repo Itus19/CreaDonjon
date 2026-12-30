@@ -11,6 +11,22 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Au présent : ambassades, comptoirs, sauf-conduits ; les corps deviennent des factions du wiki à la découverte.
 - Le banc de cohérence gagne ses mesures (pactes par siècle, durée, pactes rompus), sur dix graines d'Anteau.
 
+**Lignes directrices** (Fable, 30 décembre, d'après `specs/societes.md` §3 et l'ADR 0201). Après V4-277 (les groupes et le régime) et le banc de V4-262.
+
+Dans l'ordre, un commit par étape, tests d'abord :
+1. **Les deux objets** (`worldgen/pactes.ts`, `worldgen/corps.ts`) : les listes fermées, les schémas Zod, les plafonds (48 et 24). Le catalogue est une table de données : condition de naissance, effet, fin.
+2. **La menace** (`menaceDe(État, voisin)`) et le pacte de défense ; `guerres` lit les pactes, et le seuil de 0,6 ne vaut plus que pour les États sans pacte. C'est le premier critère ci-dessous.
+3. **Ranger l'existant** : la tutelle, le tribut et le mariage d'alliance se lisent comme des pactes, sans changer leur code ni leurs nombres. Test de non-régression sur dix graines, réglage *simple*.
+4. **L'accord d'approvisionnement**, d'après les sept points du §3.7, puis sa lecture dans `economie/abondance.ts` et la raison dans `prix.ts`. Dépend de V4-289 pour la pression des bandes.
+5. **Les autres pactes**, un par commit, du plus lu au moins lu : `truce`, `trade`, `tolls`, `guarantee`, `non_aggression`, `offence`, `coinage`, `passage`, `waters`, `extradition`, `ransom`.
+6. **La marque de parjure**, avec les rancunes.
+7. **Les corps** : le passage d'une institution à un corps, puis chaque genre. Les ligues en dernier (un pacte et un corps).
+8. **Le droit commun** : les cinq assemblées, et les pratiques rendues communes.
+9. **Le présent** : ambassade, comptoir, maison d'ordre (des lieux, comme `lieuxDuVice.ts`), sauf-conduit, nouvelles, factions du wiki à la découverte.
+10. **La convergence** (§3.13) et **le banc** : pactes par siècle, durée, pactes rompus, sur dix graines.
+
+À ne pas faire : garder la force d'une alliance ou le nom en mots d'un pacte ; faire naître un pacte d'un tirage sans condition ; ajouter une couche ; donner à un pacte un effet sans la mention « maison » dans sa table.
+
 **Critères d'acceptation**
 - [ ] À graine fixe, deux États menacés par un troisième signent un pacte de défense, et il tombe quand la menace disparaît.
 - [ ] Un accord d'approvisionnement rompu (route coupée, embargo, mauvaise récolte chez le vendeur) vide l'étal de la ville qui en dépendait, et les gens en disent la cause.

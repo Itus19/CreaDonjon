@@ -12,9 +12,10 @@ import { discoverEntity } from "@/src/server/services/discoveries";
 import type { EntitySummary } from "@/src/server/repos/entities";
 import type { SceneState } from "@/src/core/rules/scene";
 import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, langueDuLieu, roleCalcule } from "@/src/core/rules/sceneLife";
+import { faconDeParler } from "@/src/core/rules/presentsDuTour";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
-import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
+import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet, giveNpcSpeech } from "@/src/server/services/npcSheet";
 import { insertRelation } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -182,8 +183,9 @@ export async function promoteSketch(
   }
   // V3.2-47 : la fiche allégée, d'après l'archétype de vie (personne calculée) ou, à défaut, un Roturier.
   // Une esquisse du générateur n'a pas de graine de ville : la sienne se dérive de son identifiant,
-  // mêlé à la graine du monde de la partie (V3.2-90), lue seulement dans ce cas.
-  const ownSeed = seed ?? deriveSeed(await readGameSeed(supabase, params.campaignId), sketch.id);
+  // mêlé à la graine du monde de la partie (V3.2-90).
+  const gameSeed = await readGameSeed(supabase, params.campaignId);
+  const ownSeed = seed ?? deriveSeed(gameSeed, sketch.id);
   const archetype = seed !== null ? (archetypeCalcule(scene, seed) ?? undefined) : sketch.archetype;
   const sheet = await giveNpcSheet(supabase, {
     worldId: params.worldId,
@@ -202,6 +204,13 @@ export async function promoteSketch(
     callerId: params.callerId,
   });
   if (!gear.ok) console.warn("Pas d'équipement pour une personne ancrée");
+  // V4-309 : la façon de parler qu'on lui connaissait, tirée sous son identifiant d'esquisse (comme `lesPresents.ts`).
+  const parole = await giveNpcSpeech(supabase, {
+    entityId: promoted.entity.id,
+    parle: faconDeParler(gameSeed, sketch.id, seed === null ? null : archetypeCalcule(scene, seed)),
+    callerId: params.callerId,
+  });
+  if (!parole.ok) console.warn("Façon de parler non gardée pour une personne ancrée");
   await putSceneState(supabase, { campaignId: params.campaignId, state: withEntity, updatedBy: params.callerId });
   const eventId = await journalSketchNote(supabase, params.sessionId, params.callerId, `${sketch.name} a rejoint le monde`, {
     source: "anchor",
