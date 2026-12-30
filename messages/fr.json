@@ -6322,6 +6322,13 @@
         "alive": "Vivantes",
         "aliveAide": "Qui hérite, où vit le couple et qui commande la maison dépendent de chaque ville, et changent avec elle."
       },
+      "travail": {
+        "titre": "Le travail",
+        "simple": "Simple",
+        "simpleAide": "On travaille partout de la même façon.",
+        "alive": "Vivant",
+        "aliveAide": "Qui possède la terre et l'atelier, sur quel lien on travaille et qui fixe le prix du travail dépendent de chaque ville ; la richesse se partage en conséquence."
+      },
       "ombre": {
         "titre": "L'ombre des lois",
         "simple": "Simple",

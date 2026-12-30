@@ -8,6 +8,7 @@ import { CRANS_DE_GUILDE } from "./guilde";
 import { REGLAGES_DE_L_OMBRE } from "./envers";
 import { REGLAGES_DE_PARENTE } from "./parente";
 import { CRANS_DE_POLITIQUE } from "./regimeAxes";
+import { CRANS_DE_TRAVAIL } from "./travail";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
@@ -166,6 +167,8 @@ export const zAbstractWorld = z
     parente: z.enum(REGLAGES_DE_PARENTE).optional(),
     /** V4-336 — une seule règle pour ce qui reste de tout interdit (`envers.ts`) ; absent : simple, les morceaux d'avant. */
     ombre: z.enum(REGLAGES_DE_L_OMBRE).optional(),
+    /** V4-332 — des régimes de travail déduits par secteur, lus par l'histoire ; absent : simple. */
+    travail: z.enum(CRANS_DE_TRAVAIL).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),

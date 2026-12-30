@@ -359,7 +359,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-329](backlog-v4/14-la-simulation-eprouvee/329-le-foyer-suit-la-parente.md) | ☑ | Opus | sans | Le foyer suit la parenté : conjoints, toit, héritier (lignes directrices : Fable) |
 | [V4-330](backlog-v4/14-la-simulation-eprouvee/330-la-parente-dans-l-histoire.md) | ☑ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
 | [V4-331](backlog-v4/14-la-simulation-eprouvee/331-la-parente-en-jeu.md) | ☑ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
-| [V4-332](backlog-v4/14-la-simulation-eprouvee/332-le-regime-de-travail-deduit.md) | ☐ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
+| [V4-332](backlog-v4/14-la-simulation-eprouvee/332-le-regime-de-travail-deduit.md) | ☑ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
 | [V4-333](backlog-v4/14-la-simulation-eprouvee/333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](backlog-v4/14-la-simulation-eprouvee/334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
 | [V4-335](backlog-v4/14-la-simulation-eprouvee/335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |

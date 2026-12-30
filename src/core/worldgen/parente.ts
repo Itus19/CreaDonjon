@@ -101,6 +101,8 @@ export const zFaitsDeParente = z.object({
   hungry: z.literal(true).optional(),
   /** V4-330 : les lois de famille de son État, et depuis combien d'années elles y tiennent. */
   laws: z.object({ one_spouse: zAnnees, equal_shares: zAnnees, entail: zAnnees, no_bride_price: zAnnees }).partial().optional(),
+  /** V4-332 : la part des possédants lue sur le travail (§5.4), en centièmes ; absente d'un monde où le travail est resté simple. */
+  owners: z.number().int().min(0).max(100).optional(),
 });
 export type FaitsDeParente = z.infer<typeof zFaitsDeParente>;
 
@@ -125,6 +127,8 @@ export interface VilleDeParente {
   vie?: number;
   /** Les lois de famille en vigueur, et depuis combien d'années. */
   lois?: Partial<Record<LoiDeFamille, number>>;
+  /** V4-332 : la part des possédants lue sur le travail (§5.4), là où le monde le lit ; sinon, celle des classes. */
+  possedants?: number;
 }
 
 /** Ce que possède une personne de chaque classe, dans l'ordre de `CLASSES` : les bourses de `groupesDe`. */
@@ -133,8 +137,9 @@ const CLASSES_ORDINAIRES = [0.07, 0.83, 0.025, 0.02, 0.055] as const;
 
 /**
  * La part de la richesse que tient « qui possède » (0 à 1), d'après les
- * classes. V4-332 (§5.4) la lira sur les secteurs du travail ; en attendant,
- * les classes disent la même chose de plus loin.
+ * classes : la mesure d'un monde où le travail est resté simple. Là où il se
+ * lit, V4-332 (`travail.ts`, §5.4) la donne d'après les secteurs, dans
+ * `VilleDeParente.possedants`.
  */
 export function partDesPossedants(classes: readonly number[] | null): number {
   const parts = classes ?? CLASSES_ORDINAIRES;
@@ -176,7 +181,7 @@ export const CONDITIONS_DE_PARENTE = C({
   one_bond: ({ v }) => v.couple === "one",
   free_bonds: ({ v }) => v.couple === "free",
   land_kept_whole: ({ v, haute, p }) => v.terre === "short" && haute("kinship") && p.inheritance !== "partition",
-  rank_or_riches: ({ v, haute }) => haute("rank") || partDesPossedants(v.classes) > TIERS,
+  rank_or_riches: ({ v, haute }) => haute("rank") || (v.possedants ?? partDesPossedants(v.classes)) > TIERS,
   equals_who_share: ({ haute, basse }) => haute("mutual_aid") && basse("rank"),
   force_rules: ({ v, haute }) => haute("warlike") || v.forme === "slave" || v.forme === "castes" || v.armeeDeMetier,
   men_away: ({ v }) => v.hommesAuLoin,

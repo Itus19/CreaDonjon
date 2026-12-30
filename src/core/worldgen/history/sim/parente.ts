@@ -1,4 +1,5 @@
 import { formeDeSociete } from "../../groupes";
+import { possedantsDeLHistoire } from "./travail";
 import { usageDuCouple } from "../../intime";
 import { VIE_DE_REFERENCE } from "../../longevite";
 import {
@@ -95,6 +96,8 @@ export function faitsDeLaParente(state: WorldSimState, monde: MondeSim, t: Pick<
 /** La ville `i` l'année `year`, telle que ses maisons la vivent. */
 export function villeDeParenteDeLHistoire(state: WorldSimState, monde: MondeSim, t: TravailParente, i: number, year: number, enGuerre: boolean): VilleDeParente {
   const v = formeLueDansLHistoire(state, monde, i, enGuerre);
+  const forme = formeDeSociete(v);
+  const possedants = possedantsDeLHistoire(state, monde, i, v, forme);
   const garde = (rang: number) => state.reponses?.traces[i]!.some((x) => x[0] === rang) === true;
   const faits = faitsDeLaParente(state, monde, t, i, year);
   const { parts, nbParts } = state.population;
@@ -105,7 +108,7 @@ export function villeDeParenteDeLHistoire(state: WorldSimState, monde: MondeSim,
     // En dixièmes, comme la page de la ville le garde : l'histoire et la page y lisent le même usage.
     couple: usageDuCouple(Math.round(10 * intimeDe(state, i, 0)) / 10, garde(UNIONS_LIBRES)),
     valeurs: v.valeurs,
-    forme: formeDeSociete(v),
+    forme,
     population: v.population,
     pauvre: state.economie.richesse[i]! < PAUVRE,
     classes: v.classes,
@@ -118,6 +121,7 @@ export function villeDeParenteDeLHistoire(state: WorldSimState, monde: MondeSim,
     temple: a("temple_order"),
     ...(faits.laws ? { lois: faits.laws } : {}),
     vie: t.vies[premier] ?? VIE_DE_REFERENCE,
+    ...(possedants !== undefined ? { possedants } : {}),
   };
 }
 

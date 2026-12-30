@@ -180,11 +180,28 @@ const maisonsSansNom = (population: number) => {
   return Array.from({ length: n }, (_, k) => ({ cle: `${k + 1}`, part: 1 / n }));
 };
 
+/** V4-332 (§5.4) : la part des possédants d'une ville ordinaire, celle où la bourse des classes vaut celle de `MESURES_DE_CLASSE`. */
+export const POSSEDANTS_ORDINAIRES = 0.2;
+
+/**
+ * La bourse d'une classe, d'après la part que « qui possède » retient du
+ * travail (V4-332, §5.4) : ce que les possédants gagnent au-delà d'une ville
+ * ordinaire, qui travaille en perd la moitié (choix maison). Sans cette part (un
+ * monde où le travail est resté simple), la bourse de la table.
+ */
+function bourseDeClasse(c: Classe, possedants: number | undefined): number {
+  const base = MESURES_DE_CLASSE[c].bourse;
+  if (possedants === undefined) return base;
+  const ecart = possedants - POSSEDANTS_ORDINAIRES;
+  return c === "owners" ? borner(base + ecart) : c === "workers" ? borner(base - ecart / 2) : base;
+}
+
 /**
  * Les groupes d'une ville : dix genres, trois mesures chacun. Un ordre fixe
  * (celui de `GENRES_DE_GROUPE`, puis celui des données), aucun tirage.
+ * `possedants` : la part des possédants du travail (V4-332), là où le monde lit le travail.
  */
-export function groupesDe(v: VilleDesGroupes, forme: FormeDeSociete = formeDeSociete(v)): Groupe[] {
+export function groupesDe(v: VilleDesGroupes, forme: FormeDeSociete = formeDeSociete(v), possedants?: number): Groupe[] {
   const rank = v.valeurs[rangDeValeur("rank")] ?? 0;
   // L'égalité rapproche les rangs, la gloire les écarte.
   const rangDit = (base: number) => borner(0.5 + (base - 0.5) * (0.6 + 0.6 * rank));
@@ -197,7 +214,7 @@ export function groupesDe(v: VilleDesGroupes, forme: FormeDeSociete = formeDeSoc
   if (v.classes && !parMaisons && forme !== "castes")
     for (const [k, c] of CLASSES.entries()) {
       const portee = Math.max(0, ...v.institutions.filter((i) => INSTITUTIONS[i.cle].classe === c && INSTITUTIONS[i.cle].cachee !== true).map((i) => i.force));
-      ajouter("class", c, v.classes[k]!, MESURES_DE_CLASSE[c].bourse, MESURES_DE_CLASSE[c].rang, parLInstitution(portee));
+      ajouter("class", c, v.classes[k]!, bourseDeClasse(c, possedants), MESURES_DE_CLASSE[c].rang, parLInstitution(portee));
     }
 
   for (const { cle, force: f } of v.institutions) {

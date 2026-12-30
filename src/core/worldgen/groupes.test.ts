@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
-import { formeDeSociete, FORMES_DE_SOCIETE, GENRES_DE_GROUPE, groupesDe, villeDuPresent, type VilleDesGroupes } from "./groupes";
+import { formeDeSociete, FORMES_DE_SOCIETE, GENRES_DE_GROUPE, groupesDe, POSSEDANTS_ORDINAIRES, villeDuPresent, type VilleDesGroupes } from "./groupes";
 import { VALEURS, type Valeur } from "./valeurs";
 
 const valeurs = (v: Partial<Record<Valeur, number>> = {}) => VALEURS.map((c) => v[c] ?? 0);
@@ -28,6 +28,14 @@ describe("les groupes d'une ville (§2.2)", () => {
     const g = groupesDe(VILLE);
     expect(g.length).toBeGreaterThan(5);
     for (const x of g) expect(x.organisation, `${x.genre} ${x.cle}`).toBeLessThanOrEqual(0.1);
+  });
+
+  it("lit la bourse des classes sur la part des possédants du travail (V4-332)", () => {
+    const classe = (possedants: number | undefined, cle: string) => groupesDe(VILLE, "orders", possedants).find((g) => g.genre === "class" && g.cle === cle)!.bourse;
+    expect(classe(POSSEDANTS_ORDINAIRES, "owners")).toBe(classe(undefined, "owners"));
+    expect(classe(0.55, "owners")).toBeGreaterThan(classe(undefined, "owners"));
+    expect(classe(0.55, "workers")).toBeLessThan(classe(undefined, "workers"));
+    expect(classe(0.12, "owners")).toBeLessThan(classe(undefined, "owners"));
   });
 
   it("une institution organise sa classe, une guilde ses métiers", () => {

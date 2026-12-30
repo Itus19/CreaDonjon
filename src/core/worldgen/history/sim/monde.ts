@@ -2,8 +2,9 @@ import type { CranDeDiplomatie } from "../../pactes";
 import type { CranDeGuilde } from "../../guilde";
 import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
+import { SECTEURS, SECTEUR_DE_LA_FAMILLE, type CranDeTravail } from "../../travail";
 import { denreesAlterees } from "../../../economie/alterees";
-import { DROGUES_DU_BIOME } from "../../../economie/familles";
+import { DROGUES_DU_BIOME, FAMILLES_DE_DENREES, productionDuBiome } from "../../../economie/familles";
 import { BESOIN, besoinDe, CRAN_KM, FACTEUR_MER, lieuDe as lieuDeProduction, PORTEE_DES_DROGUES, productionDe } from "../../../economie/production";
 import { FAMILLES_NEGOCIEES } from "../../approvisionnement";
 import type { GenreDePeuple } from "../../bandes";
@@ -63,6 +64,10 @@ export interface MondeSim {
   diplomatie?: CranDeDiplomatie;
   /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
   parente?: ReglageDeParente;
+  /** V4-332 — le réglage du monde ; absent : simple, le travail ne se lit pas. */
+  travail?: CranDeTravail;
+  /** V4-332 — ce que chaque ville produit, secteur par secteur (cinq par ville, dans l'ordre de `SECTEURS`) ; présent seulement là où le travail se lit. */
+  secteurs?: Float64Array;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
   siteIds: readonly string[];
   /** V3.2-189 — 1 : un emplacement libre, une ville que la carte ne connaît pas. */
@@ -209,6 +214,26 @@ function repandreLaDrogue(locale: Float64Array, voisins: readonly (readonly numb
   return venue;
 }
 
+/**
+ * V4-332 — la production de chaque ville rangée par secteur, une fois au
+ * départ : celle de l'abondance pour une ville de la carte, celle du biome pour
+ * un emplacement libre. Le négoce d'une vraie ville se lit avec sa population
+ * (`poidsDesSecteurs`).
+ */
+function secteursDuMonde(world: AbstractWorld, siteIds: readonly string[]): Float64Array {
+  const sites = new Map(world.sites.map((s) => [s.id, s]));
+  const libres = new Map((world.freeSites ?? []).map((f) => [f.id, f]));
+  const out = new Float64Array(siteIds.length * SECTEURS.length);
+  for (const [i, id] of siteIds.entries()) {
+    const site = sites.get(id);
+    const libre = libres.get(id);
+    const prod = site ? productionDe(lieuDeProduction(site), world.goodsByBiome) : libre ? productionDuBiome(libre.biome) : null;
+    if (!prod) continue;
+    for (const f of FAMILLES_DE_DENREES) out[i * SECTEURS.length + SECTEURS.indexOf(SECTEUR_DE_LA_FAMILLE[f])] += prod[f];
+  }
+  return out;
+}
+
 export function indexerMonde(world: AbstractWorld): MondeSim {
   const siteIds = siteIdsOf(world);
   const n = siteIds.length;
@@ -348,6 +373,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
     ...(world.parente ? { parente: world.parente } : {}),
+    ...(world.travail ? { travail: world.travail } : {}),
+    ...(world.travail === "alive" ? { secteurs: secteursDuMonde(world, siteIds) } : {}),
     peupleIds,
     vieSansVille,
     naissances,
