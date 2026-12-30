@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] L'effet annoncé avant la décision est celui que le moteur applique (test).
 - [ ] Lisible à 1388 × 794, l'écran de l'auteur.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.10, §12.15 (esquisse « le tableau »). ADR 0213.
+
 **Dépend de.** V4-298 ; V4-299 pour l'accès.

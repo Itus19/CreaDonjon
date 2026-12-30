@@ -35,12 +35,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Jeux à lire.** Democracy 4 (lisibilité du graphe de politiques) ; Crusader Kings 3 (le domaine, le conseil, déléguer) ; Mount and Blade (ateliers, fiefs, compagnie) ; Kenshi et Battle Brothers (la troupe) ; Recettear et Moonlighter (l'échoppe) ; Suzerain (gouverner par décisions écrites) ; Fable 2 et 3 (acheter des maisons et des commerces, puis régner).
 
 **Critères d'acceptation**
-- [ ] Pour chaque conception du thème, ce que le personnage peut y faire est écrit, ou la raison pour laquelle il ne peut rien.
-- [ ] Posséder un bien et tenir une charge sont décrits de bout en bout, absence et mort comprises.
-- [ ] Chaque fonction a son écran esquissé, activé seulement si on la tient, et peut se déléguer.
-- [ ] L'écran de gouvernement est le même de la maison à l'État, et ne lit que les lois, les groupes et les effets de V4-276.
-- [ ] Un PNJ et le personnage tenant la même fonction suivent les mêmes règles (écrit pour un test).
+- [x] Pour chaque conception du thème, ce que le personnage peut y faire est écrit, ou la raison pour laquelle il ne peut rien.
+- [x] Posséder un bien et tenir une charge sont décrits de bout en bout, absence et mort comprises.
+- [x] Chaque fonction a son écran esquissé, activé seulement si on la tient, et peut se déléguer.
+- [x] L'écran de gouvernement est le même de la maison à l'État, et ne lit que les lois, les groupes et les effets de V4-276.
+- [x] Un PNJ et le personnage tenant la même fonction suivent les mêmes règles (écrit pour un test).
 
 **Dépend de.** V4-276, V4-281, V4-288, V4-290 : se conçoit en dernier, comme la relecture du thème du point de vue de la personne qui joue.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §12 : neuf fonctions fermées avec leurs leviers, et un seul calcul par saison qui ne sait pas qui tient la fonction (le test de la symétrie y est écrit).
+- Posséder (six genres de bien, qui peut acheter, ce que cela rapporte et coûte, l'absence, la perte, la mort) ; appartenir (sept portes) ; tenir une charge (d'après l'axe `selection`, avec un vote calculé) ; fonder (sept fondations) ; régner (cinq chemins ; ce qui est joué et ce qui est résumé).
+- Déléguer (trois consignes, quatre conduites, le déclin sans personne) ; les PNJ gèrent par un choix calculé, un seul mécanisme avec le §33 de l'histoire.
+- L'écran de gouvernement, le même de la maison à l'État ; le volet « Mes charges » ; trois esquisses de chacun (recommandées : les cartes, le tableau).
+- Les bastions comme habillage de la propriété simulée ; le temps long ; quatre genres de faits nouveaux ; ce que le personnage peut faire, conception par conception.
+- ADR 0213 (proposée). Les tickets V4-293 à V4-301 renvoient chacun à sa sous-section ; V4-298 est accordé avec V4-268.
+- **Limites dites.** Un hameau fondé n'est pas une ville simulée (les sites viennent de la carte ; V5). Les parts et délais sont des choix maison, rien n'est mesuré. Les bastions sont cités sans aucun chiffre de leur règle.

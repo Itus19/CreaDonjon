@@ -17,4 +17,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Baisser son prix prend de la clientèle au commerce voisin, qui réagit (test à graine fixe).
 - [ ] L'écran V4-212 est réutilisé, pas doublé.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.2 (`keeper`), §12.9 (le commerce d'en face). ADR 0213.
+
 **Dépend de.** V4-293, V4-281 (conception), V4-296.
