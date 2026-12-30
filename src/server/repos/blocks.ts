@@ -385,6 +385,24 @@ export async function getLegendsForWorld(supabase: TypedClient, worldId: string)
   return ligne ? { legends: ligne.legends, presentYear: ligne.presentYear } : null;
 }
 
+/**
+ * V4-310 — Les langues des peuples du monde généré et sa graine, sans le reste
+ * du bloc : quelques ko. `null` pour un monde sans carte, ou pour qui ne peut
+ * pas la lire (RLS).
+ */
+export async function getTonguesForWorld(supabase: TypedClient, worldId: string): Promise<{ tongues: Json | null; seed: Json | null } | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("tongues:data->history->tongues, seed:data->world->seed, entities!inner(world_id, deleted_at)")
+    .eq("block_type", "generated_world")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const ligne = (data as unknown as { tongues: Json | null; seed: Json | null }[] | null)?.[0];
+  return ligne ? { tongues: ligne.tongues, seed: ligne.seed } : null;
+}
+
 export interface WorldBlockRow extends BlockRow {
   entity_name: string;
   entity_slug: string;

@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Un patron PNJ perd et gagne des bras par les mêmes règles (test).
 - [ ] Les contenus durs suivent les réglages de la partie.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.2 (`employer`) ; la loyauté de §11.7 ; le fil de vie, `specs/vie-du-monde.md` §20. ADR 0213.
+
 **Dépend de.** V4-293, V4-274, V4-288 (conception).

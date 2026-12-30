@@ -26,3 +26,8 @@ export const SURNOMS_FR: Record<DeedKind, readonly string[]> = {
   prodige: ["Doigts-d'Étincelles", "Souffle-Étrange", "Main-de-Foudre", "Œil-d'Ailleurs"],
   humiliation: ["Langue-de-Vipère", "Rire-Amer", "Bouche-Cruelle", "Rabat-Orgueil"],
 };
+
+const QUI_HONORENT: readonly DeedKind[] = ["sauvetage", "guerison", "charite", "protection", "service_rendu", "complot_dejoue", "clemence", "liberation", "monstre_vaincu", "victoire"];
+const SURNOMS_QUI_HONORENT: ReadonlySet<string> = new Set(QUI_HONORENT.flatMap((k) => SURNOMS_FR[k]));
+/** V4-318 — ce surnom dit-il du bien de qui le porte ? Un surnom qui n'est pas de la table n'en dit rien. */
+export const surnomQuiHonore = (surnom: string): boolean => SURNOMS_QUI_HONORENT.has(surnom);

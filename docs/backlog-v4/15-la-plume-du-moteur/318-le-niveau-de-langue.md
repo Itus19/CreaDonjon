@@ -1,4 +1,4 @@
-# ☐ V4-318 — Le niveau de langue : chacun parle selon son rang, et selon la personne à qui il parle · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+# ☑ V4-318 — Le niveau de langue : chacun parle selon son rang, et selon la personne à qui il parle · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,9 +18,19 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : compter les tournures de réplique par niveau et par manière.
 
 **Critères d'acceptation**
-- [ ] La même réponse donnée par une personne de la classe la plus basse et par une de la plus haute ne se lit pas pareil, avec les mêmes faits (test).
-- [ ] Une personne de haut rang tutoie un personnage qu'elle prend pour un vagabond, et vouvoie le même une fois sa charge connue (test).
-- [ ] Le niveau et l'adresse se recalculent : rien de nouveau n'est stocké (test).
-- [ ] Chaque sorte de réplique a au moins une tournure par niveau, ou retombe sur `courant` sans trou.
+- [x] La même réponse donnée par une personne de la classe la plus basse et par une de la plus haute ne se lit pas pareil, avec les mêmes faits (test).
+- [x] Une personne de haut rang tutoie un personnage qu'elle prend pour un vagabond, et vouvoie le même une fois sa charge connue (test).
+- [x] Le niveau et l'adresse se recalculent : rien de nouveau n'est stocké (test).
+- [x] Chaque sorte de réplique a au moins une tournure par niveau, ou retombe sur `courant` sans trou.
 
 **Dépend de.** V4-304 ; V4-309 pour les marques écrites ; V4-39 (fait). V4-292 et V4-269 l'enrichissent quand ils existent.
+
+**Ce qui a été fait** (30 décembre 2026, aucune migration).
+- **Le noyau** : `src/core/plume/niveauDeLangue.ts` (pur). Le niveau vient de la classe, du métier et de la colère ; l'adresse, de l'écart entre le rang de qui parle et celui qu'elle prête au personnage, croisé avec l'attitude montrée.
+- **Le rang prêté** : le train de vie vécu (il se lit à la mise), les vêtements fins ou une armure de prix portés à la vue de tous, un surnom qui honore le personnage dans cette ville. Ni sa fiche, ni sa bourse.
+- **Les mots** : `src/i18n/plume/niveauxFr.ts`, 140 lots et 548 tournures (Fable). Par niveau, 96 tournures de réplique, plus 64 croisements soutenu (bref, bavard), 64 croisements populaire (bavard, hésitant) et 36 mots d'attitude. Un test vérifie que jamais « tu » et « vous » ne se mêlent, et qu'aucune sorte, manière, niveau ou pronom n'est sans tournure.
+- **Les marques populaires** : « ne » tombe, « il y a » devient « y a », « tu as » devient « t'as », dans la même limite d'un mot sur trois que l'accent et la voix ; rien au réglage « non ».
+- **Les mœurs** : une ville très attachée à la liberté ne baisse les yeux devant personne ; une ville où l'autorité prime ne se tutoie pas sans se connaître.
+- **Les titres** suivent les pronoms du personnage (« messire », « madame ») ; sans pronom connu, « Votre Grâce » et « camarade », qui vont à tout le monde.
+- **Le coût** : par réplique, une lecture de deux blocs du personnage et, dans une ville, une lecture de ses surnoms.
+- **Reste** : la charge du personnage attend V4-292 (le calcul la reçoit déjà) ; l'ivresse n'a pas d'état dans le moteur ; le rang dans le lexique (« manger », « souper ») attend V4-305 ; l'étiquette d'une société (`rank`, `decorum`) attend V4-269.

@@ -25,12 +25,21 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À rendre.** Une section de spec, les catalogues fermés, les réglages de création du monde, les esquisses des écrans, et le découpage du code en tickets (numéros libres à ce moment-là ; ce qui change l'histoire simulée attend le banc V4-262).
 
 **Critères d'acceptation**
-- [ ] Un lieu d'aventure de V4-43 gagne des niveaux sans changer ce qu'il est déjà : même naissance, mêmes causes, mêmes artefacts.
-- [ ] Un niveau se tire à graine fixe à l'entrée, et seuls les écarts sont gardés ; la règle est celle des marches de la carte.
-- [ ] Le catalogue des énigmes est fermé, chaque mécanisme se vérifie sans IA, et chaque indice est un fait du monde.
-- [ ] Les réglages du monde ont chacun une valeur par défaut qui reproduit le comportement d'aujourd'hui.
-- [ ] Pièges, passages cachés, plans, lumière et budget de rencontre existants sont repris, pas doublés.
+- [x] Un lieu d'aventure de V4-43 gagne des niveaux sans changer ce qu'il est déjà : même naissance, mêmes causes, mêmes artefacts.
+- [x] Un niveau se tire à graine fixe à l'entrée, et seuls les écarts sont gardés ; la règle est celle des marches de la carte.
+- [x] Le catalogue des énigmes est fermé, chaque mécanisme se vérifie sans IA, et chaque indice est un fait du monde.
+- [x] Les réglages du monde ont chacun une valeur par défaut qui reproduit le comportement d'aujourd'hui.
+- [x] Pièges, passages cachés, plans, lumière et budget de rencontre existants sont repris, pas doublés.
 
 **Dépend de.** V4-43, V4-240 (faits). À lire avec V4-290 et, en V5, V5-10 (les marches de la carte).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/histoire-du-monde.md` §32 : la profondeur déduite du genre et de l'histoire (un à six niveaux) ; un niveau, graphe de cinq à neuf salles tiré à graine fixe à l'entrée, seuls les écarts gardés ; la règle des paliers de V5-10 (un niveau est un Lieu, ses salles des Pièces), notée dans le ticket V5-10.
+- Vingt bâtisseurs de salle, le contenu d'après trois questions, cinq rôles par niveau.
+- Le danger (`mesuree`, la règle d'aujourd'hui, ou `monde`, avec des signes) ; le fond par genre ; une écologie à cinq rapports ; parler, payer, tromper.
+- Huit mécanismes d'énigme vérifiés par le moteur, six sources d'indice qui sont des faits du monde, le jet qui donne un indice et jamais la réponse, cinq autres chemins.
+- Les trésors placés par l'histoire ; le repeuplement, les traces des autres compagnies, la créature fuie ; descendre et remonter avec les règles existantes.
+- Le grand donjon, rare et tenu par une puissance active ; six réglages sous trois préréglages ; trois esquisses (A recommandée : une réglette des niveaux).
+- ADR 0210 (proposée). Le code : V4-356 à V4-360.
+- **Sources.** Règles : SRD 5.2.1. Jeux et méthode des cinq salles : de mémoire. Nombres de niveaux, de salles, délais : choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré (temps de tirage d'un niveau : critère de V4-356). La présence de tables de trésor dans le ruleset reste à vérifier (V4-357). Le stockage des écarts peut demander un changement de schéma.

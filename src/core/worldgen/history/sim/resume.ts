@@ -17,6 +17,9 @@ import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { intimatesAuRang, moresAuRang } from "./moeurs";
 import { passagesDe } from "./passages";
+import { sousEmbargo } from "./economie";
+import { resteDeLaBande } from "./mesures";
+import { pille } from "./territoires";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
 import { bandeAuPresent } from "./bandeAuPresent";
 import { GENRES_DE_PASSAGE } from "../../passages";
@@ -230,6 +233,12 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     w.occupees.filter((_, k) => (w.prisesEn[k] ?? -Infinity) >= present - 1).flatMap((i) => (monde.siteIds[i] === undefined ? [] : [monde.siteIds[i]])),
   ]);
 
+  // V4-289 : ce que les bandes prennent sur leurs routes, et les États fermés l'un à l'autre sans se battre.
+  const tolls: NonNullable<NonNullable<HistorySummary["present"]>["tolls"]> = (state.bandes ?? []).filter(pille).map((b) => [b.id, Math.round(100 * (1 - resteDeLaBande(state, monde, b)))]);
+  const enGuerre = new Set(wars.flatMap(([a, d]) => a.flatMap((x) => d.flatMap((y) => [`${x}|${y}`, `${y}|${x}`]))));
+  const vivants = state.states.flatMap((s, e) => (s.founded && s.mort === null ? [e] : []));
+  const embargoes = vivants.flatMap((a, k) => vivants.slice(k + 1).filter((b) => sousEmbargo(state, a, b) && !enGuerre.has(`${state.states[a].id}|${state.states[b].id}`)).map((b): [string, string] => [state.states[a].id, state.states[b].id]));
+
   // V4-35 : les mœurs des villes qui vivent, et celles dont chaque peuple est parti.
   const m = state.moeurs;
   const mores: NonNullable<HistorySummary["present"]>["mores"] = m && {
@@ -352,7 +361,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

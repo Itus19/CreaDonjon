@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Un locataire qui ne paie plus a une cause lisible.
 - [ ] Un PNJ propriétaire suit les mêmes comptes (test).
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.3 (posséder), §12.12 (le temps long), §12.11 (les bastions). ADR 0213.
+
 **Dépend de.** V4-293, V4-288 (conception).

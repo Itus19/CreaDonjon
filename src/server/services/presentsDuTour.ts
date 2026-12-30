@@ -13,6 +13,7 @@ import { decorEnEntrant, humeurDuMoteur, quiEstAppele, reperesEnEntrant, tirerLe
 import { marquerDites } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
@@ -130,8 +131,10 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   await garderCeQuiSeVoit(supabase, p, tires);
 
   let reperes: string[] = [];
+  let plan: SpacePlan | null = null;
   if (p.entre) {
     const lu = await planDeLaPiece(supabase, scene);
+    plan = lu?.plan ?? null;
     // Une sortie vers une pièce du wiki garde sa destination pour elle : son nom vient de ce que le personnage connaît (`turnContext`).
     if (lu) reperes = reperesEnEntrant(planDuRecitPour(lu, scene, { pcId: p.playerEntityId, roomsVues: [], people: [] }), deriveSeed(graine, "decor", scene.locationId, lu.spaceKey));
     const decor = decorEnEntrant(reperes);
@@ -175,6 +178,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       // Une bête, un compagnon ou quelqu'un d'inconscient est là aussi : leur compte serait faux, il ne se dit pas.
       presences: appele || ids.length !== autres.length || presents.length !== ids.length + esquissesIci(scene).length ? null : presents.length,
       reperes,
+      plan,
       phrases,
       avant: derniers.scene,
     });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { defaultRuntimeState } from "@/src/core/schemas/runtimeState";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { lireLaSceneDite } from "@/src/core/rules/texteDeScene";
@@ -20,7 +21,9 @@ let blocs: { id: string; entity_id: string; block_type: string; data: unknown; v
 let attitudes: { source_entity_id: string; axes: unknown; shown_axes: unknown }[];
 let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
-const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+let effets: { payload: unknown }[];
+let atre: boolean;
+const ecritures = { effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
 const echanges: unknown[] = [];
 let repondu: () => unknown;
 let parole: { texte: string; annonce?: string } | null;
@@ -42,12 +45,13 @@ vi.mock("@/src/server/services/sceneWeather", () => ({ loadWeatherContext: async
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => etats }));
+vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForEntity: async () => (ecritures.effets.push(1), effets) }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => void ecritures.facettes.push([p.entityId, ...p.facets]) }));
 vi.mock("@/src/server/services/narratedItems", () => ({ addNarratedItem: async (_s: unknown, p: { name: string }) => (ecritures.objets.push(p.name), { ok: true, itemId: "recit-0", added: true }) }));
 vi.mock("@/src/server/services/npcChecks", () => ({ jouerJetDePnj: async (_s: unknown, p: unknown) => (ecritures.jets.push(p), "Issue décidée par le moteur : réussite.") }));
 vi.mock("@/src/server/services/scenePlan", () => ({
-  planDeLaPiece: async () => ({ plan: { width: 6, depth: 5, exits: [{ to: "dehors", side: "south", at: 2, width: 1 }], furniture: [{ id: "c", landmark: "le comptoir", x: 1, y: 1, w: 2, d: 1 }], unplaced: [] }, spaceKey: "@lieu", rooms: [] }),
+  planDeLaPiece: async () => ({ plan: { width: 6, depth: 5, exits: [{ to: "dehors", side: "south", at: 2, width: 1 }], furniture: [{ id: "c", landmark: "le comptoir", x: 1, y: 1, w: 2, d: 1 }, ...(atre ? [{ id: "a", landmark: "l'âtre", x: 3, y: 1, w: 2, d: 1, light: { bright: 6, dim: 6 } }] : [])], unplaced: [] }, spaceKey: "@lieu", rooms: [] }),
   positionDuPj: () => null,
 }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: async (_s: unknown, p: unknown) => (ecritures.tires.push(p), { ok: true, anchored: false, sketch: { name: "La personne à la cicatrice", trait: "garde, une cicatrice" } }) }));
@@ -75,6 +79,8 @@ beforeEach(() => {
   blocs = [bloc(ODON, "infobox", { __v: 1, entries: [] })];
   attitudes = [];
   etats = [];
+  effets = [];
+  atre = false;
   evenements = [];
   for (const liste of Object.values(ecritures)) liste.length = 0;
 });
@@ -120,6 +126,39 @@ describe("presentsDuTour", () => {
     evenements.reverse(); // le journal se relit du plus récent au plus ancien
     await presentsDuTour(supabase, { ...base, eventId: "tour-3" });
     expect(ecritures.meteos).toHaveLength(2);
+  });
+
+  it("sent ce que la lumière et le corps permettent, sans rien lire de trop (V4-307)", async () => {
+    scene.time = { day: 1, hour: 23, minute: 0 };
+    scene.lighting = "dark";
+    const entrer = async (eventId: string) => {
+      evenements = [];
+      await presentsDuTour(supabase, { ...base, entre: true, eventId });
+      return lireLaSceneDite(evenements[0]!.payload.scene)!;
+    };
+    const champs = async (n = 12) => {
+      const lus = new Set<string>();
+      for (let i = 0; i < n; i++) for (const t of (await entrer(`t-${i}`)).tournures) if (t.startsWith("champ:")) lus.add(t);
+      return lus;
+    };
+    expect(await champs()).not.toContain("champ:penombre");
+    // Une torche dans la main du personnage, ou un âtre dans la pièce.
+    effets = [{ payload: { effectId: "lumiere", activationId: "a", source: PJ, conditions: [], endsOn: [], concentration: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null } }];
+    expect(await champs()).toContain("champ:penombre");
+    effets = [];
+    atre = true;
+    ecritures.effets.length = 0;
+    const alAtre = await champs();
+    expect(alAtre).toContain("champ:penombre");
+    expect(alAtre).not.toContain("champ:noir");
+    expect(ecritures.effets).toEqual([]);
+    etats = [{ entity_id: PJ, state: { ...defaultRuntimeState(), hp: { current: 9, temp: 0 }, exhaustion: 2 } }];
+    expect(await champs()).toContain("champ:corps_fatigue");
+    scene.time = { day: 1, hour: 14, minute: 0 };
+    scene.lighting = "bright";
+    atre = false;
+    await champs(2);
+    expect(ecritures.effets).toEqual([]);
   });
 
   it("dit un départ une seule fois ; sans récit, la scène le marque dit", async () => {

@@ -162,11 +162,17 @@ interface Deduction {
 | froid qui mord | toucher | température sous le seuil du danger (V4-92), extérieur |
 | marée, saumure | odorat | étal de poisson présent, ou lieu de port |
 
-La table complète (vingt champs au moins) est écrite avec V4-307. Un champ offre des noms, des adjectifs, des verbes et des images, rangés par registre, dans `src/i18n/plume/champsFr.ts`.
+**Codé par V4-307** : `src/core/plume/sensible.ts` (les règles, 38 champs) et `src/i18n/plume/champsFr.ts` (les mots, un millier d'entrées). Un champ offre des noms, des adjectifs, des verbes, des images, et des **fonds** : un complément qui se glisse dans une autre phrase (« dans la pénombre »). N'importe quel nom d'un champ va avec n'importe lequel de ses verbes. Le tri par registre viendra avec V4-308.
+
+- **L'état se lit** dans `src/server/services/ceQuiSeSent.ts`, en entrant ou quand l'heure change, avec la météo. Entre deux, le texte n'a pas de touche.
+- **Une flamme éclaire** : dans une pièce où un âtre ou une torche brûle, la nuit n'est plus « noire » mais faible, et le texte ne dit plus « on n'y voit rien ».
+- **Une touche remplace** la phrase de lumière ou de temps qu'elle redirait.
+- **Une touche ne fait pas un texte** : un tour où rien ne bouge reste muet.
+- **Pas d'ivresse** : aucun état du moteur ne la porte encore. **La blessure** ne se dit que si elle est sérieuse à coup sûr, sans relire la fiche.
 
 **Le corps du personnage** est un champ comme les autres : fatigue, faim, soif, froid, chaleur, blessure, ivresse, peur, quand un état ou une jauge du moteur les porte (« tes jambes pèsent », pour un cran d'épuisement).
 
-Par texte, **deux touches au plus**, de deux sens différents, et pas celles du texte précédent (§10). Une touche entre dans une tournure par une case (`{vue.nom}`, `{ouie.phrase}`) ; une tournure sans case sensible n'en reçoit pas.
+Par texte, **deux touches au plus** (en entrant ou après un long moment ; sinon une, une fois sur trois), de deux sens et de deux causes différents, et pas celles du texte précédent (§10). Une touche se dit seule, par le symbole `touche` et ses cases (`{nom}`, `{adjectif}`, `{verbe}`, `{image}`), ou entre dans une arrivée ou un geste par la case `{fond}`.
 
 ## 6. La grammaire de tournures (V4-304)
 
@@ -192,7 +198,7 @@ Les cases d'un texte :
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
 | `{v:verbe:x}` | le verbe conjugué, accordé avec `x` |
 | `{adj:mot:x}` | l'adjectif ou le participe accordé avec `x` |
-| `{sens.forme}` | une touche sensible (`{vue.nom}`, `{ouie.phrase}`) |
+| `{fond}` | une touche sensible en complément : « dans la pénombre » (§5) |
 | `{chiffre:cle}` | un nombre écrit comme on le dit (« six », « une dizaine ») |
 
 Le choix, à graine fixe (partie, tour, identifiant du fait) :
@@ -259,7 +265,13 @@ La **façon de prononcer** est un seul trait, `personality.speech.voice`, tiré 
 
 Le `s` final, le plus souvent muet, et le `s` entre deux voyelles, qui sonne déjà `z`, ne bougent pas.
 
-Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
+**L'accent d'un peuple** (V4-310, `accents.ts`) est du même moule : deux ou trois règles d'une liste fermée de treize (`src/i18n/plume/accentsFr.ts` : le r roulé « rr », « w » pour « v », « ch » pour « j », « ou » pour « u », un h soufflé, une finale avalée…), tirées de la graine du monde, plus souvent celles que sa langue de nommage porte (V4-37). Deux peuples d'un monde n'ont jamais les mêmes. Un mot prend une règle au plus. Rien n'est stocké.
+
+L'accent ne s'écrit que s'il est étranger ici : la personne n'habite pas cette ville (elle a sa place dans une autre, ou elle loge ou passe), et son peuple n'est pas le plus nombreux du lieu. Sur la route, ou quand on ne sait pas d'où elle vient, rien. Une personne qui passait, ancrée puis retrouvée ailleurs, n'a plus d'attache connue et perd son accent.
+
+Chaque peuple a aussi quatre mots de chez lui (un salut, un juron, « oui », « l'étranger »), nommés dans sa langue. Qui parle familièrement les laisse échapper : au salut toujours, ailleurs une réplique sur trois (une sur six en `legeres`), à une place où le sens se devine.
+
+L'accent et la façon de prononcer partagent la limite de lisibilité : à deux, l'accent en prend la moitié. Au réglage `non`, l'incise dit « L'accent n'est pas d'ici. ».
 
 **La limite de lisibilité** : un mot touché sur trois dans une réplique (arrondi au-dessus, pour qu'une phrase courte garde la voix) ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six, un bégaiement sur dix, une virgule sur deux et une seule phrase criée. Au réglage `non`, la réplique est intacte et une phrase sans accord suit les guillemets (« C'est dit en zozotant. »), à la première réponse d'une conversation seulement.
 
@@ -282,6 +294,8 @@ Deux déductions de plus, pour les répliques seulement. Le récit garde le regi
 | Parle à plus bas que soi | tu, bienveillant | tu ou vous distant | tu, « toi là » |
 
 Le rang du personnage est celui qu'on **lui prête** : sa tenue, ses armes, sa réputation, une charge connue. Jamais sa fiche. Les usages d'un peuple peuvent déplacer la table quand ses mœurs le disent.
+
+**Tel que codé** (`src/core/plume/niveauDeLangue.ts`). Quatre rangs : à l'écart, qui travaille, qui possède ou sert le temple, la noblesse. Le rang prêté est le plus haut de ce que disent le train de vie vécu, une tenue ou une armure de prix, un surnom qui honore, une charge connue ; sans rien, on prend le personnage pour quelqu'un qui travaille. La colère demande une hostilité montrée et une nature impulsive. Un titre se dit au premier échange, puis une fois sur trois, jamais devant la réponse elle-même ni devant une exclamation ; un parler soigné se passe de « toi, là ». Une tournure n'a pas à déclarer son pronom : il se lit dans le texte, et un test refuse celle qui mêle les deux.
 
 Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, familier, V4-229) et avec la voix (§9) : les trois sont indépendants. Rien n'est stocké.
 

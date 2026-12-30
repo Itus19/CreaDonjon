@@ -115,15 +115,15 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
 | [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
 | [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
-| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
-| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
-| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
+| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☑ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
+| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☑ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
+| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☑ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
 | [V4-285](285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change |
 | [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
-| [V4-287](287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
-| [V4-288](288-concevoir-le-logement-et-le-prix-des-services.md) | ☐ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville |
+| [V4-287](287-concevoir-l-information-et-la-parole.md) | ☑ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
+| [V4-288](288-concevoir-le-logement-et-le-prix-des-services.md) | ☑ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville |
 | [V4-289](289-une-route-coupee-vide-l-etal.md) | ☐ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire |
-| [V4-290](290-concevoir-la-guilde-d-aventure.md) | ☐ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde |
+| [V4-290](290-concevoir-la-guilde-d-aventure.md) | ☑ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde |
 | [V4-291](291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde |
 | [V4-292](292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner |
 | [V4-293](293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ |
@@ -150,6 +150,29 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-337](337-les-morceaux-lisent-l-envers.md) | ☐ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
 | [V4-338](338-l-envers-dans-l-histoire.md) | ☐ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
 | [V4-339](339-l-envers-en-jeu.md) | ☐ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
+| [V4-340](340-le-regime-fiscal-et-les-armes.md) | ☐ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
+| [V4-341](341-la-depense-et-la-levee-dans-l-histoire.md) | ☐ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
+| [V4-342](342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☐ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
+| [V4-343](343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
+| [V4-344](344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
+| [V4-345](345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
+| [V4-346](346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
+| [V4-347](347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
+| [V4-348](348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
+| [V4-349](349-le-facteur-des-services-et-le-gage-du-jour.md) | ☐ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
+| [V4-350](350-le-logement.md) | ☐ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
+| [V4-351](351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
+| [V4-352](352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☐ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
+| [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
+| [V4-354](354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
+| [V4-355](355-la-guilde-en-jeu.md) | ☐ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
+| [V4-356](356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☐ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
+| [V4-357](357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☐ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
+| [V4-358](358-les-enigmes-que-le-moteur-verifie.md) | ☐ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
+| [V4-359](359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
+| [V4-360](360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
+| [V4-361](361-le-fil-de-vie-se-voit.md) | ☐ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
+| [V4-362](362-les-sieges-et-le-mobile-apres-coup.md) | ☐ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

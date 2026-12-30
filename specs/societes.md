@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287) · §10 le logement et le prix des services (V4-288) · §11 la guilde d'aventure (V4-290) · §12 la place du personnage (V4-292). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -45,6 +45,25 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **envers** | Ce qui reste d'un interdit : combien, à quel degré de l'ombre, à quel prix, tenu par qui (§6.3 à §6.5). Déduit, jamais stocké. | à créer ; le marché noir en est le premier cas |
 | **refuge** | Là où l'on échappe à un interdit : sept genres fermés (§6.6). Seul le village de fugitifs est gardé, comme une bande. | à créer |
 | **confiance** | Ce qu'un milieu de l'ombre accorde à une personne, en quatre crans (§6.7). | à créer |
+| **régime fiscal** | Pour un État : l'assiette principale, la forme et qui perçoit (§7.2). Déduit, jamais stocké. | à créer ; le trésor existe |
+| **poste** | Une des huit dépenses d'un État (§7.3). | à créer ; l'armée et la dette sont déjà comptées |
+| **levée** | Qui porte les armes dans un État, parmi huit façons fermées (§7.5). Déduite. | à créer ; la force et les compagnies existent |
+| **savoir** | Une trace de la famille `inventer` : l'un des seize savoirs fermés qui changent une grandeur que le moteur compte (§8.2). | onze existent (`reponses.ts`) ; cinq à ajouter |
+| **porteur** | Ce par quoi un savoir passe d'une ville à une autre : neuf, fermés (§8.4). | le voisinage existe |
+| **voix** | Une façon qu'a une ville de dire les choses : sept, fermées, chacune tenue par un groupe (§9.2). | à créer ; les nouvelles existent |
+| **biais** | Ce qu'une voix fait d'un fait : cinq, fermés (§9.4). | à créer ; la déformation par la distance existe |
+| **version** | Ce qu'on entend d'un fait dans une ville par une voix. Une vue calculée ; le fait vrai reste au journal (§9.4). | `versionDeLaNouvelle` existe |
+| **bruit** | Un fait qui pèse, lancé par quelqu'un, vrai ou faux, dont le moteur garde l'auteur (§9.7). | à créer, sur V4-220 |
+| **facteur des services** | Ce qui multiplie le prix d'un service des règles dans une ville, de 0,6 à 2 (§10.2). Calculé à la lecture. | à créer ; le facteur des denrées existe |
+| **gage du jour** | Le prix d'une journée de travail dans une ville : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ (§10.3). | les gages des règles existent |
+| **rapport de vie** | Le gage non qualifié d'ici divisé par le coût d'une journée de vie pauvre ici (§10.3). | à créer |
+| **toit** | L'une des sept façons d'être logé (§10.4). | à créer |
+| **maison d'aventure** | L'institution de ville `adventurers_hall` : un panneau, un comptoir ou une salle (§11.2, §11.4). | à créer |
+| **guilde d'aventure** | Le corps `adventurers_guild` né de trois maisons fortes (§11.2). Gardé, comme tout corps. | à créer |
+| **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
+| **compagnie** | Un groupe de gens d'aventure : qui mène, des membres, un partage, une caisse (§11.7). Gardée avec la partie. À ne pas confondre avec une bande (V4-216) ni avec une compagnie à charte (§3.5). | à créer ; les compagnons existent |
+| **fonction** | Ce qu'une personne tient : un bien, une affaire, des gens, un corps, une charge (§12.2). Neuf fonctions fermées ; le même calcul pour le personnage et pour un PNJ. | à créer |
+| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | à créer |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1667,3 +1686,1164 @@ Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risq
 - **Relus ce jour (30 décembre 2026)** par leurs résumés en ligne : Miron et Zwiebel 1991 (la consommation d'alcool tombe à environ 30 % de son niveau d'avant la Prohibition, puis remonte à 60 ou 70 %) : **le ticket disait « baisse peu l'usage », ce qui est trop fort** ; la règle retient une forte baisse, puis une remontée. Miron 1999 (l'application d'une prohibition va avec plus d'homicides). Kuran, *Private Truths, Public Lies* (ce qu'on pense et qu'on tait ; les retournements soudains). Scott, le texte public et le texte caché.
 - **De mémoire, non relus** : Scott sur Zomia et les montagnes où l'on fuit l'État ; l'histoire du marronnage, des cultes cachés et des quartiers réservés ; les jeux.
 - **Choix maison** : la formule de la pression, les deux coefficients du reste, les seuils des cinq degrés, les DD, le facteur de prix, les crans de confiance.
+
+---
+
+## 7. L'impôt, la dépense et l'armée (V4-283)
+
+Ce que le pouvoir prend, sur qui, ce qu'il en fait, et qui porte les armes. Le moteur tient déjà les **comptes** (un trésor, une dette, une monnaie) ; cette section dit **sur qui** pèse la recette, **à quoi** sert le surplus et **qui** se bat, sans toucher aux comptes en réglage `simple`. Décision : ADR 0205.
+
+### 7.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le trésor | par État, en **années de recette**, de −2 à 10 ; chaque année +1, moins l'armée (0,6 en paix, 1,15 en guerre) et 0,2 par crise (`sim/economie.ts`) | la recette n'a pas d'assiette : personne ne la paie |
+| La dette, la monnaie | l'emprunt à une ville marchande, l'altération des pièces, le défaut, la révolte contre l'impôt (`sim/monnaie.ts`, V4-48) | rien : inchangé |
+| Ce qui rapporte | les édits (taxe, monopole, régie : V4-87), le tribut et la tutelle (`sim/guerres.ts`), les péages et la fouille aux portes (V4-88) | qui perçoit |
+| La dépense | l'armée, et rien d'autre ; le reste s'entasse | à quoi sert le surplus |
+| Ce qu'un pouvoir rend | des **traces** : greniers publics, quarantaine, médecine, armée de métier, portes closes (`reponses.ts`) ; des institutions : maison de secours, ordre militaire | une trace ne coûte rien et ne s'éteint pas faute d'argent |
+| La force à la guerre | `forceDe(population, trésor, stabilité)` (`sim/guerres.ts`) | qui se bat ne compte pas |
+| Les soldats | la part « qui porte les armes » ; les compagnies de mercenaires qu'un État au trésor plein engage ; les bandes nées d'un `licenciement` ; la garde sans solde quand le trésor est vide (`sim/garde.ts`) | le mode de levée, et à qui l'armée obéit |
+| Consentir à l'impôt | le §2.4 : le trésor vide sans rente ouvre une assemblée ; une rente la ferme ; qui sert à la guerre gagne voix | rien : cette section en donne les entrées |
+| Les suites de la guerre | sacs, massacres, purges (`violences`) ; les captifs (servitude `war_captives`) ; le pacte de rançon (§3.3) ; les migrations ; les trente ans de crainte d'une ville conquise | l'occupation n'a pas de durée ni de règle |
+
+### 7.2 Ce qu'on prélève : trois axes par État
+
+**Le régime fiscal** d'un État est trois axes fermés, **déduits et jamais stockés** de son régime (§2.4, gardé), de sa forme de société, de ses lois et de ce qu'il tient.
+
+| Axe | Crans | En clair |
+|---|---|---|
+| `base` | `heads` · `land` · `harvest` · `gates` · `sales` · `trades` | l'assiette principale : les têtes ; la terre ; la récolte (la dîme) ; les portes et les péages ; les ventes ; les métiers |
+| `form` | `coin` · `kind` · `labour` | en pièces, en nature, en journées |
+| `collector` | `agents` · `farmed` · `houses` · `communes` | perçu par des agents du prince ; affermé à des fermiers d'impôt ; levé par les maisons ; levé par les communes |
+
+**D'où ils viennent** (la première ligne vraie l'emporte) :
+
+- **`base`** : `gates` si l'État tient un col, un détroit ou un nœud de routes (ce que `routes` sait), ou si sa forme est `merchant` · `harvest` si sa forme est `temple` · `land` si la terre est aux maisons (§5.3) · `trades` si des guildes de métiers vivent dans sa capitale · `sales` si `commerce` est haute · sinon `heads`.
+- **`form`** : `labour` si la corvée est admise par sa loi de servitude · `kind` si la monnaie est altérée sous 0,7 (les pièces ne valent plus : `sim/monnaie.ts`) ou si la forme est `bands`, `lineages` ou `temple` · sinon `coin`.
+- **`collector`** : `houses` si les pouvoirs sont émiettés entre des maisons (axe `powers`) · `communes` si l'assemblée fait la loi, ou la forme est `lineages` · `agents` si l'emprise est haute ou la forme `scribal` · sinon `farmed` : un pouvoir qui n'a pas d'agents vend la perception.
+
+**Sur qui cela pèse.** Chaque assiette est une ligne de la table des lois du §2.7, par genre de groupe. Qui est **exempt** se lit sur la table des droits (§2.6) : le rang exempte.
+
+| Assiette | Qui paie (bourse) | Qui y échappe | Source |
+|---|---|---|---|
+| `heads` | tout le monde autant : lourd pour qui travaille et qui est à l'écart (−2), léger pour qui possède (0) | qui a un rang, le clergé | choix maison |
+| `land` | qui possède la terre (−1) ; mais là où le lien est `tenancy` (§5.3), la charge descend sur qui la travaille (−1) | les terres du temple, celles des exempts | choix maison |
+| `harvest` | qui travaille la terre (−1), en proportion : une mauvaise année, on paie moins | personne | choix maison |
+| `gates` | qui commerce (−1), et les étrangers d'abord | qui est d'ici, souvent | l'existant (V4-88) |
+| `sales` | qui achète (−1) | personne | l'existant : la politique `tax` |
+| `trades` | les métiers et leurs guildes (−1) | les métiers sans guilde, qui fraudent | choix maison |
+
+**Qui perçoit change le grief, pas la recette de papier.** La recette reste **1 par an** : c'est l'unité des comptes. Le percepteur donne un rendement et un poids sur le tort (§2.9) :
+
+| Percepteur | Rendement | Tort ressenti | Ce qui en naît |
+|---|---|---|---|
+| `agents` | 1,1 | × 1 | des charges à tenir (V4-298) |
+| `farmed` | 1 | × 1,5 : le fermier a payé d'avance et se rembourse sur les gens | des fermiers d'impôt riches et haïs : un groupe `trade` de plus, cible ordinaire d'une émeute |
+| `houses` | 0,9 | × 1 | les maisons gardent leur part, et leur rang |
+| `communes` | 0,9 | × 0,7 : on se taxe soi-même | rien |
+
+Tous ces nombres sont un **choix maison**, bornés pour que le trésor de dix graines reste dans son couloir.
+
+**Ce qui n'a pas d'effet.** L'impôt n'appauvrit pas une ville *par nature* et ne l'enrichit pas quand on le baisse : la courbe de Laffer et le multiplicateur de la dépense sont des débats modernes, donc zéro. L'impôt agit par deux portes seulement : le **tort** qu'il fait à un groupe (qui conteste, §2.9, ou part) et ce que la **dépense** rend.
+
+### 7.3 Ce qu'on en fait : huit postes
+
+Aujourd'hui, une fois l'armée payée, le reste s'entasse. En réglage `vivantes`, le surplus de l'année **sert** : l'État finance des postes dans un ordre de priorité, à **0,1 année de recette par poste et par an**, tant qu'il reste du surplus. Ce qui n'est pas dépensé va au trésor, comme aujourd'hui.
+
+| Poste | Ce qu'il change, et qui le lit | Qui le veut |
+|---|---|---|
+| `war` l'armée et les murs | déjà compté : c'est le coût de l'armée (§7.5) ; la trace « murailles » | qui porte les armes |
+| `guard` la garde | le zèle de `loiDeLaVille` : sans ce poste, la garde est « sans solde » (`sim/garde.ts`, existant) | qui possède |
+| `granaries` les greniers et les secours | tient la trace `public_granaries` et l'institution `relief_house` : sans ce poste dix ans, la trace s'éteint, cause « faute d'argent » | qui travaille, qui est à l'écart |
+| `roads` les routes et les ponts | la tenue des liens, que lisent `routes` et les bandes (`route_mal_gardee`) | qui commerce |
+| `splendour` le faste et les temples | la légitimité, **seulement** quand sa source est la tradition, la foi ou une personne (§2.4) ; les chantiers sont des lieux et des emplois | le clergé, la cour |
+| `dole` le grain distribué | ouvre la porte `dole` du §5.5 | les citoyen·nes |
+| `care` le soin | tient les traces `quarantine` et `medicine` ; ouvre une porte du soin (§7.7) | tout le monde, en temps d'épidémie |
+| `debt` le service de la dette | déjà compté par `sim/monnaie.ts` | la ville créancière |
+
+**L'ordre des priorités** se déduit : `debt` et `war` d'abord (les comptes existants), puis les postes voulus par les groupes **qui ont voix** (axe `voice`), par poids décroissant (§2.2). Un pouvoir où seul·es les possédant·es ont voix paie la garde et les routes avant le grain ; une assemblée de tous paie les greniers d'abord. C'est la règle du §2.4 (« pour qui le pouvoir gouverne »), appliquée à la dépense.
+
+**Couper.** Quand le trésor passe sous zéro, les postes tombent dans l'ordre inverse. Un poste coupé est un **acquis retiré** : un tort pour le groupe qui le voulait, au poids le plus lourd du §2.9. C'est ainsi qu'une dette devient une émeute, sans règle de plus.
+
+**Un pouvoir se juge à ce qu'il rend.** Le tort d'un impôt, pour un groupe, est diminué d'un cran par poste financé qu'il voulait. C'est la lecture retenue de Levi (relue par ses résumés, §7.10) : on paie de meilleur gré quand le pouvoir tient sa part. Choix maison pour le cran.
+
+### 7.4 Consentir, ou se passer de consentement
+
+Rien à ajouter au §2.4, qui porte déjà la règle ; cette section en fixe les **entrées** :
+- **« Le trésor vide »** : sous zéro depuis cinq ans.
+- **« Une rente »** : plus de la moitié de la recette vient de ce qui ne se négocie avec personne : un édit `state_run` ou `monopoly` sur une mine, un tribut reçu, une assiette `gates` sur un col ou un détroit. Un État rentier ne convoque pas ; il n'a pas besoin de ses sujets, et ses sujets n'ont pas de prise sur lui tant que la rente dure.
+- **« Des riches sans voix »** : la part des possédants (§5.4) passe un tiers et l'axe `voice` ne les compte pas.
+
+### 7.5 Qui porte les armes
+
+**Le régime des armes** d'un État est deux axes fermés, déduits.
+
+| `levy` | Qui se bat | Quand |
+|---|---|---|
+| `raised` | des créatures, des morts ou des constructs | une puissance règne (V4-42), ou la pratique `animate_dead` est admise et le pouvoir a des mages |
+| `slave_soldiers` | des asservis armés, élevés pour cela | forme `slave`, ou une part asservie d'un cinquième et l'axe `voice` à « personne » |
+| `caste` | une part née pour les armes | forme `castes`, ou `rank` et `warlike` hautes |
+| `sworn` | des obligés d'un serment, levés par leurs maisons | les pouvoirs émiettés entre des maisons |
+| `mercenaries` | des compagnies payées le temps d'une guerre | forme `merchant`, ou `warlike` basse et un trésor au-dessus de trois années |
+| `paid` | des soldats de métier, payés en paix | la trace `standing_army`, ou l'emprise haute |
+| `all_adults` | tout adulte, sans égard au genre | `freedom` haute, et la table des droits (§2.6) ne ferme pas les armes |
+| `all_free` | toute personne libre à qui la table des droits ouvre les armes | sinon : c'est la levée d'aujourd'hui |
+
+| `command` | Qui commande | Quand |
+|---|---|---|
+| `paymaster` | le capitaine qu'on paie | `levy` vaut `mercenaries` |
+| `order` | un ordre militaire | l'institution `military_order` vit dans la capitale |
+| `houses` | les grandes maisons | `levy` vaut `sworn` ou `caste` |
+| `captains` | des chefs élus ou reçus par l'épreuve | l'assemblée fait la loi, ou `selection` vaut l'élection ou l'épreuve |
+| `ruler` | qui règne | sinon |
+
+**Ce que chaque levée coûte, vaut, et fait au régime.** Le coût remplace les deux constantes d'aujourd'hui (0,6 et 1,15), qui restent celles de `paid` et du réglage `simple`.
+
+| `levy` | Coût paix / guerre | Force (facteur de `forceDe`) | À qui elle obéit | Ce qu'elle fait au régime |
+|---|---|---|---|---|
+| `all_free`, `all_adults` | 0,3 / 1,0 | 1 ; 0,8 au-delà de deux ans de guerre (les champs attendent) | à l'assemblée ou à la coutume : elle ne tire pas sur les siens (la répression d'une révolte y vaut la moitié) | qui se bat vote : la ligne du §2.4 « un groupe qui sert à la guerre » |
+| `paid` | 0,6 / 1,15 | 1,1 | à qui la paie, **tant qu'elle est payée** ; deux ans sans solde : une mutinerie | permet de réunir les pouvoirs en une main ; le trésor vide en fait une faiseuse de princes |
+| `mercenaries` | 0,2 / 1,4 | 1,1, et 0 si le trésor ne suit plus | au contrat | ne donne voix à personne ; licenciée, elle devient une bande (l'existant), parfois chez son ancien maître |
+| `sworn` | 0,2 / 0,8 | 0,9 ; une maison lésée ne vient pas (elle ôte sa part) | à sa maison d'abord | garde les pouvoirs émiettés ; le prince ne peut rien contre ses grands |
+| `caste` | 0,4 / 0,9 | 1,1 | à son rang | ferme `voice` à qui n'en est pas |
+| `slave_soldiers` | 0,5 / 1,0 | 1,1 | à son corps | peut prendre le trône : quand le prince est faible (légitimité basse), le coup de force vient d'elle |
+| `raised` | 0,3 / 0,6 | 1 | à qui la lève, et à personne après sa mort | dispense de tout consentement, comme une rente ; les voisins la jugent (§1.5) |
+
+Sources : que la part des gens armés élargisse la voix est une thèse d'Andreski ; que l'armée de métier impayée fasse et défasse les princes, de Finer. Les deux sont citées **de mémoire** : les lignes sont des choix maison qui s'en inspirent, et les nombres sont à régler au banc.
+
+**Le coup de force** n'est pas un événement de plus : c'est l'issue « le pouvoir tombe » du §2.9, dont l'auteur est l'armée quand trois choses sont vraies : elle n'obéit pas d'abord à qui règne (colonne « à qui elle obéit »), elle a un tort (la solde, un rang refusé), et la légitimité est basse. La cause est écrite.
+
+**Un soldat sans guerre.** La paix licencie : c'est déjà la première cause des bandes (`licenciement`). S'y ajoutent, sans objet nouveau : en `paid`, rien (on les garde, et ils coûtent) ; en `all_free`, ils rentrent aux champs ; en `mercenaries`, la bande. Un vétéran est une personne de la part « qui porte les armes », avec sa condition (V4-221) et ses pentes.
+
+### 7.6 Les suites de la guerre
+
+| Suite | Ce qui existe | Ce que cette section ajoute |
+|---|---|---|
+| Le sac, le massacre | événements de `violences`, marques sur la ville | rien |
+| L'occupation | la ville prise change de maître ; trente ans de crainte | une **garnison** tant que dure la crainte : la loi du vainqueur s'applique, le zèle y est celui du vainqueur plus 0,1, et l'opposition y vit sous la règle de l'envers (§6, genre `dissent`). Rien n'est gardé : la durée se lit sur l'année de la prise |
+| Les captifs | la forme `war_captives` et sa loi | là où un pacte `ransom` lie les deux États (§3.3), les captifs de rang sont rendus contre 0,2 année de recette du vaincu, au journal ; sans pacte, ils suivent la loi de servitude du vainqueur |
+| Les soldats démobilisés | les bandes par `licenciement` | §7.5 |
+| Les réfugiés | les migrations (`sim/migrations.ts`) | la ville qui reçoit les compte dans sa part « à l'écart » pendant dix ans, sans droits d'ici tant que `belonging` ne les ouvre pas (§2.6) : c'est un groupe `people`, avec son grief |
+
+### 7.7 Le soin
+
+**Qui soigne** : cinq portes, fermées, chacune déduite pour une ville, comme les portes du secours (§5.5).
+
+| Porte | Elle existe quand | Pour qui | À quel prix |
+|---|---|---|---|
+| `kin` les siens | toujours | la parenté | rien ; soigne le courant |
+| `healer` une guérisseuse, un rebouteux | la ville a le métier (bloc `settlement`) | qui paie | un jour de son train de vie par soin |
+| `temple` le temple | `temple_order` ou `relief_house` | les fidèles d'abord ; tous si `mutual_aid` est haute ; une offrande | une offrande, ou rien |
+| `school` l'école | la trace `medicine` ou l'institution `school` | qui paie ; gratuit si le poste `care` est financé | trois jours de train de vie |
+| `magic` un sort payant | quelqu'un sait le lancer (V4-97, existant) | qui paie, et à qui la loi de la magie l'ouvre (§2.6) | les prix de V4-97, inchangés |
+
+Les prix en « jours de train de vie » sont un choix maison ; rien ne vient d'un modèle. **Ce que la porte soigne** suit les règles du jeu (repos, soins, sorts) : cette table dit qui, pour qui et combien, pas ce qui guérit.
+
+**Une épidémie** garde ses règles (les traces `quarantine`, `closed_gates`, `medicine` naissent des crises, V4-36). Deux précisions : ces traces sont **tenues** par le poste `care` (sans lui dix ans, elles s'éteignent) ; et pendant l'épidémie, la quarantaine est une loi qui pèse sur qui commerce (bourse −1, liberté −1), contestable comme une autre.
+
+### 7.8 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit en une phrase ce qu'on paie ici et à qui (« on paie aux portes, à des fermiers »), qui porte les armes, et ce que la ville rend (ses greniers, son école, sa garde payée ou non). Jamais un chiffre de trésor : le personnage voit des effets, une garde qui mendie, un grenier vide.
+- **Payer.** Le péage et la taxe sur une vente existent. S'y ajoute, pour un personnage qui **habite** (un logis tenu plus d'une saison) : l'impôt de l'assiette d'ici, une fois l'an, sur son train de vie ; en `labour`, des journées dues, qu'il fait ou qu'il rachète. S'il a un rang ou une exemption, il ne paie pas. Frauder est le délit `fraud`, existant.
+- **Être levé.** En `all_free` ou `all_adults`, un personnage qui est des nôtres peut être appelé quand la guerre vient : il sert, paie un remplaçant là où l'usage l'admet (`commerce` haute), ou part, et c'est un délit. Étranger, on ne l'appelle pas.
+- **S'engager.** En `paid`, à la solde (un emploi stable, §5) ; en `mercenaries`, dans une compagnie (V4-216, existant) ; en `sworn`, par un serment à une maison, qui lie (la valeur `oath`).
+- **Percevoir et gouverner** : tenir la ferme d'un impôt ou une charge est le sujet de V4-298.
+- **Se faire soigner** : les portes du §7.7, avec leur prix annoncé avant ; un étranger n'a pas la porte du temple là où elle est aux fidèles.
+- **Dans une ville occupée** : la loi du vainqueur, une garde plus dure, et un envers à trouver (§6).
+
+Les canaux (§31.5 de l'histoire) : décision du moteur (ce qu'on doit, l'appel, le prix du soin), écran (le bloc « Ville »), événement de la ville (une levée, une mutinerie, un poste coupé), nouvelle (une assemblée convoquée), fait pour la plume.
+
+### 7.9 Quatre États, de bout en bout
+
+**Une cité de citoyens en armes : Marenque.** L'assemblée fait la loi, `freedom` haute, `warlike` moyenne, un nœud de routes. Déduit : assiette `gates`, en `coin`, levée par les `communes` ; `levy` `all_adults`, `command` `captains`. Coût de l'armée 0,3 : il reste 0,7 de surplus, que l'assemblée met aux greniers, aux routes, au soin, à la garde. Le tort de l'impôt est faible (on se taxe soi-même, et la ville rend). Sa faiblesse : une guerre de plus de deux ans vide ses champs, et sa force tombe. **Le personnage** citoyen est appelé à la guerre et vote ; étranger, il paie aux portes plus que les autres et n'est pas appelé.
+
+**Un royaume à soldats payés et à fermiers d'impôt : le Brannois.** Une personne fait la loi, emprise moyenne, pas d'agents, la trace « armée de métier » depuis une vieille guerre. Déduit : `heads`, `coin`, `farmed` ; `paid`, `ruler`. L'armée coûte 0,6 ; le reste va au faste, parce que la légitimité y vient de la tradition et que seule la cour a voix. La capitation pèse sur qui travaille, et les fermiers en rajoutent : le tort est à son plus haut. Une guerre longue : le trésor passe sous zéro, l'emprunt, puis l'altération des pièces (l'existant). Le faste est coupé le premier, puis la solde manque deux ans : mutinerie, et l'armée fait un prince, cause au journal. **Le personnage** qui y habite paie sa tête à un fermier qu'on peut acheter, haïr ou voler ; il peut s'engager à la solde, et se retrouver dans la mutinerie.
+
+**Une cité marchande à mercenaires : Brumeval** (§5.12). Forme `merchant`, un détroit, une emprise haute sur son port. Déduit : `gates`, `coin`, `agents` ; `mercenaries`, `paymaster`. Le détroit est une **rente** : le conseil ne convoque personne et ne doit rien à ses artisans. En paix l'armée ne coûte presque rien, et le trésor s'emplit. En guerre il loue deux compagnies ; à la paix il les licencie, et l'une d'elles tient désormais la route du nord, la sienne. **Le personnage** peut s'engager dans la compagnie, ou escorter les convois contre elle un an plus tard.
+
+**Un pays de maisons jurées : la marche d'Orsène.** Pouvoirs émiettés, terre aux maisons, lien `tenancy`, une monnaie altérée dont personne ne veut. Déduit : `land`, `kind`, `houses` ; `sworn`, `houses`. Le prince reçoit peu et ne commande rien sans ses grands ; l'impôt de la terre descend sur les tenanciers. Une maison lésée ne vient pas à l'appel, et la force du pays baisse de sa part. Pas de coup de force ici : des refus. **Le personnage** peut jurer à une maison, et la suivre quand elle refuse l'appel du prince.
+
+### 7.10 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Crusader Kings 3, les levées contre les hommes d'armes, et les vassaux qui ne viennent pas ; à Europa Universalis IV, le mercenaire cher et sûr tant qu'on paie ; à Victoria 3, l'impôt qui pèse sur un groupe et la dépense qu'un groupe réclame ; à Songs of Syx, l'armée comme des gens qu'on retire du travail. On laisse les curseurs de taux : ici personne ne règle un pourcentage.
+
+- **Le MJ garde la main** : un champ optionnel `fiscal` et un champ `arms` du bloc de l'État (ou de la faction qui le porte), chaque axe optionnel, sans migration.
+- **Un réglage de monde, `finances`** : `simple` (défaut : les comptes d'aujourd'hui, à l'octet) ou `vivantes`.
+- **Le poids** : rien dans l'instantané. Cinq axes par État, déduits d'axes déjà gardés ; l'ordre des postes se recalcule chaque année pour chaque État, une dizaine de lectures. Les événements (mutinerie, poste coupé, levée) vont au journal : moins de 1 ko.
+- **Aucune couche nouvelle** : `economie` porte les postes et le coût de la levée, `guerres` le facteur de force, `politique` le coup de force et le consentement, `reponses` l'extinction d'une trace faute d'argent, `bandes` les licenciés.
+- **Le code** : V4-340 (le régime fiscal et les armes, déduits), V4-341 (la dépense et la levée dans l'histoire), V4-342 (l'impôt, l'appel et le soin en jeu).
+
+**Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Levi, *Of Rule and Revenue* (un impôt intrusif ne tient que par un consentement « quasi volontaire », qui suppose que le pouvoir tienne sa part) ; Tilly, *Coercion, Capital, and European States* (la guerre de plus en plus chère, et des cités marchandes là où dominent le capital et les marchands). Les résumés lus ne décrivent pas le marchandage entre prince et contribuables dans le détail : la ligne du §2.4 reste un choix maison inspiré d'eux. De mémoire, non relus : Scheidel sur l'impôt, Finer, Andreski, les jeux. Laffer et le multiplicateur : écartés. **Choix maison** : toutes les tables, les rendements, les coûts par levée, le prix d'un poste.
+
+---
+
+## 8. Le savoir (V4-284)
+
+Ce qu'un peuple sait faire, qui le sait, qui sait lire, et comment une technique passe d'une ville à l'autre ou se perd. Le moteur a déjà le bon mécanisme : **les traces** de la famille « inventer », qu'une ville garde d'une crise, qui s'usent et qui passent aux voisines. Cette section **allonge la liste**, dit ce que chaque savoir exige, qui le tient et par où il voyage. Elle ne crée ni arbre ni époque. Décision : ADR 0206.
+
+### 8.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les savoirs | onze traces de la famille `inventer` (`worldgen/reponses.ts`) : `medicine`, `crop_rotation`, `irrigation`, `sturdy_building`, `fortification`, `new_trades`, `terraces`, `healing_circle`, `conjured_bread`, `called_rain`, `magic_school` ; chacune a un effet que le moteur compte | rien sur les navires, le métal, l'écrit, les comptes, les routes |
+| Leur naissance | une réponse à une crise, tirée d'après les valeurs, la richesse, la magie de la ville, et les savoirs déjà là (`apres` : un savoir en amène un autre) | un savoir ne naît jamais d'une rencontre |
+| Leur usure | 0,005 par pas ; doublée quand la ville a perdu la moitié de ses gens ; ralentie par les institutions (l'école : × 0,35 ; le tribunal de la foi : × 1,3) (`sim/reponses.ts`) | la perte ne dit pas pourquoi |
+| Leur voyage | une ville prend une trace d'une voisine toute proche aux mêmes goûts ; le conquérant apporte ses lois | tout passe de la même façon : il n'y a pas de secret |
+| Huit traces au plus par ville | `TRACES_MAX` | voir §8.9 |
+| L'école | institution `school` | qui y entre |
+| La magie | le niveau de magie d'une ville (0 à 1), les écoles et les ordres (V4-42), les puissances (`puissances.ts`) | ce que la magie courante change à la justice, à la guerre, aux nouvelles |
+| Les langues | une langue par peuple et par État (`langue.ts`, V4-37) | qui lit, et dans quelle langue |
+| Les ruines | V4-43 | ce qu'on y retrouve |
+| Fabriquer | V4-89 | ce qui se fabrique *ici* |
+
+### 8.2 Seize savoirs, et pas un de plus
+
+Les onze qui existent, et **cinq nouveaux**, ajoutés **à la fin** de `TRACES` (l'ordre gardé ne change jamais). Chacun change une grandeur que le moteur compte déjà, et **exige** quelque chose : sans cela il ne naît pas, et il se perd (§8.5).
+
+| Savoir | Ce qu'il change (qui le lit) | Ce qu'il exige |
+|---|---|---|
+| `crop_rotation`, `irrigation`, `terraces` *(existants)* | la récolte, la sécheresse, la terre | des champs ; pour `irrigation`, une eau à retenir |
+| `sturdy_building`, `fortification` *(existants)* | les catastrophes, le siège | de la pierre ou du bois à portée (`stone`, `timber`) |
+| `medicine` *(existant)* | la virulence, la contagion | une ville de 2 000 âmes |
+| `new_trades` *(existant)* | la richesse | une ville de 3 000 âmes |
+| `healing_circle`, `conjured_bread`, `called_rain`, `magic_school` *(existants)* | le soin, la faim, la sécheresse, la richesse | de la magie dans la ville, et une loi qui l'admet (§2.6) |
+| **`shipwrights`** les charpentiers de marine | les liens de mer de la ville : ce que `routes` et le commerce en tirent, et la portée d'une flotte en guerre | un port, du bois (`timber`) |
+| **`fine_metal`** le beau métal | la force à la guerre (l'effet `guerre` des traces) et ce qui se forge ici (V4-89) | du fer (`iron`), du bois ou du charbon, une ville de 1 000 âmes |
+| **`writing`** l'écrit | l'usure de tous les autres savoirs de la ville (comme une école) ; ouvre la forme `scribal`, la loi écrite, le contrat (§5.8) | une ville de 1 000 âmes, ou un temple |
+| **`accounts`** les comptes | le crédit de la ville (l'effet `credit` qu'ont déjà les guildes) et la perception par des agents (§7.2) | `writing` ; un commerce |
+| **`road_building`** l'art des routes | la tenue des liens de terre que lit `routes`, et par elle les bandes | de la pierre (`stone`), un État qui tient deux villes |
+
+**Les exigences des onze anciens sont nouvelles** : elles ne valent qu'en réglage `vivants` (§8.9) ; en `simple`, les onze naissent et durent comme aujourd'hui.
+
+**Pourquoi ces seize et pas vingt.** Un savoir entre dans la liste si, et seulement si, une couche existante lit ce qu'il change. La poudre, l'imprimerie, la vapeur n'y entrent pas : le monde reste celui de D&D.
+
+**Les effets des cinq nouveaux** sont des facteurs du même ordre que les anciens (entre 0,9 et 1,1 sur la grandeur lue), un **choix maison** à régler au banc.
+
+### 8.3 Qui sait
+
+Pour chaque savoir d'une ville, **qui le tient** est un axe fermé, `keeper`, déduit (rien n'est gardé de plus que la trace) :
+
+| `keeper` | Quand (la première ligne vraie) | Ce que cela change |
+|---|---|---|
+| `state` un savoir d'État | le secteur qui en vit est à la couronne (§5.3), ou la forme est `scribal` et le savoir est `writing`, `accounts`, `fortification` ou `road_building` | ne passe pas aux voisines ; se donne par un pacte (§3) |
+| `guild_secret` le secret d'une guilde | le secteur est à la guilde, pour `fine_metal`, `shipwrights`, `new_trades`, `sturdy_building` | ne passe pas aux voisines ; s'apprend en étant reçu·e (§5.11) |
+| `clergy` le clergé | la forme est `temple`, ou une institution `temple_order` et le savoir est `medicine`, `writing`, `called_rain` | passe de temple en temple de la même foi, même loin |
+| `people` un peuple, une espèce | la ville a un peuple minoritaire à quartier (§2.2) arrivé avec ce savoir (la cause de la trace le dit) | part avec lui s'il est chassé |
+| `trade` un métier | le savoir fait vivre un métier de la ville | passe aux voisines, lentement |
+| `everyone` tout le monde | sinon | passe aux voisines comme aujourd'hui |
+
+**Qui tient le savoir tient un pouvoir** : un savoir `guild_secret` ou `state` est un fait qui se vend (V4-275) et un interdit du genre `knowledge` (§6.2) quand on le sort : le livrer est un délit là où il est gardé.
+
+**Qui lit.** `lettres(ville)` est un cran déduit, parmi quatre : `none` (personne : pas de `writing` à portée) ; `few` (le clergé ou les scribes : `writing` tenu par `clergy` ou `state`) ; `trades` (qui commerce et qui a un métier : forme `merchant`, ou `accounts`) ; `many` (une école, `knowledge` haute, et `writing` à tous). **En quelle langue** : celle du peuple, ou une **langue savante** quand le savoir est venu d'ailleurs ou tenu par un clergé (la langue de l'État ou celle de la foi, que `languesDesEtats` connaît). En réglage `langues` « simples », tout le monde lit la même.
+
+Ce que lire change : le contrat et le gage écrits (§5.8), la charte qu'on invoque (un vestige, §2.4), le placard et la supplique (le deuxième degré du §2.9 demande au moins `few`), les livres, et la vitesse des nouvelles (V4-287).
+
+### 8.4 Comment un savoir naît et voyage
+
+Un savoir naît de **deux** façons, jamais d'une troisième :
+- **d'un besoin** : la réponse à une crise, comme aujourd'hui (`reponses.ts`). Les cinq nouveaux reçoivent leur crise : `shipwrights`, un naufrage ou un blocus ; `fine_metal`, une défaite ; `writing`, une succession disputée ou une dette qu'on ne peut prouver ; `accounts`, un défaut ; `road_building`, une famine dans une ville que ses voisines ne pouvaient pas ravitailler ;
+- **d'une rencontre** : il arrive d'ailleurs, par l'un des porteurs ci-dessous.
+
+| Porteur | Ce qui le déclenche (l'existant) | Ce qu'il porte |
+|---|---|---|
+| le voisinage | la règle d'aujourd'hui | les savoirs `everyone` et `trade` |
+| un exil | une migration, une persécution (`sim/migrations.ts`, la trace `diaspora`) | tout savoir que tenaient ceux qui partent, secrets compris |
+| des captifs | une ville prise, la forme `war_captives` | un savoir `trade` ou `guild_secret` de la ville prise |
+| une union entre maisons | un mariage d'alliance (§16.3 des intrigues, §4) | un savoir `guild_secret`, avec la personne |
+| un pacte | un pacte `trade`, une ligue, une tutelle (§3) | un savoir `state`, parce qu'on le donne |
+| une école | l'institution `school` dans une ville : « on vient de loin y apprendre » | tout savoir non secret de la ville, vers les villes à dix jours |
+| une conquête | la trace `conqueror_ways` | les savoirs `state` du vainqueur |
+| un temple | une même foi dans les deux villes | les savoirs `clergy` |
+| un livre | un livre sorti d'une ruine ou volé (§8.6) | un seul savoir |
+
+Chaque passage écrit un événement `knowledge_passed` (le savoir, d'où, vers où, par quel porteur). **Un savoir n'arrive que là où ce qu'il exige est réuni** : l'art des navires n'entre pas dans une ville sans port.
+
+**Ce qui freine** : `novelty` basse (on se méfie de ce qui vient d'ailleurs), `openness` basse (on se méfie de qui l'apporte), un tribunal de la foi. **Ce qui aide** : une école, `knowledge` haute, un commerce. Cela se lit sur les poids qui existent ; Mokyr (cité de mémoire) dit la même chose en d'autres termes, sans fonder un chiffre.
+
+### 8.5 Comment un savoir se perd
+
+- **L'usure** d'aujourd'hui reste : un savoir que rien n'entretient s'efface, moins vite avec une école ou l'écrit.
+- **Il ne sert plus** : ce qu'il exige n'est plus là depuis vingt ans (le filon vide, le port ensablé, la ville tombée sous sa taille). Il s'efface au pas suivant, cause écrite. C'est la cause de perte la mieux établie.
+- **Ceux qui le tenaient sont partis** : un savoir `people`, `guild_secret` ou `clergy` suit ses porteurs quand ils sont chassés, tués ou s'en vont.
+- **La ville meurt** : ses savoirs meurent avec elle, sauf ceux qu'un exil a portés ; la ruine en garde **un**, celui de plus grande force, à retrouver (V4-43).
+
+**Le doublement de l'usure quand la ville a perdu la moitié de ses gens** existe dans le code. Il s'appuie sur une thèse (Henrich, la Tasmanie) que la recherche **conteste** (Read 2006, relu par son résumé : la perte tient plutôt à un changement dans la façon de vivre qu'au nombre). Selon la règle de l'auteur, un effet contesté vaut zéro : en réglage `vivants`, ce doublement disparaît, et la règle « il ne sert plus » le remplace. En réglage `simple`, rien ne change.
+
+**Le garde-fou, mesuré.** Pas d'arbre, pas d'époque : la liste est fermée, aucun savoir n'en « débloque » un autre au sens d'un palier (`apres` ne fait que doubler une chance), et le monde ne monte pas. Critère pour le banc : sur dix graines, **le nombre moyen de savoirs par ville ne croît pas** sur les trois derniers siècles simulés. S'il croît, c'est un défaut à régler, pas un progrès.
+
+### 8.6 Les livres, les ruines, les écoles
+
+- **Un livre** n'est pas un objet nouveau du moteur : c'est un objet du jeu (V4-89) qui porte l'une de trois choses, un **savoir** de la liste, une **recette**, ou un **fait** (V4-275). Il a une langue. Qui ne la lit pas ne peut que le vendre.
+- **Une ruine** garde un savoir (§8.5). Le retrouver et le rapporter dans une ville qui réunit ce qu'il exige le fait renaître là : événement `knowledge_recovered`, cause « un livre sorti de telle ruine ». C'est la seule façon qu'un savoir perdu partout revienne.
+- **Une école** (`school`) est le lieu où l'on apprend sans être du métier, contre paiement ; **une école de magie** (`magic_school`) garde ses règles de V4-42. Une bibliothèque n'est pas une institution de plus : c'est le lieu d'une école ou d'un temple qui a `writing`.
+- **Un livre interdit** est un interdit du genre `knowledge` (§6.2), dans trois cas fermés : il porte un courant condamné, une école de magie que la loi refuse, ou un savoir `state` ou `guild_secret` sorti de chez lui. L'envers s'y applique sans règle de plus.
+
+### 8.7 Ce que la magie courante change
+
+La magie existe déjà comme niveau par ville, comme traces et comme droit (§2.6). Ce qui manquait : ce qu'elle fait à la justice, à la guerre, aux nouvelles. Six usages, liste fermée ; chacun n'existe que si la ville a de la magie, que la loi l'admet, et que quelqu'un paie.
+
+| Usage | Qui y a accès | Ce que cela change | Qui le lit |
+|---|---|---|---|
+| le soin | qui paie (V4-97), ou tous là où un `healing_circle` est tenu | l'existant | les épidémies ; la porte `magic` du soin (§7.7) |
+| le pain créé | la ville, en disette | l'existant (`conjured_bread`) | la faim |
+| la pluie appelée | la ville | l'existant (`called_rain`) | la sécheresse |
+| rappeler un mort | les riches seulement : le prix de V4-97 le dit | la mort d'un grand n'est plus sûre. Trois suites : une succession ne s'ouvre qu'à l'échec ou au refus du rappel ; un meurtre dont la victime est rappelée se juge comme une blessure là où la loi le dit (la pratique `raise_dead` se juge, §1.11) ; l'héritage attend sept jours | la succession (§23 de l'histoire), la loi (V4-47), la parenté (§4) |
+| le message au loin | les États et les grandes maisons | une nouvelle entre deux capitales qui ont un mage arrive le jour même | les nouvelles (V4-287, qui en fixe la règle) |
+| la vérité contrainte | qui juge (§2.5), là où la magie est admise | un témoignage peut être éprouvé : le privilège des riches devant le juge (`privilege` de `loiDeLaVille`) tombe d'un cran ; la pratique `torture_truth` est jugée plus durement, puisqu'on peut s'en passer | la loi (V4-47), les jugements (§1.5) |
+
+- **À la guerre**, rien de neuf ici : la levée `raised` est au §7.5, les puissances sont dans `puissances.ts`, et un cercle de mages ne change pas la force d'un État tant qu'aucune source ne dit de combien.
+- **Dans l'économie**, le pain créé ne nourrit pas une ville à l'année : il vaut pour une disette, comme aujourd'hui. Aucun de ces usages ne fait baisser un prix *par nature* ; le prix des services magiques appartient à V4-288.
+- Tous ces effets sont un **choix maison**, tenus petits : la magie courante corrige une crise, elle ne refait pas la société.
+
+### 8.8 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit déjà les traces en une phrase chacune (« ses remparts sont savants ») ; il dit en plus, pour un savoir secret, seulement **qu'il existe** (« on y forge un acier que personne d'autre ne sait faire »), jamais le secret. Il dit qui lit, et en quelle langue.
+- **Apprendre.** `enseignantsDe(ville, savoir)` rend qui peut enseigner ici, d'après `keeper` : un maître du métier (être pris en apprentissage : du temps, un prix en train de vie) ; la guilde (être reçu·e, §5.11) ; l'école (payer) ; le temple (en être) ; un livre (le lire). Ce qu'apprendre donne **au personnage** se lit sur les règles : une maîtrise d'outil, une langue, une recette de fabrication (V4-89), un fait (V4-275). Le temps et le coût viennent d'une table, jamais d'un modèle. L'apprentissage auprès d'un maître des règles sans classes de l'auteur se branchera sur cette même fonction.
+- **Fabriquer.** Ce qui se fabrique ici dépend des savoirs d'ici : un navire s'achète là où il y a des `shipwrights`, une arme de maître là où il y a `fine_metal`.
+- **Porter un savoir.** Le personnage est un porteur comme un autre : un livre sorti d'une ruine, un secret appris puis vendu à une ville rivale, un maître convaincu de partir. Si la ville d'arrivée réunit ce que le savoir exige, il y naît, avec le personnage pour cause au journal ; la guilde ou l'État lésé s'en souvient (une rancune, un délit).
+- **Lire.** Un personnage qui ne lit pas la langue d'ici paie un scribe là où il y en a (cran `few` et plus).
+
+Les canaux (§31.5) : décision du moteur (qui enseigne, à quel prix, ce qui se fabrique), écran (le bloc « Ville »), événement de la ville (un savoir arrive, se perd), fait pour la plume.
+
+### 8.9 Trois histoires, le réglage, le poids, le code, les sources
+
+**Un secret de guilde qui s'en va.** Brumeval (§5.12) tient `fine_metal` en `guild_secret` : il ne passe à aucune voisine depuis un siècle. Les compagnons qui ne passent jamais maîtres s'en vont (§5.9) ; un tiers s'installe à Marenque, qui a du fer et du bois. Événement `knowledge_passed`, porteur « un exil », cause : le départ des compagnons. Brumeval perd son avantage à la guerre, pas son acier.
+
+**Un savoir perdu et retrouvé.** Port-Cendre s'ensable ; vingt ans sans port, `shipwrights` s'efface, cause « il ne sert plus ». La ville voisine, tombée à la peste, gardait dans sa ruine un traité de charpente. Trois siècles plus tard, un personnage le sort et le porte à une ville de port : le savoir renaît là, cause au journal. S'il ne lit pas la langue du traité, il lui faut un scribe, ou un acheteur.
+
+**Un savoir tenu par un clergé.** Dans une ville de forme `temple`, `writing` et `medicine` sont tenus par `clergy` : le cran de lecture est `few`, la langue savante est celle de la foi. Les deux savoirs passent de temple en temple à cent lieues, et pas au village d'à côté. Le jour où un schisme chasse le clergé, la ville garde ses malades et perd ses médecins.
+
+- **Le MJ garde la main** : une trace écrite au bloc `settlement` l'emporte, comme aujourd'hui ; un champ optionnel dit qui tient un savoir.
+- **Un réglage de monde, `savoirs`** : `simple` (défaut : les onze traces, leur usure et leur voyage d'aujourd'hui) ou `vivants`.
+- **Le poids** : cinq clés de plus dans une liste qui existe ; rien d'autre n'est gardé (`keeper` et `lettres` se déduisent). **Une tension à mesurer** : une ville garde huit traces au plus, tous genres mêlés ; cinq savoirs de plus se disputent ces huit places avec les lois et les souvenirs. Le banc dira si des savoirs chassent des souvenirs ; si oui, la limite passe à dix (deux octets de plus par ville, environ 1,4 ko pour un monde de 680 villes), décision à prendre alors, pas avant.
+- **Aucune couche nouvelle** : `reponses` porte les naissances, les passages et les pertes ; `routes`, `guerres`, `monnaie` lisent les effets des cinq nouveaux.
+- **Le code** : V4-343 (les cinq savoirs, ce qu'ils exigent, qui les tient, qui lit), V4-344 (les porteurs, la perte, les ruines, la magie courante), V4-345 (apprendre, lire, fabriquer et porter un savoir en jeu).
+
+**Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Henrich 2004 sur la Tasmanie (la perte de savoirs liée au nombre de gens) et la critique de Read 2006 (le modèle ne s'accorde ni aux fouilles ni à l'ethnographie) : thèse **contestée**, d'où le §8.5. De mémoire, non relus : Mokyr, Goody sur l'écrit, Diamond et ses critiques, les jeux (Dwarf Fortress pour les savants et les livres ; Caves of Qud pour les secrets et les recettes ; Civilization pour ce qu'il ne faut pas faire : un arbre qui monte). **Choix maison** : la liste des cinq nouveaux, leurs exigences, leurs effets, les tables de `keeper` et de `lettres`, les six usages de la magie.
+
+---
+
+## 9. L'information et la parole (V4-287)
+
+Qui dit quoi dans une ville, qui tient chaque voix, ce que le pouvoir fait de la parole, et quelle version d'un fait arrive au personnage. Le moteur fait déjà voyager les nouvelles, les déforme avec la distance et les corrige ; il garde la version de chaque peuple et la rumeur sur le personnage. Il manque **qui parle** : une nouvelle arrive aujourd'hui de nulle part. Décision : ADR 0207.
+
+### 9.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les nouvelles | leur délai par les routes, l'hiver, la guerre, l'épidémie ; quatre versions selon la distance (`fidele`, `exageree`, `attenuee`, `mauvais_lieu`) ; la correction une à trois semaines après ; qui arrive avant elles peut les annoncer (`worldgen/nouvelles.ts`, V4-46) | une nouvelle n'a pas de bouche : personne ne la dit, personne ne la tait |
+| Les récits des peuples | la version que chaque peuple garde d'un fait ancien, les conteurs (`history/recits.ts`, V4-45) | rien : c'est la règle à étendre au présent |
+| La réputation | hauts faits, rumeur qui grossit, se déforme et précède le personnage, surnoms (`src/core/reputation/`) | ce qu'un pouvoir en fait |
+| Ce que chacun sait | `npc_knowledge`, les façades | rien |
+| Les événements cachés sous un régime dur | l'emprise | une règle : *quoi* est tu, et par qui |
+| Le placard, la supplique | le deuxième degré de l'échelle du §2.9 | la voix n'existe pas comme objet |
+| L'écart entre le dit et le pensé | la cascade du §6.8 | sa lecture dans ce que les gens disent |
+| Les langues | la langue de commerce d'une région, le réglage `langues` (§1.10) ; qui lit (§8.3) | une nouvelle passe aujourd'hui toutes les langues |
+| Les faits qui pèsent | ce qui se passe en jeu revient dans la simulation (V4-220) | le bruit lancé par quelqu'un |
+
+**La règle qui ne change pas** (V4-45) : le moteur garde **le fait vrai**, au journal. Toute version est une **vue calculée** à partir de lui, jamais un second fait.
+
+### 9.2 Sept voix
+
+Une **voix** est une façon qu'a une ville de dire les choses. La liste est fermée ; chaque voix existe ou non dans une ville (déduit), a quelqu'un qui la **tient** (un groupe du §2.2) et un public.
+
+| Voix | Elle existe quand | Qui la tient | Qui l'entend | À quelle vitesse |
+|---|---|---|---|---|
+| `crier` le crieur du pouvoir | la ville a un maître (toujours, sauf forme `bands`) | qui règne | tout le monde, dans la langue du pouvoir | la nouvelle officielle ; le jour même entre deux capitales qui ont un mage (§8.7) |
+| `sermon` le prêche | un temple, une foi admise | le clergé de cette foi | ses fidèles | de temple en temple de la même foi |
+| `market` le marché et la taverne | toujours | personne : c'est la voix de qui travaille et de qui passe | tout le monde | le délai des routes (l'existant) |
+| `pedlars` les colporteurs, les bardes, les conteurs | un lien de route ouvert | les gens de la route ; un barde payé parle pour qui le paie | qui les comprend (la langue de commerce) | le délai des routes ; ils portent le plus loin |
+| `letters` les lettres et les livres | `lettres` au moins `few` (§8.3) | qui lit et écrit : le clergé, les charges, les marchands | qui lit | le délai des routes ; fidèle, parce qu'écrit |
+| `placards` les murs | `lettres` au moins `trades` | qui veut, de nuit : c'est la voix d'un groupe sans voix | qui lit ; les autres se le font lire | dans la ville seulement |
+| `stage` le théâtre, la fête | une ville de 3 000 âmes, ou une fête au calendrier (§1.9) | qui paie la troupe : le pouvoir, une guilde, une maison | tout le monde, lettré ou non | lent ; ce qu'il dit dure |
+
+**La langue est une barrière.** En réglage `langues` « par peuple », une voix n'atteint que qui la comprend : le crieur parle la langue du pouvoir, le prêche celle de la foi, le marché celle du peuple d'ici, les colporteurs la langue de commerce. Un quartier d'un autre peuple reçoit une nouvelle par le marché des siens, plus tard et autrement. Un interprète est une personne ; il a son intérêt.
+
+### 9.3 Ce que le pouvoir fait de la parole
+
+**Le régime de la parole** d'un État est trois axes fermés, déduits (rien n'est gardé) de son emprise (`reach`), de sa légitimité et de son régime (§2.4).
+
+| Axe | Crans | D'où il vient |
+|---|---|---|
+| `censorship` taire | `none` · `topics` (des sujets interdits) · `licensed` (rien ne se dit ni ne s'écrit sans permis) | `licensed` si l'emprise est à son plus haut ; `topics` si l'emprise est moyenne **ou** la légitimité basse ; sinon `none`. Une charte de franchises (trace `charter`) ramène d'un cran |
+| `proclamation` faire dire | `none` · `announcements` (le crieur dit la loi et les faits du pouvoir) · `official_story` (fêtes, statues, récit officiel) | `official_story` si la source de la légitimité est une personne, la foi ou la force, et que le poste `splendour` est financé (§7.3) ; `announcements` dès qu'il y a un crieur ; sinon `none` |
+| `watch` surveiller | `none` · `informers` (des délateurs) · `opened_letters` (les lettres sont ouvertes, les étrangers suivis) | `opened_letters` si l'emprise est haute et le poste `guard` financé ; `informers` si un tribunal de la foi ou une trace `strong_rule` ; sinon `none` |
+
+**Les sujets interdits** sont une liste fermée de six, et un État en `topics` tait ceux qui le blessent là où sa légitimité est fragile (la ligne « ce qui blesse la légitimité » du §2.4) : la personne qui règne ; la succession ; une défaite ; une disette ; la foi ; un peuple ou un culte proscrit (§6).
+
+**Le délit.** Dire ce qui est interdit est un délit de plus, `sedition`, ajouté **à la fin** de `DELITS`, avec sa peine dans la loi de la ville comme les autres (V4-47). Parler contre la foi reste `sacrilege`, existant. C'est la seule loi que cette section ajoute.
+
+### 9.4 Quelle version arrive, et par quelle voix
+
+Un fait du journal a un **intérêt** : qui il sert et qui il blesse, lu sur ses acteurs (un État vainqueur ou vaincu, une foi, un peuple, une maison). C'est une table par genre d'événement, sans tirage.
+
+Chaque voix donne au fait un **biais**, parmi cinq, fermés :
+
+| Biais | Ce que la voix en fait |
+|---|---|
+| `plain` | elle le dit comme il lui est arrivé |
+| `official` | à l'avantage du pouvoir : la victoire est grossie, la défaite devient un repli, la disette une année difficile |
+| `pious` | lu par la foi : un châtiment, un signe, un miracle |
+| `hostile` | contre le pouvoir : la défaite est une trahison, la disette un accaparement |
+| `silent` | elle n'en dit rien |
+
+| Voix | Son biais |
+|---|---|
+| `crier` | `official` ; `silent` sur un sujet interdit |
+| `sermon` | `pious` ; `hostile` quand cette foi a un grief contre le pouvoir (§2.9) |
+| `market` | `plain`, tant qu'on ose : sous `watch`, le marché dit `official` à un inconnu et `plain` à qui il fait confiance (§6.7) |
+| `pedlars` | `plain` ; le biais de qui paie, pour un barde payé |
+| `letters` | `plain`, et sans la déformation de la distance ; `silent` sous `opened_letters` pour un sujet interdit |
+| `placards` | `hostile` : on ne placarde pas pour approuver |
+| `stage` | celui de qui paie la troupe |
+
+**La version qui arrive** au personnage est donc le produit de deux choses qui existent ou s'ajoutent : la **déformation de la distance** (`versionDeLaNouvelle`, inchangée) et le **biais de la voix** qui la lui dit. `versionPar(fait, ville, voix)` est une fonction pure ; la phrase se compose comme aujourd'hui (`phraseDeLaNouvelle`), avec une tournure par biais. La correction qui suit une nouvelle déformée existe ; elle arrive par une voix `plain`, ou n'arrive pas là où tout est `official` ou `silent`.
+
+**La règle écrite pour un test.** Pour un même identifiant de fait : le crieur d'une capitale vaincue et les colporteurs d'un port neutre rendent **deux phrases différentes** ; l'événement du journal, lui, est **le même octet pour octet** avant et après ; et aucune version n'est écrite nulle part.
+
+**Ce qui est tu arrive quand même**, plus tard : un sujet interdit ne passe ni par le crieur ni par les lettres, il arrive par le marché et les colporteurs, au **double** du délai des routes (choix maison). Une ville isolée sous censure peut ignorer une défaite pendant une saison.
+
+### 9.5 Le dit et le pensé
+
+L'écart entre ce qui se dit et ce qui se pense n'est pas une grandeur de plus : c'est la **cascade** du §6.8, vue d'en bas. Sous `watch`, la voix `market` rend la version officielle à qui n'a pas la confiance des gens ; le grief, lui, monte sans se montrer. Trois conséquences, sans règle nouvelle :
+- un personnage étranger entend une ville contente, et se trompe ; un personnage de confiance entend autre chose ;
+- le pouvoir lui-même ne sait pas ce qu'on pense : sous `licensed`, la légitimité qu'il **croit** avoir est celle que disent ses voix, et il réagit trop tard (la vitesse de réponse du §2.4 s'allonge d'un an) ;
+- le jour où la surveillance tombe, le marché dit `plain` d'un coup : c'est ce que le §6.8 appelle la cascade (Kuran et Scott, relus au §6.13).
+
+### 9.6 La rumeur sur le personnage, sous un pouvoir
+
+La réputation ne change pas (`src/core/reputation/`). Ce qui s'ajoute : **par quelle voix** un haut fait voyage.
+- **Un pouvoir que le personnage sert** (une charge, un service rendu) : le crieur annonce le fait, avec le biais `official`. La rumeur va à la vitesse du pouvoir et arrive grossie ; le surnom donné vient d'en haut.
+- **Un pouvoir qui le craint** : son nom devient un sujet interdit. Le crieur se tait ou le dit coupable ; la rumeur ne passe plus que par le marché et les colporteurs, plus lente, et `hostile` au pouvoir, donc souvent favorable au personnage. Un placard peut porter son signalement : c'est le pouvoir qui use des murs.
+- **Un personnage sans lien avec le pouvoir** : comme aujourd'hui, par le marché.
+
+### 9.7 Ce que le personnage peut faire
+
+Tout passe par des **faits qui pèsent** (V4-220), jamais par un texte de l'IA ; tout vaut pour un PNJ et pour un groupe, par les mêmes fonctions.
+
+| Geste | Par quelle voix | Ce qu'il faut | Ce que le moteur en fait |
+|---|---|---|---|
+| faire courir un bruit | `market` | un jet (Tromperie ou Persuasion, DD posé par le moteur d'après ce que les gens croient déjà) | un **bruit** : un fait qui pèse, avec son auteur, son sujet, et s'il est vrai, gardé par le moteur. Il voyage comme une nouvelle, avec le biais `plain` |
+| payer un crieur, un barde, une troupe | `crier` (si le pouvoir y consent), `pedlars`, `stage` | le prix d'une table, en jours de train de vie ; qui tient la voix refuse ce qui le blesse | le fait voyage avec le biais de la voix |
+| placarder | `placards` | savoir écrire la langue d'ici, ou payer un scribe ; une nuit | atteint qui lit ; la chance d'être pris est celle du §6.9, la peine celle de `sedition` si le sujet est interdit |
+| prêcher, faire prêcher | `sermon` | en être, ou convaincre un prêtre | le biais `pious` |
+| démentir | la voix par laquelle le bruit est venu | une preuve (un fait que le moteur tient pour vrai) ou un jet | une correction, par le mécanisme qui existe (`phraseDeLaCorrection`) |
+| faire taire | la personne, pas la voix | payer, menacer, enlever, tuer : des gestes du jeu, avec leurs suites | la voix perd sa bouche pour un temps ; un bruit qu'on a voulu étouffer et qui se sait pèse double (choix maison) |
+| écrire | `letters` | lire et écrire ; un porteur | fidèle ; ouverte sous `opened_letters` |
+
+**Ce qu'il risque à dire une chose** : `risqueDeDire(ville, sujet, voix)`. Nul si le sujet n'est pas interdit. Sinon, la chance d'être dénoncé est le cran de `watch` fois la part de ceux qui écoutaient et ne lui font pas confiance ; la peine est celle de `sedition` dans la loi d'ici. L'écran le dit **avant** que le personnage parle en public d'un sujet interdit qu'il sait interdit ; s'il ne le sait pas, il l'apprend à ses dépens.
+
+**Les groupes font de même.** Un groupe lésé au deuxième degré du §2.9 placarde ; une foi qui a un grief prêche contre ; un pouvoir en `official_story` paie des fêtes. Ce sont les mêmes gestes, déclenchés par la contestation.
+
+### 9.8 Deux faits, de bout en bout
+
+**Une défaite, en deux versions.** Le Brannois (§7.9) perd une bataille au col. Au journal : une défaite, mille morts. Régime de la parole du Brannois : légitimité basse après la mutinerie, donc `topics`, `announcements`, `informers` ; la défaite est un sujet interdit. À la capitale, le crieur n'en dit rien pendant six jours, puis annonce « un repli en bon ordre ». Au marché, on dit la même chose devant un inconnu. À Marenque, port neutre à huit jours, les colporteurs arrivent avec la nouvelle `exageree` par la distance : « l'armée du Brannois est détruite ». Un personnage qui passe de l'une à l'autre entend deux histoires, et l'aubergiste de la capitale, s'il lui fait confiance, lui dit la troisième : son fils n'est pas rentré. Le fait au journal n'a pas bougé.
+
+**Un bruit lancé.** À Brumeval, le personnage veut ruiner un maître de guilde : il fait courir au marché que son acier casse. Le moteur pose le DD (la guilde est estimée : il est haut), le jet réussit : un bruit naît, faux, d'auteur connu du moteur seul. Il passe aux colporteurs et atteint Marenque en huit jours. Le maître fait démentir par un barde payé et cherche d'où cela vient : s'il remonte au personnage (une enquête de PNJ, avec ses jets), c'est une rancune, et là où la loi le punit, une `fraud`.
+
+### 9.9 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Dwarf Fortress, la rumeur qui passe de bouche en bouche et se sait par qui ; à Crusader Kings 3, le secret qui devient scandale quand il sort ; à Papers Please et Orwell, la surveillance vue par qui la subit, et la peur de dire. On laisse la « propagande » comme bonus de stabilité : ici elle ne change que ce que les gens entendent.
+
+- **Le MJ garde la main** : une nouvelle écrite par lui passe telle quelle ; un champ optionnel du bloc de l'État fixe un axe de la parole.
+- **Un réglage de monde, `parole`** : `simple` (défaut : les nouvelles d'aujourd'hui, sans voix ni biais) ou `vivante`.
+- **Le poids** : rien dans l'instantané ; les voix, le régime de la parole et les versions se calculent à la demande, pour la ville où est le personnage. Les bruits lancés sont des faits qui pèsent (V4-220), dans leur plafond. Les douze nouvelles sues du personnage (`NOUVELLES_SUES_MAX`) gagnent un champ : la voix par laquelle il l'a sue, un octet.
+- **Aucune couche nouvelle** : rien ne tourne dans l'histoire ; tout est du présent.
+- **Le code** : V4-346 (les voix, le régime de la parole, les versions), V4-347 (la parole au présent : ce qui arrive au personnage, le risque de dire), V4-348 (lancer un bruit, payer une voix, démentir).
+
+**Les sources.** Kuran et Scott : relus le 30 décembre par leurs résumés (§6.13). Darnton sur la circulation des nouvelles avant les journaux, Eisenstein et ses critiques sur l'imprimé : de mémoire, non relus ; ils inspirent la liste des voix sans fonder un chiffre. **Choix maison** : les sept voix, les cinq biais, les tables des trois axes, le doublement du délai d'une nouvelle tue, les prix.
+
+---
+
+## 10. Le logement et le prix des services (V4-288)
+
+Les denrées ont un prix qui suit la ville ; les services, non : une nuitée, un repas servi, une journée de gages et un train de vie sortent de la table des règles, la même partout. Aucun loyer n'existe. Cette section dit comment ces prix **sortent de la ville**, sans rien stocker, et ce qui arrive à qui ne paie plus son toit. Décision : ADR 0208.
+
+### 10.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le prix des denrées | par ville et par famille, de 0,5 à 3 fois le prix des règles, d'après l'abondance (`economie/prix.ts`), les édits, le marché noir | rien |
+| Les services | la table des règles (`data/srd/services-2024.json`, `rules/servicesSrd.ts`) : sept paliers de train de vie, les gages qualifiés ou non, les sorts payants ; seule la taille du lieu compte (`village`, `bourgade`, `ville`) | le même prix dans une ville riche et une ville ruinée |
+| Le train de vie | le dû s'accumule par jour et se règle à la septième nuit ; une bourse trop courte fait vivre au palier qu'elle paie (`rules/trainDeVie.ts`) | rien : la mécanique reste |
+| Les gages | engager quelqu'un pour porter, garder, guider, fabriquer (`rules/gages.ts`) | le gage ne dépend pas d'ici |
+| La condition d'une personne | cinq aisances, un travail, une dette (`condition.ts`) | elle ne dit pas où la personne dort |
+| Les quartiers | le plan d'une ville et ses genres de quartier (`ville/quartiers.ts` : `slum`, `craftsmen`, `merchant`, `patriciate`, `market`, `temple`, `administration`, `military`, `castle`, `gate`, `farm`…) | un quartier n'a pas de prix |
+| Les récompenses | la récompense d'une quête se négocie (V3.2-116) | elle ne regarde pas la bourse de qui l'offre |
+| Qui possède, le prix du travail | §5.3, §5.10 | les murs |
+
+### 10.2 Un seul facteur pour les services
+
+`facteurDesServices(ville, service, quartier, jour)` multiplie le prix des règles. Il se calcule à la lecture et ne se garde pas (ADR 0186). Il est **borné de 0,6 à 2** : plus serré que les denrées (0,5 à 3), parce qu'un service est surtout du travail et un toit, et que les prix de D&D doivent tenir.
+
+C'est le produit de cinq termes, chacun borné, chacun lu sur ce qui existe :
+
+| Terme | D'où il vient | Bornes |
+|---|---|---|
+| la richesse | la richesse de la ville rapportée à la moyenne du monde | 0,8 à 1,3 |
+| la taille | la taille du lieu, que les règles lisent déjà | village 0,9 · bourgade 1 · ville 1,1 |
+| les vivres | la moyenne des facteurs de prix des familles de vivres d'ici, **amortie** (racine carrée) : une disette monte le repas, pas d'autant | 0,7 à 1,7 |
+| l'affluence | une foire, un pèlerinage, une armée de passage (les passages de V4-215), une fête (§1.9) : les lits manquent | 1 à 1,3 |
+| le quartier | la table ci-dessous | 0,7 à 1,5 |
+
+Chaque service lit les termes qui le concernent :
+
+| Service | Richesse | Taille | Vivres | Affluence | Quartier |
+|---|---|---|---|---|---|
+| la nuitée | oui | oui | non | oui | oui |
+| le repas servi | oui | non | oui | oui | oui |
+| le train de vie | oui | oui | oui | non | oui, par le toit (§10.4) |
+| le bain, l'étuve | oui | oui | non | non | oui |
+| l'écurie | oui | non | oui (le fourrage : `grain`) | oui | non |
+| le passage (bac, barque, porte de nuit) | oui | non | non | oui | non |
+| un sort payant | **non** : les prix de V4-97 restent ceux des règles ; ce qui change est qui en lance ici (§8.7) | | | | |
+
+| Quartier (`WardKind`) | Facteur | Palier de vie qu'on y mène |
+|---|---|---|
+| `slum`, `gate`, `farm` | 0,7 | misérable ou pauvre |
+| `craftsmen`, `military` | 0,9 | pauvre ou modeste |
+| `market`, `temple` | 1 | modeste |
+| `merchant`, `administration` | 1,2 | confortable |
+| `patriciate`, `castle` | 1,5 | riche et au-delà |
+
+**Une crise en cours** ne demande pas de terme de plus : un siège ou une disette passent par les vivres, une épidémie par l'affluence qui tombe à 1 et par des auberges fermées (la quarantaine existe).
+
+**Les objets ne sont pas concernés.** Une épée suit la règle des denrées qui existe, pas ce facteur.
+
+### 10.3 Les gages : un seul chiffre pour trois usages
+
+`gageDuJour(ville, qualifié ou non)` est **le** prix d'une journée de travail ici : le gage des règles, fois le terme de richesse (0,8 à 1,3), fois le facteur du prix du travail du §5.10 (les bras qui manquent ou abondent, qui fixe le prix : ±30 %). Borné, au total, de 0,6 à 1,6.
+
+Ce même chiffre sert à trois endroits, et à eux seuls :
+- **la personne que le personnage engage** (`rules/gages.ts`) ;
+- **le personnage qui travaille** à la journée (V4-97, §5.11) ;
+- **la condition d'un PNJ** : ce que gagne quelqu'un qui vit de ses bras ici.
+
+**Le rapport de vie.** `rapportDeVie(ville)` est le gage non qualifié d'ici divisé par le coût, ici, d'une journée au palier « pauvre ». Dans la table des règles il vaut 1 : une journée de manœuvre paie tout juste une journée de vie pauvre. C'est la mesure qu'emploie Allen (le rapport entre ce qu'on gagne et ce que coûte de vivre ; relu par ses résumés, §10.8), ramenée à une personne et à un jour. En ville :
+- au-dessus de 1,3, qui travaille vit modestement et met de côté ;
+- entre 0,8 et 1,3, on tient ;
+- sous 0,8, une journée de travail ne paie plus une journée de vie : l'aisance de qui vit de ses bras descend d'un cran dans `condition.ts`, et les portes du secours (§5.5) s'emplissent.
+
+C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages atteint les gens : aucun autre effet sur la condition n'est ajouté. Les seuils sont un choix maison.
+
+### 10.4 Le logement
+
+**À qui sont les murs** : un axe fermé par ville, `landlord`, déduit comme les axes du §5.
+
+| `landlord` | Quand (la première ligne vraie) |
+|---|---|
+| `kin` | la résidence est `longhouse` (§4.3), ou la forme est `bands` ou `lineages` : on loge chez les siens, il n'y a pas de loyer |
+| `commons` | la terre est en `commons` (§5.3) : la commune attribue les maisons |
+| `crown` | l'emprise est à son plus haut, ou la ville est une place forte : on loge où l'on vous met |
+| `temple` | la forme est `temple` |
+| `houses` | la part des possédants (§5.4) passe un tiers, ou la ville passe cinq mille âmes : des maisons louent |
+| `self` | sinon : chacun a la sienne |
+
+**Sept façons d'avoir un toit**, liste fermée, de la plus sûre à la moins sûre :
+
+| Toit | Ce que c'est | Ce que cela coûte |
+|---|---|---|
+| `own` | sa maison | rien par jour ; l'impôt d'ici (§7.8) |
+| `kin` | chez les siens, selon la résidence du §4 | des obligations envers la maison |
+| `hall` | la maison de la guilde, du temple, de l'ordre, la caserne | en être ; un service |
+| `rent` | un loyer | le tiers du train de vie des règles au palier du quartier, fois les termes de richesse, de taille et de quartier (pas les vivres : un loyer ne suit pas le prix du pain) |
+| `lodger` | une chambre chez l'habitant | le quart ; pas de porte à soi |
+| `inn` | l'auberge, à la nuit | la nuitée |
+| `street` | dehors | rien ; le froid, le vol, et ce que la ville en pense |
+
+**Le loyer ne double pas le train de vie.** Le train de vie des règles couvre déjà le gîte : qui paie un loyer voit sa journée de train de vie diminuée d'autant, exactement comme une nuit payée à l'auberge l'est aujourd'hui (`logementPaye`). Le tiers et le quart sont un choix maison.
+
+**Dormir dehors** n'est pas un délit de plus : c'est une pratique qui se juge (mendier et vagabonder, §1.3), punie seulement là où la coutume la met au cran « punie » (§1.4), et chassée la nuit là où la trace « portes closes » existe.
+
+**Qui ne paie plus.** L'ordre est fixe, pour le personnage comme pour un PNJ, et chaque marche est un fait que le fil de vie (V4-273) lit :
+1. un mois d'arriérés : le propriétaire réclame ; une dette de créancier `person` (§5.8) ;
+2. deux mois : l'expulsion, par qui juge (§2.5) ; là où personne ne juge, par la force ;
+3. le toit descend d'une marche : de `rent` à `lodger`, puis à `hall` si une porte du secours s'ouvre pour cette personne (§5.5), sinon à `street` ;
+4. à la rue, la pression de `condition.ts` monte de quinze, comme pour qui est sans travail, et les pentes font le reste.
+
+`toitDe(personne)` se **déduit** pour un PNJ (son aisance, sa parenté, son métier, le `landlord` de la ville) ; seul le toit **du personnage** est gardé, avec sa partie (où il loge, ce qu'il doit).
+
+**Acheter.** Une maison vaut **quinze ans de son loyer** (choix maison), au facteur du quartier. Il faut le droit de posséder ici (§2.6), et un vendeur : on n'achète rien là où `landlord` vaut `kin`, `commons`, `crown` ou `temple`. Tenir un bien, le louer à son tour, l'entretenir : V4-292.
+
+### 10.5 Les récompenses
+
+La négociation existante (V3.2-116) garde la main. Ce qui s'ajoute est un **plafond**, lu sur qui paie : `bourseDuCommanditaire`.
+
+| Qui offre | Ce qu'il peut mettre au plus |
+|---|---|
+| une personne | un mois de son propre train de vie, d'après son aisance (`condition.ts`) ; une personne « dans la gêne » offre un service, un objet, un toit, pas des pièces |
+| une maison | une saison du train de vie de la maison |
+| une guilde, un temple, un ordre | une saison, fois sa force (l'institution) |
+| une ville, un État | une part de son trésor : rien quand il est sous zéro (§7.3), et alors une charge, un droit, une exemption |
+
+Une récompense au-delà du plafond n'est pas refusée par le moteur : elle est **promise et non payée**, ce qui est un fait de jeu (une dette du commanditaire envers le personnage, §5.8). L'expérience gagnée ne change pas.
+
+### 10.6 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Les prix affichés d'un lieu sont déjà multipliés ; la phrase de la ville dit pourquoi quand le facteur s'écarte (« tout est cher ici depuis la foire », « on loge pour rien, la moitié des maisons sont vides »). Le prix écrit à la main par le MJ sur une carte de prix **l'emporte toujours**, sans facteur.
+- **Se loger** : les sept toits, avec leur prix annoncé avant. Louer au mois dans un quartier ; prendre une chambre chez l'habitant (il faut que quelqu'un l'estime assez, ou payer d'avance) ; la maison de sa guilde ou de son temple s'il en est ; dormir dehors et en porter les suites.
+- **Choisir son quartier** change son train de vie, et le regard des PNJ comme le palier vécu le fait déjà.
+- **Travailler** au gage d'ici (§5.11) ; **engager** au même gage.
+- **Ne plus payer** : l'ordre du §10.4, annoncé à la première marche.
+- **Acheter une maison**, là où cela se vend.
+- **Négocier une récompense** : le commanditaire ne peut pas promettre plus que sa bourse sans s'endetter, et le moteur le sait.
+
+Les canaux (§31.5 de l'histoire) : décision du moteur (tous les prix, le plafond, l'expulsion), écran (les cartes de prix, le logis), fait pour la plume (la phrase de la ville).
+
+### 10.7 Deux villes, les mêmes services
+
+Les prix des règles, pour l'exemple : une nuitée modeste 5 pa, un repas modeste 3 pa, une journée de manœuvre 2 pa, une journée de vie pauvre 2 pa.
+
+| | **Brumeval**, riche, une foire en cours, quartier marchand | **Port-Cendre après l'ensablement**, ruinée, à moitié vide, quartier des portes, vivres rares |
+|---|---|---|
+| Facteur de la nuitée | 1,3 × 1,1 × 1,3 × 1,2 = 2,2, **borné à 2** : 1 po | 0,8 × 1 × 1 × 0,7 = **0,6** (borne) : 3 pa |
+| Le repas | 1,3 × 1 (vivres ordinaires) × 1,3 × 1,2 = 2 : 6 pa | 0,8 × 1,4 (vivres rares, amortis) × 1 × 0,7 = 0,8 : 2 pa 4 pc |
+| La journée de manœuvre | 2 pa × 1,3 × 1,1 (la guilde tient les prix) = 2 pa 9 pc | 2 pa × 0,8 × 0,8 (les bras abondent) = 1 pa 3 pc |
+| Une journée de vie pauvre (richesse, taille, vivres) | 2 pa × 1,3 × 1,1 × 1 = 2 pa 9 pc | 2 pa × 0,8 × 1 × 1,4 = 2 pa 2 pc |
+| Le rapport de vie | 1 : on tient | 0,6 : une journée de travail ne paie plus une journée de vie |
+| Le loyer d'un mois, quartier du marché | le tiers de trente journées modestes, × 1,3 × 1,1 : environ 14 po | × 0,8 : 8 po, et des maisons vides |
+
+À Brumeval le personnage paie cher et gagne bien. À Port-Cendre il loge pour presque rien et ne trouve pas à vivre de ses bras ; les gens qu'il y croise sont un cran plus bas dans l'aisance, et la maison de secours est pleine.
+
+### 10.8 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Kingdom Come Deliverance, le lit qu'on loue et la réputation qui change les prix ; à Mount and Blade, les prix qui suivent la prospérité d'une ville ; à Songs of Syx, le logement comme besoin de chacun. On laisse les prix qui flottent au jour le jour : ici un prix ne bouge que si la ville a changé.
+
+- **Le MJ garde la main** : tout prix écrit par lui l'emporte ; un champ optionnel du bloc `settlement` fixe le facteur des services ou le `landlord`.
+- **Un réglage de monde, `services`** : `simple` (défaut : la table des règles, comme aujourd'hui) ou `vivants`.
+- **Le poids** : rien dans l'instantané, rien dans l'histoire ; tout se calcule à la lecture, pour la ville où l'on est. Avec la partie : où loge le personnage et ce qu'il doit, quelques octets.
+- **Aucune couche nouvelle.**
+- **Le code** : V4-349 (le facteur des services, le gage du jour, le rapport de vie), V4-350 (le logement : à qui sont les murs, les toits, qui ne paie plus), V4-351 (les prix, le logis et les récompenses en jeu).
+
+**Les sources.** Relu ce jour (30 décembre 2026) par ses résumés en ligne : Allen 2001, « The Great Divergence in European Wages and Prices » (le *welfare ratio* : ce qu'on gagne en un an, à 250 jours de travail, divisé par le coût d'un panier de subsistance pour une famille ; ses paniers sont discutés). On en prend l'idée d'un rapport, pas ses chiffres. De mémoire, non relus : Braudel, les séries de Beveridge, les jeux. **Choix maison** : les bornes, les cinq termes, les facteurs de quartier, le tiers et le quart du loyer, les quinze ans d'une maison, les plafonds de récompense.
+
+---
+
+## 11. La guilde d'aventure (V4-290)
+
+Une maison où l'on affiche ce que ni le prince ni la garde ne traitent, où l'on prend rang, où l'on forme une compagnie. Elle n'est pas posée sur le monde : elle **naît** d'un besoin que l'histoire montre, elle a des intérêts, des rivales, et elle peut tomber. Un réglage de monde borne ce que l'histoire a le droit d'en faire.
+
+### 11.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les quêtes | proposées, acceptées, suivies, échouées par le moteur (`rules/soloQuests.ts`) ; trois enjeux (`modeste`, `serieux`, `grand`) ; sept vérifications d'étape (`have_item`, `npc_dead`, `reach_location`, `talked_to`, `item_given`, `threat_destroyed`, `intrigue_foiled`) ; une échéance ; l'affiche à somme annoncée (`notice_quest`) ; la récompense négociée et le budget de qui donne (`rules/questReward.ts`) | un rang de quête ; un tableau comme lieu ; une quête qu'une autre compagnie peut prendre |
+| Le renom | hauts faits à quatre gravités (`mineur` à `legendaire`), rumeurs, surnom, humeur de la ville (`src/core/reputation/`) | un renom auprès d'un corps |
+| Les compagnons | un compagnon bâti comme un personnage joue son tour (V4-177) ; la relève (ADR 0130) ; les personnes à gages (V4-97) | une compagnie : qui mène, qui partage quoi, qui part |
+| Les gens d'armes | les bandes de genre `mercenaires` (`worldgen/bandes.ts`), nées d'un licenciement | des compagnies qui prennent des contrats de chasse et non de guerre |
+| Ce qui menace | cinq genres de menace, quatre étapes, cinq réponses de la ville dont **la prime** (`bounty`), le danger par étape (0,5 · 2 · 4 · 6) (`src/core/threats/`) ; bandes ; lieux d'aventure (V4-43) | qui répond à la prime |
+| Les institutions | dix institutions par ville et leur page de faction (`worldgen/societe.ts`) ; les corps de plusieurs villes (§3.5) | une maison d'aventure |
+
+Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au catalogue, un genre de corps, un rang déduit et un lieu.
+
+### 11.2 D'où elle vient
+
+**La maison d'aventure** est une onzième institution de ville, `adventurers_hall`, ajoutée à la fin du catalogue (l'ordre gardé ne change pas). Elle naît d'un fait que le moteur tient déjà : une ville qui a répondu **deux fois en vingt ans** à une menace par la prime (`bounty`), ou qui a une bande ou un lieu d'aventure à moins de deux jours depuis dix ans, garde son panneau. La cause s'écrit au journal (« après la seconde prime sur les morts du gué, le conseil a laissé le panneau »). Sa force, de 0 à 1 comme toute institution, monte d'un pas à chaque prime payée et s'use de 0,05 par décennie sans menace : une région pacifiée perd sa maison en deux générations.
+
+**La guilde** est un corps au sens du §3.5, de genre `adventurers_guild`, ajouté à la fin de la liste des corps. La règle du §3.5 s'applique telle quelle : la même institution forte (0,5 ou plus) dans trois villes de deux États, reliées, depuis vingt ans, se donne un siège. Avant cela, chaque maison est seule, et son rang ne vaut que chez elle.
+
+**Sa place dans chaque État** se déduit, première ligne vraie :
+
+| Statut | Quand | Ce que cela change |
+|---|---|---|
+| `banned` interdite | l'emprise mobilise tout le monde (`reach`), ou les pouvoirs sont en une main et la levée est `paid` ou `caste` (§7.5) : nul ne porte les armes hors du trône ; ou la guilde a pris part à une contestation perdue | la maison ferme ; ce qu'il en reste suit la règle de l'envers (§6.3), genre `dissent` : un panneau sous le manteau, à un degré de l'ombre |
+| `state_run` tenue par l'État | `powers` en une main et `reach` surveille ; ou le trésor paie les primes depuis dix ans | l'État nomme qui la tient, lit le registre, peut appeler les rangs à la guerre (§11.9) |
+| `chartered` à charte | une société `merchant` ou `scribal`, ou une loi écrite forte (`law` haute) | une charte : la guilde verse le dixième de ses parts au trésor (un revenu de plus, §7.2) et ses membres ont des droits (§11.5) |
+| `tolerated` tolérée | tout le reste | aucun droit, aucune taxe ; la garde regarde ailleurs |
+
+Elle est un **groupe** (§2.2) : une loi peut la léser (un plafond des gages, le désarmement), elle peut contester, réclamer sa charte, être chassée. Ses rivales sont les compagnies de mercenaires (elles prennent les mêmes bras), la garde (une prime est un aveu) et l'ordre militaire (il tient déjà les routes : là où un ordre militaire est fort, la maison naît deux fois moins vite, choix maison).
+
+**Elle peut tomber** : sa charte retirée ; une faillite (trois primes dues et non payées par ses commanditaires, §10.5) ; un scandale (une compagnie de haut rang convaincue d'un crime, connu dans trois villes) ; la paix, par usure.
+
+### 11.3 Le réglage du monde
+
+Un réglage, `guilde`, cinq crans. Il **borne** ce que l'histoire peut faire naître ; il ne crée rien d'un coup.
+
+| Cran | Ce que l'histoire peut faire | Ce que l'on voit en jeu |
+|---|---|---|
+| `none` aucune (défaut : le monde d'aujourd'hui) | rien ; la prime reste une réponse de la ville, sans lendemain | des affiches isolées, comme aujourd'hui |
+| `mercenary` mercenariat seul | la maison ne naît pas ; les primes sont prises par les bandes `mercenaires` et par qui passe | un panneau à la maison de ville ; on se loue à qui paie ; aucun rang |
+| `small` à petite échelle | la maison naît, mais jamais le corps | quelques villes ont leur maison ; un rang n'y vaut que sur place |
+| `regional` régionale | le corps naît ; il n'ouvre de maison que dans les États où il est à charte ou tenu | une guilde dans certains pays, inconnue ou interdite ailleurs |
+| `everywhere` partout | le seuil de naissance tombe à une seule prime ; un corps né ouvre un comptoir, en dix ans, dans toute ville reliée d'au moins un bourg, sauf là où il est interdit | une plaque reconnue presque partout |
+
+**En cours de partie.** Monter le cran ne réécrit pas le passé : au pas suivant, les villes qui remplissent déjà la condition (leurs primes passées sont au journal) voient naître leur maison, avec cette cause. Baisser le cran ne supprime aucun fait : les maisons cessent d'être lues, la salle redevient une taverne, la plaque un souvenir, et le journal garde tout. C'est réversible.
+
+### 11.4 Les lieux
+
+La taille suit la force de l'institution et la taille de la ville. Trois formes, fermées :
+
+| Forme | Où | Ce qu'on y trouve |
+|---|---|---|
+| `board` le panneau | un village, ou une force sous 0,3 | des affiches clouées à la maison commune ou à l'auberge ; personne ne tient de registre ; on se fait payer par qui a affiché |
+| `counter` le comptoir | un bourg, ou une force de 0,3 à 0,6 | une table chez un tenancier qui tient le registre, paie les primes, rachète les dépouilles courantes |
+| `hall` la salle | une grande ville et une force au-dessus de 0,6 ; le siège en est toujours une | le comptoir, le tableau, la salle commune (un toit, §10.4), la salle d'armes, le change du butin, le soin (une porte du soin, §7.7), le coffre, la salle des examens, les archives |
+
+Ce sont des lieux du plan de la ville, tirés à graine fixe comme les autres, dans le quartier que leur forme appelle. Le MJ peut écrire ou retirer la maison d'une ville (§11.12).
+
+### 11.5 Les rangs
+
+Sept rangs, en données : des clés `rank_1` à `rank_7`, des libellés par monde et par langue (§1.10). Trois jeux de libellés sont fournis : les lettres (E, D, C, B, A, S, SS, le défaut), les métaux (fer, cuivre, bronze, argent, or, mithral, adamantium), les noms (novice, juré, compagnon, vétéran, maître, héros, légende).
+
+**Ce qu'un rang mesure** : des quêtes de guilde réussies et leur poids. Pas le niveau, pas la richesse, pas le renom de rue. Le rang est **déduit** des faits au journal de la partie (règle 16) : rien d'autre n'est gardé que ces faits et les épreuves passées.
+
+**Le rang d'une quête** vient du danger du fait dont elle sort, lu comme le facteur de puissance le plus haut de ce qu'on y affronte, ou le DD le plus haut quand on n'y affronte personne :
+
+| Rang | Danger de la quête | Palier de D&D pour une compagnie de quatre | Points | Seuil pour y monter | Épreuve |
+|---|---|---|---|---|---|
+| E | FP ½ au plus, ou aucune opposition | niveaux 1 et 2 | 1 | l'inscription | aucune |
+| D | FP 1 à 2 | niveaux 3 et 4 | 2 | 10 | aucune |
+| C | FP 3 à 5 | niveaux 5 à 8 | 4 | 30 | une quête de rang C menée sous les yeux d'une personne de la guilde, qui suit et ne se bat pas |
+| B | FP 6 à 9 | niveaux 9 à 12 | 8 | 80 | aucune |
+| A | FP 10 à 14 | niveaux 13 à 16 | 16 | 200 | une quête donnée par le siège, hors de sa ville |
+| S | FP 15 à 19 | niveaux 17 à 20 | 32 | 500 | nommé par le siège après un haut fait `marquant` accompli pour la guilde et connu dans trois villes |
+| SS | FP 20 et plus | niveau 20, à plusieurs | 64 | pas de seuil | nommé après un haut fait `legendaire` ; trois vivants au plus par guilde |
+
+Les quatre paliers de jeu de D&D (1 à 4, 5 à 10, 11 à 16, 17 à 20) se retrouvent aux passages D vers C, B vers A et A vers S, qui sont les trois rangs à épreuve. Les étapes d'une menace donnent leur rang sans table de plus : les signes (danger 0,5) E, les premières victimes (2) D, les routes coupées (4) C, le lieu perdu (6) B.
+
+**Les garde-fous.**
+- Le comptoir ne donne pas une quête de plus d'un rang au-dessus de celui de la compagnie. Une quête d'un rang au-dessus est donnée avec l'avertissement dit.
+- Le rang d'une compagnie est celui de son **deuxième** membre le plus haut : une seule personne de rang A ne fait pas passer trois novices devant un dragon. Une compagnie de moins de trois est annoncée « à court de bras » : l'avertissement baisse d'un rang, le comptoir ne refuse pas.
+- Une quête de deux rangs ou plus sous le sien ne rapporte aucun point.
+- **Échouer** retire la moitié des points de la quête ; **abandonner** avant l'échéance, en le disant au comptoir, en retire le quart et coûte la caution (un dixième de la prime, versée en prenant l'affiche). Deux échecs de suite à son rang : mise à l'épreuve, une quête du rang en dessous avant d'en reprendre une.
+- On ne descend pas de rang par les points. On le perd d'un coup : plaque brisée pour un crime jugé, un abandon de compagnie en danger connu, une fausse plaque.
+
+**La plaque** est une pièce d'identité : le nom, le rang, la maison d'inscription. Elle vaut appartenance au rang d'« hôte protégé » (§2.6) dans un État où la guilde est à charte ou tenue. Porter celle d'une autre personne, ou une fausse, est une tromperie que la loi juge déjà (`fraud`) ; aucun délit nouveau. Rapporter au comptoir la plaque d'une personne morte est un geste reconnu, payé, et un fait.
+
+**Ce qu'un rang ouvre.** Les droits ne valent que là où le statut le permet.
+
+| Rang | Partout où la guilde existe | En plus, à charte ou tenue par l'État |
+|---|---|---|
+| E | le tableau, la salle commune au prix du toit `hall` | rien |
+| D | le rachat des dépouilles au prix de la ville, l'identification d'un objet à prix dit | le passage aux portes sans taxe d'entrée |
+| C | un crédit au coffre : un mois de train de vie (une dette de créancier `guild`, §5.8) ; les archives sur un lieu d'aventure | le port des armes en ville là où la loi le réserve |
+| B | le logement à la salle ; prendre une personne à former (V4-275) | être jugé par la guilde pour une faute de métier (§2.5) |
+| A | examiner ; ouvrir un comptoir (V4-292) | une audience auprès de qui gouverne |
+| S | plus de cotisation ; le renom précède dans tout le pays (§9) | être appelé par l'État, et pouvoir dire son prix |
+| SS | une voix au conseil du siège | être une personne qui pèse (V4-267) |
+
+**Pour un PNJ**, le rang se tire à graine fixe à la découverte, d'après son niveau, son âge et la maison : il n'est jamais gardé. La pyramide est dite une fois : sur cent inscrits d'une salle, environ 55 E, 25 D, 12 C, 5 B, 2 A, 1 S ou au-dessus (choix maison).
+
+### 11.6 Le tableau : les quêtes viennent du monde
+
+Le tableau d'une maison est une **vue calculée** : la liste des faits que le moteur tient, à portée de la maison (un jour de route pour un panneau, trois pour un comptoir, tout le pays pour une salle), qui ont un commanditaire capable de payer (§10.5). Rien n'est tiré d'un générateur à part, et le tableau n'est pas gardé : seuls le sont la prise d'une affiche et son issue, qui sont des faits.
+
+Douze genres, fermés. Chacun dit le fait dont il sort et comment le moteur constate la réussite :
+
+| Genre | Le fait du moteur | Qui paie | Constaté par |
+|---|---|---|---|
+| `bounty_band` une bande sur une route | une bande (V4-216) qui touche la ville | la ville, une guilde marchande | **à créer** `band_broken` |
+| `threat` un fléau, un repaire | une menace active (V4-240), au rang de son étape | la ville (réponse `bounty`), un temple | `threat_destroyed` |
+| `escort` un convoi à mener | un approvisionnement négocié (§3.7), une route peu sûre (V4-289) | qui vend ou qui achète | **à créer** `convoy_arrived` |
+| `survey` un lieu à reconnaître | un lieu d'aventure connu et non visité (V4-43, V4-291) | la guilde, une école, une maison | `reach_location`, puis `talked_to` au retour |
+| `hunt` une bête | une espèce dangereuse du biome (V4-71 à 76), un dégât aux troupeaux | des gens de la terre, pauvrement | `have_item` (la preuve) |
+| `gather` une plante, un minerai, une pièce de bête | une denrée rare ici et présente dans un biome à portée (V4-77 à 81) | un atelier, une personne qui soigne | `item_given` |
+| `missing` une personne disparue | un tort ou une disparition (V4-235, `intrigues/wrongs.ts`) | la maison de la personne | `talked_to`, `reach_location` ou `npc_dead` |
+| `inquiry` une enquête | une intrigue en cours (V3.2-112) dont une victime a les moyens | la victime | `intrigue_foiled` |
+| `delivery` un pli, un objet à porter | un lien entre deux personnes de deux villes (famille, dette, négoce) | l'expéditeur | `item_given` |
+| `guard` une garde à tenir | une foire, un pèlerinage (V4-215), une noce de grande maison | qui reçoit | l'échéance passée sans le tort redouté |
+| `rescue` une compagnie perdue | une quête prise par une autre compagnie et dont l'échéance est passée sans retour (§11.8) | la guilde | `talked_to` (vivants), ou `have_item` (les plaques) |
+| `call` l'appel d'urgence | une menace à l'étape des routes coupées ou du lieu perdu, un siège, un fléau | la ville ou l'État, sur son trésor | selon le fait ; tous les rangs sont appelés |
+
+Deux vérifications sont à créer (`band_broken`, `convoy_arrived`) ; les autres existent.
+
+- **L'échéance** est celle du fait : une menace passe à l'étape suivante à sa date, un convoi part tel jour. Passé ce jour, l'affiche tombe et le monde a continué.
+- **Le prix** est la bourse du commanditaire (§10.5), moins la part de la guilde. Une ville au trésor vide affiche une prime qu'elle ne paiera pas : c'est dit par le registre à qui sait le lire (rang C), et c'est une dette si l'on y va quand même.
+- **D'autres peuvent la prendre** (§11.8). Une affiche prise disparaît du tableau.
+- **Réussir écrit un fait qui pèse** (V4-220) : la menace détruite, la bande brisée, le convoi arrivé changent la ville, par les règles qui existent. La guilde n'ajoute aucun effet à elle.
+- **Ce que la guilde refuse.** Elle n'affiche pas ce que la loi du lieu punit, ni ce qu'elle juge indigne d'après les valeurs de son siège (tuer une personne nommée, prendre quelqu'un en servitude là où c'est impensable). Ces demandes existent quand même : elles s'affichent sous le manteau, par la règle de l'envers (§6), sans rang et sans caution.
+
+### 11.7 Les compagnies
+
+**Une compagnie** est un groupe gardé avec la partie : un nom, qui mène, ses membres, son mode de partage, sa caisse. Celle du personnage et celles qu'il croise suivent les mêmes règles.
+
+**Quatre façons d'en être.**
+
+| Façon | Ce qu'il faut | Ce que cela donne |
+|---|---|---|
+| inviter une personne rencontrée | elle est libre (son fil de vie, V4-273), son amitié et sa confiance passent le seuil des demandes (34, celui de V4-49), ou sa condition la pousse à accepter un contrat (elle est « dans la gêne ») ; son rang n'est pas à plus de deux du sien | un membre, avec ses valeurs et ses raisons |
+| poser une annonce | une maison de guilde ; un jour d'attente | un à trois candidats tirés à graine fixe parmi les inscrits de la maison ; plus le rang et le renom du personnage sont hauts, meilleurs ils sont |
+| postuler à une compagnie qui recrute | elle a une place ; qui la mène juge le rang, le renom et l'accord des valeurs | le personnage **n'y mène pas** : les quêtes lui sont proposées, il suit ou il part |
+| engager à gages | de quoi payer (V4-97, au gage du jour, §10.3) | une personne à gages, pas un membre : aucune part, aucune voix, et elle ne suit pas dans un lieu de rang B ou plus sans prime |
+
+**Le partage**, quatre modes fermés, choisis à la fondation et changés d'un commun accord : `equal` à parts égales ; `leader_double` deux parts à qui mène ; `wages` des gages fixes, le reste à qui mène ; `common_chest` tout à la caisse, dont on vit. La part de la guilde (un dixième de la prime, un vingtième au rang S) et la cotisation (une journée de train de vie modeste par mois, par membre) se retirent avant.
+
+**Ce qui tient, ce qui casse.** Chaque membre juge les quêtes prises et les gestes de la compagnie d'après ses valeurs, par le jugement des hauts faits qui existe (`jugementDuHautFait`). Sa **loyauté** (un agrégat de 0 à 1, gardé avec la compagnie) monte avec les parts payées, les quêtes réussies, un sauvetage ; elle baisse avec une part due, une quête qui heurte ses valeurs, un membre laissé derrière.
+
+| Loyauté | Ce que fait la personne |
+|---|---|
+| au-dessus de 0,6 | elle suit, même dans le pire |
+| de 0,3 à 0,6 | elle dit son désaccord, refuse une quête qu'elle juge indigne |
+| sous 0,3 | elle part à la prochaine ville, en le disant |
+| sous 0,15, **et** une dette lourde ou une valeur d'appât, **et** un butin de plus d'un an de son train de vie | elle trahit : elle part avec sa part et plus, ou vend la compagnie. C'est un fait, jugé par la loi et par la guilde |
+
+**La mort** est définitive, comme pour le personnage. La part de la personne morte va à qui hérite d'elle (l'axe `inheritance`, §4), sa plaque au comptoir. Si le personnage meurt, la relève par un compagnon existe déjà (ADR 0130) : la compagnie continue.
+
+**Combien, et à quel coût.** Trois compagnons au plus jouent leur tour auprès du personnage : c'est la compagnie de quatre sur laquelle les dangers de D&D sont réglés. Au-delà, les membres restent à la ville, prennent des quêtes de leur côté (résolues comme celles des rivales, §11.8) ou suivent « à la suite », sans tour. Le coût par tour d'un compagnon est celui de V4-177 : sa décision vient du moteur (son but de combat, la liste fermée d'actions), sans appel de modèle. Son geste est dit par la plume (thème 15), une phrase, ce qui ne grossit pas le récit demandé au modèle. Le temps réel par tour à quatre **n'a pas été mesuré** : c'est un critère du ticket de code.
+
+### 11.8 Les autres gens d'aventure
+
+Chaque maison a ses compagnies, tirées à graine fixe à la découverte : aucune au panneau (ou une de passage), une ou deux au comptoir, trois à six à la salle. Leurs membres sont des personnes de la ville au fil de vie, avec un rang, des valeurs, une manière (prudente, vénale, loyale, téméraire, dévote : cinq, lues sur les valeurs de qui mène).
+
+**Elles prennent des quêtes.** À chaque jour de jeu, dans la ville où l'on est et ses voisines, chaque compagnie libre prend à graine fixe une affiche de son rang. L'issue se calcule à l'échéance, sans jouer le combat :
+
+| Rang de la compagnie, face à celui de la quête | Réussit | Si elle échoue |
+|---|---|---|
+| un rang au-dessus ou plus | 9 fois sur 10 | elle rentre |
+| le même | 7 sur 10 | une fois sur trois, un mort ; sinon elle rentre |
+| un rang en dessous | 4 sur 10 | une fois sur deux, elle ne rentre pas : une quête `rescue` s'affiche |
+
+(Choix maison, à régler au banc.) L'issue est un fait : la menace est détruite ou elle passe à l'étape suivante, et la ville change par les règles qui existent. Loin du personnage, rien n'est suivi compagnie par compagnie : la seule chose que l'histoire lit est la force de la maison, qui rend la réponse `bounty` plus sûre (de moitié à force 1, choix maison ; cet effet attend le banc V4-262).
+
+**Les noms.** Une compagnie de rang A ou plus est connue dans son pays : ses hauts faits courent par les voix du §9. Les rangs S et SS sont des personnes qui pèsent (V4-267). Le passé en a aussi : la personne qui a fondé le siège, un rang SS disparu, une compagnie perdue dans un lieu d'aventure que l'on peut retrouver, avec ses plaques. Ce sont des figures de l'histoire (V3.2-199), nées de faits au journal (la première prime, le fléau vaincu), et leurs récits se déforment par les conteurs (V4-45). Aucune n'est écrite d'avance.
+
+### 11.9 Ce que l'auteur n'avait pas cité, trié
+
+| Sujet | Sort |
+|---|---|
+| L'inscription | prise : une semaine de train de vie modeste, un nom, un garant ou une épreuve de rang E |
+| La cotisation, la part de la guilde | prises (§11.7) : c'est ce dont elle vit |
+| L'échec et l'amende | pris : la caution (§11.5) |
+| L'usurpation de rang, les fausses plaques | prises : `fraud`, plaque brisée |
+| Le rachat des dépouilles, l'identification | pris, aux rangs D (§11.5) ; les prix sont ceux de la ville (§10) |
+| Le sauvetage d'une compagnie perdue | pris : le genre `rescue` |
+| Les quêtes interdites | prises : sous le manteau (§11.6) |
+| L'appel d'urgence | pris : le genre `call`. Refuser un appel sans raison coûte les points d'une quête de son rang |
+| La guerre | prise, d'après le statut : `state_run`, les rangs C et plus sont une levée de plus (§7.5), de petite force et de loyauté basse ; `chartered`, la charte dit neutre, et la guilde garde les routes ; `tolerated`, les compagnies se louent comme des mercenaires |
+| La retraite, les anciens | prise : une personne de rang B ou plus qui se retire devient instructrice à la salle (un maître au sens de V4-275) ou tient un comptoir |
+| Les querelles avec la garde et les mercenaires | prises : ce sont des groupes rivaux (§11.2), la contestation du §2.9 suffit |
+| L'assurance, la rançon | **laissées** : la caisse de compagnie et l'héritage couvrent le besoin ; à rouvrir si l'usage le demande |
+| Un classement des compagnies, des tournois | **laissés** : rien dans l'histoire ne les appelle encore |
+
+**La face sombre**, qui découle des règles et n'est pas un décor. La pyramide du §11.5 et la table du §11.8 disent que la plupart des rangs E ne montent pas, et qu'une part meurt dans l'année. La guilde vit du dixième, y compris sur les quêtes qui tuent. Ses inscrits viennent d'abord de qui n'a plus rien (`condition.ts` : sans toit, sans travail), et une ville au rapport de vie bas (§10.3) en fournit davantage. Un régime peut s'en servir : y envoyer ses indésirables, lire le registre pour savoir qui porte les armes, appeler les rangs au lieu de payer une armée. Le récit a le droit de le montrer ; rien n'est caché au MJ.
+
+### 11.10 À l'écran
+
+Trois esquisses.
+
+**A. Un onglet « Guilde » dans le volet « Réputation »** (recommandée). Le rang est un renom auprès d'un corps : il vit avec le reste du renom.
+
+```
+Réputation   [ La rue ]  [ Hauts faits ]  [ Guilde ]
+────────────────────────────────────────────────────
+Rang  D   ·  maison de Brumeval  ·  guilde à charte
+▓▓▓▓▓▓▓▓░░░░░░░░  18 / 30 vers C   (épreuve à passer)
+
+Quêtes en cours
+  C  Les morts du gué            échéance : 4 jours
+  D  Un pli pour Orsène          échéance : 9 jours
+
+Compagnie « les Trois Lanternes »    parts égales
+  Maëre      rang D   suit volontiers
+  Odran      rang E   n'aime pas la dernière quête
+  Caisse 42 po · cotisation payée jusqu'au 3 du mois
+```
+
+**B. Un écran « Compagnie » à part**, à côté de la fiche. Plus de place pour les membres ; mais un écran de plus à tenir, et le rang séparé du renom.
+
+**C. Tout dans la scène** : aucune page, le rang et la compagnie se lisent en parlant au comptoir. Le plus sobre ; mais on ne retrouve pas ses quêtes loin d'une maison.
+
+**Le tableau n'est dans aucun menu** : c'est un objet du lieu. On le lit en y allant, ce qui est un geste du tour ; la liste s'affiche alors comme une demande (la première des sept formes de `specs/grammaire-des-mecaniques.md`), une ligne par affiche : rang, titre, somme, échéance, commanditaire. La loyauté d'un membre n'est jamais montrée en chiffre : une phrase.
+
+**Ce que le personnage peut faire**, et tout PNJ de même : s'inscrire, prendre et rendre une affiche, afficher lui-même une quête et la payer, passer une épreuve, fonder, rejoindre et quitter une compagnie, racheter et vendre au change, emprunter au coffre, tenir un comptoir et siéger (V4-292), tricher sur son rang, prendre ce qui s'affiche sous le manteau.
+
+**Le canal de chaque fait** (§31.5 de l'histoire) : la naissance et la chute d'une maison ou de la guilde, un événement de ville et une nouvelle ; l'issue d'une quête prise par d'autres, un événement de ville ; le rang et la compagnie, l'écran ; le désaccord d'un membre, un fait de la plume ; les légendes, le récit des conteurs.
+
+### 11.11 Un exemple, de bout en bout
+
+Réglage `regional`. Brumeval, ville marchande, a payé deux primes en douze ans contre le repaire des collines : sa maison naît (force 0,3, un comptoir). Vingt ans plus tard, trois villes de deux États ont une maison forte : la guilde se donne son siège à Brumeval, à charte, et verse son dixième au trésor. À Orsène, où les pouvoirs sont en une main, elle est tenue par l'État.
+
+Le personnage, niveau 3, s'inscrit à Brumeval : une semaine de train de vie, rang E. Le tableau montre quatre affiches, toutes nées du monde : un pli pour Orsène (E), des loups sur les troupeaux des Hauts-Prés (E), une plante que l'atelier de teinture ne reçoit plus depuis la route coupée (D), et les morts du gué, une menace à l'étape des premières victimes (D, prime de la ville). Il prend les loups et le pli : 2 points. Il invite Maëre, rencontrée à l'auberge, dans la gêne depuis la fermeture de son atelier : elle accepte, parts égales.
+
+Pendant ce temps une compagnie de rang D prend les morts du gué. Au septième jour elle n'est pas rentrée (4 sur 10, puis une fois sur deux) : la menace passe à l'étape des routes coupées, le prix du grain monte à Brumeval par la règle qui existe, et deux affiches paraissent : la menace, au rang C désormais, et un `rescue` de rang C payé par la guilde. Le personnage, rang E, ne peut prendre ni l'une ni l'autre au comptoir. Il peut y aller sans affiche : s'il rapporte les plaques, le fait est reconnu et payé, sans points.
+
+### 11.12 Ce qu'on prend aux jeux, la main du MJ, le poids, le code, les sources
+
+**Aux jeux** (de mémoire, pour la méthode, sans rien en reprendre de nommé) : à The Witcher 3, chaque contrat a une histoire locale et une victime ; à Monster Hunter, le rang ouvre les quêtes et se passe par une quête d'examen ; à Battle Brothers et Wartales, la compagnie comme caisse, soldes et humeurs ; à Darkest Dungeon, la mort qui reste et le bourg qui en vit ; à Dragon's Dogma, des compagnons recrutés dans le monde ; à Kenshi, recruter qui l'on croise. On laisse les quêtes sans fin tirées d'un générateur, et le rang qui suit le niveau.
+
+- **Le MJ garde la main** : la page de faction de la maison et celle de la guilde (V4-39) se corrigent à la main ; un champ optionnel du bloc `settlement` pose ou retire une maison et sa forme ; une quête écrite par le MJ s'affiche au tableau avec le rang qu'il lui donne. Ce qui est écrit l'emporte.
+- **Le réglage** : `guilde`, cinq crans, `none` par défaut (§11.3).
+- **Le poids.** Dans l'histoire : une institution de plus par ville (un nombre, déjà prévu par le catalogue) et un corps par guilde (quelques dizaines d'octets, rarement plus de deux ou trois par monde). Avec la partie : la compagnie du personnage, les affiches prises et leurs issues. Les compagnies rivales, les rangs des PNJ et le tableau sont recalculés.
+- **Aucune couche nouvelle** (V4-261) : la maison vit dans la couche des institutions, la guilde dans celle des corps du §3.
+- **Le code** : V4-352 (la maison et la guilde dans l'histoire, le statut, le réglage), V4-353 (les rangs et le tableau), V4-354 (les compagnies, la sienne et les autres), V4-355 (la guilde en jeu : lieux, plaque, onglet). Ce qui change l'histoire simulée (V4-352, et l'effet sur la prime) attend le banc V4-262.
+
+**Les sources.** Les quatre paliers de jeu et le facteur de puissance sont ceux des règles (SRD 5.2.1). Les jeux sont cités de mémoire. **Tous les chiffres de cette section sont des choix maison** : seuils de points, part de la guilde, chances de réussite, pyramide des rangs. Aucun n'a été mesuré ; ils sont à régler en partie réelle.
+
+---
+
+## 12. La place du personnage : posséder, appartenir, tenir, fonder, régner (V4-292)
+
+Les onze sections qui précèdent décrivent une société du point de vue du monde. Celle-ci la relit du point de vue de la personne qui joue. Le cap dit « la liberté d'abord » ; l'auteur a posé deux règles le 30 décembre : **la symétrie** (ce qu'un PNJ peut être, le personnage peut le devenir, avec les mêmes règles et les mêmes chiffres) et **la gestion voulue, jamais imposée** (qui ne veut pas gérer délègue ou n'y touche pas, et le monde tourne). Décision : ADR 0213. Code : V4-293 à V4-301, écrits d'avance et réajustés ici.
+
+### 12.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| L'argent | acheter, vendre, vivre du négoce (V4-86), le train de vie et les gens à gages (V4-97), fabriquer (V4-89) et l'écran de l'atelier (V4-212) | rien qui dure sans le personnage |
+| Les siens | une famille calculée, se marier (V4-238, V4-49), un compagnon, la relève (ADR 0130) | une maison qu'on mène |
+| Le renom | hauts faits, surnoms, humeur de la ville | un rang, une charge |
+| Appartenir | rejoindre une bande (`join_gang`) | tout le reste |
+| Peser sur le monde | huit faits fermés (`sim/faits.ts` : mort de notable, réserves détruites, richesse déplacée, bande touchée, captifs libérés, choc de régime, fléau porté, haut fait) | tenir quelque chose |
+| Les bastions | absents du SRD 5.2.1 (`docs/couverture-regles-generales.md`) ; une règle personnelle de l'auteur | un accord avec la propriété simulée |
+
+Aucun mot dans le noyau sur un bien, une charge, un titre ou un domaine du personnage.
+
+### 12.2 Une fonction : une donnée, un calcul
+
+Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des gens, un corps, une charge. Neuf fonctions, fermées. Chacune a les mêmes cinq choses : des **leviers** (ce qu'on y décide, en liste fermée), des **recettes**, des **coûts**, des **risques**, et ce que **la loi du lieu** exige pour la tenir.
+
+| Fonction | Ce qu'on tient | Leviers | Règle posée par |
+|---|---|---|---|
+| `household` mener une maison | son foyer, ses proches | qui vit sous le toit, les unions qu'on arrange, ce qu'on donne à qui, la résidence | §4 |
+| `owner` posséder | une maison, une terre, un navire, un troupeau, des parts | habiter, louer (à qui, combien), entretenir, vendre, hypothéquer | §5, §10.4 |
+| `keeper` tenir une affaire | un atelier, une échoppe, une auberge | quoi produire, à quel prix, quels stocks, investir dans l'outil | §5, V4-89, V4-86 |
+| `employer` employer | des personnes | embaucher, renvoyer, les gages, former, les conditions | §5.2, §10.3 |
+| `company` mener une compagnie | une compagnie d'aventure, une bande, un navire armé | les contrats, le partage, qui entre et sort | §11.7, V4-216 |
+| `master` mener un corps | une guilde, un temple, une école, un comptoir, un refuge | ses règles, qui est reçu, ses prix, ce qu'il réclame au pouvoir | §3.5, §5.7, §6.6, §8, §11 |
+| `office` tenir une charge | juger, commander la garde, percevoir, siéger au conseil | ce que la charge permet, et rien d'autre : une peine, une patrouille, une remise, une voix | §2.4, §2.5, §7 |
+| `lord` tenir un fief | une terre et ses gens, de quelqu'un au-dessus | l'impôt local, la justice basse, la levée, les corvées, ce qu'on doit au-dessus | §2, §5, §7 |
+| `ruler` régner | un État, ou sa régence | les lois et les édits, l'impôt et la dépense, les pactes, la guerre, les nominations | §2, §3, §7, V4-87 |
+
+**Le calcul est le même, qui que ce soit.** `compteDeSaison(fonction, titulaire, ville, graine)` rend recettes, coûts et incidents de la saison. Il ne sait pas si le titulaire est le personnage. C'est le test de la symétrie : la même fonction, tenue par le personnage puis par un PNJ, avec la même graine et les mêmes décisions, rend les mêmes comptes.
+
+**Le pas est la saison**, jamais le tour : rien de tout cela ne ralentit le jeu. Il se rattrape à l'arrivée, comme la ville.
+
+**Où cela se range.** Pour un PNJ, tenir une fonction se **déduit** : l'aubergiste tient l'auberge, le titulaire d'un siège (`specs/histoire-du-monde.md` §33) tient sa charge. Rien n'est gardé. Pour le personnage, ce qu'il tient et ce qu'il y a décidé se garde avec la partie ; les comptes se recalculent. Le ticket de code dit si un bloc existant suffit ; **un changement de schéma l'arrête et se demande**.
+
+### 12.3 Posséder
+
+Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le troupeau, les parts (d'une compagnie à charte, d'une mine, d'un navire).
+
+| | Règle |
+|---|---|
+| **Le prix** | quinze ans de son loyer (§10.4), selon la ville et le quartier ; une terre, quinze ans de sa rente (§5.4) |
+| **Qui peut acheter** | lu sur le rang d'appartenance (§2.6) : *des nôtres*, tout ; *habitant*, une maison et une échoppe, pas la terre ; *hôte*, louer seulement, sauf charte ; *sans droit*, rien. Là où les murs ne se vendent pas (`landlord` : `kin`, `commons`, `crown`, §10.4), on ne les achète pas : on les reçoit par alliance, par charge ou par faveur |
+| **Ce que cela rapporte** | habiter chez soi remplace le loyer dans le train de vie ; louer rapporte le loyer du lieu ; une terre, sa rente ; des parts, leur part des comptes de l'affaire |
+| **Ce que cela coûte** | l'entretien (un dixième du loyer, par saison), l'impôt du régime fiscal (§7.2), les gages de qui garde |
+| **Les locataires** | des personnes au fil de vie (`specs/vie-du-monde.md` §20) : qui ne paie plus a une cause lisible, et les quatre marches du §10.4 sont à la main de qui possède (attendre, remettre, saisir, chasser), chacune jugée par la ville |
+| **En son absence** | tenu par une personne déléguée (§12.8) ; sinon le bien décline : un quart de son rapport en moins par saison, jusqu'au quart ; après un an sans impôt payé, la saisie ; une maison vide deux ans est occupée |
+| **Le perdre** | saisie pour dette (§5.8), confiscation (une peine, un changement de régime), sinistre (les catastrophes de l'histoire), guerre (la ville prise), expropriation (la loi `enclosure`) |
+| **À la mort** | il passe selon l'héritage **du lieu** (§4, l'axe `inheritance`) : la relève du personnage hérite si la coutume la désigne ; sinon elle reçoit ce que la coutume lui laisse, et peut contester |
+
+### 12.4 Appartenir
+
+Sept portes. Chacune dit ce qu'il faut, ce que cela donne, et ce que cela oblige.
+
+| Porte | Ce qu'il faut, lu sur | Ce que cela donne | Ce que cela oblige |
+|---|---|---|---|
+| être reçu parmi les nôtres | l'axe `belonging` (§2.4) : le **sang**, par union ou adoption seulement ; le **sol**, après des années de résidence ; le **serment**, devant témoins ; la **foi**, par conversion ; l'**achat**, à prix dit ; l'**espèce**, jamais | les droits du rang (§2.6) : acheter, voter, être jugé comme les siens | l'impôt, la levée, les jugements de la ville sur ses pratiques |
+| entrer dans un métier | l'axe `entry` du secteur (§5.2) : libre, apprentissage, chef-d'œuvre, héritage | le droit d'exercer et de tenir boutique | les prix et les règles du corps |
+| entrer dans un ordre, un culte | la foi, une épreuve, un parrainage | le toit, le soin, la protection, une voix | ses interdits, l'obéissance |
+| la guilde d'aventure | l'inscription (§11.9) | le tableau, le rang | la cotisation, l'appel |
+| une maison, un clan | l'union ou l'adoption, selon la parenté du lieu (§4) | un nom, des alliés, une part d'héritage | ses rancunes, ses unions arrangées |
+| une bande | la pente `join_gang`, ou y être reçu | une part du butin, un refuge | la loi sur sa tête |
+| un corps de l'ombre | la confiance, en quatre crans (§6.7) | ce que le jour refuse | le silence |
+
+Appartenir n'est pas une fonction : c'est ce qui **ouvre** les fonctions. On ne tient pas d'échoppe sans être du métier là où le métier est fermé ; on ne siège pas sans être des nôtres.
+
+### 12.5 Tenir une charge
+
+**Comment on l'obtient** se lit sur l'axe `selection` du régime (§2.4). Le moteur ne tire rien de plus : il applique au personnage la règle qu'il applique aux PNJ.
+
+| `selection` | Ce que fait le personnage | Ce qui décide |
+|---|---|---|
+| la naissance | être de la maison, par le sang, l'union ou l'adoption | la loi de succession (V4-44) |
+| l'élection | se porter candidat, et faire campagne par quatre gestes fermés : **parler** (un test, DD posé par le moteur), **promettre** une loi (elle le lie : ne pas la prendre coûte la légitimité), **donner** (licite ou non selon la loi), **obtenir l'appui** d'un groupe | le vote se **calcule** : chaque groupe qui a voix (§2.2, l'axe `voice`) pèse son poids fois son avis sur chaque candidat (le renom auprès de lui, ce que les promesses font à son intérêt, §2.7), plus un aléa de graine, petit |
+| le sort | être éligible | un tirage à graine fixe |
+| la cooptation | être présenté par un membre, être agréé | l'avis des membres en place, comme un vote restreint |
+| l'épreuve | passer l'examen, le combat, le chef-d'œuvre | un test du moteur |
+| l'achat | payer la charge | des années de ce qu'elle rapporte |
+| le choix des dieux | un signe, un haut fait, une prophétie tenue | le clergé, d'après la foi |
+
+**Ce qu'on y décide** est la liste des leviers de la charge, et rien d'autre (§12.2). **Ce qu'elle rapporte** : des gages (§10.3), des droits, parfois des épices, licites ou non. **Comment on la perd** : la fin du mandat (l'axe `term`), un vote, une disgrâce, une contestation qui aboutit (§2.9), une faute jugée.
+
+### 12.6 Fonder
+
+Sept choses qu'on peut fonder. Chacune est un **fait au journal**, avec sa cause, et suit ensuite les règles de son genre.
+
+| Ce qu'on fonde | Ce qu'il faut | Ce que cela devient |
+|---|---|---|
+| une compagnie | deux membres, un nom (§11.7) | la fonction `company` |
+| un corps de métier | trois affaires du même métier dans la ville, et le pouvoir qui laisse faire ou donne charte (§5.7) | une institution de ville, puis `master` |
+| une école | un savoir tenu (§8), un toit, des élèves | un porteur de savoir ; `master` |
+| un culte | une foi ou un courant (V4-52), des fidèles, un lieu | un courant de plus, avec le statut que la loi lui donne (admis, toléré, persécuté) |
+| un comptoir | le rang A (§11.5), ou une charte de commerce | une maison de plus pour le corps |
+| un refuge | un lieu hors de portée, des gens qui fuient (§6.6) | l'un des sept refuges |
+| un hameau | une terre reçue ou prise, dix foyers, de quoi tenir un hiver | **un lieu rattaché à la ville voisine**, pas une ville de plus |
+
+**Limite dite.** La simulation ne crée pas de ville : les sites viennent de la carte. Un hameau fondé par le personnage est un lieu du wiki, peuplé de personnes au fil de vie, compté dans la ville dont il dépend. Il ne devient une ville simulée que si la carte a un site libre à cet endroit ; ce cas attend la carte à la demande (V5).
+
+### 12.7 Régner
+
+Cinq chemins vers un trône ou un fief, tous par des règles qui existent :
+
+| Chemin | Par quelle règle |
+|---|---|
+| recevoir un fief | d'un pouvoir, pour un haut fait `marquant` ou plus, ou contre un service (une levée, une dette remise) ; `lord` |
+| épouser un trône | l'union (V4-49), la parenté du lieu (§4), les éligibles de la loi de succession |
+| être élu, coopté, désigné | §12.5, à l'échelle de l'État |
+| usurper, mener une révolte | l'échelle de la contestation (§2.9) : le personnage peut la monter degré par degré, et son issue « coup » ou « révolte gagnée » le porte au pouvoir |
+| prendre une ville avec une bande | ce que les bandes font déjà : une bande qui prend une ville faible fonde un État (`sim/bandes.ts`) ; le personnage qui la mène en est le premier titulaire |
+
+**Ce que le moteur joue, et ce qu'il résume.**
+
+| Joué | Résumé |
+|---|---|
+| les décisions, à la saison : lois, édits, impôt, dépense, pactes, nominations, guerre déclarée | l'administration de chaque ville |
+| les audiences, les conseils, les suppliques, comme des scènes | les batailles : la guerre se résout à l'année, par les forces (`forceDe`), comme pour tout État |
+| la contestation, degré par degré, et ce qu'on y répond | la vie de chaque sujet |
+| une bataille où le personnage est en personne, comme une scène de combat à son échelle, dont l'issue pèse comme un fait | le reste du front |
+
+Le personnage qui règne tient un **siège** (`specs/histoire-du-monde.md` §33) : les décisions qui penchaient selon un tirage lui sont **posées**.
+
+### 12.8 Déléguer, et ce qui arrive sans personne
+
+Toute fonction se confie à une personne : intendant, contremaître, lieutenant, régent.
+
+- **Une consigne courte**, parmi trois : `hold` tenir, `grow` étendre, `save` épargner.
+- **Ce que fait la personne** se calcule à la saison, d'après trois choses : son **talent** (trois crans, lus sur ses maîtrises), sa **loyauté** (le même agrégat que pour une compagnie, §11.7), ses **valeurs**.
+
+| Conduite | Quand | Ce que le compte montre |
+|---|---|---|
+| bien gérer | loyauté au-dessus de 0,6, ou talent haut et loyauté moyenne | le rapport plein, plus ou moins son talent |
+| mal gérer | talent bas, ou consigne `grow` au-dessus de ses moyens | un rapport en baisse, des pertes honnêtes |
+| détourner | loyauté sous 0,3, **et** une gêne (sa pression, `specs/vie-du-monde.md` §20.5) ou une valeur d'appât, **et** une occasion (le personnage au loin depuis deux saisons) | un rapport plausible et faux : un dixième à un tiers manque |
+| s'approprier | loyauté sous 0,15, une ambition, et le personnage absent depuis un an ou cru mort | le bien, la charge ou la régence sont à elle ; c'est un fait, et une affaire |
+
+- **Le compte par saison** est écrit par le moteur. Le personnage le reçoit à son retour, ou par une lettre s'il en attend une. **Ce qu'il peut vérifier** : les livres (un test d'Investigation), des témoins, un second regard payé. Un détournement laisse toujours une trace trouvable.
+- **Sans personne**, la fonction décline par une règle écrite : un bien, le §12.3 ; une affaire ferme au bout d'une saison ; des gens non payés partent (V4-97) ; une compagnie élit quelqu'un d'autre ; une charge élective est déclarée vacante après une saison, une charge achetée après un an ; un trône sans régent ouvre une crise (V4-44).
+- **Les PNJ délèguent par la même règle** : d'où les intendants véreux et les régents ambitieux, sans rien écrire pour eux.
+
+### 12.9 Les PNJ gèrent avec les mêmes leviers
+
+Un PNJ qui tient une fonction décide à la saison, **par un choix calculé** : parmi les leviers de sa fonction, celui qui sert le mieux son intérêt, pesé par ses valeurs, départagé à graine fixe. Jamais un appel de modèle. Un patron d'en face baisse ses prix quand il perd sa clientèle ; une propriétaire rachète la maison voisine quand sa bourse monte de deux crans.
+
+- **Seulement pour qui compte** : les personnes qui ont un fil (quarante par ville visitée) et les titulaires de siège. Les autres restent des agrégats.
+- **Pour qui règne**, ce choix **est** la décision qui penche du §33 de l'histoire : un seul mécanisme, pas deux. V4-298 le lit ainsi.
+- **Une rivalité qui dure devient une intrigue** (thème 12), pas un système de plus.
+
+### 12.10 Gouverner : un seul écran, de la maison à l'État
+
+Le même écran à toutes les échelles. Il ne lit **que** ce que la simulation lit : nos lois (§2.6 à §2.8), nos édits (V4-87), nos groupes (§2.2), les effets du tableau sourcé (§2.7, où un effet contesté vaut zéro), le trésor (§7). Aucun coefficient propre à l'écran, et aucun repris d'un autre jeu.
+
+| Échelle | Les leviers | Les « groupes » | Le trésor |
+|---|---|---|---|
+| une maison | ceux de `household` | les membres du foyer, un par un | la bourse commune |
+| un atelier, une compagnie | ceux de `keeper`, `employer`, `company` | les personnes employées, les membres | la caisse |
+| un corps | ceux de `master` | ses membres par rang, ses rivaux | le coffre |
+| une ville, un fief | les édits, l'impôt local, la garde, les secours | les groupes de la ville | le trésor de ville |
+| un État | les lois, les édits, l'impôt, la dépense, les pactes, la guerre | les groupes de l'État, ses villes | le trésor (§7.3) |
+| un siège dans une ligue | une voix, une proposition | les autres membres | la part commune |
+
+**Quatre zones**, toujours les mêmes : ce qui est en vigueur ; ce qu'on peut prendre ; ce que chaque groupe en pense, **et pourquoi** ; les crises en cours.
+
+**L'effet attendu se lit avant de trancher**, et c'est celui que le moteur applique : la même fonction calcule l'annonce et l'effet.
+
+**Ce qu'on ne décide pas seul se voit.** Lu sur `lawmaker`, `powers`, `popular_vote` (§2.4) : un prince décrète, et en paie le prix en grief (§2.9) ; une personne élue d'assemblée **propose**, et l'écran dit qui vote, qui peut bloquer, combien de voix manquent. Convaincre passe par les gestes de campagne du §12.5.
+
+### 12.11 Le domaine, et les bastions de D&D 2024
+
+Les bastions ne sont pas au SRD : ce sont une règle personnelle de l'auteur, saisie comme telle (en base, jamais dans le dépôt). **Un seul système** : la propriété simulée. Un bastion est un bien de la fonction `owner`, dont chaque installation **est** l'une de nos fonctions : un atelier est un `keeper`, des gardes sont un `employer`, une bibliothèque tient un savoir (§8). Les ordres qu'on y donne se rangent sous nos leviers, le « tour de bastion » sous notre pas (la saison, ou la durée que la fiche dit). La fiche de règle porte la correspondance, installation par installation ; ce qui n'en a pas ne se joue pas, et le dit. Le niveau exigé par la règle, s'il y en a un, reste une condition de la fiche.
+
+### 12.12 Le temps long
+
+- **Une longue absence** : chaque fonction se rattrape à la saison (§12.8). Un an, quatre comptes par fonction.
+- **Vieillir** : l'âge et la longévité de l'espèce (V4-41) valent pour le personnage. Une charge à vie se quitte par la mort ou l'abdication.
+- **Mourir** : la relève (ADR 0130) reçoit ce que la coutume du lieu lui donne (§12.3). Les biens et les dettes passent ; une charge élue ne passe pas ; une charge de naissance passe selon la loi de succession ; une compagnie choisit qui la mène. Ce qui est contesté devient une intrigue.
+
+### 12.13 Les faits nouveaux
+
+Quatre genres s'ajoutent, à la fin, aux faits qui pèsent (`sim/faits.ts`). Sous leur seuil, le monde ne s'en aperçoit pas, comme pour les autres.
+
+| Genre | Quand | Seuil pour remonter à l'histoire |
+|---|---|---|
+| `fonction_prise` | le personnage acquiert une fonction | à partir d'une charge de ville |
+| `fonction_perdue` | il la cède, la perd, en est chassé | de même |
+| `decision_publique` | une loi, un édit, un impôt, un pacte pris par lui | toujours : c'est la même écriture que pour un PNJ au pouvoir |
+| `fondation` | un corps, une école, un culte, un comptoir, un refuge, un hameau | à partir de trois villes touchées, ou d'un statut donné par la loi |
+
+Une décision de gestion à petite échelle (un prix, un renvoi) n'est pas un fait qui pèse : elle vit dans les comptes de la fonction.
+
+### 12.14 Ce que le personnage peut faire, conception par conception
+
+| Conception | Ce que le personnage peut y faire |
+|---|---|
+| §1 les coutumes | suivre ou heurter une pratique et en être jugé ; adopter une coutume ; en porter une ailleurs. Il ne change pas les valeurs d'un peuple seul : elles dérivent par les faits |
+| §2 le pouvoir | appartenir, voter, faire campagne, tenir une charge, contester, régner (§12.5, §12.7) |
+| §3 les pactes | siéger dans une ligue, négocier un pacte s'il règne, mener un corps |
+| §4 la parenté | épouser, adopter, hériter, mener une maison, arranger une union |
+| §5 le travail | exercer, être reçu, employer, posséder la terre ou l'atelier, prêter et emprunter |
+| §6 l'envers | y entrer cran par cran, y tenir un commerce, fonder un refuge, dénoncer |
+| §7 l'impôt et les armes | payer, frauder, percevoir, lever, commander ; régnant, fixer l'impôt et la dépense |
+| §8 le savoir | apprendre, enseigner, tenir une école, rapporter un savoir d'une ruine |
+| §9 la parole | lancer un bruit, tenir une voix, censurer s'il gouverne |
+| §10 le logement | louer, acheter, loger quelqu'un, être propriétaire |
+| §11 la guilde | s'inscrire, monter, mener une compagnie, tenir un comptoir, siéger |
+| les donjons (`specs/histoire-du-monde.md` §32) | explorer, s'y établir : un lieu vidé peut devenir un bien ou un refuge |
+| le fil de vie (`specs/vie-du-monde.md` §20) | aider, ruiner, employer, loger : il est la première cause dans la vie des gens qu'il croise |
+| les personnes qui pèsent (§33 de l'histoire) | tenir un siège : les décisions lui sont posées |
+
+### 12.15 À l'écran
+
+**Rien n'apparaît tant qu'on ne tient rien.** Un volet « Mes charges » liste ce que le personnage tient ; chaque ligne ouvre l'écran de sa fonction.
+
+Trois esquisses du volet :
+
+**A. Une liste de cartes, une par fonction** (recommandée) : le nom, qui la tient pour vous, le solde de la dernière saison, un signe si quelque chose attend une décision.
+
+```
+Mes charges
+┌──────────────────────────────────────────────┐
+│ La maison du Gué, Brumeval        propriété  │
+│ louée à Odile · + 12 po la saison            │
+├──────────────────────────────────────────────┤
+│ L'atelier de teinture               affaire  │
+│ confié à Maëre (tenir) · − 4 po  · à voir    │
+├──────────────────────────────────────────────┤
+│ Échevin de Brumeval                  charge  │
+│ deux ans encore · une loi en débat           │
+└──────────────────────────────────────────────┘
+```
+
+**B. Un tableau de comptes**, une ligne par fonction, une colonne par saison : plus dense, moins lisible à 1388 × 794.
+
+**C. Sur la carte** : chaque fonction épinglée à son lieu. Parlant pour un domaine étendu, lourd pour une seule échoppe.
+
+Trois esquisses de l'écran de gouvernement : **le tableau** (recommandé : une ligne par levier, une colonne par groupe, l'effet attendu dans la case ; c'est la seule forme qui rend aussi bien un atelier de six personnes qu'un État de huit groupes) ; **le graphe** (leviers reliés aux groupes, lisible à l'échelle de l'État, vide à celle d'une maison) ; **le conseil** (des personnes qui portent chacune un dossier : la plus incarnée, mais elle demande des personnes à chaque échelle).
+
+```
+Brumeval · échevinage            trésor : 1,4 an    crises : la route du nord
+                               guilde   métiers  temple  journaliers
+En vigueur
+  péage aux portes              +        −        ·        −
+  secours du temple             ·        ·        +        +
+On peut prendre
+  plafond des gages             +        +        ·        − −   (grief attendu : moyen)
+  ouvrir les greniers           −        ·        +        + +   (coûte 0,2 an de trésor)
+Il faut 4 voix sur 7 · acquises : 3 · la guilde peut bloquer
+```
+
+Chaque chiffre affiché sort du compte du moteur ; l'écran ne calcule rien. Une mécanique prend l'une des sept formes de `specs/grammaire-des-mecaniques.md`. Le MJ humain a le même écran en lecture pour suivre ce que décident les PNJ au pouvoir, et peut donner ou retirer une fonction à la main.
+
+### 12.16 Deux exemples, de bout en bout
+
+**Posséder.** À Brumeval, ville `merchant`, les murs sont aux maisons (`houses`) et se vendent. Le personnage, reçu habitant après un an, achète une maison du quartier du marché : quinze ans de loyer. Il y loge (son train de vie baisse du loyer), puis la loue à Odile en partant. Il la confie à Maëre, consigne `hold`. Deux saisons plus tard, la disette : Odile ne paie plus. Maëre, loyale, attend une saison puis écrit. Au retour, le compte dit : deux loyers perçus, un dû, l'entretien payé. Le personnage remet la dette ; Odile s'en souvient. S'il meurt au loin, la maison va, selon la coutume de Brumeval (`partition`), à sa relève et à son conjoint, par parts.
+
+**Tenir une charge.** Brumeval élit ses échevins (`selection` : l'élection ; `voice` : qui possède). Propriétaire, le personnage a voix et peut se présenter. Il parle aux métiers (un test), promet d'ouvrir les greniers, obtient l'appui du temple. Le vote se calcule : le temple et les journaliers n'ont pas voix, les métiers le suivent, la guilde non ; il passe de peu. Échevin, il propose d'ouvrir les greniers : il lui manque une voix, la guilde bloque. Il la gagne en renonçant au plafond des gages. La promesse est tenue : sa légitimité monte. Parti à l'aventure une saison sans délégué, il trouve au retour sa charge déclarée vacante.
+
+### 12.17 Ce qu'on prend aux jeux, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Democracy 4, la lisibilité d'un écran où chaque levier montre qui il fâche (on en laisse les coefficients, que l'auteur juge biaisés) ; à Crusader Kings 3, le domaine, le conseil, déléguer ; à Mount and Blade, les ateliers, les fiefs, la compagnie ; à Suzerain, gouverner par décisions qui engagent ; à Recettear et Moonlighter, l'échoppe ; à Fable 2 et 3, acheter des maisons puis régner. On laisse la gestion obligatoire : ici, qui ne s'en occupe pas n'est pas puni, il laisse faire quelqu'un.
+
+- **Le réglage** : aucun. Tenir une fonction est un choix de la personne qui joue, pas un réglage de monde.
+- **Le poids.** Avec la partie : ce que le personnage tient et ce qu'il a décidé, quelques centaines d'octets par fonction. Rien pour les PNJ. Le temps par saison **n'a pas été mesuré** : V4-293 vise moins d'une milliseconde pour vingt fonctions.
+- **Aucune couche nouvelle.** Ce qui change l'histoire (un PNJ au pouvoir qui choisit, V4-298 ; les rivaux, V4-301) attend le banc V4-262.
+- **Le code** : V4-293 (le registre), V4-294 (posséder), V4-295 (l'affaire), V4-296 (les personnes employées), V4-297 (déléguer), V4-298 (gouverner), V4-299 et V4-300 (les écrans), V4-301 (les PNJ gèrent). Chacun renvoie à sa sous-section.
+- **Les sources.** Les jeux sont cités de mémoire. Les parts, délais et seuils (entretien, déclin, détournement) sont des **choix maison**. Les bastions sont cités sans aucun chiffre de leur règle.

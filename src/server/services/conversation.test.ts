@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import fr from "@/messages/fr.json";
 import { aQuiParle, demandeDuTravail } from "@/src/core/rules/quetesDuTour";
 import { SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
+import { accentsDuMonde, type Accent } from "@/src/core/plume/accents";
 import type { VoixEcrites } from "@/src/core/plume/voix";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -52,6 +53,8 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 vi.mock("@/src/server/repos/npcKnowledge", () => ({ insertNpcKnowledge: async (_s: unknown, p: { facts: KnowledgeFact[] }) => { for (const f of p.facts) (presents.find((x) => x.id === f.knowerId)!.sait as KnowledgeFact[]).push(f); } }));
 vi.mock("@/src/server/repos/aiProposals", () => ({ insertAiProposal: async () => ({ id: "prop" }) }));
+vi.mock("@/src/server/services/accents", () => ({ accentEntendu: async () => accent }));
+vi.mock("@/src/server/repos/pcTitles", () => ({ listPcTitles: async () => surnoms }));
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: "notable:ville:3", notableId: "notable:ville:3", label: "garde, d'âge mûr" }] }));
 vi.mock("@/src/server/services/famillesDeLaScene", () => ({ prochesDontParler: async () => ({ proches }) }));
 vi.mock("@/src/server/services/visibility", () => ({ buildViewerForWorld: async () => ({ kind: "gm" }) }));
@@ -79,6 +82,8 @@ vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de20 -
 
 const { preparerLaConversation, jouerLEchange, suiteDeLaConversation } = await import("./conversation");
 let voix: VoixEcrites = "marquees";
+let accent: Accent | null = null;
+let surnoms: { id: string; cityEntityId: string; title: string; deedId: string }[] = [];
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", callerId: "u", playerEntityId: PJ };
 const personne = (id: string, name: string, extra: Partial<PresentQuiParle> = {}): PresentQuiParle => ({ id, name, archetype: "personnel_de_lieu", poles: [], motive: null, ressenti: {}, facade: null, objets: [], peutRecevoir: true, parle: null, parlerDejaEntendu: true, aUneFiche: true, confidences: [], sait: [], ...extra });
@@ -123,6 +128,8 @@ beforeEach(() => {
   proches = new Map();
   modele = false;
   voix = "marquees";
+  accent = null;
+  surnoms = [];
   de20 = 9;
   lectures = [];
   temoignages = [];
@@ -291,6 +298,44 @@ describe("la phrase tapée", () => {
       const premiere = (await dire("…", { npcId: BRAN, cle: "trade" })).texte;
       expect(premiere).toMatch(/On trouve ici : Soupe.+ » C'est dit en zozotant\.$/);
       expect((await dire("Je demande à Sarrasin où est Mabelle")).texte).not.toContain("zozotant");
+    });
+
+    it("l'accent d'une personne venue d'ailleurs se lit dans sa réplique, avec un mot de chez elle si elle parle familièrement (V4-310)", async () => {
+      accent = accentsDuMonde(1, [{ id: "sud", langue: null }]).get("sud")!;
+      presents = [personne(BRAN, "Sarrasin", { parle: { register: "familier", tics: [] } })];
+      const liste = await preparer("Je m'approche de Sarrasin", { npcId: BRAN, cle: null });
+      expect(liste?.kind === "sujets" ? liste.message.toLowerCase() : "").toContain(`« ${accent.mots.salut} ! `);
+      const avant = structuredClone({ scene, presents });
+      const dite = (await dire("Je demande à Sarrasin où est Mabelle")).texte;
+      ({ scene, presents } = avant);
+      accent = null;
+      const nette = (await dire("Je demande à Sarrasin où est Mabelle")).texte;
+      expect(dite.split("« ")[0]).toBe(nette.split("« ")[0]);
+      expect(dite).not.toBe(nette);
+      expect(dite).toContain("Mabelle");
+    });
+
+    it("le même présent change d'adresse selon la mise et le renom du personnage, sans rien écrire de plus dans la scène (V4-318)", async () => {
+      presents = [personne(BRAN, "Bran", { archetype: "noble", parle: { register: "poli", tics: [] } })];
+      const de = async () => {
+        const avant = structuredClone({ scene, presents });
+        const dites: string[] = [];
+        for (let i = 0; i < 6; i++) dites.push((await dire("Je demande à Bran où est Mabelle")).texte);
+        const conversations = scene.conversations!.map((c) => Object.keys(c).sort());
+        ({ scene, presents } = avant);
+        return { dites: dites.join(" "), conversations };
+      };
+      const vous = /(?<!\p{L})(?:vous|votre)(?!\p{L})/iu;
+      const tu = /(?<!\p{L})(?:tu|te|toi|ton|t')(?!\p{L})|(?<!\p{L})t'/iu;
+      scene = { ...scene, trainDeVie: { [PJ]: { jour: 3, jours: 0, dusCp: 0, logementCp: 0, palier: "mendiant", vecu: "mendiant" } } } as unknown as SceneState;
+      const mendiant = await de();
+      expect(mendiant.dites).not.toMatch(vous);
+      surnoms = [{ id: "t", cityEntityId: VILLE, title: "Main-Tendue", deedId: "d" }];
+      blocs.push(bloc(PJ, "inventory", { __v: 1, items: [{ id: "h", ref: { kind: "rule", key: "clothes-fine" }, qty: 1, equipped: true }] }));
+      const connu = await de();
+      expect(connu.dites).not.toMatch(tu);
+      expect(connu.dites).not.toBe(mendiant.dites);
+      expect(connu.conversations).toEqual(mendiant.conversations);
     });
 
     it("ce qui entre au wiki reste net", async () => {

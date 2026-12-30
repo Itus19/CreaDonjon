@@ -5,6 +5,7 @@ import { deriveSeed } from "../worldgen/seed";
 import type { CleDeSujet, SorteDeReplique } from "./conversation";
 import { conditionsVraies } from "../plume/conditions";
 import { developper, type Tournure } from "../plume/grammaire";
+import { avecSonTitre, convientALaLangue, type Langue } from "../plume/niveauDeLangue";
 import type { Symbole } from "../plume/symboles";
 import { PLUME } from "@/src/i18n/plume";
 import { MOTS_DES_MANIERES_FR, VERBES_DES_REPLIQUES_FR } from "@/src/i18n/repliquesFr";
@@ -65,6 +66,8 @@ export interface RepliqueADire {
   vers?: string | null;
   /** La tournure de sa réplique précédente. */
   derniere?: string | null;
+  /** Son niveau de langue et sa façon de s'adresser au personnage (V4-318) ; absents, elle parle comme avant. */
+  langue?: Langue | null;
 }
 
 export interface Replique {
@@ -81,19 +84,27 @@ const phrase = (s: string) => {
 
 export function composerLaReplique(r: RepliqueADire): Replique {
   const rng = new SeededRng(deriveSeed(r.graine, "replique", r.pnj, r.cle ?? "", String(r.echange), r.sorte));
-  const vraies = conditionsVraies({ maniere: r.maniere, ton: r.ton });
-  const dire = (symbole: Symbole, plus: { cases?: Record<string, string>; dejaDites?: ReadonlySet<string>; garder?: (t: Tournure) => boolean } = {}) => developper(PLUME, { symbole, vraies, rng, ...plus });
+  const vraies = conditionsVraies({ maniere: r.maniere, ton: r.ton, niveau: r.langue?.niveau ?? null });
+  const dire = (symbole: Symbole, plus: { cases?: Record<string, string>; dejaDites?: ReadonlySet<string>; garder?: (t: Tournure) => boolean } = {}) => {
+    const { langue } = r;
+    const garder = langue ? (t: Tournure) => convientALaLangue(t, langue, r.maniere) && (plus.garder?.(t) ?? true) : plus.garder;
+    return developper(PLUME, { symbole, vraies, rng, ...plus, ...(garder ? { garder } : {}) });
+  };
   const dite = dire(`replique.${r.sorte}`, { cases: { dit: r.dit ?? "", vers: r.vers ?? "" }, dejaDites: new Set(r.derniere ? [r.derniere] : []) })!;
   const corps = dite.texte.trim();
   const tournure = dite.tournures[0]!;
+  const rendre = (texte: string): Replique => ({
+    texte: avecSonTitre({ texte, titre: r.sorte === "saluer" && r.ton === "froid" ? null : (r.langue?.adresse.titre ?? null), commence: !r.dit || !texte.startsWith(r.dit.trim()), premier: r.echange === 0, graine: deriveSeed(r.graine, "adresse", r.pnj, r.cle ?? "", String(r.echange)) }),
+    tournure,
+  });
 
   // Un mot de plus au plus : le salut du premier échange, sinon son attitude, sinon un tic.
   const des = rng.nextInt(100);
   const salut = r.echange === 0 && r.ton !== "froid" && r.sorte !== "saluer" && r.sorte !== "hesiter" && r.sorte !== "prendre_conge";
-  if (salut && des < 50) return { texte: `${dire("replique.saluer", { garder: (t) => !t.texte.includes("?") })!.texte} ${corps}`, tournure };
-  if (r.ton !== "neutre" && r.sorte !== "saluer" && r.sorte !== "hesiter" && des < 80) return { texte: `${corps} ${dire(DONNE.has(r.sorte) ? "attitude.donne" : "attitude.garde")!.texte}`, tournure };
-  if (r.tics.length > 0 && des % 3 === 0) return { texte: `${corps} ${phrase(r.tics[rng.nextInt(r.tics.length)]!)}`, tournure };
-  return { texte: corps, tournure };
+  if (salut && des < 50) return rendre(`${dire("replique.saluer", { garder: (t) => !t.texte.includes("?") })!.texte} ${corps}`);
+  if (r.ton !== "neutre" && r.sorte !== "saluer" && r.sorte !== "hesiter" && des < 80) return rendre(`${corps} ${dire(DONNE.has(r.sorte) ? "attitude.donne" : "attitude.garde")!.texte}`);
+  if (r.tics.length > 0 && des % 3 === 0) return rendre(`${corps} ${phrase(r.tics[rng.nextInt(r.tics.length)]!)}`);
+  return rendre(corps);
 }
 
 /**

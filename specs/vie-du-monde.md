@@ -567,3 +567,185 @@ La conception est dans `specs/societes.md` §2. Ce qui touche la vie du monde au
 - **Les événements de la semaine** (§7) reçoivent les degrés visibles d'une contestation (supplique ou vote, refus de l'impôt, grève, émeute) ; les degrés bas sous une garde zélée sont des événements cachés (§7.3).
 - **Le tamis du présent** (§17) en fait des fils ; deux faits qui pèsent s'ajoutent à la liste de V4-220 (`contest_helped`, `contest_broken`).
 
+
+---
+
+## 20. Le fil de vie : les personnes rencontrées ont une vie qui avance (Fable, 30 décembre, V4-273)
+
+Demande de l'auteur du 30 décembre. Aujourd'hui une personne ordinaire est une photographie : sa condition (§16) se tire de sa graine et de sa ville, et rien ne lui arrive entre deux visites. Le fil de vie fait avancer cette photographie, saison après saison, pour les personnes qui comptent dans la partie. Décision : ADR 0211. Code : V4-274.
+
+### 20.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| La condition | aisance (cinq crans), dette, faim, travail, dépendance, statut ; la pression de 0 à 100 ; sept pentes à seuil que la psyché déplace (`worldgen/condition.ts`, §16) | qu'elle bouge avec ce qui arrive **à la personne** |
+| Le toit | sept toits et les quatre marches de qui ne paie plus (`specs/societes.md` §10.4) | qui les descend, et quand |
+| La routine | l'archétype de vie, l'agenda et ses quatre états datés (`life_agenda` : rendez-vous, prison, blessure, fuite) | une routine qui change avec la vie |
+| La famille | le foyer calculé, les liens, les unions (V4-238, V4-49), la longévité (V4-41) | des noces, des naissances, des deuils qui arrivent |
+| Le rattrapage | la ville rattrape ses semaines à l'arrivée du personnage (V3.2-201) ; une personne dépendante **rejoue** ses 120 derniers jours à graine fixe sans rien garder (`dependancePnj.ts`) | la même méthode pour toute la vie d'une personne |
+| Ce que le personnage a fait | le journal de la partie, la mémoire des PNJ, les états `ruined` et `in_need` des intrigues | que cela pèse sur la suite de leur vie |
+
+### 20.2 Qui a un fil
+
+Trois cercles, et un plafond.
+
+| Cercle | Qui | Depuis quand |
+|---|---|---|
+| les personnes rencontrées | celles qui ont une page, ou une graine que la partie connaît (on leur a parlé, on les a payées, volées, combattues) | le jour de la rencontre |
+| les notables | qui tient une charge, une maison, une institution dans une ville visitée | le jour de la première visite |
+| les proches | le foyer d'une personne des deux premiers cercles (V4-238), à un degré | avec elle |
+
+**Quarante fils au plus par ville visitée, quatre cents par partie** (choix maison). Au-delà, les personnes que l'on n'a pas revues depuis le plus longtemps redeviennent calculées ; ce qui a déjà été **dit** d'elles reste vrai (§20.9). Tous les autres habitants restent ce qu'ils sont aujourd'hui : une graine et une ville.
+
+### 20.3 Ce que porte un fil
+
+Rien de neuf dans les mots : le fil est la **suite datée** de ce que la condition porte déjà.
+
+| Champ | Valeurs | Reprend |
+|---|---|---|
+| la bourse | les cinq crans d'aisance ; jamais un compte au sou près | `AISANCES` |
+| la dette | aucune, légère, lourde, et envers qui | `CREANCIERS` |
+| le toit | l'un des sept toits | `specs/societes.md` §10.4 |
+| le travail | en place, précaire, sans ; et son métier | `condition.ts`, l'archétype |
+| la santé | valide, malade, blessée, diminuée, morte | l'agenda `injured` ; la mort datée (V4-175) |
+| les liens | foyer, union, enfants, amitiés et haines | V4-238, V4-49 |
+| les faits de vie | une liste datée, chaque fait avec sa cause | §20.6 |
+
+### 20.4 Le pas : la saison, rejouée
+
+**Le fil n'est pas gardé : il est rejoué.** À l'arrivée du personnage dans une ville, le moteur reprend chaque personne qui a un fil au jour de son départ dans le fil (la photographie du §16, la même qu'aujourd'hui) et déroule les saisons écoulées, à graine fixe : la graine de la personne et le rang de la saison. Même partie, mêmes vies. C'est la méthode de la dépendance des PNJ, étendue.
+
+Par saison et par personne, **dans cet ordre**, et trois tirages au plus :
+
+1. **Ce que le personnage lui a fait** dans la saison (§20.8), lu au journal. Cela pèse d'abord et sans tirage.
+2. **Ce qui est arrivé à sa ville** : famine, épidémie, guerre, siège, édit, bande sur la route, prix (les faits de la ville, V4-220, V3.2-201). Chaque fait a un effet écrit sur la condition, par métier (une disette frappe l'aubergiste par ses coûts et le journalier par sa faim ; un édit de plafond des gages frappe qui vit de ses bras). Les 40 % de gens que la ville épargne (§16.7) restent épargnés.
+3. **Sa condition** : la chaîne matérielle avance d'un cran au plus (§20.5).
+4. **Sa conduite** : sous la pression, une pente, choisie par ses valeurs (§20.5).
+5. **Un événement de vie**, s'il y a lieu (§20.6).
+
+**Un changement par personne et par saison**, et sa conséquence. Une vie ne bascule pas en trois mois sans cause forte.
+
+### 20.5 La chaîne matérielle
+
+Six crans, descendus un par saison au plus, sauf choc (un vol, un incendie, un deuil du soutien du foyer) :
+
+| Cran | Ce qui se passe | Lu sur |
+|---|---|---|
+| 1. le revenu baisse | le travail passe de « en place » à « précaire », ou l'affaire perd ses clients | la ville, le personnage |
+| 2. la bourse baisse | l'aisance perd un cran | `AISANCES` |
+| 3. le loyer n'est plus payé | la première des quatre marches | `specs/societes.md` §10.4 |
+| 4. le toit se perd | un toit plus bas : chez des proches, la salle commune, la rue | les sept toits |
+| 5. la faim | `faim` devient vraie, même sans famine en ville | `condition.ts` |
+| 6. le corps cède | la santé baisse d'un cran ; à la rue en hiver, davantage | la santé |
+
+**À chaque cran, la pression se recalcule** par la formule qui existe (§16.3), et **une pente est prise**. Les sept pentes existantes restent ; quatre s'ajoutent, honnêtes et à seuil bas, pour que la première réponse à la gêne ne soit pas le crime :
+
+| Pente | Seuil | Ce qui la fait réussir | Ce que cela donne |
+|---|---|---|---|
+| `seek_work` chercher du travail (**nouvelle**) | 10 | le travail de la ville : le rapport de vie, l'entrée dans le métier (`specs/societes.md` §5.2, §10.3) | un travail, souvent précaire d'abord |
+| `sell_goods` vendre ses biens (**nouvelle**) | 25 | avoir quelque chose : outils, meubles, la maison | une saison de répit ; l'outil vendu, le métier se perd |
+| `borrow` emprunter (**nouvelle**) | 30 | le crédit du lieu (`specs/societes.md` §5.8) ; un proche, une guilde, un temple | une dette, légère puis lourde |
+| `ask_help` demander de l'aide | 40 | les portes du secours de la ville (`specs/societes.md` §5.5), les proches, le personnage | un secours ; une obligation |
+| `take_bribe` accepter un pot-de-vin | 45 | une offre | de l'argent, un secret de plus |
+| `beg` mendier (**nouvelle**) | 50 | la coutume du lieu (l'aumône est due, admise ou punie, `specs/societes.md` §1.4) | de quoi manger ; la honte, ou rien |
+| `inform` dénoncer | 55 | quelqu'un à vendre, un pouvoir qui paie (`specs/societes.md` §9.3) | de l'argent ; une haine |
+| `leave` partir | 60 | une autre ville à portée où vivre vaut mieux | un départ daté ; un retour possible |
+| `steal` voler | 65 | une occasion | de l'argent ; une affaire de justice si elle est prise |
+| `join_gang` rejoindre une bande | 70 | une bande qui recrute sur une route de la ville | elle part avec la bande |
+| `sell_self` se vendre | 90 | là où la coutume et la loi le permettent, ou sous le manteau (`specs/societes.md` §6) | de l'argent ; ce que la ville en pense |
+
+Les seuils des quatre nouvelles sont des choix maison. **La psyché garde le dernier mot**, comme au §16.3 : les convictions déplacent chaque seuil, une ligne rouge ne cède jamais. Deux personnes dans la même gêne ne font donc pas la même chose, et c'est écrit dans leur fiche avant que cela n'arrive. La pente prise est la plus basse dont le seuil est passé, qui peut réussir ici, et qu'elle n'a pas déjà épuisée (on ne vend ses lits qu'une fois) ; si elle échoue, la suivante à la saison d'après.
+
+**La remontée** suit le même escalier dans l'autre sens, d'un cran par saison : un travail trouvé, une dette remise, un secours, une union, un héritage, la ville qui se relève. **Le personnage peut en être la cause** : donner de quoi vivre un mois arrête la descente une saison ; payer la dette l'efface ; embaucher (V4-296) rend le travail « en place » ; loger chez soi rend un toit. La personne s'en souvient (la mémoire des PNJ), et son fil le dit.
+
+**Garde-fous de V4-49.** La pente `sell_self` et tout ce qui touche à l'intime ne concernent que des adultes (la maturité de l'espèce **et** dix-huit ans ; âge inconnu : jamais). Le réglage des contenus matures coupe la mise en scène, pas le fait : il est dit en une phrase sobre, ou tu.
+
+### 20.6 Les événements de vie
+
+Dix, fermés. Aucun n'arrive sans cause, et chacun change trois choses : la routine (l'archétype de vie), l'agenda, et ce que la personne dit.
+
+| Événement | Sa cause, lue sur | Ce qui change |
+|---|---|---|
+| `wedding` des noces | les règles d'union (V4-49, `demandeEnMariage`), la parenté du lieu (`specs/societes.md` §4) | le foyer, parfois la ville de résidence |
+| `birth` une naissance | une union, l'âge, l'usage `children` | le foyer ; une pression de plus sur la bourse |
+| `bereavement` un deuil | la mort d'un proche qui a un fil, une épidémie, une guerre | le foyer ; si c'était le soutien du foyer, un choc sur la chaîne |
+| `illness` une maladie | une épidémie en ville, la faim, la rue, l'âge | la santé ; le travail devient précaire |
+| `injury` une blessure | le métier (mine, armes), une rixe, le personnage | l'agenda `injured` ; parfois « diminuée » pour de bon |
+| `promotion` une place meilleure | une place vacante (une mort, un départ), l'ancienneté, une faveur | l'archétype, l'aisance |
+| `ruin` une ruine | la chaîne arrivée au cran 4 ; une intrigue ; un vol | l'archétype (une aubergiste devient journalière), le toit |
+| `departure` un départ | la pente `leave`, une noce, une levée, un bannissement | l'agenda `fled` ou un départ dit ; elle n'est plus là |
+| `return` un retour | la cause du départ a cessé ; la guerre est finie | elle revient changée : un fait de plus à raconter |
+| `death` la mort | l'âge et la longévité de l'espèce (V4-41), la maladie, la faim, la violence | la mort datée (V4-175) ; l'héritage (`specs/societes.md` §4) ; la place vacante |
+
+Une place vacante n'est pas perdue : la `promotion` d'une autre personne la prend, à la saison suivante. L'auberge a quelqu'un d'autre au comptoir.
+
+### 20.7 Qui tient à qui, et pourquoi
+
+Repris de Caves of Qud, pour la méthode. Une personne **de renom** (un notable, un rang de guilde A ou plus, une personne qui pèse au sens de V4-267) est aimée ou haïe de un à trois **groupes** (`specs/societes.md` §2.2), **pour une raison dite**, tirée à graine fixe d'un fait de sa vie : « les tisserands lui en veulent depuis qu'elle a témoigné contre leur doyen », « le temple l'honore pour avoir nourri le lazaret ».
+
+Lui nuire ou l'aider déplace la réputation du personnage auprès de ces groupes, par les hauts faits qui existent (`src/core/reputation/`) : aider qui est haï d'un groupe coûte auprès de ce groupe. La raison se raconte : c'est une chose que l'on apprend en demandant.
+
+### 20.8 Ce que le personnage a fait
+
+Huit gestes, lus au journal de la partie, qui pèsent en premier dans la saison où ils ont lieu :
+
+| Geste | Effet sur le fil |
+|---|---|
+| l'avoir payée, lui avoir donné | selon la somme, mesurée en train de vie : un mois arrête la descente ; une saison remonte la bourse d'un cran |
+| l'avoir volée | selon la somme, de même : la bourse descend d'un cran, ou la chaîne saute au cran 3 |
+| l'avoir blessée | `injury` ; le travail devient précaire une saison |
+| l'avoir aidée (une dette payée, un toit, un travail, un soin) | la remontée correspondante |
+| l'avoir dénoncée | une affaire de justice (§18) ; prison ou bannissement ; son foyer subit le choc |
+| l'avoir employée, puis renvoyée | le travail « en place », puis « sans » |
+| avoir tué ou ruiné un proche | `bereavement` ou le choc du soutien perdu ; une haine |
+| l'avoir déshonorée ou servie auprès d'un groupe | le §20.7 |
+
+### 20.9 Ce qui se voit, et ce qui est gardé
+
+**À la revisite, ce qui a changé se dit**, par les voies du retour en ville : une phrase par personne connue dont le fil a bougé, la plus lourde d'abord, trois au plus (« Odile ne tient plus l'auberge ; on la dit chez sa sœur, au faubourg »). Le tamis du présent (§17) y puise comme dans les autres faits. Une personne que l'on croise porte son fil dans sa tenue, son lieu, son heure, et le dit si on le lui demande, selon ce qu'elle veut bien dire (§16.5 : la dette reste un secret).
+
+**Le canal de chaque fait** (`specs/histoire-du-monde.md` §31.5) : un fait de vie est une décision du moteur, dite par la plume ; un départ, une mort, une place reprise changent qui est présent (l'écran) ; la raison d'un attachement (§20.7) passe par le récit.
+
+**Le rangement.** Le fil rejoué ne demande rien. Deux choses se gardent, et elles ont déjà leur place :
+
+- **Un fait de vie dit au personnage est épinglé** : il s'écrit au journal de la partie (`session_events`, comme « ce que le personnage a vu », §11) et, pour une personne qui a une page, dans sa page. Au rejeu suivant, ce qui est épinglé l'emporte sur ce qui se recalcule : une règle changée ne réécrit pas ce que la personne qui joue a lu.
+- **Un état qui change la présence** (prison, blessure, fuite) s'écrit dans `life_agenda` avec la source `event`, que la table prévoit déjà.
+
+**Aucune migration n'est donc proposée.** Si le code montre que le journal ne peut pas porter un fait de vie tel quel, V4-274 **s'arrête** et montre la migration entière à l'auteur.
+
+**La main du MJ** : un fait de vie écrit à la main sur la page d'une personne est épinglé comme les autres, et l'emporte.
+
+### 20.10 Le gel, le réglage et le coût
+
+- **Ce n'est pas une couche du pas annuel** (V4-261). Le fil ne tourne qu'au présent, pour les villes visitées, et **ne change aucun agrégat de la ville** : une aubergiste ruinée ne rend pas la ville plus pauvre. La ville agit sur les personnes, pas l'inverse ; ce que le personnage change à l'échelle de la ville passe par les huit faits fermés de V4-220, comme aujourd'hui.
+- **Un réglage de monde, `vies`** : `figees` (défaut : les personnes sont des photographies, comme aujourd'hui) ou `vivantes`.
+- **Le coût par saison et par ville visitée**, estimé et **non mesuré** (le banc V4-262 dira ce que coûte un rattrapage aujourd'hui) :
+
+| | Estimation |
+|---|---|
+| lectures en base | aucune de plus : le bloc de la ville, le journal de la partie et l'agenda sont déjà lus à l'arrivée |
+| calcul | quarante fils × trois tirages par saison écoulée : un calcul pur, attendu sous la milliseconde par saison |
+| écritures | une ligne de journal par fait **dit** : trois au plus par revisite ; une ligne d'agenda par état de présence |
+| octets | environ 150 par fait épinglé ; au plafond de la partie (quatre cents fils, cinq faits dits chacun), 300 ko |
+
+Une longue absence coûte en calcul, pas en base : dix ans, quarante saisons, 4 800 tirages pour une ville.
+
+### 20.11 Un an d'une aubergiste, en deux versions
+
+Odile tient l'auberge du Gué. Au départ du fil : aisance « juste assez », locataire de ses murs, travail en place, une dette légère envers la guilde. La ville connaît une disette à l'automne. Elle n'est pas des 40 % épargnés.
+
+| Saison | **Odile, tournée vers l'honneur et les siens** (seuils du vol et de la dénonciation relevés ; ligne rouge : ne jamais devoir à un prêteur) | **Odile, tournée vers la richesse et elle-même** (seuils abaissés ; aucune ligne rouge) |
+|---|---|---|
+| Automne | Le grain double : cran 1, l'affaire perd ses clients. Pression 20. `seek_work` : elle sert au marché deux jours sur sept | De même. Pression 20. `seek_work` : elle coupe sa bière et garde ses prix |
+| Hiver | Cran 2 : pauvreté, et la faim de la ville l'atteint. Pression 55. `sell_goods` : elle vend deux lits et la jument. `borrow` lui est fermé par sa ligne rouge | Cran 2, la faim aussi. Pression 55. `borrow` : la dette envers la guilde devient lourde (pression 65) |
+| Printemps | Cran 3 : le loyer n'est plus payé, première marche. Pression 55, rien à vendre de plus : `ask_help`, sa sœur la prend au faubourg. Événement `ruin` : elle n'est plus aubergiste, mais journalière. Quelqu'un d'autre tient le Gué | Le loyer va manquer. `take_bribe` (seuil abaissé) : elle ferme les yeux sur ce que la bande de la route entrepose dans sa cave. L'argent paie le loyer : la chaîne s'arrête. Elle garde l'auberge ; la garde la soupçonne |
+| Été | La disette finit. `seek_work` réussit : elle sert à l'auberge qu'elle tenait. Remontée d'un cran. Elle parle du Gué au passé, et ne doit rien à personne | La disette finit ; la dette reste lourde (pression 50). La garde serre : `inform`, dont son seuil est abaissé sous 50. Elle vend la bande, la prime paie la guilde. L'auberge reste à elle ; deux personnes de la bande la haïssent, et cela se sait (§20.7) |
+
+Si le personnage, à l'hiver, lui avait laissé de quoi vivre un mois : dans les deux versions la descente s'arrête une saison, la disette finit avant le cran 3, et elle s'en souvient.
+
+### 20.12 Ce qu'on prend aux jeux, le code, les sources
+
+**Aux jeux** (de mémoire) : à Dwarf Fortress, des vies entières tenues par quelques faits datés ; à Caves of Qud, qui est aimé ou haï de qui, et pourquoi ; à RimWorld, le besoin qui pousse à l'acte selon le caractère ; à Kenshi, la faim comme premier moteur. On laisse la simulation de chaque habitant à chaque heure : ici, quelques dizaines de personnes, à la saison.
+
+- **Le code** : V4-274 (le fil rejoué, la chaîne, les pentes, les événements : Opus, d'après les lignes directrices écrites dans ce ticket) et V4-361 (ce qui se voit : les phrases du retour, la page de la personne ; Sonnet).
+- **Les sources.** Aucune étude n'a été relue pour cette section. Tous les seuils, plafonds et délais sont des **choix maison**, à régler au banc et en partie réelle.
