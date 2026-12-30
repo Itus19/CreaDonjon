@@ -14,6 +14,8 @@ export interface OverwriteCharacterFromWizardInput {
   character: unknown;
   inventory?: unknown;
   spellcasting?: unknown;
+  /** V4-326 : la foi, quand l'assistant l'a demandée. */
+  faith?: string;
 }
 
 /**
@@ -50,6 +52,7 @@ export async function overwriteCharacterFromWizardAction(
     character: parsed.data.character,
     inventory: parsed.data.inventory,
     spellcasting: parsed.data.spellcasting,
+    faith: parsed.data.faith,
   });
 
   if (!result.ok) {

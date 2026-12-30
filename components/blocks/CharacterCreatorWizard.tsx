@@ -11,6 +11,7 @@ import EquipmentStep, { type OrDepart } from "./characterCreatorSteps/EquipmentS
 import AbilityScoreStep, { EMPTY_ABILITY_POOL_ASSIGNMENT, type AbilityPoolAssignment } from "./characterCreatorSteps/AbilityScoreStep";
 import LevelClassesStep, { type ClassEquipmentChoiceState, type ControlePrerequis } from "./characterCreatorSteps/LevelClassesStep";
 import CreationHpRollStep, { type CreationHpGrant, type IntentionsPointsDeVie } from "./characterCreatorSteps/CreationHpRollStep";
+import type { FoiProposee } from "@/src/core/worldgen/foisDuMonde";
 import IdentityStep from "./characterCreatorSteps/IdentityStep";
 import DescriptionStep from "./characterCreatorSteps/DescriptionStep";
 import { descriptionRemplie, type ParagrapheDescription } from "@/src/core/entities/descriptionPersonnage";
@@ -161,6 +162,7 @@ export default function CharacterCreatorWizard({
   onCreate,
   onCancel,
   descriptionObligatoire = false,
+  foi,
 }: {
   worldSlug: string;
   /** Requis seulement hors `entityMode` (creation d'une nouvelle entite). */
@@ -181,6 +183,8 @@ export default function CharacterCreatorWizard({
   onCancel?: () => void;
   /** V3.2-104 : en solo, l'étape « Description » est exigée (une phrase suffit) ; ailleurs, elle se passe. */
   descriptionObligatoire?: boolean;
+  /** V4-326 : les fois du monde et celle que la page dit déjà. Absente : l'étape Identité ne la demande pas. */
+  foi?: { fois: readonly FoiProposee[]; initiale?: string };
 }) {
   const t = useTranslations("creation");
   // Une position du parcours : une étape (`espece`) ou un choix (`c:versatile.feat`). L'étape est gardée à part :
@@ -190,6 +194,7 @@ export default function CharacterCreatorWizard({
   // V3.2-104 : l'étape Description n'existe qu'à la création d'une entité nouvelle (une fiche existante a déjà son bloc Texte).
   const avecDescription = !montee && !entityMode;
   const [description, setDescription] = useState<ParagrapheDescription[]>([]);
+  const [foiChoisie, setFoiChoisie] = useState(foi?.initiale ?? "");
   const descriptionManquante = avecDescription && descriptionObligatoire && !descriptionRemplie(description);
   // Ouvrir la montée propose déjà UN niveau (+1 sur la première classe, le cas le plus fréquent) plutôt qu'un écran « X → X ».
   const [character, setCharacter] = useState<CharacterBlockData>(() => {
@@ -556,6 +561,9 @@ export default function CharacterCreatorWizard({
     />
   ) : null;
 
+  // Un emplacement dont la classe n'est pas choisie n'est pas une classe du personnage.
+  const personnageAEnvoyer: CharacterBlockData = { ...character, classes: character.classes.filter((c) => c.class.kind !== "rule" || c.class.key !== "") };
+
   async function soumettreMontee() {
     // Le bouton n'est jamais désactivé pendant l'envoi : il a le focus, et le perdre déclencherait la sauvegarde
     // de la carte du bloc (perte de focus), qui ferait monter la version pendant la requête (409). Ce garde suffit.
@@ -572,8 +580,7 @@ export default function CharacterCreatorWizard({
         body: JSON.stringify({
           campaignId: montee.campaignId,
           expectedVersion: montee.expectedVersion,
-          // Un emplacement dont la classe n'est pas choisie n'est pas une classe du personnage.
-          character: { ...character, classes: character.classes.filter((c) => c.class.kind !== "rule" || c.class.key !== "") },
+          character: personnageAEnvoyer,
           spellcasting: spellcasting.known.length > 0 ? spellcasting : undefined,
           hpChoices: hpChoicesEnvoyes,
           overrideMulticlassPrerequisites: estMj && passeOutre,
@@ -605,9 +612,10 @@ export default function CharacterCreatorWizard({
           entityId: entityMode.entityId,
           expectedVersion: entityMode.expectedVersion,
           name: finalName,
-          character,
+          character: personnageAEnvoyer,
           inventory: inventaireAEnvoyer,
           spellcasting: spellcasting.known.length > 0 ? spellcasting : undefined,
+          ...(foi ? { faith: foiChoisie } : {}),
         });
         if (!result) return;
         if ("error" in result) {
@@ -621,10 +629,11 @@ export default function CharacterCreatorWizard({
       const result = await (onCreate ?? createCharacterFromWizardAction)(worldSlug, {
         worldId: worldId!,
         name: finalName,
-        character,
+        character: personnageAEnvoyer,
         inventory: inventaireAEnvoyer,
         spellcasting: spellcasting.known.length > 0 ? spellcasting : undefined,
         ...(avecDescription ? { description: description.filter((p) => p.text.trim() !== "") } : {}),
+        ...(foi ? { faith: foiChoisie } : {}),
       });
       if (result?.error) setError(result.error);
     } finally {
@@ -741,7 +750,7 @@ export default function CharacterCreatorWizard({
             />
           )}
 
-          {ici === "ident" && <IdentityStep character={character} patchCharacter={patchCharacter} />}
+          {ici === "ident" && <IdentityStep character={character} patchCharacter={patchCharacter} foi={foi && !montee ? { value: foiChoisie, onChange: setFoiChoisie, fois: foi.fois } : undefined} />}
 
           {ici === "descr" && <DescriptionStep paragraphes={description} onChange={setDescription} obligatoire={descriptionObligatoire} />}
 

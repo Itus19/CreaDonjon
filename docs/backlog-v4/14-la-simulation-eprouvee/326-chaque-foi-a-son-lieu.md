@@ -29,3 +29,11 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **La foi du personnage** est l'entrée « Foi », « Religion », « Culte » ou « Divinité » de son infobox. Sans elle, rien ne change au prix, sauf chez une foi qui ne soigne que les siens.
 - **Coût** : aucune requête de plus pour les prix (les infobox du lieu et du personnage viennent dans la lecture des présents). Une question sur les cultes coûte quatre lectures, comme celle d'un tripot, et une écriture par lieu appris. Une ville à quatre fois fait naître trois pages de plus, une seule fois.
 - **Aucun écran nouveau.** Les fêtes attendent V4-271.
+
+**Complément : la foi dès la création** (30 décembre 2026).
+- **L'étape Identité** de l'assistant propose « Foi » (esquisse A, une liste ; les écartées : des pastilles, une étape à part) : « Aucune », les fois du monde de la plus répandue à la moins répandue, « Autre… » pour une saisie libre. Dessous, le nombre de villes et ce qu'on y pratique. Un monde sans histoire n'a que la saisie.
+- **Une foi qui ne se pratique qu'en cachette n'est pas dans la liste** : ce serait dire un secret. Elle s'écrit à la main.
+- **La page fait foi** : le choix s'écrit dans l'entrée « Foi » de l'infobox, seul endroit que les temples lisent (`foiDuPersonnage.ts`). Un PJ ouvert sans fiche garde le libellé et la place de l'entrée qu'il avait. L'assistant relancé sur une fiche en place ne la demande pas : l'infobox est sur la même page.
+- **Les personnages tirés au sort** ont une foi du monde trois fois sur quatre, selon le nombre de villes qui la suivent ; leur carte la dit. Les autres tirages ne changent pas.
+- **Corrigé au passage** : « on y ne change pas » devient « on n'y change pas » partout où les écarts se disent ; créer un personnage sans classe marchait mal (message en anglais), la fiche se crée maintenant comme l'écran le promet.
+- **Coût** : une lecture d'environ 25 Ko à l'ouverture de l'assistant ou du choix d'un personnage solo, une seconde pour un monde rangé à l'ancienne ou sans histoire ; à la création, une écriture.

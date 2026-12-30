@@ -29,6 +29,7 @@ export default function ContenuCartePersonnageTire({ carte }: { carte: CartePers
       <div className="flex flex-col gap-1.5 p-3">
         <span className="block-title text-base">{carte.nom}</span>
         <span className="text-xs text-accent">{identite}</span>
+        {carte.foi && <span className="text-xs text-ink-muted">{t("tireFoi", { foi: carte.foi })}</span>}
         <dl className="grid grid-cols-6 gap-1">
           {ABILITIES.map((a) => (
             <div key={a} className="flex flex-col items-center rounded-md bg-panel-sunken py-1">

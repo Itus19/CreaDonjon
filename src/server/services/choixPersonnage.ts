@@ -142,6 +142,7 @@ export async function reclamerEtCreerFiche(
     character: CharacterBlockData;
     inventory: InventoryBlockData | undefined;
     spellcasting: SpellcastingBlockData | undefined;
+    faith?: string;
   }
 ): Promise<ReclamerAvecFicheResult> {
   const reclame = await claimOwnOpenCharacter(supabase, { campaignId: params.campaignId, entityId: params.entityId });
@@ -159,6 +160,7 @@ export async function reclamerEtCreerFiche(
     spellcasting: params.spellcasting,
     // Une fiche ouverte qui a déjà ses affaires (un compagnon qui reprend, ADR 0130) les garde si l'assistant n'en choisit pas.
     garderInventaireExistant: true,
+    faith: params.faith,
   });
   if (ecrit.ok) return { ok: true };
   // Une fiche système (entrée du Livre, page partagée) ne devient pas un PJ : refus, comme un droit manquant.

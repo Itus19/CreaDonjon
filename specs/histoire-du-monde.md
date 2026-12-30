@@ -1081,7 +1081,7 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 - **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.
 - **Les gens** : une personne calculée a sa foi (`foiDeLaPersonne`), la même à chaque visite. Le récit reçoit, réservé au MJ, les courants de la ville et la foi de trois présents au plus, quand elle n'est pas celle de tout le monde ; une foi persécutée ne se dit jamais d'elle-même. Une fiche écrite à la main n'en reçoit pas.
 - **Les lieux** (V4-326, `lieuxOrdinaires.ts`, `lieuxDeCulte.ts`) : un temple pour la foi la plus suivie, une chapelle par foi admise ; une foi pourchassée n'a qu'un lieu caché, que seuls les siens indiquent.
-- **L'accueil** (V4-326) : le clergé d'un lieu fait payer ses sorts un quart de moins aux siens, un quart de plus à une autre foi, et refuse une foi pourchassée ici. La foi du personnage se lit dans l'infobox de sa page (« Foi », « Religion »…).
+- **L'accueil** (V4-326) : le clergé d'un lieu fait payer ses sorts un quart de moins aux siens, un quart de plus à une autre foi, et refuse une foi pourchassée ici. La foi du personnage se lit dans l'infobox de sa page (« Foi », « Religion »…). L'assistant de création l'y écrit, choisie parmi les fois pratiquées au grand jour, ou libre.
 - **La frise** : le genre « Religion » (`faith`, signe « ∴ », violet), dans sa propre famille « croyances ».
 
 ### 25.6 Bornes et mesures

@@ -58,9 +58,11 @@ export interface FoiDite {
 
 const ENTREES_DE_LA_FOI: ReadonlySet<string> = new Set(["foi", "religion", "culte", "divinite", "dieu", "deesse"]);
 
+export const estUneEntreeDeFoi = (e: Pick<InfoboxEntry, "label">): boolean => ENTREES_DE_LA_FOI.has(normalizeForMatching(e.label).trim());
+
 /** L'entrée « Foi » (ou « Religion », « Divinité »…) d'une infobox. */
 export function foiEcrite(entries: readonly InfoboxEntry[]): string | null {
-  const e = entries.find((x) => ENTREES_DE_LA_FOI.has(normalizeForMatching(x.label).trim()));
+  const e = entries.find(estUneEntreeDeFoi);
   const texte = e ? infoboxValueText(e.value).trim() : "";
   return texte === "" ? null : texte;
 }

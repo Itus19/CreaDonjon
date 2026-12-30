@@ -62,3 +62,8 @@ describe("la foi au présent", () => {
     expect(part("aucune")).toBeCloseTo(0.1, 1);
   });
 });
+
+it("direLesEcarts place le pronom devant le verbe", () => {
+  for (const cle of CLES_D_ECARTS) expect(direLesEcarts([cle])).not.toMatch(/ y (?:ne |n'|se |s')/);
+  expect(direLesEcarts(["old_words", "purity"])).toBe("on n'y change pas un mot des prières anciennes et on ne s'y mêle pas aux gens d'une autre foi");
+});
