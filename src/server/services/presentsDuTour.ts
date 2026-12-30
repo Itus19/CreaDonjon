@@ -1,4 +1,5 @@
 import "server-only";
+import { reprisesConnues } from "@/src/core/plume/plan";
 import { rangerLesFaits, ref } from "@/src/core/plume/fait";
 import { dire, faitsRecueillis, recevoir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -171,12 +172,13 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   if (parole) phrases.push(parole.texte);
   faits.push(...phrases);
 
+  const reprises = reprisesConnues(presents.map((x) => ({ id: x.id, nom: x.name, ...x.su })));
   let dite: SceneAuJournal | null = null;
   try {
     dite = await direLaSceneDuTour(supabase, p, {
       graine,
       scene: apres,
-      gestesDesPresents: tires.faits,
+      gestesDesPresents: tires.faits.map((f) => ({ ...f, genre: presents.find((x) => x.id === f.id)?.su?.genre ?? "inconnu", reprises: reprises.get(f.id) ?? [] })),
       gestes: (ici) =>
         gestesDuTour({ phrase: p.text, presents, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, presents), bouge: ici === null ? null : { ou: ici }, detail: p.detail ?? {} }),
       presents,

@@ -23,6 +23,7 @@ let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 let effets: { payload: unknown }[];
 let atre: boolean;
+let surnom: string | null;
 let personne: "tu" | "vous" | "il";
 const ecritures = { reglages: [] as unknown[], effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
 const echanges: unknown[] = [];
@@ -40,7 +41,7 @@ vi.mock("@/src/server/services/parolesDuTour", () => ({
 }));
 vi.mock("@/src/server/services/conversation", () => ({ jouerLEchange: async (_s: unknown, _p: unknown, t: { echange: unknown }) => (echanges.push(t.echange), repondu()) }));
 vi.mock("@/src/server/services/turnContext", () => ({
-  knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]),
+  knownAsByTarget: async () => new Map(surnom ? [[ODON, surnom]] : []),
   nommerLesNouvelles: async (_s: unknown, p: { news: { id: string; name: string | null; change: string }[] }) => p.news.map((n) => ({ nom: n.name ?? n.id, change: n.change })),
 }));
 vi.mock("@/src/server/services/sceneWeather", () => ({ loadWeatherContext: async () => (ecritures.meteos.push(1), { climate: DEFAULT_WORLD_CLIMATE, seed: 7, calendar: DEFAULT_CALENDAR, roomBlocks: [], buildingHint: true, elevationM: null, biome: null }) }));
@@ -83,6 +84,7 @@ beforeEach(() => {
   etats = [];
   effets = [];
   atre = false;
+  surnom = "Le vieux buveur";
   personne = "tu";
   evenements = [];
   for (const liste of Object.values(ecritures)) liste.length = 0;
@@ -114,6 +116,26 @@ describe("presentsDuTour", () => {
     expect(ecritures.scenes[0]!.present[1]!.disposition).toBeTruthy();
   });
 
+  it("V4-306 — un métier ne sert à le nommer que si sa page le montre, et si l'on sait qui il est", async () => {
+    const encadre = (visibility_level: string) => [{ ...bloc(ODON, "infobox", { __v: 1, entries: [{ label: "Métier", value: "Aubergiste" }] }), visibility_level }];
+    const textes = async () => {
+      const lus: string[] = [];
+      for (let i = 0; i < 20; i++) {
+        evenements = [];
+        await presentsDuTour(supabase, { ...base, text: surnom ? base.text : "Je demande à Odon Barrique ce qu'il sait.", eventId: `m-${i}` });
+        lus.push(lireLaSceneDite(evenements[0]?.payload.scene)?.texte ?? "");
+      }
+      return lus.join("\n");
+    };
+    blocs = encadre("gm");
+    expect(await textes()).not.toMatch(/aubergiste/i);
+    // Vu par tous, mais le personnage ne le connaît que sous un surnom : il ne sait pas que c'est lui.
+    blocs = encadre("public");
+    expect(await textes()).not.toMatch(/aubergiste/i);
+    surnom = null;
+    expect(await textes()).toMatch(/l'aubergiste/i);
+  });
+
   it("garde les faits au journal : le même tour raconté autrement les relit", async () => {
     const r = await presentsDuTour(supabase, base);
     expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
@@ -139,7 +161,7 @@ describe("presentsDuTour", () => {
 
   it("nomme le lieu en entrant, et ne relit la météo qu'en entrant ou quand l'heure change", async () => {
     await presentsDuTour(supabase, { ...base, entre: true });
-    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toContain("Le Fanal");
+    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toMatch(/le fanal/i);
     expect(ecritures.meteos).toHaveLength(1);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
     expect(ecritures.meteos).toHaveLength(1);
@@ -185,10 +207,10 @@ describe("presentsDuTour", () => {
   it("dit un départ une seule fois ; sans récit, la scène le marque dit", async () => {
     scene.life = { news: [{ id: "x", name: "La mendiante", change: "leave", told: false }] } as unknown as SceneState["life"];
     await presentsDuTour(supabase, base);
-    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toContain("La mendiante");
+    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toMatch(/la mendiante/i);
     expect(ecritures.scenes.at(-1)!.life!.news[0]!.told).toBe(false);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2", sansRecit: true });
-    expect(lireLaSceneDite(evenements[1]!.payload.scene)!.texte).not.toContain("La mendiante");
+    expect(lireLaSceneDite(evenements[1]!.payload.scene)!.texte).not.toMatch(/la mendiante/i);
     expect(ecritures.scenes.at(-1)!.life!.news[0]!.told).toBe(true);
   });
 
