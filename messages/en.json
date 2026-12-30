@@ -2611,6 +2611,17 @@
       "combatEnCours": "Combat under way",
       "reputation": "Your reputation"
     },
+    "rappel": {
+      "titre": "Last time"
+    },
+    "carnet": {
+      "titre": "Days",
+      "chargement": "Loading…",
+      "erreur": "The days cannot be shown.",
+      "vide": "No finished day yet. The first page is written when the day ends.",
+      "jour": "Day {jour}",
+      "plusAncien": "Older"
+    },
     "reputation": {
       "chargement": "Loading…",
       "erreur": "Your reputation cannot be shown.",

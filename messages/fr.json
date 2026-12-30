@@ -2612,6 +2612,17 @@
       "combatEnCours": "Combat en cours",
       "reputation": "Ta réputation"
     },
+    "rappel": {
+      "titre": "La dernière fois"
+    },
+    "carnet": {
+      "titre": "Les journées",
+      "chargement": "Chargement…",
+      "erreur": "Les journées ne peuvent pas s'afficher.",
+      "vide": "Aucune journée finie pour l'instant. La première page s'écrit à la fin du jour.",
+      "jour": "Jour {jour}",
+      "plusAncien": "Plus ancien"
+    },
     "reputation": {
       "chargement": "Chargement…",
       "erreur": "Ta réputation ne peut pas s'afficher.",
