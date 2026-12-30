@@ -80,8 +80,10 @@ export interface Developpee {
   tournures: string[];
 }
 
+/** Le ton choisi doit s'entendre (V4-308) : une tournure de son registre passe devant une dizaine d'ordinaires. */
+const POIDS_DU_REGISTRE = 10;
 /** Le poids d'une tournure : la précise l'emporte souvent, la générale revient aussi. */
-const poidsDe = (t: Tournure<string>) => 1 + 2 * t.si.length;
+const poidsDe = (t: Tournure<string>) => 1 + 2 * t.si.length + (t.si.some((c) => c.startsWith("registre:")) ? POIDS_DU_REGISTRE : 0);
 
 function tirer<T extends Tournure<string>>(liste: readonly T[], rng: Rng): T {
   let reste = rng.nextInt(liste.reduce((s, t) => s + poidsDe(t), 0));
@@ -134,6 +136,8 @@ function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S
   // Un seul passage : une accolade venue d'un nom écrit à la main n'est jamais développée.
   let texte = "";
   let lu = 0;
+  // Un nom qui ouvre une phrase au milieu de la tournure : « Raté. {nom:cible} n'a rien. »
+  const ouvrir = (valeur: string) => (/[.!?] $/.test(texte) ? valeur.charAt(0).toLocaleUpperCase("fr") + valeur.slice(1) : valeur);
   for (const m of t.texte.matchAll(CASE)) {
     texte += t.texte.slice(lu, m.index);
     lu = m.index + m[0].length;
@@ -142,14 +146,14 @@ function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S
       const dedans = descendre(g, d, cle, profondeur + 1);
       if (!dedans) return null;
       tournures.push(...dedans.tournures);
-      texte += dedans.texte;
+      texte += ouvrir(dedans.texte);
     } else if (estAccordee(cle)) {
       const valeur = accorder(cle, d, d.lexique);
       if (valeur === null) return null;
-      texte = accoler(texte, valeur);
+      texte = accoler(texte, ouvrir(valeur));
     } else {
       if (!d.cases || !Object.hasOwn(d.cases, cle)) return null;
-      texte += d.cases[cle]!;
+      texte += ouvrir(d.cases[cle]!);
     }
   }
   return { texte: texte + t.texte.slice(lu), tournures };

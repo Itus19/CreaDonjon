@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
+import { MOTS_EN_SITUATION } from "@/src/i18n/plume/motsEnSituationFr";
 import { SeededRng } from "../dice/rng";
 import { direLaScene, momentDuJour, type SceneADire } from "../rules/texteDeScene";
 import { FEELS, PRECIPITATIONS, SKIES, WINDS } from "../weather/weather";
@@ -106,7 +107,7 @@ describe("mille tours tirés", () => {
       if (/pénombre/i.test(dite.texte)) expect(situation.lumiere).toBe("dim");
       if (champs.length > 0) for (const c of champs) vus.add(c);
       // La touche est bien dans le texte, avec les mots de son champ et d'aucun autre.
-      for (const c of champs) expect(Object.values(CHAMPS_FR[c]).flat().some((mot) => dite.texte.toLowerCase().includes(mot.toLowerCase())), `${c} : ${dite.texte}`).toBe(true);
+      for (const c of champs) expect([CHAMPS_FR[c], ...MOTS_EN_SITUATION.filter((m) => m.champ === c)].flatMap((m) => [...(m.noms ?? []), ...(m.images ?? []), ...(m.fonds ?? [])]).some((mot) => dite.texte.toLowerCase().includes(mot.toLowerCase())), `${c} : ${dite.texte}`).toBe(true);
       avant = champs;
       dejaDites = dite.tournures;
     }

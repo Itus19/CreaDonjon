@@ -1,4 +1,5 @@
 import { SeededRng } from "../dice/rng";
+import type { RegistreDuRecit } from "../campaigns/recit";
 import { direLeCombat } from "./combat";
 import { memoireApres } from "./combatAuJournal";
 import { fait, ref, type FaitNarrable } from "./fait";
@@ -17,7 +18,7 @@ const LOUP = ref("participant:l", "Loup");
 const LOUP2 = ref("participant:l2", "Loup 2");
 const COUPS = [[AUBE, LOUP, "slashing", "Hache"], [BRAN, LOUP2, "piercing", "Lance"], [LOUP, AUBE, "piercing", "Morsure"], [LOUP2, BRAN, "piercing", "Morsure"]] as const;
 
-export function jouerLesCombats(graine: number, combien: number): TourDEssai[] {
+export function jouerLesCombats(graine: number, combien: number, registre?: RegistreDuRecit): TourDEssai[] {
   const rng = new SeededRng(graine);
   let dejaDites: string[] = [];
   return Array.from({ length: combien * ROUNDS }, (_, tour) => {
@@ -29,7 +30,7 @@ export function jouerLesCombats(graine: number, combien: number): TourDEssai[] {
       const issue = de === 20 ? "critique" : de === 1 ? "fumble" : touche ? "reussite" : "echec";
       fait(types, { sorte: "coup", acteur, cible, moyen: { cle, nom }, issue, texte: `${nom} : ${total} contre CA 14`, mesures: { total, dd: 14, ...(touche ? { degats: 5, part_pv: (rng.nextInt(60) + 1) / 100 } : {}) } });
     }
-    const dit = direLeCombat({ graine, tour: `r${tour}`, personne: "tu", crue: false, faits: types, dejaDites });
+    const dit = direLeCombat({ graine, tour: `r${tour}`, personne: "tu", crue: false, ...(registre ? { registre } : {}), faits: types, dejaDites });
     dejaDites = memoireApres(dejaDites, dit?.tournures ?? []);
     const moule = dit?.tournures.join("+") ?? null;
     return {

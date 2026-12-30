@@ -5,7 +5,8 @@ import { climateOf, DEFAULT_WORLD_CLIMATE } from "../weather/climate";
 import { weatherAt } from "../weather/weather";
 import { lightingAt } from "../rules/scene";
 import type { OccupantPlaceType } from "../worldgen/occupants";
-import type { Situation } from "./conditions";
+import type { RegistreDuRecit } from "../campaigns/recit";
+import type { Axes, Situation } from "./conditions";
 import { fouleDe, lumiereAvecFlamme, soleilBas } from "./sensible";
 import { adresseEnvers, niveauDe, rangDe } from "./niveauDeLangue";
 import { classeDeLaPersonne } from "../worldgen/societeEnVille";
@@ -30,19 +31,20 @@ interface Endroit {
   exposure: Exposure;
   aTable?: true;
   lieu?: OccupantPlaceType;
+  rang?: Axes["rang"];
   reperes: readonly string[];
   sorties: readonly string[];
   gens: readonly (readonly [nom: string, archetype: string])[];
 }
 
 const ENDROITS: readonly Endroit[] = [
-  { nom: "Le Fanal", piece: "Grande salle", exposure: "indoor", aTable: true, lieu: "inn", reperes: ["le comptoir", "l'âtre", "une longue table"], sorties: ["vers la rue", "vers la cave"], gens: [["Mabelle", "personnel_de_lieu"], ["Odon Barrique", "pilier_de_bar"], ["Anna", "voyageur"], ["un homme à la cicatrice", "malfrat"]] },
+  { nom: "Le Fanal", piece: "Grande salle", exposure: "indoor", aTable: true, lieu: "inn", rang: "correct", reperes: ["le comptoir", "l'âtre", "une longue table"], sorties: ["vers la rue", "vers la cave"], gens: [["Mabelle", "personnel_de_lieu"], ["Odon Barrique", "pilier_de_bar"], ["Anna", "voyageur"], ["un homme à la cicatrice", "malfrat"]] },
   { nom: "La forge de Corvin", piece: null, exposure: "indoor", reperes: ["l'enclume", "le foyer", "un râtelier d'outils"], sorties: ["vers la cour"], gens: [["Corvin", "artisan"], ["Lise", "enfant"]] },
   { nom: "Place du Marché", piece: null, exposure: "outdoor", lieu: "market", reperes: ["la fontaine", "des étals", "un pilori"], sorties: ["vers le port", "vers la porte nord"], gens: [["Hugo", "marchand_etabli"], ["Élie", "garde"], ["Bertille", "marchand_ambulant"], ["Vieux Tam", "vieillard"], ["une joueuse de vielle", "saltimbanque"]] },
-  { nom: "Le temple d'Ilmater", piece: "Nef", exposure: "indoor", reperes: ["l'autel", "des bancs", "un tronc à offrandes"], sorties: ["vers le parvis"], gens: [["Sœur Maude", "pretre"], ["un pèlerin", "pelerin"]] },
+  { nom: "Le temple d'Ilmater", piece: "Nef", exposure: "indoor", lieu: "temple", rang: "repute", reperes: ["l'autel", "des bancs", "un tronc à offrandes"], sorties: ["vers le parvis"], gens: [["Sœur Maude", "pretre"], ["un pèlerin", "pelerin"]] },
   { nom: "Les quais", piece: null, exposure: "outdoor", reperes: ["une grue", "des tonneaux", "une barque retournée"], sorties: ["vers l'entrepôt"], gens: [["Garance", "journalier"], ["Bran", "mercenaire"], ["la femme au manteau gris", "malfrat"]] },
   { nom: "La halle aux draps", piece: null, exposure: "sheltered", reperes: ["des rouleaux d'étoffe", "une balance"], sorties: ["vers la place"], gens: [["Dame Isaure", "noble"], ["Pip", "messager"], ["Alix", "marchand_etabli"]] },
-  { nom: "Le Rat musqué", piece: null, exposure: "indoor", aTable: true, lieu: "tavern", reperes: ["une table de jeu", "un escalier raide"], sorties: ["vers la ruelle"], gens: [["Zéphyr", "joueur"], ["Ombeline", "personnel_de_lieu"], ["une réfugiée", "refugie"]] },
+  { nom: "Le Rat musqué", piece: null, exposure: "indoor", aTable: true, lieu: "tavern", rang: "modeste", reperes: ["une table de jeu", "un escalier raide"], sorties: ["vers la ruelle"], gens: [["Zéphyr", "joueur"], ["Ombeline", "personnel_de_lieu"], ["une réfugiée", "refugie"]] },
   { nom: "Le vieux pont", piece: null, exposure: "outdoor", reperes: ["un parapet moussu"], sorties: ["vers les champs"], gens: [] },
 ];
 
@@ -64,7 +66,7 @@ export interface TourDEssai {
   replique: { qui: string; texte: string; tournure: string } | null;
 }
 
-export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
+export function* partieDEssai(graine: number, registre?: RegistreDuRecit): Generator<TourDEssai, never> {
   const climate = climateOf(null, DEFAULT_WORLD_CLIMATE);
   const vus = new Map<string, string[]>();
   const humeurs = new Map<string, string>();
@@ -109,12 +111,12 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
     const ambiante = lightingAt({ day, hour, minute: 0 });
     const sensible: Situation = {
       exposition: endroit.exposure, temperature: weather.feel, saison: weather.season, ciel: weather.sky, precipitation: weather.precipitation,
-      vent: weather.wind, brouillard: weather.fog, percu: meteo.cues[0] ?? null, biome: "temperate_deciduous_forest", lieu: endroit.lieu ?? null,
+      vent: weather.wind, brouillard: weather.fog, percu: meteo.cues[0] ?? null, biome: "temperate_deciduous_forest", lieu: endroit.lieu ?? null, rang: endroit.rang ?? null,
       foule: fouleDe(endroit.gens.length, null), flamme: endroit.exposure === "indoor", soleil_bas: soleilBas(hour),
       on_y_mange: endroit.aTable === true, etal_poisson: endroit.lieu === "market",
     };
     const dite = direLaScene({
-      graine, tour,
+      graine, tour, ...(registre ? { registre } : {}),
       moment: { day, hour, minute: minutes % 60 },
       lumiere: lumiereAvecFlamme(ambiante, sensible.flamme === true),
       lieu: endroit.nom, piece: endroit.piece, entre,
@@ -155,7 +157,7 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
   }
 }
 
-export function jouerLEssai(graine: number, tours: number): TourDEssai[] {
-  const partie = partieDEssai(graine);
+export function jouerLEssai(graine: number, tours: number, registre?: RegistreDuRecit): TourDEssai[] {
+  const partie = partieDEssai(graine, registre);
   return Array.from({ length: tours }, () => partie.next().value);
 }

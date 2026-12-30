@@ -1,3 +1,4 @@
+import type { RegistreDuRecit } from "../campaigns/recit";
 import type { Maniere, Ton } from "../rules/repliques";
 import type { DeedKind } from "../reputation/natures";
 import type { Lighting } from "../rules/scene";
@@ -56,6 +57,8 @@ export interface Axes {
   ton: Ton;
   /** Le niveau de langue de qui parle (V4-318). Absent, seules les tournures ordinaires se disent. */
   niveau: NiveauDeLangue;
+  /** Le ton du récit réglé pour la partie (V4-308). Absent, seules les tournures ordinaires, qui sont le registre sobre, se disent. */
+  registre: RegistreDuRecit;
   /** Les trois suivantes se lisent d'un fait typé (`situationDuFait`, V4-303). */
   issue: Issue;
   /** Total moins seuil : `de_peu`, `de_loin` pour un échec, `de_justesse`, `haut_la_main` pour une réussite, `net` pour les deux. */
@@ -148,6 +151,7 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   maniere: { bref: true, familier: true, bavard: true, pose: true, hesitant: true },
   ton: { froid: true, neutre: true, chaleureux: true },
   niveau: { populaire: true, courant: true, soigne: true, soutenu: true },
+  registre: { sobre: true, apre: true, soutenu: true },
   issue: { reussite: true, echec: true, critique: true, fumble: true, partielle: true },
   marge: { de_peu: true, net: true, de_loin: true, de_justesse: true, haut_la_main: true },
   part_pv: { egratignure: true, leger: true, serieux: true, terrible: true },

@@ -20,6 +20,11 @@ const dire = (symbole: string, graine: number, s: Situation = {}, plus: Partial<
 const cent = (f: (graine: number) => string | undefined) => new Set(Array.from({ length: 100 }, (_, i) => f(i)));
 
 describe("la grammaire de tournures", () => {
+  it("une case qui ouvre une phrase au milieu de la tournure prend sa majuscule (V4-308)", () => {
+    const g = grammaireDe([{ lot: "x", symbole: "x", textes: ["Raté. {nom} attend ; {nom} regarde."] }]);
+    expect(developper(g, { symbole: "x", vraies: new Set(), cases: { nom: "le loup" }, rng: new SeededRng(1) })?.texte).toBe("Raté. Le loup attend ; le loup regarde.");
+  });
+
   it("redonne le même texte à graine égale", () => {
     for (let i = 0; i < 50; i++) expect(dire("geste", i)).toEqual(dire("geste", i));
   });

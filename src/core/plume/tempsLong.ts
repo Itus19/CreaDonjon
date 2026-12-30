@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import type { RecitPersonne } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
 import { dureeDite, majuscule } from "./duree";
 import { momentDuJour } from "../rules/texteDeScene";
 import { TEMPS_DU_VOYAGE } from "../voyage/etat";
@@ -11,7 +11,7 @@ import { conditionsVraies, estUneCondition, type Situation } from "./conditions"
 import type { FaitNarrable } from "./fait";
 import { grammairesParPersonne, type GesteDit } from "./gesteDuPersonnage";
 import { developper } from "./grammaire";
-import { attaqueDe, INDISPENSABLE, LONGUEURS, planifier, sEnchaine, type ElementDuRecit } from "./plan";
+import { attaqueDe, INDISPENSABLE, longueurVisee, planifier, sEnchaine, type ElementDuRecit, type SituationDuRecit } from "./plan";
 import type { SymboleDuTempsLong } from "./symboles";
 
 /**
@@ -29,6 +29,8 @@ export interface TempsLongADire {
   /** Le nom du personnage, pour un récit à la troisième personne. */
   nom: string;
   faits: readonly FaitNarrable[];
+  /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
+  registre?: RegistreDuRecit;
   dejaDites: readonly string[];
 }
 
@@ -146,10 +148,14 @@ const LOTS: ReadonlySet<string> = new Set(TOURNURES_DU_TEMPS_LONG.map((l) => l.l
 /** Une tournure du temps long ? Sa mémoire remonte plus loin que la scène d'avant : dix jours de route sont dix tours. */
 export const estDuTempsLong = (tournure: string): boolean => LOTS.has(tournure.slice(0, tournure.lastIndexOf(":")));
 
+/** La route l'emporte sur la nuit qui la suit. */
+const situationDe = (faits: readonly FaitNarrable[]): SituationDuRecit =>
+  faits.some((f) => f.sorte.startsWith("route_")) ? "voyage" : faits.some((f) => /^(?:repos|nuit)_/.test(f.sorte)) ? "repos" : "temps_passe";
+
 /** Une entrée par phrase. Vide : rien de ce tour ne se raconte. */
 export function direLeTempsLong(t: TempsLongADire): GesteDit[] {
   const elements = t.faits.flatMap((f, i) => (LECTURES[f.sorte]?.(f, t.faits) ?? []).map((lu, j): Element => ({ id: `${i}.${j}`, sorte: f.sorte, ...lu })));
-  const { phrases } = planifier(elements, { longueur: LONGUEURS.temps_passe, seFondent: () => false });
+  const { phrases } = planifier(elements, { longueur: longueurVisee(situationDe(t.faits), t.registre), seFondent: () => false });
   const dejaDites = new Set(t.dejaDites);
   const pj = accordable(t.nom);
   const dites: GesteDit[] = [];
@@ -163,7 +169,7 @@ export function direLeTempsLong(t: TempsLongADire): GesteDit[] {
         ? { texte: e.texte, tournures: [] }
         : developper(GRAMMAIRES[t.personne], {
             symbole: e.symbole!,
-            vraies: conditionsVraies(e.situation ?? {}),
+            vraies: conditionsVraies({ ...e.situation, registre: t.registre ?? null }),
             cases: { sujet, ...e.cases },
             noms: e.noms ?? {},
             dejaDites,

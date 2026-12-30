@@ -171,6 +171,24 @@ export const CHAMPS_FR: Readonly<Record<CleDeChamp, ChampLexical>> = {
     ],
   },
 
+  // Un lieu pauvre (V4-308) : la gêne se voit, jamais la saleté, que rien ne donne.
+  denuement: {
+    noms: ["la pauvreté", "la gêne", "le manque", "une misère tranquille"],
+    adjectifs: ["honnête", "visible", "ordinaire"],
+    verbes: ["se lit sur chaque chose", "ne prend pas la peine de se cacher", "a fait le tri depuis longtemps", "se voit au premier regard"],
+    images: ["ici, tout a déjà beaucoup servi", "rien ne brille et rien n'essaie", "on répare, on ne remplace pas", "le superflu n'a jamais passé la porte"],
+    fonds: ["dans ce décor de peu", "au milieu de cette pauvreté"],
+  },
+
+  // Un lieu riche (V4-308).
+  apparat: {
+    noms: ["le soin", "l'aisance", "la richesse du lieu", "un luxe discret"],
+    adjectifs: ["sensible", "tranquille", "visible"],
+    verbes: ["se voit partout", "se devine jusque dans les coins", "ne regarde pas à la dépense", "donne envie de se tenir droit"],
+    images: ["rien ne traîne, rien ne jure", "chaque chose est à sa place, et la place est belle", "l'argent, ici, n'a pas besoin de parler fort", "on n'a pas lésiné"],
+    fonds: ["dans ce décor soigné", "au milieu de cette aisance"],
+  },
+
   ciel_bas: {
     noms: [
       "le ciel bas",
@@ -519,6 +537,15 @@ export const CHAMPS_FR: Readonly<Record<CleDeChamp, ChampLexical>> = {
       "sans un bruit alentour",
       "au milieu du silence",
     ],
+  },
+
+  // Des gens dans un temple (V4-308).
+  recueillement: {
+    noms: ["le murmure des prières", "un chuchotement", "la rumeur basse du temple"],
+    adjectifs: ["grave", "paisible", "monotone"],
+    verbes: ["monte et s'apaise", "se perd en hauteur", "ne s'adresse à personne d'ici-bas", "berce les lieux"],
+    images: ["les voix baissent d'elles-mêmes", "on parle bas, ou l'on se tait", "un pas résonne, et l'on voudrait s'en excuser", "les prières se croisent sans se gêner"],
+    fonds: ["dans le murmure des prières", "à mi-voix, comme le veut le lieu"],
   },
 
   grillons: {

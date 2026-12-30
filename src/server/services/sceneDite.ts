@@ -27,8 +27,7 @@ import { ceQuiSeSent } from "@/src/server/services/ceQuiSeSent";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { direLEvenement } from "@/src/core/worldgen/events";
-import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
-import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import type { RecitSettings } from "@/src/core/campaigns/recit";
 import { nommerLesNouvelles } from "@/src/server/services/turnContext";
 
 type TypedClient = SupabaseClient<Database>;
@@ -43,7 +42,7 @@ const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
  * le nom du lieu ; en entrant ou quand l'heure a changé, la météo (quatre
  * lectures) et ce qui se sent (une à trois, `ceQuiSeSent.ts`) ; le nom des
  * personnes parties, seulement s'il y en a. Quand le personnage a fait un geste
- * (V4-319), le réglage de la partie ; son nom, à la troisième personne seulement.
+ * (V4-319), son nom, à la troisième personne seulement ; le réglage du récit vient avec la graine.
  * La première vue (V4-320) : en entrant, les facettes du lieu ; puis, une fois par
  * chose décrite, une relecture et une écriture de ses facettes, et les noms de ce
  * qui est porté.
@@ -55,6 +54,8 @@ export async function direLaSceneDuTour(
   p: { worldId: string; campaignId: string; playerEntityId: string; eventId: string; text: string; entre: boolean; echange?: { npcId: string }; monde?: { slug: string; locale: Locale } },
   t: {
     graine: number;
+    /** Le réglage du récit de la partie, lu avec la graine. */
+    recit: RecitSettings;
     scene: SceneState;
     gestesDesPresents: SceneADire["gestes"];
     presents: readonly { id: string; name: string }[];
@@ -92,12 +93,12 @@ export async function direLaSceneDuTour(
     nommerLesNouvelles(supabase, { news: news.filter((n) => !deja.has(cle(n))), playerEntityId: p.playerEntityId, connus: t.presents }),
   ]);
   // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
-  const tempsLong = await direLeTempsDuTour(supabase, p, { graine: t.graine, faits: t.tempsLong?.faits ?? [], dejaDites: t.tempsLong?.dejaDites ?? [] });
+  const tempsLong = await direLeTempsDuTour(supabase, p, { graine: t.graine, recit: t.recit, faits: t.tempsLong?.faits ?? [], dejaDites: t.tempsLong?.dejaDites ?? [] });
   // Le voyage dit lui-même où il mène : « tu marches jusqu'à la ville » ferait double emploi.
   const gestes = t.gestes(p.entre && !scene.voyage && tempsLong.length === 0 ? (pieceCourante(scene) ?? lieu) : null);
-  const recit = gestes.length > 0 || mouvements.some((m) => m.change === "event") ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit : null;
-  const crue = recit?.violence_crue === true;
-  const nom = recit?.personne === "il" && gestes.length > 0 ? ((await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name ?? null) : null;
+  const { recit } = t;
+  const crue = recit.violence_crue;
+  const nom = recit.personne === "il" && gestes.length > 0 ? ((await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name ?? null) : null;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
   const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan?.plan ?? null }) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
@@ -145,6 +146,7 @@ export async function direLaSceneDuTour(
   ];
 
   const dite = direLaScene({
+    registre: recit.registre_plume,
     graine: t.graine,
     tour: p.eventId,
     moment: scene.time,
@@ -161,7 +163,7 @@ export async function direLaSceneDuTour(
     phrases: t.phrases,
     sensible,
     // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
-    ...(recit && (recit.personne !== "il" || nom !== null) ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
+    ...(recit.personne !== "il" || nom !== null ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
     tempsLong,
     vues: t.surpris ? [...vues, t.surpris] : vues,
     ...(lieuVu ? { lieuVu } : {}),
@@ -177,19 +179,18 @@ export async function direLaSceneDuTour(
 const NEIGE: ReadonlySet<string> = new Set(["precipitation-snow", "percu-snow_light"]);
 
 /**
- * V4-315 — Ce qui a pris des heures ou des jours, en phrases. Coût : rien sans fait à raconter ; sinon le réglage de la
- * partie, et le nom du personnage à la troisième personne.
+ * V4-315 — Ce qui a pris des heures ou des jours, en phrases. Coût : rien sans fait à raconter ; sinon le nom du personnage à la troisième personne.
  */
 export async function direLeTempsDuTour(
   supabase: TypedClient,
   p: { campaignId: string; playerEntityId: string; eventId: string },
-  t: { graine: number; faits: readonly FaitNarrable[]; dejaDites: readonly string[] }
+  t: { graine: number; recit: RecitSettings; faits: readonly FaitNarrable[]; dejaDites: readonly string[] }
 ): Promise<GesteDit[]> {
   if (!t.faits.some(seRaconte)) return [];
-  const { personne } = parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit;
+  const { personne, registre_plume: registre } = t.recit;
   const nom = personne === "il" ? (await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name : "";
   // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
-  return nom === undefined ? [] : direLeTempsLong({ graine: t.graine, tour: p.eventId, personne, nom, faits: t.faits, dejaDites: t.dejaDites });
+  return nom === undefined ? [] : direLeTempsLong({ graine: t.graine, tour: p.eventId, personne, registre, nom, faits: t.faits, dejaDites: t.dejaDites });
 }
 
 type Regard = "clair" | "gris" | "rien";
