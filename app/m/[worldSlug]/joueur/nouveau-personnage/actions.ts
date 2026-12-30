@@ -63,6 +63,7 @@ export async function createAndClaimCharacterAction(
     // plus directement dans `campaign_characters`), avant les blocs.
     claimInCampaignId: campaign.id,
     description: parsed.data.description,
+    faith: parsed.data.faith,
   });
 
   revalidatePath(`/m/${worldSlug}`, "layout");
@@ -112,6 +113,7 @@ export async function reclamerEtCreerFicheAction(
     character: parsed.data.character,
     inventory: parsed.data.inventory,
     spellcasting: parsed.data.spellcasting,
+    faith: parsed.data.faith,
   });
   if (!result.ok) {
     const messages = {

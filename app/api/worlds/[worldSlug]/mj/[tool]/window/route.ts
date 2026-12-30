@@ -13,6 +13,7 @@ import { listCampaigns, getCampaignCharacters, resolveCampaignId } from "@/src/s
 import { isSuperadmin } from "@/src/server/services/account";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { getPartyCheckLines } from "@/src/server/services/partyProbabilities";
+import { listerLesFois } from "@/src/server/services/foiDuPersonnage";
 import { getTableParty } from "@/src/server/services/tableParty";
 import { listMonstersForInitiative } from "@/src/server/services/encounters";
 import { chargerAtelierRencontres } from "@/src/server/services/encounterWorkshop";
@@ -190,7 +191,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     }
 
     case "creation-personnage": {
-      data = { tool, worldId: world.id };
+      data = { tool, worldId: world.id, fois: await listerLesFois(supabase, world.id) };
       break;
     }
 
