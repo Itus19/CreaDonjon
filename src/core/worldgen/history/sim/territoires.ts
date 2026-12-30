@@ -1,3 +1,4 @@
+import { estUnPeuple } from "../../bandes";
 import type { BandeSim, WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 import type { FaitQuiPese } from "./faits";
@@ -14,11 +15,11 @@ export const PRESSION_MAX = 0.3;
 /** Ce que chaque membre arrête de passage en un an. */
 const TRAFIC_PAR_TETE = 20;
 
-/** Une compagnie qui attend un contrat vit de sa solde : elle ne tient pas la route. */
-export const pille = (b: Pick<BandeSim, "genre">): boolean => b.genre !== "mercenaires";
+/** Une compagnie qui attend un contrat vit de sa solde, un peuple sans ville de ses bêtes et de son troc : ils ne tiennent pas la route. */
+export const pille = (b: Pick<BandeSim, "genre">): boolean => b.genre !== "mercenaires" && !estUnPeuple(b.genre);
 
 /** Des pirates tiennent des liens de mer, tous les autres des liens de terre. */
-export const enMer = (b: Pick<BandeSim, "genre">): boolean => b.genre === "pirates";
+export const enMer = (b: Pick<BandeSim, "genre">): boolean => b.genre === "pirates" || b.genre === "seafarers";
 
 /** La place du lien `i` → `j` dans les tableaux à plat des demi-liens, −1 s'il n'existe pas. */
 export function demiLien(monde: MondeSim, i: number, j: number, mer: boolean): number {
@@ -53,9 +54,9 @@ export function presserLesLiens(state: WorldSimState, monde: MondeSim, volume: F
   }
 }
 
-/** La bande qui tient ce lien (deux villes, par indice), ou `null` ; un lien n'en a jamais qu'une. */
+/** La bande qui tient ce lien (deux villes, par indice), ou `null` ; un lien n'en a jamais qu'une. Un peuple sans ville y passe et n'y tient rien. */
 export function bandeEntre(state: Pick<WorldSimState, "bandes">, i: number, j: number, mer: boolean): BandeSim | null {
-  return (state.bandes ?? []).find((b) => enMer(b) === mer && ((b.origine === i && b.liens.includes(j)) || (b.origine === j && b.liens.includes(i)))) ?? null;
+  return (state.bandes ?? []).find((b) => !estUnPeuple(b.genre) && enMer(b) === mer && ((b.origine === i && b.liens.includes(j)) || (b.origine === j && b.liens.includes(i)))) ?? null;
 }
 
 /** Une bande plus petite se disperse. */

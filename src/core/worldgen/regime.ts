@@ -1,3 +1,4 @@
+import { estUnPeuple } from "./bandes";
 import { PART_ORDINAIRE, PART_QUI_PESE } from "./vice";
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
@@ -5,6 +6,7 @@ import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
 import { MORES_AXES, type MoresAxis } from "./moeurs";
+import { zPouvoirEcrit } from "./politiqueEnVille";
 import { hostile } from "./puissances";
 import { deriveSeed } from "./seed";
 
@@ -98,6 +100,8 @@ export const zRegimeBlockData = z.object({
    * changement de version.
    */
   shocks: z.array(z.object({ week: z.number().int(), aggregate: z.enum(["prosperity", "stability"]), delta: z.number().finite() })).max(2 * SHOCK_WEEKS).optional(),
+  /** V4-277 (specs/societes.md §2.13) — le pouvoir écrit par le MJ : des axes du régime, des lois posées ou retirées. Ne vaut que dans une capitale. */
+  power: zPouvoirEcrit.optional(),
 });
 export type RegimeBlockData = z.infer<typeof zRegimeBlockData>;
 
@@ -263,7 +267,7 @@ function ajouterLHeritage(eq: RegimeValues, h: SettlementHistoryPresent, populat
   }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
   // V4-216 (§13.8) : une bande vit des routes de la ville ; une compagnie qui attend un contrat n'y prend rien.
-  if (h.bands?.some((b) => b.genre !== "mercenaires")) add("crime", 8);
+  if (h.bands?.some((b) => b.genre !== "mercenaires" && !estUnPeuple(b.genre))) add("crime", 8);
   // V4-217 (spec §13.8) : une ville où la drogue pèse a plus de crime et travaille moins ; le vice corrompt, au plus de 10.
   if (h.vice) {
     if (h.vice.users > PART_QUI_PESE) {

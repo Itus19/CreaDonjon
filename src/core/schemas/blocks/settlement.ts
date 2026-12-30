@@ -2,8 +2,10 @@ import { zSocietePresente } from "../../worldgen/societe";
 import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
+import { zPolitiquePresente } from "../../worldgen/politiqueEnVille";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
+import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
 import { zBandeDeVille } from "../../worldgen/bandes";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
@@ -105,6 +107,8 @@ export const zSettlementHistoryPresent = z.object({
   land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
   /** V4-44 : le trône dont elle dépend : sa loi, qui peut régner, la régence ou la crise en cours. */
   throne: zTrone.optional(),
+  /** V4-277 : le régime de son État, et les lois qu'on conteste ici. Absent d'un monde au réglage « simple ». */
+  politics: zPolitiquePresente.optional(),
   /** V4-87 : ce que son État règle du commerce. */
   edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
@@ -141,6 +145,8 @@ export const zSettlementHistoryPresent = z.object({
    * plus ancienne.
    */
   vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
+  /** V4-328 : ce que la page ne peut pas trouver seule pour en déduire la parenté (`parenteDeLaPage`). Absent d'un monde où elle est restée simple. */
+  kinship: zFaitsDeParente.optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 
@@ -162,6 +168,8 @@ export const zSettlementBlockData = z.object({
    * celle de l'État dans cette ville ; absente, la ville suit son État.
    */
   policies: zPolitiquesDuLieu.optional(),
+  /** V4-328 : les axes de la parenté écrits à la main par le MJ ; chacun l'emporte sur l'axe déduit. */
+  kinship: zParenteEcrite.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**

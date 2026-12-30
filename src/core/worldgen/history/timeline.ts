@@ -1,7 +1,11 @@
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
-import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE } from "../direLaContestation";
+import { estUnPeuple } from "../bandes";
+import { demandeDeLaCle } from "../demandes";
+import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
+import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
+import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -474,6 +478,45 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: grave || event.outcome === "charter" ? "notable" : "detail",
       };
     }
+    // V4-277 — ce qu'un groupe réclame, et ce qu'on lui répond.
+    if (event.kind === "law_demand") {
+      const [genre, ...cle] = event.group.split(":");
+      const demande = demandeDeLaCle(event.demand);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Demande au pouvoir à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${capitalize(direLeGroupe(genre as GenreDeGroupe, cle.join(":"), event.groupName))} réclament ${demande ? direLaDemande(demande) : "une loi"}. ${PHRASE_DE_LA_REPONSE[event.answer]}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-328 — un usage des maisons change : ce qu'on y fait désormais, et ce qui l'a changé.
+    if (event.kind === "kinship_shift") {
+      const cause: CauseDeBascule = event.reason in LOIS_DE_FAMILLE ? { loi: event.reason as LoiDeFamille, tombee: event.fallen } : { condition: event.reason as ConditionDeParente, tombee: event.fallen };
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Les maisons changent d'usage à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${phraseDeParente(event.axis, event.to)} ${phraseDeLaBascule(cause)}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-277 — le régime d'un État se déplace.
+    if (event.kind === "regime_change") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${TITRE_DU_DEPLACEMENT[event.axis]} ${de(nameOf(event.stateId))}`,
+        summary: `${PHRASE_DU_FAIT[event.fact]} : ${direLAxe(event.axis, event.to)}.`,
+        visibility,
+        scope: event.axis === "lawmaker" || event.axis === "voice" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "tax_revolt") {
       return {
         id: `history:${idOf(event)}`,
@@ -560,9 +603,9 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year, event.endYear),
-        kind: "war",
+        kind: estUnPeuple(event.band) ? "society" : "war",
         title: `${capitalize(BANDE_FR[event.band].une)} autour ${de(ville)}`,
-        summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${FIN_DE_BANDE_FR[event.end]}`}`,
+        summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${estUnPeuple(event.band) && event.end === "dispersee" ? "La faim le disperse." : FIN_DE_BANDE_FR[event.end]}`}`,
         visibility,
         scope: event.end === "seigneur" ? "notable" : "detail",
       };

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import ReglagesPartie, { type ValeursReglagesPartie } from "./ReglagesPartie";
+import ReglagesDuMonde from "./ReglagesDuMonde";
+import type { ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
+import ReglagesPartie, { Section, type ValeursReglagesPartie } from "./ReglagesPartie";
 import { enregistrerReglagesTable } from "@/lib/ui/reglesActives";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { iaPropose, mergeRecit } from "@/src/core/campaigns/recit";
@@ -12,6 +14,8 @@ import type { CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSetti
 export interface LectureReglages {
   graine: number;
   copie: boolean;
+  /** V4-277 : ce que l'histoire du monde simule ; `null` pour un monde sans carte. */
+  histoire: Reglages | null;
 }
 
 /**
@@ -21,11 +25,12 @@ export interface LectureReglages {
  * relit à chaque tour : un changement vaut dès le tour suivant. Un échec
  * remet la valeur d'avant et le dit.
  */
-export default function VoletReglages({ campaignId, initial, lecture }: { campaignId: string; initial: ValeursReglagesPartie; lecture: LectureReglages }) {
+export default function VoletReglages({ campaignId, worldSlug, initial, lecture }: { campaignId: string; worldSlug: string; initial: ValeursReglagesPartie; lecture: LectureReglages }) {
   const t = useTranslations("partie");
   const [valeurs, setValeurs] = useState(initial);
   const [occupe, setOccupe] = useState(false);
   const [etat, setEtat] = useState<"rien" | "enregistre" | string>("rien");
+  const [histoire, setHistoire] = useState(lecture.histoire);
   const [copiee, setCopiee] = useState(false);
   const { definirIaClasse } = useSoloContexte();
 
@@ -55,6 +60,24 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
     if (patch.recit) definirIaClasse(iaPropose(mergeRecit(avant.recit, patch.recit)));
   }
 
+  /** V4-277 : vaut dès l'année suivante de l'histoire ; un échec remet la valeur d'avant et le dit. */
+  async function changerLHistoire(patch: Reglages) {
+    const avant = histoire;
+    setHistoire({ ...avant, ...patch });
+    setOccupe(true);
+    let echec: string | null = null;
+    try {
+      const res = await fetch(`/api/worlds/${worldSlug}/reglages-du-monde`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      if (!res.ok) echec = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("volet.erreur");
+    } catch (e) {
+      console.error("Enregistrement des réglages du monde impossible", e);
+      echec = t("volet.erreur");
+    }
+    setOccupe(false);
+    if (echec) setHistoire(avant);
+    setEtat(echec ?? "enregistre");
+  }
+
   async function copierGraine() {
     try {
       await navigator.clipboard.writeText(String(lecture.graine));
@@ -79,6 +102,13 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
         valeurs={valeurs}
         onChange={(p) => void changer(p)}
         occupe={occupe}
+        avant={
+          histoire && (
+            <Section titre={t("histoire.titre")} aide={t("histoire.aideEnCours")}>
+              <ReglagesDuMonde valeurs={histoire} occupe={occupe} onChange={(p) => void changerLHistoire(p)} />
+            </Section>
+          )
+        }
         lectureSeule={
           <dl className="flex flex-col gap-2 text-sm">
             <div className="flex flex-col">

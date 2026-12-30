@@ -41,6 +41,9 @@ export interface VilleDesGroupes {
   maisons: readonly { cle: string; part: number }[];
 }
 
+/** Ce que la seule forme d'une société lit : bien moins que ses groupes. */
+export type VilleDeForme = Pick<VilleDesGroupes, "population" | "richesse" | "emprise" | "valeurs" | "classes" | "institutions" | "asservis" | "servitudeAdmise">;
+
 /** La page d'une ville, lue comme une ville à groupes. `emprise` : l'agrégat `grip` du jour (−100 à 100). */
 export function villeDuPresent(
   s: Pick<SettlementBlockData, "population" | "wealth" | "trades" | "peoples" | "history_present">,
@@ -110,7 +113,7 @@ const EMPRISE_HAUTE = 0.2;
  * (un monde plus ancien, une page écrite à la main) est à ordres : c'est la
  * société d'avant ce ticket.
  */
-export function formeDeSociete(v: VilleDesGroupes): FormeDeSociete {
+export function formeDeSociete(v: VilleDeForme): FormeDeSociete {
   const val = (cle: Valeur) => v.valeurs[rangDeValeur(cle)] ?? 0;
   if (v.valeurs[rangDeValeur("rank")] == null) return "orders";
   const possedants = v.classes?.[0] ?? 0;

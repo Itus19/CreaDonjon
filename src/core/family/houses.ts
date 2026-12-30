@@ -1,5 +1,6 @@
 import { AGE_ADULTE } from "./ages";
-import type { CalculFamilial, Foyer, KinLink, Proche, RelationEcrite } from "./family";
+import type { CalculFamilial, Foyer, Genre, KinLink, Proche, RelationEcrite } from "./family";
+import { heritiersDe, type RegleDHeritage } from "./heritage";
 import type { PersonneCalculee } from "./links";
 
 /**
@@ -37,6 +38,7 @@ export interface Maison {
   chefId: string;
   /** Le rang de chacun : le chef 0, l'héritier 1, puis les enfants, la fratrie, le conjoint. */
   rangs: Record<string, number>;
+  /** `null` : personne, ou personne en particulier là où la maison se partage (V4-329). */
   heritierId: string | null;
   alliances: Alliance[];
 }
@@ -50,6 +52,10 @@ export interface MembreDeMaison {
   naissance: number;
   vivant: boolean;
   marie: boolean;
+  /** V4-329 — là où la parenté vit : de quoi dire son droit (`enfantsAppeles`). */
+  genre?: Genre;
+  horsUnion?: true;
+  adopte?: true;
 }
 
 /**
@@ -62,6 +68,8 @@ export interface MaisonDetaillee extends Maison {
   foyers: Record<string, MembreDeMaison[]>;
   desherites: string[];
   enfantsCaches: { id: string; parentId: string; age: number; naissance: number }[];
+  /** V4-329 — la règle d'héritage de la ville ; absente, l'aînesse. */
+  regle?: RegleDHeritage;
 }
 
 /** Une maison d'une ville voisine, avec qui s'allier quand la ville n'en a qu'une. */
@@ -94,6 +102,8 @@ export interface EntreeDesMaisons {
    * devenu page échangerait sa maison avec celle d'un autre.
    */
   cle?: (id: string) => string;
+  /** V4-329 — la règle d'héritage de la ville. */
+  regle?: RegleDHeritage;
 }
 
 const FAMILLE = new Set(["married_to", "parent_of", "sibling_of", "half_sibling_of", "adopted_by"]);
@@ -101,13 +111,8 @@ const FAMILLE = new Set(["married_to", "parent_of", "sibling_of", "half_sibling_
 const adulteVivant = (p: Proche) => p.vivant && (p.age === null || p.age >= AGE_ADULTE);
 const parAge = (a: Proche, b: Proche) => (b.age ?? 0) - (a.age ?? 0) || a.id.localeCompare(b.id);
 
-/** L'héritier d'un foyer : l'aîné·e adulte vivant, sinon l'aîné·e, sinon l'aîné·e de la fratrie. Un membre déshérité est passé. */
-export function heritierDe(foyer: Foyer): string | null {
-  const desherites = new Set(foyer.secrets.flatMap((s) => (s.kind === "branche_desheritee" ? [s.membreId] : [])));
-  const vivants = (lien: Proche["lien"]) => foyer.proches.filter((p) => p.lien === lien && p.vivant && !desherites.has(p.id)).sort(parAge);
-  const enfants = vivants("child");
-  return enfants.find(adulteVivant)?.id ?? enfants[0]?.id ?? vivants("sibling").find(adulteVivant)?.id ?? null;
-}
+/** L'héritier unique d'un foyer : l'aîné·e adulte vivant, sinon l'aîné·e, sinon l'aîné·e de la fratrie ; ou ce que dit la règle de la ville (`heritiersDe`). */
+export const heritierDe = (foyer: Foyer, regle: RegleDHeritage | null = null, calc?: CalculFamilial): string | null => heritiersDe(foyer, regle, calc).unique;
 
 /** Ceux qu'une maison peut marier : les enfants adultes, puis la fratrie adulte, sans conjoint écrit. */
 function aMarier(calc: CalculFamilial, foyer: Foyer, pris: ReadonlySet<string>, heritier: string | null): string[] {
@@ -137,6 +142,7 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
     while (groupe.get(r) && groupe.get(r) !== r) r = groupe.get(r)!;
     return r;
   };
+  const regle = e.regle ?? null;
   const nobles = [...e.nobles];
   for (const n of nobles) groupe.set(n, n);
   for (const r of e.relations) {
@@ -165,7 +171,7 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
     const id = lignee?.id ?? `house:${e.cityId}:${tiree++}`;
     const foyer = calc.familleDe(chefId);
     foyers.set(id, foyer);
-    const heritierId = heritierDe(foyer);
+    const heritierId = heritierDe(foyer, regle, calc);
     const rangs: Record<string, number> = { [chefId]: 0 };
     let rang = 1;
     const range = (pid: string) => {
@@ -196,7 +202,7 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
       ...[...maisons.slice(i + 1), ...maisons.slice(0, i)].map((m) => ({ id: m.id, foyer: foyers.get(m.id)!, heritier: m.heritierId, locale: m })),
       ...voisines.map((v) => {
         const foyer = v.foyer ?? calc.familleDe(v.chefId);
-        return { id: v.id, foyer, heritier: heritierDe(foyer), locale: null };
+        return { id: v.id, foyer, heritier: heritierDe(foyer, regle), locale: null };
       }),
     ];
     for (const b of autres) {
@@ -214,7 +220,7 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
 }
 
 /** V4-239 — La maison avec ses foyers, sa branche déshéritée et ses enfants cachés. */
-export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: string) => number, nomDuCache: (id: string) => string): MaisonDetaillee {
+export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: string) => number, nomDuCache: (id: string) => string, regle?: RegleDHeritage): MaisonDetaillee {
   const enMembre = (p: Proche): MembreDeMaison => ({
     id: p.id,
     lien: p.lien,
@@ -222,6 +228,9 @@ export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: str
     naissance: naissanceDe(p.id),
     vivant: p.vivant,
     marie: calc.familleDe(p.id).proches.some((q) => q.lien === "spouse" && q.vivant),
+    ...(p.genre ? { genre: p.genre } : {}),
+    ...(p.horsUnion ? { horsUnion: true as const } : {}),
+    ...(p.adopte ? { adopte: true as const } : {}),
   });
   const chef = calc.familleDe(m.chefId);
   const foyers: Record<string, MembreDeMaison[]> = { [m.chefId]: chef.proches.map(enMembre) };
@@ -229,7 +238,9 @@ export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: str
   // Qui peut succéder : les enfants, la fratrie, un enfant caché qui l'emporterait.
   const suivants = [...chef.proches.filter((p) => p.lien === "child" || p.lien === "sibling").map((p) => p.id), ...enfantsCaches.map((x) => x.id)];
   for (const id of suivants) foyers[id] = calc.familleDe(id).proches.map(enMembre);
-  return { ...m, foyers, desherites: chef.secrets.flatMap((s) => (s.kind === "branche_desheritee" ? [s.membreId] : [])), enfantsCaches };
+  // V4-329 : une nièce ou un neveu adopté peut succéder ; son foyer compte aussi.
+  if (regle && m.heritierId && !foyers[m.heritierId]) foyers[m.heritierId] = calc.familleDe(m.heritierId).proches.map(enMembre);
+  return { ...m, foyers, desherites: chef.secrets.flatMap((s) => (s.kind === "branche_desheritee" ? [s.membreId] : [])), enfantsCaches, ...(regle ? { regle } : {}) };
 }
 
 /** La maison de chacun, pour les porteurs d'un tort (`LiensDuTort.maisons`). */

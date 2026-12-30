@@ -1,4 +1,6 @@
+import type { FaitsDeParente } from "../parente";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import type { PolitiquePresente } from "../politiqueEnVille";
 import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
@@ -80,6 +82,10 @@ export interface PresentDeVille {
   marqueDeLaTerre: TerreMarqueePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
+  /** V4-277 — le régime de son État et ce qu'on conteste ici ; `null` au réglage « simple ». */
+  politique: PolitiquePresente | null;
+  /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
+  parente: FaitsDeParente | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -165,6 +171,14 @@ export function troneDuResume(resume: HistorySummary | undefined, stateId: strin
   };
 }
 
+/** V4-277 — le régime d'un État au présent, et ce qu'on conteste dans la ville `siteId` (partout chez lui sans elle), le plus haut degré d'abord. */
+export function politiqueDuResume(resume: Pick<HistorySummary, "present"> | undefined, stateId: string | null | undefined, siteId?: string): PolitiquePresente | null {
+  const r = resume?.present?.regimes?.find((x) => x[0] === stateId);
+  if (!r) return null;
+  const contests = r[3].filter((c) => siteId === undefined || c[0] === siteId).sort((a, b) => b[4] - a[4] || a[5] - b[5]).map(([, group, name, law, degree, since]) => ({ group, name, law, degree, since }));
+  return { axes: r[1], ...(r[2].length > 0 ? { vestiges: r[2] } : {}), ...(contests.length > 0 ? { contests } : {}) };
+}
+
 /** V4-270 — les valeurs nouvelles d'une ville : celles de la capitale de son État, et ce qui s'en écarte chez elle. */
 export function valeursDeLaVilleAuResume(values: NonNullable<HistorySummary["present"]>["values"], siteId: string, maitre: string | null): Values | null {
   if (!values) return null;
@@ -224,14 +238,23 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     magie: magie === undefined ? null : placeDeLaMagie(magie),
     marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
     trone: troneDuResume(resume, maitre),
+    politique: politiqueDuResume(resume, maitre, siteId),
     servitude: servitudeDuResume(resume, siteId, maitre),
     societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
     politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
+    parente: parenteDuResume(present.kinship, siteId),
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
+}
+
+/** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
+function parenteDuResume(villes: NonNullable<HistorySummary["present"]>["kinship"], siteId: string): FaitsDeParente | null {
+  if (!villes) return null;
+  const [, terre, auLoin, faim] = villes.find((v) => v[0] === siteId) ?? [siteId, 0, 0, 0];
+  return { ...(terre === 0 ? {} : { land: terre === 1 ? ("short" as const) : ("ample" as const) }), ...(auLoin ? { away: true as const } : {}), ...(faim ? { hungry: true as const } : {}) };
 }
 
 /** Une ville que le résumé ne nomme pas est ordinaire ; une ville sans maître laisse tout libre. */
@@ -313,6 +336,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.politique ? { politics: present.politique } : {}),
     ...(present.servitude ? { bondage: present.servitude } : {}),
     ...(present.societe ? { society: present.societe } : {}),
     ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
@@ -321,6 +345,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.puissance ? { power: present.puissance } : {}),
     ...(present.magie ? { magic: present.magie } : {}),
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
+    ...(present.parente ? { kinship: present.parente } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

@@ -16,16 +16,19 @@ import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
+import { stepRegimes } from "./regimes";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { foiresInitiales } from "./foires";
+import { estUnPeuple } from "../../bandes";
 import { bandesInitiales, finishBandes, stepBandes } from "./bandes";
 import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
+import { stepParente, travailParente, type TravailParente } from "./parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
@@ -101,6 +104,7 @@ interface Context {
   travailSociete: TravailSociete;
   travailPuissances: TravailPuissances;
   travailContestations: TravailContestations;
+  travailParente: TravailParente;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -211,7 +215,11 @@ const convergence: Step = (state, year, { world, monde, travailPolitique, travai
 const religions: Step = (state, year, { world, monde, travailReligions: t, emit }) => stepReligions(state, year, graineDeLAnnee(world.seed, "religions", year), monde, t, emit);
 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
-const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
+const moeurs: Step = (state, year, { world, monde, travailMoeurs: t, travailParente, travailPolitique: tp, emit }) => {
+  stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
+  // V4-328 : ce que les valeurs et la vie de la ville font à ses maisons ; rien si le monde est au réglage simple.
+  stepParente(state, year, monde, travailParente, tp.enGuerre, emit);
+};
 
 // V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
 const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
@@ -386,6 +394,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailSociete: travailSociete(monde),
     travailPuissances: travailPuissances(world, monde),
     travailContestations: travailContestations(world, monde),
+    travailParente: travailParente(world, monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -441,7 +450,8 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   // Un État né l'an dernier a déjà sa place ici : la monnaie, les édits et le vice passent avant la politique et lisent sa
   // capitale. Sans cela, dix fois un an ne vaudraient pas dix ans.
   assurerTaillePolitique(state, ctx.monde, ctx.travailPolitique);
-  ctx.travailReponses.debutDuJournal = ctx.journal.length;
+  const debut = ctx.journal.length;
+  ctx.travailReponses.debutDuJournal = debut;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
   ctx.travailServitude.debutDuJournal = ctx.journal.length;
   ctx.travailSociete.debutDuJournal = ctx.journal.length;
@@ -461,6 +471,8 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
     STEPS[couche](state, year, ctx);
     chrono[couche] = (chrono[couche] ?? 0) + performance.now() - t;
   }
+  // V4-277 : l'année finie, ses faits déplacent les régimes.
+  if (actives.has("politique")) stepRegimes(state, year, ctx.monde, ctx.travailContestations, ctx.travailPolitique, ctx.journal, debut, ctx.emit);
   state.year = year + 1;
 }
 
@@ -524,7 +536,10 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.edits ??= editsDeDepart(state.states.length);
   // V4-277 : le réglage peut changer en cours de partie. Éteint, tout ce qu'il gardait s'efface ; allumé, chaque État lit son régime.
   if (monde.politique === "alive") state.regimes ??= regimesInitiaux();
-  else delete state.regimes;
+  else {
+    delete state.regimes;
+    state.bandes = state.bandes.filter((b) => !estUnPeuple(b.genre));
+  }
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

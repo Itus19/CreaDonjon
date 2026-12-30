@@ -72,7 +72,7 @@ export const zSimSnapshot = z.object({
       /** V4-214 — absentes d'un instantané écrit avant : les chemins repartent de la carte. */
       routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()), foireDepuis: z.array(z.number().int().nullable()).optional(), foireSerie: z.array(z.number().int()).optional() }).optional(),
       /** V4-216 — absentes d'un instantané écrit avant : aucune bande, elles naissent ensuite. */
-      bandes: z.array(zBande).max(64).optional(),
+      bandes: z.array(zBande).max(80).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */

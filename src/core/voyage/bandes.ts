@@ -1,3 +1,4 @@
+import { estUnPeuple } from "../worldgen/bandes";
 import { COMPAGNIE_CROISEE_FR, EMBUSCADE_DE_BANDE_FR, rumeurDeBande, SUITE_DU_COMBAT_FR } from "../../i18n/bandesFr";
 import { traitDuVoyageur } from "../../i18n/passagesFr";
 import { figurantDeSecours } from "../generators/figurantDeSecours";
@@ -43,7 +44,7 @@ export function tenueDeLaRoute(b: BandeEnRoute | null | undefined): TenueDeLaRou
 }
 
 /** La phrase d'une embuscade de cette bande ; `null` : des rôdeurs sans nom, la phrase du catalogue suffit. */
-export const phraseDeLEmbuscade = (b: BandeEnRoute | null | undefined): string | null => (b && b.genre !== "mercenaires" ? EMBUSCADE_DE_BANDE_FR[b.genre](b.chef) : null);
+export const phraseDeLEmbuscade = (b: BandeEnRoute | null | undefined): string | null => (b && b.genre !== "mercenaires" && !estUnPeuple(b.genre) ? EMBUSCADE_DE_BANDE_FR[b.genre](b.chef) : null);
 
 const COMPAGNONS_CROISES = 3;
 

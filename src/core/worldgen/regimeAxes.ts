@@ -60,6 +60,11 @@ export function echelleDe(e: { villes: number; tutelles: number; ligue: boolean 
 /** `grip` de −1 à 1 : une ville ordinaire (0,1 à 0,3) est laissée à elle-même. */
 export const empriseDe = (grip: number): Emprise => (grip < 0.35 ? "lets_be" : grip < 0.7 ? "watches" : "mobilizes");
 
+/** La poigne d'un État, de 0 à 1 : le goût de l'autorité dans sa capitale, et la stabilité qui permet de se faire obéir. */
+export function poigneDe(liberte: number, stabilite: number): number {
+  return Math.min(1, Math.max(0, 0.5 - liberte / 2 + (stabilite - 0.6) / 4));
+}
+
 /** Huit rangs, dans l'ordre de `CLES_D_AXES`. */
 export const zRegimeGarde = z.tuple(CLES_D_AXES.map((a) => z.number().int().min(0).max(AXES_DU_REGIME[a].length - 1)) as [z.ZodNumber, ...z.ZodNumber[]]);
 export type RegimeGarde = readonly number[];

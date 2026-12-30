@@ -1,10 +1,14 @@
-import { agit, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type Issue, type MesuresDeContestation } from "../../contestation";
-import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDesGroupes } from "../../groupes";
+import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
+import { cleDeDemande, demandeDeLaCle, quiReclame, reponseALaDemande, voixQuiLAdmet, type Demande, type SituationDesDemandes } from "../../demandes";
+import { vestigeDonneRaison } from "../../deplacements";
+import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDeForme, type VilleDesGroupes } from "../../groupes";
 import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
-import { NB_AXES } from "../../moeurs";
+import { MORES_AXES, NB_AXES } from "../../moeurs";
+import { estUnPeuple } from "../../bandes";
 import { NB_INTIMES } from "../../intime";
-import { aVoix, deplacerLeRegime, empriseDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
+import { aVoix, empriseDe, poigneDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
+import { avecLeRegimeEcrit, type PouvoirEcrit } from "../../politiqueEnVille";
 import { admetUneFormeDure } from "../../servitude";
 import { CLES_D_INSTITUTIONS } from "../../societe";
 import { LOIS_DE_SUCCESSION } from "../../succession";
@@ -12,11 +16,12 @@ import { NB_NOUVELLES_VALEURS } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
-import { idDeLEdit, poigneDe } from "./edits";
+import { EDITS_MAX, idDeLEdit } from "./edits";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { TravailPolitique } from "./politique";
+import { bougerLeRegime } from "./regimes";
 import { oter, partir, poser } from "./reponses";
 import { classesDeLaVille } from "./societe";
 import { troubleDeLEtat } from "./trones";
@@ -49,11 +54,16 @@ const PAS_D_OUVERTURE = 5;
 const PAS_CALME = 10;
 /** Un pouvoir vacille sous cette stabilité. */
 const STABILITE_BASSE = 0.45;
+const PAS_DES_DEMANDES = 30;
+/** Ce qu'une loi vendue rapporte, en années de recette. */
+const PRIX_D_UNE_LOI = 0.3;
 const CE_QUE_COUTENT_LES_MENEURS = 0.3;
 const CE_QUE_COUTE_LA_GARDE = 0.03;
 const MARQUE_DE_LA_REPRESSION = 0.35;
 const PART_QUI_S_EN_VA = 0.05;
-const LIBERTE = 1;
+const LIBERTE = MORES_AXES.indexOf("freedom");
+const PIETE = MORES_AXES.indexOf("piety");
+const ENTRAIDE = MORES_AXES.indexOf("mutual_aid");
 
 export const regimesInitiaux = (): RegimesSim => ({ axes: [], vestiges: [], contestations: [], legitimite: [] });
 
@@ -63,6 +73,9 @@ export interface TravailContestations {
   noms: ReadonlyMap<string, string>;
   /** Les villes vivantes de chaque État, relues chaque année. */
   villes: number[][];
+  /** L'indice de chaque ville et de chaque État, par identifiant. */
+  sites: ReadonlyMap<string, number>;
+  etats: Map<string, number>;
 }
 const METIERS_D_UN_BOURG = [{ cle: "paysan·ne", part: 0.6 }, { cle: "artisan·e", part: 0.2 }, { cle: "commerçant·e", part: 0.1 }];
 
@@ -76,13 +89,31 @@ export function travailContestations(world: AbstractWorld, monde: MondeSim): Tra
     }),
     noms: new Map(world.cultures.map((c) => [c.id, c.name])),
     villes: [],
+    sites: new Map(monde.siteIds.map((id, i) => [id, i])),
+    etats: new Map(),
+  };
+}
+
+/** Ce qui suffit à lire la forme de la société de la ville `i` : sans ses groupes, dix fois moins de travail (V4-328 le lit pour toutes les villes). */
+export function formeLueDansLHistoire(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): VilleDeForme {
+  const m = state.moeurs;
+  const tranche = (v: readonly number[] | undefined, n: number): (number | null)[] => (v ? v.slice(i * n, (i + 1) * n) : new Array<null>(n).fill(null));
+  const e = state.politique.maitre[i]!;
+  const loiDeServitude = e < 0 ? undefined : state.servitude?.formes[e];
+  return {
+    population: state.population.pop[i]!,
+    richesse: Math.min(1, Math.max(-1, state.economie.richesse[i]! - 1)),
+    emprise: e < 0 ? 0 : 2 * poigneDe(m?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1,
+    valeurs: [...tranche(m?.villes, NB_AXES), ...tranche(m?.intimes, NB_INTIMES), ...tranche(m?.valeurs, NB_NOUVELLES_VALEURS)],
+    classes: state.societe ? classesDeLaVille(state, monde, i, enGuerre) : null,
+    institutions: (state.societe?.villes[i] ?? []).map(([rang, force]) => ({ cle: CLES_D_INSTITUTIONS[rang]!, force })),
+    asservis: state.servitude?.asservis[i] ?? 0,
+    servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
   };
 }
 
 /** L'année où elle tombe, une ville de l'histoire se lit comme la page d'une ville : mêmes groupes, même forme. */
 export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: TravailContestations, i: number, enGuerre: boolean): VilleDesGroupes {
-  const m = state.moeurs;
-  const tranche = (v: readonly number[] | undefined, n: number): (number | null)[] => (v ? v.slice(i * n, (i + 1) * n) : new Array<null>(n).fill(null));
   const p = state.population;
   const K = p.nbParts;
   let premier = 0;
@@ -90,21 +121,13 @@ export function villeDeLHistoire(state: WorldSimState, monde: MondeSim, t: Trava
   const peuples: { cle: string; part: number; regne: boolean }[] = [];
   for (let k = 0; k < monde.peupleIds.length; k++) if (p.parts[i * K + k]! >= PART_D_UN_GROUPE) peuples.push({ cle: monde.peupleIds[k]!, part: p.parts[i * K + k]!, regne: k === premier });
   const e = state.politique.maitre[i]!;
-  const loiDeServitude = e < 0 ? undefined : state.servitude?.formes[e];
   return {
-    population: p.pop[i]!,
-    richesse: Math.min(1, Math.max(-1, state.economie.richesse[i]! - 1)),
-    emprise: e < 0 ? 0 : 2 * poigneDe(m?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1,
-    valeurs: [...tranche(m?.villes, NB_AXES), ...tranche(m?.intimes, NB_INTIMES), ...tranche(m?.valeurs, NB_NOUVELLES_VALEURS)],
-    classes: state.societe ? classesDeLaVille(state, monde, i, enGuerre) : null,
-    institutions: (state.societe?.villes[i] ?? []).map(([rang, force]) => ({ cle: CLES_D_INSTITUTIONS[rang]!, force })),
+    ...formeLueDansLHistoire(state, monde, i, enGuerre),
     metiers: t.metiers[i]!,
     fois: foisDeLaVille(state, i, e),
     peuples,
-    asservis: state.servitude?.asservis[i] ?? 0,
-    servitudeAdmise: loiDeServitude ? admetUneFormeDure(loiDeServitude) : false,
     traces: new Set((state.reponses?.traces[i] ?? []).map((x) => CLES_DE_TRACES[x[0]]!)),
-    bandes: (state.bandes ?? []).filter((b) => b.origine === i || b.liens.includes(i)).map((b) => ({ cle: b.id, effectif: b.effectif })),
+    bandes: (state.bandes ?? []).filter((b) => !estUnPeuple(b.genre) && (b.origine === i || b.liens.includes(i))).map((b) => ({ cle: b.id, effectif: b.effectif })),
     maisons: [],
   };
 }
@@ -156,6 +179,29 @@ function regimeLu(rangs: number[]): Regime {
   return lu;
 }
 
+const DEFAITE_RECENTE = 5;
+/** Ce qui, cette année, peut blesser un pouvoir (§2.4). */
+function blessures(state: WorldSimState, tp: TravailPolitique, e: number, capitale: number, trouble: number, year: number): BlessuresDuPouvoir {
+  const defaite = state.guerres.defaiteEn[e] ?? null;
+  const rel = state.religions;
+  const foi = rel?.religionDEtat[e] ?? -1;
+  return {
+    troneDispute: trouble > 0,
+    charteViolee: (state.reponses?.traces[capitale] ?? []).some((x) => CLES_DE_TRACES[x[0]] === "strong_rule"),
+    defaite: defaite !== null && year - defaite <= DEFAITE_RECENTE,
+    famine: tp.affamees[e]! > 0,
+    foiPerdue: rel !== undefined && foi >= 0 && (rel.parts[capitale * rel.capacite + foi] ?? 0) < 0.5,
+  };
+}
+
+/** Ce qu'on a refusé manque-t-il encore ? */
+function tientEncore(cle: string, lois: readonly Loi[]): boolean {
+  const d = demandeDeLaCle(cle);
+  if (d === null || d.sorte === "voix") return d !== null;
+  const la = lois.some((l) => cleDeLoi(l) === cleDeLoi(d.loi));
+  return d.sorte === "pose" ? !la : la;
+}
+
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 const cleDuGroupe = (g: Groupe) => `${g.genre}:${g.cle}`;
 
@@ -190,7 +236,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
     }
     const regime = regimeLu(r.axes[e]!);
     const trouble = troubleDeLEtat(state, e);
-    const legitimite = legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime);
+    const legitimite = borner(legitimiteDe(etat.stabilite, trouble, state.moeurs?.villes[capitale * NB_AXES + LIBERTE] ?? 0, regime) - blessureDe(regime.legitimacy_source, blessures(state, tp, e, capitale, trouble, year)));
     const chute = (r.legitimite[e] ?? legitimite) - legitimite;
     r.legitimite[e] = legitimite;
     const ouverture = guerre || trouble > 0 || tp.affamees[e]! > 0 || etat.stabilite < STABILITE_BASSE;
@@ -206,6 +252,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false };
       return { v, forme, zele, mesures, groupes: groupesDe(v, forme) };
     };
+    const raison = (g: Groupe) => vestigeDonneRaison(g, regime, r.vestiges[e]!);
     const exemple = (i: number, groupe: string) => r.contestations.some((l) => l.some((c) => c[1] === groupe && c[0] !== i && monde.voisins[i]!.includes(c[0])));
 
     // 1. Celles qui durent : elles montent, retombent, ou trouvent leur issue.
@@ -220,7 +267,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       }
       const loi = loiDeLaCle(loiCle);
       // La loi est tombée d'elle-même : il n'y a plus rien à contester.
-      if (loi === null || !loisDe(state, i, e).some((l) => cleDeLoi(l) === loiCle)) continue;
+      if (loi === null || (loi.sorte === "refusal" ? !tientEncore(loi.demande, loisDe(state, i, e)) : !loisDe(state, i, e).some((l) => cleDeLoi(l) === loiCle))) continue;
       // Les années de silence se comptent sans rien relire de la ville.
       if (degre < 0) {
         // Le premier murmure d'après rouvre l'affaire : elle repart de cette année.
@@ -229,8 +276,8 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       }
       const { v, forme, zele, mesures, groupes } = pese(i);
       const g = groupes.find((x) => cleDuGroupe(x) === cle);
-      const grief = g && griefContre(loi, g, { ...mesures, exemple: exemple(i, cle) });
-      if (!g || !grief) continue;
+      const grief = g && griefContre(loi, g, { ...mesures, ouverture: mesures.ouverture || raison(g), exemple: exemple(i, cle) });
+      if (!g || !grief || (loi.sorte === "refusal" && loi.demande === "voix" && aVoix(g, regime))) continue;
       const suivant = degreSuivant(degre, { agit: agit(grief), chute, max: degreMax(forme, grief.tort) });
       if (suivant === null || (suivant <= SUPPLIQUE && year - depuis >= SUPPLIQUE_OUBLIEE)) continue;
       const nouveau: ContestationSim = [i, cle, loiCle, suivant, depuis, Math.max(pic, suivant)];
@@ -255,8 +302,9 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
         gardees.push(nouveau);
         continue;
       }
-      appliquer(state, monde, t, tp, e, nouveau, loi, cherchee, year, emit);
-      const reste = degreApres(cherchee);
+      appliquer(state, monde, t, tp, e, nouveau, loi, g, cherchee, year, emit);
+      // Qu'on achète qui réclamait, et l'affaire est close : il a eu quelque chose.
+      const reste = loi.sorte === "refusal" && cherchee === "bought" ? null : degreApres(cherchee);
       if (reste !== null) gardees.push([i, cle, loiCle, reste, depuis, 0]);
     }
 
@@ -266,19 +314,27 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       const lois = loisDe(state, i, e);
       if (lois.length > 0 && !gardees.some((c) => c[0] === i)) {
         const { groupes, mesures } = pese(i);
-        const pire = griefsDe(lois, groupes, mesures)[0];
+        const pire = griefsDe(lois, groupes, mesures, raison)[0];
         if (pire && agit(pire)) gardees.push([i, cleDuGroupe(pire.groupe), cleDeLoi(pire.loi), 0, year, 0]);
       }
     }
+
+    // 3. Une fois par génération, le groupe de la capitale qui parle le plus fort réclame ce qui lui manque (§2.7).
+    if ((year - state.startYear + e) % PAS_DES_DEMANDES === PAS_DES_DEMANDES >> 1) reclamer(state, monde, t, tp, e, capitale, regime, pese(capitale).groupes, gardees, year, emit);
     r.contestations[e] = gardees;
   }
+}
+
+/** Le nom d'une foi ou d'un peuple ; les autres groupes se disent par leur genre. */
+export function nomDuGroupe(state: WorldSimState, noms: ReadonlyMap<string, string>, groupe: string): string | null {
+  const cle = groupe.slice(groupe.indexOf(":") + 1);
+  if (groupe.startsWith("people:")) return noms.get(cle) ?? null;
+  return groupe.startsWith("faith:") ? (state.religions?.noms[state.religions.ids.indexOf(cle)] ?? null) : null;
 }
 
 /** Écrit la fin d'une contestation ; rend son identifiant, que la loi retirée cite. */
 function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, e: number, c: ContestationSim, year: number, issue: Issue, emit: Emit): string {
   const [i, groupe, law, , since, pic] = c;
-  const cle = groupe.slice(groupe.indexOf(":") + 1);
-  const foi = groupe.startsWith("faith:") ? (state.religions?.ids.indexOf(cle) ?? -1) : -1;
   const event = {
     kind: "contest" as const,
     year,
@@ -286,7 +342,7 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
     stateId: state.states[e]!.id,
     siteId: monde.siteIds[i]!,
     group: groupe,
-    groupName: foi >= 0 ? state.religions!.noms[foi]! : groupe.startsWith("people:") ? (t.noms.get(cle) ?? null) : null,
+    groupName: nomDuGroupe(state, t.noms, groupe),
     law,
     degree: DEGRES[pic]!,
     outcome: issue,
@@ -298,14 +354,15 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
 
 const REVOLTE_DANS_LES_CRISES = CRISES.indexOf("revolt");
 
-function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, e: number, c: ContestationSim, loi: Loi, issue: Exclude<Issue, "secession">, year: number, emit: Emit): void {
+function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, e: number, c: ContestationSim, loi: Loi, g: Groupe, issue: Exclude<Issue, "secession">, year: number, emit: Emit): void {
   const etat = state.states[e]!;
   const i = c[0];
   const source = ecrire(state, monde, t, e, c, year, issue, emit);
   switch (issue) {
     case "conceded":
     case "withdrawn":
-      retirer(state, t, e, loi, issue === "conceded", year, source, emit);
+      if (loi.sorte === "refusal") accorder(state, t, tp, e, demandeDeLaCle(loi.demande), g, year, source, emit);
+      else retirer(state, t, e, loi, issue === "conceded", year, source, emit);
       return;
     case "bought":
       state.economie.tresor[e]! -= CE_QUE_COUTENT_LES_MENEURS * (1 + corruptionDe(regimeDepuisRangs(state.regimes!.axes[e]!)));
@@ -317,16 +374,7 @@ function appliquer(state: WorldSimState, monde: MondeSim, t: TravailContestation
     case "charter": {
       retirer(state, t, e, loi, false, year, source, emit);
       poser(state, i, CLES_DE_TRACES.indexOf("charter"), 1, year, REVOLTE_DANS_LES_CRISES, 0);
-      // §2.4 : une contestation qui obtient une charte ajoute une main au pouvoir ; quand il y en a assez, la loi le dit juste.
-      const r = state.regimes!;
-      const regime = regimeDepuisRangs(r.axes[e]!);
-      const plus = { one: "two", two: "three", three: "four", four: null, scattered: null } as const;
-      const main = plus[regime.powers];
-      const change = main ? deplacerLeRegime(regime, r.vestiges[e]!, "powers", main, year) : deplacerLeRegime(regime, r.vestiges[e]!, "legitimacy_source", "law", year);
-      if (change) {
-        r.axes[e] = regimeEnRangs(change.regime);
-        r.vestiges[e] = change.vestiges;
-      }
+      // Ce qu'elle fait au régime se lit au journal, l'année finie (`regimes.ts`).
       return;
     }
     case "departure":
@@ -346,10 +394,73 @@ function retirer(state: WorldSimState, t: TravailContestations, e: number, loi: 
   const x = ed.enVigueur[e]!.find((y) => y.politique === loi.politique && y.famille === loi.famille);
   if (!x) return;
   const stateId = state.states[e]!.id;
-  const cause: Cause = { kind: "contestation", because: [source] };
+  const cause: Cause = { kind: source.startsWith("law_demand:") ? "demande" : "contestation", because: [source] };
   ed.enVigueur[e] = ed.enVigueur[e]!.filter((y) => y !== x);
   emit({ kind: "edict", year, stateId, policy: x.politique, family: x.famille, outcome: "lifted", grip: null }, cause);
   if (!adoucie) return;
   ed.enVigueur[e]!.push({ ...x, politique: "licensed", depuis: year, calme: 0 });
   emit({ kind: "edict", year, stateId, policy: "licensed", family: x.famille, outcome: "issued", grip: null }, cause);
+}
+
+/** Ce que le MJ a écrit du pouvoir d'un État : ses axes, et ses lois dans chacune de ses villes. Sans régime encore (le réglage vient de s'allumer), les axes attendent l'année d'après. */
+export function ecrireLePouvoir(state: WorldSimState, e: number, ecrit: PouvoirEcrit): void {
+  const rangs = state.regimes?.axes[e];
+  if (rangs) state.regimes!.axes[e] = regimeEnRangs(avecLeRegimeEcrit(regimeDepuisRangs(rangs), ecrit.axes));
+  for (const { law, posed } of ecrit.laws) {
+    for (let i = 0; i < state.politique.maitre.length; i++) {
+      if (state.politique.maitre[i] !== e || !state.sites[i]!.founded) continue;
+      if (posed) poser(state, i, CLES_DE_TRACES.indexOf(law), 1, state.year, REVOLTE_DANS_LES_CRISES, 0);
+      else oter(state, i, law);
+    }
+  }
+}
+
+/** Le groupe qui parle le plus fort demande ; un refus devient un grief, et la contestation commence à la supplique, puisqu'on l'a dit tout haut. */
+function reclamer(state: WorldSimState, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, e: number, i: number, regime: Regime, groupes: readonly Groupe[], gardees: ContestationSim[], year: number, emit: Emit): void {
+  if (gardees.some((c) => c[0] === i)) return;
+  const situation: SituationDesDemandes = {
+    regime,
+    lois: loisDe(state, i, e),
+    cherte: tp.affamees[e]! > 0,
+    pieuse: (state.moeurs?.villes[i * NB_AXES + PIETE] ?? 0) >= 0.2,
+    dure: (state.moeurs?.villes[i * NB_AXES + ENTRAIDE] ?? 0) < -0.1,
+    editsPleins: (state.edits?.enVigueur[e]?.length ?? EDITS_MAX) >= EDITS_MAX,
+    tresor: state.economie.tresor[e]!,
+  };
+  const trouve = quiReclame(groupes, situation);
+  if (!trouve) return;
+  const { groupe, demande } = trouve;
+  const answer = reponseALaDemande(groupe, demande, situation);
+  const cle = cleDuGroupe(groupe);
+  const demand = cleDeDemande(demande);
+  const stateId = state.states[e]!.id;
+  emit({ kind: "law_demand", year, stateId, siteId: monde.siteIds[i]!, group: cle, groupName: nomDuGroupe(state, t.noms, cle), demand, answer }, { kind: "demande", because: [] });
+  if (answer === "refused") {
+    if (gardees.length < CONTESTATIONS_MAX) gardees.push([i, cle, cleDeLoi({ sorte: "refusal", demande: demand }), SUPPLIQUE, year, SUPPLIQUE]);
+    return;
+  }
+  if (answer === "sold") state.economie.tresor[e]! += PRIX_D_UNE_LOI;
+  accorder(state, t, tp, e, demande, groupe, year, eventId("law_demand", year, `${stateId}:${demand}`), emit);
+}
+
+/** Ce qu'on a réclamé devient la loi. `source` : la demande, ou la contestation qui l'a arrachée. */
+function accorder(state: WorldSimState, t: TravailContestations, tp: TravailPolitique, e: number, d: Demande | null, g: Groupe, year: number, source: string, emit: Emit): void {
+  if (d === null) return;
+  if (d.sorte === "voix") {
+    const voix = voixQuiLAdmet(g, regimeDepuisRangs(state.regimes!.axes[e]!));
+    if (voix) bougerLeRegime(state, e, "voice", voix, "voice_granted", year, [source], emit);
+    return;
+  }
+  if (d.sorte === "leve") return retirer(state, t, e, d.loi, false, year, source, emit);
+  if (d.loi.sorte === "trace") {
+    const trace = CLES_DE_TRACES.indexOf(d.loi.trace);
+    // Une charte est celle d'une ville ; les autres lois sont celles du pays.
+    for (const i of d.loi.trace === "charter" ? [tp.capitale[e]!] : t.villes[e]!) poser(state, i, trace, 1, year, REVOLTE_DANS_LES_CRISES, 0);
+    return;
+  }
+  const ed = state.edits;
+  if (!ed || ed.enVigueur[e]!.length >= EDITS_MAX) return;
+  const { politique, famille } = d.loi;
+  ed.enVigueur[e]!.push({ politique, famille, depuis: year, cause: "demande", calme: 0 });
+  emit({ kind: "edict", year, stateId: state.states[e]!.id, policy: politique, family: famille, outcome: "issued", grip: null }, { kind: "demande", because: [source] });
 }

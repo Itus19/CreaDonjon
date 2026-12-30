@@ -67,7 +67,7 @@ export type Cause =
   /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
   | { kind: "ruine"; because: string[] }
   /** V4-216 — ce qui jette des gens sur les routes : la paix qui licencie, une route riche et mal gardée ; et la bande qui fonde un État. */
-  | { kind: "licenciement" | "route_mal_gardee" | "bande"; because: string[] }
+  | { kind: "licenciement" | "route_mal_gardee" | "bande" | "mode_de_vie"; because: string[] }
   /**
    * V4-231 — un État qui vacille (une sécession, un soulèvement, un
    * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était
@@ -95,8 +95,12 @@ export type Cause =
   | { kind: "tribut" | "dette" | "alteration"; because: string[] }
   /** V4-87 — un édit levé ; `because` : l'édit. Un édit pris a pour cause sa famine, sa guerre ou sa dette. */
   | { kind: "edit"; because: string[] }
+  /** V4-328 — un axe de la parenté a basculé : la condition est dans l'événement ; `because` : le fait du journal qui l'a portée, quand il y en a un. */
+  | { kind: "parente"; because: string[] }
   /** V4-277 — une loi contestée : la contestation qui a fait lever ou adoucir un édit, ou l'édit que visait la contestation. */
   | { kind: "contestation"; because: string[] }
+  /** V4-277 — un régime déplacé par un fait de l'année ; une loi qu'un groupe a obtenue ; ce que vise une demande. */
+  | { kind: "regime" | "demande"; because: string[] }
   /**
    * V4-217 — une crise de la drogue (la misère, une route qui en porte ; la
    * famine et la guerre ont déjà leur genre), ou la politique qu'elle appelle.
@@ -202,8 +206,14 @@ export function idOf(event: HistoryEvent): string {
     case "institution_founded":
     case "institution_ended":
       return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
+    case "kinship_shift":
+      return eventId(event.kind, event.year, event.siteId);
     case "contest":
       return eventId(event.kind, event.year, `${event.siteId}:${event.group}:${event.law}`);
+    case "law_demand":
+      return eventId(event.kind, event.year, `${event.stateId}:${event.demand}`);
+    case "regime_change":
+      return eventId(event.kind, event.year, `${event.stateId}:${event.axis}`);
     case "edict":
       return eventId(event.kind, event.year, `${event.stateId}:${event.policy}:${event.family}:${event.outcome}`);
   }
@@ -224,6 +234,8 @@ const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
   choc_de_regime: "economie",
   fleau_porte: "catastrophes",
   haut_fait: "politique",
+  contest_helped: "politique",
+  contest_broken: "politique",
 };
 
 export function familleOf(event: HistoryEvent): Famille {
@@ -304,6 +316,9 @@ export function familleOf(event: HistoryEvent): Famille {
     case "institution_founded":
     case "institution_ended":
     case "contest":
+    case "law_demand":
+    case "regime_change":
+    case "kinship_shift":
       return "societe";
   }
 }
@@ -341,9 +356,13 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "institution_founded":
     case "institution_ended":
+    case "kinship_shift":
       return { etats: [], villes: [event.siteId] };
     case "contest":
+    case "law_demand":
       return { etats: [event.stateId], villes: [event.siteId] };
+    case "regime_change":
+      return { etats: [event.stateId], villes: [] };
     case "founding":
     case "refounding":
     case "ruin":
@@ -507,6 +526,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "fair_founded" || event.kind === "fair_lost") return ctx?.estCapitale(event.siteId) ? 2 : ctx?.estCite(event.siteId) ? 1.5 : 1;
   // V4-216 — une bande compte par son plus grand effectif et par sa fin : un repris de justice de plus ne vaut pas une guerre, un seigneur né de la route, si.
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
+  // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
+  if (event.kind === "kinship_shift") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);
@@ -523,6 +544,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "edict" && event.outcome === "lifted") return 0.1;
   // V4-277 : une supplique est l'affaire d'une ville ; une grève, une émeute ou une charte, celle du pays.
   if (event.kind === "contest") return Math.round((0.5 * DEGRES.indexOf(event.degree) + (rang > 0 ? 0.5 : 0) + (event.outcome === "charter" ? 2 : 0)) * 100) / 100;
+  // V4-277 : un nouveau maître de la loi est une date du pays ; une main de plus ou un mot de plus, une note.
+  if (event.kind === "regime_change") return event.axis === "lawmaker" ? 4 : event.axis === "voice" ? 2.5 : 1;
+  if (event.kind === "law_demand") return event.answer === "refused" ? 0.4 : 0.8;
   const memoire = event.kind === "wolf_winter" ? 2 : event.kind === "edict" ? 0.5 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);
 }

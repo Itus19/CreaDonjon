@@ -1,3 +1,4 @@
+import { zReglagesDuMonde } from "../reglagesDuMonde";
 import { z } from "zod";
 import { zWorldExport, type WorldExport } from "../../schemas/worldExport";
 import { avecLInstantaneGarde, azgaarFileToWorldExportParSiecles, type AzgaarWorldSummary } from "../azgaar/toWorldExport";
@@ -36,6 +37,8 @@ export const zDemandeDeCalcul = z.object({
   years: z.number().int().min(1).max(10_000).optional(),
   /** V4-41 : l'espèce choisie pour chaque peuple de la carte. */
   especes: z.record(z.string().min(1).max(64), zEspeceDePeuple).optional(),
+  /** V4-277 : ce que l'histoire simule (politique, parenté, guilde). */
+  reglages: zReglagesDuMonde.optional(),
 });
 export type DemandeDeCalcul = z.infer<typeof zDemandeDeCalcul>;
 
@@ -88,7 +91,7 @@ export async function menerLeCalcul(demande: unknown, p: { envoyer: (m: MessageD
     return;
   }
   try {
-    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), instantane: true });
+    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), ...(lue.data.reglages ? { reglages: lue.data.reglages } : {}), instantane: true });
     for (;;) {
       const pas = calcul.next();
       if (pas.done) {

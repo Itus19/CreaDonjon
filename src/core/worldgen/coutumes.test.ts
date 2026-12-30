@@ -32,8 +32,8 @@ const PUDIQUE = { modesty: -9, decorum: 7, purity: 5 };
 const NUE = { modesty: 9, decorum: -6, purity: -3 };
 
 describe("les pratiques et leur jugement gradué — V4-270 (§1.3, §1.4)", () => {
-  it("cinquante pratiques en sept familles, chacune jugée sur l'un des sept crans qu'elle permet", () => {
-    expect(CLES_DE_PRATIQUES).toHaveLength(50);
+  it("cinquante et une pratiques en sept familles, chacune jugée sur l'un des sept crans qu'elle permet", () => {
+    expect(CLES_DE_PRATIQUES).toHaveLength(51);
     expect(new Set(CLES_DE_PRATIQUES.map((k) => PRATIQUES[k].famille)).size).toBe(7);
     const v = ville({ valeurs: PUDIQUE });
     for (const p of CLES_DE_PRATIQUES) expect(CRANS).toContain(jugementDeLaPratique(p, v));
@@ -45,6 +45,13 @@ describe("les pratiques et leur jugement gradué — V4-270 (§1.3, §1.4)", () 
       expect(rangDeCran(jugementDeLaPratique("public_nudity", ville({ valeurs: NUE, seed })))).toBeLessThanOrEqual(rangDeCran("private"));
     }
     expect(jugementDeLaPratique("nude_bathing", ville({ valeurs: { ...NUE, purity: 8 } }))).toBe("due");
+  });
+
+  it("s'unir hors de son peuple : admis chez qui s'ouvre, mal vu chez qui se ferme et tient au pur (V4-328)", () => {
+    const ouverte = jugementDeLaPratique("wed_outsider", ville({ valeurs: { purity: -5, kinship: -5 }, mores: [0, 0, 8, 0, 0, 0] }));
+    const fermee = jugementDeLaPratique("wed_outsider", ville({ valeurs: { purity: 6, kinship: 6 }, mores: [0, 0, -8, 0, 0, 0] }));
+    expect(ouverte).toBe("accepted");
+    expect(rangDeCran(fermee)).toBeGreaterThanOrEqual(rangDeCran("frowned"));
   });
 
   it("le froid couvre tout le monde : la même ville au corps montré juge la nudité plus durement par grand froid", () => {

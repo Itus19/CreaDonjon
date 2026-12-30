@@ -1,5 +1,8 @@
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
+import { DEGRES } from "../../worldgen/contestation";
+import { zVestige } from "../../worldgen/politiqueEnVille";
+import { VESTIGES_MAX, zRegimeGarde } from "../../worldgen/regimeAxes";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
@@ -178,7 +181,7 @@ export const zHistoryPresent = z.object({
   /** V4-215 — absent d'un résumé écrit avant ce ticket. */
   passages: z.array(zPresentPassage).max(10_000).optional(),
   /** V4-216 — absent d'un résumé écrit avant ce ticket. */
-  bands: z.array(zPresentBande).max(64).optional(),
+  bands: z.array(zPresentBande).max(80).optional(),
   /**
    * V4-289 — ce que chaque bande qui pille prend des routes qu'elle tient, en
    * centièmes (`[bande, part prise]`), et les paires d'États dont l'un ne laisse
@@ -206,6 +209,17 @@ export const zHistoryPresent = z.object({
   traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
   /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
   land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
+  /**
+   * V4-328 (`specs/societes.md` §4) — les villes dont les maisons vivent un cas qui sort de l'ordinaire :
+   * `[ville, terre (0 suffit, 1 manque, 2 abonde), 1 si les hommes sont au loin, 1 si l'on y a faim depuis cinq ans]`.
+   * Présent, même vide, dans un monde où la parenté vit ; absent sinon.
+   */
+  kinship: z.array(z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])])).max(5_000).optional(),
+  /**
+   * V4-277 (specs/societes.md §2) — le régime de chaque État vivant : `[État, ses huit axes, ses vestiges, ce qu'on y conteste]`, une contestation
+   * étant `[ville, groupe, nom, loi, degré, année]`. Absent d'un monde au réglage « simple ».
+   */
+  regimes: z.array(z.tuple([zId, zRegimeGarde, z.array(zVestige).max(VESTIGES_MAX), z.array(z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200).nullable(), z.string().min(1).max(200), z.number().int().min(0).max(DEGRES.length - 1), zAnnee])).max(4)])).max(2_000).optional(),
   /**
    * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.

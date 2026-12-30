@@ -1,3 +1,4 @@
+import { regimeDepuisRangs } from "../../regimeAxes";
 import { ELIGIBLES, eligiblesDesMoeurs, loiDesMoeurs, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type LoiDeSuccession, type RaisonDeCrise } from "../../succession";
 import { facteurDesAlliances } from "../../intime";
 import type { Mores } from "../../moeurs";
@@ -222,13 +223,19 @@ function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, 
   o.emit({ kind: "succession", year, endYear: null, stateId: state.states[x].id, otherStateId: state.states[y].id, outcome: "marriage", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: [] }, { kind: "avenement", because: [finDuRegne(state, e, year)] });
 }
 
+/** V4-277 (`specs/societes.md` §2.4) — ses crises de succession sont une fois et demie plus fréquentes. */
+const UNE_MAIN_SEULE = 1.5;
+
 /** Le règne de l'État `e` vient de finir (`reignOrdinal` compte déjà le suivant) : ce que sa loi en fait. */
 export function succeder(state: WorldSimState, e: number, year: number, o: OutilsDuTrone): void {
   if (!state.successions) return;
   const trone = troneDe(state, e, o.graine, o.politique, o.loi);
   const loi = LOIS_DE_SUCCESSION[trone.loi];
   const u = (rang: number) => tirage(o.graine, e, rang);
-  const fragile = 1.6 - state.states[e].stabilite;
+  // V4-277 : une main seule n'a personne pour tenir le trône vide.
+  const rangs = state.regimes?.axes[e];
+  const regime = rangs ? regimeDepuisRangs(rangs) : null;
+  const fragile = (1.6 - state.states[e].stabilite) * (regime?.lawmaker === "one" && regime.powers === "one" ? UNE_MAIN_SEULE : 1);
 
   const crise = (raison: RaisonDeCrise): void => {
     let newLaw: LoiDeSuccession | null = null;
@@ -249,6 +256,8 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
     veillerSurLeTrone(state, e, year, o);
   }
 
+  // Un pouvoir qui ne tenait qu'à une personne ne lui survit jamais sans crise.
+  if (regime?.legitimacy_source === "person") return crise(loi === "election" ? "disputed_vote" : loi === "designation" ? "disputed_choice" : "rival_heirs");
   if (loi === "election" || loi === "designation") {
     if (u(902) < CRISE[loi] * fragile) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
     return marier(state, e, year, trone, o);

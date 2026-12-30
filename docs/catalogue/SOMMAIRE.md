@@ -29,7 +29,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx | 19 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 19 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
@@ -199,7 +199,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `carte` | Épingles et calques de carte | MapPinMarker.tsx · MapLayersPanel.tsx | 13 |
 | `arbre` | Arbre généalogique et graphe des relations | FamilyTreeCard.tsx · FamilyTreeCanvas.tsx · RelationsGraphNodeCard.tsx · RelationsGraphCanvas.tsx | 17 |
 | `radar` | Personnalité et Convictions | PoleRadar.tsx · PoleBars.tsx · PersonnaliteChamps.tsx · SouvenirsPsyche.tsx · blocks/WorldviewBlockEditor.tsx · lib/ui/psycheBloc.ts | 21 |
-| `interets` | Centres d'intérêt et intimité | psyche/CentresInteret.tsx · lib/ui/centresInteret.ts · blocks/RegimeBlockEditor.tsx (normes) | 7 |
+| `interets` | Centres d'intérêt et intimité | psyche/CentresInteret.tsx · lib/ui/centresInteret.ts · blocks/RegimeBlockEditor.tsx (normes, pouvoir) | 7 |
 | `relation` | Bloc Relation | blocks/RelationshipBlockEditor.tsx · psyche/VueRelation.tsx · PortraitRelation.tsx · FilsPerles.tsx · lib/ui/relationFace.ts | 9 |
 | `frise` | Frise chronologique | components/entities/timeline/TimelineAxis.tsx | 3 |
 | `frise-monde` | Frise du monde (Chronologie, MJ) | components/shell/WorldTimelineView.tsx · components/shell/frise/ · lib/ui/frise.ts · app/m/[worldSlug]/joueur/chronologie/page.tsx | 10 |

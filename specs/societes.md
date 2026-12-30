@@ -674,6 +674,8 @@ Huit petits entiers par État sont **gardés**, parce qu'un régime dépend du c
 | une puissance qui règne (V4-42) | une personne, par la force ou par elle-même | lit l'existant |
 | la mort de la personne sur qui tout reposait (`legitimacy_source` : une personne) | une crise de succession, toujours | choix maison |
 
+*Lot 4 de V4-277* : un seul fait déplace un régime dans l'année, le plus lourd, d'un seul axe ; un fait ordinaire attend vingt ans après le précédent, mais une charte arrachée, une révolte gagnée, une puissance qui s'assied ou la mort de qui portait tout n'attendent pas. La conquête attend les tutelles (V4-278) : un État conquis n'a plus de régime à déplacer.
+
 **Les restes.** Un régime qui change laisse un vestige : un vieux conseil sans pouvoir, une charte qu'on invoque encore, un titre vide. Trois au plus par État (l'axe, son ancienne valeur, l'année), gardés. Un vestige se réveille : un groupe qui conteste s'en réclame, et sa demande en est plus légitime.
 
 *Lot 1 de V4-277* : quand aucun des quatorze noms ne convient (un conseil de maîtres d'esclaves, des représentants élus sans trône), le régime n'a pas de mot, et l'on dit seulement qui fait la loi et qui a voix. L'écart d'un cran au départ ne touche que les axes qui ont des crans (le vote, le nombre de mains, le mandat), et un État sur deux environ.
@@ -889,7 +891,7 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 
 **Ce qui se garde**, par État : huit axes (huit octets), trois vestiges au plus, quatre contestations au plus. Pour une centaine d'États : **moins de 3 ko** dans l'instantané, autant dans le résumé. Seize peuples sans ville au format d'une bande. Tout le reste est déduit : groupes, forme, noms, justice, droits, griefs.
 
-**Le temps.** Le calcul est par État et par groupe organisé (une dizaine par ville au plus), une fois l'an, sur les seules villes où une loi a changé ou où une contestation est en cours. Le critère de V4-277 (pas plus de 5 % sur le pas annuel) est tenable ; à mesurer.
+**Le temps.** Le calcul est par État et par groupe organisé (une dizaine par ville au plus), une fois l'an, sur les seules villes où une loi a changé ou où une contestation est en cours. Le critère de V4-277 (pas plus de 5 % sur le pas annuel) est tenable ; à mesurer. *Mesuré à la clôture* : 9 % au réglage « vivant », une demi-milliseconde par année simulée ; rien au réglage « simple ».
 
 **Tant que la convergence existe** (V4-265 non fait) : les régimes du passé sont libres ; celui du présent est ce que l'histoire a donné, puisque la carte ne dit rien du régime. Seules les frontières et les capitales convergent : un régime peut donc se trouver, au présent, à la tête d'un État dont la capitale a changé dans les dix dernières années ; il suit la capitale.
 
@@ -1128,7 +1130,7 @@ La **parenté** d'une ville est un jeu de huit axes fermés, `PARENTE`, **dédui
 
 ### 4.3 D'où vient chaque axe
 
-Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage.
+Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage. *Réglé au banc (V4-328) : le seuil est 0,25, soit trois dixièmes une fois la valeur arrondie sur la page.*
 
 **`unions`** (seulement quand l'usage `couple` vaut `several`) :
 
@@ -1242,6 +1244,8 @@ Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
 | `heritierDe` : l'aîné vivant | l'héritier selon `inheritance` : l'aîné·e ; personne en particulier (`partition`, `undivided`, `none`) ; le ou la plus jeune ; la fille aînée. En `partition`, `undivided` et `none`, la maison n'a pas d'héritier unique et les querelles d'héritier de V4-239 deviennent des querelles de partage |
 | un adulte de plus dans une maison noble | inchangé |
 
+**Fixé en codant (V4-329).** Le foyer porte le genre de chacun, là seulement où la parenté vit ; les pronoms d'une fiche l'emportent. Des coépouses sont des `coConjoints`, leurs enfants des `autresEnfants`. Les époux d'une même femme sont des frères de la même fratrie. Le toit (`toitDe`), l'héritage (`heritiersDe`), le nom et les trois torts sont dans `family/heritage.ts` ; les querelles de partage ont leur gabarit, `part_refusee`.
+
 **Se reconnaître reste vrai** : la famille d'un proche est toujours celle de son ancre vue depuis lui. Une coépouse calculée depuis l'ancre retrouve les mêmes coépouses, parce qu'elle projette le même foyer. **Le wiki l'emporte toujours** : une relation écrite remplace la part calculée qu'elle contredit, comme aujourd'hui.
 
 ### 4.9 Ce que le personnage voit et peut faire
@@ -1281,7 +1285,7 @@ Cités de mémoire, non relus ce jour.
 
 - **Le MJ garde la main.** Le bloc `settlement` reçoit un champ optionnel `kinship` (les douze axes, chacun optionnel) : un axe écrit l'emporte sur l'axe déduit, comme pour les usages. Aucune migration : c'est un champ optionnel d'un bloc existant. À signaler à V4-272, qui pose les mœurs de départ par milieu.
 - **Un réglage de monde, `parente`** : `simple` (défaut) ou `vivante`. `simple` donne le monde d'aujourd'hui : `unions` suit `couple` sans le préciser, le foyer se calcule comme aujourd'hui, l'héritier est l'aîné. `vivante` ouvre tout ce qui précède. Les réglages de contenu de la partie coupent la **mise en scène** (l'intime), jamais les faits (qui est uni à qui).
-- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans, en pratique quelques dizaines sur toute une histoire, **moins de 1 ko**. Le calcul : douze lectures de table par ville tous les dix ans, dans le budget de la couche `moeurs` (750 ms, §1.15) sans le changer.
+- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans. **Amendé à la mise en code (V4-328)** : un axe ne bascule qu'après deux relectures de suite, à trente ans l'une de l'autre, sans quoi une ville posée sur un seuil change d'usage tous les dix ans ; il en reste environ 16 000 sur Anteau en 2 000 ans, une par ville tous les 85 ans. Le journal n'est pas gardé et la frise reste plafonnée. Le calcul : douze lectures de table par ville tous les dix ans, chaque ville étant relue une fois par génération. Mesuré : la couche `moeurs` passe de 510 à 850 ms sur Anteau quand le réglage est allumé, au-dessus des 750 ms du §1.15 ; rien ne change quand il est éteint. La page garde les seuls faits qu'elle ne peut pas retrouver (la terre, les hommes au loin, la faim), jamais un axe.
 - **Aucune couche nouvelle** (gel V4-261). `moeurs` déduit la parenté et écrit les bascules ; `demographie` lit le facteur des naissances ; `societe` lit le morcellement ; `bandes` lit les hommes sans épouse et les cadet·tes ; `politique` porte les quatre lois de famille comme les autres lois.
 - **Tant que la convergence existe** (V4-265 non fait) : la parenté du présent se déduit des valeurs du présent, qui convergent déjà ; rien à régler de plus.
 

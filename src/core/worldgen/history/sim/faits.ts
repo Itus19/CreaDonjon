@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { HistoryEvent } from "../simulate";
 import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
+import { EMEUTE } from "../../contestation";
+import type { ContestationSim } from "./contestations";
 import type { MondeSim } from "./monde";
 import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
 
@@ -21,7 +23,7 @@ import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
  * Module PUR et déterministe : les faits passent triés par identifiant.
  */
 
-export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait"] as const;
+export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken"] as const;
 export type GenreDeFait = (typeof GENRES_DE_FAIT)[number];
 
 export const RANGS_DE_NOTABLE = ["souverain", "heritier", "poste"] as const;
@@ -45,8 +47,8 @@ export const zFaitQuiPese = z.object({
   /**
    * Selon le genre : la stabilité perdue (0 à 1), la part des réserves
    * détruite (0 à 1), des pièces d'or (positif : elles entrent en ville), des
-   * morts, des personnes, des points d'agrégat, la virulence (0 à 1), ou les
-   * témoins d'un haut fait.
+   * morts, des personnes, des points d'agrégat, la virulence (0 à 1), les
+   * témoins d'un haut fait, ou les degrés d'une contestation (0 à 2).
    */
   force: z.number().finite(),
   source: z.enum(["personnage", "vie_du_monde"]),
@@ -74,7 +76,9 @@ export const PO_PAR_TETE = 50;
 export const RICHESSE_DEPLACEE_MAX = 0.2;
 
 /** Les seuils du §13.8 : en dessous, le monde ne s'en aperçoit pas. */
-export const SEUILS = { richesse: 0.01, reserves: 0.05, regime: 10 } as const;
+export const SEUILS = { richesse: 0.01, reserves: 0.05, regime: 10, contestation: 0.5 } as const;
+/** V4-277 — en un an, une seule personne ne pousse ni ne freine une contestation de plus de deux degrés. */
+export const DEGRES_PAR_AN = 2;
 
 /** Ces genres ne regardent qu'une ville : son rattrapage peut les appliquer. */
 const LOCAUX: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["reserves_detruites", "richesse_deplacee", "captifs_liberes", "fleau_porte"]);
@@ -85,6 +89,7 @@ const part = (x: number) => Math.min(1, Math.max(0, x));
 function reunir(genre: GenreDeFait, a: number, b: number): number {
   if (genre === "reserves_detruites") return 1 - (1 - part(a)) * (1 - part(b));
   if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait") return Math.max(a, b);
+  if (genre === "contest_helped" || genre === "contest_broken") return Math.min(DEGRES_PAR_AN, a + b);
   return a + b;
 }
 
@@ -105,6 +110,9 @@ function poids(f: FaitQuiPese): number {
       return Math.min(1, Math.abs(f.force) / 100);
     case "haut_fait":
       return Math.min(0.7, 0.3 + f.force / 100);
+    case "contest_helped":
+    case "contest_broken":
+      return 0.3 + f.force / 4;
   }
 }
 
@@ -141,6 +149,7 @@ export function pese(f: FaitQuiPese, population: number): boolean {
   if (f.genre === "richesse_deplacee") return Math.abs(f.force) >= SEUILS.richesse * population * PO_PAR_TETE;
   if (f.genre === "reserves_detruites") return f.force >= SEUILS.reserves;
   if (f.genre === "choc_de_regime") return Math.abs(f.force) >= SEUILS.regime;
+  if (f.genre === "contest_helped" || f.genre === "contest_broken") return f.force >= SEUILS.contestation;
   return true;
 }
 
@@ -218,6 +227,17 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
         // Une frise et rien d'autre : ce que le personnage a fait se retient.
         case "haut_fait":
           break;
+        // V4-277 : la contestation la plus haute de la ville monte ou retombe ; sous le murmure, elle s'éteint. Sans contestation, le fait se jette.
+        case "contest_helped":
+        case "contest_broken": {
+          const enCours = e < 0 ? undefined : state.regimes?.contestations[e];
+          const c = enCours?.filter((x) => x[0] === i && x[3] >= 0).sort((a, b) => b[3] - a[3])[0];
+          if (!enCours || !c) continue;
+          const pas = Math.min(DEGRES_PAR_AN, Math.round(force)) * (f.genre === "contest_helped" ? 1 : -1);
+          const degre = Math.min(EMEUTE, c[3] + pas);
+          state.regimes!.contestations[e] = enCours.flatMap((x) => (x !== c ? [x] : degre < 0 ? [] : [[c[0], c[1], c[2], Math.max(degre, pas > 0 ? c[3] : 0), c[4], Math.max(c[5], degre)] as ContestationSim]));
+          break;
+        }
         // V4-219 : les gens délivrés rejoignent la population libre ; sans personne à délivrer, le fait se jette.
         case "captifs_liberes": {
           const tenus = i < 0 ? 0 : (state.servitude?.asservis[i] ?? 0);

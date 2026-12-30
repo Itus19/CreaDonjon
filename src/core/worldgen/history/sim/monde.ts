@@ -1,8 +1,10 @@
 import type { CranDeGuilde } from "../../guilde";
+import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
 import { denreesAlterees } from "../../../economie/alterees";
 import { DROGUES_DU_BIOME } from "../../../economie/familles";
 import { BESOIN, CRAN_KM, FACTEUR_MER, PORTEE_DES_DROGUES } from "../../../economie/production";
+import type { GenreDePeuple } from "../../bandes";
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
@@ -24,6 +26,12 @@ export { CLIMAT_DU_BIOME };
 
 /** La capacité d'une ville de la carte : ce que sa terre et ses routes nourrissent (spec §12.3). */
 export const CAPACITE_PAR_HABITANT = 1.15;
+
+/** V4-277 — là où l'on suit un troupeau, là où l'on suit le gibier ; ailleurs, seul un port nourrit qui n'a pas de ville. */
+const VIE_SANS_VILLE: Readonly<Partial<Record<Biome, GenreDePeuple>>> = {
+  savanna: "herders", grassland: "herders", hot_desert: "herders", cold_desert: "herders",
+  taiga: "hunters", tundra: "hunters", tropical_rainforest: "hunters", glacier: "hunters",
+};
 
 /** V3.2-189 — la capacité d'une ville hors carte, petite et fragile, selon son biome (300 à 2 000). */
 export const CAPACITE_HORS_CARTE: Readonly<Record<Biome, number>> = {
@@ -49,6 +57,8 @@ export interface MondeSim {
   guilde?: CranDeGuilde;
   /** V4-277 — le réglage du monde ; absent : simple, aucune contestation. */
   politique?: CranDePolitique;
+  /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
+  parente?: ReglageDeParente;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
   siteIds: readonly string[];
   /** V3.2-189 — 1 : un emplacement libre, une ville que la carte ne connaît pas. */
@@ -73,6 +83,8 @@ export interface MondeSim {
   regionIds: readonly string[];
   /** Les villes de chaque région, par indice croissant. */
   regionVilles: readonly (readonly number[])[];
+  /** V4-277 — le peuple sans ville que sa terre peut nourrir (le troupeau, la chasse, la mer), ou `null`. */
+  vieSansVille: readonly (GenreDePeuple | null)[];
   /** Une région qui n'est pas une province : une ville seule (ses sécheresses ne s'écrivent pas). */
   regionSeule: readonly boolean[];
   /** Chaque volcan et les villes qu'il menace, la plus proche d'abord. */
@@ -224,6 +236,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const drogueLocale = new Float64Array(n);
   for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
+  const vieSansVille: (GenreDePeuple | null)[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
     const libre = free.get(id);
@@ -237,6 +250,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     altitude[i] = climate?.elevation_m ?? 0;
     port[i] = site?.settlement.townFeatures?.port ? 1 : 0;
     cotiere[i] = climate?.coastal || port[i] ? 1 : 0;
+    vieSansVille.push(VIE_SANS_VILLE[biome] ?? (port[i] ? "seafarers" : null));
     horsCarte[i] = site ? 0 : 1;
     // V3.2-196 : la population de la carte, même quand une absence a changé celle de la ville.
     const habitants = site ? (site.mapPopulation ?? site.settlement.population) : 0;
@@ -317,7 +331,9 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     graine: world.seed,
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
+    ...(world.parente ? { parente: world.parente } : {}),
     peupleIds,
+    vieSansVille,
     naissances,
     memoire,
     longevif: naissances.some((v) => v !== 1),

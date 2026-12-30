@@ -85,6 +85,9 @@ function travailDuSexe(usage: UsagesDeLIntime["sex_work"], laws: readonly number
   return loi !== LIBRE ? "recognised" : usage === "forbidden" ? "tolerated" : usage;
 }
 
+/** L'usage `couple` seul, d'après son axe (−1 à 1) et la réponse qui a libéré les unions : l'histoire le lit pour chaque ville (V4-328). */
+export const usageDuCouple = (axe: number, unionsLibres: boolean): UsagesDeLIntime["couple"] => (axe >= 0.5 ? "free" : unionsLibres || axe >= 0.2 ? "several" : "one");
+
 /** Les usages d'une ville ; `null` pour une histoire plus ancienne, dont on ne sait rien. */
 export function usagesDeLIntime(s: SocieteIntime | null | undefined): UsagesDeLIntime | null {
   if (!s?.intimates) return null;
@@ -92,7 +95,7 @@ export function usagesDeLIntime(s: SocieteIntime | null | undefined): UsagesDeLI
   const axe = (a: MoresAxis): number => (s.mores ? s.mores[MORES_AXES.indexOf(a)]! / 10 : 0);
   const garde = (cle: TracePresente["key"]): boolean => s.traces?.some((t) => t.key === cle) === true;
   return {
-    couple: garde("free_unions") ? (couple >= 0.5 ? "free" : "several") : cran(couple, [0.2, 0.5], USAGES.couple),
+    couple: usageDuCouple(couple, garde("free_unions")),
     // Qui arrange : le pouvoir là où on obéit, le temple là où on prie, sinon les familles.
     arranged_by: garde("imposed_unions") ? "state" : choix >= 0.1 || garde("free_unions") ? "persons" : axe("freedom") <= -0.45 ? "state" : axe("piety") >= 0.4 ? "temple" : "families",
     acceptance: cran(accueil, [-0.45, -0.1, 0.25], USAGES.acceptance),
