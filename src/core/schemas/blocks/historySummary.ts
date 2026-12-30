@@ -165,6 +165,13 @@ export const zHistoryPresent = z.object({
   /** V4-216 — absent d'un résumé écrit avant ce ticket. */
   bands: z.array(zPresentBande).max(64).optional(),
   /**
+   * V4-289 — ce que chaque bande qui pille prend des routes qu'elle tient, en
+   * centièmes (`[bande, part prise]`), et les paires d'États dont l'un ne laisse
+   * rien passer vers l'autre, hors des guerres. Absents d'un résumé écrit avant.
+   */
+  tolls: z.array(z.tuple([zId, z.number().int().min(0).max(100)])).max(64).optional(),
+  embargoes: z.array(z.tuple([zId, zId])).max(5_000).optional(),
+  /**
    * V4-32 (specs/histoire-du-monde.md §30) — de quels peuples descendent les
    * gens : la graine du monde, ses peuples (`[peuple, climat de son pays en °C
    * ou null]`), et par ville ses lignées à plat (rang du peuple, pour cent,

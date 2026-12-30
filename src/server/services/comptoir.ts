@@ -152,7 +152,7 @@ export async function commerceDIci(
     ouvert,
     manteau,
     mots,
-    raison: (c) => (!c.raison ? null : denreeAlteree(c.denree.cle) ? `${c.raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison)}.` : faitDuPrixFr(c.denree.famille, c.raison)),
+    raison: (c) => (!c.raison ? null : denreeAlteree(c.denree.cle) ? `${c.raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison, c.coupure)}.` : faitDuPrixFr(c.denree.famille, c.raison, c.coupure)),
   });
   const dejaDites = new Set(auJour.map((o) => o.lot!.cle));
   // Une drogue interdite que quelqu'un revend déjà ici n'est pas vendue deux fois.
@@ -167,7 +167,7 @@ export async function commerceDIci(
       ...doses.map((d) => ({ id: d.id, label: d.label, poidsLb: null, priceCp: d.priceCp, niveau: "ordinaire" as const, raison: null, phrase: `J'achète ${d.label.replace(" : ", " de ").toLowerCase()}.` })),
       ...auJour.map((o) => {
       const c = cours.get(o.lot!.cle)!;
-      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
+      return { id: o.id, label: o.label, poidsLb: o.lot!.poidsLb, priceCp: o.priceCp, niveau: c.niveau, raison: c.raison ? raisonDuLotFr(c.denree.cle, c.denree.famille, c.raison, c.coupure) : null, phrase: phraseDuLotFr(c.denree.cle, "achat") };
       }),
     ],
     manque: [...cours.values()].filter((c) => c.niveau === "penurie").map((c) => LOTS_FR[c.denree.cle].denree),
