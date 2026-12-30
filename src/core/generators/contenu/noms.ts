@@ -5,7 +5,7 @@ import { table, tableParPalier } from "./ecrire";
  * V4-259 — Le contenu fourni de l'outil « Noms ». Un prénom se compose d'un
  * début, parfois d'un milieu, et d'une fin qui porte le genre : les débuts et
  * les milieux finissent par une consonne, les milieux et les fins commencent
- * par une voyelle, pour que tout se recolle sans lettre de liaison. V4-318 :
+ * par une voyelle, pour que tout se recolle sans lettre de liaison. V4-324 :
  * les neuf espèces des règles 2024, chacune avec ses sons.
  */
 

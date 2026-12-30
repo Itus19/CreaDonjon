@@ -81,7 +81,7 @@ describe("contenu fourni des générateurs (V4-259)", () => {
     }
   });
 
-  it("donne à chaque espèce des règles un onglet, et des sons à elle (V4-318)", () => {
+  it("donne à chaque espèce des règles un onglet, et des sons à elle (V4-324)", () => {
     const species = (srd as unknown as { Species: { index: string }[] }).Species;
     const cultures = GENERATOR_TOOLS.find((t) => t.key === "noms")!.sections.map((s) => s.key.replace("noms-", ""));
     expect(cultures).toHaveLength(species.length);

@@ -240,7 +240,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
 | [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-259](backlog-v4/07-un-monde-neuf-a-chaque-partie/259-remplir-les-generateurs-de-mj.md) | ☑ | Opus | sans | Remplir les générateurs de MJ | — |
-| [V4-318](backlog-v4/07-un-monde-neuf-a-chaque-partie/318-neuf-especes-dans-les-noms.md) | ☑ | Opus | sans | Les neuf espèces dans l'outil « Noms » | V4-259 |
+| [V4-324](backlog-v4/07-un-monde-neuf-a-chaque-partie/324-neuf-especes-dans-les-noms.md) | ☑ | Opus | sans | Les neuf espèces dans l'outil « Noms » | V4-259 |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |

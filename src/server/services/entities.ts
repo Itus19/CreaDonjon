@@ -416,7 +416,7 @@ export async function deleteEntity(
  * unique `blocks_generator_section_key_uniq` (migration 20260904150000)
  * et `insertGeneratorSectionBlockIfMissing` sont le vrai garde-fou.
  *
- * Rend les blocs de l'entite, ceux qu'on vient d'ajouter compris (V4-318) : les
+ * Rend les blocs de l'entite, ceux qu'on vient d'ajouter compris (V4-324) : les
  * relire dans la meme page rendrait la reponse d'AVANT l'ajout, Next gardant en
  * memoire les lectures identiques d'un meme rendu. Un monde neuf ouvrait donc un
  * outil vide jusqu'au rechargement.

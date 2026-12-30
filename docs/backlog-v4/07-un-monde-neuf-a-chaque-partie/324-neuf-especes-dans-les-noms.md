@@ -1,4 +1,4 @@
-# ☑ V4-318 — Les neuf espèces dans l'outil « Noms » · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-324 — Les neuf espèces dans l'outil « Noms » · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
