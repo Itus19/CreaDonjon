@@ -40,6 +40,19 @@ Banc de lecture (`npm run plume:banc`, 12 000 tours, soit 300 heures), sur maste
 | Même moule relu en dix heures | 76 à 78 % | 65 à 70 % | |
 | Temps d'un tour | 0,12 ms | 0,11 ms | moins de 5 ms |
 
-**Ce qui reste.** Les situations les plus relues sous leur cible sont maintenant toutes des répliques (6 moules pour 12 au niveau courant, 3 par manière de parler) : c'est le lot suivant. D'où viennent les 9,7 % qui restent n'a pas été mesuré phrase par phrase ; deux pistes à vérifier au lot suivant : les phrases sans case (l'heure, le temps qu'il fait), qui se relisent vite dans un lieu où l'on reste dix heures, et le petit nombre de gestes par métier.
+### Lot 1, suite — là où l'on relit encore (30 décembre 2026)
+
+Mesure faite phrase par phrase sur la partie d'essai : après le lot 1, les relectures au mot près venaient du décor d'un lieu où l'on revient (238), des départs et des venues d'une seule personne (232 et 214), des images toutes faites d'une touche sensible (pénombre, fumée : 219), du temps passé (107) et du salut courant (61). 201 tournures de plus, toujours en fin de lot : le décor, un départ et une venue passent à 40 moules, le temps passé à 30, la touche à 9 (six moules de plus qui combinent un nom et un verbe du champ, ce qui ramène les images toutes faites d'un tiers à un neuvième des touches), la lumière et le compte des gens à une vingtaine ; six sortes de répliques du niveau courant ont un second lot de six (`saluer:courant:2`…), dans l'ordre que le test exige.
+
+| Mesure | Après le lot 1 | Après la suite | Cible |
+|---|---|---|---|
+| Moules de phrase | 2 152 | 2 383 | |
+| Phrase relue à moins de 20 tours | 160 sur 20 132 | 72 sur 20 132 | jamais |
+| Phrase relue au mot près en dix heures | 9,7 % | 4,8 % | moins de 5 % |
+| Même moule relu en dix heures | 65 à 70 % | 59 à 63 % | |
+
+La cible des dix heures est tenue **sur la partie d'essai du banc** (une seule graine, la 7) : une autre partie, un autre climat ou un lieu où l'on reste plus longtemps donneront un autre chiffre.
+
+**Ce qui reste.** 280 situations sur 366 sont encore sous leurs 12 moules, presque toutes des répliques (par niveau de langue et par manière de parler) : c'est le lot 2. Restent aussi 72 phrases relues à moins de vingt tours, que l'écriture seule ne supprimera pas : un temps qui dure ou une lumière qui ne change pas se redisent, et c'est au moteur de les taire (plan du récit, V4-306).
 
 **Relecture de l'auteur** : à faire sur la page de lecture, lot 1.
