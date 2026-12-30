@@ -11,7 +11,7 @@ import { recollerFil } from "@/lib/solo/recollerFil";
  * pas sur le plan : le même signal que le plan). Aucun sondage. Après la
  * première lecture, seule la fin du fil est relue (`apres`).
  */
-export function useFilDuCombat(campaignId: string, actif: boolean, cle: string, parDefaut: string): { items: FilItem[]; erreur: string | null } {
+export function useFilDuCombat(campaignId: string, actif: boolean, cle: string, debut: string | null, parDefaut: string): { items: FilItem[]; erreur: string | null } {
   const [items, setItems] = useState<FilItem[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const connus = useRef<FilItem[] | null>(null);
@@ -20,7 +20,7 @@ export function useFilDuCombat(campaignId: string, actif: boolean, cle: string, 
     if (!actif) return;
     let vivant = true;
     const apres = connus.current && connus.current.length > 0 ? Math.max(...connus.current.map((i) => i.seq)) : null;
-    lireFilDuCombat(campaignId, apres, parDefaut)
+    lireFilDuCombat(campaignId, apres, debut, parDefaut)
       .then(({ items: lus, depuis }) => {
         if (!vivant) return;
         const suite = recollerFil(connus.current, lus, depuis, apres !== null);
@@ -35,7 +35,7 @@ export function useFilDuCombat(campaignId: string, actif: boolean, cle: string, 
     return () => {
       vivant = false;
     };
-  }, [campaignId, actif, cle, parDefaut]);
+  }, [campaignId, actif, cle, debut, parDefaut]);
 
   return { items, erreur };
 }

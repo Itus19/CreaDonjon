@@ -13,7 +13,8 @@ import { zTurnUsage } from "@/src/core/rules/rollWindow";
 import { actionEpuisee } from "@/src/core/rules/tourSolo";
 import type { ActionBudget } from "@/src/core/rules/actionBudget";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { listSessionEvents } from "@/src/server/repos/sessions";
+import { bornesDuCombat, listJournalDesQuetes, listSessionEventsDepuis } from "@/src/server/repos/sessions";
+import { versJournal } from "@/src/server/services/finDuJournal";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
 
 type TypedClient = SupabaseClient<Database>;
@@ -115,7 +116,8 @@ function economieDuTour(
  * (`derouleDuCombat`), lu dans le journal de sa séance. `deroule: null` pour
  * un combat fini avant que les rounds soient marqués.
  *
- * Coût : la campagne et le personnage, le combat, puis le journal de sa séance (une lecture).
+ * Coût : la campagne et le personnage, le combat, puis (V4-374) ses bornes dans le journal de sa séance et ce qui est
+ * entre elles, jamais toute la partie.
  */
 export async function lireDerouleDuCombat(
   supabase: TypedClient,
@@ -126,12 +128,14 @@ export async function lireDerouleDuCombat(
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { refus: "introuvable" };
   if (!combat.session_id) return { deroule: null };
-  const journal: JournalEvent[] = (await listSessionEvents(supabase, combat.session_id)).map((e) => ({
-    id: e.id,
-    seq: e.seq,
-    kind: e.kind,
-    actor: e.actor,
-    payload: (e.payload as Record<string, unknown> | null) ?? {},
-  }));
+  const bornes = await bornesDuCombat(supabase, combat.session_id, combat.id);
+  if (!bornes) return { deroule: null };
+  const { debut, suivant } = bornes;
+  const [lignes, ensuite] = await Promise.all([
+    listSessionEventsDepuis(supabase, combat.session_id, debut, suivant === null ? {} : { jusqua: suivant }),
+    // Un tour de ce combat a pu être annulé après l'ouverture du suivant (lui-même annulé).
+    suivant === null ? [] : listJournalDesQuetes(supabase, combat.session_id, suivant + 1),
+  ]);
+  const journal: JournalEvent[] = [...lignes, ...ensuite.filter((e) => e.kind === "system")].map(versJournal);
   return { deroule: derouleDuCombat(journal, combat.id, combat.status === "running") };
 }

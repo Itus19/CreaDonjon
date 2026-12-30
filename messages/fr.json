@@ -2615,6 +2615,11 @@
     "rappel": {
       "titre": "La dernière fois"
     },
+    "filPlusAncien": {
+      "bouton": "Tours plus anciens",
+      "chargement": "Chargement…",
+      "erreur": "Les tours plus anciens ne peuvent pas s'afficher."
+    },
     "carnet": {
       "titre": "Les journées",
       "chargement": "Chargement…",

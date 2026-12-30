@@ -67,31 +67,123 @@ export async function updateSessionSummary(supabase: TypedClient, id: string, su
   return data;
 }
 
-/** Le fil d'une session, du plus ancien au plus recent — l'ordre naturel d'un journal, oppose a `session_events_session_idx` (seq desc) qui sert le cas "dernier evenement d'abord" (annulation). */
-export async function listSessionEvents(supabase: TypedClient, sessionId: string): Promise<SessionEventRow[]> {
-  const { data, error } = await supabase
-    .from("session_events")
-    .select(EVENT_WITH_GM_DETAILS)
-    .eq("session_id", sessionId)
-    .order("seq", { ascending: true });
-  if (error) throw new Error(error.message);
-  return (data as unknown as EventWithGmDetails[]).map(mergeGmDetails);
+/** V4-64 : un geste qui continue le tour du personnage en combat (`suite_du_tour`) n'en ouvre pas un, comme dans `summarizeTurns`. */
+const SUITE_DU_TOUR = '{"suite_du_tour":true}';
+
+/** V4-374 — Ce que PostgREST rend au plus par requête (`max_rows`, supabase/config.toml) : au-delà, il coupe sans le dire. */
+const PAGE = 1000;
+
+/** V4-374 — Toutes les pages d'une lecture triée par `seq` croissant (unique dans une séance) ; une seule requête tant que tout tient dans une page. */
+export async function parPages<T extends { seq: number }>(lire: (apres: number | null) => Promise<T[]>, taille = PAGE): Promise<T[]> {
+  const out: T[] = [];
+  for (;;) {
+    const page = await lire(out.at(-1)?.seq ?? null);
+    out.push(...page);
+    if (page.length < taille) return out;
+  }
 }
 
 /**
- * V3.2-244 — Le fil d'une session à partir de `depuis` (inclus) : la relecture du
- * fil ne transporte que la fin de la partie, pas toute la session. À côté de
- * `listSessionEvents`, qu'on ne change pas pour ses autres appelants.
+ * Le fil d'une session, du plus ancien au plus recent. V4-374 : tout le journal, page par page. Il grandit sans borne
+ * et porte les états relevés à chaque tour : jamais dans un tour ordinaire (`listSessionEventsDepuis`, `finDuJournal`,
+ * `listJournalDesQuetes`).
  */
-export async function listSessionEventsDepuis(supabase: TypedClient, sessionId: string, depuis: number): Promise<SessionEventRow[]> {
-  const { data, error } = await supabase
-    .from("session_events")
-    .select(EVENT_WITH_GM_DETAILS)
-    .eq("session_id", sessionId)
-    .gte("seq", depuis)
-    .order("seq", { ascending: true });
+export async function listSessionEvents(supabase: TypedClient, sessionId: string): Promise<SessionEventRow[]> {
+  return listSessionEventsDepuis(supabase, sessionId, 0);
+}
+
+/**
+ * V3.2-244 — Le fil d'une session à partir de `depuis` (inclus) : la relecture du fil ne transporte que la fin de la
+ * partie. V4-374 : `jusqua` (inclus) la borne aussi par le haut ; `ecritDepuis`, une date, au lieu d'un `seq`.
+ */
+export async function listSessionEventsDepuis(supabase: TypedClient, sessionId: string, depuis: number, bornes: { jusqua?: number; ecritDepuis?: string } = {}): Promise<SessionEventRow[]> {
+  const lignes = await parPages<EventWithGmDetails>(async (apres) => {
+    let requete = supabase.from("session_events").select(EVENT_WITH_GM_DETAILS).eq("session_id", sessionId);
+    requete = apres === null ? requete.gte("seq", depuis) : requete.gt("seq", apres);
+    if (bornes.jusqua !== undefined) requete = requete.lte("seq", bornes.jusqua);
+    if (bornes.ecritDepuis !== undefined) requete = requete.gte("created_at", bornes.ecritDepuis);
+    const { data, error } = await requete.order("seq", { ascending: true }).limit(PAGE);
+    if (error) throw new Error(error.message);
+    return data as unknown as EventWithGmDetails[];
+  });
+  return lignes.map(mergeGmDetails);
+}
+
+/**
+ * V4-374 — Où commencent les `nombre` derniers tours (avant `avant`, exclu) : le `seq` du plus ancien de ces débuts,
+ * ou `null` quand la partie en compte moins (tout le journal, alors). Même définition d'un début de tour que
+ * `debutDeTourJusqua`. Une ligne, sans contenu.
+ */
+export async function debutDesDerniersTours(supabase: TypedClient, sessionId: string, nombre: number, avant: number | null = null): Promise<number | null> {
+  let requete = supabase.from("session_events").select("seq").eq("session_id", sessionId).eq("actor", "player").in("kind", ["player_action", "roll"]).not("payload", "cs", SUITE_DU_TOUR);
+  if (avant !== null) requete = requete.lt("seq", avant);
+  const { data, error } = await requete.order("seq", { ascending: false }).range(nombre - 1, nombre - 1);
   if (error) throw new Error(error.message);
-  return (data as unknown as EventWithGmDetails[]).map(mergeGmDetails);
+  return data[0]?.seq ?? null;
+}
+
+/**
+ * V4-374 — Ce que le journal dit des quêtes (offres, réponses, négociations), et les annulations qui peuvent les
+ * défaire, depuis `depuis` : le contenu est réduit à ces champs, jamais un état relevé (docs/QUOTAS.md Q1).
+ */
+export async function listJournalDesQuetes(supabase: TypedClient, sessionId: string, depuis = 0): Promise<SessionEventRow[]> {
+  const lignes = await parPages(async (apres) => {
+    const requete = supabase
+      .from("session_events")
+      .select(
+        "id, session_id, seq, kind, actor, actor_user_id, created_at, quest_offer:payload->quest_offer, quest_change:payload->quest_change, quest_negotiation:payload->quest_negotiation, undo_turn:payload->undo_turn"
+      )
+      .eq("session_id", sessionId)
+      .in("kind", ["world_update", "system"])
+      .or("payload->quest_offer.not.is.null,payload->quest_change.not.is.null,payload->quest_negotiation.not.is.null,payload->undo_turn.not.is.null");
+    const { data, error } = await (apres === null ? requete.gte("seq", depuis) : requete.gt("seq", apres)).order("seq", { ascending: true }).limit(PAGE);
+    if (error) throw new Error(error.message);
+    return data;
+  });
+  return lignes.map(({ quest_offer, quest_change, quest_negotiation, undo_turn, ...e }) => ({ ...e, payload: sansLesVides({ quest_offer, quest_change, quest_negotiation, undo_turn }) }));
+}
+
+/** Les champs présents seulement : l'absent d'un événement revient `null` d'une lecture champ par champ. */
+function sansLesVides(champs: Record<string, unknown>): Json {
+  return Object.fromEntries(Object.entries(champs).filter(([, v]) => v !== null && v !== undefined)) as Json;
+}
+
+/**
+ * V4-374 — Tout le journal, réduit à ce que l'écran de fin et la relève en tirent (`chroniqueDuJournal`,
+ * `vieEnChiffres`, l'épilogue) : les états relevés à chaque tour, qui font l'essentiel de son poids, restent en base.
+ * Un champ que ces lectures n'ont pas ici leur manquerait sans bruit : l'ajouter aux deux endroits.
+ */
+export async function listJournalDUneVie(supabase: TypedClient, sessionId: string): Promise<SessionEventRow[]> {
+  const lignes = await parPages(async (apres) => {
+    const { data, error } = await supabase
+      .from("session_events")
+      .select(
+        "id, session_id, seq, kind, actor, actor_user_id, created_at, temps:payload->undo_before->scene->time, lieu:payload->undo_before->scene->locationId, presents:payload->undo_before->scene->present, statut:payload->after->status, combatId:payload->combatId, facts:payload->facts, changes_text:payload->changes_text, undo_turn:payload->undo_turn, source:payload->source, entity_id:payload->entity_id, meal:payload->meal, note:payload->note, spell:payload->spell, attack:payload->attack, weapon:payload->weapon, verdict:payload->verdict, damage:payload->damage, check:payload->check, quest_change:payload->quest_change, epilogue:payload->epilogue, session_event_gm_details(payload)"
+      )
+      .eq("session_id", sessionId)
+      .gt("seq", apres ?? -1)
+      .order("seq", { ascending: true })
+      .limit(PAGE);
+    if (error) throw new Error(error.message);
+    return data;
+  });
+  return lignes.map(({ id, session_id, seq, kind, actor, actor_user_id, created_at, session_event_gm_details, temps, lieu, presents, statut, ...champs }) => {
+    const scene = sansLesVides({ time: temps, locationId: lieu, present: presents }) as Record<string, Json>;
+    const payload = sansLesVides({ ...champs, after: statut === null ? null : { status: statut }, undo_before: Object.keys(scene).length === 0 ? null : { scene } });
+    return mergeGmDetails({ id, session_id, seq, kind, actor, actor_user_id, created_at, payload, session_event_gm_details });
+  });
+}
+
+/** V4-374 — L'événement qui a ouvert ce combat, et celui qui ouvre le suivant (`null` : aucun). Deux lignes, sans contenu. */
+export async function bornesDuCombat(supabase: TypedClient, sessionId: string, combatId: string): Promise<{ debut: number; suivant: number | null } | null> {
+  const ouvertures = () => supabase.from("session_events").select("seq").eq("session_id", sessionId);
+  const { data, error } = await ouvertures().eq("payload->>combat_opened_id", combatId).order("seq", { ascending: true }).limit(1);
+  if (error) throw new Error(error.message);
+  const debut = data[0]?.seq;
+  if (debut === undefined) return null;
+  const suite = await ouvertures().gt("seq", debut).not("payload->>combat_opened_id", "is", null).neq("payload->>combat_opened_id", combatId).order("seq", { ascending: true }).limit(1);
+  if (suite.error) throw new Error(suite.error.message);
+  return { debut, suivant: suite.data[0]?.seq ?? null };
 }
 
 /**
@@ -107,6 +199,7 @@ export async function debutDeTourJusqua(supabase: TypedClient, sessionId: string
     .eq("session_id", sessionId)
     .eq("actor", "player")
     .in("kind", ["player_action", "roll"])
+    .not("payload", "cs", SUITE_DU_TOUR)
     .lte("seq", avantOuA)
     .order("seq", { ascending: false })
     .limit(1);
