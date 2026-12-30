@@ -5,7 +5,10 @@ import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
-import { vueDuLieu, vuesADire, type VueADire } from "@/src/core/plume/premiereVue";
+import { EN_GRIS, sansCouleur, vueDuLieu, vuesADire, type VueADire } from "@/src/core/plume/premiereVue";
+import { sourcesPortees } from "@/src/core/rules/lumieres";
+import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import type { Locale } from "@/src/i18n/request";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -85,8 +88,11 @@ export async function direLaSceneDuTour(
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
 
   // V4-320 : ce qui se voit pour la première fois, ou qui a changé. Dans le noir, rien ne se voit : ce sera pour la première lumière.
-  const voit = scene.lighting !== "dark" || sensible?.flamme === true;
-  const vues = !voit ? [] : await avecLesNoms(supabase, p, t.piece.objets, vuesADire({ graine: t.graine, vus: t.piece.vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]) }));
+  const choisies = (gris: boolean) => vuesADire({ graine: t.graine, vus: t.piece.vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]), gris });
+  const regard: Regard = scene.lighting !== "dark" || sensible?.flamme === true ? "clair" : entre || choisies(false).length > 0 ? await regardDansLeNoir(supabase, p, scene, sensible !== null) : "rien";
+  const voit = regard !== "rien";
+  const gris = regard === "gris";
+  const vues = !voit ? [] : await avecLesNoms(supabase, p, t.piece.objets, choisies(gris), gris);
   const ici = scene.life?.locationId === scene.locationId ? scene.life : null;
   const lieuVu =
     entre && lieu !== null && voit
@@ -99,6 +105,10 @@ export async function direLaSceneDuTour(
           saison: sensible?.exposition === "outdoor" ? (sensible.saison ?? null) : null,
         })
       : null;
+
+  // La première chose décrite dit que tout est gris ; les suivantes en profitent.
+  const premiere = lieuVu && lieuVu.phrases.length > 0 ? lieuVu : vues.find((v) => v.phrases.length > 0);
+  if (gris && premiere) premiere.phrases = [EN_GRIS, ...premiere.phrases];
 
   const dite = direLaScene({
     graine: t.graine,
@@ -127,12 +137,29 @@ export async function direLaSceneDuTour(
   return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };
 }
 
+type Regard = "clair" | "gris" | "rien";
+/**
+ * Dans le noir, sans flamme lue : un âtre dans la pièce ou une lumière portée éclairent ; sinon la vision dans le noir
+ * du personnage montre tout en gris. Sa fiche ne se lit que là, et seulement s'il y a quelque chose à décrire.
+ */
+async function regardDansLeNoir(supabase: TypedClient, p: { campaignId: string; playerEntityId: string; monde?: { locale: Locale } }, scene: SceneState, flammeLue: boolean): Promise<Regard> {
+  const [plan, fiche] = await Promise.all([
+    flammeLue || scene.voyage ? null : planDeLaPiece(supabase, scene),
+    resolveCharacterActionContext(supabase, p.playerEntityId, p.campaignId, p.monde?.locale ?? "fr"),
+  ]);
+  if (plan?.plan.furniture.some((f) => f.light !== undefined && !f.broken)) return "clair";
+  if (!fiche) return "rien";
+  if (sourcesPortees({ x: 0, y: 0 }, fiche.sheet.light, fiche.activeEffects).length > 0) return "clair";
+  return (fiche.sheet.senses.darkvision?.value ?? 0) > 0 ? "gris" : "rien";
+}
+
 /** Ce qui est porté, sous son nom dans la langue de la partie ; sans nom, la phrase se tait. */
 async function avecLesNoms(
   supabase: TypedClient,
   p: { worldId: string; monde?: { slug: string; locale: Locale } },
   objets: ReadonlyMap<string, ObjetPorte>,
-  vues: readonly VueADire[]
+  vues: readonly VueADire[],
+  gris: boolean
 ): Promise<VueADire[]> {
   const items = vues.flatMap((v) => v.phrases.flatMap((x) => (x.objets ?? []).flatMap((id) => objets.get(id) ?? [])));
   const noms = new Map(items.length > 0 && p.monde ? (await nameInventoryItems(supabase, { world: { id: p.worldId, slug: p.monde.slug }, locale: p.monde.locale, items })).map((i) => [i.id, i.name]) : []);
@@ -140,7 +167,7 @@ async function avecLesNoms(
     ...v,
     phrases: v.phrases.flatMap((x) => {
       if (!x.objets) return [x];
-      const dits = x.objets.flatMap((id) => noms.get(id) ?? []).map((n) => n.charAt(0).toLocaleLowerCase("fr") + n.slice(1));
+      const dits = x.objets.flatMap((id) => noms.get(id) ?? []).map((n) => (gris ? sansCouleur(n) : n)).map((n) => n.charAt(0).toLocaleLowerCase("fr") + n.slice(1));
       return dits.length > 0 ? [{ ...x, cases: { ...x.cases, porte: dits.join(" et ") } }] : [];
     }),
   }));

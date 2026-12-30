@@ -393,7 +393,7 @@ Le texte d'un tour s'ouvre sur ce que le personnage fait, redit par le moteur d'
 
 La première fois qu'un lieu, une personne, une créature ou un objet est perçu, deux ou trois phrases le décrivent d'après sa fiche : les traits les plus rares d'abord, ce qui est porté à découvert, puis une touche sensible. Ensuite, seulement ce qui a changé. Rien de caché n'y entre.
 
-Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trait vient des poids du tirage (`worldgen/traits.ts`). Ce qui a été décrit se garde en facettes découvertes (`seen`, `seen:<quoi>`), écrites seulement pour les phrases restées dans le texte. Deux personnes au plus en entrant, une par tour ensuite ; dans le noir sans flamme, rien ne se voit.
+Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trait vient des poids du tirage (`worldgen/traits.ts`). Ce qui a été décrit se garde en facettes découvertes (`seen`, `seen:<quoi>`), écrites seulement pour les phrases restées dans le texte. Deux personnes au plus en entrant, une par tour ensuite ; dans le noir sans lumière, rien ne se voit, sauf pour qui a la vision dans le noir : en gris, sans aucune couleur.
 
 ### 13 quater. La vie du lieu (V4-321)
 

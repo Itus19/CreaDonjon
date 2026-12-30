@@ -23,6 +23,8 @@ let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 let effets: { payload: unknown }[];
 let atre: boolean;
+let nyctalope: boolean;
+let torche: boolean;
 let connues: Map<string, Set<string>>;
 let surnom: string | null;
 let personne: "tu" | "vous" | "il";
@@ -58,6 +60,7 @@ vi.mock("@/src/server/services/scenePlan", () => ({
   planDeLaPiece: async () => ({ plan: { width: 6, depth: 5, exits: [{ to: "dehors", side: "south", at: 2, width: 1 }], furniture: [{ id: "c", landmark: "le comptoir", x: 1, y: 1, w: 2, d: 1 }, ...(atre ? [{ id: "a", landmark: "l'âtre", x: 3, y: 1, w: 2, d: 1, light: { bright: 6, dim: 6 } }] : [])], unplaced: [] }, spaceKey: "@lieu", rooms: [] }),
   positionDuPj: () => null,
 }));
+vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ sheet: { light: torche ? { bright: 6, dim: 6 } : null, senses: nyctalope ? { darkvision: { value: 18 } } : {} }, activeEffects: [] }) }));
 vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: async (_s: unknown, p: unknown) => (ecritures.tires.push(p), { ok: true, anchored: false, sketch: { name: "La personne à la cicatrice", trait: "garde, une cicatrice" } }) }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { data: { speech?: unknown } }) => (ecritures.blocs.push(p), { ok: true }),
@@ -85,6 +88,8 @@ beforeEach(() => {
   etats = [];
   effets = [];
   atre = false;
+  nyctalope = false;
+  torche = false;
   connues = new Map();
   surnom = "Le vieux buveur";
   personne = "tu";
@@ -276,6 +281,16 @@ describe("presentsDuTour", () => {
     // Dans le noir, rien ne se voit ; ce qui a été décrit ne l'est plus.
     scene.lighting = "dark";
     expect(await lire()).not.toMatch(/vairons|roux/);
+    // Sauf pour qui voit dans le noir : en gris, sans la couleur des yeux ; ou avec une torche.
+    blocs = [{ ...encadre("players"), data: { __v: 1, entries: [{ label: "Yeux", value: "vairons" }, { label: "Coiffure", value: "tressés serré" }] } }, inventaire];
+    nyctalope = true;
+    const enGris = await lire();
+    expect(enGris).toMatch(/gris/);
+    expect(enGris).toMatch(/tressés serré/);
+    expect(enGris).not.toMatch(/vairons/);
+    nyctalope = false;
+    torche = true;
+    expect(await lire()).toMatch(/vairons/);
     scene.lighting = "bright";
     connues.set(ODON, new Set(["seen", "seen:i_cape"]));
     expect(await lire()).not.toMatch(/vairons|roux|cape/);

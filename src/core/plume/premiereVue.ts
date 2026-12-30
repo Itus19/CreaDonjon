@@ -6,7 +6,7 @@ import type { OccupantPlaceType } from "../worldgen/occupants";
 import { deriveSeed } from "../worldgen/seed";
 import { partDuTrait, type TraitsLus } from "../worldgen/traits";
 import type { SettlementWealth } from "../schemas/blocks/settlement";
-import { ARTICLES_DES_TRAITS } from "@/src/i18n/plume/premiereVueFr";
+import { ARTICLES_DES_TRAITS, COULEURS_DITES } from "@/src/i18n/plume/premiereVueFr";
 import { CONDITIONS, type Axes, type GenreDeCreature, type Situation } from "./conditions";
 import type { Symbole } from "./symboles";
 
@@ -65,29 +65,41 @@ export interface VueADire {
   facettes: readonly string[];
 }
 
+/** Qui voit dans le noir y voit en gris (D&D 2024) : la phrase qui le dit, une fois par texte, devant ce qui se décrit. */
+export const EN_GRIS: PhraseDeVue = { symbole: "vue.gris", situation: {}, cases: {} };
+/** Le même texte, sans ses couleurs. */
+export const sansCouleur = (texte: string): string => texte.replace(COULEURS_DITES, "");
+
 /** Ce qui se remarque d'une personne, le plus rare d'abord. Le hasard, fixe pour elle, départage : le même trait ne gagne pas chaque fois. */
-export function traitsMarquants({ traits, mots }: TraitsLus, rng: Rng): { cle: string; texte: string }[] {
+export function traitsMarquants({ traits, mots }: TraitsLus, rng: Rng, gris = false): { cle: string; texte: string }[] {
   const rarete = (part: number) => part * (0.5 + rng.nextInt(1000) / 1000);
   const de = (trait: keyof typeof traits) => (traits[trait] === undefined ? 0 : partDuTrait(trait, traits[trait]!));
   const vus: { cle: string; texte: string; part: number }[] = [];
-  const noter = (cle: string, texte: string, part: number) => vus.push({ cle, texte, part: rarete(part) });
+  const noter = (cle: string, texte: string, part: number) => vus.push({ cle, texte: gris ? sansCouleur(texte) : texte, part: rarete(part) });
 
   if (mots.ancestry) noter("ancestry", mots.ancestry, de("ancestry"));
   if (mots.sign) noter("sign", mots.sign, de("sign"));
   // Réécrits à la main, la stature, la carrure et le teint n'ont pas d'article sûr : le portrait de la page les dit.
   for (const trait of ["stature", "build", "skin"] as const) {
     const cle = traits[trait];
+    // Un teint est une couleur ; des écailles se voient aussi en gris.
+    if (gris && trait === "skin" && cle !== "scaled") continue;
     const article = cle && (ARTICLES_DES_TRAITS[trait] as Readonly<Record<string, string>>)[cle];
     if (article) noter(trait, `${article}${mots[trait]}`, de(trait));
   }
+  if (gris) {
+    if (mots.hair_style) noter("hair", `des cheveux ${mots.hair_style}`, de("hair_style"));
+    return ranger(vus);
+  }
   if (mots.hair_color) noter("hair", `des cheveux ${mots.hair_color}${mots.hair_style ? `, ${mots.hair_style}` : ""}`, Math.min(de("hair_color"), mots.hair_style ? de("hair_style") : 1));
   if (mots.eyes) noter("eyes", `des yeux ${mots.eyes}`, de("eyes"));
-  return vus.sort((a, b) => a.part - b.part).map(({ cle, texte }) => ({ cle, texte }));
+  return ranger(vus);
 }
+const ranger = (vus: { cle: string; texte: string; part: number }[]) => vus.sort((a, b) => a.part - b.part).map(({ cle, texte }) => ({ cle, texte }));
 
 const facettesDesObjets = (portes: readonly string[]) => portes.slice(0, OBJETS_RETENUS).map(facetteDObjet);
 
-function premiere(v: VuDansLaPiece, rng: Rng): PhraseDeVue[] {
+function premiere(v: VuDansLaPiece, rng: Rng, gris: boolean): PhraseDeVue[] {
   const { nom } = v;
   if (v.creature) {
     const { genre, gabarit, distinctions } = v.creature;
@@ -98,7 +110,7 @@ function premiere(v: VuDansLaPiece, rng: Rng): PhraseDeVue[] {
       ...(distinction ? [{ symbole: "vue.distinction", situation: { [distinction]: true }, cases: { nom } } as const] : []),
     ];
   }
-  const [un, deux] = traitsMarquants(v.traits, rng);
+  const [un, deux] = traitsMarquants(v.traits, rng, gris);
   if (!un) return [];
   const phrases: PhraseDeVue[] = [
     deux
@@ -120,13 +132,13 @@ function changements(v: VuDansLaPiece): VueADire | null {
 }
 
 /** Qui se décrit ce tour : deux en entrant, une personne sinon, celle à qui l'on parle d'abord. Le regard fait le tour des autres ensuite. */
-export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; entre: boolean; adresseId: string | null }): VueADire[] {
+export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; entre: boolean; adresseId: string | null; gris?: boolean }): VueADire[] {
   const rang = (v: VuDansLaPiece) => (v.id === p.adresseId ? 0 : 1);
   return [...p.vus]
     .sort((a, b) => rang(a) - rang(b))
     .flatMap((v) => {
       if (v.connues.has(FACETTE_VU)) return changements(v) ?? [];
-      const phrases = premiere(v, new SeededRng(deriveSeed(p.graine, "premiere-vue", v.id)));
+      const phrases = premiere(v, new SeededRng(deriveSeed(p.graine, "premiere-vue", v.id)), p.gris === true);
       return phrases.length === 0 ? [] : [{ id: v.id, phrases, facettes: [FACETTE_VU, ...(v.blesse ? [BLESSE] : []), ...(v.creature ? [] : facettesDesObjets(v.portes))] }];
     })
     .slice(0, p.entre ? 2 : 1);
