@@ -1751,6 +1751,8 @@ Ce que le pouvoir prend, sur qui, ce qu'il en fait, et qui porte les armes. Le m
 - **`form`** : `labour` si la corvée est admise par sa loi de servitude · `kind` si la monnaie est altérée sous 0,7 (les pièces ne valent plus : `sim/monnaie.ts`) ou si la forme est `bands`, `lineages` ou `temple` · sinon `coin`.
 - **`collector`** : `houses` si les pouvoirs sont émiettés entre des maisons (axe `powers`) · `communes` si l'assemblée fait la loi, ou la forme est `lineages` · `agents` si l'emprise est haute ou la forme `scribal` · sinon `farmed` : un pouvoir qui n'a pas d'agents vend la perception.
 
+**Précisions (V4-340).** « Émiettés entre des maisons » ne vaut ni pour des bandes ni pour des lignages, dont les pouvoirs sont émiettés entre tout le monde. Aucun fait de l'histoire n'émiettant encore les pouvoirs d'un royaume, la même chose se lit aussi à sa cause : la terre est aux maisons, `kinship` est haute, et l'emprise est négative. « Emprise haute » veut dire un pouvoir qui surveille ou qui mobilise (§2.4). `all_adults` demande aussi que les charges n'aillent pas à un seul genre (§2.6).
+
 **Sur qui cela pèse.** Chaque assiette est une ligne de la table des lois du §2.7, par genre de groupe. Qui est **exempt** se lit sur la table des droits (§2.6) : le rang exempte.
 
 | Assiette | Qui paie (bourse) | Qui y échappe | Source |

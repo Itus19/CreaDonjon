@@ -3,7 +3,7 @@ import { POLITIQUES } from "../economie/politiques";
 import { agit, cransPerdus, griefContre, griefsDe, SEUIL, seuilDe, tortDe, type MesuresDeContestation } from "./contestation";
 import type { Groupe } from "./groupes";
 import {
-  cleDeLoi, denreesDuMetier, ECHELLES_DE_LOI, EFFETS_DE_LA_SERVITUDE, EFFETS_DES_EDITS, EFFETS_DES_TRACES_LOIS, EFFETS_DU_VICE, effetsSur, type Loi,
+  cleDeLoi, denreesDuMetier, ECHELLES_DE_LOI, EFFETS_DE_L_IMPOT, EFFETS_DE_LA_SERVITUDE, EFFETS_DES_EDITS, EFFETS_DES_TRACES_LOIS, EFFETS_DU_VICE, effetsSur, type Loi,
 } from "./lois";
 import { CLES_DE_TRACES, TRACES, type TraceDef } from "./reponses";
 import { FORMES_DE_SERVITUDE } from "./servitude";
@@ -17,7 +17,7 @@ const REQUISITION: Loi = { sorte: "edict", politique: "requisition", famille: "s
 const M: MesuresDeContestation = { valeurs: valeurs(), legitimite: 0.5, zele: 0.3, declin: false, ouverture: false, exemple: false };
 
 describe("la table des effets (§2.7)", () => {
-  const TOUTES = [EFFETS_DES_EDITS, EFFETS_DES_TRACES_LOIS, EFFETS_DE_LA_SERVITUDE, EFFETS_DU_VICE].flatMap((t) => Object.entries(t));
+  const TOUTES = [EFFETS_DES_EDITS, EFFETS_DES_TRACES_LOIS, EFFETS_DE_LA_SERVITUDE, EFFETS_DU_VICE, EFFETS_DE_L_IMPOT].flatMap((t) => Object.entries(t));
 
   it("aucune ligne sans source, et aucun effet hors de −2 à 2", () => {
     for (const [cle, lignes] of TOUTES)

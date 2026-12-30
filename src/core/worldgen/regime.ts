@@ -5,6 +5,8 @@ import { SeededRng } from "../dice/rng";
 import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
+import { zArmesEcrites } from "./armes";
+import { zFiscalEcrit } from "./finances";
 import { MORES_AXES, type MoresAxis } from "./moeurs";
 import { zPouvoirEcrit } from "./politiqueEnVille";
 import { hostile } from "./puissances";
@@ -102,6 +104,9 @@ export const zRegimeBlockData = z.object({
   shocks: z.array(z.object({ week: z.number().int(), aggregate: z.enum(["prosperity", "stability"]), delta: z.number().finite() })).max(2 * SHOCK_WEEKS).optional(),
   /** V4-277 (specs/societes.md §2.13) — le pouvoir écrit par le MJ : des axes du régime, des lois posées ou retirées. Ne vaut que dans une capitale. */
   power: zPouvoirEcrit.optional(),
+  /** V4-340 (specs/societes.md §7.10) — l'impôt et les armes écrits par le MJ, axe par axe. Ne valent que dans une capitale. */
+  fiscal: zFiscalEcrit.optional(),
+  arms: zArmesEcrites.optional(),
 });
 export type RegimeBlockData = z.infer<typeof zRegimeBlockData>;
 

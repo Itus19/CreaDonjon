@@ -36,8 +36,8 @@ const LISSAGE_RICHESSE = 0.1;
  * en guerre), moins 0,2 par crise ; borné à [−2, 10]. V4-232 : à
  * 1,3, une guerre enfin vue par l'économie ruinait tous les royaumes par la dette.
  */
-const ARMEE_PAIX = 0.6;
-const ARMEE_GUERRE = 1.15;
+export const ARMEE_PAIX = 0.6;
+export const ARMEE_GUERRE = 1.15;
 const COUT_CRISE = 0.2;
 const TRESOR_MIN = -2;
 const TRESOR_MAX = 10;

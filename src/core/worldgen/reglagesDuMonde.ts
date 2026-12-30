@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CRANS_DE_FINANCES } from "./finances";
 import { CRANS_DE_GUILDE } from "./guilde";
 import { REGLAGES_DE_L_OMBRE } from "./envers";
 import { REGLAGES_DE_PARENTE } from "./parente";
@@ -20,10 +21,12 @@ export const zReglagesDuMonde = z.object({
   guilde: z.enum(CRANS_DE_GUILDE).optional(),
   ombre: z.enum(REGLAGES_DE_L_OMBRE).optional(),
   travail: z.enum(CRANS_DE_TRAVAIL).optional(),
+  /** V4-340 — pas encore à l'écran : l'histoire ne le lit qu'à partir de V4-341. */
+  finances: z.enum(CRANS_DE_FINANCES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", finances: "simple" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {
