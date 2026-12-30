@@ -11,7 +11,7 @@ import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
-import { arbitrageDesEglises } from "./maisons";
+import { arbitrageDesEglises, ligueDuPacte, uneSeuleCouronne } from "./maisons";
 import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
 import { apresLaPaix } from "./paix";
 import { defenseDe, lies, pacteContre, pacteEntre, paroleEntre, rompre, type PacteSim } from "./pactes";
@@ -642,7 +642,8 @@ function suivre(state: WorldSimState, chef: number, ennemi: number, graine: numb
     const pacte = (garantie?.membres[0] === chef ? garantie : undefined) ?? attaque ?? defenseDe(state, c);
     if (pacte && !vassal) {
       if ((!defend && pacte !== attaque) || !pacte.membres.includes(chef) || pacte.membres.includes(ennemi) || g.suzerain[c] === ennemi || state.economie.tresor[c] < PAIX_TRESOR) continue;
-      if (tirage(graine, k, 100 + c) >= PAROLE_TENUE) {
+      // V4-279 (§3.4) : dans une ligue, la caisse est commune et l'on vient toujours.
+      if (!ligueDuPacte(state, pacte.id) && tirage(graine, k, 100 + c) >= PAROLE_TENUE) {
         absents.push({ c, pacte });
         continue;
       }
@@ -694,6 +695,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       g.suzerain[e] = -1;
       continue;
     }
+    // V4-279 : deux pays sous une seule couronne ne se versent pas de tribut.
+    if (uneSeuleCouronne(state, e, s)) continue;
     state.economie.tresor[e] -= TRIBUT_VASSAL;
     state.economie.tresor[s] += Math.min(TRIBUT_MAX, (TRIBUT_VASSAL * t.recette[e]) / Math.max(1e-9, t.recette[s]));
   }

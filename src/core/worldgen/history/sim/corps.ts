@@ -1,4 +1,4 @@
-import { CATALOGUE_DES_CORPS, CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX, type FinDeCorps, type GenreDeCorps } from "../../corps";
+import { CATALOGUE_DES_CORPS, CORPS_MAX, GENRES_DE_CORPS, LIGUES, MAISONS_MAX, type FinDeCorps, type GenreDeCorps } from "../../corps";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import { MAGIE_CONNUE } from "../../puissances";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
@@ -8,6 +8,7 @@ import * as Co from "./couches";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { finirUnCorps, fonderUnCorps } from "./maisons";
 import { routesOuvertes } from "./pactes";
 import { centresDesReligions, cheminsVers } from "./pelerinages";
 import type { TravailPolitique } from "./politique";
@@ -36,6 +37,16 @@ export interface CorpsSim {
   foi: number;
   /** L'État qui a donné sa charte à une compagnie ; −1 : il n'est d'aucun État. */
   etat: number;
+  /** §3.4 — les États d'une ligue, par indice ; d'une union, celui qui règne d'abord. */
+  membres?: number[];
+  /** Le pacte de défense qui porte une ligue ou une fédération. */
+  pacte?: string;
+  /** La caisse commune d'une ligue de défense, en années de recette. */
+  caisse?: number;
+  /** D'une union : le règne sous lequel elle s'est faite. */
+  regne?: number;
+  /** D'une ligue marchande : à qui elle ferme ses routes. */
+  blocus?: number;
 }
 
 const PAS = 5;
@@ -96,20 +107,14 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
   const institution = (i: number, rang: number) => state.societe?.villes[i]?.find((x) => x[0] === rang);
   const etatsDe = (villes: readonly number[]) => new Set(villes.map((i) => maitre[i]!).filter((e) => e >= 0)).size;
 
-  const finir = (c: CorpsSim, raison: FinDeCorps, because: string[] = []) => {
-    d.corps.splice(d.corps.indexOf(c), 1);
-    emit({ kind: "body_ended", year, body: c.genre, siteId: monde.siteIds[c.siege]!, since: c.depuis, reason: raison }, { kind: "corps", because: [c.id, ...because] });
-  };
+  const finir = (c: CorpsSim, raison: FinDeCorps, because: string[] = []) => finirUnCorps(state, monde, c, raison, year, because, emit);
   const fonder = (genre: GenreDeCorps, siege: number, maisons: number[], because: string[], plus: { foi?: number; etat?: number } = {}) => {
-    const k = plus.foi ?? -1;
-    const e = plus.etat ?? -1;
-    const siteId = monde.siteIds[siege]!;
-    emit({ kind: "body_founded", year, body: genre, siteId, siteIds: maisons.map((i) => monde.siteIds[i]!), faithName: k >= 0 ? r!.noms[k]! : null, stateId: e >= 0 ? state.states[e]!.id : null }, { kind: "corps", because });
-    d.corps.push({ id: eventId("body_founded", year, `${genre}:${siteId}`), genre, siege, depuis: year, maisons, foi: k, etat: e });
+    fonderUnCorps(state, monde, { genre, siege, maisons, foi: plus.foi ?? -1, etat: plus.etat ?? -1 }, year, because, emit);
   };
 
   // 1. Ceux d'hier : leurs maisons, puis ce qui les finit.
   for (const c of [...d.corps]) {
+    if (LIGUES.has(c.genre)) continue;
     if (c.genre === "council_of_faiths") {
       // Un siège peut passer d'une ville à l'autre : il suffit que chaque Église tienne encore la ville où elle s'était assise, et que la paix dure chez l'une.
       const eglises = new Set(c.maisons.map((i) => d.corps.find((x) => x.genre === "church" && x.maisons.includes(i))));
@@ -255,5 +260,5 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
 
 /** Les corps du présent : `[genre, siège, maisons, depuis, foi, États]`. */
 export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
-  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, c.etat >= 0 ? [state.states[c.etat]!.id] : []]);
+  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id)]);
 }

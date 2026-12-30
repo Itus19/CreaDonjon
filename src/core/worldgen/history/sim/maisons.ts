@@ -1,5 +1,9 @@
-import type { GenreDeCorps } from "../../corps";
+import type { FinDeCorps, GenreDeCorps } from "../../corps";
+import type { HistoryEvent } from "../simulate";
+import type { CorpsSim } from "./corps";
 import type { WorldSimState } from "./etat";
+import { eventId, type Cause } from "./journal";
+import type { MondeSim } from "./monde";
 
 /**
  * V4-279 (`specs/societes.md` §3.5) — ce que les autres couches lisent des
@@ -66,4 +70,38 @@ export function ceQueLEgliseFaitAuTrone(state: WorldSimState, e: number, capital
   if (foi < 0 || !state.diplomatie?.corps.some((c) => c.genre === "church" && c.foi === foi && c.maisons.includes(capitale))) return 0;
   const parjure = parjureDepuis(state, e, year);
   return parjure !== null && parjure < INTERDIT ? -2 * SACRE : SACRE;
+}
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+export function fonderUnCorps(state: WorldSimState, monde: MondeSim, c: Omit<CorpsSim, "id" | "depuis">, year: number, because: string[], emit: Emit): void {
+  const siteId = monde.siteIds[c.siege]!;
+  emit(
+    { kind: "body_founded", year, body: c.genre, siteId, siteIds: c.maisons.map((i) => monde.siteIds[i]!), faithName: c.foi >= 0 ? state.religions!.noms[c.foi]! : null, stateId: c.etat >= 0 ? state.states[c.etat]!.id : null, ...(c.membres ? { stateIds: c.membres.map((e) => state.states[e]!.id) } : {}) },
+    { kind: "corps", because },
+  );
+  state.diplomatie!.corps.push({ ...c, id: eventId("body_founded", year, `${c.genre}:${siteId}`), depuis: year });
+}
+
+export function finirUnCorps(state: WorldSimState, monde: MondeSim, c: CorpsSim, raison: FinDeCorps, year: number, because: string[], emit: Emit): void {
+  const { corps } = state.diplomatie!;
+  corps.splice(corps.indexOf(c), 1);
+  emit({ kind: "body_ended", year, body: c.genre, siteId: monde.siteIds[c.siege]!, since: c.depuis, reason: raison }, { kind: "corps", because: [c.id, ...because] });
+}
+
+/** §3.4 — la ligue que porte ce pacte de défense. */
+export const ligueDuPacte = (state: WorldSimState, pacte: string): CorpsSim | undefined => state.diplomatie?.corps.find((c) => c.pacte === pacte);
+/** Un seul trône tient ces deux États. */
+export const uneSeuleCouronne = (state: WorldSimState, a: number, b: number): boolean => state.diplomatie?.corps.some((c) => c.genre === "union" && c.membres!.includes(a) && c.membres!.includes(b)) ?? false;
+
+/** Ce que les ligues marchandes ferment : `ville × S + État` à 1 ; `null` : aucun blocus. */
+export function blocusDesLigues(state: WorldSimState): Uint8Array | null {
+  const S = state.states.length;
+  let out: Uint8Array | null = null;
+  for (const c of state.diplomatie?.corps ?? []) {
+    if (c.blocus === undefined) continue;
+    out ??= new Uint8Array(state.sites.length * S);
+    for (const i of c.maisons) out[i * S + c.blocus] = 1;
+  }
+  return out;
 }

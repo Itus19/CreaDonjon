@@ -8,6 +8,7 @@ import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { facteurDeServitude } from "./servitude";
+import { blocusDesLigues } from "./maisons";
 import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
 import { commerceTenu } from "./puissances";
@@ -213,6 +214,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const genre = state.routes?.genre;
   // V4-279 : un traité garde la route ouverte malgré les guerres des autres, et y fait monter le trafic.
   const ouvertes = routesOuvertes(state);
+  // V4-279 : à qui une ligue marchande ferme les routes de ses villes.
+  const blocus = blocusDesLigues(state);
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -234,7 +237,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
       // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
-      const o = ouvertureDuLien(entre, ailleurs, abime, sousEmbargo(state, ea, eb)) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
+      const bloque = blocus !== null && ((eb >= 0 && blocus[i * S + eb] === 1) || (ea >= 0 && blocus[j * S + ea] === 1));
+      const o = ouvertureDuLien(entre || bloque, ailleurs, abime, sousEmbargo(state, ea, eb)) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
       const l = monde.duDemi[d + v];
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);

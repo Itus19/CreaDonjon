@@ -177,6 +177,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
           lignes.push({ year: resume.presentYear, text: `${direLePacte(genre, membres.map((x) => etat(x) ?? x), etat(contre))} (depuis ${depuis}).` });
         }
       }
+      // V4-279 : les ligues dont il est, et la compagnie qui tient sa charte.
+      if (e.endYear === null) for (const [genre, siteDuSiege, , depuis, , etats] of resume.present?.bodies ?? []) if (etats.includes(e.stateId)) lignes.push({ year: resume.presentYear, text: `${nomDuCorps(genre, ville(siteDuSiege))}${etats.length > 1 ? `, avec ${etats.filter((x) => x !== e.stateId).map((x) => etat(x) ?? x).join(", ")}` : ""} (depuis ${depuis}).` });
       // V4-279 : ce qu'on lui livre ou qu'il livre, et les convois qui n'arrivent plus.
       if (e.endYear === null) {
         for (const [famille, acheteur, vendeur, , depuis] of resume.present?.supplies ?? []) {
