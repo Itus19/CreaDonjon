@@ -197,6 +197,14 @@ describe("preparerLaRoute (V3.2-225)", () => {
     expect(tour?.voyage?.troncons[0]?.ciel?.from.biome).toBe(MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")?.settlement.biome);
   });
 
+  it("V4-262 : part aussi de la rue, où la ville n'a pas de vie calculée", async () => {
+    const rue = emptyScene("page-hornver", { day: 2, hour: 8, minute: 0 });
+    const tour = await preparerLaRoute(supabase, p(rue, "Je pars pour Ostral."));
+    expect(tour!.voyage?.originSiteId).toBe("v-hornver");
+    const ailleurs = await preparerLaRoute(supabase, p({ ...rue, locationId: "page-inconnue" }, "Je pars pour Ostral."));
+    expect(ailleurs!.voyage).toBeUndefined();
+  });
+
   it("reprend la route le lendemain et arrive : la ville d'arrivée naît", async () => {
     let scene = aHornver();
     let tour = await preparerLaRoute(supabase, p(scene, "Je pars pour Ostral."));

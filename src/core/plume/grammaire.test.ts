@@ -64,6 +64,13 @@ describe("la grammaire de tournures", () => {
     expect(avec("f")).toEqual(new Set(["Voilà Anna.", "Anna est entrée."]));
   });
 
+  it("prend une tournure qui s'enchaîne tant qu'il en reste une, sinon une jamais lue (V4-306)", () => {
+    const g = grammaireDe([{ lot: "a", symbole: "s", textes: ["Le vent souffle.", "Il vente.", "Le vent est là."] }]);
+    const avec = (dejaDites: string[]) => cent((i) => developper(g, { symbole: "s", vraies: new Set(), dejaDites: new Set(dejaDites), convient: (t) => !t.startsWith("Le"), rng: new SeededRng(i) })?.texte);
+    expect(avec([])).toEqual(new Set(["Il vente."]));
+    expect(avec(["a:1"])).toEqual(new Set(["Le vent souffle.", "Le vent est là."]));
+  });
+
   it("ne développe pas une accolade venue d'un nom écrit à la main", () => {
     expect(dire("arrivee", 1, {}, { cases: { ou: "{#ouverture} {nom}" } })!.texte).toContain("{#ouverture} {nom}");
   });

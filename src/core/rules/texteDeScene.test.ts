@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SCENE, TROP_DE_NOMS } from "@/src/i18n/plume/sceneFr";
 import { PRECIPITATIONS, SKIES, WINDS, type Weather } from "../weather/weather";
-import { PHRASES_MAX, cleDuTemps, direLaScene, dureeDite, momentDuJour, type SceneADire } from "./texteDeScene";
+import { LONGUEURS } from "../plume/plan";
+import { cleDuTemps, direLaScene, dureeDite, momentDuJour, type SceneADire } from "./texteDeScene";
 
 const beau: Weather = { sky: "clear", precipitation: "none", wind: "calm", fog: false, temperatureC: 15, feel: "mild" } as Weather;
 const dehors = (w: Partial<Weather> = {}) => ({ weather: { ...beau, ...w }, exposure: "outdoor" as const, cues: [] });
@@ -66,7 +67,7 @@ describe("direLaScene", () => {
   it("se tait quand rien ne bouge, et compte de deux à cinq phrases en entrant", () => {
     expect(direLaScene(calme)).toBeNull();
     const chargee = direLaScene({ ...arrivee, ecoulees: 200, gestes: [geste("Anna", { voix: "sec" }), geste("Hugo")], phrases: ["Alix refuse le rendez-vous."], mouvements: [{ nom: "Élie", change: "leave" }] })!;
-    expect(chargee.tournures.length).toBeLessThanOrEqual(PHRASES_MAX);
+    expect(chargee.phrases.length).toBeLessThanOrEqual(LONGUEURS.arrivee + 1);
     // Ce qui se dit et qui part passe avant l'heure et le compte des gens.
     expect(chargee.texte).toContain("Alix refuse le rendez-vous.");
     expect(chargee.texte).toContain("Élie");
@@ -96,6 +97,34 @@ describe("direLaScene", () => {
     expect(texte).toMatch(/(?:puis|l'instant d'après,) refuse le rendez-vous\.$/);
     // Une négation ne se raccroche pas à « puis ».
     expect(direLaScene({ ...calme, gestes: [geste("Anna")], phrases: ["Anna n'a rien entendu dire du personnage."] })!.texte).toContain("Anna n'a rien entendu dire du personnage.");
+  });
+
+  it("dit d'une phrase deux gestes du même présent, et deux personnes au même moment (V4-306)", () => {
+    for (let i = 0; i < 30; i++) {
+      const deux = direLaScene({ ...calme, tour: `t${i}`, gestes: [geste("Anna", { geste: "essuie une chope" }), geste("Anna", { geste: "soupire", air: "las" })] })!;
+      expect(deux.phrases).toHaveLength(1);
+      expect(deux.texte).toMatch(/Anna.*essuie une chope.*soupire/);
+      expect(deux.texte.match(/Anna/g)).toHaveLength(1);
+      const ensemble = direLaScene({ ...calme, tour: `t${i}`, gestes: [geste("Bran", { geste: "essuie une chope" }), geste("Anna", { geste: "soupire" })] })!;
+      expect(ensemble.phrases).toHaveLength(1);
+      expect(ensemble.texte).toMatch(/Bran essuie une chope.*Anna.*soupire/);
+      expect(ensemble.texte).not.toMatch(/que Anna/);
+      const incise = direLaScene({ ...calme, tour: `t${i}`, gestes: [geste("Bran", { geste: "essuie une chope", air: "las" }), geste("Anna", { geste: "soupire" })] })!;
+      expect(incise.texte).not.toMatch(/las (?:et|pendant|alors|tandis) /);
+    }
+  });
+
+  it("ne dit jamais une cause que le moteur ne porte pas (V4-306)", () => {
+    for (const { textes } of SCENE) for (const t of textes) expect(t).not.toMatch(/(?<!\p{L})(?:car|parce que|si bien|du coup|à cause|grâce à|pourtant|mais)(?!\p{L})/iu);
+  });
+
+  it("reprend la personne que le geste vise d'un pronom ou de son métier connu, jamais d'un mot qu'on ne lui a pas donné (V4-306)", () => {
+    const parler = (g: Partial<SceneADire["gestes"][number]>, nom = "Mabelle") =>
+      Array.from({ length: 30 }, (_, i) => direLaScene({ ...calme, tour: `t${i}`, geste: { personne: "tu", nom: "", gestes: [{ verbe: "parler", cible: { sorte: "personne", nom }, paroles: null, issue: null }] }, gestes: [geste(nom, g)] })!.phrases.at(-1)!.texte.toLowerCase());
+    for (const t of parler({ genre: "f" })) expect(t).toMatch(/(?<!\p{L})elle(?!\p{L})/u);
+    for (const t of parler({ reprises: ["l'aubergiste"] })) expect(t).toContain("l'aubergiste");
+    for (const t of parler({}, "la femme au manteau gris")) expect(t).not.toContain("femme");
+    for (const t of parler({})) expect(t).toContain("mabelle");
   });
 
   it("nomme jusqu'à trois départs, puis les compte", () => {

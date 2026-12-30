@@ -1,12 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { PresentsTires } from "@/src/core/rules/presentsDuTour";
 import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
 import type { GesteARaconter } from "@/src/core/plume/gesteDuPersonnage";
-import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
+import { cleDuTemps, direLaScene, type SceneADire, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { lumiereAvecFlamme } from "@/src/core/plume/sensible";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
@@ -38,7 +37,7 @@ export async function direLaSceneDuTour(
   t: {
     graine: number;
     scene: SceneState;
-    gestesDesPresents: PresentsTires["faits"];
+    gestesDesPresents: SceneADire["gestes"];
     presents: readonly { id: string; name: string }[];
     presences: number | null;
     reperes: readonly string[];

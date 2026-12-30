@@ -75,15 +75,15 @@ describe("rien n'a changé à la lecture (test doré)", () => {
     const lignes = scenes();
     expect(lignes.slice(0, 6)).toMatchInlineSnapshot(`
       [
-        "Il s'est écoulé une heure. On n'y voit rien. Un orage éclate au-dessus des têtes. Mabelle a l'air las et essuie une chope. On remarque sa voix : registre bas, avec des mots qui reviennent : « hein ». | passage:1 lumiere-dark:0 precipitation-thunderstorm:2 geste-air:3 voix:2",
-        "Le temps a passé : trois heures. Un pas de plus, et c'est là : Le Fanal. Le vent hurle au-dehors. Pendant ce temps, Mabelle essuie une chope. Sa façon de parler : registre bas, avec des mots qui reviennent : « hein ». | passage:0 arrivee:2 percu-wind_howls:0 geste:1 voix:0",
-        "La place d'Anna est vide. Mabelle arrive. Odon Barrique la femme au manteau gris refuse le rendez-vous. Anna n'a rien entendu. | depart-une-accord:2 venue-une:0",
-        "Mabelle Odon Barrique L'air las, Mabelle essuie une chope. D'abord, Anna essuie une chope ; puis refuse le rendez-vous. Anna n'a rien entendu. | geste-air:2 geste-parole:1",
-        "Mabelle entre dans la scène. Odon Barrique Mabelle essuie une chope, puis refuse le rendez-vous. Anna n'a rien entendu. | venue-une:1 geste-parole:0",
-        "Il s'est écoulé deux jours. Tout autour, le Fanal. La neige tombe. Ce qui se remarque d'abord : le comptoir ; une sortie, vers la rue. Des départs : Mabelle, Odon Barrique et Anna. | passage:1 arrivee-lieu:0 precipitation-snow:1 decor:0 depart-plusieurs:2",
+        "Il s'est écoulé une heure. Un orage éclate au-dessus des têtes. De son côté, Mabelle, l'air las, essuie une chope. Sa façon de parler : registre bas, avec des mots qui reviennent : « hein ». | passage:1 precipitation-thunderstorm:2 geste-air:5 voix:0",
+        "Le temps a passé : trois heures. Voici le Fanal, au matin. Mabelle essuie une chope. À l'oreille : registre bas, avec des mots qui reviennent : « hein ». | passage:0 arrivee-moment:1 heure-matin:1 geste:0 voix:1",
+        "Anna s'en va. Voilà Mabelle. Odon Barrique la femme au manteau gris refuse le rendez-vous. Anna n'a rien entendu. | depart-une:0 venue-une-accord:2",
+        "Mabelle Odon Barrique D'abord, Anna essuie une chope ; puis refuse le rendez-vous. Anna n'a rien entendu. | geste-parole:1",
+        "Mabelle vient d'arriver. Odon Barrique Mabelle essuie une chope et, l'instant d'après, refuse le rendez-vous. Anna n'a rien entendu. | venue-une-accord:0 geste-parole:2",
+        "Il s'est écoulé deux jours. L'arrivée se fait de nuit : le Fanal. Ce qui se remarque d'abord : le comptoir ; une sortie, vers la rue. Mabelle, Odon Barrique et Anna s'en vont. | passage:1 arrivee-moment:2 heure-nuit:0 decor:0 depart-plusieurs:0",
       ]
     `);
-    expect(empreinte(lignes)).toMatchInlineSnapshot(`"2954b1074e5f798fed4b0af5afcd65350f06e41377f8d1e2756231b378307d82"`);
+    expect(empreinte(lignes)).toMatchInlineSnapshot(`"858e26e90d0efcd10332930286a2f4da25c58853c70b79dc5a702030e7b504e7"`);
   });
 
   it("les répliques", () => {

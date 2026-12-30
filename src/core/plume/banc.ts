@@ -42,13 +42,20 @@ const cleDe = (symbole: string, si: readonly string[]) => [symbole, ...[...si].s
  * les phrases possibles : les précises, les générales, et chaque emboîtement.
  */
 export function compterLesMoules(lots: readonly Lot<string>[]): Situation[] {
+  /** Un symbole emboîté dont chaque lot attend une condition (« à cette heure ») : sa situation la plus pauvre. */
+  const compteDedans = (symbole: string, vraies: ReadonlySet<string>, profondeur: number): number => {
+    const ici = compte(symbole, vraies, profondeur);
+    if (ici > 0 || profondeur > PROFONDEUR_MAX) return ici;
+    const autres = lots.filter((l) => l.symbole === symbole && l.si?.length).map((l) => compte(symbole, new Set([...vraies, ...l.si!]), profondeur));
+    return autres.length > 0 ? Math.min(...autres) : 0;
+  };
   const compte = (symbole: string, vraies: ReadonlySet<string>, profondeur: number): number =>
     profondeur > PROFONDEUR_MAX
       ? 0
       : lots
           .filter((l) => l.symbole === symbole && (l.si ?? []).every((c) => vraies.has(c)))
           .flatMap((l) => l.textes)
-          .reduce((somme, texte) => somme + [...texte.matchAll(CASE)].filter((m) => m[1] === "#").reduce((n, m) => n * compte(m[2]!, vraies, profondeur + 1), 1), 0);
+          .reduce((somme, texte) => somme + [...texte.matchAll(CASE)].filter((m) => m[1] === "#").reduce((n, m) => n * compteDedans(m[2]!, vraies, profondeur + 1), 1), 0);
 
   const situations = new Map<string, Situation>();
   for (const { symbole, si = [] } of lots) {

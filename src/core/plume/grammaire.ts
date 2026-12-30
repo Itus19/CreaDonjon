@@ -70,6 +70,8 @@ export interface Demande<S extends string = Symbole> {
   rng: Rng;
   /** Un tri de plus, propre à l'appelant (un salut qui n'est pas une question). */
   garder?: (t: Tournure<S>) => boolean;
+  /** Le rythme (V4-306) : une phrase écrite qui s'enchaîne mal ne sort que s'il n'en reste pas d'autre jamais lue. */
+  convient?: (texte: string) => boolean;
 }
 
 export interface Developpee {
@@ -94,15 +96,19 @@ export function developper<S extends string>(g: Grammaire<S>, d: Demande<S>): De
 function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: string, profondeur: number): Developpee | null {
   if (profondeur > PROFONDEUR_MAX) return null;
   let candidates = (g.get(symbole) ?? []).filter((t) => t.si.every((c) => d.vraies.has(c)) && (profondeur > 1 || !d.garder || d.garder(t)));
+  let repli: Developpee | null = null;
   while (candidates.length > 0) {
     const neuves = candidates.filter((t) => !d.dejaDites?.has(t.id));
+    // Mieux vaut un rythme un peu lourd qu'une tournure déjà lue.
+    if (repli && neuves.length === 0) return repli;
     const choisie = tirer(neuves.length > 0 ? neuves : candidates, d.rng);
     const texte = remplir(g, d, choisie, profondeur);
-    if (texte) return texte;
+    if (texte && (profondeur > 1 || !d.convient || d.convient(texte.texte))) return texte;
+    repli ??= texte;
     // Une case manque, ou un symbole emboîté n'a rien à dire ici : une autre tournure.
     candidates = candidates.filter((t) => t !== choisie);
   }
-  return null;
+  return repli;
 }
 
 function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S>, profondeur: number): Developpee | null {
