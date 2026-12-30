@@ -155,19 +155,22 @@ Par texte, **deux touches au plus**, de deux sens différents, et pas celles du 
 ## 6. La grammaire de tournures (V4-304)
 
 ```ts
-interface Tournure {
-  id: string;                    // court et stable : « arr.nuit.3 »
-  symbole: string;               // ce qu'elle dit : « arrivee », « attaque.touche », « liaison.cause »
-  si?: readonly Condition[];     // plus il y en a, plus elle est précise
-  registre?: Registre;           // absente : vaut pour tous
-  texte: string;
+interface Lot {                  // des tournures écrites ensemble
+  lot: string;                   // court et stable : « moment-nuit »
+  symbole: Symbole;              // ce qu'elles disent : « arrivee », « attaque.touche », « liaison.cause »
+  si?: readonly Condition[];     // plus il y en a, plus elles sont précises
+  registre?: Registre;           // absente : vaut pour tous (V4-308)
+  textes: readonly string[];
 }
 ```
+
+**Codé par V4-304** (`src/core/plume/`). Une tournure est nommée par son lot et son rang (« moment-nuit:2 ») : on ajoute toujours à la fin d'un lot. La liste des symboles, avec les cases que le moteur donne à chacun, est dans `symboles.ts` ; celle des conditions dans `conditions.ts`. Une case hors du contrat de son symbole est refusée par le vérificateur (`verifier.ts`) : la tournure affirmerait un fait qu'elle n'a pas reçu.
 
 Les cases d'un texte :
 
 | Case | Ce qu'elle fait |
 |---|---|
+| `{cle}` | un texte déjà fait, donné par le fait (`{geste}`, `{duree}`), tel quel |
 | `{#symbole}` | développe un autre symbole (emboîtement, profondeur bornée à 4) |
 | `{nom:x}` | le nom, le pronom ou la reprise de `x`, selon le plan |
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
@@ -181,7 +184,8 @@ Le choix, à graine fixe (partie, tour, identifiant du fait) :
 1. garder les tournures du symbole dont toutes les conditions sont vraies et dont le registre convient ;
 2. écarter celles de l'anneau de mémoire, tant qu'il en reste ;
 3. parmi les restantes, tirer avec un poids de `1 + 2 × nombre de conditions` : la plus précise l'emporte souvent, pas toujours, pour que la tournure générale revienne aussi ;
-4. s'il ne reste rien, la phrase `parDefaut` du fait.
+4. une tournure à qui il manque une case, ou dont un symbole emboîté n'a rien à dire, laisse sa place à une autre ;
+5. s'il ne reste rien, la phrase `parDefaut` du fait.
 
 Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gardée à l'étape 1 que si le genre de `x` est connu. **Chaque symbole doit donc avoir au moins une tournure qui n'accorde personne** : c'est elle qui sert pour un genre inconnu. Le neutre est un genre connu : il a ses formes au lexique.
 
