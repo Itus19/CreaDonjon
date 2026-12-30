@@ -103,7 +103,7 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
       rompre(state, p, null, "member_gone", year, state.states[mort]!.mort === null ? [] : [eventId("state_fall", state.states[mort]!.mort!, state.states[mort]!.id)], emit);
       continue;
     }
-    const raison = fin(p);
+    const raison = p.ecrit !== undefined ? null : fin(p);
     if (raison) {
       rompre(state, p, null, raison, year, raison === "enemy_gone" && state.states[p.contre]!.mort !== null ? [eventId("state_fall", state.states[p.contre]!.mort!, state.states[p.contre]!.id)] : [], emit);
       continue;

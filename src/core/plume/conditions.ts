@@ -146,7 +146,7 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   },
   lieu: {
     inn: true, tavern: true, temple: true, market: true, barracks: true, workshop: true, hermitage: true, smoking_den: true, gambling_house: true,
-    brothel: true, fighting_pit: true,
+    brothel: true, fighting_pit: true, embassy: true,
   },
   maniere: { bref: true, familier: true, bavard: true, pose: true, hesitant: true },
   ton: { froid: true, neutre: true, chaleureux: true },

@@ -29,7 +29,7 @@ import { deriveSeed } from "./seed";
  * tirés du personnel, dans l'ordre (décision 4 de la spec).
  */
 
-export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit"] as const;
+export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit", "embassy"] as const;
 export type OccupantPlaceType = (typeof OCCUPANT_PLACE_TYPES)[number];
 
 export interface OccupantPlace {
@@ -198,6 +198,15 @@ const TEMPLATES: Record<OccupantPlaceType, PlaceTemplate> = {
     regulars: { count: NONE, pool: NO_POOL },
     lodgers: NONE,
     passing: { count: NONE, pool: NO_POOL },
+  },
+  // V4-279 — une ambassade : deux ou trois personnes d'un autre pays, qui y logent.
+  embassy: {
+    kind: "work",
+    head: { trade: "envoy", archetype: "noble", lives: true },
+    staff: { trade: "scribe", archetype: "personnel_de_lieu", max: { modeste: 1, correcte: 1, reputee: 2 } },
+    regulars: { count: NONE, pool: NO_POOL },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 1 }, pool: [{ key: "messager", share: 1 }] },
   },
   // V4-217 — les lieux du vice : on y passe ses soirées comme à la taverne.
   smoking_den: {

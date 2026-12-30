@@ -56,6 +56,8 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
       return coupure?.genre === "embargo" ? `« ${coupure.qui} » ne laisse plus rien passer vers « ${coupure.aQui} », et l'arrivée ${avecArticle} en souffre` : `un pays voisin bloque l'arrivée ${avecArticle}`;
     case "accord":
       return coupure?.genre === "accord" ? `« ${coupure.vendeur} » ne livre plus ${avecArticle} : ${CONVOI_ARRETE_FR[coupure.raison]?.(coupure.lieux ? ` entre ${coupure.lieux[0]} et ${coupure.lieux[1]}` : "") ?? "l'accord est tombé"}` : `le convoi qui apportait ${avecArticle} ne vient plus`;
+    case "ligue":
+      return coupure?.genre === "ligue" ? `les villes de la « ${coupure.ligue} » se font entre elles un meilleur prix, et ${coupure.ville} ne manque pas ${de}` : `les villes d'une même ligue se font un meilleur prix sur la vente ${avecArticle}`;
     case "loin":
       return `l'essentiel ${avecArticle} vient de loin`;
     case "manque":
@@ -113,6 +115,7 @@ export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, cou
   if (raison === "prix_fixe") return `Le prix est officiel : ${raisonDePrixFr(famille, raison)}.`;
   // V4-327 : la terre à bout se dit même quand le prix n'est pas encore cher : la denrée n'abonde plus.
   if (raison === "terre") return `${majuscule(raisonDePrixFr(famille, raison, coupure))}.`;
+  if (raison === "ligue") return `C'est moins cher ici qu'à côté : ${raisonDePrixFr(famille, raison, coupure)}.`;
   return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison, coupure)}.`;
 }
 

@@ -40,7 +40,7 @@ export const CATALOGUE_DES_PACTES: Record<GenreDePacte, { nom: string; change: s
 /** Les pactes qui gardent les routes ouvertes. */
 export const ROUTES_OUVERTES: ReadonlySet<string> = new Set<GenreDePacte>(["trade", "tolls", "passage"]);
 
-export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war", "road_war", "road_lost", "siege", "port", "band", "embargo", "bad_harvest", "better_offer", "unpaid", "source_lost", "no_need", "term", "perjury", "guarantor_weak", "estranged", "war_over", "debased", "long_drought", "regime_changed", "broke", "hegemon"] as const;
+export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war", "road_war", "road_lost", "siege", "port", "band", "embargo", "bad_harvest", "better_offer", "unpaid", "source_lost", "no_need", "term", "perjury", "guarantor_weak", "estranged", "war_over", "debased", "long_drought", "regime_changed", "broke", "hegemon", "decreed"] as const;
 export type FinDePacte = (typeof FINS_DE_PACTE)[number];
 
 export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
@@ -71,6 +71,7 @@ export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
   regime_changed: "On n'y fait plus la loi de la même façon.",
   broke: "Un trésor vide a repris son péage.",
   hegemon: "Le plus fort a mis les autres sous sa tutelle.",
+  decreed: "On en a décidé ainsi.",
 };
 
 /** Le plafond d'un monde ; au-delà, rien ne naît tant que rien n'est mort. */

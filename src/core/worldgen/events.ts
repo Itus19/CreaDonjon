@@ -1,5 +1,6 @@
 import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { facteurDuTrone } from "./troneEnVille";
+import { assembleeDesEtats } from "./diplomatieEnVille";
 import { causeDeLEvenement, facteurDeLaContestation, semaineDeLAssemblee } from "./politiqueEnVille";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
@@ -123,6 +124,8 @@ export const EVENT_TYPES: readonly EventType[] = [
   // V4-277 : une loi qu'on conteste (`facteurDeLaContestation`), et le jour où l'on s'assemble (`semaineDeLAssemblee`).
   { key: "supplique", label: "Supplique", scale: "week", place: "market", base: 0.2, sensitivity: {}, hidden: 0.1, phrase: "On fait signer une supplique au marché ; chacun y met son nom ou sa croix.", effects: { legitimacy: -2 } },
   { key: "refus_de_l_impot", label: "Refus de l'impôt", scale: "week", place: "street", base: 0.15, sensitivity: { grip: -0.5 }, phrase: "Des rues entières ont fermé leur porte à qui venait lever l'impôt.", effects: { legitimacy: -4, stability: -3 }, reach: "region" },
+  // V4-279 : un congrès, une diète, un concile se réunit dans la ville de son siège (`assembleeDesEtats`).
+  { key: "congres", label: "Assemblée des États", scale: "week", place: "street", base: 0, sensitivity: {}, phrase: "Des délégations de plusieurs pays arrivent en ville : les auberges sont pleines, et la garde est doublée.", effects: { prosperity: 4, grip: 2 }, reach: "region" },
   { key: "assemblee", label: "Jour d'assemblée", scale: "week", place: "market", base: 0, sensitivity: {}, phrase: "C'est la semaine de l'assemblée : on débat des lois sur la place, et l'on y vote.", effects: { legitimacy: 3, cohesion: 2 } },
 ];
 
@@ -184,6 +187,10 @@ function deLaVilleAuCalendrier(type: EventType, city: EventCity, week: number, s
   if (type.key === "assemblee") {
     const semaine = semaineDeLAssemblee(city.seed, city.present?.politics);
     return { fois: semaine !== null && passageEnCours([semaine], week * JOURS_PAR_SEMAINE, city.annee, span) ? 1 : 0, from: null };
+  }
+  if (type.key === "congres") {
+    const a = assembleeDesEtats(city.seed, city.present?.diplomacy);
+    return { fois: a !== null && passageEnCours([a.semaine], week * JOURS_PAR_SEMAINE, city.annee, span) ? 1 : 0, from: null };
   }
   const passages = city.present?.passages;
   if (passages === undefined || (type.key !== "foire" && type.key !== "refugies")) return null;
@@ -260,9 +267,9 @@ function windowLength(type: EventType): number {
 
 /** Le nombre de places d'une sorte dans une ville (une estimation par taille, pour savoir si l'événement a lieu dans celle du personnage). */
 const PLACES_PER_ZONE: Record<SettlementZone, Record<EventPlace, number>> = {
-  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, smoking_den: 1, gambling_house: 1, brothel: 1, fighting_pit: 1, street: 4 },
-  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, smoking_den: 2, gambling_house: 3, brothel: 3, fighting_pit: 1, street: 30 },
-  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, smoking_den: 5, gambling_house: 5, brothel: 5, fighting_pit: 5, street: 120 },
+  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, embassy: 1, smoking_den: 1, gambling_house: 1, brothel: 1, fighting_pit: 1, street: 4 },
+  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, embassy: 1, smoking_den: 2, gambling_house: 3, brothel: 3, fighting_pit: 1, street: 30 },
+  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, embassy: 1, smoking_den: 5, gambling_house: 5, brothel: 5, fighting_pit: 5, street: 120 },
 };
 
 /** La visibilité tirée selon l'emprise (§7.3). */

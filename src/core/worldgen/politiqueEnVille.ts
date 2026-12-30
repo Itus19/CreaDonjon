@@ -9,6 +9,7 @@ import type { PlaceDeLaMagie } from "./puissances";
 import { AXES_DU_REGIME, CLES_D_AXES, empriseDe, formesVidees, MOT_DU_REGIME, nomDuRegime, phraseDuRegime, poigneDe, regimeDepuisRangs, VESTIGES_MAX, zRegimeGarde, type FaitsDuRegime, type Regime } from "./regimeAxes";
 import type { CleDeTrace } from "./reponses";
 import type { CleDInstitution } from "./societe";
+import { CORPS_A_POSER, enFederation, zCorpsEcrit, zPacteEcrit } from "./diplomatieEnVille";
 
 /**
  * V4-277 (`specs/societes.md` §2.8 et §2.10) — le régime d'un État et les lois
@@ -53,11 +54,13 @@ export interface AutourDuRegime {
   magie?: PlaceDeLaMagie | null;
   traces: ReadonlySet<CleDeTrace>;
   institutions: ReadonlySet<CleDInstitution>;
+  /** V4-279 : son État est d'une fédération. */
+  federation?: boolean;
 }
 
 export const faitsDuRegime = (a: AutourDuRegime): FaitsDuRegime => ({
-  // Aucun nom ne dépend encore d'une tutelle ; les ligues viennent avec les pactes (V4-279).
-  echelle: "kingdom",
+  // Aucun nom ne dépend encore d'une tutelle.
+  echelle: a.federation ? "league" : "kingdom",
   emprise: empriseDe(a.emprise),
   magie: a.magie === "known" || a.magie === "everywhere" || a.traces.has("magic_school"),
   milice: a.institutions.has("military_order") || a.traces.has("standing_army"),
@@ -66,12 +69,13 @@ export const faitsDuRegime = (a: AutourDuRegime): FaitsDuRegime => ({
 
 const LIBERTE = MORES_AXES.indexOf("freedom");
 /** Ce que la page d'une ville dit de tout cela. */
-export function autourDeLaVille(h: Pick<SettlementHistoryPresent, "mores" | "stability" | "magic" | "traces" | "society">): AutourDuRegime {
+export function autourDeLaVille(h: Pick<SettlementHistoryPresent, "mores" | "stability" | "magic" | "traces" | "society" | "diplomacy">): AutourDuRegime {
   return {
     emprise: 2 * poigneDe((h.mores?.[LIBERTE] ?? 0) / 10, h.stability ?? 0.6) - 1,
     magie: h.magic,
     traces: new Set((h.traces ?? []).map((t) => t.key)),
     institutions: new Set((h.society?.institutions ?? []).map((i) => i.key)),
+    federation: enFederation(h.diplomacy),
   };
 }
 
@@ -177,6 +181,9 @@ export const zPouvoirEcrit = z.object({
     .max(LOIS_A_POSER.length)
     .refine((l) => new Set(l.map((x) => x.law)).size === l.length, "Une loi apparaît deux fois")
     .default([]),
+  /** V4-279 : les pactes de cet État, et les corps qui y siègent. */
+  pacts: z.array(zPacteEcrit).max(12).optional(),
+  bodies: z.array(zCorpsEcrit).max(CORPS_A_POSER.length).refine((l) => new Set(l.map((x) => x.body)).size === l.length, "Un corps apparaît deux fois").optional(),
 });
 export type PouvoirEcrit = z.infer<typeof zPouvoirEcrit>;
 

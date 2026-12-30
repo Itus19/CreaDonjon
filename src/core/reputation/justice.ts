@@ -34,6 +34,8 @@ export const zAffaire = z.object({
   lieuId: z.string().min(1).nullable(),
   /** La fin de la peine, en heures absolues. */
   fin: z.number().int().optional(),
+  /** V4-279 : l'État dont la loi le poursuit, pour qui rend les fugitifs. Absent d'un monde sans pactes. */
+  etat: z.string().min(1).max(64).optional(),
 });
 export type Affaire = z.infer<typeof zAffaire>;
 /** Les affaires de la partie, par ville. */
@@ -237,6 +239,25 @@ export function avancerLAffaire(a: Affaire, p: { loi: LoiDeLaVille; heure: numbe
       return { affaire, fait: `${pourquoi} ${phraseDeLExigence(affaire)}` };
     }
   }
+}
+
+/**
+ * V4-279 (`specs/societes.md` §3.3) — banni ou recherché ailleurs, dans la
+ * ville d'un État qui rend les fugitifs : une chance par jour d'y être
+ * reconnu. L'affaire passe alors ici, et se règle devant cette garde-ci.
+ * `rend` : pourquoi cet État-ci rend ceux de celui-là, `null` s'il ne le fait pas.
+ */
+export function fugitifReconnu(justice: Justice | undefined, p: { cityId: string; loi: LoiDeLaVille; heure: number; lieuId: string | null; seed: number; rend: (etat: string) => string | null }): { justice: Justice; fait: string } | null {
+  if (!justice || justice[p.cityId]) return null;
+  const jour = Math.floor(p.heure / 24);
+  for (const [ville, a] of Object.entries(justice)) {
+    if ((a.statut !== "bannie" && a.statut !== "recherchee") || a.etat === undefined || jour <= Math.floor(a.depuis / 24)) continue;
+    const pourquoi = p.rend(a.etat);
+    if (pourquoi === null || new SeededRng(deriveSeed(p.seed, "fugitif", ville, jour)).nextInt(1_000) / 1_000 >= p.loi.zele * PART_DU_ZELE) continue;
+    const affaire: Affaire = { ...a, peine: a.statut === "bannie" ? "jail" : a.peine, statut: "posee", depuis: p.heure, lieuId: p.lieuId };
+    return { justice: { ...sansLAffaire(justice, ville), [p.cityId]: affaire }, fait: `On reconnaît le personnage, que la justice d'un autre pays cherche, et ici on ne l'abrite pas (${pourquoi}). ${phraseDeLExigence(affaire)}` };
+  }
+  return null;
 }
 
 /** L'affaire à la sortie de la ville : la garde qui attendait n'a plus personne ; au cachot, sortir de la ville, c'est s'évader. */

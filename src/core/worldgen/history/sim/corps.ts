@@ -39,6 +39,8 @@ export interface CorpsSim {
   etat: number;
   /** §3.4 — les États d'une ligue, par indice ; d'une union, celui qui règne d'abord. */
   membres?: number[];
+  /** §3.10 — le MJ l'a écrit : il ne finit pas de lui-même. */
+  ecrit?: true;
   /** Le pacte de défense qui porte une ligue ou une fédération. */
   pacte?: string;
   /** La caisse commune d'une ligue de défense, en années de recette. */
@@ -114,7 +116,7 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
 
   // 1. Ceux d'hier : leurs maisons, puis ce qui les finit.
   for (const c of [...d.corps]) {
-    if (LIGUES.has(c.genre)) continue;
+    if (LIGUES.has(c.genre) || c.ecrit) continue;
     if (c.genre === "council_of_faiths") {
       // Un siège peut passer d'une ville à l'autre : il suffit que chaque Église tienne encore la ville où elle s'était assise, et que la paix dure chez l'une.
       const eglises = new Set(c.maisons.map((i) => d.corps.find((x) => x.genre === "church" && x.maisons.includes(i))));
@@ -258,7 +260,7 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
   }
 }
 
-/** Les corps du présent : `[genre, siège, maisons, depuis, foi, États]`. */
-export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
-  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id)]);
+/** Les corps du présent : `[genre, siège, maisons, depuis, foi, États, le nom du siège]`. */
+export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">, nomDe: (siteId: string) => string): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
+  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id), nomDe(monde.siteIds[c.siege]!)]);
 }

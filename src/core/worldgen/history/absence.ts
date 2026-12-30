@@ -1,5 +1,7 @@
 import type { PouvoirEcrit } from "../politiqueEnVille";
 import { ecrireLePouvoir } from "./sim/contestations";
+import type { Cause } from "./sim/journal";
+import { ecrireLesAlliances } from "./sim/diplomatieEcrite";
 import { capitaleDe } from "./sim/religions";
 import { tronesApres, type TroneApres } from "./apres";
 import { loisDesTrones } from "./sim/successions";
@@ -110,7 +112,7 @@ export const FRISE_PAR_AN = 3;
 export const FRISE_MIN = 8;
 
 /** Le wiki l'emporte : population et maître des pages des villes, avant la première année. */
-export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles): void {
+export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles, emit: (event: HistoryEvent, cause?: Cause) => void = () => {}): void {
   const indice = new Map(state.sites.map((s, i) => [s.id, i]));
   for (const [siteId, pop] of wiki.populations ?? []) {
     const i = indice.get(siteId);
@@ -127,7 +129,10 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles): void
   for (const [siteId, ecrit] of wiki.pouvoirs ?? []) {
     const i = indice.get(siteId);
     const e = i === undefined ? -1 : state.politique.maitre[i]!;
-    if (i !== undefined && e >= 0 && capitaleDe(state, { indiceDe: indice }, e) === i) ecrireLePouvoir(state, e, ecrit);
+    if (i !== undefined && e >= 0 && capitaleDe(state, { indiceDe: indice }, e) === i) {
+      ecrireLePouvoir(state, e, ecrit);
+      ecrireLesAlliances(state, i, e, ecrit, emit);
+    }
   }
 }
 
@@ -186,13 +191,16 @@ export function vivreLAbsence(p: {
   ici: IciDuPersonnage;
 }): AbsenceDuMonde {
   const depart = depuisInstantane(p.instantane);
-  if (p.wiki) appliquerLeWiki(depart, p.wiki);
+  // V4-279 : un pacte que le MJ signe ou défait s'écrit au journal comme les autres.
+  const ecrits: SimEvent[] = [];
+  if (p.wiki) appliquerLeWiki(depart, p.wiki, (e, cause) => void ecrits.push({ ...e, importance: importanceOf(e), ...(cause ? { cause } : {}) }));
   const maitreDe = (st: WorldSimState, i: number) => (st.sites[i]!.founded && st.politique.maitre[i]! >= 0 ? st.states[st.politique.maitre[i]!]!.id : null);
   const maitresAuDepart = depart.sites.map((_, i) => maitreDe(depart, i));
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
   const mondeDeLaPartie = mondeDeLaPartieDe(p.world, p.graineDePartie);
-  const { state, events } = avancerDesAnnees(depart, mondeDeLaPartie, annees, p.faits ?? []);
+  const { state, events: vecus } = avancerDesAnnees(depart, mondeDeLaPartie, annees, p.faits ?? []);
+  const events = [...ecrits, ...vecus];
 
   const etatsDeLaCarte = new Set(p.world.states.map((s) => s.id));
   const autresEtats = state.states.filter((s) => !etatsDeLaCarte.has(s.id)).map((s) => ({ id: s.id, name: s.name }));

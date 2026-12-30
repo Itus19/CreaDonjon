@@ -184,7 +184,7 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
         const route = [source];
         for (let i = source; i !== ici; i = avant[i]!) route.push(avant[i]!);
         const pacte = { genre: "supply" as const, membres: [e, s], contre: -1, convoi: { famille, route: route.reverse(), paiement, prix, impaye: 0 } };
-        const id = signer(state, pacte, null, year, undefined, emit);
+        const id = signer(state, pacte, null, year, [], emit);
         d.pactes.push({ ...pacte, id, depuis: year });
         d.ruptures = d.ruptures.filter((r) => r.acheteur !== e || r.famille !== famille);
         if (paiement === "submission") [g.suzerain[e], g.vassalDepuis[e]] = [s, year];

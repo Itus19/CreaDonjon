@@ -7,12 +7,14 @@ import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { CleDInstitution } from "@/src/core/worldgen/societe";
 
 let page: string | null = null;
+let pageDuCorps: string | null = null;
 const nees: { name: string; entityKind: string; visibilityLevel: string }[] = [];
 const liens: { sourceEntityId: string; targetEntityId: string; relationType: string; metadata?: unknown }[] = [];
 const decouvertes: string[] = [];
 vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ id: "hornver", name: "Hornver" }) }));
 vi.mock("@/src/server/repos/relations", () => ({
   trouverLaPageDUneInstitution: async () => page,
+  trouverLaPageDUnCorps: async () => pageDuCorps,
   insertRelation: async (_s: unknown, p: (typeof liens)[number]) => {
     liens.push(p);
     return { ok: true };
@@ -30,12 +32,12 @@ const { rattacherASonInstitution } = await import("./institutions");
 const supabase = {} as SupabaseClient<Database>;
 
 /** Un atelier, dans une ville où cette institution pèse tout son poids. */
-function atelier(key: CleDInstitution, seed: number): SceneState {
+function atelier(key: CleDInstitution, seed: number, diplomacy?: object, placeType: "workshop" | "market" = "workshop"): SceneState {
   const settlement = zSettlementBlockData.parse({
     __v: 1, seed, population: 8_000, zone: "ville", wealth: "correcte", biome: "grassland",
-    history_present: { stability: null, epidemic: null, refugees: 0, war: null, famine: null, society: { classes: [9, 80, 3, 3, 5], institutions: [{ key, since: 812, force: 10, origin: "crisis" }] } },
+    history_present: { stability: null, epidemic: null, refugees: 0, war: null, famine: null, society: { classes: [9, 80, 3, 3, 5], institutions: [{ key, since: 812, force: 10, origin: "crisis" }] }, ...(diplomacy ? { diplomacy } : {}) },
   });
-  return poserLaVie({ ...emptyScene("atelier"), time: { day: 4, hour: 20, minute: 0 } }, { placeType: "workshop", settlement, workers: [], cityId: "hornver" });
+  return poserLaVie({ ...emptyScene("atelier"), time: { day: 4, hour: placeType === "market" ? 11 : 20, minute: 0 } }, { placeType, settlement, workers: [], cityId: "hornver" });
 }
 /** Le premier atelier où quelqu'un est (ou n'est pas) de l'institution, et cette personne. */
 function trouver(key: CleDInstitution, membre: boolean) {
@@ -51,6 +53,7 @@ const rattacher = (x: { scene: SceneState; seed: number }) => rattacherASonInsti
 describe("une personne découverte entre avec son institution (V4-39)", () => {
   beforeEach(() => {
     page = null;
+    pageDuCorps = null;
     for (const l of [nees, liens, decouvertes]) l.length = 0;
   });
 
@@ -62,6 +65,27 @@ describe("une personne découverte entre avec son institution (V4-39)", () => {
       { sourceEntityId: "maitre", targetEntityId: "guilde", relationType: "member_of" },
     ]);
     expect(decouvertes).toEqual(["guilde"]);
+  });
+
+  it("V4-279 : la maison d'un corps de plusieurs villes fait connaître le corps, une seule page pour toutes ses villes", async () => {
+    const corps = { body: "guild_league", seat: { id: "v-valdor", name: "Valdor" }, since: 900, role: "house" };
+    for (let s = 1; s < 200; s++) {
+      const scene = atelier("merchant_guild", s, { year: 1200, state: null, pacts: [], bodies: [corps] }, "market");
+      const seed = gensDuLieu(scene).find((o) => institutionDuPresent(scene.life!, o) !== null)?.seed;
+      if (seed !== undefined) {
+        await rattacher({ scene, seed });
+        expect(nees.map((n) => n.name)).toContain("Ligue des guildes de Valdor");
+        expect(liens).toContainEqual(expect.objectContaining({ sourceEntityId: "guilde", relationType: "member_of", metadata: { corps: "guild_league:v-valdor:900" } }));
+        nees.length = liens.length = 0;
+        [page, pageDuCorps] = ["guilde-d-ailleurs", "ligue"];
+        await rattacher({ scene, seed });
+        expect(nees).toEqual([]);
+        expect(liens).toContainEqual(expect.objectContaining({ sourceEntityId: "guilde-d-ailleurs", targetEntityId: "ligue" }));
+        expect(decouvertes).toContain("ligue");
+        return;
+      }
+    }
+    throw new Error("personne");
   });
 
   it("la suivante rejoint la même page", async () => {
