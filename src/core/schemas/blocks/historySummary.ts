@@ -1,4 +1,5 @@
-import { GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
+import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
+import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
 import { DEGRES } from "../../worldgen/contestation";
@@ -226,6 +227,12 @@ export const zHistoryPresent = z.object({
    * puis qui tient. Absent d'un monde au réglage « simple ».
    */
   pacts: z.array(z.tuple([z.enum(GENRES_DE_PACTE), z.array(zId).min(2).max(MEMBRES_MAX), zId.nullable(), zAnnee])).max(500).optional(),
+  /**
+   * V4-279 (§3.7) — les accords d'approvisionnement qui tiennent : `[denrée, qui achète, qui livre, la route, depuis]`, la route allant de la capitale
+   * servie à la ville qui livre ; et ceux qui ont rompu depuis peu : `[denrée, qui achète, qui livre, la route, l'année, la raison, le rang du lien coupé ou −1, la bande]`.
+   */
+  supplies: z.array(z.tuple([z.enum(FAMILLES_NEGOCIEES), zId, zId, z.array(zId).min(2).max(200), zAnnee])).max(48).optional(),
+  brokenSupplies: z.array(z.tuple([z.enum(FAMILLES_NEGOCIEES), zId, zId, z.array(zId).min(2).max(200), zAnnee, z.enum(FINS_DE_PACTE), z.number().int().min(-1), zId.nullable()])).max(500).optional(),
   /**
    * V4-44 (spec §23) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.

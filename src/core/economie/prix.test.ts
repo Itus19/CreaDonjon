@@ -159,6 +159,27 @@ describe("les prix suivent la rareté", () => {
     expect(ligneDuMarcheFr({ famille: "iron", raison: m.iron.raison!, absente: true, coupure: m.iron.coupure })).toBe("Il n'y a plus rien à vendre ici du côté du fer : « A » ne laisse plus rien passer vers « B », et l'arrivée du fer en souffre.");
   });
 
+  it("V4-279 : un convoi promis garnit l'étal ; rompu, il le vide, et les gens disent pourquoi", () => {
+    // La mine ne fournit plus la plaine d'elle-même : la route est trop longue, seul un convoi y va.
+    const loin = { ...MONDE, links: [route("mine", "plaine", 1_000)] };
+    const fer = (p: Parameters<typeof histoire>[0]) => marchesDuMonde(loin, histoire(p))("plaine")!.iron;
+    const accord = ["iron", "s-b", "s-a", ["plaine", "mine"]] as const;
+    const rompu = (raison: "band" | "bad_harvest" | "unpaid", lien: number, bande: string | null = null) => ({ brokenSupplies: [[...accord, 299, raison, lien, bande]] as unknown as NonNullable<NonNullable<HistorySummary["present"]>["brokenSupplies"]> });
+    const supplies = [[...accord, 280]] as unknown as NonNullable<NonNullable<HistorySummary["present"]>["supplies"]>;
+    expect(fer({})).toMatchObject({ niveau: "rare", raison: "manque" });
+    expect(fer({ supplies })).toMatchObject({ niveau: "ordinaire", raison: null });
+    // La route se ferme : le convoi n'arrive pas, même si l'accord tient encore sur le papier.
+    expect(fer({ supplies, embargoes: [["s-a", "s-b"]] })).toMatchObject({ niveau: "rare", raison: "embargo" });
+    const coupe = fer(rompu("band", 0, "b-1"));
+    expect(coupe).toMatchObject({ niveau: "rare", raison: "accord", coupure: { genre: "accord", vendeur: "A", raison: "band", lieux: ["plaine", "mine"] } });
+    expect(ligneDuMarcheFr({ famille: "iron", raison: "accord", absente: true, coupure: coupe.coupure })).toBe("Il n'y a plus rien à vendre ici du côté du fer : « A » ne livre plus du fer : une bande tient la route entre plaine et mine.");
+    expect(fer(rompu("unpaid", -1)).coupure).toMatchObject({ raison: "unpaid", lieux: null });
+    // La bande dispersée par le personnage, le convoi repart.
+    const commerce = commerceDuMonde(loin, histoire({ ...rompu("band", 0, "b-1"), bands: [BRIGANDS], tolls: [["b-1", 20]] }));
+    expect(commerce.marche("plaine")!.iron.raison).toBe("accord");
+    expect(commerce.apresLesFaits([{ genre: "bande_touchee", bande: "b-1", force: 40 }]).marche("plaine")!.iron).toMatchObject({ niveau: "ordinaire", raison: null });
+  });
+
   it("reste entre 0,5 et 3, famine et guerre comprises", () => {
     const h = histoire({ towns: [["plaine", [299, null, 1, "f"], null, 0], ["mine", [299, null, 0, "f"], null, 0]], states: [["s-a", 0.5, "w"], ["s-b", 0.5, "w"]], wars: [[["s-a"], ["s-b"], ["port"]]] });
     for (const histo of [undefined, h]) {

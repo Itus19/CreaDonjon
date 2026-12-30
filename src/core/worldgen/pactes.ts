@@ -1,3 +1,5 @@
+import { DE_LA_FAMILLE, type FamilleDeDenree } from "../economie/familles";
+import type { Paiement } from "./approvisionnement";
 import { deNom } from "./history/lieuxAventure";
 
 /**
@@ -14,16 +16,17 @@ export const CRANS_DE_DIPLOMATIE = ["simple", "alive"] as const;
 export type CranDeDiplomatie = (typeof CRANS_DE_DIPLOMATIE)[number];
 
 /** Ceux que le moteur connaît aujourd'hui ; les autres du §3.3 s'ajoutent à la fin, avec leur code. */
-export const GENRES_DE_PACTE = ["defence", "marriage", "tutelage"] as const;
+export const GENRES_DE_PACTE = ["defence", "marriage", "tutelage", "supply"] as const;
 export type GenreDePacte = (typeof GENRES_DE_PACTE)[number];
 
 export const CATALOGUE_DES_PACTES: Record<GenreDePacte, { nom: string; change: string; /** Une référence relue, ou « maison ». */ source: string }> = {
   defence: { nom: "pacte de défense", change: "chacun entre en guerre si l'autre est attaqué", source: "maison" },
   marriage: { nom: "mariage d'alliance", change: "les deux maisons se rapprochent, et chacune a un droit sur le trône de l'autre", source: "maison" },
+  supply: { nom: "accord d'approvisionnement", change: "une denrée qui manque arrive par une route convenue, tant que la route est ouverte", source: "maison" },
   tutelage: { nom: "tutelle", change: "qui est sous tutelle verse un tribut et suit son suzerain à la guerre", source: "maison" },
 };
 
-export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war"] as const;
+export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war", "road_war", "road_lost", "siege", "port", "band", "embargo", "bad_harvest", "better_offer", "unpaid", "source_lost", "no_need"] as const;
 export type FinDePacte = (typeof FINS_DE_PACTE)[number];
 
 export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
@@ -33,6 +36,17 @@ export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
   member_gone: "Un des signataires n'est plus.",
   submitted: "Un des signataires s'est soumis à l'ennemi commun.",
   war: "Les signataires se sont fait la guerre.",
+  road_war: "La guerre a fermé la route.",
+  road_lost: "La route ne mène plus nulle part.",
+  siege: "Une ville de la route est tenue par des soldats.",
+  port: "Le port où l'on chargeait est abîmé.",
+  band: "Une bande tient la route.",
+  embargo: "Les portes se sont fermées entre deux pays de la route.",
+  bad_harvest: "La récolte a manqué, et le vendeur garde son grain.",
+  better_offer: "Un autre a payé plus cher.",
+  unpaid: "On n'a pas payé.",
+  source_lost: "La ville qui livrait a changé de maître.",
+  no_need: "On n'en manque plus.",
 };
 
 /** Le plafond d'un monde ; au-delà, rien ne naît tant que rien n'est mort. */
@@ -68,8 +82,12 @@ export function affiniteDe(t: { relation: number; memeFoi: boolean; memePouvoir:
 /** `menace` : la plus petite des deux, puisqu'il faut que chacun craigne. Elle compte double. */
 export const signeraient = (menace: number, affinite: number): boolean => menace >= MENACE && 2 * menace + affinite >= 1;
 
-/** Les membres d'une tutelle : qui est tenu, puis qui tient. */
-export function direLePacte(genre: GenreDePacte, membres: readonly string[], contre: string | null): string {
+/** Ce que l'acheteur donne en échange, après « contre ». */
+export const PHRASE_DU_PAIEMENT: Record<Paiement, string> = { barter: "une denrée qui manque à l'autre", coin: "des pièces", credit: "une dette", submission: "sa soumission" };
+
+/** Les membres d'une tutelle : qui est tenu, puis qui tient ; d'un accord d'approvisionnement : qui achète, puis qui livre. */
+export function direLePacte(genre: GenreDePacte, membres: readonly string[], contre: string | null, famille?: FamilleDeDenree): string {
+  if (genre === "supply") return `Accord d'approvisionnement : ${membres[1] ?? ""} livre ${famille ? DE_LA_FAMILLE[famille][1] : "une denrée"} à ${membres[0] ?? ""}`;
   if (genre === "tutelage") return `${membres[0] ?? ""} sous la tutelle ${deNom(membres[1] ?? "")}`;
   const nom = CATALOGUE_DES_PACTES[genre].nom;
   return `${nom[0]!.toUpperCase()}${nom.slice(1)} entre ${membres.length < 2 ? membres.join("") : `${membres.slice(0, -1).join(", ")} et ${membres[membres.length - 1]!}`}${contre ? `, contre ${contre}` : ""}`;

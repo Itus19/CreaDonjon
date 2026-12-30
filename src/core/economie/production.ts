@@ -1,7 +1,7 @@
 import type { Ressource } from "../worldgen/milieu";
 import { kmDuJour } from "../voyage/vitesse";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
-import { FAMILLES_DE_DENREES, corrigerDuRelief, productionDuBiome, reliefDe, type FamilleDeDenree, type Relief } from "./familles";
+import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, corrigerDuRelief, productionDuBiome, reliefDe, type FamilleDeDenree, type Relief } from "./familles";
 
 /**
  * V4-84 (docs/economie/denrees.md §2) — ce qu'une ville produit de chaque
@@ -64,4 +64,18 @@ export function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Rec
   p.craft = Math.min(4, p.craft + ateliers);
   p.luxury = Math.min(4, p.luxury + ateliers);
   return p;
+}
+
+/** Ce qu'une grande ville mange plus que sa campagne : la nourriture et le bois. */
+const MANGE_PLUS: ReadonlySet<FamilleDeDenree> = new Set([...FAMILLES_NOURRICIERES, "timber"]);
+/** Ce qu'une ville riche cherche plus, et qu'une ville modeste n'achète guère. */
+const CHERCHE_RICHE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious", "spices"]);
+const DEDAIGNE_MODESTE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious"]);
+/** Ce qu'une ville consomme de cette famille, en crans : son solde est ce qu'elle produit, moins cela. */
+export function besoinDe(site: WorldSite, f: FamilleDeDenree): number {
+  let b = BESOIN;
+  if (site.settlement.population >= GRANDE_VILLE && MANGE_PLUS.has(f)) b += 1;
+  if (site.settlement.wealth === "reputee" && CHERCHE_RICHE.has(f)) b += 1;
+  if (site.settlement.wealth === "modeste" && DEDAIGNE_MODESTE.has(f)) b -= 1;
+  return b;
 }
