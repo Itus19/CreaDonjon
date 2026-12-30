@@ -28,11 +28,13 @@ describe("le résumé compact de l'histoire (V3.2-193)", () => {
     expect(resume.states.length).toBeGreaterThanOrEqual(MONDE_ESSAI.states.length);
   });
 
-  it("part dans le bloc generated_world du monde, qui reste valide", () => {
+  it("part dans le bloc generated_world du monde, qui reste valide ; son présent part dans la saison (V4-285)", () => {
     const exp = worldToExport(MONDE_ESSAI, { name: "Essai", chronicle: c });
     const bloc = exp.blocks.find((b) => b.blockType === "generated_world")!;
     const data = zGeneratedWorldBlockData.parse(bloc.data);
-    expect(data.history).toEqual(resume);
+    const { present, ...sansPresent } = resume;
+    expect(data.history).toEqual(sansPresent);
+    expect((exp.blocks.find((b) => b.blockType === "world_season")!.data as { present?: unknown }).present).toEqual(present);
   });
 
   it("garde le présent (V3.2-195) : villes de la carte touchées, États vivants, toutes les régions", () => {

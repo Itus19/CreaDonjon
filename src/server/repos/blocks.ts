@@ -349,22 +349,19 @@ export async function listEquippableBlocksForEntities(supabase: TypedClient, ent
 }
 
 /**
- * V4-85 — l'identifiant et la version du premier bloc d'un type dans un monde,
- * sans son contenu : de quoi savoir si un calcul gardé vaut encore sans relire
- * un bloc lourd (la carte du monde). Une ligne, sous la RLS de l'appelant.
+ * V4-285 — l'identifiant, la fiche, le type et la version des blocs de ces types dans un monde, sans leur contenu
+ * (les trois blocs du monde généré pèsent ensemble plus d'un Mo). Une requête, sous la RLS de l'appelant.
  */
-export async function getBlockVersionForWorld(supabase: TypedClient, worldId: string, blockType: string): Promise<{ id: string; version: number } | null> {
+export async function getBlockVersionsForWorld(supabase: TypedClient, worldId: string, blockTypes: readonly string[]): Promise<{ id: string; entityId: string; blockType: string; version: number }[]> {
   const { data, error } = await supabase
     .from("blocks")
-    .select("id, version, entities!inner(world_id, deleted_at)")
-    .eq("block_type", blockType)
+    .select("id, entity_id, block_type, version, entities!inner(world_id, deleted_at)")
+    .in("block_type", [...blockTypes])
     .eq("entities.world_id", worldId)
     .is("entities.deleted_at", null)
-    .order("display_order")
-    .limit(1);
+    .order("created_at");
   if (error) throw new Error(error.message);
-  const ligne = data?.[0];
-  return ligne ? { id: ligne.id, version: ligne.version } : null;
+  return (data ?? []).map((l) => ({ id: l.id, entityId: l.entity_id, blockType: l.block_type, version: l.version }));
 }
 
 /**

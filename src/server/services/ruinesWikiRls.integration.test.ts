@@ -75,7 +75,7 @@ describe.skipIf(!hasCreds)("les ruines et les royaumes disparus du wiki (integra
     const passer = async () => {
       const lue = (await lireLaCarte(client, world.id))!;
       const ruinIds = ruinesAPortee(lue.map.world, lue.map.history!, hornverId, { radiusKm: ALENTOUR_KM, placed: new Set((lue.map.ruinPages ?? []).map((r) => r.siteId)), max: 10 });
-      return creerLesPagesDesVilles(client, { worldId: world.id, userId: gm.id, timelineId: lue.timelineId, block: lue.block, map: lue.map, siteIds: [], ruinIds });
+      return creerLesPagesDesVilles(client, { worldId: world.id, userId: gm.id, carte: lue, siteIds: [], ruinIds });
     };
 
     const premier = await passer();

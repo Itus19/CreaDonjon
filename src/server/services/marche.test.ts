@@ -17,17 +17,17 @@ const base = { lisible: true, version: 1, tetes: 0, cartes: 0, relations: 0, cal
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/blocks", () => ({
-  getBlockVersionForWorld: async () => {
+  getBlockVersionsForWorld: async () => {
     base.tetes += 1;
-    return base.lisible ? { id: "carte", version: base.version } : null;
+    return base.lisible ? [{ id: "carte", entityId: "frise", blockType: "generated_world", version: base.version }] : [];
   },
   listBlocksByTypeForEntities: async () => (base.ville ? [{ entity_id: "page-v-hornver", data: base.ville }] : []),
-  getBlockById: async () => {
+  listBlocksByTypesForEntities: async () => {
     base.cartes += 1;
     const sites = MONDE_ESSAI.sites.map((s) => (s.id === "v-hornver" ? { ...s, settlement: { ...s.settlement, climate: { elevation_m: 2_600 } } } : s));
     const links = MONDE_ESSAI.links.map((l) => ({ ...l, distanceKm: l.distanceKm * 5 }));
     const places = ["v-hornver", "v-gue-sale"].map((siteId) => ({ siteId, entity: { kind: "entity", id: `page-${siteId}` } }));
-    return { id: "carte", version: base.version, data: { __v: 1, world: { ...MONDE_ESSAI, sites, links }, places, factions: [] } };
+    return [{ id: "carte", entity_id: "frise", block_type: "generated_world", created_at: "2026-12-30", version: base.version, data: { __v: 1, world: { ...MONDE_ESSAI, sites, links }, places, factions: [] } }];
   },
 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getLatestSceneForWorld: async () => base.partie }));

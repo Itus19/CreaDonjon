@@ -2,10 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { zWorldPagesBlockData } from "@/src/core/schemas/blocks/mondeRange";
+import { assemblerLeMonde } from "@/src/core/worldgen/rangementDuMonde";
 import { zMapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { mapViewOf, type MapView } from "@/src/core/worldgen/mapView";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
@@ -48,14 +50,15 @@ export async function loadKnownWorldMap(supabase: TypedClient, params: { campaig
   const timeline = timelines[0];
   if (!timeline) return { ok: false, reason: "no_map" };
 
-  const [[worldBlock], [geometryBlock]] = await Promise.all([
-    listBlocksByTypeForEntities(supabase, [timeline.id], "generated_world"),
-    listBlocksByTypeForEntities(supabase, [timeline.id], "map_geometry"),
-  ]);
+  // V4-285 : la carte et ses pages, sans la saison (le présent et l'instantané n'y servent pas), en une lecture.
+  const blocs = await listBlocksByTypesForEntities(supabase, [timeline.id], ["generated_world", "world_pages", "map_geometry"]);
+  const worldBlock = blocs.find((b) => b.block_type === "generated_world");
+  const geometryBlock = blocs.find((b) => b.block_type === "map_geometry");
   if (!worldBlock) return { ok: false, reason: "no_map" };
   if (!geometryBlock) return { ok: false, reason: "no_geometry" };
 
-  const generated = zGeneratedWorldBlockData.parse(worldBlock.data);
+  const pagesBlock = blocs.find((b) => b.block_type === "world_pages");
+  const generated = assemblerLeMonde({ carte: zGeneratedWorldBlockData.parse(worldBlock.data), pages: pagesBlock ? zWorldPagesBlockData.parse(pagesBlock.data) : null, saison: null });
   const geometry = zMapGeometryBlockData.parse(geometryBlock.data);
   const siteIds = new Set(generated.places.filter((p) => discovered.has(p.entity.id)).map((p) => p.siteId));
   const stateIds = new Set(generated.factions.filter((f) => discovered.has(f.entity.id)).map((f) => f.stateId));
