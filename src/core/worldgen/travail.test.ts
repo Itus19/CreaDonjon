@@ -3,6 +3,13 @@ import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { FORMES_DE_SERVITUDE, ADMISE, INTERDITE } from "./servitude";
 import { VALEURS, type Valeur } from "./valeurs";
 import {
+  changementDuTravail,
+  constructsAuTravail,
+  facteurDuPrixDuTravail,
+  lienDominant,
+  maitresALongueVie,
+  mortsAuTravail,
+  visageDuGrief,
   METIERS_IMPURS,
   SECTEURS,
   SECTEUR_DE_LA_FAMILLE,
@@ -175,5 +182,67 @@ describe("les métiers impurs", () => {
     expect(metiersImpurs(ville())).toEqual([]);
     expect(metiersImpurs(ville({ val: { purity: 0.4 } }))).toEqual(METIERS_IMPURS);
     expect(METIERS_IMPURS).toHaveLength(5);
+  });
+});
+
+describe("ce qui fait changer un régime (V4-333, §5.6)", () => {
+  const maisons = ville({ val: { rank: 0.4 }, poids: { land: 3, wilds: 0, mines: 0, workshops: 1, trade: 0 } });
+
+  it("paie la terre à gages quand les bras manquent, et à part de fruits quand ils abondent", () => {
+    expect(regimeDeTravail(maisons, "land").bond).toBe("tenancy");
+    expect(regimeDeTravail({ ...maisons, bras: "short" }, "land").bond).toBe("wage");
+    const regie = ville({ politiques: [{ policy: "state_run", family: "grain" }] });
+    expect(regimeDeTravail(regie, "land")).toMatchObject({ owner: "crown", bond: "wage" });
+    expect(regimeDeTravail({ ...regie, bras: "plenty" }, "land").bond).toBe("tenancy");
+  });
+
+  it("borne le prix du travail à trois dixièmes, et l'usage ne bouge pas", () => {
+    const marche = ville({ poids: { land: 0, wilds: 0, mines: 1, workshops: 0, trade: 0 } });
+    expect(facteurDuPrixDuTravail(marche, "mines")).toBe(1);
+    expect(facteurDuPrixDuTravail({ ...marche, bras: "short" }, "mines")).toBeCloseTo(1.3, 9);
+    expect(facteurDuPrixDuTravail({ ...marche, bras: "plenty" }, "mines")).toBeCloseTo(0.7, 9);
+    expect(facteurDuPrixDuTravail({ ...marche, bras: "short", lois: { wage_cap: true } }, "mines")).toBe(1);
+    expect(facteurDuPrixDuTravail({ ...maisons, bras: "short" }, "workshops")).toBeGreaterThan(1);
+    expect(facteurDuPrixDuTravail(ville({ val: { novelty: -0.5 }, poids: marche.poids, bras: "short" }), "mines")).toBe(1);
+  });
+
+  it("garde un commun à ses trois conditions, et l'enclosure le donne aux maisons", () => {
+    const commune = ville({ forme: "lineages", val: { mutual_aid: 0.6, rank: -0.4 }, poids: { land: 1, wilds: 1, mines: 0, workshops: 0, trade: 0 } });
+    expect(regimeDeTravail(commune, "wilds").owner).toBe("commons");
+    expect(regimeDeTravail({ ...commune, lois: { enclosure: true } }, "wilds").owner).toBe("house");
+    expect(regimeDeTravail({ ...commune, lois: { enclosure: true } }, "land").owner).toBe("house");
+    // Une grande ville d'ordres ne sait plus qui use du bois : il passe aux maisons.
+    expect(regimeDeTravail(ville({ population: 600, poids: commune.poids }), "wilds").owner).toBe("commons");
+    expect(regimeDeTravail(ville({ population: 6_000, poids: commune.poids }), "wilds").owner).toBe("house");
+  });
+
+  it("nomme le premier secteur qui change, et le fait qui suffit à l'expliquer", () => {
+    expect(changementDuTravail(maisons, maisons)).toBeNull();
+    expect(changementDuTravail(maisons, { ...maisons, bras: "short" })).toMatchObject({ secteur: "land", de: { bond: "tenancy" }, a: { bond: "wage" }, cause: "hands_short" });
+    expect(changementDuTravail({ ...maisons, bras: "short" }, maisons)?.cause).toBe("hands_plenty");
+    const commune = ville({ forme: "lineages", val: { mutual_aid: 0.6, rank: -0.4 } });
+    expect(changementDuTravail(commune, { ...commune, lois: { enclosure: true } })).toMatchObject({ secteur: "land", cause: "enclosure", a: { owner: "house" } });
+    const esclaves = ville({ forme: "slave", asservis: 0.3 });
+    expect(changementDuTravail(esclaves, { ...esclaves, asservis: 0.1 })?.cause).toBe("bonded_fade");
+    expect(changementDuTravail(maisons, { ...maisons, valeurs: VALEURS.map(() => 0) })?.cause).toBe("values");
+  });
+
+  it("met les morts et les constructs à la place des gens", () => {
+    expect(regimeDeTravail({ ...maisons, mortsAuTravail: true, asservis: 0.1 }, "land").bond).toBe("bonded");
+    expect(mortsAuTravail("mal_vue", true)).toBe(true);
+    expect(mortsAuTravail("interdite", true)).toBe(false);
+    expect(constructsAuTravail(ville({ val: { craft: 0.5, knowledge: 0.5 } }), 0.4)).toBe(true);
+  });
+
+  it("donne au grief de qui travaille le visage de son lien", () => {
+    expect(visageDuGrief("wage")).toBe("strike");
+    expect(visageDuGrief("own_account")).toBeNull();
+    expect(lienDominant(maisons)).toBe("tenancy");
+  });
+
+  it("voit les maîtres à longue vie d'une guilde", () => {
+    const g = ville({ institutions: [{ cle: "craft_guilds", force: 0.6 }], poids: { land: 0, wilds: 0, mines: 0, workshops: 1, trade: 0 } });
+    expect(maitresALongueVie(g, [{ part: 0.6, vie: 350, regne: true }, { part: 0.3, vie: 80, regne: false }])).toBe(true);
+    expect(maitresALongueVie(g, [{ part: 0.6, vie: 80, regne: true }, { part: 0.3, vie: 350, regne: false }])).toBe(false);
   });
 });

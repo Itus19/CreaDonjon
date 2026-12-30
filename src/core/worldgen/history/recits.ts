@@ -325,6 +325,7 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "abolition": return `${etat} a aboli l'esclavage`;
     case "institution_founded": return `${noms.ville(un ?? "")} s'est donné une institution nouvelle`;
     case "kinship_shift": return `les maisons de ${noms.ville(un ?? "")} ont changé d'usage`;
+    case "labour_shift": return `on ne travaille plus de la même façon à ${noms.ville(un ?? "")}`;
     case "institution_ended": return `une vieille institution de ${noms.ville(un ?? "")} a disparu`;
     case "servitude_restored": return `${etat} a ramené l'esclavage`;
     case "treaty": return `${etat} et ${leNom(noms.etat(deux ?? ""))} ont signé la paix${trois ? ` pour ${noms.ville(trois)}` : ""}`;

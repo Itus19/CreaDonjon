@@ -7,6 +7,7 @@ import { loiDeLaCle } from "../lois";
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
+import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -493,7 +494,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: grave ? "revolt" : "society",
         title: `${NOM_DU_DEGRE[event.degree]} à ${siteName.get(event.siteId) ?? event.siteId}`,
-        summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}. ${PHRASE_DE_L_ISSUE[event.outcome]}`,
+        summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}.${event.face ? ` ${VISAGE_DU_GRIEF_FR[event.face]}` : ""} ${PHRASE_DE_L_ISSUE[event.outcome]}`,
         visibility,
         scope: grave || event.outcome === "charter" ? "notable" : "detail",
       };
@@ -521,6 +522,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "society",
         title: `Les maisons changent d'usage à ${siteName.get(event.siteId) ?? event.siteId}`,
         summary: `${phraseDeParente(event.axis, event.to)} ${phraseDeLaBascule(cause)}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-333 — on travaille autrement dans une ville : ce qui a changé, et pourquoi.
+    if (event.kind === "labour_shift") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `On travaille autrement à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${phraseDeLaBasculeDuTravail(event.sector, event.axis, event.to)} ${CAUSE_DU_TRAVAIL_FR[event.reason]}`,
         visibility,
         scope: "detail",
       };

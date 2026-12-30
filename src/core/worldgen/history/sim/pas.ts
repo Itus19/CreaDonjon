@@ -40,6 +40,7 @@ import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailRep
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
+import { stepTravail } from "./basculesDuTravail";
 import { servitudeInitiale, stepServitude, travailServitude, type TravailServitude } from "./servitude";
 import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
 import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
@@ -246,7 +247,11 @@ const servitude: Step = (state, year, { world, monde, travailServitude: t, journ
   stepServitude(state, year, graineDeLAnnee(world.seed, "servitude", year), world.seed, monde, t, journal, emit);
 
 // V4-39 : la société, après la servitude : elle lit les réponses et les villes prises de l'année.
-const societe: Step = (state, year, { world, monde, travailSociete: t, journal, emit }) => stepSociete(state, year, graineDeLAnnee(world.seed, "societe", year), monde, t, journal, emit);
+const societe: Step = (state, year, { world, monde, travailSociete: t, travailPolitique: tp, journal, emit }) => {
+  stepSociete(state, year, graineDeLAnnee(world.seed, "societe", year), monde, t, journal, emit);
+  // V4-333 : ce que l'année fait au travail ; rien si le monde est au réglage simple.
+  stepTravail(state, year, monde, tp.enGuerre, emit);
+};
 
 // V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
 const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);

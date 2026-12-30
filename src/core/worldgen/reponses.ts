@@ -140,6 +140,9 @@ export const TRACES = T({
   equal_shares: { famille: "s_organiser", nom: "Partage égal", usage: "la loi y partage tout héritage à parts égales entre les enfants", effets: {}, moeurs: { mutual_aid: 0.2 }, loi: true, chasse: ["entail"] },
   entail: { famille: "s_organiser", nom: "Domaine indivisible", usage: "la loi y donne tout le domaine à une seule personne, et l'on n'en vend rien", effets: {}, loi: true, chasse: ["equal_shares"] },
   no_bride_price: { famille: "s_organiser", nom: "Unions sans prix", usage: "la loi y interdit la dot et le prix de l'union", effets: {}, moeurs: { freedom: 0.2 }, loi: true },
+  // — V4-333 : les deux lois du travail (`specs/societes.md` §5.7) ; qui possède les réclame —
+  wage_cap: { famille: "se_durcir", nom: "Gages plafonnés", usage: "la loi y fixe le plus haut prix d'une journée de travail, et qui paie plus est puni", effets: {}, loi: true },
+  enclosure: { famille: "se_durcir", nom: "Enclosure", usage: "les bois, l'eau et la pâture qui étaient à tous y ont été clos et donnés aux maisons", effets: {}, moeurs: { mutual_aid: -0.2 }, loi: true },
 });
 export type CleDeTrace = keyof typeof TRACES;
 
