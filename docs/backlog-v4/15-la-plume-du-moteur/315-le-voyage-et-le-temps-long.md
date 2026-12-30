@@ -29,3 +29,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
    - **Le carnet de route** (`Voyage.carnet`, dans la scène, sans migration) garde un jour par ligne : durée, terrain, temps qu'il faisait, imprévu. À l'arrivée, un voyage de deux jours ou plus tient en trois phrases : la durée, le temps qui a dominé, le jour marquant. Le détail jour par jour est dessous, dans les lignes du tour qui se déplient.
    - Une embuscade coupe la route : le chemin fait se raconte quand même, avant les coups.
    - Coût : le ciel du carnet se calcule sans lecture ; un tour de route lit une fois de plus les réglages de la partie.
+2. **Le repos, la cueillette et la chasse** (30 décembre 2026).
+   - Neuf sortes de faits (`faits/reposFr.ts`), et les trois approches d'une bête déjà typées. Les lignes gardent tous les chiffres.
+   - Une nuit se raconte selon l'heure du réveil et selon qu'on dort en chemin ; un sommeil trop court, de trop, coupé ou hanté a ses mots. Ce qui réveille se dit avant le réveil. Une halte se dit aussi.
+   - La cueillette suit ce qu'on cherchait. Une plante que le personnage ne reconnaît pas est comptée, jamais nommée ; un pays vide et un jet raté donnent le même fait.
+   - Un repos que la base a refusé, une pause trop courte : la ligne suffit.

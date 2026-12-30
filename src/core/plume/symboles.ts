@@ -134,7 +134,8 @@ export type SymboleDuCombat = keyof typeof SYMBOLES_DU_COMBAT;
 
 /**
  * Le temps long (V4-315), aux trois personnes du récit lui aussi (`tempsLong.ts`). `duree`, `jours`, `reste` : déjà en
- * mots ; `quand` : « le sixième jour » ; `marquant` : ce qu'on retient d'un voyage, « un pont emporté ».
+ * mots ; `quand` : « le sixième jour » ; `marquant` : ce qu'on retient d'un voyage, « un pont emporté » ;
+ * `trouvaille` : ce qu'on reconnaît d'une cueillette, « girolle, ail des ours ».
  */
 export const SYMBOLES_DU_TEMPS_LONG = {
   pc_route_depart: ["sujet", "jours", "@lieu"],
@@ -150,6 +151,19 @@ export const SYMBOLES_DU_TEMPS_LONG = {
   pc_route_bilan: ["sujet", "jours", "@lieu"],
   pc_route_temps: ["sujet"],
   pc_route_marquant: ["sujet", "quand", "marquant"],
+  pc_nuit: ["sujet"],
+  pc_nuit_courte: ["sujet"],
+  pc_nuit_de_trop: ["sujet"],
+  pc_reveil: ["sujet"],
+  pc_nuit_hantee: ["sujet"],
+  pc_pause: ["sujet"],
+  pc_cueillette: ["sujet", "trouvaille"],
+  pc_cueillette_etrange: ["sujet"],
+  pc_traque: ["sujet", "@bete"],
+  pc_approche: ["sujet"],
+  pc_approche_face: ["sujet"],
+  pc_approche_fuite: ["sujet"],
+  pc_depecage: ["sujet", "@bete"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type SymboleDuTempsLong = keyof typeof SYMBOLES_DU_TEMPS_LONG;
 

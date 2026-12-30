@@ -32,7 +32,7 @@ import { readGameSeed } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import type { Locale } from "@/src/i18n/request";
 import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
-import { estDuTempsLong } from "@/src/core/plume/tempsLong";
+import { estDuTempsLong, seRaconte } from "@/src/core/plume/tempsLong";
 import { direLaSceneDuTour, direLeTempsDuTour } from "@/src/server/services/sceneDite";
 import { lireLaPiece, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
@@ -253,7 +253,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
  * journal, une ou deux de plus et un événement.
  */
 async function raconterLaRouteCoupee(supabase: TypedClient, p: ParamsPresentsDuTour, scene: SceneState): Promise<void> {
-  if (!p.tempsLong?.some((f) => f.sorte.startsWith("route_"))) return;
+  if (!p.tempsLong?.some(seRaconte)) return;
   try {
     const [graine, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), derniersGestes(supabase, p.sessionId)]);
     const dites = await direLeTempsDuTour(supabase, p, { graine, faits: p.tempsLong, dejaDites: derniers.tempsLong });

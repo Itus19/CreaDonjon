@@ -81,3 +81,39 @@ describe("la route racontée (V4-315)", () => {
     expect(dire(faits({ sorte: "route_note", texte: "Ce lieu n'est pas sur la carte de ce monde." }))).toEqual([]);
   });
 });
+
+describe("le repos, la cueillette et la chasse (V4-315)", () => {
+  const cas: Record<string, FaitADire[]> = {
+    nuit: [{ sorte: "repos_long", moyen: { cle: "applique", nom: "" }, mesures: { heure: 7 }, texte: "Repos long." }],
+    "nuit en chemin": [{ sorte: "repos_long", moyen: { cle: "applique", nom: "" }, mesures: { heure: 6 }, circonstances: ["dehors"], texte: "Repos long." }],
+    "nuit trop courte": [{ sorte: "repos_long", moyen: { cle: "trop_court", nom: "" }, texte: "Moins de 8 heures." }],
+    "nuit de trop": [{ sorte: "repos_long", moyen: { cle: "trop_tot", nom: "" }, texte: "Déjà pris." }],
+    "nuit coupée": [{ sorte: "nuit_coupee", moyen: { cle: "nuit", nom: "Une porte claque dans la maison." }, mesures: { minutes: 180 }, texte: "…" }],
+    cauchemar: [{ sorte: "nuit_hantee", texte: "…" }],
+    pause: [{ sorte: "repos_court", issue: "reussite", texte: "…" }],
+    cueillette: [{ sorte: "cueillette", moyen: { cle: "mushrooms", nom: "girolle, ail des ours" }, issue: "reussite", mesures: { quantite: 1 }, texte: "Une heure…" }],
+    "cueillette vaine": [{ sorte: "cueillette", moyen: { cle: "fish", nom: "" }, issue: "echec", texte: "…" }],
+    bois: [{ sorte: "cueillette", moyen: { cle: "wood", nom: "bois mort" }, issue: "reussite", texte: "…" }],
+    eau: [{ sorte: "cueillette", moyen: { cle: "eau", nom: "" }, issue: "reussite", texte: "…" }],
+    traque: [{ sorte: "traque", issue: "reussite", cible: ref("elk", "élan"), texte: "…" }, { sorte: "approche_fuite", issue: "echec", mesures: { total: 8, dd: 12 } }],
+    depecage: [{ sorte: "depecage", issue: "reussite", cible: ref("elk", "élan"), texte: "…" }],
+  };
+  it.each(Object.entries(cas))("%s : une à trois phrases, sans chiffre, aux trois personnes", (nom, fs) => {
+    const vues = new Set<string>();
+    for (const personne of ["tu", "vous", "il"] as const)
+      for (let i = 0; i < 40; i++) {
+        const t = texte(faits(...fs), { personne, tour: `t${i}` });
+        expect(t).not.toMatch(/\d|[{}[\]|]| {2}|undefined|de élan/);
+        expect(t).toMatch(/^\p{Lu}/u);
+        vues.add(t);
+        if (i < 5 && process.env.LIRE) console.log(`${nom} | ${t}`);
+      }
+    expect(vues.size).toBeGreaterThanOrEqual(4);
+  });
+  it("ce qui réveille se dit avant le réveil", () => {
+    expect(texte(faits(...cas["nuit coupée"]!))).toMatch(/^Une porte claque/);
+  });
+  it("un repos refusé par la base ou une pause trop courte restent des lignes", () => {
+    expect(texte(faits({ sorte: "repos_court", issue: "echec", texte: "…" }, { sorte: "repos_non_applique", texte: "…" }))).toBe("");
+  });
+});
