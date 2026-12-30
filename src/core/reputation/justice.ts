@@ -88,6 +88,9 @@ export function affaireDeContrebande(loi: LoiDeLaVille, p: { gravite: DeedGravit
   return p.surPlace && affaire.statut === "attendue" ? { ...affaire, statut: "posee" } : affaire;
 }
 
+/** V4-339 — le personnage est pris là où la loi défend d'être : l'affaire du délit, `null` si la ville ne le punit pas. */
+export const affaireDuDelit = (loi: LoiDeLaVille, delit: Delit, p: { gravite: DeedGravity; palier?: PalierDeVie; heure: number; lieuId: string | null }): Affaire | null => (loi.peines[delit] === "tolerated" ? null : affaireDe(loi, delit, p));
+
 /** La garde a-t-elle mis la main sur la contrebande ? Oui quand le personnage paie ou se rend ; pas s'il l'achète ou s'enfuit. */
 export function saisitLaContrebande(a: Affaire, reponse: ReponseALaGarde, apres: Affaire | null): boolean {
   return a.delit === "smuggling" && (reponse === "payer" || reponse === "se_rendre" || (reponse === "partir" && a.peine === "banishment")) && apres?.statut !== "posee" && apres?.statut !== "recherchee";

@@ -1,4 +1,5 @@
 import "server-only";
+import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { isWikiHiddenKind } from "@/src/core/entities/systemKinds";
 import { cache } from "react";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -590,7 +591,8 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
       // ne suffit pas, chaque segment est filtre a son tour avant de
       // jamais quitter le serveur. Meme principe pour les entrees d'un
       // bloc `timeline` (V2-H2).
-      data: filterPersonalityAspirations(row.block_type, filterTimelineEntries(row.block_type, filterNoteTreeSegments(row.block_type, filterTextBlockSegments(row.block_type, row.data)))),
+      // V4-339 : et la page d'une ville y dit la loi, jamais l'envers.
+      data: blocSansLEnvers(row.block_type, filterPersonalityAspirations(row.block_type, filterTimelineEntries(row.block_type, filterNoteTreeSegments(row.block_type, filterTextBlockSegments(row.block_type, row.data))))) as Json,
       displayOrder: row.display_order,
     }))
     .sort((a, b) => a.displayOrder - b.displayOrder);

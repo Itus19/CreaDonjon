@@ -2642,6 +2642,17 @@
         "contester": "Contester"
       }
     },
+    "milieux": {
+      "titre": "Tes milieux",
+      "gestes": {
+        "seFairePresenter": "Trouver quelqu'un qui t'y mène",
+        "faireSesPreuves": "Faire tes preuves",
+        "porter": "Porter le paquet",
+        "cacher": "Cacher la personne",
+        "verser": "Verser la somme",
+        "frequenter": "Y aller"
+      }
+    },
     "reputation": {
       "chargement": "Chargement…",
       "erreur": "Ta réputation ne peut pas s'afficher.",

@@ -1,5 +1,8 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
+import { direLInterdit } from "@/src/i18n/enversFr";
+import { OU_CELA_VIT } from "@/src/i18n/milieuxFr";
+import { secretDeLEnvers } from "@/src/core/rules/secretDeLEnvers";
 import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, secretDuPouvoir, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/relations";
@@ -1039,7 +1042,7 @@ export async function buildSoloTurnContext(
         fichesIntimes(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsIntimes, unions, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
       )
     : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDuPouvoir(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDuPouvoir(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDeLEnvers(scene, params.playerEntityId, { interdit: direLInterdit, ou: OU_CELA_VIT }), ...secretDesNouvelles(scene), ...violence, ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);

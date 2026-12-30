@@ -3,7 +3,7 @@ import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
-import { affaireDeContrebande, avancerLAffaire, demandeLaLoi, phraseDeLExigence, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
+import { affaireDeContrebande, affaireDuDelit, avancerLAffaire, demandeLaLoi, phraseDeLExigence, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
 import { totalValueCp } from "@/src/core/rules/currency";
 import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
@@ -93,6 +93,21 @@ const palierVu = (scene: SceneState, pcEntityId: string) => {
 };
 /** Au-delà, ce n'est plus un petit arrangement. */
 const LOTS_D_UN_TRAFIC = 5;
+
+/**
+ * V4-339 (`specs/societes.md` §6.9) — le personnage est pris dans un lieu de
+ * l'ombre, ou à couvrir quelqu'un : la garde vient selon la loi du lieu, et il
+ * apprend cette loi à ses dépens. `poursuivi: false` : on l'a vu, et la ville
+ * ne punit pas ce délit. Coût : une écriture de facette quand il est poursuivi.
+ */
+export async function prisDansLOmbre(supabase: TypedClient, p: QuiEtOu & { scene: SceneState; delit: Delit; grave: boolean }): Promise<{ scene: SceneState; poursuivi: boolean }> {
+  const ici = villeDeLaLoi(p.scene);
+  const palier = palierVu(p.scene, p.pcEntityId);
+  const affaire = ici && affaireDuDelit(ici.loi, p.delit, { gravite: p.grave ? "notable" : "mineur", heure: p.scene.time.day * 24 + p.scene.time.hour, lieuId: p.scene.locationId, ...(palier ? { palier } : {}) });
+  if (!ici || !affaire) return { scene: p.scene, poursuivi: false };
+  await apprendre(supabase, p, ici.cityId, [p.delit]);
+  return { scene: avecJustice(p.scene, retenirLAffaire(p.scene.justice, ici.cityId, affaire)), poursuivi: true };
+}
 
 /** Ce qu'on retient d'un trafic découvert : le haut fait, et la loi de la ville apprise à ses dépens. */
 async function laisserUneTrace(supabase: TypedClient, p: { ou: ScenaDuHautFait; cityId: string; lots: number; phrase: string; poursuivi: boolean }): Promise<void> {

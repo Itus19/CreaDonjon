@@ -1,9 +1,10 @@
 import "server-only";
+import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { referencesDeFiche } from "@/src/core/entities/referencesDeFiche";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { filterBlocks, filterSegments, type VisibilityLevel } from "@/src/core/visibility";
+import { filterBlocks, filterSegments, isAdminViewer, type VisibilityLevel } from "@/src/core/visibility";
 import { applyInlineImageVisibility, inlineImageIdsIn } from "@/src/core/images/inlineImage";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import type { BlockDisplay } from "@/src/core/schemas/blocks/envelope";
@@ -229,6 +230,8 @@ const getPlayerVisibleBlocks = cache(async function getPlayerVisibleBlocks(
       displayOrder: row.display_order,
     }))
     .sort((a, b) => a.displayOrder - b.displayOrder);
+  // V4-339 (règle 5) : hors MJ, la page d'une ville dit la loi, jamais l'envers.
+  if (!isAdminViewer(viewer)) for (const b of visible) b.data = blocSansLEnvers(b.blockType, b.data) as Json;
   // V4-95 (règle 5) : un objet magique non identifié part déguisé, sauf pour le MJ d'une table.
   const deguises = await Promise.all(
     visible.map(async (b) => (b.blockType === "inventory" ? { ...b, data: await inventaireVisible(supabase, { worldId, entityId: entity.id, userId, data: b.data }) } : b))

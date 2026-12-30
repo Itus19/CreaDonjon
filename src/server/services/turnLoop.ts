@@ -155,6 +155,7 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
+import { suivreLesMilieux } from "@/src/server/services/milieux";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
@@ -1947,6 +1948,10 @@ async function appliquerLeTour(
         const intime = await suivreLIntime(supabase, { ...qui, scene: maison.scene });
         scene = intime.scene;
         faitsDeLaJustice.push(...maison.faits, ...intime.faits);
+        // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
+        const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
+        scene = milieux.scene;
+        faitsDeLaJustice.push(...milieux.faits);
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
         console.error("Intime du lieu non suivi", e);

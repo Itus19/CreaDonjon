@@ -1,4 +1,5 @@
 import "server-only";
+import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { withInterestFacades } from "@/src/server/services/interestFacades";
 import { personalityForNonGm, zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -119,6 +120,8 @@ export async function listVisibleBlocks(
     visible.map(async (row) => {
       const bloc = toVisibleBlock(row);
       let filtre = !mj && row.created_by !== userId && row.block_type === "personality" ? personalityDataForNonGm(row.data) : bloc.data;
+      // V4-339 (règle 5) : hors MJ, la page d'une ville dit la loi, jamais l'envers.
+      if (!mj) filtre = blocSansLEnvers(row.block_type, filtre) as Json;
       // V4-95 (règle 5) : un objet magique non identifié part déguisé, sauf pour le MJ d'une table.
       if (row.block_type === "inventory") filtre = await inventaireVisible(supabase, { worldId, entityId, userId, data: row.data });
       return { ...bloc, data: filtre, ...(row.created_by !== userId ? { nonAuteur: true } : {}) };
