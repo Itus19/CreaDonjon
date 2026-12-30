@@ -32,6 +32,7 @@ Approfondir V4-269 (concevoir les coutumes) ─▶ V4-270 (simulation) ─▶ V4
             V4-272 (mœurs de départ, avec V4-269)
             V4-273 (concevoir le fil de vie) ─▶ V4-274
             V4-275 (le savoir comme monnaie, à tout moment)
+            V4-276 (concevoir les lois et la contestation) ─▶ V4-277
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```
@@ -58,3 +59,5 @@ Les conceptions (Fable) peuvent partir tout de suite ; leur code attend le banc.
 | [V4-273](273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance |
 | [V4-274](274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
+| [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☐ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
+| [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
