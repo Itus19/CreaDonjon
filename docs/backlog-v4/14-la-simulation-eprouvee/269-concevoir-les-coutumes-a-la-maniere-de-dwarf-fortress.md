@@ -30,6 +30,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Le gel** (V4-261) : dire si c'est une extension de la couche `moeurs` (permise) ou une couche nouvelle (elle attend).
 - Soumettre à l'auteur la liste des valeurs, des pratiques et des portraits nommés, avec un exemple simple et un exemple complexe.
 
+**Le calendrier et les fêtes** (tour d'horizon du 30 décembre). Presque rien dans le noyau ne dit quand un peuple fête, jeûne, se rassemble ou chôme. Les formes culturelles de ce ticket ont une date : fêtes des saisons, jours des morts, foires (V4-215), jeux et joutes, jours de vote ou d'assemblée (V4-276). Elles se rangent dans le calendrier de la partie et se voient en ville ce jour-là.
+
 **Critères d'acceptation**
 - [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-270 et V4-271.
 - [ ] Les trois listes validées par l'auteur.
