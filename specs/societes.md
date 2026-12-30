@@ -2347,6 +2347,8 @@ Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au ca
 
 **La maison d'aventure** est une onzième institution de ville, `adventurers_hall`, ajoutée à la fin du catalogue (l'ordre gardé ne change pas). Elle naît d'un fait que le moteur tient déjà : une ville qui a répondu **deux fois en vingt ans** à une menace par la prime (`bounty`), ou qui a une bande ou un lieu d'aventure à moins de deux jours depuis dix ans, garde son panneau. La cause s'écrit au journal (« après la seconde prime sur les morts du gué, le conseil a laissé le panneau »). Sa force, de 0 à 1 comme toute institution, monte d'un pas à chaque prime payée et s'use de 0,05 par décennie sans menace : une région pacifiée perd sa maison en deux générations.
 
+*Fait (V4-352, lot 1) :* l'histoire simulée ne connaît pas la prime ; une bande chassée des routes de la ville en tient lieu, et seule la ville d'origine d'une bande de dix ans garde son panneau. Les lieux d'aventure n'y comptent pas : ils se déduisent après l'histoire.
+
 **La guilde** est un corps au sens du §3.5, de genre `adventurers_guild`, ajouté à la fin de la liste des corps. La règle du §3.5 s'applique telle quelle : la même institution forte (0,5 ou plus) dans trois villes de deux États, reliées, depuis vingt ans, se donne un siège. Avant cela, chaque maison est seule, et son rang ne vaut que chez elle.
 
 **Sa place dans chaque État** se déduit, première ligne vraie :

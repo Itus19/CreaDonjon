@@ -170,6 +170,14 @@ export const INSTITUTIONS = I({
     traces: ["raiding", "hidden_resistance"], contraires: [],
     effets: { revolte: 1.1 }, membres: { malfrat: 0.7, garde: 0.05, marchand_ambulant: 0.1, joueur: 0.15 }, cachee: true,
   },
+  // V4-352 — ni crise ni terreau : elle naît des bandes chassées, si le réglage `guilde` du monde le permet.
+  adventurers_hall: {
+    nom: "Maison d'aventure", classe: "arms",
+    usage: "une maison y affiche les primes, et qui n'a peur de rien vient y chercher de l'ouvrage",
+    interet: "que le danger ne manque pas, et que les primes soient payées",
+    traces: [], contraires: [],
+    effets: {}, membres: { voyageur: 0.3, garde: 0.05, marchand_ambulant: 0.05, malfrat: 0.05 },
+  },
 });
 export type CleDInstitution = keyof typeof INSTITUTIONS;
 export const CLES_D_INSTITUTIONS = Object.keys(INSTITUTIONS) as CleDInstitution[];
@@ -188,7 +196,7 @@ export const PHRASE_DE_FIN: Record<FinDInstitution, string> = {
 };
 
 /** Ce qui l'a fait naître sans crise. */
-export const ORIGINES_D_INSTITUTION = ["crisis", "wealth", "custom"] as const;
+export const ORIGINES_D_INSTITUTION = ["crisis", "wealth", "custom", "bounty"] as const;
 export type OrigineDInstitution = (typeof ORIGINES_D_INSTITUTION)[number];
 
 // ——— Au présent ——————————————————————————————————————————————————————————————

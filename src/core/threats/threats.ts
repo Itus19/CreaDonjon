@@ -314,17 +314,20 @@ export function germerUneMenace(
 
 /** L'appel à un temple ne tient à aucun chiffre du régime : il pèse comme une volonté moyenne. */
 const VOLONTE_DU_TEMPLE = 15;
+/** Ce que chaque degré de force d'une maison d'aventure ajoute à la volonté de payer une prime. */
+const VOLONTE_PAR_FORCE = 3;
 
 /**
  * Ce que la ville répond, selon son régime et ses moyens : une milice
  * (stabilité > 0), une prime (prospérité > 0), un temple (un notable du
  * clergé), la fuite (cohésion < −30), le déni (corruption ou emprise > 30).
- * La plus forte volonté l'emporte ; `null` : personne ne réagit.
+ * La plus forte volonté l'emporte ; `null` : personne ne réagit. V4-352 :
+ * `maison`, la force (1 à 10) de sa maison d'aventure, où la prime a son guichet.
  */
-export function reponseDeLaVille(regime: RegimeValues, notables: readonly { archetype?: string | null }[]): TownResponse | null {
+export function reponseDeLaVille(regime: RegimeValues, notables: readonly { archetype?: string | null }[], maison = 0): TownResponse | null {
   const volontes: [TownResponse, number][] = [
     ["militia", regime.stability],
-    ["bounty", regime.prosperity],
+    ["bounty", maison > 0 ? Math.max(0, regime.prosperity) + VOLONTE_PAR_FORCE * maison : regime.prosperity],
     ["temple", notables.some((n) => n.archetype === "pretre") ? VOLONTE_DU_TEMPLE : 0],
     ["flight", -30 - regime.cohesion],
     ["denial", Math.max(regime.corruption, regime.grip) - 30],
@@ -371,6 +374,8 @@ const ENLEVE: ReadonlySet<ThreatKind> = new Set(["lair", "spreading_cult", "curs
 export interface VilleDeLaMenace {
   regime: RegimeValues;
   notables: readonly { archetype?: string | null }[];
+  /** V4-352 — la force de sa maison d'aventure (1 à 10) ; absente : elle n'en a pas. */
+  maison?: number;
 }
 
 function entrerDansLEtape(state: ThreatState, stage: number, ville: VilleDeLaMenace, week: number): ThreatStep {
@@ -391,7 +396,7 @@ function entrerDansLEtape(state: ThreatState, stage: number, ville: VilleDeLaMen
     victims: [...state.victims, ...victims.map((v) => v.personId)].slice(-40),
   };
   // La ville ne réagit qu'aux premières victimes, puis à chaque aggravation : des bêtes mortes n'émeuvent personne.
-  const response = reponseDeLaVille(ville.regime, ville.notables);
+  const response = reponseDeLaVille(ville.regime, ville.notables, ville.maison);
   if (response) {
     const accord = ACCORDS[response];
     const chance = accord === null ? 0 : accord.includes(state.kind) ? CHANCE_ACCORDEE : CHANCE_DE_BASE;
@@ -472,6 +477,8 @@ export interface EntreeDesMenaces {
   /** Les causes de l'histoire ; celles des cultes aboutis se relisent chaque semaine. */
   causes: readonly CauseDeMenace[];
   regime: RegimeValues;
+  /** V4-352 — la force de la maison d'aventure de la ville (1 à 10), s'il y en a une. */
+  maison?: number;
   /** Les genres dont le ruleset a des créatures. */
   possibles: ReadonlySet<ThreatKind>;
   density: IntrigueDensity;
@@ -486,7 +493,7 @@ export function semaineDesMenaces(
   let bloc = p.bloc;
   for (const m of menaces) {
     if (m.state.siteId !== entree.ville.cityId) continue;
-    const pas = avancerLaMenace(m.state, { regime: entree.regime, notables: p.notables }, p.semaine);
+    const pas = avancerLaMenace(m.state, { regime: entree.regime, notables: p.notables, ...(entree.maison ? { maison: entree.maison } : {}) }, p.semaine);
     if (pas.events.length === 0) continue;
     m.state = pas.state;
     m.events.push(...pas.events);

@@ -1,5 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { Aisance } from "./condition";
+import { formeDeLaMaison, USAGE_DE_LA_FORME } from "./guilde";
 import { deriveSeed } from "./seed";
 import { CLASSES, INSTITUTIONS, type Classe, type CleDInstitution, type InstitutionPresente, type OrigineDInstitution, type SocietePresente } from "./societe";
 
@@ -35,7 +36,7 @@ export function classesEnMots(s: SocietePresente): string[] {
     .map((x) => x.mot);
 }
 
-const DE_L_ORIGINE: Record<OrigineDInstitution, string> = { crisis: "née d'une crise", wealth: "née de la richesse de la ville", custom: "née de l'usage" };
+const DE_L_ORIGINE: Record<OrigineDInstitution, string> = { crisis: "née d'une crise", wealth: "née de la richesse de la ville", custom: "née de l'usage", bounty: "née des primes payées contre les bandes" };
 const DU_POIDS = (force: number): string => (force >= 8 ? "rien ne se fait sans son accord" : force >= 5 ? "elle compte" : "elle pèse peu");
 
 export const nomDeLInstitution = (cle: CleDInstitution): string => INSTITUTIONS[cle].nom;
@@ -43,9 +44,11 @@ export const nomDeLInstitution = (cle: CleDInstitution): string => INSTITUTIONS[
 export const origineDeLInstitution = (x: InstitutionPresente): string => `${DE_L_ORIGINE[x.origin]} en l'an ${x.since} ; ${DU_POIDS(x.force)}`;
 
 /** Réservé au MJ : les classes, leurs tensions et les institutions, avec ce que chacune veut. Vide pour une ville sans rien à en dire. */
-export function phraseDeLaSociete(s: SocietePresente): string {
+export function phraseDeLaSociete(s: SocietePresente, ville?: Pick<SettlementBlockData, "population" | "zone">): string {
   const classes = classesEnMots(s);
-  const institutions = s.institutions.map((x) => `${INSTITUTIONS[x.key].nom} (${origineDeLInstitution(x)}) : ${INSTITUTIONS[x.key].usage} ; ce qu'elle veut : ${INSTITUTIONS[x.key].interet}.`);
+  // V4-352 : un panneau, un comptoir ou une salle ne se vivent pas de même.
+  const usage = (x: InstitutionPresente) => (x.key === "adventurers_hall" && ville ? USAGE_DE_LA_FORME[formeDeLaMaison(ville, x.force)] : INSTITUTIONS[x.key].usage);
+  const institutions = s.institutions.map((x) => `${INSTITUTIONS[x.key].nom} (${origineDeLInstitution(x)}) : ${usage(x)} ; ce qu'elle veut : ${INSTITUTIONS[x.key].interet}.`);
   return [classes.length > 0 ? `${majuscule(classes.join(", et "))}.` : "", ...institutions].filter((x) => x !== "").join(" ");
 }
 

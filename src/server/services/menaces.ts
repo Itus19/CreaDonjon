@@ -8,6 +8,7 @@ import type { FaitProche } from "@/src/core/rules/tamisDuPresent";
 import { demandeDeLaMenace, demandeurPresent, faitDeLaMenace, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche } from "@/src/core/threats/contact";
 import { genresPossibles } from "@/src/core/threats/creatures";
 import { causesDeMenace, detruireLaSource, THREAT_KINDS, tuerSesCreatures, type EntreeDesMenaces, type InstantaneDesMenaces, type MenaceDuRattrapage, type ThreatEvent, type ThreatKind, type ThreatState, type ThreatStep } from "@/src/core/threats/threats";
+import type { SocietePresente } from "@/src/core/worldgen/societe";
 import type { SceneState } from "@/src/core/rules/scene";
 import { sceneCalendarDate } from "@/src/core/rules/scene";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
@@ -88,6 +89,8 @@ export function entreeDesMenaces(p: {
   lues: readonly MenaceLue[];
   intrigues: readonly { id: string; state: IntrigueState }[];
   regime: RegimeValues;
+  /** La société de la ville au présent, déjà lue avec son bloc. */
+  societe: SocietePresente | undefined;
   density: IntrigueDensity;
 }): EntreeDesMenaces {
   const ville = { cityId: p.city.cityId, siteId: p.siteId ?? null, name: p.city.cityName };
@@ -97,6 +100,7 @@ export function entreeDesMenaces(p: {
     ids: p.lues.map((m) => m.block.entity_id),
     causes: causesDeMenace(p.instantane, ville, p.intrigues),
     regime: p.regime,
+    maison: p.societe?.institutions.find((x) => x.key === "adventurers_hall")?.force,
     // Le ruleset n'est lu que si une menace naît (`genresDuRuleset`) : c'est rare, et le catalogue des monstres est gros.
     possibles: new Set(THREAT_KINDS),
     density: p.density,
