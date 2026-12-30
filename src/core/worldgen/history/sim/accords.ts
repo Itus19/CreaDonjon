@@ -7,7 +7,7 @@ import { forceDe, rancuneContre, sourcesDeRancune } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { gouteLaForce } from "./moeurs";
-import { defenseDe, lies, pacteEntre, protege, rompre, sceller, type GenreGarde, type PacteSim } from "./pactes";
+import { defenseDe, lies, pacteEntre, protege, rompre, sceller, tientParole, type GenreGarde, type PacteSim } from "./pactes";
 import type { TravailPolitique } from "./politique";
 
 /**
@@ -164,11 +164,11 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
   };
 
   for (let a = 0; a < S; a++) {
-    if ((year - state.startYear + a) % PAS !== 1 || !vit(a) || state.guerres.suzerain[a]! >= 0 || protege(state, a)) continue;
+    if ((year - state.startYear + a) % PAS !== 1 || !vit(a) || state.guerres.suzerain[a]! >= 0 || protege(state, a) || !tientParole(state, a, year, graine)) continue;
     if (Co.tirage(graine, 8_000_000 + a, 0) >= CHANCE_DE_SIGNER) continue;
     if (d.pactes.length >= PACTES_MAX) return;
     // Le voisin le mieux disposé d'abord.
-    const autres = Array.from({ length: S }, (_, b) => b).filter((b) => b !== a && vit(b) && voisins(a, b) && !enGuerre(a, b) && !protege(state, b)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
+    const autres = Array.from({ length: S }, (_, b) => b).filter((b) => b !== a && vit(b) && voisins(a, b) && !enGuerre(a, b) && !protege(state, b) && tientParole(state, b, year, graine)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
     for (const b of autres) {
       const n = naissance(a, b);
       if (!n) continue;

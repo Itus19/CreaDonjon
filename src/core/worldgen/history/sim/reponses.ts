@@ -9,6 +9,7 @@ import { idOf, type Cause, type SimEvent } from "./journal";
 import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
 import { melangerReligions, schismesDeLAnDernier } from "./religions";
+import { oubliDesSavoirs } from "./maisons";
 import { effetDesInstitutions } from "./societe";
 import { compterLeScandale, jugementsDuPeuple } from "./scandales";
 
@@ -519,7 +520,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     if (liste.length === 0) continue;
     const usure = PAS_DES_TRACES * USURE * (p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
     let oublie = false;
-    const oubli = effetDesInstitutions(state, i, "savoirs");
+    const oubli = effetDesInstitutions(state, i, "savoirs") * oubliDesSavoirs(state, i);
     for (const x of liste) {
       // V4-39 : une école garde les savoirs que la ville a appris ; un tribunal de la foi les use.
       x[1] -= SAVOIR[x[0]] ? usure * oubli : usure;

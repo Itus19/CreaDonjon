@@ -45,7 +45,7 @@ function deuxEtats() {
   state.economie.tresor[b] = 1;
   const vus: { event: HistoryEvent; cause?: Cause }[] = [];
   const passer = (annees = 1) => {
-    for (let k = 0; k < annees; k++) stepApprovisionnement(state, ++state.year, monde, tp, (event, cause) => vus.push({ event, ...(cause ? { cause } : {}) }));
+    for (let k = 0; k < annees; k++) stepApprovisionnement(state, ++state.year, 777, monde, tp, (event, cause) => vus.push({ event, ...(cause ? { cause } : {}) }));
   };
   const siens = () => vus.filter((v) => "stateIds" in v.event && v.event.stateIds[0] === state.states[a]!.id).map((v) => v.event);
   const derniere = () => siens().filter((e) => e.kind === "pact_broken").at(-1);
