@@ -137,6 +137,19 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **En somme** : un tour joué lit environ **260 requêtes et 2 Mo** en moyenne, écran compris (JSON en clair ; ce qui sort de Supabase est compressé). Cent jours font 1 306 tours. Les règles, qui ne changent pas en cours de partie, font le tiers de ce total : c'est le premier endroit où gagner.
 - **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font 338 000 requêtes et 2,7 Go par passage, qui videraient le plan gratuit en une fois.
 
+### Ce que coûte le journal d'une longue partie (V4-374)
+
+*Mesuré le 30 décembre* contre une base locale, sur 2 500 événements inventés (500 tours, une scène de 21 Ko relevée à chaque tour, comme après cent jours au banc). Avant, chacune de ces lectures demandait tout le journal, et n'en recevait que les mille premiers événements (environ 4,4 Mo).
+
+| Lecture | Quand | Requêtes | Ko lus |
+|---|---|---|---|
+| Tout le journal | plus jamais dans un tour | 3 | 11 030 |
+| Ouvrir le fil, ou remonter de quarante tours | à l'ouverture, au bouton | 2 à 3 | 900 |
+| Relire la fin du fil | après chaque geste | 2 | 22 |
+| « Annuler ce tour », ouvrir un combat | au geste | 2 | 110 |
+| Les quêtes | une offre, une réponse, un tour qui parle à quelqu'un | 1 | 10 |
+| L'écran de fin, la relève | une fois | 3 | 1 380 |
+
 ### Ce que consomment les règles jouables (V3.1-129 à 132)
 
 - **Ouvrir une fiche de personnage** : une lecture de plus (`entity_active_effects` du personnage), dans la même vague que la fiche et ses blocs.

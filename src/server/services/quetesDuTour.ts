@@ -28,7 +28,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
-import { listSessionEvents } from "@/src/server/repos/sessions";
+import { listJournalDesQuetes } from "@/src/server/repos/sessions";
 import { absentsDontParler } from "@/src/server/services/absents";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
@@ -377,7 +377,7 @@ async function decider(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, 
   const [graine, blocs, events] = await Promise.all([
     readGameSeed(supabase, p.campaignId),
     UUID.test(adresse.id) ? listBlocksByTypesForEntities(supabase, [adresse.id], ["statblock"]) : [],
-    listSessionEvents(supabase, p.sessionId).then(journal),
+    listJournalDesQuetes(supabase, p.sessionId).then(journal),
   ]);
   const fiche = zStatblockBlockData.safeParse(blocs[0]?.data).data;
   return offreDuTour({

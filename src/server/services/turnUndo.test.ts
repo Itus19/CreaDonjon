@@ -28,6 +28,8 @@ vi.mock("@/src/server/repos/campaigns", () => ({
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ death_saves: { success: 0, fail: partie.echecsDeMort } }) }));
 vi.mock("@/src/server/repos/sessions", () => ({
   getOpenSessionForCampaign: async () => ({ id: "sess" }),
+  debutDesDerniersTours: async () => null,
+  listSessionEventsDepuis: async () => journal,
   listSessionEvents: async () => journal,
   nextEventSeq: async () => 5,
   insertSessionEvent: async () => ({ id: "undo" }),

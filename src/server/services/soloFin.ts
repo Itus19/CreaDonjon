@@ -8,7 +8,8 @@ import { d20Average, d20Histogram, playerTitles, type PlayerTitle } from "@/src/
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getEntityById, listEntitiesByIds } from "@/src/server/repos/entities";
-import { getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq, type SessionEventRow } from "@/src/server/repos/sessions";
+import { getOpenSessionForCampaign, insertSessionEvent, listJournalDUneVie, nextEventSeq } from "@/src/server/repos/sessions";
+import { versJournal } from "@/src/server/services/finDuJournal";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listEntityCombatLines } from "@/src/server/repos/combats";
 import { countFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -77,8 +78,6 @@ export async function personnageDuJoueur(
   return { entityId, worldId: campagne.world_id, mortDefinitive: reglages.solo_permadeath, sourceWorldId: reglages.source_world_id };
 }
 
-const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
-
 /** Le dernier épilogue encore valable : une annulation qui défait la mort l'emporte avec elle. */
 function epilogueDuJournal(journal: JournalEvent[]): string | null {
   const defaits = undoneEventIds(journal);
@@ -116,7 +115,7 @@ async function lireFinEtMoments(
     getSceneState(supabase, params.campaignId),
     getOpenSessionForCampaign(supabase, params.campaignId),
   ]);
-  const journal = session ? (await listSessionEvents(supabase, session.id)).map(versJournal) : [];
+  const journal = session ? (await listJournalDUneVie(supabase, session.id)).map(versJournal) : [];
   const chronique = chroniqueDuJournal(journal, { pjId: qui.entityId, maintenant: scene });
 
   const [rolls, economie, tiers, lignes, decouvertes, nommes, compagnons, heritiers] = await Promise.all([

@@ -46,7 +46,7 @@ import { getBlockById, listBlocksByTypeForEntities, listBlocksOfTypeForWorld } f
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { insertSessionEvent, listSessionEvents, nextEventSeq } from "@/src/server/repos/sessions";
+import { insertSessionEvent, listJournalDesQuetes, nextEventSeq } from "@/src/server/repos/sessions";
 import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
 import { createEntity } from "@/src/server/services/entities";
 import { discoverEntity } from "@/src/server/services/discoveries";
@@ -81,7 +81,7 @@ const graineDeQuete = (campaignId: string, title: string) => deriveSeed(0, campa
 
 export type OffrirQueteResultat = { ok: true; blockId: string; title: string; etapes: string[] } | { ok: false; raison: RefusDeQuete | "interdit" | "sans_scene" | "introuvable" | "donneur_non_ancre" };
 
-export const journal = (rows: Awaited<ReturnType<typeof listSessionEvents>>): JournalEvent[] =>
+export const journal = (rows: Awaited<ReturnType<typeof listJournalDesQuetes>>): JournalEvent[] =>
   rows.map((r) => ({ id: r.id, seq: r.seq, kind: r.kind, actor: r.actor, payload: (r.payload as Record<string, unknown> | null) ?? {} }));
 
 export async function estLeMjDeLaPartie(supabase: TypedClient, campaignId: string, userId: string): Promise<boolean> {
@@ -136,7 +136,7 @@ export async function offrirQuete(
     const valide = validerOffreExistante(data.data, presentIds, params.offre.affichee === true);
     if (!valide.ok) return valide;
     // Déjà sur une carte qui attend sa réponse : on ne pose pas une seconde carte.
-    if (offresEnAttente(journal(await listSessionEvents(supabase, params.sessionId))).some((o) => o.blockId === bloc.id)) return { ok: false, raison: "deja_proposee" };
+    if (offresEnAttente(journal(await listJournalDesQuetes(supabase, params.sessionId))).some((o) => o.blockId === bloc.id)) return { ok: false, raison: "deja_proposee" };
     const title = (bloc.display as { label?: string } | null)?.label ?? "";
     // Une quête du wiki ne dit pas son enjeu : sérieux par défaut. Sa somme écrite au bloc reste la promesse de départ.
     const budget = budgetDuDonneur({ seed: graineDeQuete(params.campaignId, title), stakes: "serieux", wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
@@ -243,7 +243,7 @@ export async function repondreAOffreDeQuete(
   params: { campaignId: string; sessionId: string; callerId: string; decision: "accept" | "refuse"; blockId: string | null }
 ): Promise<ReponseResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
-  const enAttente = offresEnAttente(journal(await listSessionEvents(supabase, params.sessionId)));
+  const enAttente = offresEnAttente(journal(await listJournalDesQuetes(supabase, params.sessionId)));
   const offre = params.blockId ? enAttente.find((o) => o.blockId === params.blockId) : enAttente.at(-1);
   if (!offre) return { ok: false, raison: "aucune_offre" };
 
@@ -283,7 +283,7 @@ export async function repondreAOffreDeQuete(
 
 /** Y a-t-il une offre en attente ? Lu seulement quand la phrase ressemble à une réponse : une lecture du journal. */
 export async function aUneOffreEnAttente(supabase: TypedClient, sessionId: string): Promise<boolean> {
-  return offresEnAttente(journal(await listSessionEvents(supabase, sessionId))).length > 0;
+  return offresEnAttente(journal(await listJournalDesQuetes(supabase, sessionId))).length > 0;
 }
 
 /**
@@ -522,7 +522,7 @@ async function offrirUnCadeau(
 ): Promise<string | null> {
   const giverId = params.data.giver?.kind === "entity" ? params.data.giver.id : null;
   if (!giverId || sommeConvenue(params.data) !== null) return null;
-  const tire = lireBudget(journal(await listSessionEvents(supabase, params.sessionId)), params.blockId);
+  const tire = lireBudget(journal(await listJournalDesQuetes(supabase, params.sessionId)), params.blockId);
   if (!tire) return null;
   const montant = cadeauDeReconnaissance({ budget: tire.budget, attitude: await attitudeEnvers(supabase, params.worldId, giverId, params.playerEntityId), seed: graineDeQuete(params.campaignId, params.title) });
   if (montant === null) return null;
@@ -553,7 +553,7 @@ async function trouverNegociation(supabase: TypedClient, params: { worldId: stri
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return null;
   const presents = new Set(presentsIci(scene).map((p) => p.entityId));
-  const events = journal(await listSessionEvents(supabase, params.sessionId));
+  const events = journal(await listJournalDesQuetes(supabase, params.sessionId));
   const retenir = (bloc: CibleDeNegociation["bloc"], data: QuestBlockData): CibleDeNegociation | null => {
     const giverId = data.giver?.kind === "entity" ? data.giver.id : null;
     if (!giverId || !presents.has(giverId) || dejaNegociee(events, bloc.id)) return null;

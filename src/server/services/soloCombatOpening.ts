@@ -8,7 +8,7 @@ import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { agresseurCache, campsDuCombat, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
+import { agresseurCache, campsDuCombat, dernierGeste, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
 import { rollInitiative } from "@/src/core/rules/combat";
 import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -35,7 +35,7 @@ import { creaturesDansLeurAntre, lieuEtParents, MARQUE_ANTRE, profilLegendaire, 
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { addEntityParticipant, deleteCombatById, initiativeForParticipant, setCombatStatus } from "@/src/server/services/combats";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
-import { listSessionEvents } from "@/src/server/repos/sessions";
+import { finDuJournal, versJournal } from "@/src/server/services/finDuJournal";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 
@@ -70,7 +70,7 @@ export interface CombatOuvert {
  * Coût (docs/QUOTAS.md) : une fois par combat, quatre lectures groupées
  * (attitudes envers l'agresseur, envers la cible, tempéraments, visions du
  * monde pour le but et le moral de l'ADR 0122), deux pour savoir si
- * l'agresseur est caché (son état de jeu, le journal de la séance), puis une
+ * l'agresseur est caché (son état de jeu, les derniers tours du journal), puis une
  * écriture par participant. Rien à chaque tour.
  */
 export async function ouvrirCombatSolo(
@@ -151,10 +151,10 @@ export async function ouvrirCombatSolo(
   );
   // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
-  const [etatAgresseur, journal] = await Promise.all([getEntityRuntimeState(supabase, params.actorEntityId, params.campaignId), listSessionEvents(supabase, sessionId)]);
+  const [etatAgresseur, journal] = await Promise.all([getEntityRuntimeState(supabase, params.actorEntityId, params.campaignId), finDuJournal(supabase, sessionId, (j) => dernierGeste(j) !== null)]);
   const cache = agresseurCache({
     conditions: etatAgresseur.conditions,
-    journal: journal.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} })),
+    journal: journal.map(versJournal),
   });
   const surpris = new Set(surprisDuCombat({ camps, agresseurId: params.actorEntityId, presents, agresseurCache: cache }));
 
