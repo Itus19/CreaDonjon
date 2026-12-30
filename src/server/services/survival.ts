@@ -1,4 +1,6 @@
 import "server-only";
+import type { FaitNarrable, Ref } from "@/src/core/plume/fait";
+import { dire, recevoir } from "@/src/server/services/recueilDesFaits";
 import type { WorldCapabilities } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { estUnPiedDuSac } from "@/src/core/nature/sac";
@@ -98,11 +100,16 @@ export async function repasDuTour(
     jetCon: () => number;
     /** V4-172 (Autosubsistance) : les capacités de monde du personnage (`sustenance.none`). */
     capacites?: WorldCapabilities;
+    /** V4-303 : le personnage, pour les faits typés. */
+    acteur?: Ref;
     /** V4-77 : où et quand, pour la plante prise pour une autre qu'on avale ; son monde apprend son vrai nom. */
     plantes: { worldId: string; scene: Pick<SceneState, "time" | "locationId"> };
   }
 ): Promise<{ etat: SurvieEtat; epuisement: number; faits: string[]; repas: Apport }> {
-  const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon, params.capacites);
+  const journees: FaitNarrable[] = [];
+  const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon, params.capacites, journees);
+  const acteur = params.acteur;
+  recevoir(journees.map((f) => ({ ...f, ...(acteur ? { acteur } : {}) })));
   let etat = rattrapage.etat;
   const faits = [...rattrapage.faits];
   const repas: Apport = repasEcrit(params.texte, params.achat) ?? { eauL: 0, nourritureKg: 0 };
@@ -119,7 +126,7 @@ export async function repasDuTour(
       } else {
         etat = consommer(etat, { nourritureKg: PORTIONS.ration });
         repas.nourritureKg += PORTIONS.ration;
-        faits.push("Avant de dormir, une ration est mangée.");
+        faits.push(dire({ sorte: "repas_du_soir", ...(acteur ? { acteur } : {}), moyen: { cle: "ration", nom: "une ration est mangée" } }));
       }
     } else if (apport.nourritureKg > 0 && porte.cueilli) {
       // V4-76 : seulement ce qui manque à la journée, dans ce que le personnage a cueilli.
@@ -128,13 +135,13 @@ export async function repasDuTour(
       if (suites !== null) {
         etat = consommer(etat, { nourritureKg: qty * PORTIONS.repas });
         repas.nourritureKg += qty * PORTIONS.repas;
-        faits.push(`Avant de dormir, ${qty > 1 ? `${qty} portions sont mangées` : "une portion est mangée"} : ${porte.cueilli.nom}.`, ...suites);
+        faits.push(dire({ sorte: "cueillette_mangee", ...(acteur ? { acteur } : {}), moyen: { cle: porte.cueilli.id, nom: porte.cueilli.nom }, mesures: { quantite: qty } }), ...suites);
       }
     }
     if (apport.eauL > 0) {
       etat = consommer(etat, { eauL: apport.eauL });
       repas.eauL += apport.eauL;
-      faits.push("Avant de dormir, l'outre est bue.");
+      faits.push(dire({ sorte: "repas_du_soir", ...(acteur ? { acteur } : {}), moyen: { cle: "outre", nom: "l'outre est bue" } }));
     }
   }
   return { etat, epuisement: rattrapage.epuisement, faits, repas };

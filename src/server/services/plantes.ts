@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire, lePersonnage } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { SeededRng } from "@/src/core/dice/rng";
@@ -93,7 +95,8 @@ export function testDeNature(ctx: Pick<CharacterActionContext, "sheet" | "invent
 // ——— Le poison, et ce qu'il apprend ———
 
 /** « de la » ou « du » ne se devine pas : le nom reste seul, entre guillemets. */
-const cetait = (v: Pick<VraiePlante, "label">, sosie: string | null) => (sosie ? `Ce n'était pas « ${sosie} » mais « ${v.label} ».` : `La plante inconnue est « ${v.label} ».`);
+const cetait = (v: Pick<VraiePlante, "species" | "label">, sosie: string | null, circonstances?: readonly ["en_preparant"]) =>
+  dire({ sorte: sosie ? "sosie_devoile" : "plante_nommee", moyen: { cle: v.species, nom: v.label }, ...(sosie ? { texte: sosie } : {}), ...(circonstances ? { circonstances } : {}) });
 
 /** Une plante toxique entre dans le corps : le poison des règles, ses dés, ses états. Rien pour une plante sans danger. */
 async function subirLaPlante(supabase: TypedClient, p: QuiAgit & { species: string; label: string; aPeine: boolean }): Promise<string[]> {
@@ -226,7 +229,7 @@ export async function plantesPourLOuvrage(supabase: TypedClient, p: QuiAgit & { 
       if (!vues) return null;
       const faits: string[] = [];
       for (const { ligne, v } of vues) {
-        faits.push(`En préparant les plantes : ${cetait(v, "label" in ligne ? ligne.label : null)}`);
+        faits.push(cetait(v, "label" in ligne ? ligne.label : null, ["en_preparant"]));
         await apprendre(supabase, p, ligne, v);
       }
       return faits;
@@ -258,11 +261,10 @@ export async function gesteDePlanteSolo(supabase: TypedClient, p: QuiAgit & { ct
   const lu = gesteSurUnePlante(p.texte, p.ctx.inventoryData?.items ?? [], ligneNommeeDansLaPhrase);
   // V4-99 : un pied altéré se joue à part (`piedsAlteres.ts`).
   if (!lu || lu.geste === "employer" || p.scene.activeCombatId) return null;
-  const nom = p.ctx.entityName;
 
   if (lu.geste === "montrer") {
     const qui = (await gensDIci(supabase, p.scene, p.entityId)).find((g) => connaitLesPlantes(g.metier))?.nom;
-    if (!qui) return ["Personne ici ne s'y connaît en plantes."];
+    if (!qui) return [dire({ sorte: "personne_ne_connait_les_plantes" })];
     const vues = await changerLeSac(supabase, p, (sac, secrets) => {
       const lignes = sac.inv.items.flatMap((i) => {
         const v = vraiePlante(i, secrets);
@@ -270,16 +272,16 @@ export async function gesteDePlanteSolo(supabase: TypedClient, p: QuiAgit & { ct
       });
       return { sac: lignes.reduce((s, { v }) => trierLesFausses(s, v.species, secrets), sac), rendu: lignes };
     });
-    if (!vues || vues.length === 0) return [`${qui} regarde la récolte de ${nom} : chaque plante porte déjà son vrai nom.`];
+    if (!vues || vues.length === 0) return [dire({ sorte: "recolte_deja_nommee", acteur: ref("", qui), cible: lePersonnage(p.ctx) })];
     const faits: string[] = [];
     for (const { ligne, v } of vues) {
-      faits.push(`${qui} reconnaît « ${v.label} »${ligne.wild!.known && "label" in ligne ? `, que ${nom} prenait pour « ${ligne.label} »` : ""}.`);
+      faits.push(dire({ sorte: "plante_reconnue", acteur: ref("", qui), cible: lePersonnage(p.ctx), moyen: { cle: v.species, nom: v.label }, ...(ligne.wild!.known && "label" in ligne ? { texte: ligne.label } : {}) }));
       await apprendre(supabase, p, ligne, v);
     }
     return faits;
   }
 
-  if (!lu.ligne) return lu.geste === "manger" ? null : [`${nom} n'a pas de plante inconnue dans son sac.`];
+  if (!lu.ligne) return lu.geste === "manger" ? null : [dire({ sorte: "pas_de_plante_inconnue", acteur: lePersonnage(p.ctx) })];
   const vue = "label" in lu.ligne ? lu.ligne.label : "la plante";
 
   if (lu.geste === "etudier") {
@@ -295,13 +297,13 @@ export async function gesteDePlanteSolo(supabase: TypedClient, p: QuiAgit & { ct
       if (!ligne || !vraie || !rarete || jet.total < ddPourReconnaitre(rarete, jet.materiel)) return null;
       return { sac: trierLesFausses(sac, vraie.species, secrets), rendu: { ligne, vraie } };
     });
-    if (!v) return [`${nom} étudie la plante (${vue.toLowerCase()}) sans parvenir à la nommer aujourd'hui.`];
+    if (!v) return [dire({ sorte: "etude_de_plante_vaine", acteur: lePersonnage(p.ctx), moyen: { cle: "", nom: vue.toLowerCase() } })];
     await apprendre(supabase, p, v.ligne, v.vraie);
-    return [`${nom} étudie la plante : c'est « ${v.vraie.label} ».`];
+    return [dire({ sorte: "plante_identifiee", acteur: lePersonnage(p.ctx), moyen: { cle: v.vraie.species, nom: v.vraie.label } })];
   }
 
   const aPeine = lu.geste === "gouter";
   const faits = await mangerDuSac(supabase, { ...p, itemId: lu.ligne.id, portions: 1, aPeine });
   if (faits === null) return ["Le sac n'a pas pu être mis à jour : rien n'a été mangé."];
-  return [`${nom} ${aPeine ? "goûte" : "mange"} une portion : ${vue}.`, ...faits];
+  return [dire({ sorte: aPeine ? "portion_goutee" : "portion_mangee", acteur: lePersonnage(p.ctx), moyen: { cle: "", nom: vue } }), ...faits];
 }

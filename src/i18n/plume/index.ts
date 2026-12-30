@@ -1,4 +1,5 @@
 import { grammaireDe } from "@/src/core/plume/grammaire";
+import { GESTES_DU_PERSONNAGE, ISSUES_DU_GESTE } from "./gestesDuPersonnageFr";
 import { NIVEAUX } from "./niveauxFr";
 import { ATTITUDES, REPLIQUES } from "./repliquesFr";
 import { SCENE } from "./sceneFr";
@@ -6,3 +7,6 @@ import { SCENE } from "./sceneFr";
 /** Toutes les tournures de la plume (`specs/plume-du-moteur.md`), un fichier par famille. */
 export const TOURNURES = [...SCENE, ...REPLIQUES, ...ATTITUDES, ...NIVEAUX];
 export const PLUME = grammaireDe(TOURNURES);
+
+/** Le geste du personnage (V4-319), écrit pour les trois personnes du récit : `gesteDuPersonnage.ts` en choisit une. */
+export const TOURNURES_DU_PERSONNAGE = [...GESTES_DU_PERSONNAGE, ...ISSUES_DU_GESTE];

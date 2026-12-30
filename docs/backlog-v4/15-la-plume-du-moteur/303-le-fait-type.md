@@ -1,4 +1,4 @@
-# ☐ V4-303 — Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
+# ☑ V4-303 — Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -19,9 +19,9 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : compter les `faits.push` restants après chaque PR ; lancer `npm run test:unit`.
 
 **Critères d'acceptation**
-- [ ] Après conversion d'une famille, le fil se lit exactement comme avant (test sur un tour doré).
-- [ ] Aucun fait converti ne perd un chiffre (test).
-- [ ] Le compteur des faits encore écrits en dur baisse à chaque PR et figure dans « Ce qui a été fait ».
+- [x] Après conversion d'une famille, le fil se lit exactement comme avant (test sur un tour doré).
+- [x] Aucun fait converti ne perd un chiffre (test).
+- [x] Le compteur des faits encore écrits en dur baisse à chaque PR et figure dans « Ce qui a été fait ».
 
 **Dépend de.** V4-302.
 
@@ -34,3 +34,14 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Au journal : le fait est sous `types` dans le `payload`, sans table ni migration. L'événement d'un jet passe de 458 à 667 octets (× 1,46) ; un test tient le plafond de deux fois.
 - Phrases changées à dessein : « au choix du joueur » devient « au choix de la personne qui joue », « ce qu'il ou elle en retient » devient « ce que cela lui apprend ». Un PNJ qui tente de pister sous Passage sans trace est nommé comme le personnage le connaît, et non plus par son vrai nom (ADR 0144).
 - **Compteur des `faits.push` et `facts.push`** écrits en dur, hors tests, dans `src`, `app` et `lib` : 886 avant, 881 après (la part convertie ne passait que rarement par un `push`). Laissés à d'autres : l'oracle (il ne sert qu'avec un modèle), le commerce (V4-315), les attaques et les sorts (V4-313).
+
+**Un défaut trouvé en chemin, corrigé : ce que le monde faisait d'un tour ne se lisait nulle part sans récit.** La route, la faim, le poison, un vol, le repos, les gages, une réponse d'intrigue partaient dans la réponse du tour (`changes`), mais dans aucun événement ; l'écran, qui se construit du journal, ne les montrait pas, et « raconter autrement » les ignorait. Ils sont maintenant gardés avec les suites du tour (`duMonde`, `noterLesSuites`) ; sans récit ils se lisent sous le tour, sans redire ce qu'un autre événement du tour montre déjà.
+
+**Le corps, les états, le monde et les présents (30 décembre 2026).**
+
+- 174 sortes de faits en tout. Les phrases sont rangées par famille dans `src/i18n/plume/faits/` (`jetsFr`, `corpsFr`, `etatsFr`, `mondeFr`), et un test tient une phrase dorée par sorte : une sorte sans la sienne fait échouer les tests.
+- Convertis : la faim, la soif, les chutes, le souffle, le milieu (froid, chaleur, altitude, verglas), les plantes, la cueillette et la traque ; les poisons, contagions, dépendances et peurs ; les jets contre la mort, la capture, l'héritage et la relève ; les quêtes, la justice, la confrontation, la dissipation ; ce que font les présents (`presentsDuTour.ts`) et leur façon de parler.
+- **Le recueil** (`src/server/services/recueilDesFaits.ts`) accompagne l'exécution d'un tour : `dire({...})` rend la phrase et range le fait, sans doubler la signature de dizaines de services. Chaque événement ne garde que les faits dont il montre la phrase.
+- Trois défauts corrigés au passage : un poison basique bu à son insu disait son nom (règle 5) ; un remède se lisait par sa clé, « (heal) » ; « 1 réussites ».
+- **Compteur** des `push` qui ne passent pas par le fait typé : 881 avant, 835 après. Le reste appartient à d'autres tickets : `soloNpcTurns.ts` (223 phrases) est entièrement du combat, donc V4-313, comme les attaques, les sorts et les réactions, à la table aussi ; le voyage, le commerce, la fabrication et les gages vont à V4-315. Restent en phrases, à dessein, les refus, les aides et les erreurs, qui ne sont pas des faits du monde.
+- **Le masculin par défaut** : la phrase d'aujourd'hui est gardée au caractère près. Celles qui portent encore un masculin (« secoué », « ébranlé », « pris d'un fou rire », « saisi d'effroi », « plus fort ») et les élisions manquantes (« de le mal », « de Aube ») passent à V4-305, qui a l'accordeur.

@@ -7,6 +7,7 @@ import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { recevoir } from "@/src/server/services/recueilDesFaits";
 import { effetsDesPorteurs, jetsDuPorteur, jouerLaConsequence, porteursDeLaCampagne, type MoteurDesAfflictions } from "@/src/server/services/afflictionsEnBase";
 import { armeDuPersonnage, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -65,6 +66,7 @@ export async function enduireALaTable(
   const retrait = await applyTrade(supabase, { entityId: p.entityId, trade: { give: [{ kind: "item", itemId: dose.item.id, qty: 1 }], receive: [] }, actorUserId: p.callerId, system });
   if ("error" in retrait) return { ok: false, reason: "no_dose", detail: String(retrait.error) };
   await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [pj], consequence: { ...consequenceVide(), poser: [r.effet] }, avant: [], note: "Arme enduite", moteur: p.moteur });
+  recevoir(r.types);
   return { ok: true, fait: `${r.fait}${paye ? " (action Bonus)" : ""}`, over: paye?.over === true };
 }
 

@@ -324,7 +324,7 @@ describe("les contagions magiques", () => {
 });
 
 function consequenceDe(f: () => ActiveDurableEffect[]): Consequence {
-  return { degats: [], epuisement: [], poser: f(), remplacer: [], retirer: [], faits: [] };
+  return { degats: [], epuisement: [], poser: f(), remplacer: [], retirer: [], faits: [], types: [] };
 }
 
 describe("la propagation des contagions", () => {
@@ -531,5 +531,10 @@ describe("V4-132 — le poison basique du SRD 5.1 (fiole de 2014)", () => {
     expect(exposerAuPoison(fiole, pose, jets([9], [3])).degats).toEqual([{ porteur: "pj", montant: 3, type: "poison" }]);
     // Celui de 2024 n'en laisse aucune.
     expect(exposerAuPoison(P("poison-basic"), pose, jets([], [2])).degats).toEqual([{ porteur: "pj", montant: 2, type: "poison" }]);
+  });
+
+  it("bu à son insu, il ne dit que son effet, sans se nommer (règle 5)", () => {
+    const [phrase] = exposerAuPoison(P("poison-basic"), { ...pose, aSonInsu: true }, jets([], [2])).faits;
+    expect(phrase).toContain("subit le poison : 2 dégâts");
   });
 });

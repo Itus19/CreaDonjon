@@ -1,3 +1,5 @@
+import { fait, ref, type FaitNarrable } from "../plume/fait";
+
 /**
  * V4-112 (brique C20) — mettre fin à un effet qui dure. Fonction pure : le
  * service lit les effets en cours sur la cible (`entity_active_effects`) et
@@ -134,14 +136,16 @@ export function choixNommeDansLaPhrase(texte: string, spec: Pick<EndEffectSpec, 
 }
 
 /** La phrase du moteur : ce qui prend fin, ce qui résiste (le test lu), ou rien. Le récit la raconte. */
-export function faitsDeDissipation(sort: string, cible: string, r: DissipationResult, nomDEtat: (cle: string) => string): string[] {
+export function faitsDeDissipation(sort: string, cible: string, r: DissipationResult, nomDEtat: (cle: string) => string, /** V4-303 : les faits typés s'y rangent. */ types: FaitNarrable[] = []): string[] {
   const faits: string[] = [];
+  const moyen = { cle: "", nom: sort };
+  const sur = ref("", cible);
   const finis = r.ended.map((e) => (e.check ? `${e.label} (test d'incantation : ${e.check.total} contre DD ${e.check.dc})` : e.label));
-  if (finis.length > 0) faits.push(`${sort} : ${finis.join(", ")} prend fin sur ${cible}.`);
+  if (finis.length > 0) faits.push(fait(types, { sorte: "effet_dissipe", moyen, cible: sur, texte: finis.join(", ") }));
   // Un état posé sans effet qui le tienne (à la main) : il est retiré seul.
-  else if (r.conditionsRemoved.length > 0) faits.push(`${sort} : ${cible} n'est plus ${r.conditionsRemoved.map(nomDEtat).join(", ")}.`);
-  for (const e of r.resisted) faits.push(`${e.label} résiste (test d'incantation : ${e.check.total} contre DD ${e.check.dc}).`);
-  if (faits.length === 0) faits.push(`${sort} : rien à lever sur ${cible}.`);
+  else if (r.conditionsRemoved.length > 0) faits.push(fait(types, { sorte: "etat_leve", moyen, cible: sur, texte: r.conditionsRemoved.map(nomDEtat).join(", ") }));
+  for (const e of r.resisted) faits.push(fait(types, { sorte: "effet_resiste", moyen: { cle: "", nom: e.label }, mesures: { total: e.check.total, dd: e.check.dc } }));
+  if (faits.length === 0) faits.push(fait(types, { sorte: "rien_a_lever", moyen, cible: sur }));
   return faits;
 }
 

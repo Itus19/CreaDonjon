@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fait, ref, type FaitNarrable, type Ref } from "../plume/fait";
 import donnees from "../../../data/srd/milieu-2024.json";
 import { normalizeForMatching } from "../linker/normalize";
 import { PRECIPITATIONS, WINDS, type Precipitation, type Wind } from "../weather/weather";
@@ -201,30 +202,32 @@ const EPUISEMENT_MAX = 6;
 
 const resiste = (p: ProtectionsDuMilieu, type: string) => p.resistances.includes(type);
 
-function annonce(d: DangerDuMilieu, nom: string, p: ProtectionsDuMilieu): string | null {
+function annonce(d: DangerDuMilieu, acteur: Ref, p: ProtectionsDuMilieu, types: FaitNarrable[]): string | null {
   switch (d) {
     case "froid_extreme":
       return resiste(p, R.froidExtreme.resistance) || p.vetementsDHiver
-        ? `Froid extrême (${R.froidExtreme.seuilC} °C ou moins) : ${nom} est protégé·e, aucune sauvegarde.`
-        : `Froid extrême (${R.froidExtreme.seuilC} °C ou moins) : chaque heure exposée, ${nom} devra réussir une sauvegarde de Constitution DD ${R.froidExtreme.dd} ou gagner 1 niveau d'Épuisement${p.couverture ? " (la couverture donne l'avantage)" : ""}.`;
-    case "chaleur_extreme":
-      return resiste(p, R.chaleurExtreme.resistance)
-        ? `Chaleur extrême (${R.chaleurExtreme.seuilC} °C ou plus) : ${nom} y résiste, aucune sauvegarde.`
-        : `Chaleur extrême (${R.chaleurExtreme.seuilC} °C ou plus) : ${p.eauPotable ? `${nom} a de l'eau, rien tant qu'elle dure.` : `sans eau, chaque heure, ${nom} devra réussir une sauvegarde de Constitution (DD ${R.chaleurExtreme.ddPremiereHeure}, +${R.chaleurExtreme.ddParHeureDePlus} par heure) ou gagner 1 niveau d'Épuisement.`}`;
+        ? fait(types, { sorte: "froid_sans_risque", acteur, mesures: { degres: R.froidExtreme.seuilC } })
+        : fait(types, { sorte: "froid_menace", acteur, mesures: { degres: R.froidExtreme.seuilC, dd: R.froidExtreme.dd }, ...(p.couverture ? { circonstances: ["couverture" as const] } : {}) });
+    case "chaleur_extreme": {
+      const degres = R.chaleurExtreme.seuilC;
+      if (resiste(p, R.chaleurExtreme.resistance)) return fait(types, { sorte: "chaleur_resistee", acteur, mesures: { degres } });
+      if (p.eauPotable) return fait(types, { sorte: "chaleur_avec_eau", acteur, mesures: { degres } });
+      return fait(types, { sorte: "chaleur_sans_eau", acteur, mesures: { degres, dd: R.chaleurExtreme.ddPremiereHeure, dd_pas: R.chaleurExtreme.ddParHeureDePlus } });
+    }
     case "eau_glacee":
-      return `Eau glacée : ${nom} tient ${p.conScore * R.eauGlacee.minutesParPointDeConstitution} minutes, puis chaque minute demande une sauvegarde de Constitution DD ${R.eauGlacee.dd}.`;
+      return fait(types, { sorte: "eau_glacee_tolerance", acteur, mesures: { minutes: p.conScore * R.eauGlacee.minutesParPointDeConstitution, dd: R.eauGlacee.dd } });
     case "profondeurs":
-      return p.vitesseDeNage ? null : `Eau profonde : chaque heure de nage, ${nom} devra réussir une sauvegarde de Constitution DD ${R.profondeurs.dd} ou gagner 1 niveau d'Épuisement.`;
+      return p.vitesseDeNage ? null : fait(types, { sorte: "eau_profonde", acteur, mesures: { dd: R.profondeurs.dd } });
     case "haute_altitude":
-      return `Haute altitude (${R.hauteAltitude.metres} m ou plus) : chaque heure de marche compte double pour la journée de voyage.`;
+      return fait(types, { sorte: "haute_altitude", mesures: { metres: R.hauteAltitude.metres } });
     case "verglas":
-      return `Verglas : terrain difficile ; en combat, entrer dessus ou y commencer son tour demande une sauvegarde de Dextérité DD ${R.verglas.dd}, sinon à terre.`;
+      return fait(types, { sorte: "verglas_la", mesures: { dd: R.verglas.dd } });
     case "glace_fine":
-      return `Glace fine : elle peut céder sous le poids.`;
+      return fait(types, { sorte: "glace_fine_la" });
     case "vent_fort":
-      return `Vent fort : désavantage aux attaques à distance avec une arme, les flammes nues s'éteignent, qui vole doit se poser à la fin de son tour.`;
+      return fait(types, { sorte: "vent_fort_la" });
     case "fortes_precipitations":
-      return `Fortes précipitations : visibilité réduite, désavantage aux tests de Sagesse (Perception), les flammes nues s'éteignent sous la pluie.`;
+      return fait(types, { sorte: "precipitations_la" });
   }
 }
 
@@ -244,27 +247,42 @@ export function avancerLeMilieu(p: {
   jet: Jet;
   epuisementAvant: number;
   jour: number;
+  /** V4-303 : qui subit ; les faits typés se rangent dans `types`. */
+  acteur?: Ref;
+  types?: FaitNarrable[];
 }): { etat: EtatDuMilieu | null; epuisement: number; faits: string[] } {
   const faits: string[] = [];
+  const types = p.types ?? [];
+  const acteur = p.acteur ?? ref("", p.nom);
   const avant = p.etat ?? { actifs: [], minutes: {}, heuresDeChaleur: 0, minutesEnEauGlacee: 0 };
   const deja = new Set(avant.actifs);
   const a = (d: DangerDuMilieu) => p.dangers.includes(d) && deja.has(d);
   for (const d of p.dangers) {
     if (deja.has(d)) continue;
-    const f = annonce(d, p.nom, p.protections);
+    const f = annonce(d, acteur, p.protections, types);
     if (f) faits.push(f);
   }
   const minutes = Math.max(0, p.minutes);
   let epuisement = 0;
   let sauvegardes = 0;
   const peutEncore = () => sauvegardes < SAUVEGARDES_MAX && p.epuisementAvant + epuisement < EPUISEMENT_MAX;
-  const sauver = (dd: number, avantage: Avantage, raison: string) => {
+  const sauver = (dd: number, avantage: Avantage, raison: string, danger: DangerDuMilieu) => {
     sauvegardes++;
     const total = p.jet("con", avantage);
     const reussie = total >= dd;
     if (!reussie) epuisement++;
-    const av = avantage === "advantage" ? " (avantage)" : avantage === "disadvantage" ? " (désavantage)" : "";
-    faits.push(`${raison} : ${p.nom}, sauvegarde de Constitution ${total}${av} contre DD ${dd}, ${reussie ? "réussie" : "ratée : 1 niveau d'Épuisement"}.`);
+    const av = avantage === "advantage" ? "avantage" : avantage === "disadvantage" ? "desavantage" : null;
+    faits.push(
+      fait(types, {
+        sorte: "sauvegarde_milieu",
+        acteur,
+        moyen: { cle: danger, nom: raison },
+        sauvegarde: "Constitution",
+        issue: reussie ? "reussite" : "echec",
+        mesures: { total, dd, ...(reussie ? {} : { epuisement: 1 }) },
+        ...(av ? { circonstances: [av] } : {}),
+      })
+    );
   };
   const compte: EtatDuMilieu["minutes"] = {};
 
@@ -274,7 +292,7 @@ export function avancerLeMilieu(p: {
     const heures = Math.floor(cumul / 60);
     compte.froid = cumul - heures * 60;
     const office = resiste(p.protections, R.froidExtreme.resistance) || p.protections.vetementsDHiver || (p.protections.dort && p.protections.sacDeCouchage);
-    if (!office) for (let i = 0; i < heures && peutEncore(); i++) sauver(R.froidExtreme.dd, p.protections.couverture ? "advantage" : "normal", "Une heure de froid extrême");
+    if (!office) for (let i = 0; i < heures && peutEncore(); i++) sauver(R.froidExtreme.dd, p.protections.couverture ? "advantage" : "normal", "Une heure de froid extrême", "froid_extreme");
   }
   // La chaleur : chaque heure sans eau, le DD monte.
   let heuresDeChaleur = 0;
@@ -285,7 +303,7 @@ export function avancerLeMilieu(p: {
     heuresDeChaleur = avant.heuresDeChaleur;
     const desavantage = p.protections.armure !== "none" && R.chaleurExtreme.armuresAuDesavantage.includes(p.protections.armure);
     for (let i = 0; i < heures && peutEncore(); i++) {
-      sauver(R.chaleurExtreme.ddPremiereHeure + heuresDeChaleur * R.chaleurExtreme.ddParHeureDePlus, desavantage ? "disadvantage" : "normal", "Une heure de chaleur extrême sans eau");
+      sauver(R.chaleurExtreme.ddPremiereHeure + heuresDeChaleur * R.chaleurExtreme.ddParHeureDePlus, desavantage ? "disadvantage" : "normal", "Une heure de chaleur extrême sans eau", "chaleur_extreme");
       heuresDeChaleur++;
     }
   }
@@ -300,14 +318,14 @@ export function avancerLeMilieu(p: {
     const cumul = (avant.minutes.eau_glacee ?? 0) + auDela;
     const n = Math.floor(cumul + 1e-9);
     compte.eau_glacee = Math.max(0, Math.min(1, cumul - n));
-    if (!office) for (let i = 0; i < n && peutEncore(); i++) sauver(R.eauGlacee.dd, "normal", "Une minute de plus dans l'eau glacée");
+    if (!office) for (let i = 0; i < n && peutEncore(); i++) sauver(R.eauGlacee.dd, "normal", "Une minute de plus dans l'eau glacée", "eau_glacee");
   }
   // Les profondeurs : chaque heure de nage, sans vitesse de nage.
   if (a("profondeurs") && !p.protections.vitesseDeNage) {
     const cumul = (avant.minutes.profondeurs ?? 0) + minutes;
     const heures = Math.floor(cumul / 60);
     compte.profondeurs = cumul - heures * 60;
-    for (let i = 0; i < heures && peutEncore(); i++) sauver(R.profondeurs.dd, "normal", "Une heure de nage en eau profonde");
+    for (let i = 0; i < heures && peutEncore(); i++) sauver(R.profondeurs.dd, "normal", "Une heure de nage en eau profonde", "profondeurs");
   }
 
   if (p.dangers.length === 0) return { etat: null, epuisement, faits };
@@ -330,11 +348,11 @@ export function minutesDeMarcheEnAltitude(p: { minutes: number; elevationM: numb
 }
 
 /** Le verglas, au début du tour ou au premier pas dessus : Dextérité contre DD 10, sinon À terre. `total` vient du serveur. */
-export function verglasAuTour(p: { nom: string; total: number }): { aTerre: boolean; fait: string } {
+export function verglasAuTour(p: { nom: string; total: number; acteur?: Ref; types?: FaitNarrable[] }): { aTerre: boolean; fait: string } {
   const aTerre = p.total < R.verglas.dd;
   return {
     aTerre,
-    fait: `Verglas : ${p.nom}, sauvegarde de Dextérité ${p.total} contre DD ${R.verglas.dd}, ${aTerre ? "ratée : glisse et tombe à terre" : "réussie : garde l'équilibre"}.`,
+    fait: fait(p.types ?? [], { sorte: "sauvegarde_verglas", acteur: p.acteur ?? ref("", p.nom), sauvegarde: "Dextérité", issue: aTerre ? "echec" : "reussite", mesures: { total: p.total, dd: R.verglas.dd } }),
   };
 }
 

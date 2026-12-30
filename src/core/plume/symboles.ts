@@ -1,3 +1,4 @@
+import { LEXIQUE_DES_GESTES, type VerbeDeGeste } from "@/src/i18n/plume/lexiqueDesGestesFr";
 import type { SorteDeReplique } from "../rules/conversation";
 
 /**
@@ -58,3 +59,11 @@ const REPLIQUES = {
 
 export const SYMBOLES = { ...SCENE, ...REPLIQUES };
 export type Symbole = keyof typeof SYMBOLES;
+
+/** Le geste du personnage (V4-319) : une famille à part, conjuguée à la personne du récit avant de servir (`gesteDuPersonnage.ts`). */
+export type SymboleDuPersonnage = `pc.${VerbeDeGeste}` | "pc_issue";
+const CASES_DU_GESTE = ["sujet", "cible", "a_cible", "de_cible", "objet", "paroles"];
+export const SYMBOLES_DU_PERSONNAGE: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(Object.keys(LEXIQUE_DES_GESTES).map((v) => [`pc.${v}`, CASES_DU_GESTE])),
+  pc_issue: ["sujet"],
+};

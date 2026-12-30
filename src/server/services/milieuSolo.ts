@@ -1,4 +1,6 @@
 import "server-only";
+import type { FaitNarrable } from "@/src/core/plume/fait";
+import { dire, lePersonnage, recevoir } from "@/src/server/services/recueilDesFaits";
 import { sousFormeGazeuse } from "@/src/core/rules/formeGazeuse";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -122,7 +124,9 @@ export async function milieuAvantLeTour(
 
   // Le verglas, au début de chacun de ses tours de combat : Dextérité DD 10 ou à terre.
   if (p.enCombat && dangers.includes("verglas")) {
-    const v = verglasAuTour({ nom: p.ctx.entityName, total: d20() + p.ctx.sheet.savingThrows.dex.mod });
+    const types: FaitNarrable[] = [];
+    const v = verglasAuTour({ nom: p.ctx.entityName, total: d20() + p.ctx.sheet.savingThrows.dex.mod, acteur: lePersonnage(p.ctx), types });
+    recevoir(types);
     faits.push(v.fait);
     if (v.aTerre) effets.push({ action: "apply_condition", who: p.ctx.entityId, key: "prone" });
   }
@@ -134,14 +138,14 @@ export async function milieuAvantLeTour(
     const glace = glaceFineCede({ poidsKg: poids, des });
     if (glace.cede) {
       aLEau = true;
-      faits.push(`La glace fine cède sous ${p.ctx.entityName} (${Math.round(poids)} kg contre ${glace.tolerance} kg qu'elle portait) : il·elle tombe dans l'eau glacée.`);
-    } else faits.push(`La glace craque mais tient sous ${p.ctx.entityName}.`);
+      faits.push(dire({ sorte: "glace_cede", acteur: lePersonnage(p.ctx), mesures: { kg: Math.round(poids), kg_max: glace.tolerance } }));
+    } else faits.push(dire({ sorte: "glace_tient", acteur: lePersonnage(p.ctx) }));
   }
   // Le vent fort et la forte pluie éteignent les flammes nues qu'il porte (torche, bougie, lampe ; pas une lanterne).
   if (lieu.exposure !== "indoor" && eteintLesFlammes(dangers, precipitation)) {
     for (const flamme of flammesNuesPortees(p.ctx.activeEffects)) {
       await deleteFeatureEffect(supabase, flamme.instanceId);
-      faits.push(`${dangers.includes("vent_fort") ? "Le vent" : "La pluie"} éteint ${lumiereDeLObjet(flamme.ruleKey)?.defini ?? flamme.label.toLowerCase()} de ${p.ctx.entityName}.`);
+      faits.push(dire({ sorte: "flamme_eteinte", acteur: lePersonnage(p.ctx), moyen: { cle: flamme.ruleKey ?? "", nom: lumiereDeLObjet(flamme.ruleKey)?.defini ?? flamme.label.toLowerCase() }, ...(dangers.includes("vent_fort") ? {} : { circonstances: ["pluie" as const] }) }));
     }
   }
   return { contexte, motsDuLieu, dangers, effets, faits, aLEau };
@@ -179,7 +183,10 @@ export async function milieuApresLeTemps(
   const dangers = dangersDuLieu({ ...lieu, natifDeLAltitude: aLaCapacite(p.ctx.sheet.worldCapabilities, "altitude.native") });
   const etatAvant = p.scene.milieu?.[entityId] ?? null;
   const runtime = dangers.length > 0 && etatAvant ? await getEntityRuntimeState(supabase, entityId, p.campaignId) : null;
+  const types: FaitNarrable[] = [];
   const r = avancerLeMilieu({
+    acteur: lePersonnage(p.ctx),
+    types,
     etat: etatAvant,
     dangers,
     minutes: p.minutes,
@@ -189,6 +196,7 @@ export async function milieuApresLeTemps(
     epuisementAvant: runtime?.exhaustion ?? 0,
     jour: p.scene.time.day,
   });
+  recevoir(types);
   if (r.epuisement > 0 && runtime) {
     await applyRuntimeStateChange(supabase, {
       entityId,

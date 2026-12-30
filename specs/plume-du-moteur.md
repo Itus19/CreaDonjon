@@ -83,6 +83,9 @@ Règles.
 - `phraseParDefaut(fait)` redonne la phrase d'aujourd'hui : si une tournure manque, le texte retombe dessus, sans trou.
 - **Le poids au journal.** Le fait se range en clés courtes, sans sa phrase. Il est sous `types` dans le `payload` de l'événement, à côté des `facts` montrés, dont il garde le rang. Plafond : deux fois les octets d'un tour d'aujourd'hui ; un jet passe de 458 à 667 octets (× 1,46), et un test tient le plafond.
 
+- **Le recueil.** Pendant un tour, un service écrit `dire({...})` (`src/server/services/recueilDesFaits.ts`) : la phrase va où elle allait, le fait se range dans le recueil du tour, et l'événement garde ceux dont il montre la phrase. Un module du noyau, lui, reçoit ou rend ses `types`, et le service les verse par `recevoir`.
+- **La liste codée** est `PHRASES_DES_FAITS` (`src/i18n/plume/faits/`, un fichier par famille, 174 sortes) : elle fait foi sur les noms ci-dessous, donnés à titre d'intention pour ce qui reste à convertir.
+
 Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets et les gestes hors combat, **codés** (`action_libre`, `jet`, `reussite_evidente`, `reussite_automatique`, `echec_automatique`, `sans_jet`, `tentative`, `tentative_secrete`, `piste_effacee`, `desamorcage`, `desamorcage_vain`, `rien_a_desamorcer`, `degagement`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
 
 ## 3. Le contexte du tour
@@ -382,6 +385,8 @@ Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 ### 13 bis. Le geste du personnage (V4-319)
 
 Le texte d'un tour s'ouvre sur ce que le personnage fait, redit par le moteur d'après ce qu'il a **lu** de la phrase tapée : un verbe reconnu, une cible, un moyen. Aucun mot tapé n'entre dans le récit hors des guillemets d'une parole. Ce qui n'a pas été lu n'est pas raconté.
+
+**Fait (V4-319).** Les règles tenues par `gesteDuPersonnage.ts` : la tournure dit le geste **entrepris**, jamais son résultat ; l'issue est une phrase à part (`pc_issue`), tirée de l'épreuve et de la marge, et se tait pour une recherche ou une discrétion ; un déplacement ne se raconte que s'il a eu lieu ; après un geste raté, la suite de la phrase se tait. Une tournure du personnage s'écrit une fois pour les trois personnes : « {sujet} [pousses|poussez|pousse] {cible} », sans aucun accord avec le personnage.
 
 ### 13 ter. La première vue (V4-320)
 

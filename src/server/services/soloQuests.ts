@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import type { Database, Json } from "@/src/types/database";
 import { zQuestBlockData, type QuestBlockData } from "@/src/core/schemas/blocks/quest";
 import {
@@ -276,7 +278,7 @@ export async function repondreAOffreDeQuete(
       ...(acceptee ? { quest_before: { block_id: bloc.id, data: avant.data } } : {}),
     },
   });
-  return { ok: true, fait: acceptee ? `Le personnage accepte la quête « ${title} ».` : `Le personnage refuse la quête « ${title} ».` };
+  return { ok: true, fait: dire({ sorte: acceptee ? "quete_acceptee" : "quete_refusee", moyen: { cle: "", nom: title } }) };
 }
 
 /** Y a-t-il une offre en attente ? Lu seulement quand la phrase ressemble à une réponse : une lecture du journal. */
@@ -426,13 +428,13 @@ export async function cocherDansLaQuete(
     ...(cochee.reussie ? { sac: { entity_id: params.playerEntityId, inventory: await readInventorySnapshot(supabase, params.playerEntityId) } } : {}),
   });
   if (!ecrit) return { ok: false, raison: "conflit" };
-  if (!cochee.reussie) return { ok: true, fait: `Étape accomplie de la quête « ${title} » : ${faites.join(" ; ")}.`, reussie: false };
+  if (!cochee.reussie) return { ok: true, fait: dire({ sorte: "etape_accomplie", moyen: { cle: "", nom: title }, texte: faites.join(" ; ") }), reussie: false };
 
   const commun = { ...params, blockId: quete.bloc.id, data: cochee.data, title };
   const remis = await remettreLesRecompenses(supabase, commun);
   const cadeau = await offrirUnCadeau(supabase, commun);
   if (cadeau) remis.push(cadeau);
-  return { ok: true, fait: `La quête « ${title} » est réussie.${remis.length > 0 ? ` Récompense : ${remis.join(", ")}.` : ""}`, reussie: true };
+  return { ok: true, fait: dire({ sorte: "quete_reussie", moyen: { cle: "", nom: title }, ...(remis.length > 0 ? { texte: remis.join(", ") } : {}) }), reussie: true };
 }
 
 /**
@@ -458,7 +460,7 @@ export async function abandonnerQueteParLaPhrase(
   if (!quete || !abandon?.ok) return { ok: false, raison: "aucune_visee" };
   const title = titreDe(quete.bloc);
   const ecrit = await changerLaQuete(supabase, { sessionId: params.sessionId, callerId: params.callerId, actor: "player", bloc: quete.bloc, avant: quete.data, apres: abandon.data, note: `Quête abandonnée : ${title}` });
-  return ecrit ? { ok: true, fait: `Le personnage abandonne la quête « ${title} ».` } : { ok: false, raison: "conflit" };
+  return ecrit ? { ok: true, fait: dire({ sorte: "quete_abandonnee", moyen: { cle: "", nom: title } }) } : { ok: false, raison: "conflit" };
 }
 
 /**
@@ -491,7 +493,7 @@ export async function constaterLesEchecs(supabase: TypedClient, params: { worldI
       note: `Quête échouée : ${title}`,
       detail: { reason: raison },
     });
-    if (ecrit) faits.push(raison === "donneur_mort" ? `La quête « ${title} » échoue : la personne qui l'avait confiée est morte.` : `La quête « ${title} » échoue : le délai est passé.`);
+    if (ecrit) faits.push(dire({ sorte: raison === "donneur_mort" ? "quete_perdue_donneur_mort" : "quete_perdue_delai", moyen: { cle: "", nom: title } }));
     else console.error("Échec de quête non écrit (conflit)", quete.bloc.id);
   }
   return faits;
@@ -637,13 +639,15 @@ export async function negocierRecompense(
       ...(change ? { quest_before: { block_id: cible.bloc.id, data: cible.data } } : {}),
     },
   });
-  const fait =
+  const eux = { acteur: ref(cible.giverId, nom), moyen: { cle: "", nom: title } };
+  const fait = dire(
     issue.kind === "accord"
-      ? `${nom} accepte de payer ${issue.montant} po pour la quête « ${title} ».`
+      ? { sorte: "negociation_accord", ...eux, mesures: { po: issue.montant } }
       : issue.kind === "vexe"
-        ? `${nom} se vexe de la demande et ne promet plus rien pour la quête « ${title} ».`
+        ? { sorte: "negociation_vexe", ...eux }
         : avant !== null
-          ? `${nom} ne cède rien : la récompense de la quête « ${title} » reste de ${avant} po.`
-          : `${nom} ne promet aucune somme pour la quête « ${title} ».`;
+          ? { sorte: "negociation_maintenue", ...eux, mesures: { po: avant } }
+          : { sorte: "negociation_sans_somme", ...eux }
+  );
   return { ok: true, fait };
 }

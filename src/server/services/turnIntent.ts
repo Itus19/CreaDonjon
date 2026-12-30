@@ -1177,6 +1177,8 @@ export async function executeIntent(
      * `gesteImposeDuPj` ; une action libre le porte, ses phrases avant celle de la joueuse (qui colore le récit).
      */
     imposee?: { facts: string[]; effects: ResolvedEffect[]; zonesForcees?: Record<string, "engaged" | "near" | "far"> };
+    /** V4-303 : les faits typés que `text` porte déjà (un jet contre la mort), pour une action libre. */
+    typesDuTexte?: readonly FaitNarrable[];
   }
 ): Promise<ResolvedTurnRecord | { error: IntentErrorReason }> {
   // V3.2-274 : la fiche, calculée une seule fois pour la barre et pour le sort.
@@ -1223,7 +1225,7 @@ export async function executeIntent(
   // Le ticket l'exige explicitement — « un choix explicite, jamais un
   // contournement silencieux ». L'evenement le dit donc en toutes lettres.
   if (choice.kind === "free") {
-    const types: FaitNarrable[] = [];
+    const types: FaitNarrable[] = [...(params.typesDuTexte ?? [])];
     const acteur = lePersonnage(params.entityId, data.actor.name, ctx);
     const facts = [...(params.imposee?.facts ?? []), fait(types, { sorte: "action_libre", acteur, texte: params.text })];
     // V3.2-24 : une action jouée sans dé dit pourquoi au narrateur — il raconte l'issue, il ne la juge pas.
