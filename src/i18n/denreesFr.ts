@@ -6,6 +6,7 @@ import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { Coupure, RaisonDePrix } from "@/src/core/economie/prix";
 import { nomDeLaBande } from "@/src/i18n/bandesFr";
 import type { NatureDeRuine } from "@/src/core/worldgen/milieu";
+import type { FinDePacte } from "@/src/core/worldgen/pactes";
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -53,6 +54,8 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
       return coupure?.genre === "bande" ? `${LA_ROUTE(coupure)} est tenue par ${nomDeLaBande(coupure.bande, coupure.chef)}, et l'arrivée ${avecArticle} en souffre` : `des pillards gênent l'arrivée ${avecArticle}`;
     case "embargo":
       return coupure?.genre === "embargo" ? `« ${coupure.qui} » ne laisse plus rien passer vers « ${coupure.aQui} », et l'arrivée ${avecArticle} en souffre` : `un pays voisin bloque l'arrivée ${avecArticle}`;
+    case "accord":
+      return coupure?.genre === "accord" ? `« ${coupure.vendeur} » ne livre plus ${avecArticle} : ${CONVOI_ARRETE_FR[coupure.raison]?.(coupure.lieux ? ` entre ${coupure.lieux[0]} et ${coupure.lieux[1]}` : "") ?? "l'accord est tombé"}` : `le convoi qui apportait ${avecArticle} ne vient plus`;
     case "loin":
       return `l'essentiel ${avecArticle} vient de loin`;
     case "manque":
@@ -79,6 +82,22 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, c
       return coupure?.genre === "terre" ? `${TERRE_A_BOUT_FR[coupure.nature]} depuis l'an ${coupure.depuis}, et la terre d'ici n'en donne plus guère` : `la terre d'ici n'en donne plus guère`;
   }
 }
+
+/** V4-279 — ce que les gens disent d'un convoi qui ne vient plus ; `ou` : « entre telle ville et telle autre ». */
+const CONVOI_ARRETE_FR: Partial<Record<FinDePacte, (ou: string) => string>> = {
+  member_gone: () => "ce pays n'est plus",
+  war: () => "les deux pays se font la guerre",
+  road_war: (ou) => `la guerre a fermé la route${ou}`,
+  road_lost: (ou) => `il n'y a plus de route${ou}`,
+  siege: (ou) => `des soldats tiennent la route${ou}`,
+  port: (ou) => `le port est abîmé, plus rien ne passe${ou}`,
+  band: (ou) => `une bande tient la route${ou}`,
+  embargo: (ou) => `plus rien ne passe la frontière${ou}`,
+  bad_harvest: () => "la récolte y a manqué, on y garde son grain",
+  better_offer: () => "un autre a payé plus cher",
+  unpaid: () => "le pays d'ici n'a pas payé",
+  source_lost: () => "la ville qui le vendait a changé de maître",
+};
 
 /** V4-327 — ce qu'on voit d'une terre qui a cédé, au début d'une phrase. */
 const TERRE_A_BOUT_FR: Record<NatureDeRuine, string> = {

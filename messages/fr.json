@@ -2629,6 +2629,19 @@
       "jour": "Jour {jour}",
       "plusAncien": "Plus ancien"
     },
+    "maison": {
+      "titre": "Ta maison",
+      "gestes": {
+        "accepter": "Accepter",
+        "refuser": "Refuser",
+        "demander": "Faire la demande",
+        "celebrer": "Célébrer les noces",
+        "travailler": "Travailler",
+        "payer": "Payer",
+        "rembourser": "Payer la dette",
+        "contester": "Contester"
+      }
+    },
     "reputation": {
       "chargement": "Chargement…",
       "erreur": "Ta réputation ne peut pas s'afficher.",
@@ -6315,6 +6328,13 @@
         "simpleAide": "On travaille partout de la même façon.",
         "alive": "Vivant",
         "aliveAide": "Qui possède la terre et l'atelier, sur quel lien on travaille et qui fixe le prix du travail dépendent de chaque ville ; la richesse se partage en conséquence."
+      },
+      "ombre": {
+        "titre": "L'ombre des lois",
+        "simple": "Simple",
+        "simpleAide": "Le marché noir et les lieux interdits ont chacun leur règle.",
+        "alive": "Vivante",
+        "aliveAide": "Ce qu'une loi interdit ne disparaît pas : selon la garde et les gens qui y tiennent, cela se tolère, se cache dans une arrière-salle, ou ne vit plus que chez des personnes."
       },
       "guilde": {
         "titre": "La guilde d'aventure",

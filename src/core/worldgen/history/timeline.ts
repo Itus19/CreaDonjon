@@ -4,7 +4,7 @@ import { demandeDeLaCle } from "../demandes";
 import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
-import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN } from "../pactes";
+import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
@@ -334,15 +334,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       const contre = event.againstId === null ? null : nameOf(event.againstId);
       const signe = event.kind === "pact_signed";
       const qui = signe ? event.joinedId : event.ended ? null : event.byStateId;
-      const pacte = direLePacte(event.pact, membres, contre);
+      const pacte = direLePacte(event.pact, membres, contre, event.family);
+      const echange = signe && event.payment ? ` En échange : ${PHRASE_DU_PAIEMENT[event.payment]}.` : "";
+      const route = !signe && event.siteIds?.length === 2 ? ` C'était entre ${siteName.get(event.siteIds[0]!) ?? "?"} et ${siteName.get(event.siteIds[1]!) ?? "?"}.` : "";
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
         kind: "treaty",
         title: signe ? (qui ? `${capitalize(nameOf(qui))} rejoint le pacte contre ${contre ?? ""}` : pacte) : qui ? `${capitalize(nameOf(qui))} quitte le pacte contre ${contre ?? ""}` : `Fin du ${pacte[0]!.toLowerCase()}${pacte.slice(1)}`,
-        summary: signe ? `Désormais, ${CATALOGUE_DES_PACTES[event.pact].change}.` : `${PHRASE_DE_LA_FIN[event.reason]} Il tenait depuis ${event.since}.`,
+        summary: signe ? `Désormais, ${CATALOGUE_DES_PACTES[event.pact].change}.${echange}` : `${PHRASE_DE_LA_FIN[event.reason]} ${route.trimStart()}${route ? " " : ""}Il tenait depuis ${event.since}.`,
         visibility,
-        scope: !signe && (event.reason === "absent" || event.reason === "war") ? "major" : "notable",
+        scope: !signe && (event.reason === "absent" || event.reason === "war" || event.reason === "perjury") ? "major" : "notable",
       };
     }
     if (event.kind === "treaty") {

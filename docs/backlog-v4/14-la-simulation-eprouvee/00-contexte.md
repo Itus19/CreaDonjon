@@ -141,13 +141,13 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-328](328-la-parente-deduite.md) | ☑ | Opus | sans | La parenté déduite : unions, filiation, héritage, âges de la vie (lignes directrices : Fable) |
 | [V4-329](329-le-foyer-suit-la-parente.md) | ☑ | Opus | sans | Le foyer suit la parenté : conjoints, toit, héritier (lignes directrices : Fable) |
 | [V4-330](330-la-parente-dans-l-histoire.md) | ☑ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
-| [V4-331](331-la-parente-en-jeu.md) | ☐ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
+| [V4-331](331-la-parente-en-jeu.md) | ☑ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
 | [V4-332](332-le-regime-de-travail-deduit.md) | ☐ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
 | [V4-333](333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
 | [V4-335](335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
-| [V4-336](336-la-regle-de-l-envers.md) | ☐ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
-| [V4-337](337-les-morceaux-lisent-l-envers.md) | ☐ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
+| [V4-336](336-la-regle-de-l-envers.md) | ☑ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
+| [V4-337](337-les-morceaux-lisent-l-envers.md) | ☑ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
 | [V4-338](338-l-envers-dans-l-histoire.md) | ☐ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
 | [V4-339](339-l-envers-en-jeu.md) | ☐ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
 | [V4-340](340-le-regime-fiscal-et-les-armes.md) | ☐ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |

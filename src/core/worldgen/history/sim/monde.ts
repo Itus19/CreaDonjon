@@ -5,7 +5,8 @@ import type { CranDePolitique } from "../../regimeAxes";
 import { SECTEURS, SECTEUR_DE_LA_FAMILLE, type CranDeTravail } from "../../travail";
 import { denreesAlterees } from "../../../economie/alterees";
 import { DROGUES_DU_BIOME, FAMILLES_DE_DENREES, productionDuBiome } from "../../../economie/familles";
-import { BESOIN, CRAN_KM, FACTEUR_MER, PORTEE_DES_DROGUES, lieuDe as lieuEconomique, productionDe } from "../../../economie/production";
+import { BESOIN, besoinDe, CRAN_KM, FACTEUR_MER, lieuDe as lieuDeProduction, PORTEE_DES_DROGUES, productionDe } from "../../../economie/production";
+import { FAMILLES_NEGOCIEES } from "../../approvisionnement";
 import type { GenreDePeuple } from "../../bandes";
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
@@ -129,6 +130,8 @@ export interface MondeSim {
   /** V4-217 — l'abondance des drogues, de 0 à 1 : celles de sa terre, et celles que les routes ouvertes lui apportent. */
   drogueLocale: Float64Array;
   drogueVenue: Float64Array;
+  /** V4-279 — par famille de `FAMILLES_NEGOCIEES`, ce que chaque ville a de reste ou ce qui lui manque, en crans (0 hors de la carte). */
+  soldes: readonly Float64Array[];
   /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte, le fleuve, et (V4-40) la croisée des routes et les ressources. */
   productivite: Float64Array;
   /** V4-40 (spec §17) — ce que la terre de chaque ville nourrit (1 : une bonne terre à blé), ce que son site ouvre et son isolement (0 à 1). */
@@ -224,7 +227,7 @@ function secteursDuMonde(world: AbstractWorld, siteIds: readonly string[]): Floa
   for (const [i, id] of siteIds.entries()) {
     const site = sites.get(id);
     const libre = libres.get(id);
-    const prod = site ? productionDe(lieuEconomique(site), world.goodsByBiome) : libre ? productionDuBiome(libre.biome) : null;
+    const prod = site ? productionDe(lieuDeProduction(site), world.goodsByBiome) : libre ? productionDuBiome(libre.biome) : null;
     if (!prod) continue;
     for (const f of FAMILLES_DE_DENREES) out[i * SECTEURS.length + SECTEURS.indexOf(SECTEUR_DE_LA_FAMILLE[f])] += prod[f];
   }
@@ -264,6 +267,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const ressources = new Uint8Array(n);
   const alteree = new Uint8Array(n);
   const drogueLocale = new Float64Array(n);
+  const soldes = FAMILLES_NEGOCIEES.map(() => new Float64Array(n));
   for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   const vieSansVille: (GenreDePeuple | null)[] = [];
@@ -275,6 +279,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     biomes.push(biome);
     const climate = site?.settlement.climate ?? libre?.climate;
     const repli = CLIMAT_DU_BIOME[biome];
+    if (site) {
+      const produit = productionDe(lieuDeProduction(site), world.goodsByBiome);
+      FAMILLES_NEGOCIEES.forEach((f, k) => (soldes[k]![i] = produit[f] - besoinDe(site, f)));
+    }
     T[i] = climate?.mean_temp_c ?? repli.T;
     P[i] = climate?.precipitation ?? repli.P;
     drogueLocale[i] = Math.max(0, DROGUES_DU_BIOME[biome] - BESOIN) / BESOIN;
@@ -395,6 +403,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     popCarte,
     capacite,
     alteree,
+    soldes,
     drogueLocale,
     drogueVenue: repandreLaDrogue(drogueLocale, voisins, voisinsKm, voisinsMer),
     productivite,

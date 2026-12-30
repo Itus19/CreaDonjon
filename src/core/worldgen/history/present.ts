@@ -86,6 +86,8 @@ export interface PresentDeVille {
   politique: PolitiquePresente | null;
   /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
   parente: FaitsDeParente | null;
+  /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
+  ombre: boolean;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -246,6 +248,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
     parente: parenteDuResume(present.kinship, siteId),
+    ombre: present.shadow === 1,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
 }
@@ -351,6 +354,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.magie ? { magic: present.magie } : {}),
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
     ...(present.parente ? { kinship: present.parente } : {}),
+    ...(present.ombre ? { shadow: {} } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

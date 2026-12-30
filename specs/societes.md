@@ -1016,6 +1016,8 @@ Aujourd'hui une ville reçoit le surplus d'une autre selon la distance et l'ouve
 6. **Ce qui le rompt**, chacun avec sa cause au journal : un lien de la route fermé (guerre, siège, port abîmé, col sous l'hiver, bande qui le presse : V4-289) ; l'embargo (relation sous −0,5) ; une mauvaise récolte chez le vendeur, qui garde son grain ; un meilleur offrant ; un impayé (le trésor de l'acheteur négatif deux ans).
 7. **La rupture vide l'étal** dans la saison : l'apport cesse, l'abondance de la famille retombe, et la raison que rend `prix.ts` nomme la cause (« la route de … est tenue par … », « … garde son grain »).
 
+*Lot 2 de V4-279* (`worldgen/approvisionnement.ts`) : grain, sel, fer et bois ; la capitale seule cherche, tous les deux ans ; une ville ne promet sa denrée qu'une fois ; une bande arrête le convoi dès qu'elle prend 15 % de la route.
+
 **Ce que le personnage en voit et peut y faire** : l'étal vide et sa raison, dite par les gens (un sujet de conversation) ; un convoi à escorter, une bande à déloger, un blocus à forcer, une ambassade à porter, du grain à passer en fraude (V4-88). Ces gestes pèsent par les faits de V4-220 : une route rouverte rétablit l'accord.
 
 ### 3.8 Ce qui fait tenir, et ce que coûte une rupture
@@ -1264,6 +1266,8 @@ Le personnage et les PNJ suivent les mêmes règles : tout ce qui suit vaut pour
 - **Adopter et être adopté·e** : une maison sans héritier peut le proposer à un personnage adulte qu'elle estime (amitié haute, service rendu). C'est une proposition du moteur, avec ce qu'elle ouvre (un nom, un toit, un héritage) et ce qu'elle lie (les torts de la maison deviennent les siens).
 - **L'étranger.** L'union se noue selon l'usage **de la ville où elle se célèbre** et la loi de son État ; ce qu'elle vaut ailleurs suit la ville d'ailleurs. Deux épouses reconnues ici, une seule là-bas : l'écart est un fait que les PNJ de là-bas jugent (§1.5).
 - **Au récit**, la parenté arrive comme des faits pour la plume : « chez les Hauts-Prés, la maison passe par les filles » ; jamais une liste d'axes.
+
+**À la mise en code (V4-331)**, choix maison : l'annonce est la première demande, la vraie est la seconde ; on paie tout le jour des noces ou l'on doit tout ; le service dure une saison, six mois ou un an selon l'aisance de la maison ; la maison attend chaque mois trois jours de travail ou le prix d'une semaine, et ferme sa porte au troisième oubli ; ce qui passe d'une maison vaut un an de son train de vie ; la fiche ne dit pas encore de quelle ville vient le personnage, la comparaison se fait donc à une parenté ordinaire.
 
 ### 4.10 Quatre sociétés, de bout en bout
 
@@ -1583,6 +1587,8 @@ Un **interdit** est une chose que la loi d'ici punit. La liste des genres est fe
 - **Le soutien** `s`, de 0 à 1 : la part du poids des groupes (§2.2) qui ont réclamé l'interdit ou y gagnent.
 - **Le zèle** `z` : celui de `loiDeLaVille`, qui compte déjà l'emprise et la corruption.
 
+*Précision de V4-336* : le soutien se compare entre groupes d'un même genre (les classes entre elles, les institutions entre elles), chacun pesé par son organisation, et le genre le plus favorable l'emporte ; sinon la même personne compterait trois fois, et le clergé ne porterait jamais une loi. L'âge de l'interdit, quand on ne le connaît pas, est ancien.
+
 La **pression** est `p = z × (0,5 + 0,5 × s)`. Un interdit que personne ne soutient ne tient qu'à moitié, même sous une garde zélée : c'est une loi de papier. Un interdit que la ville approuve n'a pas besoin de garde, parce que `d` y est déjà basse.
 
 **Le reste** est ce qui se pratique encore : `d × (1 − 0,7 × p)` pendant les dix premières années de l'interdit, puis `d × (1 − 0,35 × p)`. L'interdit mord fort, puis l'usage remonte : c'est ce que mesurent Miron et Zwiebel pour l'alcool (relu, §6.13 : tombé au tiers, remonté aux deux tiers). Les deux coefficients sont un choix maison calé sur cet ordre de grandeur.
@@ -1593,7 +1599,7 @@ La **pression** est `p = z × (0,5 + 0,5 × s)`. Un interdit que personne ne sou
 
 | Degré | Identifiant | Ce que c'est | Quand |
 |---|---|---|---|
-| 1 | `open_secret` | toléré au grand jour : la garde ferme les yeux | `p` sous 0,2 |
+| 1 | `open_secret` | toléré au grand jour : la garde ferme les yeux | `p` sous 0,25 |
 | 2 | `district` | un quartier, une rue où c'est su | `p` sous 0,4, et la ville passe deux mille âmes |
 | 3 | `front` | un lieu à double usage : l'arrière-salle, l'étuve, la confrérie pieuse qui est autre chose | `p` sous 0,6 |
 | 4 | `network` | des personnes, sans lieu | `p` sous 0,8 |
@@ -1676,6 +1682,8 @@ Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risq
 | la résistance cachée | le genre `dissent` | la trace reste ; la cascade la lit |
 | la compagnie de l'ombre, les contrebandiers | « qui le tient » (§6.5) | rien |
 | les événements cachés | la règle de visibilité du §6.9 | rien |
+
+*Précision de V4-337* : le premier seuil valait 0,2, et aucune ville tirée n'y descendait ; à 0,25, une loi sans soutien se pratique au grand jour dès que la garde est moins zélée que l'ordinaire. Le marché noir d'une ville se lit sur sa denrée interdite la moins serrée. Un lieu du vice garde `reste ÷ demande` de ses maisons, aucune aux degrés 4 et 5. Parmi les façades, seule celle d'une foi pourchassée est un envers ; celles qui viennent des normes de la ville ne changent pas.
 
 ### 6.11 Trois cas et un refuge, de bout en bout
 

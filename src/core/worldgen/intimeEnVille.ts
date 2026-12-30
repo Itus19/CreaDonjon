@@ -3,6 +3,9 @@ import { drawPenchant, type Penchant, type RelationalStyle } from "../psyche/ori
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { accueilDeLUnion, phrasesDesUsages, suiteDUneLiaison, usagesDeLIntime, usagesMarquants, type SuiteDUneLiaison, type UsagesDeLIntime } from "./intime";
 import { loiDeLaVille } from "./loi";
+import { phrasesDeLaParente } from "../../i18n/parenteFr";
+import { axesSinguliers, parenteDeLaVille, partSansConjoint, type AxeDeParente } from "./parente";
+import { parenteDeLaPage, villeDeParenteDeLaPage } from "./parenteEnVille";
 import { deriveSeed } from "./seed";
 
 /**
@@ -35,6 +38,8 @@ export interface PersonneIntime {
   /** L'âge où son espèce devient adulte. */
   adulte: number;
   archetype?: string | null;
+  /** V4-331 — son genre, quand on le sait : là où quelques maisons ont plusieurs épouses, des hommes n'en ont aucune. */
+  genre?: "f" | "m";
   /** Son orientation si elle est connue (`penchantsOf`) ; sinon tirée de sa graine. */
   penchants?: { sexual: Penchant; romantic: Penchant };
   style?: RelationalStyle | null;
@@ -78,6 +83,25 @@ const MARIES: Record<UsagesDeLIntime["couple"], number> = { one: 0.9, several: 0
 /** La loi de cette ville a-t-elle une peine pour les unions hors de l'usage ? */
 export const unionPunie = (ville: SettlementBlockData): boolean => loiDeLaVille(ville).peines.forbidden_union !== "tolerated";
 
+const SANS_CONJOINT = new WeakMap<SettlementBlockData, { hommes: number; femmes: number } | null>();
+/** Ce que les foyers à plusieurs unions laissent sans conjoint, lu une fois par page ; `null` : ce monde n'a pas de parenté. */
+function sansConjointDe(ville: SettlementBlockData): { hommes: number; femmes: number } | null {
+  const connu = SANS_CONJOINT.get(ville);
+  if (connu !== undefined) return connu;
+  const v = villeDeParenteDeLaPage(ville);
+  const parts = v && partSansConjoint(v, parenteDeLaVille(v, ville.kinship));
+  SANS_CONJOINT.set(ville, parts);
+  return parts;
+}
+
+/** V4-331 — cette personne fait-elle partie de celles que les grandes maisons laissent seules ? Un tirage à part : les autres ne bougent pas. */
+function laisseeSeule(p: PersonneIntime, ville: SettlementBlockData): boolean {
+  const parts = p.genre ? sansConjointDe(ville) : null;
+  if (!parts) return false;
+  const part = p.genre === "m" ? parts.hommes : parts.femmes;
+  return part > 0 && new SeededRng(deriveSeed(p.seed, "sans-conjoint")).nextInt(10_000) < part * 10_000;
+}
+
 /** La situation d'une personne dans sa ville, la même à chaque visite ; `null` : elle n'est pas adulte, ou la ville n'a pas d'usages connus. */
 export function situationIntimeDe(p: PersonneIntime, ville: SettlementBlockData): SituationIntime | null {
   if (p.archetype === "enfant" || !estAdulteDIntimite(p.age, p.adulte)) return null;
@@ -116,6 +140,12 @@ export function situationIntimeDe(p: PersonneIntime, ville: SettlementBlockData)
     imposee = true;
     memeGenre = false;
     etat = "married";
+  }
+  // Un couple de même genre ne prend personne à ceux qui cherchent.
+  if (!p.unionEcrite && etat !== "single" && memeGenre === false && laisseeSeule(p, ville)) {
+    etat = "single";
+    memeGenre = null;
+    imposee = false;
   }
   if (!p.unionEcrite && etat === "married" && uVeuf < chanceDeVeuvage(annees)) etat = "widowed";
 
@@ -166,9 +196,20 @@ export function phraseDeLaSituation(s: SituationIntime): string {
 /** A-t-elle quelque chose à cacher ou à fuir ? Le récit n'a pas besoin des situations ordinaires. */
 export const situationAuSecret = (s: SituationIntime): boolean => s.liaison !== null || s.imposee || s.veutPartir;
 
+/** Au plus tant d'usages de famille dits au récit : ce qui frappe, jamais la liste des axes. */
+const FAMILLE_DITE = 2;
+/** Ce qui se voit d'abord d'une famille étrangère. */
+const AXES_QUI_SE_VOIENT: readonly AxeDeParente[] = ["unions", "residence", "inheritance", "descent", "authority", "exchange"];
+function parenteSinguliere(ville: SettlementBlockData): string[] {
+  const p = parenteDeLaPage(ville);
+  if (!p) return [];
+  const singuliers = axesSinguliers(p);
+  return phrasesDeLaParente(p, AXES_QUI_SE_VOIENT.filter((a) => singuliers.includes(a)).slice(0, FAMILLE_DITE));
+}
+
 /** Les usages marquants d'une ville pour le récit, réservés au MJ ; `null` quand rien n'y frappe. */
 export function phraseDeLIntime(ville: SettlementBlockData): string | null {
   const u = usagesDeLIntime(ville.history_present);
-  const phrases = u === null ? [] : phrasesDesUsages(u, usagesMarquants(u));
+  const phrases = u === null ? [] : [...phrasesDesUsages(u, usagesMarquants(u)), ...parenteSinguliere(ville)];
   return phrases.length === 0 ? null : phrases.join(" ");
 }

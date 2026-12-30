@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import TaMaison from "@/components/solo/TaMaison";
+import type { LigneDeMaison } from "@/src/i18n/maisonFr";
 
 /**
  * Redéclaré ici : `TaReputation` (src/server/services/reputation.ts) est
@@ -10,6 +12,8 @@ import { useTranslations } from "next-intl";
 type Bande = "inconnu" | "on_en_parle" | "connu" | "celebre" | "legendaire";
 type TaReputation = {
   villes: { cityId: string; nom: string; bande: Bande; rumeurs: { deedId: string; version: string }[]; surnom?: string }[];
+  /** V4-331 : vide dans un monde où la parenté est restée simple. */
+  maison: LigneDeMaison[];
 };
 
 type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
@@ -45,11 +49,13 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes } = etat.donnees;
-  if (villes.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
+  const { villes, maison } = etat.donnees;
+  if (villes.length === 0 && maison.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
 
   return (
     <div className="flex flex-col gap-4">
+      <TaMaison lignes={maison} />
+      {villes.length === 0 && <p className="text-sm text-ink-muted">{t("vide")}</p>}
       {villes.map((v) => (
         <section key={v.cityId} className="flex flex-col gap-2 rounded-xl border border-edge bg-panel p-3" aria-label={t("rumeursAria", { ville: v.nom })}>
           <h3 className="text-sm font-semibold text-ink">{v.nom}</h3>

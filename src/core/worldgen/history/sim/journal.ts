@@ -218,7 +218,7 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.stateId}:${event.demand}`);
     case "pact_signed":
     case "pact_broken":
-      return eventId(event.kind, event.year, `${event.pact}:${event.stateIds.join("+")}`);
+      return eventId(event.kind, event.year, `${event.pact}:${event.stateIds.join("+")}${event.family ? `:${event.family}` : ""}`);
     case "regime_change":
       return eventId(event.kind, event.year, `${event.stateId}:${event.axis}`);
     case "edict":
@@ -282,14 +282,15 @@ export function familleOf(event: HistoryEvent): Famille {
     case "drug_crisis":
     case "vice_policy":
       return "economie";
+    case "pact_signed":
+    case "pact_broken":
+      return event.pact === "supply" ? "economie" : "politique";
     case "state_birth":
     case "war_end":
     case "town_taken":
     case "capital_moved":
     case "state_fall":
     case "treaty":
-    case "pact_signed":
-    case "pact_broken":
     case "rallying":
     case "independence":
     case "uprising":
@@ -372,7 +373,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [event.stateId], villes: [event.siteId] };
     case "pact_signed":
     case "pact_broken":
-      return { etats: event.againstId ? [...event.stateIds, event.againstId] : event.stateIds, villes: [] };
+      return { etats: event.againstId ? [...event.stateIds, event.againstId] : event.stateIds, villes: event.kind === "pact_broken" ? (event.siteIds ?? []) : [] };
     case "regime_change":
       return { etats: [event.stateId], villes: [] };
     case "founding":
@@ -558,9 +559,17 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "contest") return Math.round((0.5 * DEGRES.indexOf(event.degree) + (rang > 0 ? 0.5 : 0) + (event.outcome === "charter" ? 2 : 0)) * 100) / 100;
   // V4-277 : un nouveau maître de la loi est une date du pays ; une main de plus ou un mot de plus, une note.
   if (event.kind === "regime_change") return event.axis === "lawmaker" ? 4 : event.axis === "voice" ? 2.5 : 1;
+  // V4-279 : un convoi qui arrive ne se retient guère ; celui qui n'arrive plus, un peu mieux.
+  if ((event.kind === "pact_signed" || event.kind === "pact_broken") && event.pact === "supply") return event.kind === "pact_signed" ? 0.8 : 1;
   // V4-279 : une parole trahie marque plus qu'une signature, et un pacte qui s'éteint, moins.
-  if (event.kind === "pact_signed") return event.joinedId === null ? 2.5 : 1.5;
-  if (event.kind === "pact_broken") return event.reason === "absent" || event.reason === "war" ? 3 : 1;
+  // Ce qui se fait le jour de la paix, ou le temps d'une guerre, est une note au bas de celle-ci.
+  if (event.kind === "pact_signed") return event.pact === "ransom" || event.pact === "passage" ? 0.5 : event.pact !== "defence" || event.joinedId !== null ? 1.5 : 2.5;
+  // La fin d'un long pacte est une date du pays : la frise n'en a pas d'autre pour dire qu'il a existé.
+  if (event.kind === "pact_broken") {
+    if (event.reason === "term" || event.reason === "war_over") return 0.3;
+    const trahi = event.reason === "absent" || event.reason === "war" || event.reason === "perjury";
+    return Math.round(((trahi ? 3 : 1.5) + Math.min(3, (event.year - event.since) / 40)) * 100) / 100;
+  }
   if (event.kind === "law_demand") return event.answer === "refused" ? 0.4 : 0.8;
   const memoire = event.kind === "wolf_winter" ? 2 : event.kind === "edict" ? 0.5 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);

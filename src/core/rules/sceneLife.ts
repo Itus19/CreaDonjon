@@ -1,4 +1,6 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { seCacheIci } from "../worldgen/enversEnVille";
+import { degreDuCulte } from "../worldgen/lieuxDeCulte";
 import { DEGRES, SUPPLIQUE } from "../worldgen/contestation";
 import { NOM_DU_DEGRE } from "../worldgen/direLaContestation";
 import { direLaCause, direLeRegimeDIci } from "../worldgen/politiqueEnVille";
@@ -546,7 +548,7 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.
   const personnes = autres.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
     const f = g.seed === null ? null : foiDeLaPersonne(g.seed, fois);
-    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
+    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? (seCacheIci(degreDuCulte(life.settlement, f) ?? "front") ? " Cette personne la cache, et risque gros si on l'apprend." : " La loi la pourchasse, et la garde ferme les yeux.") : ""}` }];
   });
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
 }
@@ -558,11 +560,16 @@ export interface FicheIntime {
   archetype: string | null;
   penchants: NonNullable<PersonneIntime["penchants"]>;
   style: PersonneIntime["style"];
+  /** V4-331 : son genre, quand ses pronoms le disent. */
+  genre?: "f" | "m";
   unionEcrite: "married" | "couple" | null;
   amourCache?: boolean;
 }
 
 const maturiteDe = (people: string | null, life: SceneLife): number => especeDe({ people }, life.settlement.history_present?.species)?.adult ?? maturiteParDefaut(life.settlement);
+
+/** La ville où la scène se tient ; `null` en route, ou quand la vie du lieu n'est pas encore lue. */
+export const villeDeLaScene = (scene: Pick<SceneState, "life" | "locationId">): string | null => (scene.life?.cityId && scene.life.locationId === scene.locationId ? scene.life.cityId : null);
 
 /** La personne d'une fiche, telle que l'intime la lit : une personne ancrée garde l'âge et la graine qu'elle avait avant d'avoir une page. */
 export function personneIntime(life: SceneLife, day: number, f: FicheIntime): PersonneIntime {
@@ -574,6 +581,7 @@ export function personneIntime(life: SceneLife, day: number, f: FicheIntime): Pe
     adulte: maturiteDe(place?.people ?? null, life),
     archetype: f.archetype ?? place?.archetype ?? null,
     penchants: f.penchants,
+    ...(f.genre ? { genre: f.genre } : {}),
     style: f.style,
     unionEcrite: f.unionEcrite,
     ...(f.amourCache ? { amourCache: true } : {}),

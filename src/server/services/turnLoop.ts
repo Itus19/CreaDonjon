@@ -154,6 +154,7 @@ import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
+import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
@@ -1642,6 +1643,10 @@ async function appliquerLeTour(
         });
         scene = comptes.scene;
         faitsDeLaVie = comptes.faits;
+        // V4-331 — le toit, le service promis et les dettes entre maisons, au même minuit.
+        const maison = await vivreEnMaison(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
+        scene = maison.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...maison.faits];
       } catch (e) {
         // Le tour passe d'abord : le prochain minuit rattrapera les comptes.
         console.error("Train de vie et gages non comptés", e);
@@ -1936,8 +1941,12 @@ async function appliquerLeTour(
     // V4-49 — les usages du lieu que le personnage demande, et sa demande en mariage : le moteur répond, le récit le dit.
     if (params.choiceKind !== null) {
       try {
-        const faits = await suivreLIntime(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, scene, texte: params.text });
-        faitsDeLaJustice.push(...faits);
+        const qui = { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, texte: params.text };
+        // V4-331 — et ce qu'il répond à sa maison : une proposition, une dette, sa part de travail.
+        const maison = await repondrePourLaMaison(supabase, { ...qui, scene });
+        const intime = await suivreLIntime(supabase, { ...qui, scene: maison.scene });
+        scene = intime.scene;
+        faitsDeLaJustice.push(...maison.faits, ...intime.faits);
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
         console.error("Intime du lieu non suivi", e);

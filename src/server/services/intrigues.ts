@@ -2,6 +2,7 @@ import "server-only";
 import { rumeurDeLaSemaine } from "@/src/core/voyage/bandes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { semaineDeLaMaison, villeDeLaChaine } from "@/src/server/services/maisonDuPersonnage";
 import { convoitiseDuPersonnage } from "@/src/server/services/artefactsJouables";
 import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp, type CityCatchUpInput } from "@/src/core/intrigues/catchUp";
 import { avecLaFamille, avecLesMaisons, habitantsDesTorts, libelleDuProche, liensDeFamille, maisonVoisine, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
@@ -434,6 +435,22 @@ export async function faireVivreLesIntrigues(
       sceneDuTour = venue.scene;
       params.faits?.push(venue.fait);
     }
+  }
+
+  // V4-331 : les morts des siens et ce qu'on propose au personnage, une fois par semaine, là où la parenté vit.
+  if (player && !caughtUp && settlement.history_present?.kinship) {
+    const semaine = await semaineDeLaMaison(supabase, {
+      scene: sceneDuTour,
+      qui: { campaignId: params.campaignId, worldId: params.worldId, pcEntityId: player, callerId: params.callerId },
+      city, settlement, gameSeed, toWeek, places, personalities, liens: famille.liens,
+      relations: wikiRelations.map((r) => ({ from: r.source, type: r.type, to: r.target })),
+      villeDAilleurs: async (lieu) => {
+        const ville = await villeDeLaChaine(supabase, placeChain(lieu, edges));
+        return ville && { ...ville, settlement: settlementForGame(ville.settlement, gameSeed) };
+      },
+    });
+    sceneDuTour = semaine.scene;
+    params.faits?.push(...semaine.faits);
   }
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;

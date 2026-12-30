@@ -5,6 +5,7 @@ import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { partagentLesEaux } from "./pactes";
 import { effetDe } from "./reponses";
 
 /**
@@ -39,6 +40,8 @@ const VOISINE_GARDE = 0.2;
 const VOISINE_PART = 0.5;
 /** Les tournées de secours d'une année : ce qu'une voisine à court ne peut donner, les autres le donnent à la suivante. */
 const TOURNEES = 4;
+/** V4-279 (choix maison) — ce qu'il reste d'une sécheresse au bord d'un fleuve dont l'eau est partagée. */
+const EAUX_PARTAGEES = 0.85;
 /** Un manque plus petit, après secours, est une disette passagère, pas une famine (V4-232 : un quart du besoin). */
 export const SEUIL_FAMINE = 0.25;
 /** Une éruption proche ne laisse que cette part de la récolte, de un à trois ans. */
@@ -233,8 +236,9 @@ export function travailRecoltes(monde: MondeSim): TravailRecoltes {
 }
 
 /** V4-36 — ce que la ville a appris de ses crises : des canaux amortissent la sécheresse, de meilleures cultures donnent plus tous les ans. */
-function recolteAmenagee(state: WorldSimState, i: number, indice: number, termes: Float64Array): number {
-  const sec = effetDe(state, i, "secheresse");
+function recolteAmenagee(state: WorldSimState, i: number, indice: number, termes: Float64Array, riverain: boolean): number {
+  // V4-279 : deux pays qui se partagent un fleuve en perdent moins, là où il coule.
+  const sec = effetDe(state, i, "secheresse") * (riverain && partagentLesEaux(state, state.politique.maitre[i]) ? EAUX_PARTAGEES : 1);
   let sauve = 0;
   if (sec !== 1 && termes[TERME_SECHERESSE] > 0) {
     // Une perte forte ne se rattrape pas au-delà de l'année ordinaire.
@@ -348,7 +352,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
     }
     const r = monde.region[i];
     let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
-    indice = recolteAmenagee(state, i, indice, termes);
+    indice = recolteAmenagee(state, i, indice, termes, monde.riviere[i] === 1);
     // V3.2-188 — ce que les catastrophes de l'année (les sauterelles) laissent de la récolte.
     const malus = state.catastrophes.malusRecolte[i];
     if (malus < 1) {
@@ -425,7 +429,7 @@ export function recolteDeLaSaison(state: WorldSimState, year: number, saison: nu
   const r = monde.region[i];
   const termes = travail.termes;
   let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
-  indice = recolteAmenagee(state, i, indice, termes);
+  indice = recolteAmenagee(state, i, indice, termes, monde.riviere[i] === 1);
   const malus = state.catastrophes.malusRecolte[i];
   if (malus < 1) {
     termes[TERME_SAUTERELLES] = indice * (1 - malus);

@@ -3,6 +3,9 @@ import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { phrasesDesUsages, usagesDeLIntime } from "@/src/core/worldgen/intime";
+import { axesSinguliers } from "@/src/core/worldgen/parente";
+import { parenteDeLaPage } from "@/src/core/worldgen/parenteEnVille";
+import { phrasesDeLaParente } from "@/src/i18n/parenteFr";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE } from "@/src/core/worldgen/puissances";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
@@ -58,6 +61,9 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
   const traces = data.history_present?.traces ?? [];
   const usages = usagesDeLIntime(data.history_present);
+  // V4-331 : à la suite des usages, ce que les familles d'ici ont de singulier.
+  const parente = parenteDeLaPage(data);
+  const familles = parente ? phrasesDeLaParente(parente, axesSinguliers(parente)) : [];
   const loi = loiDeLaVille(data);
   const violence = violenceDeLaVille(data, null, loi);
   const commerce = politiquesDeLaVille(data);
@@ -169,7 +175,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
           <dt className={libelle}>{t("unions")}</dt>
           <dd>
             <ul className="space-y-0.5">
-              {phrasesDesUsages(usages).map((u) => (
+              {[...phrasesDesUsages(usages), ...familles].map((u) => (
                 <li key={u} className="text-ink">
                   {u}
                 </li>

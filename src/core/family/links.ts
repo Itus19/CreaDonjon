@@ -8,7 +8,7 @@ import { graineDeLaCondition } from "../worldgen/condition";
 import { maturiteParDefaut, situationIntimeDe } from "../worldgen/intimeEnVille";
 import { deriveSeed } from "../worldgen/seed";
 import { AGE_ADULTE, ageALaSemaine, bornesDuLibelle, semaineDeNaissance } from "./ages";
-import { creerCalculFamilial, type ContexteFamilial, type Foyer, type Genre, type KinLink, type Proche, type RelationEcrite } from "./family";
+import { creerCalculFamilial, type CalculFamilial, type ContexteFamilial, type Foyer, type Genre, type KinLink, type Proche, type RelationEcrite } from "./family";
 import { nomQuePorte, parenteDuFoyer, regleDHeritage, type NomDeMaison } from "./heritage";
 import { detailler, maisonsDeLaVille, membresDesMaisons, type Lignee, type MaisonDetaillee, type MaisonVoisine } from "./houses";
 
@@ -75,10 +75,10 @@ export interface EntreeDesLiens {
 function situationsDeLaVille(ville: SettlementBlockData | undefined, archetypes: ReadonlyMap<string, string | null>): Pick<ContexteFamilial, "situation" | "memeGenre"> {
   if (!ville?.history_present?.intimates) return {};
   const adulte = maturiteParDefaut(ville);
-  const de = (cle: string, age: number) => situationIntimeDe({ seed: graineDeLaCondition(ville, cle), age, adulte, archetype: archetypes.get(cle) ?? null, penchants: penchantsOf(cle, null, []) }, ville);
+  const de = (cle: string, age: number, genre?: Genre) => situationIntimeDe({ ...(genre ? { genre } : {}), seed: graineDeLaCondition(ville, cle), age, adulte, archetype: archetypes.get(cle) ?? null, penchants: penchantsOf(cle, null, []) }, ville);
   return {
-    situation: (cle, age) => de(cle, age)?.etat ?? (age < adulte ? "single" : null),
-    memeGenre: (cle, age) => de(cle, age)?.memeGenre === true,
+    situation: (cle, age, genre) => de(cle, age, genre)?.etat ?? (age < adulte ? "single" : null),
+    memeGenre: (cle, age, genre) => de(cle, age, genre)?.memeGenre === true,
   };
 }
 
@@ -89,6 +89,8 @@ export interface LiensDeFamille {
   morts: Set<string>;
   /** La maison de chacun (`LiensDuTort.maisons`). */
   maisons: Record<string, string>;
+  /** V4-331 — le calcul lui-même : le foyer de n'importe qui d'ici, sans rien refaire. */
+  calcul: CalculFamilial;
   /** Les maisons avec leurs foyers et leurs secrets : réservé au moteur (règle 5). */
   houses: MaisonDetaillee[];
   /** V4-239 — L'âge de chacun à cette semaine, quand on le connaît. */
@@ -270,6 +272,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     mineurs,
     morts,
     maisons,
+    calcul: calc,
     houses: detaillees,
     ages: agesDuJour,
     reserve: { people: [...reserve.values()].sort((a, b) => a.id.localeCompare(b.id)), relations: liensDeReserve },

@@ -148,6 +148,8 @@ export const zSettlementHistoryPresent = z.object({
   vice: z.object({ users: z.number().min(0).max(1), weight: z.number().min(0).max(1), laws: z.array(z.number().int().min(0).max(4)).length(4) }).optional(),
   /** V4-328 : ce que la page ne peut pas trouver seule pour en déduire la parenté (`parenteDeLaPage`). Absent d'un monde où elle est restée simple. */
   kinship: zFaitsDeParente.optional(),
+  /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */
+  shadow: z.object({}).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

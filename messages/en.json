@@ -2628,6 +2628,19 @@
       "jour": "Day {jour}",
       "plusAncien": "Older"
     },
+    "maison": {
+      "titre": "Your household",
+      "gestes": {
+        "accepter": "Accept",
+        "refuser": "Decline",
+        "demander": "Propose",
+        "celebrer": "Hold the wedding",
+        "travailler": "Work",
+        "payer": "Pay",
+        "rembourser": "Pay the debt",
+        "contester": "Contest"
+      }
+    },
     "reputation": {
       "chargement": "Loading…",
       "erreur": "Your reputation cannot be shown.",
@@ -6314,6 +6327,13 @@
         "simpleAide": "Work is done the same way everywhere.",
         "alive": "Alive",
         "aliveAide": "Who owns land and workshops, on what terms people work and who sets wages depend on each town; wealth is shared out accordingly."
+      },
+      "ombre": {
+        "titre": "The shadow of the law",
+        "simple": "Simple",
+        "simpleAide": "The black market and forbidden places each have their own rule.",
+        "alive": "Living",
+        "aliveAide": "What a law forbids does not vanish: depending on the guard and on who backs the law, it is tolerated, hides in a back room, or lives on only between people."
       },
       "guilde": {
         "titre": "The adventurers' guild",

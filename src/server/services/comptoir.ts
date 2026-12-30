@@ -27,6 +27,7 @@ import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { DEFAULT_KNOWN_PRICES_BLOCK_DATA, retenirDesCours, zKnownPricesBlockData, type CoursConnu, type KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import { repressionDuMarche } from "@/src/core/worldgen/enversEnVille";
 import type { FaitADire } from "@/src/core/plume/fait";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { CoursQuiFaitParler } from "@/src/core/plume/vieDuLieu";
@@ -202,7 +203,7 @@ async function dosesDIci(supabase: TypedClient, p: { worldId: string; scene: Sce
 
 /** V4-88 — ce que l'écran montre chez une personne du milieu. */
 function vueAuNoir(scene: SceneState, contact: ContactDuMilieu, offres: readonly TradeOfferEntry[]): AuNoirVue {
-  const chance = scene.life ? chanceDEtrePris({ repression: loiDeLaVille(scene.life.settlement, regimeDeLaVie(scene.life)).zele, lots: 1 }) : 0;
+  const chance = scene.life ? chanceDEtrePris({ repression: repressionDuMarche(scene.life.settlement, loiDeLaVille(scene.life.settlement, regimeDeLaVie(scene.life)).zele), lots: 1 }) : 0;
   return {
     chez: contact.nom,
     offres: offres.map((o) => ({ id: o.id, label: o.label, poidsLb: o.lot?.poidsLb ?? null, priceCp: o.priceCp, phrase: `J'achète ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` })),

@@ -25,6 +25,7 @@ import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "./milieu";
 import { zJustice, type Justice } from "../reputation/justice";
+import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
@@ -582,6 +583,8 @@ export interface SceneState {
   survival?: Record<string, SurvieEtat>;
   /** V4-97 — les comptes du train de vie de chaque personnage, quand le réglage est allumé (`trainDeVie.ts`). */
   trainDeVie?: Record<string, TrainDeVieEtat>;
+  /** V4-331 — ce que la parenté fait de la vie de chaque personnage : union annoncée, toits, dettes, propositions (`maisonDuPersonnage.ts`). Absent là où elle est restée simple. */
+  maisons?: Record<string, MaisonDuPersonnage>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
@@ -1008,6 +1011,7 @@ export const zSceneState = z.object({
   survival: z.record(z.string(), zSurvieEtat).optional(),
   /** V4-97 : les comptes du train de vie de chaque personnage (jours dus depuis le dernier règlement). */
   trainDeVie: z.record(z.string(), zTrainDeVieEtat).optional(),
+  maisons: z.record(z.string(), zMaisonDuPersonnage).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-93 : les munitions tirées pendant le combat en cours. */

@@ -1,3 +1,5 @@
+import { DE_LA_FAMILLE, type FamilleDeDenree } from "../economie/familles";
+import type { Paiement } from "./approvisionnement";
 import { deNom } from "./history/lieuxAventure";
 
 /**
@@ -14,16 +16,31 @@ export const CRANS_DE_DIPLOMATIE = ["simple", "alive"] as const;
 export type CranDeDiplomatie = (typeof CRANS_DE_DIPLOMATIE)[number];
 
 /** Ceux que le moteur connaît aujourd'hui ; les autres du §3.3 s'ajoutent à la fin, avec leur code. */
-export const GENRES_DE_PACTE = ["defence", "marriage", "tutelage"] as const;
+export const GENRES_DE_PACTE = ["defence", "marriage", "tutelage", "supply", "truce", "trade", "tolls", "guarantee", "non_aggression", "offence", "coinage", "passage", "waters", "extradition", "ransom"] as const;
 export type GenreDePacte = (typeof GENRES_DE_PACTE)[number];
 
 export const CATALOGUE_DES_PACTES: Record<GenreDePacte, { nom: string; change: string; /** Une référence relue, ou « maison ». */ source: string }> = {
   defence: { nom: "pacte de défense", change: "chacun entre en guerre si l'autre est attaqué", source: "maison" },
   marriage: { nom: "mariage d'alliance", change: "les deux maisons se rapprochent, et chacune a un droit sur le trône de l'autre", source: "maison" },
+  supply: { nom: "accord d'approvisionnement", change: "une denrée qui manque arrive par une route convenue, tant que la route est ouverte", source: "maison" },
+  truce: { nom: "trêve jurée", change: "aucun des deux ne prend les armes contre l'autre avant son terme", source: "maison" },
+  trade: { nom: "traité de commerce", change: "les routes entre eux restent ouvertes en plein, et leurs taxes ne frappent pas les denrées de l'autre", source: "maison" },
+  tolls: { nom: "union de péages", change: "on ne paie plus qu'une fois pour traverser leurs terres, et le trafic monte", source: "maison" },
+  guarantee: { nom: "garantie", change: "le plus grand entre en guerre si le plus petit est attaqué ; le plus petit ne choisit plus ses pactes", source: "maison" },
+  non_aggression: { nom: "pacte de non-agression", change: "aucun des deux n'attaque l'autre pendant dix ans", source: "maison" },
+  offence: { nom: "pacte d'attaque", change: "ils ont cinq ans pour ouvrir ensemble la guerre, et se partageront les villes prises", source: "maison" },
+  coinage: { nom: "monnaie reconnue", change: "la monnaie la plus faible suit la plus forte, et ses prix s'en rapprochent", source: "maison" },
+  passage: { nom: "droit de passage", change: "les convois et les soldats traversent, et la route reste ouverte malgré la guerre", source: "maison" },
+  waters: { nom: "accord sur les eaux", change: "l'eau du fleuve se partage, et la sécheresse mord moins", source: "maison" },
+  extradition: { nom: "remise des fugitifs", change: "un banni ou un évadé n'est plus à l'abri chez l'autre", source: "maison" },
+  ransom: { nom: "rachat des captifs", change: "la moitié des captifs rentre chez elle, contre paiement", source: "maison" },
   tutelage: { nom: "tutelle", change: "qui est sous tutelle verse un tribut et suit son suzerain à la guerre", source: "maison" },
 };
 
-export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war"] as const;
+/** Les pactes qui gardent les routes ouvertes. */
+export const ROUTES_OUVERTES: ReadonlySet<string> = new Set<GenreDePacte>(["trade", "tolls", "passage"]);
+
+export const FINS_DE_PACTE = ["enemy_gone", "threat_gone", "absent", "member_gone", "submitted", "war", "road_war", "road_lost", "siege", "port", "band", "embargo", "bad_harvest", "better_offer", "unpaid", "source_lost", "no_need", "term", "perjury", "guarantor_weak", "estranged", "war_over", "debased", "long_drought", "regime_changed", "broke"] as const;
 export type FinDePacte = (typeof FINS_DE_PACTE)[number];
 
 export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
@@ -33,6 +50,26 @@ export const PHRASE_DE_LA_FIN: Record<FinDePacte, string> = {
   member_gone: "Un des signataires n'est plus.",
   submitted: "Un des signataires s'est soumis à l'ennemi commun.",
   war: "Les signataires se sont fait la guerre.",
+  road_war: "La guerre a fermé la route.",
+  road_lost: "La route ne mène plus nulle part.",
+  siege: "Une ville de la route est tenue par des soldats.",
+  port: "Le port où l'on chargeait est abîmé.",
+  band: "Une bande tient la route.",
+  embargo: "Les portes se sont fermées entre deux pays de la route.",
+  bad_harvest: "La récolte a manqué, et le vendeur garde son grain.",
+  better_offer: "Un autre a payé plus cher.",
+  unpaid: "On n'a pas payé.",
+  source_lost: "La ville qui livrait a changé de maître.",
+  no_need: "On n'en manque plus.",
+  term: "Il est arrivé à son terme.",
+  perjury: "L'un d'eux a pris les armes malgré sa parole.",
+  guarantor_weak: "Le garant n'est plus assez fort pour protéger personne.",
+  estranged: "L'entente s'est usée.",
+  war_over: "La guerre qui l'avait fait naître est finie.",
+  debased: "La bonne monnaie a perdu son titre à son tour.",
+  long_drought: "La sécheresse a trop duré, et l'amont a gardé son eau.",
+  regime_changed: "On n'y fait plus la loi de la même façon.",
+  broke: "Un trésor vide a repris son péage.",
 };
 
 /** Le plafond d'un monde ; au-delà, rien ne naît tant que rien n'est mort. */
@@ -68,9 +105,16 @@ export function affiniteDe(t: { relation: number; memeFoi: boolean; memePouvoir:
 /** `menace` : la plus petite des deux, puisqu'il faut que chacun craigne. Elle compte double. */
 export const signeraient = (menace: number, affinite: number): boolean => menace >= MENACE && 2 * menace + affinite >= 1;
 
-/** Les membres d'une tutelle : qui est tenu, puis qui tient. */
-export function direLePacte(genre: GenreDePacte, membres: readonly string[], contre: string | null): string {
+/** Ce que l'acheteur donne en échange, après « contre ». */
+export const PHRASE_DU_PAIEMENT: Record<Paiement, string> = { barter: "une denrée qui manque à l'autre", coin: "des pièces", credit: "une dette", submission: "sa soumission" };
+
+/** Les membres d'une tutelle : qui est tenu, puis qui tient ; d'un accord d'approvisionnement : qui achète, puis qui livre. */
+export function direLePacte(genre: GenreDePacte, membres: readonly string[], contre: string | null, famille?: FamilleDeDenree): string {
+  if (genre === "supply") return `Accord d'approvisionnement : ${membres[1] ?? ""} livre ${famille ? DE_LA_FAMILLE[famille][1] : "une denrée"} à ${membres[0] ?? ""}`;
   if (genre === "tutelage") return `${membres[0] ?? ""} sous la tutelle ${deNom(membres[1] ?? "")}`;
+  if (genre === "guarantee") return `${membres[1] ?? ""} garantit ${membres[0] ?? ""}`;
+  if (genre === "coinage") return `${membres[0] ?? ""} suit la monnaie ${deNom(membres[1] ?? "")}`;
+  if (genre === "passage") return `Droit de passage ${deNom(membres[0] ?? "")} chez ${membres[1] ?? ""}${contre ? `, contre ${contre}` : ""}`;
   const nom = CATALOGUE_DES_PACTES[genre].nom;
   return `${nom[0]!.toUpperCase()}${nom.slice(1)} entre ${membres.length < 2 ? membres.join("") : `${membres.slice(0, -1).join(", ")} et ${membres[membres.length - 1]!}`}${contre ? `, contre ${contre}` : ""}`;
 }

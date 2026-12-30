@@ -11,6 +11,7 @@ import { laVilleDit } from "@/src/core/reputation/rue";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { enterScene, leaveScene, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { gensDevantLui, regimeDeLaVie } from "@/src/core/rules/sceneLife";
+import { ombreDuMarche } from "@/src/core/worldgen/enversEnVille";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { LOTS_FR } from "@/src/i18n/denreesFr";
 import { NOIR_FR, descriptionDuMilieuFr } from "@/src/i18n/marcheNoirFr";
@@ -66,8 +67,12 @@ export async function ddPourLeMarcheNoir(supabase: TypedClient, p: { worldId: st
     lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.entityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour }),
   ]);
   if (!marches) return null;
+  const { zele } = loiDeLaVille(scene.life.settlement, regimeDeLaVie(scene.life));
+  // V4-337 : là où la règle de l'envers vaut, le DD dit le degré de l'ombre, pas le seul zèle de la garde.
+  const ombre = ombreDuMarche(scene.life.settlement, zele);
   const dc = ddDuMarcheNoir({
-    repression: loiDeLaVille(scene.life.settlement, regimeDeLaVie(scene.life)).zele,
+    ...(ombre ? { degre: ombre.degre } : {}),
+    repression: zele,
     force: forceDeLaVille(commerceVuDIci(marches, scene, siteId).marche(siteId)),
     population: scene.life.settlement.population,
     milieuIci: gensDevantLui(scene).some((o) => DU_MILIEU.has(o.archetype)),
