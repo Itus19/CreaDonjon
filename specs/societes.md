@@ -674,6 +674,8 @@ Huit petits entiers par État sont **gardés**, parce qu'un régime dépend du c
 | une puissance qui règne (V4-42) | une personne, par la force ou par elle-même | lit l'existant |
 | la mort de la personne sur qui tout reposait (`legitimacy_source` : une personne) | une crise de succession, toujours | choix maison |
 
+*Lot 4 de V4-277* : un seul fait déplace un régime dans l'année, le plus lourd, d'un seul axe ; un fait ordinaire attend vingt ans après le précédent, mais une charte arrachée, une révolte gagnée, une puissance qui s'assied ou la mort de qui portait tout n'attendent pas. La conquête attend les tutelles (V4-278) : un État conquis n'a plus de régime à déplacer.
+
 **Les restes.** Un régime qui change laisse un vestige : un vieux conseil sans pouvoir, une charte qu'on invoque encore, un titre vide. Trois au plus par État (l'axe, son ancienne valeur, l'année), gardés. Un vestige se réveille : un groupe qui conteste s'en réclame, et sa demande en est plus légitime.
 
 *Lot 1 de V4-277* : quand aucun des quatorze noms ne convient (un conseil de maîtres d'esclaves, des représentants élus sans trône), le régime n'a pas de mot, et l'on dit seulement qui fait la loi et qui a voix. L'écart d'un cran au départ ne touche que les axes qui ont des crans (le vote, le nombre de mains, le mandat), et un État sur deux environ.

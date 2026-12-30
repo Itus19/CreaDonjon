@@ -283,6 +283,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis la fondation d'une institution en ${cause.year}`;
     case "contest":
       return `après la contestation de ${cause.year}`;
+    case "law_demand":
+      return `après la demande de ${cause.year}`;
+    case "regime_change":
+      return `depuis que le pouvoir a changé, en ${cause.year}`;
     case "institution_ended":
       return `après la fin d'une institution en ${cause.year}`;
     default:

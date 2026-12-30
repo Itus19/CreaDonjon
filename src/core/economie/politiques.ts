@@ -14,7 +14,7 @@ export const POLITIQUES = ["price_cap", "monopoly", "tax", "ban", "requisition",
 export type Politique = (typeof POLITIQUES)[number];
 
 /** Pourquoi un État édicte : jamais sans raison. */
-export const CAUSES_D_EDIT = ["famine", "dette", "guerre"] as const;
+export const CAUSES_D_EDIT = ["famine", "dette", "guerre", "demande"] as const;
 export type CauseDEdit = (typeof CAUSES_D_EDIT)[number];
 
 /** Comment l'État gouverne au moment de l'édit : c'est ce qui choisit entre deux politiques pour une même crise. */

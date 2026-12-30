@@ -24,7 +24,9 @@ export type Loi =
   | { sorte: "edict"; politique: Politique; famille: FamilleDeDenree }
   | { sorte: "trace"; trace: CleDeTraceLoi }
   | { sorte: "bondage"; forme: FormeDeServitude }
-  | { sorte: "vice"; commerce: CommerceDeLOmbre; statut: Exclude<StatutLegal, "free"> };
+  | { sorte: "vice"; commerce: CommerceDeLOmbre; statut: Exclude<StatutLegal, "free"> }
+  /** Une demande refusée (`demandes.ts`) : le refus lui-même est un tort, pour qui l'a essuyé. */
+  | { sorte: "refusal"; demande: string };
 
 /** Les traces qui sont des lois de l'État (`TraceDef.loi`) ; un test tient les deux listes ensemble. */
 export type CleDeTraceLoi = Extract<
@@ -44,6 +46,8 @@ export function cleDeLoi(l: Loi): string {
       return `bondage:${l.forme}`;
     case "vice":
       return `vice:${l.commerce}:${l.statut}`;
+    case "refusal":
+      return `refusal:${l.demande}`;
   }
 }
 
@@ -54,6 +58,7 @@ export function loiDeLaCle(cle: string): Loi | null {
   if (sorte === "trace" && estUneTraceLoi(a)) return { sorte, trace: a };
   if (sorte === "bondage" && a in EFFETS_DE_LA_SERVITUDE) return { sorte, forme: a as FormeDeServitude };
   if (sorte === "vice" && (COMMERCES_DE_L_OMBRE as readonly string[]).includes(a) && b in EFFETS_DU_VICE) return { sorte, commerce: a as CommerceDeLOmbre, statut: b as Exclude<StatutLegal, "free"> };
+  if (sorte === "refusal" && a !== "") return { sorte, demande: cle.slice("refusal:".length) };
   return null;
 }
 export const estUneTraceLoi = (cle: string): cle is CleDeTraceLoi => cle in EFFETS_DES_TRACES_LOIS;
@@ -136,6 +141,8 @@ export const EFFETS_DU_VICE: Readonly<Record<Exclude<StatutLegal, "free">, reado
   banned: [L("outcasts", "purse", -1), L("outcasts", "safety", -1), L("workers", "liberty", -1), L("smugglers", "purse", 1), L("clergy", "rank", 1)],
 };
 
+const EFFETS_D_UN_REFUS: readonly LigneDEffet[] = [L("everyone", "rank", -1), L("everyone", "liberty", -1)];
+
 /** La valeur qu'une loi heurte là où elle est haute : ce qui rend un tort intolérable (§2.9, « la norme violée »). */
 export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | "bondage", Valeur>>> = {
   monopoly: "commerce",
@@ -158,9 +165,10 @@ export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | 
 };
 
 export const lignesDe = (l: Loi): readonly LigneDEffet[] =>
-  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : EFFETS_DU_VICE[l.statut];
+  l.sorte === "edict" ? EFFETS_DES_EDITS[l.politique] : l.sorte === "trace" ? EFFETS_DES_TRACES_LOIS[l.trace] : l.sorte === "bondage" ? EFFETS_DE_LA_SERVITUDE[l.forme] : l.sorte === "vice" ? EFFETS_DU_VICE[l.statut] : EFFETS_D_UN_REFUS;
 
 export function normeHeurtee(l: Loi): Valeur | null {
+  if (l.sorte === "refusal") return null;
   if (l.sorte === "vice") return l.statut === "banned" ? "pleasure" : null;
   return NORME_HEURTEE[l.sorte === "edict" ? l.politique : l.sorte === "trace" ? l.trace : "bondage"] ?? null;
 }
@@ -202,6 +210,8 @@ const institution = (g: Groupe, cle: CleDInstitution) => g.genre === "institutio
 
 /** Ce groupe est-il celui que la ligne vise ? Une institution porte l'intérêt de sa classe, en plus du sien. */
 export function estVise(g: Groupe, qui: Cible, l: Loi): boolean {
+  // Un refus ne se pèse que pour le groupe qui a demandé : la contestation le nomme.
+  if (l.sorte === "refusal") return true;
   const famille = l.sorte === "edict" ? l.famille : null;
   const vend = g.genre === "trade" && famille !== null && denreesDuMetier(g.cle).includes(famille);
   switch (qui) {

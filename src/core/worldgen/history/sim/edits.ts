@@ -1,6 +1,8 @@
 import type { FamilleDeDenree } from "../../../economie/familles";
 import { POIGNES, RECETTE_DANS_L_HISTOIRE, type CauseDEdit, type Poigne, type Politique } from "../../../economie/politiques";
 import { RESSOURCES } from "../../milieu";
+import { chanceDePasser } from "../../contestation";
+import { regimeDepuisRangs } from "../../regimeAxes";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
@@ -115,13 +117,13 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
       continue;
     }
     const dette = state.monnaie?.detteEn[e] ?? null;
-    const crise: Readonly<Record<CauseDEdit, boolean>> = {
+    const crise: Readonly<Record<Exclude<CauseDEdit, "demande">, boolean>> = {
       famine: t.affamees[e] > 0 && t.affamees[e] >= PART_AFFAMEE * t.villes[e],
       guerre: t.enGuerre[e] === 1 && eco.tresor[e] < TRESOR_DE_GUERRE,
       dette: dette !== null && year - dette >= DETTE_ANNEES,
     };
-    // Tant que la crise dure un peu, l'édit tient : une seule ville qui a faim, une guerre même bien payée, une dette neuve.
-    const dure: Readonly<Record<CauseDEdit, boolean>> = { famine: t.affamees[e] > 0, guerre: t.enGuerre[e] === 1, dette: eco.tresor[e] < 0 };
+    // Tant que la crise dure un peu, l'édit tient : une seule ville qui a faim, une guerre même bien payée, une dette neuve. Celui qu'un groupe a obtenu (V4-277) n'a pas de crise : il tient le temps ordinaire.
+    const dure: Readonly<Record<CauseDEdit, boolean>> = { famine: t.affamees[e] > 0, guerre: t.enGuerre[e] === 1, dette: eco.tresor[e] < 0, demande: false };
 
     // 1. Les édits en vigueur rapportent, et finissent.
     const gardes: EditSim[] = [];
@@ -141,6 +143,9 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
     if (gardes.length >= EDITS_MAX || (dernier !== null && year - dernier < REPOS)) continue;
     const capitale = tp.capitale[e] ?? -1;
     if (capitale < 0) continue;
+    // V4-277 : plus il y a de mains qui doivent dire oui, plus l'édit tarde ; la crise qui dure le redemande l'an prochain.
+    const rangs = state.regimes?.axes[e];
+    if (rangs && tirage(graine, 7_000_000 + e, 0) >= chanceDePasser(regimeDepuisRangs(rangs))) continue;
     const axe = (a: number) => state.moeurs?.villes[capitale * NB_AXES + a] ?? 0;
     const poigne = poigneDe(axe(LIBERTE), etat.stabilite);
     for (const cause of ["famine", "guerre", "dette"] as const) {
