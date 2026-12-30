@@ -38,4 +38,6 @@ Dans l'ordre, un commit par étape, tests d'abord :
 
 **Dépend de.** V4-276. Attend le banc de partie V4-262, comme les autres codes du thème.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (en lots, une PR chacun ; à compléter à la clôture).
+- **Lot 1 : lire une société et un régime** (étapes 1, 2 et la partie pure de l'étape 3). `worldgen/groupes.ts` : `groupesDe`, `formeDeSociete`, et `villeDuPresent`, qui lit la page d'une ville. `worldgen/regimeAxes.ts` : les huit axes gardés et leur schéma, le régime de départ, le déplacement d'un axe et son vestige, les quatorze noms, qui a voix et ce qu'un groupe pèse, qui juge, les neuf droits. Rien ne les appelle encore : ni l'histoire ni le jeu ne changent. Mesuré sur Anteau, 2 000 ans : environ neuf groupes par ville ; quatre villes sur cinq à ordres, une sur six tenue par un temple, trente-cinq de lignages, trois marchandes ; aucune de castes ni de scribes dans ce monde-là.
+- **À faire** : garder les huit entiers et les vestiges dans `sim/politique.ts` (avec le premier fait qui les déplace), puis les étapes 4 à 11.
