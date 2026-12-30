@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -32,7 +32,9 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **droit** | Ce qu'une personne peut faire selon ce qu'elle est : neuf droits, trois réponses (§2.6). Déduit. | à créer |
 | **grief**, **contestation** | Le tort qu'une loi fait à un groupe, pesé par l'illégitimité du pouvoir ; et ce que le groupe en fait, sur une échelle de sept degrés (§2.9). | à créer |
 | **vestige** | Ce qu'un régime passé a laissé : un conseil sans pouvoir, une charte qu'on invoque (§2.4). | à créer |
-| **pacte**, **corps** | Posés par V4-278 (à venir) : un accord nommé entre États ; un groupe qui n'est d'aucun État. | |
+| **pacte** | Un accord nommé entre des États : genre, membres, année, cause, clause, fin. Quinze genres fermés (§3.3). Gardé. | à créer ; la tutelle, le tribut et le mariage d'alliance existent |
+| **ligue** | Un pacte à trois membres ou plus qui a une règle et un siège (§3.4). | à créer |
+| **corps** | Un groupe de genre `body` qui n'est d'aucun État : une Église, un ordre, une banque, une assemblée (§3.5, §3.6). Gardé. | à créer ; les institutions par ville existent |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -866,3 +868,184 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 | Weber, Tilly, Levi, Tsebelis, Bueno de Mesquita, Thompson, Scott, Gurr, Davies, Granovetter, Kuran, Hirschman, Paxton, Arendt, Gellner, Anderson, Reynolds, Clastres, Graeber et Wengrow, Dumont, Duby, Manin, Goldstone, Turchin | cités de mémoire. Tout effet qui s'en réclame est marqué « choix maison » dans les tables, et se discute comme tel |
 
 La règle tient donc ainsi : **deux effets sont sourcés** (la forme du grief, le rôle de la certitude) ; tous les autres sont des choix maison nommés ; ce qui est contesté vaut zéro.
+
+---
+
+## 3. Ce qui dépasse les États : pactes, ligues, corps et droit commun (V4-278)
+
+*Conception du 30 décembre 2026, ADR 0201 (proposée). Code : V4-279. Suite du §2, qui traite l'intérieur d'un État.*
+
+### 3.1 Ce qui existe, et ce qui manque
+
+| Sujet | Déjà là (`sim/guerres.ts`, `sim/politique.ts`, §5.6, §18, §23, §25, §27, §28 de l'histoire) | Ce qui manque |
+|---|---|---|
+| L'entente entre deux États | une relation chiffrée entre voisins ; au-dessus de 0,6 ils sont « alliés » et l'un suit l'autre à la guerre, pour la moitié de sa force | un pacte qui a un nom, des membres, une date, des clauses et une fin |
+| La soumission | la vassalité et le tribut après une défaite (0,2 année de recette par an), la tutelle | rien : ce sont déjà deux pactes, à ranger au catalogue |
+| Les maisons | les mariages entre trônes, les droits sur un trône (V4-44) | rien : le mariage d'alliance est un pacte qui existe |
+| Le commerce entre États | l'ouverture d'un lien (guerre, siège, port abîmé, embargo), les édits (V4-87), la monnaie et la dette (V4-48), l'abondance par ville (V4-84) | l'accord : personne ne demande, personne ne refuse, rien ne s'échange contre rien |
+| Ce qui passe les frontières | les religions et leurs courants, les bandes et les compagnies, les foires et les pèlerinages, les nouvelles | des corps : une hiérarchie, des membres, un siège, un droit |
+| Les institutions | dix institutions par ville (V4-39) | qu'une institution devienne un corps de plusieurs villes |
+| La parole donnée entre États | les rancunes (un État garde le souvenir d'un tort) | la réputation de qui rompt un pacte |
+
+### 3.2 Deux objets, et rien d'autre
+
+**Un pacte** : un accord nommé entre des États (ou des villes libres). Il est gardé : son genre, ses membres, son année, sa cause (un événement du journal), sa clause propre quand il en a une (un ennemi nommé, une denrée, un lien), l'année de sa fin prévue s'il en a une.
+
+**Un corps** : un groupe (au sens du §2.2, genre `body`) qui n'est d'aucun État. Il est gardé : son genre, son siège (une ville), les villes où il a une maison, son année et sa cause, sa force (0 à 1), sa graine (d'où sortent ses chefs, comme pour une bande).
+
+Tout le reste se déduit : la force d'une alliance, qui suit qui à la guerre, le prix d'une denrée sous un traité, le nom en mots.
+
+**Plafonds.** Quarante-huit pactes vivants et vingt-quatre corps par monde ; au-delà, rien ne naît tant que rien n'est mort. Un pacte fini et un corps dissous ne sont plus que des faits du journal.
+
+### 3.3 Le catalogue des pactes
+
+Fermé. Pour chacun : ce qui le fait naître (une condition, jamais un tirage seul ; le tirage ne choisit que l'année parmi celles où la condition tient), ce qu'il change, ce qui le finit. Tous les effets sont des **choix maison**, sauf mention : les références du ticket (Walt, Axelrod, Keohane, Ostrom) sont citées de mémoire et parlent d'États modernes.
+
+| Pacte | Naît de | Change | Finit par |
+|---|---|---|---|
+| `defence` pacte de défense | deux États voisins d'un même troisième, plus fort qu'eux et brouillé avec les deux : on s'allie contre le plus menaçant | chacun entre en guerre si l'autre est attaqué : c'est ce que fait aujourd'hui le seuil de 0,6, qui disparaît pour les États liés | la menace disparue (l'ennemi vaincu, tombé, ou réconcilié) ; un membre qui ne vient pas |
+| `offence` pacte d'attaque | une rancune commune contre un ennemi nommé | une guerre ouverte ensemble dans les cinq ans, et le partage des villes prises | la guerre finie ; le délai passé |
+| `non_aggression` | deux États qui ont chacun un autre ennemi | aucune guerre entre eux tant qu'il tient | l'ennemi de l'un vaincu ; dix ans |
+| `truce` trêve jurée | la fin d'une guerre sans vainqueur net | aucune guerre pendant sa durée (cinq à vingt ans) | son terme ; une rupture, qui coûte cher (§3.7) |
+| `guarantee` garantie | un petit État entre deux grands, ami de l'un | le grand entre en guerre si le petit est attaqué ; le petit ne choisit plus ses pactes | le grand affaibli ; le petit qui s'en dégage |
+| `marriage` mariage d'alliance | **existe** (V4-44) | la relation, un droit sur un trône | la mort d'un des deux, sans enfant |
+| `tribute` tribut, `tutelage` tutelle | **existent** (défaite) | la recette versée ; le vassal suit son suzerain | une révolte gagnée ; le suzerain sous 0,4 de stabilité |
+| `trade` traité de commerce | deux États dont l'un a en trop ce dont l'autre manque, relation positive | les liens entre eux s'ouvrent en plein, leurs taxes d'édit ne frappent pas l'autre | une guerre ; un groupe lésé qui obtient son retrait (§2.9) |
+| `supply` accord d'approvisionnement | §3.6 | un flux nommé sur une route | §3.6 |
+| `tolls` union de péages | trois États ou plus sur une même route fréquentée | un seul péage sur la route ; le trafic monte d'un cran | un membre au trésor vide qui reprend son péage |
+| `coinage` monnaie reconnue | un traité de commerce ancien de vingt ans, une monnaie forte chez l'un (V4-48) | la monnaie faible suit la forte : son niveau des prix s'en rapproche | une dévaluation de la monnaie forte |
+| `passage` droit de passage | un État qui doit traverser un voisin pour atteindre son ennemi ou son marché | l'armée ou les convois passent ; le lien reste ouvert en guerre | la guerre finie ; un abus |
+| `waters` accord sur un fleuve ou un col | deux États riverains, une sécheresse ou un péage disputé | la trace « partage des eaux » étendue aux deux ; un arbitre nommé | une sécheresse longue ; l'amont qui retient |
+| `extradition` remise des fugitifs | deux États de même régime, une révolte chez l'un | un banni ou un évadé n'est plus à l'abri chez l'autre (V4-47) | un changement de régime chez l'un |
+| `ransom` rachat des captifs | la fin d'une guerre où il y a eu des captifs (V4-219) | les captifs reviennent contre paiement ; la part asservie baisse | l'échange fait |
+
+**Ce qu'on prend de la recherche, comme choix maison.** On s'allie contre le plus menaçant, pas contre le plus fort (d'après Walt) : la menace est la force du voisin, multipliée par sa proximité et par la rancune qu'il inspire, et le goût de la force de sa capitale (`warlike`). On s'allie plus volontiers entre proches : un faible scandale entre les deux (§1.5), la même foi, le même régime ; **mais l'intérêt l'emporte** : la menace compte double.
+
+### 3.4 Les ligues
+
+Une ligue est un pacte à trois membres ou plus qui a **une règle et un siège** : c'est un pacte et un corps à la fois (le corps est son conseil). Quatre genres :
+
+| Ligue | Naît de | Sa règle | Ce qu'elle devient |
+|---|---|---|---|
+| `merchant_league` ligue marchande | trois villes marchandes (§2.3) ou plus, reliées, dont les routes sont pressées par des bandes ou par un État qui taxe | des comptoirs dans les villes des autres, avec leurs propres juges ; des prix d'achat entre membres ; **le blocus** : tous ferment leurs liens à qui lèse l'un d'eux | elle se défait quand ses villes s'appauvrissent, ou qu'un État en prend la moitié |
+| `defence_league` ligue de défense | un pacte de défense à trois ou plus qui a tenu vingt ans | une caisse commune, un chef de guerre désigné | **l'empire du plus fort** : si un membre pèse plus que tous les autres, la caisse devient un tribut, et la ligue une tutelle |
+| `federation` fédération | une ligue de défense de même peuple ou de même foi, sans membre dominant | chacun garde ses lois ; la guerre, les péages et la monnaie sont communs : c'est l'échelle « ligue » du régime (§2.4) | un royaume, si un trône s'impose ; ou ses membres séparés |
+| `union` union de deux couronnes | un mariage d'alliance dont l'enfant hérite des deux trônes (V4-44) | un seul trône, deux lois | une succession qui les sépare ; une fusion après deux règnes |
+
+### 3.5 Les corps qui ne sont d'aucun État
+
+**Comment une institution devient un corps.** Une institution (V4-39) vit par ville. Quand la **même** institution est forte (au moins 0,5) dans trois villes de deux États ou plus, reliées et de même foi ou de même peuple, depuis vingt ans, elle se donne un siège (la plus ancienne des trois) : c'est un corps, écrit au journal avec sa cause. Ses institutions de ville restent ce qu'elles sont ; elles ont une tête.
+
+| Corps | Né de | Ce qu'il fait | Ce qui le finit |
+|---|---|---|---|
+| `church` une Église | l'ordre religieux d'une foi qui tient plusieurs États | elle juge les siens (§2.5), arbitre entre trônes de sa foi, sacre (une source de légitimité, §2.4) ; un interdit jeté sur un État y fait baisser la légitimité | un schisme (V4-52) ; la foi perdue |
+| `military_order` un ordre militaire ou hospitalier | l'ordre militaire d'une ville, une guerre de foi ou une épidémie | il tient des maisons sur les routes : la garde d'un lien monte ; il recrute ; il prête | ses biens saisis par un trône endetté ; la paix |
+| `council_of_faiths` un concile | deux Églises et la trace « paix des cultes » | il se réunit à date fixe ; un courant y est admis ou condamné | un schisme de plus |
+| `guild_league`, `bank` guildes et banques de plusieurs villes | les guildes marchandes de villes sous traité de commerce | le crédit passe les frontières (V4-48) ; une dette impayée ferme le crédit de tout l'État | la ruine du commerce ; l'expulsion |
+| `circle` un cercle de mages, `university` une université | les écoles (magie ou savoir) de trois villes | des franchises : ses membres ne relèvent pas du juge de la ville ; les savoirs s'usent moins | un interdit de la magie ; une purge |
+| `chartered_company` une compagnie à charte | un monopole d'édit donné à une maison marchande sur une route lointaine | elle tient un comptoir, arme des convois, lève sa garde | la charte retirée ; la faillite |
+| `brotherhood` une confrérie de pèlerins | un pèlerinage (V4-215) vers une ville de foi ou une terre marquée | des maisons d'accueil sur le chemin ; les pèlerins sont à l'abri des bandes | le sanctuaire tombé |
+
+Un corps est un groupe : il a un intérêt, il peut être lésé par une loi et la contester (§2.9), réclamer la sienne, être chassé.
+
+### 3.6 Le droit commun et ses assemblées
+
+Ce qui ressemble à un droit entre États naît **autour d'une valeur commune** et d'un garant. Cinq formes, fermées, chacune étant un corps de genre `assembly` avec son siège :
+
+| Forme | Naît de | Ce qu'elle pose |
+|---|---|---|
+| la paix du sanctuaire (l'amphictyonie) | un lieu de foi ou une terre sacrée (V4-42) que plusieurs États révèrent | le lieu et ses chemins sont neutres ; qui les viole a tous les autres contre lui |
+| la trêve des dieux | une Église forte, des guerres fréquentes entre ses fidèles | des jours et des saisons sans guerre (au calendrier, §1.9) ; les clercs, les marchands et les récoltes épargnés |
+| la diète | une fédération ou un empire à tutelles | une assemblée des membres qui consent l'impôt commun et juge leurs querelles |
+| le congrès | la fin d'une grande guerre (quatre États ou plus) ou d'un fléau qui les a tous frappés | des frontières reconnues, des trêves croisées, un rendez-vous ; il s'use quand son garant faiblit |
+| l'arbitrage | un tiers que tous respectent : un temple, une cité neutre, une puissance qui protège (V4-42) | deux États portent leur querelle devant lui au lieu d'ouvrir la guerre : une chance d'éviter la guerre, selon son poids |
+
+**Les usages de la guerre** ne sont pas un sixième objet : ce sont des pratiques au sens du §1.4, déjà jugées par chaque peuple (`kill_yielding`, `trophies`, `harm_guest`, `enslave`). Un congrès ou une trêve des dieux les rend **communes** à ses membres : le jugement le plus strict vaut pour tous tant qu'il tient. S'y ajoutent trois protections, lues sur l'existence du corps : l'immunité des hérauts et des ambassades, les foires franches (une foire sous la paix du sanctuaire ou d'une ligue ne se ferme pas en guerre), le sauf-conduit.
+
+**Les valeurs communes** qui fondent un corps : une foi, une langue (§1.10), un ennemi, une catastrophe vécue ensemble, un interdit partagé (une pratique que tous tiennent pour impensable : relever des corps sans âme, tenir quelqu'un en servitude).
+
+### 3.7 L'approvisionnement se négocie
+
+Aujourd'hui une ville reçoit le surplus d'une autre selon la distance et l'ouverture des routes (V4-84). On garde ce calcul, et on pose par-dessus **l'accord**, pour les denrées qui comptent : grain, sel, fer, bois, et les denrées nommées.
+
+**La règle, écrite pour un test.**
+1. **Le besoin ouvre la demande.** Un État dont l'abondance d'une famille est sous le seuil de manque dans sa capitale ou dans un tiers de ses villes, deux ans de suite, cherche un vendeur.
+2. **Qui.** Parmi les États reliés par une route ouverte dont cette famille est abondante : d'abord ceux avec qui il a un pacte, puis par relation décroissante ; un État hostile en dernier.
+3. **Ce qu'il offre**, dans cet ordre, la première chose qu'il a : une famille qu'il a en trop et dont l'autre manque (le troc d'État) ; des pièces, si son trésor est positif ; une dette (V4-48) ; un droit (un `passage`, un comptoir) ; une alliance ; sa soumission (`tribute`). Qui n'a rien n'obtient rien.
+4. **Qui accepte.** Le vendeur accepte si l'offre couvre le prix, majoré selon la relation (un ami vend au prix, un hostile au double) et selon le besoin (un affamé paie plus). Un vendeur au goût de la force (`warlike` haute) face à un voisin affamé et plus faible **refuse** : c'est déjà une cause de guerre du moteur (§5.6 de l'histoire).
+5. **Ce que l'accord change.** Un pacte `supply` : vendeur, acheteur, famille, la route (une suite de liens), le prix, l'année. L'abondance des villes de l'acheteur le lit comme un apport, **tant que chaque lien de la route est ouvert**.
+6. **Ce qui le rompt**, chacun avec sa cause au journal : un lien de la route fermé (guerre, siège, port abîmé, col sous l'hiver, bande qui le presse : V4-289) ; l'embargo (relation sous −0,5) ; une mauvaise récolte chez le vendeur, qui garde son grain ; un meilleur offrant ; un impayé (le trésor de l'acheteur négatif deux ans).
+7. **La rupture vide l'étal** dans la saison : l'apport cesse, l'abondance de la famille retombe, et la raison que rend `prix.ts` nomme la cause (« la route de … est tenue par … », « … garde son grain »).
+
+**Ce que le personnage en voit et peut y faire** : l'étal vide et sa raison, dite par les gens (un sujet de conversation) ; un convoi à escorter, une bande à déloger, un blocus à forcer, une ambassade à porter, du grain à passer en fraude (V4-88). Ces gestes pèsent par les faits de V4-220 : une route rouverte rétablit l'accord.
+
+### 3.8 Ce qui fait tenir, et ce que coûte une rupture
+
+- **La mémoire.** Un État qui rompt un pacte (une trêve, une défense où il n'est pas venu, un approvisionnement impayé) gagne une **marque de parjure**, gardée comme une rancune que *tous* ses voisins portent, pendant trente ans : ses pactes suivants sont deux fois plus rares. C'est l'extension des rancunes qui existent. La pratique `break_oath` (§1.4) dit à quel point son propre peuple le lui reproche : là où le parjure est impensable, la légitimité du trône tombe.
+- **Une ligue donne des sanctions** : le blocus, l'exclusion. La coopération tient quand on se revoit longtemps et que la trahison se paie (d'après Axelrod et Keohane : choix maison).
+- **Chaque pacte a un gagnant et un perdant à l'intérieur** : un traité de commerce lèse les métiers que l'autre concurrence ; une union de péages, les collecteurs. C'est une loi au sens du §2.7, et un groupe lésé la conteste.
+- **Un garant qui faiblit** (stabilité basse, défaite) défait ce qu'il garantissait : une ligue, un congrès, une trêve des dieux.
+
+### 3.9 Ce que l'auteur n'avait pas cité, trié
+
+| Sujet | Où il va |
+|---|---|
+| les sphères d'influence, les protectorats, les États tampons | ce sont des `guarantee` et des `tutelage` : rien de plus |
+| les colonies et les comptoirs | un comptoir est une maison de ligue ou de compagnie à charte (§3.4, §3.5) ; une colonie est une fondation (existe) sous tutelle |
+| les blocus et les sanctions | la règle d'une ligue marchande ; l'embargo existe |
+| les otages, les enfants élevés à la cour de l'autre | une clause d'une `truce` ou d'une `tutelage` : une figure de l'histoire vit chez l'autre ; à poser avec les personnes qui pèsent (V4-267) |
+| les ambassades à demeure et les espions | une ambassade existe dans une capitale dès qu'un pacte lie les deux États : un lieu, deux ou trois personnes. L'espionnage est le savoir qui se vend (V4-275) : pas de mécanique de plus |
+| les exilés et les gouvernements en fuite | une maison en exil existe (rancunes) ; elle vit chez qui a une `guarantee` ou un intérêt contre son vainqueur |
+| les diasporas qui tiennent un commerce | la trace « parents au loin » existe : elle ouvre un peu plus les liens entre les deux villes |
+| les accords contre une bande ou un monstre | un `offence` dont l'ennemi nommé est une bande ou une puissance hostile |
+| les rivalités héritées | les rancunes : rien de plus |
+
+### 3.10 Au présent du jeu
+
+Canaux, selon le §31.5 de l'histoire :
+
+| Ce qui existe | Ce que le personnage en voit | Canal |
+|---|---|---|
+| un pacte entre l'État d'ici et un autre | une ambassade dans la capitale ; une frontière qu'on passe sans péage, ou fermée | un lieu ; une décision du moteur (péage, lien fermé) |
+| une ligue marchande | un comptoir avec ses propres juges : on y vend au prix des membres, on y est jugé par la ligue | un lieu ; `prix.ts` ; la justice (§2.5) |
+| une union de péages, une monnaie reconnue | un prix | `prix.ts`, avec sa raison |
+| un ordre, une confrérie | une maison sur la route (un relais sûr), un ordre qui recrute | un lieu ; une quête |
+| un congrès, une diète, un concile | un événement daté dans la ville du siège : foule, prix, gardes | un événement de la ville ; une nouvelle |
+| un accord d'approvisionnement | l'étal plein, ou vide et sa raison | `abondance.ts`, `prix.ts` |
+| un pacte signé ou rompu | une nouvelle, à la vitesse des routes (V4-46) | une nouvelle |
+| un sauf-conduit | un objet : il lève un droit refusé (§2.6) sur le territoire des membres | une décision du moteur |
+
+**Les corps deviennent des factions du wiki à la découverte**, comme les institutions (V4-39) : la réputation auprès d'eux s'applique, et elle vaut dans toutes leurs villes.
+
+**Ce que le personnage peut y faire**, et les PNJ comme lui : entrer dans un corps (une confrérie, un ordre, une guilde de plusieurs villes) et y prendre du rang ; porter une ambassade ; obtenir un sauf-conduit ; forcer ou tenir un blocus ; fonder une compagnie à charte ou signer un pacte quand il tient une charge (V4-298).
+
+**La main du MJ.** Un pacte ou un corps s'écrit dans le bloc de la capitale ou du siège (champ facultatif), et se corrige là ; ce qui est écrit l'emporte et le pas annuel part de là.
+
+**Un réglage du monde**, `diplomatie` : *simple* (par défaut : le seuil de relation d'aujourd'hui) ou *vivante*.
+
+### 3.11 Quatre exemples, de bout en bout
+
+1. **Une alliance de défense.** Le royaume d'Ostrelande grandit et se brouille avec ses deux voisins, Mirval et les Hautes-Combes. Sa menace (force, proximité, rancune) passe le seuil pour les deux : en 1 204, pacte de défense, cause « la prise de Val-Clos par Ostrelande ». En 1 211 Ostrelande attaque Mirval ; les Hautes-Combes entrent en guerre. En 1 240 Ostrelande éclate en trois : la menace a disparu, le pacte tombe, cause dite.
+2. **Une ligue marchande.** Cinq ports marchands voient leurs liens de mer pressés par des pirates et taxés par un prince. En 987, la Ligue des Cinq Fanaux : comptoirs croisés, prix entre membres, blocus. Le prince saisit un navire ; les cinq ferment leurs liens à ses ports ; son étal de sel se vide en une saison ; il cède. En jeu : au comptoir de la Ligue, à Port-Salin, le personnage vend au prix des membres s'il a leur faveur, et y est jugé par eux.
+3. **Un corps religieux.** L'ordre du Cerf blanc est fort dans trois villes de deux royaumes. Il se donne un siège : une Église. Elle sacre les deux rois (leur légitimité vient de la foi), juge ses clercs, et jette l'interdit sur le roi qui a rompu une trêve : sa légitimité tombe, ses états le contestent (§2.9).
+4. **Une assemblée commune.** Après la guerre des Quatre Couronnes, six États se réunissent à Hautebrume, cité neutre : un congrès. Frontières reconnues, trêves croisées de vingt ans, rendez-vous tous les dix ans. Quand le plus fort des six s'effondre, le congrès suivant ne se tient pas, et les trêves tombent une à une.
+
+Et l'accord d'approvisionnement : Mirval manque de grain deux ans ; Ostrelande en a trop et manque de fer ; accord `supply`, grain contre fer, par la route du col de Brame. L'hiver ferme le col : rupture, cause « le col de Brame sous la neige » ; à Mirval, plus de pain sur l'étal, et les gens disent pourquoi.
+
+### 3.12 Ce qu'on prend aux jeux, et ce qu'on laisse
+
+| Jeu | Ce qu'on prend | Ce qu'on laisse |
+|---|---|---|
+| Europa Universalis IV | la coalition contre qui grandit trop vite (notre menace) ; la diète et ses membres ; la ligue marchande | les points de diplomate, l'arbre de réformes |
+| Crusader Kings 3 | l'alliance par mariage (déjà là), une Église qui sacre et interdit, les ordres | l'opinion personne par personne |
+| Victoria 3 | l'union douanière (notre union de péages) | les blocs de puissance modernes |
+| Stellaris | la fédération qui a une règle et un siège ; l'assemblée qui vote des usages communs et sanctionne | les résolutions à la carte |
+| Civilization | le congrès qui se tient à date fixe | ses votes de victoire |
+
+### 3.13 Le poids, le gel et la convergence
+
+- **Aucune couche nouvelle.** `guerres` lit les pactes à la place du seuil ; `politique` les fait naître et finir ; `economie` et `monnaie` lisent `trade`, `tolls`, `coinage`, `supply` ; `religions` et `societe` portent les corps ; `bandes` cède devant un ordre.
+- **Ce qui se garde** : quarante-huit pactes au plus (une quinzaine d'octets chacun, la route d'un `supply` comprise) et vingt-quatre corps (comme une bande) : **environ 2 ko** dans l'instantané, autant dans le résumé pour ceux du présent. Les marques de parjure vont avec les rancunes.
+- **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel.
+- **Tant que la convergence existe** (V4-265 non fait) : les pactes du passé sont libres. Ceux du présent doivent rejoindre la diplomatie de la carte (§6 de l'histoire) : dix ans avant le présent, un pacte entre deux États que la carte donne pour ennemis se rompt, cause `reglement` ; deux États que la carte donne pour alliés ou suzerain et vassal reçoivent le pacte correspondant s'ils ne l'ont pas. Dans un monde sans convergence (V5), rien de cela.
+- **Le récit** : un pacte de l'État d'ici et un corps présent dans la ville, une phrase chacun ; tout le reste passe par des canaux du moteur (§3.10).
