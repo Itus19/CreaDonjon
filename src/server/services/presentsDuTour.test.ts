@@ -311,7 +311,8 @@ describe("presentsDuTour", () => {
     blocs = [{ ...encadre("players"), data: { __v: 1, entries: [{ label: "Yeux", value: "vairons" }, { label: "Coiffure", value: "tressés serré" }] } }, inventaire];
     nyctalope = true;
     const enGris = await lire();
-    expect(enGris).toMatch(/gris/);
+    // La tournure du lot, pas son mot : « un monde sans couleurs » le dit aussi.
+    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.tournures.some((t) => t.startsWith("vue-gris:"))).toBe(true);
     expect(enGris).toMatch(/tressés serré/);
     expect(enGris).not.toMatch(/vairons/);
     nyctalope = false;
