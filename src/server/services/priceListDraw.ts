@@ -13,7 +13,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { createBlockWithData } from "@/src/server/services/blocks";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
-import { drawTableSlotsFromGeneratorBlock, findGeneratorBlockIdByKey } from "@/src/server/services/generators";
+import { drawGeneratorSection } from "@/src/server/services/generators";
 import { infoboxEntriesByPlace, placeChain } from "@/src/server/services/sceneGeneration";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { familleDuPlat } from "@/src/core/economie/plats";
@@ -56,11 +56,12 @@ async function lodgingPrice(supabase: TypedClient, worldId: string, tier: string
  * vient de l'infobox du lieu puis de ses parents (`resolveSceneVariant`, la
  * même lecture que le solo) ; à défaut, elle est tirée par la même graine et
  * retenue dans le bloc. La nuit vient de la fiche « Train de vie », le reste
- * du Menu de la Taverne. Aucun prix n'est inventé ici.
+ * du Menu de la Taverne : celui du monde, sinon le contenu fourni (V4-259), même
+ * dans un monde où personne n'a ouvert les générateurs. Aucun prix n'est inventé ici.
  *
  * Coût (docs/QUOTAS.md) : une lecture des relations du monde, une des
  * infobox de la chaîne de lieux, une recherche de l'entité des générateurs et
- * de la section, le tirage lui-même (une lecture par table de la section),
+ * de la section, le tirage lui-même (une lecture des blocs de cette entité),
  * et la résolution d'une fiche de règle. Un marché ou une herboristerie (V4-80)
  * s'arrête aux deux premières lectures. Appelé sur un geste, jamais en boucle.
  */
@@ -78,16 +79,14 @@ export async function drawPriceListForLocation(
 
   const tool = GENERATOR_TOOLS.find((t) => t.key === TAVERN_TOOL_KEY);
   const generatorsEntity = await findEntityByKind(supabase, params.worldId, "generateur");
-  if (!tool || !generatorsEntity) return { error: "no_generators" };
-  const menuBlockId = await findGeneratorBlockIdByKey(supabase, generatorsEntity.id, MENU_SECTION_KEY);
-  if (!menuBlockId) return { error: "no_menu" };
+  if (!tool) return { error: "no_generators" };
 
   const rng = new SeededRng(seed);
   const variant = resolveSceneVariant(tool.variants ?? [], places, {}, rng);
   const variantKeys = Object.fromEntries(Object.entries(variant).map(([axis, v]) => [axis, v.key]));
   const wealth = variant.wealth?.key ?? null;
 
-  const draw = await drawTableSlotsFromGeneratorBlock(supabase, menuBlockId, rng, { variant: variantKeys });
+  const draw = await drawGeneratorSection(supabase, { entityId: generatorsEntity?.id ?? null, sectionKey: MENU_SECTION_KEY }, rng, { variant: variantKeys });
   if (!draw) return { error: "no_menu" };
   const menuSlots: MenuSlotDraw[] = draw.slots.map((slot) => ({
     key: slot.key,

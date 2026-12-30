@@ -98,9 +98,11 @@ describe.skipIf(!hasCreds)("tirage de la carte d'un lieu (integration, base reel
     expect(result).toEqual({ error: "not_found" });
   });
 
-  it("laisse passer la propriétaire, qui apprend que le monde n'a pas de générateurs", async () => {
+  it("laisse passer la propriétaire, qui reçoit une carte même sans générateurs dans le monde (V4-259)", async () => {
     const result = await drawPriceListForBlock(owner.client, { blockId, userId: owner.id, locale: "fr" });
-    expect(result).toEqual({ error: "no_generators" });
+    if ("error" in result) throw new Error(result.error);
+    expect(result.data.offers.filter((o) => o.group === "mains").length).toBeGreaterThan(0);
+    expect(result.data.offers.filter((o) => o.group === "drinks").length).toBeGreaterThan(0);
   });
 
   it("un marché n'a pas besoin des tables de la taverne : il garde seulement ce qu'il est (V4-80)", async () => {
