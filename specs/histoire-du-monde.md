@@ -1704,6 +1704,44 @@ Constat de l'audit du 30 décembre (§5.5) : les figures de l'histoire sont tir�
 
 **On recommande C, en deux temps.** D'abord B seule (V4-362) : elle ne change aucune histoire, n'attend pas le banc, et donne tout de suite des noms et des raisons aux faits. Ensuite les huit décisions (V4-268), après le banc et le oui de l'auteur. La voie A entière est écartée : elle demande une couche, que le gel interdit (V4-261), et défait trois semaines de réglages.
 
+### 33.2 bis La voie de l'auteur : le passé remonté, le présent décidé (30 décembre)
+
+Proposition de l'auteur après lecture des trois voies, et **nouvelle recommandation** : ne pas choisir entre C et A, mais les poser chacune là où elle coûte le moins. Le passé et le présent n'ont pas les mêmes contraintes.
+
+| | **Le passé** (des siècles, réglés au banc) | **Le présent** (quelques années de jeu) |
+|---|---|---|
+| Ce qui s'y passe | la voie C : huit décisions penchent, le reste reçoit un mobile | la voie A, bornée : les personnes qui pèsent **décident** pour de bon |
+| La vie des personnes | **remontée à rebours** depuis les faits : jamais simulée, jamais gardée | **suivie** : le fil de vie, saison après saison |
+| Pourquoi là | simuler des vies sur deux mille ans coûte cher et défait le banc | une partie ne passe pas par le banc de deux mille ans, et c'est là que la personne qui joue regarde |
+
+**La vie remontée à rebours.** On part d'un fait du journal qui cite un siège (« Aldène III déclare la guerre ») et l'on remonte, à graine fixe, une biographie **contrainte par les faits déjà écrits** :
+
+| Étape de vie | Contrainte par |
+|---|---|
+| la naissance | l'âge à la prise du siège (§33.4), la longévité de l'espèce |
+| les parents, la fratrie | le titulaire précédent s'il est de la même maison ; la loi de succession ; la parenté du lieu (`specs/societes.md` §4) |
+| la jeunesse | les faits de sa ville dans ces années-là : une famine, une guerre perdue, une épidémie, une persécution. C'est d'eux que sortent ses pôles quand ils s'écartent des mœurs, et ses rancunes |
+| l'union, les enfants | l'union du trône au journal ; l'héritier ; les usages du lieu |
+| la prise du siège | le fait qui l'ouvre : une mort, une élection, une usurpation, une fondation |
+| la fin | le fait qui ferme son rang, ou la longévité |
+
+Rien n'est gardé : `vieDe(siège, rang)` se recalcule quand on ouvre la page de la figure, et rend toujours la même vie. Elle ne contredit jamais le journal, puisqu'elle n'en lit que les faits. **Limite dite** : c'est une explication, pas une cause. Elle rend le fait plausible ; elle ne l'a pas produit. Les vraies causes du passé restent les huit décisions qui penchent (§33.5), et les deux se cumulent : la décision dit *qui*, la vie remontée dit *d'où cela venait*.
+
+**Le présent décidé.** À partir du jour où la partie commence, pour les personnes qui pèsent **près du personnage**, le tirage penché est remplacé par un vrai choix :
+
+- **Qui** : les titulaires de siège de l'État où est le personnage et de ses voisins, leurs héritiers, les chefs des grandes maisons de ces États. Soixante personnes au plus à la fois (choix maison) ; les autres sièges du monde continuent à pencher un tirage, comme dans le passé.
+- **Comment** : le choix calculé de `specs/societes.md` §12.9, à la saison, sur les leviers de leur fonction (§12.2 là-bas), d'après leurs pôles, leur ambition, leurs rancunes et leur situation. Jamais un appel de modèle.
+- **Leur vie** avance par le fil de vie (`specs/vie-du-monde.md` §20) : noces, naissances, maladies, morts, qui ouvrent des successions réelles. Leur vie d'avant le premier jour est la vie remontée : il n'y a pas de couture.
+- **Les familles** : la maison d'un siège est une famille calculée (V4-238) dont les membres proches ont un fil. Une rancune passe d'une génération à l'autre par des personnes, plus par une table.
+- **Ce qu'elles décident s'écrit** comme les décisions du personnage : des faits qui pèsent (`decision_publique`, `specs/societes.md` §12.13), que le pas annuel lit. Aucune couche nouvelle : c'est le canal qui existe.
+
+**Les garde-fous.**
+- **Un banc court** : dix années jouées sans personnage, sur dix graines. Les fourchettes du banc long doivent tenir à l'échelle (ni plus du double des guerres attendues en dix ans, ni un État qui avale ses voisins). Sans ce banc, le présent décidé ne s'allume pas.
+- **Le réglage `personnes`** gagne un quatrième cran, `vivent` : `effacees` (défaut), `mobiles`, `decident` (le passé penche), `vivent` (le présent est décidé).
+- **Si le personnage s'éloigne**, les personnes sorties du cercle reviennent au tirage penché ; ce qu'elles ont décidé reste écrit.
+
+**Ce que cela coûte.** Rien dans l'instantané pour les vies remontées. Pour le présent décidé : soixante fils de plus, rejoués comme les autres, et quelques faits qui pèsent par an. Le temps **n'a pas été mesuré**.
+
 ### 33.3 Qui pèse : des sièges
 
 Une **personne qui pèse** est la personne qui tient un **siège**. Huit sièges, fermés :
@@ -1811,7 +1849,7 @@ Même monde, même graine d'année, même tirage : deux histoires. Sur cent souv
 
 **Aux jeux** (de mémoire) : à Dwarf Fortress, des personnes qui agissent et dont l'histoire sort ; à Crusader Kings, le caractère de qui règne fait pencher ce qui arrive au royaume, et les rancunes s'héritent ; à Caves of Qud, le mobile trouvé après coup et les versions qui se contredisent. On laisse la simulation de chaque courtisan.
 
-- **Le code** : V4-362 (les sièges, les titulaires déduits, le mobile après coup et ses versions : ne change aucune histoire) puis V4-268 (les huit décisions penchent, les rancunes : attend le banc et le oui de l'auteur).
+- **Le code** : V4-362 (les sièges, les titulaires déduits, le mobile après coup et ses versions : ne change aucune histoire) puis V4-268 (les huit décisions penchent, les rancunes : attend le banc et le oui de l'auteur) ; V4-364 (le présent décidé : les personnes qui pèsent près du personnage choisissent pour de bon ; attend V4-274, V4-301 et un banc court). La vie remontée à rebours entre dans V4-362.
 - **Les sources.** Grinblat et Bucklew, « Subverting historical cause and effect: generation of mythic biographies in Caves of Qud » (2017) : cité d'après le ticket et de mémoire, **non relu** ce jour. Les bornes du facteur, les durées de génération et le budget sont des **choix maison**.
 
 ---

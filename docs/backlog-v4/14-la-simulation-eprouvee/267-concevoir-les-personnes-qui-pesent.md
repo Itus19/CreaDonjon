@@ -25,4 +25,5 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Un service, pas une couche** : le gel est respecté.
 - Le mobile après coup et ses quatre versions pour tous les autres faits ; ce que le jeu en reçoit ; le poids (onze kilo-octets au plus).
 - ADR 0212 (proposée). Lignes directrices dans V4-268 ; un ticket de plus, V4-362 (le premier temps, qui ne change aucune histoire).
+- **Amendement (30 décembre, proposition de l'auteur)** : §33.2 bis, une quatrième voie, recommandée. Le passé garde la voie mêlée et gagne des vies remontées à rebours depuis les faits ; le présent, près du personnage, est décidé pour de bon par les personnes et les familles qui pèsent. Ticket V4-364 ; V4-362 gagne `vieDe`.
 - **Limites dites.** Le nombre de sièges d'Anteau n'est pas compté, le temps n'est pas mesuré. L'article de Grinblat et Bucklew n'a pas été relu. Le choix de l'auteur est posé sur une carte.
