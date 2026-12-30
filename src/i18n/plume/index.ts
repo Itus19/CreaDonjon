@@ -1,4 +1,5 @@
 import { grammaireDe } from "@/src/core/plume/grammaire";
+import { COMBAT } from "./combatFr";
 import { GESTES_DU_PERSONNAGE, ISSUES_DU_GESTE } from "./gestesDuPersonnageFr";
 import { NIVEAUX } from "./niveauxFr";
 import { ATTITUDES, REPLIQUES } from "./repliquesFr";
@@ -10,3 +11,6 @@ export const PLUME = grammaireDe(TOURNURES);
 
 /** Le geste du personnage (V4-319), écrit pour les trois personnes du récit : `gesteDuPersonnage.ts` en choisit une. */
 export const TOURNURES_DU_PERSONNAGE = [...GESTES_DU_PERSONNAGE, ...ISSUES_DU_GESTE];
+
+/** Le combat (V4-313), aux trois personnes lui aussi : `combat.ts`. */
+export const TOURNURES_DU_COMBAT = COMBAT;

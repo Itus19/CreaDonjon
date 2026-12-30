@@ -16,8 +16,8 @@ import { fait, genreDeLaFiche, ref, type FaitADire, type FaitNarrable, type Ref 
  */
 const recueil = new AsyncLocalStorage<FaitNarrable[]>();
 
-/** Joue `jouer` avec un recueil neuf. */
-export const recueillir = <T>(jouer: () => Promise<T>): Promise<T> => recueil.run([], jouer);
+/** Joue `jouer` avec un recueil neuf ; `deja` : ce qu'un appelant avait dit et que l'événement de celui-ci gardera (V4-313). */
+export const recueillir = <T>(jouer: () => Promise<T>, deja: readonly FaitNarrable[] = []): Promise<T> => recueil.run([...deja], jouer);
 /** Le personnage joué, tel que la plume le nomme : sa fiche dit son genre. */
 export const lePersonnage = (c: { entityId: string; entityName: string; characterData?: { gender?: unknown } }): Ref =>
   ref(c.entityId, c.entityName, { genre: genreDeLaFiche(c.characterData?.gender), estLePersonnage: true });

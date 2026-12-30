@@ -24,8 +24,8 @@ export const CIBLES = {
   msParTour: 5,
 } as const;
 
-/** Ce qui se lit le plus : le reste est une situation ordinaire. Le combat et les jets s'y ajouteront avec leurs tournures. */
-const FREQUENTS: ReadonlySet<string> = new Set(["arrivee", "geste.avec_air", "geste.sans_air"]);
+/** Ce qui se lit le plus : le reste est une situation ordinaire. Le coup donné et le coup reçu sont les phrases de tout combat (V4-313). */
+const FREQUENTS: ReadonlySet<string> = new Set(["arrivee", "geste.avec_air", "geste.sans_air", "pc_frappe", "pc_recoit", "pc_garde", "coup", "coup_garde"]);
 
 export interface Situation {
   /** « moment moment:nuit » : le symbole, et ce qui est vrai. */

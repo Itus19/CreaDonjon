@@ -1,4 +1,5 @@
 import "server-only";
+import { raconterLeCombat } from "@/src/server/services/combatRaconte";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
@@ -476,7 +477,11 @@ export async function playTurn(
     // À 0 PV, la route fait de la phrase un jet contre la mort (une action libre) : une lecture de l'état de jeu, pour une phrase libre seulement.
     const pjATerre = params.choice.kind === "free" && (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).hp.current <= 0;
     const fin = await finDuTourDuPj(supabase, tourDuPj, { ctx, finDemandee: imposee !== null || (params.choice.kind === "free" && estFinDeTour(params.text)), pjATerre });
-    if (!fin) return avecAvant(joue, avantVigilant);
+    if (!fin) {
+      const aRaconter = gesteDeCombat(joue);
+      if (aRaconter) await raconterLeCombat(supabase, { campaignId: params.campaignId, enPlus: aRaconter });
+      return avecAvant(joue, avantVigilant);
+    }
   }
   // ADR 0121 (V3.2-73) : hors d'un tour de combat suivi (un combat qui s'ouvre), la phrase est un tour ; les PNJ jouent ensuite.
   // V3.2-227 : après une embuscade, seuls ceux plus rapides que le personnage jouent avant lui (règles 2024).
@@ -487,9 +492,19 @@ export async function playTurn(
   }
   // V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix ; les PNJ jouent après la réponse.
   if (await tirageEnAttenteSolo(supabase, params)) return avecAvant(joue, avantVigilant);
-  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
+  const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}), aRaconter: gesteDeCombat(joue) });
   marque("tour des PNJ");
   return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
+}
+
+/**
+ * V4-313 — le tour a-t-il un geste de combat à raconter ? Un coup, un sort, ou un coup reçu en chemin (rendu ici : le
+ * journal ne l'a pas encore). `undefined` : rien, et la plume ne relit pas le journal (QUOTAS).
+ */
+function gesteDeCombat(joue: Pick<ServerTurnOutcome, "record" | "duMonde">): readonly FaitNarrable[] | undefined {
+  const kind = (joue.record.detail.intent as { kind?: unknown } | undefined)?.kind;
+  const enChemin = (joue.duMonde?.types ?? []).filter((t) => t.sorte === "coup");
+  return enChemin.length > 0 || kind === "weapon_attack" || kind === "weapon_damage" || kind === "cast_spell" ? enChemin : undefined;
 }
 
 /** V4-191 : ce que les plus rapides ont fait avant la phrase (question de Vigilant restée sans réponse), dit en premier. */
@@ -673,12 +688,16 @@ async function finishEncashedTurn(
   const tour: TourDuPj | null = tourDuPj ?? (choiceKind === null ? await relireTourDuPj(supabase, params) : null);
   if (tour) {
     const fin = await finDuTourDuPj(supabase, tour, { ctx: outcome.ctx ?? (() => resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale)), finDemandee: false });
-    if (!fin) return { ...joue, chained: null };
+    if (!fin) {
+      const aRaconter = gesteDeCombat(joue);
+      if (aRaconter) await raconterLeCombat(supabase, { campaignId: params.campaignId, enPlus: aRaconter });
+      return { ...joue, chained: null };
+    }
   }
   // V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix ; les PNJ jouent après la réponse.
   if (await tirageEnAttenteSolo(supabase, params)) return { ...joue, chained: null };
   // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
-  const pnj = await jouerTourDesPnj(supabase, pnjParams);
+  const pnj = await jouerTourDesPnj(supabase, { ...pnjParams, aRaconter: gesteDeCombat(joue) });
   return { ...joue, changes: [...joue.changes, ...pnj], chained: null };
 }
 

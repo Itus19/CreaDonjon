@@ -7,15 +7,17 @@
 // Lancement :
 //   npm run plume:banc                                   trois cents heures, les vingt situations les plus pauvres
 //   npm run plume:banc -- toutes                         toutes les situations sous leur cible (la commande de V4-314)
-//   npm run plume:banc -- page [fichier.html] [graine]   cent tours à lire d'un coup, pour juger du ton
+//   npm run plume:banc -- page [fichier.html] [graine]   cent tours et deux combats à lire d'un coup, pour juger du ton
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compterLesMoules, jugerLesCibles, lesPlusPauvres, lireLaPartie, pourCent, TOURS_PAR_HEURE } from "../src/core/plume/banc";
+import { CIBLES, compterLesMoules, jugerLesCibles, lesPlusPauvres, lireLaPartie, pourCent, TOURS_PAR_HEURE } from "../src/core/plume/banc";
 import { jouerLEssai } from "../src/core/plume/partieDEssai";
-import { TOURNURES } from "../src/i18n/plume";
+import { jouerLesCombats } from "../src/core/plume/combatDEssai";
+import { TOURNURES, TOURNURES_DU_COMBAT } from "../src/i18n/plume";
 
 const HEURES = 300;
+const COMBATS = 30;
 const [quoi, fichier = join(tmpdir(), "plume-lecture.html"), graine = "7"] = process.argv.slice(2);
 if (quoi === "page") page(fichier, Number(graine));
 else banc(quoi === "toutes" ? Infinity : 20);
@@ -35,11 +37,18 @@ function banc(combien: number) {
   console.table(pauvres.slice(0, combien).map((s) => ({ situation: s.cle, moules: s.moules, cible: s.cible, lectures: s.lectures })));
   console.log("Les cibles (specs/plume-du-moteur.md §12)");
   console.table(jugerLesCibles(situations, l, msParTour).map((v) => ({ mesure: v.mesure, cible: v.cible, mesurée: v.mesuree, tenue: v.tenue ? "oui" : "non" })));
+
+  const combats = lireLaPartie(jouerLesCombats(7, COMBATS), TOURNURES_DU_COMBAT);
+  const auCombat = compterLesMoules(TOURNURES_DU_COMBAT);
+  const maigres = lesPlusPauvres(auCombat, combats.lectures);
+  console.log(`Le combat : ${COMBATS} combats de dix rounds à la suite, ${combats.phrases} phrases, ${combats.reditesProches} relues au mot près à moins de ${CIBLES.toursSansRedite} rounds`);
+  console.log(`${maigres.length} situations sur ${auCombat.length} sous leur cible, la plus relue d'abord`);
+  console.table(maigres.slice(0, combien).map((s) => ({ situation: s.cle, moules: s.moules, cible: s.cible, lectures: s.lectures })));
 }
 
 function page(chemin: string, g: number) {
   const net = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const partie = jouerLEssai(g, 100);
+  const partie = [...jouerLEssai(g, 100), ...jouerLesCombats(g, 2)];
   const muets = partie.filter((t) => !t.texte && !t.replique).length;
   const lignes = partie.map((t, i) => {
     const titre = i === 0 || partie[i - 1]!.lieu !== t.lieu ? `<h2>${net(t.lieu)}</h2>` : "";
