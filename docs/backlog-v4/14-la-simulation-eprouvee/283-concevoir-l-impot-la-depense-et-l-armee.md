@@ -17,6 +17,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À rendre.** Une section de spec, le catalogue fermé avec ses causes, ses effets et ses fins, ce que le personnage en voit et peut en faire, et le découpage du code en tickets (ils prennent les numéros libres à ce moment-là et attendent le banc V4-262).
 
+**Le soin** (ajout du 30 décembre). Une dépense parmi les autres, mais que le personnage rencontre : qui soigne (la famille, une guérisseuse, le temple, une école, la magie), à quel prix, pour qui (payant, charité, réservé aux nôtres), et ce que le pouvoir fait d'une épidémie (quarantaine, portes closes : traces de V4-36). Les épidémies, l'école de médecine, la maison de secours et les sorts payants (V4-97) existent : on les relie.
+
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Le trésor, la recette, la dette et les révoltes fiscales (`sim/monnaie.ts`, V4-232) ; les édits qui rapportent (V4-87) ; le tribut et la tutelle (`sim/guerres.ts`) ; l'armée de métier et l'ordre militaire comme trace et institution (V4-36, V4-39) ; les compagnies de mercenaires (V4-216) ; la part « qui porte les armes » des classes ; les péages et la fouille aux portes (V4-88).
 
 **Critères d'acceptation**
