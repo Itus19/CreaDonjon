@@ -117,9 +117,16 @@ export type FoiDeVille = z.infer<typeof zFoiDeVille>;
 /** Au plus tant de courants dits par ville. */
 export const FOIS_MAX = 4;
 
+/** « on y prie… », « on n'y change pas… », « on s'y impose… » : le pronom se place devant le verbe. */
+const onY = (phrase: string): string => {
+  const [, ne = "", se = "", reste] = /^(ne |n')?(se |s')?(.*)$/.exec(phrase)!;
+  if (se) return `on ${ne}s'y ${reste}`;
+  return ne ? `on n'y ${reste}` : `on y ${reste}`;
+};
+
 /** Ses écarts en mots : « on y prie sans images ni ornements, et on y refuse… » ; vide pour une religion mère. */
 export function direLesEcarts(ways: readonly string[]): string {
-  const phrases = ways.flatMap((w) => (w in ECARTS ? [`on y ${ECARTS[w as Ecart].phrase}`] : []));
+  const phrases = ways.flatMap((w) => (w in ECARTS ? [onY(ECARTS[w as Ecart].phrase)] : []));
   return phrases.length < 2 ? (phrases[0] ?? "") : `${phrases.slice(0, -1).join(", ")} et ${phrases[phrases.length - 1]}`;
 }
 

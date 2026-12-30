@@ -24,6 +24,8 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { listRuleEntriesForWorld, listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
 import { assembleResolvedRuleset, readSpellMeta, resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
+import { foiTiree, type FoiProposee } from "@/src/core/worldgen/foisDuMonde";
+import { listerLesFois } from "@/src/server/services/foiDuPersonnage";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -33,7 +35,7 @@ type TypedClient = SupabaseClient<Database>;
  * personnage » d'une partie solo : un par classe du ruleset du monde.
  *
  * Lecture : deux requêtes groupées (les fiches du monde, puis les blocs des
- * classes, espèces et historiques), une fois par affichage de l'écran, et
+ * classes, espèces et historiques) et les fois du monde (V4-326), une fois par affichage de l'écran, et
  * rien d'écrit (docs/QUOTAS.md). L'écriture n'a lieu qu'au choix, par le même
  * service que l'assistant ; le serveur refait alors le tirage d'après la
  * graine de la partie, la classe et le compteur, sans rien croire d'autre du
@@ -50,6 +52,8 @@ export interface CartePersonnageTire {
   historiqueLabel: string | null;
   caracteristiques: Record<Ability, number>;
   description: string;
+  /** V4-326 : tirée parmi les fois du monde ; `null`, le personnage n'en dit aucune. */
+  foi: string | null;
 }
 
 interface Contexte {
@@ -111,7 +115,10 @@ async function chargerCatalogue(
   return { catalogue, blocs, sorts: deType("spell").map((e) => e.key) };
 }
 
-function carte(p: PersonnageTire, catalogue: CatalogueTirage): CartePersonnageTire {
+/** La foi ne passe pas par `tirerPersonnage` : elle ne vient pas des règles mais du monde, et sa propre graine ne change aucun tirage d'avant. */
+const foiDuTirage = (graine: number, p: PersonnageTire, fois: readonly FoiProposee[]) => foiTiree(graineDuTirage(graine, `${p.classKey}:foi`, p.compteur), fois);
+
+function carte(p: PersonnageTire, catalogue: CatalogueTirage, foi: string | null): CartePersonnageTire {
   const label = <T extends { key: string; label: string }>(liste: readonly T[], key: string | null) => (key ? (liste.find((x) => x.key === key)?.label ?? null) : null);
   return {
     classKey: p.classKey,
@@ -122,25 +129,26 @@ function carte(p: PersonnageTire, catalogue: CatalogueTirage): CartePersonnageTi
     historiqueLabel: label(catalogue.historiques, p.backgroundKey),
     caracteristiques: caracteristiquesFinales(p),
     description: p.description,
+    foi,
   };
 }
 
 /** Un personnage par classe, dans l'ordre alphabétique des classes, au compteur 0. */
 export async function listerPersonnagesTires(supabase: TypedClient, ctx: Contexte): Promise<CartePersonnageTire[]> {
-  const [{ catalogue }, graine] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId)]);
+  const [{ catalogue }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
   return [...catalogue.classes]
     .sort((a, b) => a.label.localeCompare(b.label, "fr"))
     .flatMap((c) => {
       const p = tirerPersonnage(catalogue, graine, c.key, 0);
-      return p ? [carte(p, catalogue)] : [];
+      return p ? [carte(p, catalogue, foiDuTirage(graine, p, fois))] : [];
     });
 }
 
 /** « Retirer au sort » : le personnage d'une classe à un autre compteur. `null` si la classe n'est pas au ruleset. */
 export async function retirerPersonnage(supabase: TypedClient, ctx: Contexte, classKey: string, compteur: number): Promise<CartePersonnageTire | null> {
-  const [{ catalogue }, graine] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId)]);
+  const [{ catalogue }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
   const p = tirerPersonnage(catalogue, graine, classKey, compteur);
-  return p ? carte(p, catalogue) : null;
+  return p ? carte(p, catalogue, foiDuTirage(graine, p, fois)) : null;
 }
 
 /**
@@ -156,7 +164,7 @@ export async function creerPersonnageTire(
 ): Promise<{ ok: true; entityId: string } | { ok: false; reason: "inconnue" | "sans_ruleset" }> {
   const rulesetId = await getWorldDefaultRulesetId(supabase, ctx.worldId);
   if (!rulesetId) return { ok: false, reason: "sans_ruleset" };
-  const [{ catalogue, blocs, sorts }, graine] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId)]);
+  const [{ catalogue, blocs, sorts }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
   const p = tirerPersonnage(catalogue, graine, classKey, compteur);
   if (!p) return { ok: false, reason: "inconnue" };
   const rng = new SeededRng(graineDuTirage(graine, `${classKey}:choix`, compteur));
@@ -213,6 +221,7 @@ export async function creerPersonnageTire(
     spellcasting,
     claimInCampaignId: ctx.campaignId,
     description: [{ text: p.description, concealedDc: null }],
+    faith: foiDuTirage(graine, p, fois) ?? undefined,
   });
   return { ok: true, entityId: cree.id };
 }

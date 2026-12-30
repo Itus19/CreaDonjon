@@ -4,6 +4,7 @@ import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { listCartesPersonnage } from "@/src/server/services/choixPersonnage";
+import { lireLaFoiDeLaPage, listerLesFois } from "@/src/server/services/foiDuPersonnage";
 import { getEntityById } from "@/src/server/repos/entities";
 import type { Locale } from "@/src/i18n/request";
 import AssistantNouveauPersonnage from "./AssistantNouveauPersonnage";
@@ -38,14 +39,14 @@ export default async function JoueurNouveauPersonnagePage({
   if (!user) notFound();
   const t = await getTranslations("choixPersonnage");
 
-  const campaign = (await listCampaigns(supabase, world.id))[0] ?? null;
+  const [[campaign = null], fois] = await Promise.all([listCampaigns(supabase, world.id), listerLesFois(supabase, world.id)]);
 
   if (!pj) {
     // V3.2-88 / 104 : en solo, c'est ici qu'on arrive après « Jouer en solo » ; la description y est exigée.
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <h1 className="block-title text-base">{t("nouveauNom")}</h1>
-        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} solo={campaign?.mode === "solo"} />
+        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} solo={campaign?.mode === "solo"} foi={{ fois }} />
       </div>
     );
   }
@@ -59,7 +60,7 @@ export default async function JoueurNouveauPersonnagePage({
     locale: (await getLocale()) as Locale,
   });
   const carte = cartes.find((c) => c.entityId === pj);
-  const entity = carte && carte.identite === null ? await getEntityById(supabase, carte.entityId) : null;
+  const [entity, foiEcrite] = carte && carte.identite === null ? await Promise.all([getEntityById(supabase, carte.entityId), lireLaFoiDeLaPage(supabase, carte.entityId)]) : [null, ""];
   if (!carte || !entity) redirect(`/m/${worldSlug}/joueur`);
 
   return (
@@ -85,6 +86,7 @@ export default async function JoueurNouveauPersonnagePage({
         worldId={world.id}
         pj={{ entityId: entity.id, name: entity.name, version: entity.version }}
         solo={campaign.mode === "solo"}
+        foi={{ fois, initiale: foiEcrite }}
       />
     </div>
   );
