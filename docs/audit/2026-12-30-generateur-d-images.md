@@ -1,6 +1,6 @@
 # Un générateur d'images léger dans l'app : étude et propositions
 
-**Date :** 30 décembre 2026 · **Ticket :** V4-352 · **Rédaction :** Fable · documentation seule, aucun code.
+**Date :** 30 décembre 2026 · **Ticket :** V4-365 · **Rédaction :** Fable · documentation seule, aucun code.
 
 **Demande de l'auteur** (30 décembre, fil « Étudier un générateur d'images léger ») : que demanderait un générateur d'images dans l'app ? Quelque chose de léger, qui tourne facilement sur un ordinateur portable, qui rende assez bien : paysages, images de fond, peut-être portraits, le tout dans un style cohérent.
 
@@ -12,7 +12,7 @@ Les images d'essai sont dans les fichiers du projet, dossier `generateur-d-image
 
 ## 1. Ce qui a été essayé
 
-Machine d'essai : la session en nuage de ce fil, 4 cœurs Xeon à 2,3 GHz, 15 Go de mémoire, **aucune carte graphique**. C'est le même ordre de grandeur que la Surface (i5-1145G7, 4 cœurs, 16 Go), mais ce n'est pas elle : les temps sont à refaire sur la Surface (V4-353).
+Machine d'essai : la session en nuage de ce fil, 4 cœurs Xeon à 2,3 GHz, 15 Go de mémoire, **aucune carte graphique**. C'est le même ordre de grandeur que la Surface (i5-1145G7, 4 cœurs, 16 Go), mais ce n'est pas elle : les temps sont à refaire sur la Surface (V4-366).
 
 Quatre sujets, la même phrase de style ajoutée à chacun (« dark fantasy oil painting, painterly brushwork, muted earthy palette, dramatic warm light ») : une vallée avec une tour de guet, une salle d'auberge, une aubergiste, un forgeron nain.
 
@@ -104,22 +104,22 @@ Quelques centaines d'images faites à l'avance dans le style du jeu (paysages pa
 
 ### Recommandation
 
-**Mesurer d'abord sur la Surface** (V4-353, une heure), puis **A**, avec SDXL Turbo et OpenVINO. B attend la refonte graphique et réemploie tout ce que A construit. C sert de repli pour un poste trop petit, à la manière des crans du récit : aucune image, bibliothèque, images générées.
+**Mesurer d'abord sur la Surface** (V4-366, une heure), puis **A**, avec SDXL Turbo et OpenVINO. B attend la refonte graphique et réemploie tout ce que A construit. C sert de repli pour un poste trop petit, à la manière des crans du récit : aucune image, bibliothèque, images générées.
 
 ## 6. Ce qu'il faudrait construire
 
 | Brique | Ticket | Taille |
 |---|---|---|
-| Mesurer sur la Surface, processeur et Iris Xe, avec et sans LM Studio | V4-353 | S |
-| Concevoir : moteur d'exécution, charte d'image, où vivent les fichiers, ADR | V4-354 | S |
-| Le moteur écrit la consigne d'image (noyau pur, tests d'abord) | V4-355 | M |
-| Le fournisseur d'images derrière une interface, dans la file locale | V4-356 | M |
-| L'app installée télécharge et lance le moteur d'images | V4-357 | M |
-| « Illustrer » une page à la demande (proposition A) | V4-358 | M |
-| En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | V4-359 | L |
-| Une bibliothèque d'images toute faite (proposition C) | V4-360 | M |
+| Mesurer sur la Surface, processeur et Iris Xe, avec et sans LM Studio | V4-366 | S |
+| Concevoir : moteur d'exécution, charte d'image, où vivent les fichiers, ADR | V4-367 | S |
+| Le moteur écrit la consigne d'image (noyau pur, tests d'abord) | V4-368 | M |
+| Le fournisseur d'images derrière une interface, dans la file locale | V4-369 | M |
+| L'app installée télécharge et lance le moteur d'images | V4-370 | M |
+| « Illustrer » une page à la demande (proposition A) | V4-371 | M |
+| En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | V4-372 | L |
+| Une bibliothèque d'images toute faite (proposition C) | V4-373 | M |
 
-Trois moteurs d'exécution sont à départager dans V4-354 :
+Trois moteurs d'exécution sont à départager dans V4-367 :
 
 - **OpenVINO Model Server**, un programme à part qui répond à une adresse locale au format d'OpenAI, comme LM Studio le fait pour le texte. C'est le plus proche de ce que l'app sait déjà faire. À vérifier : son service d'images sous Windows.
 - **OpenVINO GenAI lancé par l'app**, la bibliothèque essayée ici, embarquée dans l'app installée. Rien d'autre à installer, mais un module natif de plus dans l'installateur.

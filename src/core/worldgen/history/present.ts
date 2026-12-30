@@ -241,6 +241,12 @@ export interface NatureDuPresent {
 }
 
 /** `null` : comme à l'ordinaire, ou une histoire plus ancienne. */
+/** V4-327 — la terre à bout d'une ville au présent de l'histoire (`present.land`) ; `null` : elle tient, ou l'histoire n'en dit rien. */
+export function terreDuPresent(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): NatureDeRuine | null {
+  const t = resume?.present?.land?.find((x) => x[0] === siteId);
+  return t ? (NATURES_DE_RUINE[t[1]] ?? null) : null;
+}
+
 export function natureDuPresent(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): NatureDuPresent | null {
   const n = resume?.present?.nature?.find((t) => t[0] === siteId);
   return n ? { gibier: n[1] / 10, predateurs: n[2] / 10 } : null;

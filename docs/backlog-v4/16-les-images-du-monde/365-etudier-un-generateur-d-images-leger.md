@@ -1,4 +1,4 @@
-# ☑ V4-352 — Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions · `S` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-365 — Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions · `S` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,4 +20,4 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait.** 30 décembre 2026. Étude `docs/audit/2026-12-30-generateur-d-images.md` ; thème 16 et tickets V4-353 à V4-360. Cinq modèles essayés sur 4 cœurs et 15 Go sans carte graphique, avec OpenVINO GenAI et stable-diffusion.cpp ; planches et mesures dans les fichiers du projet (`generateur-d-images/`). Non mesuré : la Surface, sa puce Iris Xe, la mémoire avec LM Studio chargé, les modèles de 4 à 6 milliards de paramètres (V4-353).
+**Ce qui a été fait.** 30 décembre 2026. Étude `docs/audit/2026-12-30-generateur-d-images.md` ; thème 16 et tickets V4-366 à V4-373. Cinq modèles essayés sur 4 cœurs et 15 Go sans carte graphique, avec OpenVINO GenAI et stable-diffusion.cpp ; planches et mesures dans les fichiers du projet (`generateur-d-images/`). Non mesuré : la Surface, sa puce Iris Xe, la mémoire avec LM Studio chargé, les modèles de 4 à 6 milliards de paramètres (V4-366).

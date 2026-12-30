@@ -1,4 +1,4 @@
-# ☐ V4-353 — Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire · `S` · **avec modèle IA** · Modèle conseillé : Sonnet
+# ☐ V4-366 — Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire · `S` · **avec modèle IA** · Modèle conseillé : Sonnet
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
