@@ -17,6 +17,8 @@ export interface LieuDeVille {
   readonly id: string;
   readonly name: string;
   readonly type: OccupantPlaceType | null;
+  /** V4-326 : la foi que dit la page d'un lieu de culte. */
+  readonly foi?: string;
 }
 
 export interface BatimentConnu {
