@@ -27,6 +27,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 5. **La liberté** : V4-29, puis V4-25.
 6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là. **Jouer sans IA** (demande du 21 décembre) : V4-225 peut partir tout de suite ; V4-226 après V4-21 ; la conversation par sujets, V4-227 (conception), puis V4-228 à 230 après V4-22.
 7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-54. Les tickets écrits par V4-30 (V4-64 à V4-68 : le tour solo en plusieurs gestes, les réactions, les actions communes) passent avant toute classe complète ; V4-69 trie les fiches 2014 restées dans le ruleset. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
+8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) part tout de suite ; puis V4-304 et V4-312, V4-303 et V4-305, et les briques du récit (V4-306 à 311). V4-309 (les voix) peut partir tôt. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -47,6 +48,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
 | [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 301) |
+| [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md) | Un récit riche sans IA : faits typés, plan du récit, grammaire de tournures, accord du français, déductions sensibles, registres, voix et accents, mémoire, banc de lecture (V4-302 à 308) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -347,6 +349,22 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
+| [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☐ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
+| [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
+| [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☐ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
+| [V4-305](backlog-v4/15-la-plume-du-moteur/305-l-accord-du-francais.md) | ☐ | Opus | sans | L'accord du français : un lexique de formes et un accordeur (genre, nombre, élision, contraction, conjugaison) (lignes directrices : Fable, V4-302) | — |
+| [V4-306](backlog-v4/15-la-plume-du-moteur/306-le-plan-du-recit.md) | ☐ | Opus | sans | Le plan du récit : ordonner les faits, fondre, lier, taire le banal (lignes directrices : Fable, V4-302) | — |
+| [V4-307](backlog-v4/15-la-plume-du-moteur/307-les-deductions-sensibles.md) | ☐ | Opus | sans | Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule (tables : Fable) | — |
+| [V4-308](backlog-v4/15-la-plume-du-moteur/308-les-registres.md) | ☐ | Opus | sans | Les registres : le ton de la partie, celui du lieu, et la longueur selon la situation (lignes directrices : Fable, V4-302) | — |
+| [V4-309](backlog-v4/15-la-plume-du-moteur/309-les-voix-des-presents.md) | ☐ | Opus | sans | Les voix : un zozotement, un bégaiement, une voix qui porte se lisent dans les répliques (lignes directrices : Fable) | — |
+| [V4-310](backlog-v4/15-la-plume-du-moteur/310-les-accents-des-peuples.md) | ☐ | Opus | sans | Les accents : chaque peuple a sa façon de prononcer, tirée à la naissance du monde (lignes directrices : Fable) | — |
+| [V4-311](backlog-v4/15-la-plume-du-moteur/311-la-memoire-du-recit.md) | ☐ | Opus | sans | La mémoire du récit : ne pas se répéter sur des centaines d'heures, et rappeler ce qui a compté (lignes directrices : Fable, V4-302) | — |
+| [V4-312](backlog-v4/15-la-plume-du-moteur/312-l-atelier-et-le-banc-de-lecture.md) | ☐ | Opus | sans | L'atelier des tournures et le banc de lecture : vérifier, compter, simuler trois cents heures | — |
+| [V4-313](backlog-v4/15-la-plume-du-moteur/313-le-combat-raconte.md) | ☐ | Opus | sans | Le combat raconté : un coup, un raté, une parade et une mort ont leurs tournures (tournures : Fable) | — |
+| [V4-314](backlog-v4/15-la-plume-du-moteur/314-ecrire-les-tournures.md) | ☐ | Fable | sans | Écrire les tournures, lot par lot, jusqu'à tenir trois cents heures | — |
+| [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |
+| [V4-316](backlog-v4/15-la-plume-du-moteur/316-regler-la-plume.md) | ☐ | Sonnet | sans | Régler la plume : richesse du texte, registre, voix écrites (esquisses d'abord) | — |
+| [V4-317](backlog-v4/15-la-plume-du-moteur/317-la-plume-nourrit-le-recit-de-l-ia.md) | ☐ | Opus | **avec** | La plume nourrit le récit de l'IA : un modèle minuscule reformule, un garde vérifie | — |
 
 ---
 
