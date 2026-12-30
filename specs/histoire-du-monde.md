@@ -534,7 +534,7 @@ Dans la simulation, une valeur va de −1 à 1. Partout ailleurs (résumé, bloc
 
 ### 14.2 Au départ
 
-Chaque peuple tire chaque axe entre −0,8 et 0,8, à la graine de la couche, **sans lien avec son espèce ni son climat**. Une ville naît avec les mœurs de ses peuples, au prorata de leurs parts, à 0,15 près. La carte ne dit rien des mœurs : la convergence (§6) ne les touche pas. Un instantané écrit avant V4-35 reçoit ce tirage de départ au premier pas suivant.
+Chaque peuple tire chaque axe entre −0,8 et 0,8, à la graine de la couche. **V4-272** : dans une histoire neuve, ce tirage penche d'après le berceau du peuple (ses cinq plus grandes villes dont la carte dit le climat) et son espèce, d'un tiers de l'amplitude au plus (`src/core/worldgen/penchants.ts`, table `PENCHANTS_DU_MILIEU`) : le chaud montre le corps et le froid le couvre (axe `pleasure` de l'intime, d'où se lit la pudeur), une terre rude pousse à l'entraide, la côte ouvre et l'isolement ferme, une longue vie garde la tradition. Sans climat connu ni espèce, aucun penchant. Une ville naît avec les mœurs de ses peuples, au prorata de leurs parts, à 0,15 près. La carte ne dit rien des mœurs : la convergence (§6) ne les touche pas. Un instantané écrit avant V4-35 reçoit ce tirage de départ au premier pas suivant.
 
 ### 14.3 La dérive et la rencontre
 
