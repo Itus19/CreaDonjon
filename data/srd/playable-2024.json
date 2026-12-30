@@ -17394,7 +17394,7 @@
       "gaps": [
         {
           "text": "Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre",
-          "missing": "La lumière suit la créature qui tient l'objet ; un objet posé, ou recouvert, se joue à la main.",
+          "missing": "La lumière suit la créature qui tient l'objet, et l'objet tenu se recouvre (V4-195) ; un objet posé, qui n'est tenu par personne, se joue à la main.",
           "brick": "other"
         }
       ]
@@ -18173,7 +18173,7 @@
       "gaps": [
         {
           "text": "Une flamme jaillit d’un objet que vous touchez physiquement.",
-          "missing": "La lumière suit la créature qui tient l'objet ; un objet posé, ou recouvert, se joue à la main.",
+          "missing": "La lumière suit la créature qui tient l'objet, et l'objet tenu se recouvre (V4-195) ; un objet posé, qui n'est tenu par personne, se joue à la main.",
           "brick": "other"
         }
       ]

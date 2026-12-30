@@ -1,5 +1,6 @@
 import { CONTACT_METRES, distance, type Point } from "./geometry";
 import { normalizeForMatching } from "../linker/normalize";
+import type { ActiveDurableEffect } from "./durableEffects";
 
 /**
  * V4-195 — Ténèbres et Lumière du jour (SRD 5.2.1) : « si vous lancez le sort sur un objet […] et que vous le
@@ -52,4 +53,34 @@ export function gesteDeCouverture(phrase: string): "couvrir" | "decouvrir" | nul
   if (/\b(je |j )?(decouvre|decouvrir|retire (le|la|l) (bol|heaume|casque|cape|couvercle))\b/.test(t)) return "decouvrir";
   if (/\b(je |j )?(couvre|couvrir|recouvre|recouvrir|cache sous|pose (un|le|mon|ma) (bol|heaume|casque|cape) sur)\b/.test(t)) return "couvrir";
   return null;
+}
+
+/**
+ * V4-195 — Lumière et Flamme éternelle : « recouvrir entièrement l'objet d'un objet opaque bloque la lumière ». La
+ * lumière du sort est un effet sur la créature qui tient l'objet ; recouvert, il n'éclaire plus (sans `light.*`),
+ * découvert, il reprend ses 6 m de Lumière vive et 6 m de faible au-delà (SRD 5.2.1).
+ */
+export const LUMIERES_DE_SORT: Readonly<Record<string, { vive: number; faible: number }>> = {
+  light: { vive: 6, faible: 6 },
+  "continual-flame": { vive: 6, faible: 6 },
+};
+
+const eclaire = (e: Pick<ActiveDurableEffect, "modifiers">) => e.modifiers.some((m) => m.target === "light.bright" || m.target === "light.dim");
+
+export function estLumiereDeSort(e: Pick<ActiveDurableEffect, "ruleKey">): boolean {
+  return e.ruleKey !== undefined && e.ruleKey in LUMIERES_DE_SORT;
+}
+
+export function lumiereDeSortCouverte(e: Pick<ActiveDurableEffect, "ruleKey" | "modifiers">): boolean {
+  return estLumiereDeSort(e) && !eclaire(e);
+}
+
+export function couvrirLaLumiereDuSort<E extends Pick<ActiveDurableEffect, "ruleKey" | "modifiers">>(e: E, couvrir: boolean): E {
+  const l = e.ruleKey ? LUMIERES_DE_SORT[e.ruleKey] : undefined;
+  if (!l) return e;
+  const autres = e.modifiers.filter((m) => m.target !== "light.bright" && m.target !== "light.dim");
+  return {
+    ...e,
+    modifiers: couvrir ? autres : [...autres, { target: "light.bright", op: "max" as const, value: l.vive }, { target: "light.dim", op: "max" as const, value: l.faible }],
+  };
 }

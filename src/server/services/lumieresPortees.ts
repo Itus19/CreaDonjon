@@ -26,6 +26,7 @@ import { interagirEnSolo } from "@/src/server/services/interactionSolo";
 import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
 import { retirerUneMunition } from "@/src/core/rules/armesEtArmures";
 import { modifierLeSac } from "@/src/server/services/sacEcriture";
+import { lumiereDeSortSolo } from "@/src/server/services/objetCouvertSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -200,6 +201,9 @@ export async function lumiereSolo(
 ): Promise<{ geste: ActionCommuneJouee["geste"] | null; fait: string } | null> {
   const tourne = await lanterneSolo(supabase, p);
   if (tourne) return { geste: null, fait: tourne };
+  // V4-195 : l'objet de la Lumière (ou de la Flamme éternelle) qu'il tient, recouvert ou découvert.
+  const couverte = await lumiereDeSortSolo(supabase, { ctx: p.ctx, campaignId: p.campaignId, text: p.text, enCombat: Boolean(p.scene?.activeCombatId) });
+  if (couverte) return couverte;
   const lu = lireGesteDeLumiere(p.text, GESTES_DE_LUMIERE_FR, MOTS_DES_LUMIERES_FR);
   if (!lu) return null;
   const sac = await lireLeSac(supabase, p.ctx.entityId);
