@@ -2,7 +2,7 @@
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Objectif.** Demande de l'auteur (30 décembre). Aujourd'hui une loi ne naît que d'une crise (édits §28, traces §15, lois de succession §23 de `specs/histoire-du-monde.md`), son effet est un chiffre unique sur tout l'État (`EFFETS_DANS_L_HISTOIRE`), et personne ne la conteste pour ce qu'elle lui fait. Une fois le ticket fait, une spec dit : comment une société est rangée (y compris sans classes), qui gagne et qui perd à chaque loi, comment la contestation naît, monte et finit, et d'où vient chaque chiffre. Aucun code : V4-277 code d'après ce document.
+**Objectif.** Demande de l'auteur (30 décembre). Aujourd'hui une loi ne naît que d'une crise (édits §28, traces §15, lois de succession §23 de `specs/histoire-du-monde.md`), son effet est un chiffre unique sur tout l'État (`EFFETS_DANS_L_HISTOIRE`), et personne ne la conteste pour ce qu'elle lui fait. Une fois le ticket fait, une spec dit : comment une société est rangée (y compris sans classes), comment son pouvoir est organisé et pourquoi, qui gagne et qui perd à chaque loi, comment la contestation naît, monte et finit, et d'où vient chaque chiffre. Aucun code : V4-277 code d'après ce document.
 
 **Le défaut à ne pas refaire.** L'auteur trouve Democracy 4 réglé avec un biais : des effets posés comme évidents que la recherche ne confirme pas. Notre table des édits a le même défaut : presque toute intervention y coûte de la richesse et de la stabilité, sans source. Règle du ticket : **chaque effet porte sa source, ou la mention « choix maison »**, dans un tableau que l'auteur peut discuter ligne à ligne. Un effet contesté par la recherche vaut zéro par défaut.
 
@@ -15,6 +15,22 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - à esclaves ; marchande (cités de guildes et de patriciat) ; tenue par un temple ; tenue par un État de scribes ;
 - et ce que D&D ajoute : espèces à longue vie, magie, dieux présents.
 Les groupes d'une société ne sont donc pas toujours des classes : un clan, une classe d'âge, un culte, un corps de métier, une espèce, un quartier. Weber sert de garde-fou : la richesse, le rang et le parti sont trois échelles distinctes. La conception dit ce que deviennent les cinq parts actuelles : gardées comme un cas, ou remplacées par des groupes selon la forme. Elle se lit avec V4-269 (coutumes) et V4-272 (mœurs de départ).
+
+**1 bis. Comment le pouvoir est organisé** (demande de l'auteur, 30 décembre : « que tout soit possible, mais cohérent avec l'histoire du peuple »). Aujourd'hui le moteur ne connaît que quatre lois de succession (§23), deux traces (« conseil de la ville », « pouvoir sans partage »), la charte de franchises et l'institution du conseil. Il ne dit pas **qui fait la loi**. La conception pose un **régime décrit par des axes indépendants**, pas une liste de mots (« monarchie », « république ») : les mots se déduisent des axes, comme la pudeur se déduit des mœurs.
+- **Qui fait la loi** : une personne, un conseil restreint, une assemblée de représentants, l'assemblée de tous, la coutume ou le clergé qui dit la loi révélée.
+- **Qui a voix** : tout adulte, qui possède, qui porte les armes, les chefs de maison, un seul genre, une espèce, les initiés. C'est la **représentativité**, et elle renvoie aux groupes du §1.
+- **Comment on désigne** : naissance, élection, tirage au sort (Athènes ; Manin, *Principes du gouvernement représentatif* : l'élection est le procédé aristocratique, le sort le procédé démocratique), cooptation, épreuve, achat de la charge, désignation divine.
+- **Le peuple vote-t-il les lois** : jamais, sur demande du pouvoir (plébiscite), sur demande du peuple (référendum et initiative à la suisse), en assemblée (Landsgemeinde, thing, veche).
+- **Les pouvoirs sont-ils séparés** : qui juge, qui tient l'armée, qui tient le trésor, qui tient le culte ; réunis en une main ou tenus par des corps distincts qui se retiennent l'un l'autre.
+- **Le mandat** : à vie, à terme, révocable, impératif.
+- **L'échelle** : ville seule, ligue ou fédération de villes qui gardent leurs lois (cantons, Hanse), royaume uni, empire avec ses tutelles.
+Ce que la conception doit dire :
+- **Ce que chaque axe change**, avec sa source ou « choix maison » : combien de mains doivent dire oui pour qu'une loi passe (Tsebelis, les « points de veto » : plus il y en a, moins la loi change, dans un sens comme dans l'autre) ; pour qui le pouvoir gouverne selon le nombre de gens dont il dépend (Bueno de Mesquita, le « sélectorat ») ; où va la contestation : quand une voie légale existe (vote, pétition, assemblée), le grief y passe avant la rue, et l'échelle du §3 commence plus bas ; le coût : une assemblée est lente, une main seule est rapide et fragile à la succession.
+- **Pourquoi ce régime ici** : il sort de l'histoire, jamais d'un tirage seul. Le départ est lu sur la forme de société (§1) et les mœurs (liberté, entraide, piété, goût de la guerre). Ensuite seuls des faits du journal le déplacent : une révolte gagnée donne une charte ou une assemblée ; une défaite ou une longue guerre concentre le pouvoir ; qui a besoin d'impôts consentis convoque des représentants, qui vit d'une rente s'en passe (Tilly, *Contrainte et capital* ; Levi) ; des paysans en armes et des vallées fermées gardent l'assemblée de tous ; une ligue naît de villes marchandes menacées ; une conquête impose ou tolère les usages du vaincu. Chaque changement est au journal avec sa cause, et laisse des restes : un vieux conseil sans pouvoir, une charte qu'on invoque encore.
+- **L'usage contre la lettre** : un régime peut garder ses formes et les vider (élections tenues, résultat connu). L'emprise réelle existe déjà (`grip`, contrôle de `specs/vie-du-monde.md`) ; dire comment elle se lit avec la forme.
+- **Au présent** : ce que le personnage voit et peut faire. Un jour de vote ou d'assemblée au calendrier de la ville, une campagne, une charge qu'on brigue, une loi en débat que des groupes poussent ; qui a voix, et si le personnage l'a.
+- **Les formes à savoir décrire de bout en bout**, pour éprouver les axes : une démocratie d'assemblée avec vote des lois ; une république marchande à conseil coopté ; une monarchie à états ; une théocratie ; un pouvoir d'une seule main ; une fédération ; un peuple sans chef (§1).
+Jeux à lire pour cette partie : **Victoria 3** (lois de gouvernement, de vote et d'institutions séparées, chacune soutenue par des groupes), **Crusader Kings 3** (lois de succession, conseil, autorité de la couronne), **Europa Universalis IV** (réformes de gouvernement, états), **Stellaris** (autorité et civics), **Suzerain** (réforme d'une constitution, veto, cour).
 
 **2. Une loi a des gagnants et des perdants.** Pour chaque loi du catalogue (les sept politiques d'édit, les traces qui sont des lois, la succession, la servitude, les interdits de V4-88, les statuts du vice) : ce qu'elle change pour chaque groupe (bourse, sûreté, rang, liberté), et non un seul chiffre pour l'État. Une loi peut aussi être **réclamée** : un groupe organisé pousse pour elle ; le pouvoir la donne, la refuse ou la vend. Dire ce qui reste aux crises.
 
@@ -42,6 +58,8 @@ La conception en tire une **échelle** fermée (murmure, résistance du quotidie
 **Critères d'acceptation**
 - [ ] Chaque effet du tableau porte une source vérifiée ou « choix maison ».
 - [ ] Au moins une forme de société sans classes et une sans État sont décrites de bout en bout : leurs groupes, ce qui y tient lieu de loi, comment on y conteste.
+- [ ] Les axes du régime sont fermés, chacun avec ce qu'il change ; les sept formes du §1 bis se décrivent avec ces seuls axes.
+- [ ] Tout changement de régime a une cause au journal ; aucun régime ne sort d'un tirage seul.
 - [ ] La chaîne loi, groupe lésé, organisation, degré, issue est écrite en règles qu'un test peut vérifier.
 - [ ] Ce qu'on prend à chaque jeu cité, et ce qu'on ne prend pas.
 - [ ] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
