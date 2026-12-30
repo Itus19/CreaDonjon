@@ -16,6 +16,7 @@ import { haloDe } from "@/src/core/rules/lumieres";
 import { reussiteSansDegatsEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
 import { caseLaPlusProche, casesBrulees, casesParCote, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
 import { flammesNuesPortees } from "@/src/core/rules/lumieres";
+import { couverturesPossibles, estCouvert, SORTS_A_COUVRIR, type CouvertureOfferte } from "@/src/core/rules/objetCouvert";
 
 const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
@@ -78,6 +79,8 @@ export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: r
         return porteur ? posOf(porteur) : null;
       }
       const objet = objetDe(e);
+      // V4-195 : l'objet des Ténèbres, de la Lumière du jour, recouvert : l'effet est bloqué.
+      if (objet && e.ruleKey && SORTS_A_COUVRIR.has(e.ruleKey) && estCouvert(etatsDeLaLigne(objet))) return null;
       return objet ? posOf(objet) : null;
     },
     // V4-179 : les pans brisés d'un mur sont marqués sur son objet de sort.
@@ -289,6 +292,28 @@ export function incendiesDesLignes(effets: readonly ActiveDurableEffect[], ligne
       return c && c.distance <= PORTEE_DE_LA_FLAMME ? [{ participantId: l.id, zoneId: z.instanceId, toile: z.label }] : [];
     });
   });
+}
+
+/** V4-195 — « Couvrir {objet} » ou « Découvrir {objet} » : l'objet des Ténèbres, de la Lumière du jour, au contact de la ligne. */
+export function couverturesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): (CouvertureOfferte & { participantId: string })[] {
+  if (!effets.some((e) => e.ruleKey && SORTS_A_COUVRIR.has(e.ruleKey) && e.zone)) return [];
+  const ligneDe = (cle: string) => lignes.find((l) => porteurDeLaLigne(l, pcEntityIds) === cle || l.id === cle);
+  const objetDe = (e: { source: string; bearer: string; ruleKey?: string }) => {
+    const lanceur = ligneDe(e.source) ?? ligneDe(e.bearer);
+    const o = lanceur && e.ruleKey ? objetDeSortDe(lignes, lanceur.id, e.ruleKey) : null;
+    return o ? { id: o.id, pos: posOf(o), conditions: etatsDeLaLigne(o) } : null;
+  };
+  const deSort = effets.filter((e) => e.zone);
+  return pour.flatMap((l) =>
+    couverturesPossibles(
+      deSort.map((e) => ({ instanceId: e.instanceId, label: e.label, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}), zone: e.zone ?? null })),
+      (x) => {
+        const e = deSort.find((d) => d.instanceId === x.instanceId);
+        return e ? objetDe({ source: e.source, bearer: e.bearer, ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}) }) : null;
+      },
+      { id: l.id, pos: posOf(l) },
+    ).map((c) => ({ ...c, participantId: l.id })),
+  );
 }
 
 /** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */

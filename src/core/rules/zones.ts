@@ -542,6 +542,31 @@ export function zonesDissipeesDansLeRayon(
   });
 }
 
+/** V4-195 — les sorts de lumière qui se portent sur une créature (l'objet qu'elle tient), avec leur niveau. */
+export const NIVEAU_DES_LUMIERES_PORTEES: Readonly<Record<string, number>> = { light: 0, "continual-flame": 2 };
+
+/**
+ * V4-195 (Ténèbres) — la lumière d'un sort portée par une créature (Lumière, Flamme éternelle) que la zone nouvelle
+ * chevauche : son éclat (Lumière vive puis faible, en rond autour du porteur) touche la sphère. Une lumière couverte
+ * (sans éclat) n'éclaire rien et reste. Rend les effets dissipés.
+ */
+export function lumieresPorteesDissipees<E extends { instanceId: string; label: string; bearer: string; ruleKey?: string | null; modifiers: readonly { target: string; value?: unknown }[] }>(
+  nouvelle: ZonePosee,
+  porteurs: readonly { cle: string; pos: Point | null }[],
+  effets: readonly E[],
+): E[] {
+  const d = nouvelle.zone.dispels;
+  const r1 = rayonDeLaZone(nouvelle);
+  if (d?.what !== "magical_light" || r1 === null) return [];
+  return effets.filter((e) => {
+    const niveau = e.ruleKey ? NIVEAU_DES_LUMIERES_PORTEES[e.ruleKey] : undefined;
+    if (niveau === undefined || (d.max_level !== undefined && niveau > d.max_level)) return false;
+    const eclat = e.modifiers.reduce((n, m) => (m.target === "light.bright" || m.target === "light.dim") && typeof m.value === "number" ? n + Math.max(0, m.value) : n, 0);
+    const pos = porteurs.find((p) => p.cle === e.bearer)?.pos;
+    return eclat > 0 && pos !== undefined && pos !== null && Math.hypot(pos.x - nouvelle.centre.x, pos.y - nouvelle.centre.y) < r1 + eclat;
+  });
+}
+
 /** V4-195 — le quadrillage d'une zone qui brûle par cases (un cube), ou `null`. */
 export function quadrillageDe(z: Pick<ZonePosee, "centre" | "zone">): Quadrillage | null {
   const f = z.zone.flammable;

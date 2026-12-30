@@ -36,6 +36,7 @@ import {
   resoudreCoup,
   zonesDuPorteurADistance,
   zonesDissipees,
+  lumieresPorteesDissipees,
   type CoupDue,
   type ZonePosee,
   type ZoneFigee,
@@ -897,6 +898,14 @@ export async function apparitionDesZonesDeLObjet(
       if (p.callerIsGm) await deleteFeatureEffect(supabase, z.instanceId);
       else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: z.instanceId }] });
       phrases.push(`${effet.label} dissipe ${z.label}`);
+    }
+    // Et la lumière d'un sort portée par une créature (Lumière, Flamme éternelle) dont l'éclat touche la zone.
+    const porteurs = p.lignes.map((l) => ({ cle: porteurDeLaLigne(l, p.pcEntityIds), pos: posOf(l) }));
+    for (const e of posee ? lumieresPorteesDissipees(posee, porteurs, scene.effets) : []) {
+      if (p.callerIsGm) await deleteFeatureEffect(supabase, e.instanceId);
+      else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: e.instanceId }] });
+      const porteur = p.lignes.find((l) => porteurDeLaLigne(l, p.pcEntityIds) === e.bearer);
+      phrases.push(`${effet.label} dissipe ${e.label}${porteur ? ` de ${porteur.label}` : ""}`);
     }
   }
   for (const effet of scene.effets) {

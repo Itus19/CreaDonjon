@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import RangeeDAction from "@/components/shell/initiative/RangeeDAction";
-import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type ExtinctionOfferte, type IncendieOffert, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
+import { couvrir, enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type CouvertureOfferte, type ExtinctionOfferte, type IncendieOffert, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A, choix de l'auteur) — « Se libérer de la Toile (DD 15) »
@@ -26,6 +26,9 @@ import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLibere
  * sommeil) ou hébété (Motif hypnotique), lu dans la même réponse ; l'action se paie, l'effet tombe.
  *
  * V4-206 : chaque geste offert est une rangée d'action commune, avec son coût en puce.
+ *
+ * V4-195 (même forme) : « Couvrir l'objet de Ténèbres » (ou « Découvrir… ») au contact de l'objet du sort, pendant
+ * son tour : une interaction avec un objet, qui bloque l'effet ou le rend.
  */
 export default function SeLibererDeZone({
   campaignId,
@@ -54,6 +57,7 @@ export default function SeLibererDeZone({
   const [objets, setObjets] = useState<RamassageOffert[]>([]);
   const [reveils, setReveils] = useState<ReveilOffert[]>([]);
   const [incendies, setIncendies] = useState<IncendieOffert[]>([]);
+  const [couvertures, setCouvertures] = useState<CouvertureOfferte[]>([]);
   const [busy, setBusy] = useState(false);
   const [resultat, setResultat] = useState<{ cle: string; texte: string; erreur: boolean } | null>(null);
   const porteUnEtat = etats.length > 0;
@@ -70,6 +74,7 @@ export default function SeLibererDeZone({
       setObjets(l.ramassages.filter((x) => x.participantId === participantId));
       setReveils(l.reveils.filter((x) => x.participantId === participantId));
       setIncendies(l.incendies.filter((x) => x.participantId === participantId));
+      setCouvertures(l.couvertures.filter((x) => x.participantId === participantId));
     });
     return () => {
       vivant = false;
@@ -93,7 +98,7 @@ export default function SeLibererDeZone({
     }
   }
 
-  const rangees: { cle: string; nom: string; detail?: string; verbe: string; onClick: () => void }[] = [
+  const rangees: { cle: string; nom: string; detail?: string; verbe: string; puce?: string; onClick: () => void }[] = [
     ...pieges.map((r) => ({
       cle: `retendre-${r.zoneId}`,
       nom: t("retendre", { piege: r.label }),
@@ -155,6 +160,16 @@ export default function SeLibererDeZone({
           if (f.enflamme) setIncendies((p) => p.filter((x) => x.zoneId !== i.zoneId));
         }),
     })),
+    ...couvertures.map((c) => ({
+      cle: `couvrir-${c.zoneId}`,
+      nom: t(c.couvert ? "decouvrirObjet" : "couvrirObjet", { objet: c.objet }),
+      verbe: t(c.couvert ? "verbe.decouvrir" : "verbe.couvrir"),
+      puce: t("coutInteraction"),
+      onClick: () =>
+        void jouer(`couvrir-${c.zoneId}`, t("erreurCouvrir"), (e) => couvrir(campaignId, combatId, { participantId, zoneId: c.zoneId }, e), (f) => {
+          setCouvertures((p) => p.map((x) => (x.zoneId === c.zoneId ? { ...x, couvert: f.couvert } : x)));
+        }),
+    })),
   ];
 
   if (!aLire || (rangees.length === 0 && resultat === null)) return null;
@@ -165,7 +180,7 @@ export default function SeLibererDeZone({
         <RangeeDAction
           key={r.cle}
           nom={r.nom}
-          puce={t("coutAction")}
+          puce={r.puce ?? t("coutAction")}
           {...(r.detail ? { detail: r.detail } : {})}
           boutons={[{ libelle: r.verbe, onClick: r.onClick, inactif: busy }]}
           resultat={resultat?.cle === r.cle ? { faits: [resultat.texte], erreur: resultat.erreur } : null}

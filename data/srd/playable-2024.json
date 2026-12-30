@@ -8930,20 +8930,6 @@
           }
         }
       ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "vous pouvez lancer le sort sur un objet porté par personne",
-          "missing": "Les Ténèbres se posent en un point (leur jeton) ; posées sur un objet, le recouvrir pour les bloquer se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur",
-          "missing": "Posées sur le plan, elles dissipent la lumière d'une zone de sort de niveau 2 ou moins qu'elles chevauchent (`dispels`) ; une lumière portée (Lumière) et sans plan, à la main.",
-          "brick": "other"
-        }
-      ]
     }
   },
   "divine-smite": {
@@ -16634,20 +16620,6 @@
               "max_level": 3
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "vous pouvez lancer le sort sur un objet porté par personne",
-          "missing": "La Lumière du jour se pose en un point (son jeton) ; posée sur un objet, le recouvrir pour la bloquer se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur",
-          "missing": "Posée sur le plan, elle dissipe les Ténèbres d'un sort de niveau 3 ou moins qu'elle chevauche (`dispels`) ; sans plan, à la main.",
-          "brick": "other"
         }
       ]
     }

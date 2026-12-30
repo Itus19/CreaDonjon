@@ -1,15 +1,17 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
-import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import type { Database, Json } from "@/src/types/database";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
-import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { estEnFeu, incendiesDesLignes, lireLesZones, posOf, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes, zonesDesLignes } from "@/src/server/services/zonesLecture";
+import { interagirPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
+import { basculerLaCouverture } from "@/src/core/rules/objetCouvert";
+import { couverturesDesLignes, estEnFeu, incendiesDesLignes, lireLesZones, posOf, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes, zonesDesLignes } from "@/src/server/services/zonesLecture";
 import { caseAEnflammer, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { reveilleParUneAction } from "@/src/core/rules/durableEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -294,4 +296,44 @@ export async function mettreLeFeuALaToile(
   const phrase = [`${ligne.label} porte sa flamme à ${cible.label} (action).`, ...feu.phrases.map((x) => `${x}.`)].join(" ");
   await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   return { ok: true, enflamme: feu.phrases.length > 0, phrase, over };
+}
+
+export type CouvertureResult =
+  | { ok: true; couvert: boolean; phrase: string; over: boolean }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" | "nothing_to_cover" | "no_interaction" };
+
+/**
+ * V4-195 (rangée d'action, comme « Secouer ») — « Couvrir {objet} » ou « Découvrir {objet} » à la table : l'objet des
+ * Ténèbres ou de la Lumière du jour, au contact de la ligne qui agit, se recouvre d'un objet opaque (un bol, un heaume)
+ * et l'effet est bloqué, ou se découvre. C'est une interaction avec un objet (la gratuite du tour, puis l'action ; hors
+ * de son tour, rien n'est compté). Le MJ fait agir tout le monde, une joueuse son seul PJ ; l'offre se revérifie ici
+ * (`couverturesDesLignes`), et la marque `couvert` s'écrit sur l'objet du sort (directe ou signée).
+ *
+ * Coût (docs/QUOTAS.md) : le combat, l'accès, les lignes, les effets du combat (une lecture), une écriture du compte
+ * du tour, une écriture de l'objet, une ligne de journal.
+ */
+export async function couvrirLObjetDuSort(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; participantId: string; zoneId: string; userId: string },
+): Promise<CouvertureResult> {
+  const a = await ligneQuiAgit(supabase, params);
+  if (!a.ok) return a;
+  const { combat, lignes, ligne, callerIsGm, pcEntityIds } = a;
+  const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm });
+  const offert = couverturesDesLignes(effets, lignes, pcEntityIds, [ligne]).find((c) => c.zoneId === params.zoneId);
+  const objet = offert ? lignes.find((l) => l.id === offert.objetId) : undefined;
+  if (!offert || !objet) return { ok: false, reason: "nothing_to_cover" };
+
+  const r = await interagirPour(supabase, { campaignId: params.campaignId, actor: { participantId: ligne.id }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, seulementSonTour: true });
+  if (r?.interdit) return { ok: false, reason: "no_interaction" };
+  const paye = r ? (r.payee === "gratuite" ? " (interaction gratuite du tour)" : ` (seconde interaction : elle prend l'action${r.over ? ", déjà dépensée" : ""})`) : "";
+
+  const couvrir = !offert.couvert;
+  const etats = Array.isArray(objet.conditions) ? objet.conditions.filter((c): c is string => typeof c === "string") : [];
+  const apres = basculerLaCouverture(etats, couvrir);
+  if (callerIsGm) await updateCombatParticipant(supabase, objet.id, { conditions: apres as unknown as Json });
+  else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "participant", id: objet.id, conditions: apres }] });
+  const phrase = couvrir ? `${ligne.label} recouvre l'objet de ${offert.objet}${paye} : l'effet est bloqué.` : `${ligne.label} découvre l'objet de ${offert.objet}${paye} : l'effet reprend.`;
+  await journalCombatEvent(supabase, combat, { target: "participant", targetId: objet.id, before: objet, after: { ...objet, conditions: apres as unknown as Json }, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  return { ok: true, couvert: couvrir, phrase, over: r?.over === true };
 }

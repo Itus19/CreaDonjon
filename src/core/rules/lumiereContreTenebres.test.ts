@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
-import { figerZone, zonesDissipees, zonesDissipeesDansLeRayon, zZoneFigee, type ZonePosee } from "./zones";
+import { figerZone, lumieresPorteesDissipees, zonesDissipees, zonesDissipeesDansLeRayon, zZoneFigee, type ZonePosee } from "./zones";
 
 /**
  * V4-195 — Lumière du jour et Ténèbres : « si une partie de la zone de ce sort
@@ -54,5 +54,23 @@ describe("la zone rangée garde ce qu'elle dissipe, son niveau et ses coups qui 
   it("relue telle quelle", () => {
     const figee = figerZone(zZoneBrick.parse({ ...jour, hits: [{ when: ["turn_start"], save: { ability: "dex", dc: { op: "num", value: 13 } }, conditions: ["prone"], breaks_concentration: true }] }), { "slot.level": 3 });
     expect(zZoneFigee.parse(JSON.parse(JSON.stringify(figee)))).toEqual(figee);
+  });
+});
+
+describe("V4-195 — les Ténèbres dissipent la Lumière portée qu'elles chevauchent", () => {
+  const ombre = posee("ombre", figerZone(tenebres, { "slot.level": 2 }), 0);
+  const lumiere = (id: string, bearer: string, ruleKey: string, vive = 6, faible = 6) => ({
+    instanceId: id, label: id, bearer, ruleKey,
+    modifiers: [...(vive > 0 ? [{ target: "light.bright", value: vive }] : []), ...(faible > 0 ? [{ target: "light.dim", value: faible }] : [])],
+  });
+  it("la Lumière (niveau 0) et la Flamme éternelle (niveau 2) dont l'éclat touche la sphère tombent ; plus loin, non", () => {
+    const porteurs = [{ cle: "a", pos: { x: 10, y: 0 } }, { cle: "b", pos: { x: 20, y: 0 } }];
+    expect(lumieresPorteesDissipees(ombre, porteurs, [lumiere("l1", "a", "light"), lumiere("l2", "a", "continual-flame"), lumiere("l3", "b", "light")]).map((x) => x.instanceId)).toEqual(["l1", "l2"]);
+  });
+  it("une lumière couverte (sans éclat), une torche, ou la Lumière du jour qui chasse les ténèbres : rien", () => {
+    const porteurs = [{ cle: "a", pos: { x: 1, y: 0 } }];
+    expect(lumieresPorteesDissipees(ombre, porteurs, [lumiere("l1", "a", "light", 0, 0), lumiere("t", "a", "torch")])).toEqual([]);
+    const soleil = posee("soleil", figerZone(jour, { "slot.level": 3 }), 0);
+    expect(lumieresPorteesDissipees(soleil, porteurs, [lumiere("l1", "a", "light")])).toEqual([]);
   });
 });

@@ -137,15 +137,23 @@ export interface IncendieOffert {
   toile: string;
 }
 
+/** V4-195 — l'objet des Ténèbres, de la Lumière du jour, au contact : « Couvrir l'objet de… » ou « Découvrir… ». */
+export interface CouvertureOfferte {
+  participantId: string;
+  zoneId: string;
+  objet: string;
+  couvert: boolean;
+}
+
 /** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes, retendre un piège, ramasser un objet posé), en une lecture des zones du combat. */
-export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[]; reveils: ReveilOffert[]; incendies: IncendieOffert[] }> {
+export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[]; reveils: ReveilOffert[]; incendies: IncendieOffert[]; couvertures: CouvertureOfferte[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
     console.error("Gestes de secours illisibles", res.status);
-    return { liberations: [], extinctions: [], retensions: [], ramassages: [], reveils: [], incendies: [] };
+    return { liberations: [], extinctions: [], retensions: [], ramassages: [], reveils: [], incendies: [], couvertures: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown; reveils?: unknown; incendies?: unknown }) : {};
+  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown; reveils?: unknown; incendies?: unknown; couvertures?: unknown }) : {};
   return {
     liberations: Array.isArray(lu.liberations) ? (lu.liberations as LiberationOfferte[]) : [],
     extinctions: Array.isArray(lu.extinctions) ? (lu.extinctions as ExtinctionOfferte[]) : [],
@@ -153,6 +161,7 @@ export async function lireSecours(campaignId: string, combatId: string): Promise
     ramassages: Array.isArray(lu.ramassages) ? (lu.ramassages as RamassageOffert[]) : [],
     reveils: Array.isArray(lu.reveils) ? (lu.reveils as ReveilOffert[]) : [],
     incendies: Array.isArray(lu.incendies) ? (lu.incendies as IncendieOffert[]) : [],
+    couvertures: Array.isArray(lu.couvertures) ? (lu.couvertures as CouvertureOfferte[]) : [],
   };
 }
 
@@ -165,6 +174,17 @@ export async function enflammer(campaignId: string, combatId: string, corps: { p
     throw new Error(message);
   }
   return lu as { enflamme: boolean; phrase: string; over: boolean };
+}
+
+/** V4-195 — couvrir ou découvrir l'objet d'un sort : le serveur revérifie le contact, compte l'interaction et pose la marque. Un refus lève son message. */
+export async function couvrir(campaignId: string, combatId: string, corps: { participantId: string; zoneId: string }, parDefaut: string): Promise<{ couvert: boolean; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/cover-object`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { couvert: boolean; phrase: string; over: boolean };
 }
 
 /** Retendre un piège refermé : le serveur revérifie, paie l'action et réarme le piège. Un refus lève son message. */
