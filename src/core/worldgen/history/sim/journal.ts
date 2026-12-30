@@ -67,7 +67,7 @@ export type Cause =
   /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
   | { kind: "ruine"; because: string[] }
   /** V4-216 — ce qui jette des gens sur les routes : la paix qui licencie, une route riche et mal gardée ; et la bande qui fonde un État. */
-  | { kind: "licenciement" | "route_mal_gardee" | "bande"; because: string[] }
+  | { kind: "licenciement" | "route_mal_gardee" | "bande" | "mode_de_vie"; because: string[] }
   /**
    * V4-231 — un État qui vacille (une sécession, un soulèvement, un
    * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était

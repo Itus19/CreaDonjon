@@ -5,11 +5,20 @@ import { z } from "zod";
  * bandes, listes fermées : à part de la simulation, pour que les schémas de
  * bloc, la scène et la route les lisent sans la tirer.
  */
-export const GENRES_DE_BANDE = ["brigands", "pirates", "mercenaires", "contrebandiers", "pillards"] as const;
+export const GENRES_DE_BANDE = ["brigands", "pirates", "mercenaires", "contrebandiers", "pillards", "herders", "hunters", "seafarers"] as const;
 export type GenreDeBande = (typeof GENRES_DE_BANDE)[number];
 
+/** V4-277 — les peuples sans ville : pasteurs, chasseurs, gens de mer. Ils ont la forme d'une bande, mais ils troquent. */
+export type GenreDePeuple = "herders" | "hunters" | "seafarers";
+export const estUnPeuple = (genre: GenreDeBande): genre is GenreDePeuple => genre === "herders" || genre === "hunters" || genre === "seafarers";
+/** Comptés à part des bandes armées. */
+export const PEUPLES_SANS_VILLE_MAX = 16;
+/** Au-delà, on compte par maisons ; en dessous, personne ne commande (`specs/societes.md` §2.3). */
+const SANS_MAISONS = 400;
+export const formeDUnPeuple = (effectif: number): "bands" | "lineages" => (effectif < SANS_MAISONS ? "bands" : "lineages");
+
 /** Ce qui la fait naître, de la plus lourde à la plus légère. */
-export const CAUSES_DE_BANDE = ["licenciement", "famine", "route_mal_gardee", "ruine"] as const;
+export const CAUSES_DE_BANDE = ["licenciement", "famine", "route_mal_gardee", "ruine", "mode_de_vie"] as const;
 export type CauseDeBande = (typeof CAUSES_DE_BANDE)[number];
 
 /** Une bande vue d'une ville qu'elle touche : ce qui s'en raconte, et qui l'on y croise. */

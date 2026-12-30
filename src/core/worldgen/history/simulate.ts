@@ -229,7 +229,7 @@ export type HistoryEvent =
       stateId: string | null;
       linkedSiteIds: string[];
       size: number;
-      end: "dispersee" | "detruite" | "seigneur" | "engagee" | "personnage" | null;
+      end: "dispersee" | "detruite" | "seigneur" | "engagee" | "personnage" | "fixee" | null;
     }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
