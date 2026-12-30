@@ -1,5 +1,5 @@
 import type { FamilleDeDenree } from "../../../economie/familles";
-import { EFFETS_DANS_L_HISTOIRE, POIGNES, type CauseDEdit, type Poigne, type Politique } from "../../../economie/politiques";
+import { POIGNES, RECETTE_DANS_L_HISTOIRE, type CauseDEdit, type Poigne, type Politique } from "../../../economie/politiques";
 import { RESSOURCES } from "../../milieu";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import type { HistoryEvent } from "../simulate";
@@ -18,7 +18,8 @@ import type { TravailPolitique } from "./politique";
  * terre la denrée ; la graine ne départage que des denrées équivalentes.
  *
  * La couche passe après la monnaie, dont elle lit la dette, et avant la
- * politique, qui relit le trésor et la stabilité.
+ * politique, qui relit le trésor. V4-277 : un édit ne coûte plus rien à la
+ * stabilité ni à la richesse par nature ; ce sont les groupes qu'il lèse.
  */
 
 /** Un édit en vigueur. */
@@ -106,7 +107,6 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
   const ed = state.edits;
   if (!ed) return;
   const eco = state.economie;
-  let recettes = false;
   for (let e = 0; e < state.states.length; e++) {
     const etat = state.states[e];
     if (!etat.founded || etat.mort !== null || t.villes[e] === 0) {
@@ -123,7 +123,7 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
     // Tant que la crise dure un peu, l'édit tient : une seule ville qui a faim, une guerre même bien payée, une dette neuve.
     const dure: Readonly<Record<CauseDEdit, boolean>> = { famine: t.affamees[e] > 0, guerre: t.enGuerre[e] === 1, dette: eco.tresor[e] < 0 };
 
-    // 1. Les édits en vigueur rapportent, coûtent, et finissent.
+    // 1. Les édits en vigueur rapportent, et finissent.
     const gardes: EditSim[] = [];
     for (const x of ed.enVigueur[e]) {
       x.calme = dure[x.cause] ? 0 : x.calme + 1;
@@ -131,10 +131,7 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
         emit({ kind: "edict", year, stateId: etat.id, policy: x.politique, family: x.famille, outcome: "lifted", grip: null }, { kind: "edit", because: [idDeLEdit(x, etat.id)] });
         continue;
       }
-      const effet = EFFETS_DANS_L_HISTOIRE[x.politique];
-      eco.tresor[e] += effet.recette;
-      etat.stabilite = Math.min(1, Math.max(0, etat.stabilite + effet.stabilite));
-      if (effet.richesse !== 0) recettes = true;
+      eco.tresor[e] += RECETTE_DANS_L_HISTOIRE[x.politique];
       gardes.push(x);
     }
     ed.enVigueur[e] = gardes;
@@ -161,12 +158,6 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
       );
       break;
     }
-  }
-  if (!recettes) return;
-  for (let i = 0; i < monde.siteIds.length; i++) {
-    const e = state.politique.maitre[i];
-    if (e < 0 || !state.sites[i].founded) continue;
-    for (const x of ed.enVigueur[e]) eco.richesse[i] *= 1 + EFFETS_DANS_L_HISTOIRE[x.politique].richesse;
   }
 }
 
