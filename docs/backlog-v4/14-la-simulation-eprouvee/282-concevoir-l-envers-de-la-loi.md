@@ -1,4 +1,4 @@
-# ☐ V4-282 — Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-282 — Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -29,7 +29,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-269, V4-276. À lire avec V4-275 et V4-273.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
 - `specs/societes.md` §6 : treize genres d'interdit, chacun lu là où sa loi existe ; une fonction déduite `enversDe` (la demande d'après les valeurs, le soutien des groupes, le zèle de la garde) qui donne le reste, l'un des cinq degrés de l'ombre, le prix, la qualité, la violence et qui tient le commerce.
 - Sept refuges (le village de fugitifs est une bande d'un genre de plus) ; la confiance en quatre crans et cinq façons d'entrer ; qui couvre et qui livre ; la rafle, la sortie au jour, la cascade quand l'emprise tombe.
 - Les morceaux existants rangés un à un sous la règle, sans changer leur code en réglage `simple` ; ce qui n'est jamais envoyé (règles 5, 6, 11).

@@ -115,9 +115,9 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
 | [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
 | [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
-| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
-| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
-| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
+| [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☑ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
+| [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☑ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
+| [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☑ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
 | [V4-285](285-ranger-la-carte-le-resume-et-l-instantane-a-part.md) | ☐ | Opus | sans | Ranger la carte, le résumé d'histoire et l'instantané à part, et n'écrire que ce qui change |
 | [V4-286](286-les-villes-voisines-au-meme-pas.md) | ☐ | Opus | sans | Les villes voisines vivent au même pas que celle du personnage |
 | [V4-287](287-concevoir-l-information-et-la-parole.md) | ☐ | Fable | sans | Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire |
@@ -156,6 +156,9 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-343](343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
 | [V4-344](344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
+| [V4-346](346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
+| [V4-347](347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
+| [V4-348](348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

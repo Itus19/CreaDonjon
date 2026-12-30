@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284) · §9 l'information et la parole (V4-287). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -50,6 +50,10 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **levée** | Qui porte les armes dans un État, parmi huit façons fermées (§7.5). Déduite. | à créer ; la force et les compagnies existent |
 | **savoir** | Une trace de la famille `inventer` : l'un des seize savoirs fermés qui changent une grandeur que le moteur compte (§8.2). | onze existent (`reponses.ts`) ; cinq à ajouter |
 | **porteur** | Ce par quoi un savoir passe d'une ville à une autre : neuf, fermés (§8.4). | le voisinage existe |
+| **voix** | Une façon qu'a une ville de dire les choses : sept, fermées, chacune tenue par un groupe (§9.2). | à créer ; les nouvelles existent |
+| **biais** | Ce qu'une voix fait d'un fait : cinq, fermés (§9.4). | à créer ; la déformation par la distance existe |
+| **version** | Ce qu'on entend d'un fait dans une ville par une voix. Une vue calculée ; le fait vrai reste au journal (§9.4). | `versionDeLaNouvelle` existe |
+| **bruit** | Un fait qui pèse, lancé par quelqu'un, vrai ou faux, dont le moteur garde l'auteur (§9.7). | à créer, sur V4-220 |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -2011,3 +2015,135 @@ Les canaux (§31.5) : décision du moteur (qui enseigne, à quel prix, ce qui se
 - **Le code** : V4-343 (les cinq savoirs, ce qu'ils exigent, qui les tient, qui lit), V4-344 (les porteurs, la perte, les ruines, la magie courante), V4-345 (apprendre, lire, fabriquer et porter un savoir en jeu).
 
 **Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Henrich 2004 sur la Tasmanie (la perte de savoirs liée au nombre de gens) et la critique de Read 2006 (le modèle ne s'accorde ni aux fouilles ni à l'ethnographie) : thèse **contestée**, d'où le §8.5. De mémoire, non relus : Mokyr, Goody sur l'écrit, Diamond et ses critiques, les jeux (Dwarf Fortress pour les savants et les livres ; Caves of Qud pour les secrets et les recettes ; Civilization pour ce qu'il ne faut pas faire : un arbre qui monte). **Choix maison** : la liste des cinq nouveaux, leurs exigences, leurs effets, les tables de `keeper` et de `lettres`, les six usages de la magie.
+
+---
+
+## 9. L'information et la parole (V4-287)
+
+Qui dit quoi dans une ville, qui tient chaque voix, ce que le pouvoir fait de la parole, et quelle version d'un fait arrive au personnage. Le moteur fait déjà voyager les nouvelles, les déforme avec la distance et les corrige ; il garde la version de chaque peuple et la rumeur sur le personnage. Il manque **qui parle** : une nouvelle arrive aujourd'hui de nulle part. Décision : ADR 0207.
+
+### 9.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les nouvelles | leur délai par les routes, l'hiver, la guerre, l'épidémie ; quatre versions selon la distance (`fidele`, `exageree`, `attenuee`, `mauvais_lieu`) ; la correction une à trois semaines après ; qui arrive avant elles peut les annoncer (`worldgen/nouvelles.ts`, V4-46) | une nouvelle n'a pas de bouche : personne ne la dit, personne ne la tait |
+| Les récits des peuples | la version que chaque peuple garde d'un fait ancien, les conteurs (`history/recits.ts`, V4-45) | rien : c'est la règle à étendre au présent |
+| La réputation | hauts faits, rumeur qui grossit, se déforme et précède le personnage, surnoms (`src/core/reputation/`) | ce qu'un pouvoir en fait |
+| Ce que chacun sait | `npc_knowledge`, les façades | rien |
+| Les événements cachés sous un régime dur | l'emprise | une règle : *quoi* est tu, et par qui |
+| Le placard, la supplique | le deuxième degré de l'échelle du §2.9 | la voix n'existe pas comme objet |
+| L'écart entre le dit et le pensé | la cascade du §6.8 | sa lecture dans ce que les gens disent |
+| Les langues | la langue de commerce d'une région, le réglage `langues` (§1.10) ; qui lit (§8.3) | une nouvelle passe aujourd'hui toutes les langues |
+| Les faits qui pèsent | ce qui se passe en jeu revient dans la simulation (V4-220) | le bruit lancé par quelqu'un |
+
+**La règle qui ne change pas** (V4-45) : le moteur garde **le fait vrai**, au journal. Toute version est une **vue calculée** à partir de lui, jamais un second fait.
+
+### 9.2 Sept voix
+
+Une **voix** est une façon qu'a une ville de dire les choses. La liste est fermée ; chaque voix existe ou non dans une ville (déduit), a quelqu'un qui la **tient** (un groupe du §2.2) et un public.
+
+| Voix | Elle existe quand | Qui la tient | Qui l'entend | À quelle vitesse |
+|---|---|---|---|---|
+| `crier` le crieur du pouvoir | la ville a un maître (toujours, sauf forme `bands`) | qui règne | tout le monde, dans la langue du pouvoir | la nouvelle officielle ; le jour même entre deux capitales qui ont un mage (§8.7) |
+| `sermon` le prêche | un temple, une foi admise | le clergé de cette foi | ses fidèles | de temple en temple de la même foi |
+| `market` le marché et la taverne | toujours | personne : c'est la voix de qui travaille et de qui passe | tout le monde | le délai des routes (l'existant) |
+| `pedlars` les colporteurs, les bardes, les conteurs | un lien de route ouvert | les gens de la route ; un barde payé parle pour qui le paie | qui les comprend (la langue de commerce) | le délai des routes ; ils portent le plus loin |
+| `letters` les lettres et les livres | `lettres` au moins `few` (§8.3) | qui lit et écrit : le clergé, les charges, les marchands | qui lit | le délai des routes ; fidèle, parce qu'écrit |
+| `placards` les murs | `lettres` au moins `trades` | qui veut, de nuit : c'est la voix d'un groupe sans voix | qui lit ; les autres se le font lire | dans la ville seulement |
+| `stage` le théâtre, la fête | une ville de 3 000 âmes, ou une fête au calendrier (§1.9) | qui paie la troupe : le pouvoir, une guilde, une maison | tout le monde, lettré ou non | lent ; ce qu'il dit dure |
+
+**La langue est une barrière.** En réglage `langues` « par peuple », une voix n'atteint que qui la comprend : le crieur parle la langue du pouvoir, le prêche celle de la foi, le marché celle du peuple d'ici, les colporteurs la langue de commerce. Un quartier d'un autre peuple reçoit une nouvelle par le marché des siens, plus tard et autrement. Un interprète est une personne ; il a son intérêt.
+
+### 9.3 Ce que le pouvoir fait de la parole
+
+**Le régime de la parole** d'un État est trois axes fermés, déduits (rien n'est gardé) de son emprise (`reach`), de sa légitimité et de son régime (§2.4).
+
+| Axe | Crans | D'où il vient |
+|---|---|---|
+| `censorship` taire | `none` · `topics` (des sujets interdits) · `licensed` (rien ne se dit ni ne s'écrit sans permis) | `licensed` si l'emprise est à son plus haut ; `topics` si l'emprise est moyenne **ou** la légitimité basse ; sinon `none`. Une charte de franchises (trace `charter`) ramène d'un cran |
+| `proclamation` faire dire | `none` · `announcements` (le crieur dit la loi et les faits du pouvoir) · `official_story` (fêtes, statues, récit officiel) | `official_story` si la source de la légitimité est une personne, la foi ou la force, et que le poste `splendour` est financé (§7.3) ; `announcements` dès qu'il y a un crieur ; sinon `none` |
+| `watch` surveiller | `none` · `informers` (des délateurs) · `opened_letters` (les lettres sont ouvertes, les étrangers suivis) | `opened_letters` si l'emprise est haute et le poste `guard` financé ; `informers` si un tribunal de la foi ou une trace `strong_rule` ; sinon `none` |
+
+**Les sujets interdits** sont une liste fermée de six, et un État en `topics` tait ceux qui le blessent là où sa légitimité est fragile (la ligne « ce qui blesse la légitimité » du §2.4) : la personne qui règne ; la succession ; une défaite ; une disette ; la foi ; un peuple ou un culte proscrit (§6).
+
+**Le délit.** Dire ce qui est interdit est un délit de plus, `sedition`, ajouté **à la fin** de `DELITS`, avec sa peine dans la loi de la ville comme les autres (V4-47). Parler contre la foi reste `sacrilege`, existant. C'est la seule loi que cette section ajoute.
+
+### 9.4 Quelle version arrive, et par quelle voix
+
+Un fait du journal a un **intérêt** : qui il sert et qui il blesse, lu sur ses acteurs (un État vainqueur ou vaincu, une foi, un peuple, une maison). C'est une table par genre d'événement, sans tirage.
+
+Chaque voix donne au fait un **biais**, parmi cinq, fermés :
+
+| Biais | Ce que la voix en fait |
+|---|---|
+| `plain` | elle le dit comme il lui est arrivé |
+| `official` | à l'avantage du pouvoir : la victoire est grossie, la défaite devient un repli, la disette une année difficile |
+| `pious` | lu par la foi : un châtiment, un signe, un miracle |
+| `hostile` | contre le pouvoir : la défaite est une trahison, la disette un accaparement |
+| `silent` | elle n'en dit rien |
+
+| Voix | Son biais |
+|---|---|
+| `crier` | `official` ; `silent` sur un sujet interdit |
+| `sermon` | `pious` ; `hostile` quand cette foi a un grief contre le pouvoir (§2.9) |
+| `market` | `plain`, tant qu'on ose : sous `watch`, le marché dit `official` à un inconnu et `plain` à qui il fait confiance (§6.7) |
+| `pedlars` | `plain` ; le biais de qui paie, pour un barde payé |
+| `letters` | `plain`, et sans la déformation de la distance ; `silent` sous `opened_letters` pour un sujet interdit |
+| `placards` | `hostile` : on ne placarde pas pour approuver |
+| `stage` | celui de qui paie la troupe |
+
+**La version qui arrive** au personnage est donc le produit de deux choses qui existent ou s'ajoutent : la **déformation de la distance** (`versionDeLaNouvelle`, inchangée) et le **biais de la voix** qui la lui dit. `versionPar(fait, ville, voix)` est une fonction pure ; la phrase se compose comme aujourd'hui (`phraseDeLaNouvelle`), avec une tournure par biais. La correction qui suit une nouvelle déformée existe ; elle arrive par une voix `plain`, ou n'arrive pas là où tout est `official` ou `silent`.
+
+**La règle écrite pour un test.** Pour un même identifiant de fait : le crieur d'une capitale vaincue et les colporteurs d'un port neutre rendent **deux phrases différentes** ; l'événement du journal, lui, est **le même octet pour octet** avant et après ; et aucune version n'est écrite nulle part.
+
+**Ce qui est tu arrive quand même**, plus tard : un sujet interdit ne passe ni par le crieur ni par les lettres, il arrive par le marché et les colporteurs, au **double** du délai des routes (choix maison). Une ville isolée sous censure peut ignorer une défaite pendant une saison.
+
+### 9.5 Le dit et le pensé
+
+L'écart entre ce qui se dit et ce qui se pense n'est pas une grandeur de plus : c'est la **cascade** du §6.8, vue d'en bas. Sous `watch`, la voix `market` rend la version officielle à qui n'a pas la confiance des gens ; le grief, lui, monte sans se montrer. Trois conséquences, sans règle nouvelle :
+- un personnage étranger entend une ville contente, et se trompe ; un personnage de confiance entend autre chose ;
+- le pouvoir lui-même ne sait pas ce qu'on pense : sous `licensed`, la légitimité qu'il **croit** avoir est celle que disent ses voix, et il réagit trop tard (la vitesse de réponse du §2.4 s'allonge d'un an) ;
+- le jour où la surveillance tombe, le marché dit `plain` d'un coup : c'est ce que le §6.8 appelle la cascade (Kuran et Scott, relus au §6.13).
+
+### 9.6 La rumeur sur le personnage, sous un pouvoir
+
+La réputation ne change pas (`src/core/reputation/`). Ce qui s'ajoute : **par quelle voix** un haut fait voyage.
+- **Un pouvoir que le personnage sert** (une charge, un service rendu) : le crieur annonce le fait, avec le biais `official`. La rumeur va à la vitesse du pouvoir et arrive grossie ; le surnom donné vient d'en haut.
+- **Un pouvoir qui le craint** : son nom devient un sujet interdit. Le crieur se tait ou le dit coupable ; la rumeur ne passe plus que par le marché et les colporteurs, plus lente, et `hostile` au pouvoir, donc souvent favorable au personnage. Un placard peut porter son signalement : c'est le pouvoir qui use des murs.
+- **Un personnage sans lien avec le pouvoir** : comme aujourd'hui, par le marché.
+
+### 9.7 Ce que le personnage peut faire
+
+Tout passe par des **faits qui pèsent** (V4-220), jamais par un texte de l'IA ; tout vaut pour un PNJ et pour un groupe, par les mêmes fonctions.
+
+| Geste | Par quelle voix | Ce qu'il faut | Ce que le moteur en fait |
+|---|---|---|---|
+| faire courir un bruit | `market` | un jet (Tromperie ou Persuasion, DD posé par le moteur d'après ce que les gens croient déjà) | un **bruit** : un fait qui pèse, avec son auteur, son sujet, et s'il est vrai, gardé par le moteur. Il voyage comme une nouvelle, avec le biais `plain` |
+| payer un crieur, un barde, une troupe | `crier` (si le pouvoir y consent), `pedlars`, `stage` | le prix d'une table, en jours de train de vie ; qui tient la voix refuse ce qui le blesse | le fait voyage avec le biais de la voix |
+| placarder | `placards` | savoir écrire la langue d'ici, ou payer un scribe ; une nuit | atteint qui lit ; la chance d'être pris est celle du §6.9, la peine celle de `sedition` si le sujet est interdit |
+| prêcher, faire prêcher | `sermon` | en être, ou convaincre un prêtre | le biais `pious` |
+| démentir | la voix par laquelle le bruit est venu | une preuve (un fait que le moteur tient pour vrai) ou un jet | une correction, par le mécanisme qui existe (`phraseDeLaCorrection`) |
+| faire taire | la personne, pas la voix | payer, menacer, enlever, tuer : des gestes du jeu, avec leurs suites | la voix perd sa bouche pour un temps ; un bruit qu'on a voulu étouffer et qui se sait pèse double (choix maison) |
+| écrire | `letters` | lire et écrire ; un porteur | fidèle ; ouverte sous `opened_letters` |
+
+**Ce qu'il risque à dire une chose** : `risqueDeDire(ville, sujet, voix)`. Nul si le sujet n'est pas interdit. Sinon, la chance d'être dénoncé est le cran de `watch` fois la part de ceux qui écoutaient et ne lui font pas confiance ; la peine est celle de `sedition` dans la loi d'ici. L'écran le dit **avant** que le personnage parle en public d'un sujet interdit qu'il sait interdit ; s'il ne le sait pas, il l'apprend à ses dépens.
+
+**Les groupes font de même.** Un groupe lésé au deuxième degré du §2.9 placarde ; une foi qui a un grief prêche contre ; un pouvoir en `official_story` paie des fêtes. Ce sont les mêmes gestes, déclenchés par la contestation.
+
+### 9.8 Deux faits, de bout en bout
+
+**Une défaite, en deux versions.** Le Brannois (§7.9) perd une bataille au col. Au journal : une défaite, mille morts. Régime de la parole du Brannois : légitimité basse après la mutinerie, donc `topics`, `announcements`, `informers` ; la défaite est un sujet interdit. À la capitale, le crieur n'en dit rien pendant six jours, puis annonce « un repli en bon ordre ». Au marché, on dit la même chose devant un inconnu. À Marenque, port neutre à huit jours, les colporteurs arrivent avec la nouvelle `exageree` par la distance : « l'armée du Brannois est détruite ». Un personnage qui passe de l'une à l'autre entend deux histoires, et l'aubergiste de la capitale, s'il lui fait confiance, lui dit la troisième : son fils n'est pas rentré. Le fait au journal n'a pas bougé.
+
+**Un bruit lancé.** À Brumeval, le personnage veut ruiner un maître de guilde : il fait courir au marché que son acier casse. Le moteur pose le DD (la guilde est estimée : il est haut), le jet réussit : un bruit naît, faux, d'auteur connu du moteur seul. Il passe aux colporteurs et atteint Marenque en huit jours. Le maître fait démentir par un barde payé et cherche d'où cela vient : s'il remonte au personnage (une enquête de PNJ, avec ses jets), c'est une rancune, et là où la loi le punit, une `fraud`.
+
+### 9.9 Ce qu'on prend aux jeux, le réglage, le poids, le code, les sources
+
+**Aux jeux** (de mémoire) : à Dwarf Fortress, la rumeur qui passe de bouche en bouche et se sait par qui ; à Crusader Kings 3, le secret qui devient scandale quand il sort ; à Papers Please et Orwell, la surveillance vue par qui la subit, et la peur de dire. On laisse la « propagande » comme bonus de stabilité : ici elle ne change que ce que les gens entendent.
+
+- **Le MJ garde la main** : une nouvelle écrite par lui passe telle quelle ; un champ optionnel du bloc de l'État fixe un axe de la parole.
+- **Un réglage de monde, `parole`** : `simple` (défaut : les nouvelles d'aujourd'hui, sans voix ni biais) ou `vivante`.
+- **Le poids** : rien dans l'instantané ; les voix, le régime de la parole et les versions se calculent à la demande, pour la ville où est le personnage. Les bruits lancés sont des faits qui pèsent (V4-220), dans leur plafond. Les douze nouvelles sues du personnage (`NOUVELLES_SUES_MAX`) gagnent un champ : la voix par laquelle il l'a sue, un octet.
+- **Aucune couche nouvelle** : rien ne tourne dans l'histoire ; tout est du présent.
+- **Le code** : V4-346 (les voix, le régime de la parole, les versions), V4-347 (la parole au présent : ce qui arrive au personnage, le risque de dire), V4-348 (lancer un bruit, payer une voix, démentir).
+
+**Les sources.** Kuran et Scott : relus le 30 décembre par leurs résumés (§6.13). Darnton sur la circulation des nouvelles avant les journaux, Eisenstein et ses critiques sur l'imprimé : de mémoire, non relus ; ils inspirent la liste des voix sans fonder un chiffre. **Choix maison** : les sept voix, les cinq biais, les tables des trois axes, le doublement du délai d'une nouvelle tue, les prix.

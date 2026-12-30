@@ -1,4 +1,4 @@
-# ☐ V4-283 — Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-283 — Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -31,7 +31,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-276.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
 - `specs/societes.md` §7 : le régime fiscal d'un État en trois axes déduits (assiette, forme, percepteur), avec sur quel groupe chaque assiette pèse et qui en est exempt ; huit postes de dépense financés sur le surplus dans l'ordre que veulent les groupes qui ont voix, et ce que chacun change ; un poste coupé est un acquis retiré.
 - Les entrées du consentement à l'impôt (la règle est déjà au §2.4) ; huit façons de lever une armée et cinq de la commander, avec leur coût, leur force, à qui elles obéissent et ce qu'elles font au régime ; le coup de force comme issue de la contestation ; le soldat sans guerre.
 - Les suites de la guerre (garnison, rançon, réfugiés) ; cinq portes du soin ; ce que le personnage voit et peut faire ; quatre États de bout en bout (Marenque, le Brannois, Brumeval, la marche d'Orsène).
