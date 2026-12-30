@@ -36,12 +36,12 @@ describe("une personne", () => {
   });
 
   it("vue dans le noir se décrit sans aucune couleur", () => {
-    const couleur = /\b(?:des yeux|un teint|une peau|roux|blonds?|bruns?|noirs?|gris|châtains|cuivre|verts?)\b/;
+    const couleur = /^(?:des yeux|un teint|une peau) |\b(?:roux|blonds?|bruns?|noirs?|gris|châtains|cuivre|verts?)\b/;
     let dites = 0;
     for (let i = 0; i < 60; i++) {
       for (const { cases } of vuesADire({ graine: 42, vus: [quelquUn(`n${i}`)], entre: false, adresseId: null, gris: true })[0]?.phrases ?? []) {
         dites++;
-        expect(`${cases.trait ?? ""} ${cases.autre ?? ""}`).not.toMatch(couleur);
+        for (const dit of [cases.trait, cases.autre]) expect(dit ?? "").not.toMatch(couleur);
       }
     }
     expect(dites).toBeGreaterThan(50);

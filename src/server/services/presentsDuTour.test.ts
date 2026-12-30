@@ -73,6 +73,9 @@ vi.mock("@/src/server/repos/sessions", () => ({
   findEventDuTour: async (_s: unknown, _session: string, _kind: string, id: string) => evenements.find((e) => e.payload.du_tour === id) ?? null,
 }));
 
+let surpris: { fait: string; vue: unknown } | null = null;
+vi.mock("@/src/server/services/vieDuLieu", () => ({ ecouterLeLieu: async () => surpris }));
+
 const { faitsDesPresents, presentsDuTour } = await import("./presentsDuTour");
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", sessionId: "s", eventId: "tour-1", playerEntityId: PJ, callerId: "u", text: "Je demande au vieux buveur ce qu'il sait.", entre: false, sansRecit: false };
@@ -339,6 +342,22 @@ describe("presentsDuTour", () => {
     expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
     expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
+  });
+
+  it("V4-321 — la table voisine se cite dans la scène dite, jamais deux tours de suite ni par-dessus quelqu'un qui parle", async () => {
+    surpris = { fait: "Le personnage surprend ces mots.", vue: { id: "v", phrases: [{ symbole: "entendu", situation: { lieu: "tavern" }, cases: { nom: "Joss", dit: "Le sel manque." } }], facettes: [] } };
+    try {
+      const r = await presentsDuTour(supabase, { ...base, text: "J'attends." });
+      expect(r.faits).toContain("Le personnage surprend ces mots.");
+      expect(lireLaSceneDite(evenements[0]?.payload.scene)?.texte).toMatch(/Joss[^]*« Le sel manque\. »|« Le sel manque\. »[^]*Joss/);
+      expect(evenements[0]?.payload.entendu).toBe(true);
+      expect((await presentsDuTour(supabase, { ...base, text: "J'attends.", eventId: "tour-2" })).faits).not.toContain("Le personnage surprend ces mots.");
+      evenements = [];
+      parole = { texte: "Odon dit bonjour." };
+      expect((await presentsDuTour(supabase, { ...base, text: "J'attends." })).faits).not.toContain("Le personnage surprend ces mots.");
+    } finally {
+      surpris = null;
+    }
   });
 
   describe("V4-228 — l'échange du tour", () => {

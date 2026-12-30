@@ -144,3 +144,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-30 | V4-318 (répliques par niveau de langue) | Fable (sous-agent) | 109 798 | accepté tel quel | 140 lots, 548 tournures, un seul fichier de données ; le calcul du rang, le choix du pronom et le test écrits par Opus |
 | 2026-12-30 | V4-319 (tournures du geste du personnage) | Fable (sous-agent) | 144 323 | accepté, un mot corrigé | 173 lots, 933 tournures aux trois personnes, un seul fichier de données ; lexique, lecture et tests écrits par Opus |
 | 2026-12-30 | V4-320 (tournures de la première vue) | Fable (sous-agent) | 79 813 | accepté, une tournure corrigée | 63 lots, 299 tournures, un seul fichier de données ; choix des traits, « déjà vu » et tests écrits par Opus |
+| 2026-12-30 | V4-321 (tournures de la vie du lieu) | Fable (sous-agent) | 77 448 | accepté tel quel | 215 textes, un seul fichier de données ; sources, tirage et tests écrits par Opus |

@@ -45,6 +45,9 @@ export const MONDE = {
   loi_expliquee: (f) => `On explique au personnage la loi d'ici. ${texte(f)}`,
   edits_expliques: (f) => `On lui dit aussi ce que l'État règle du commerce. ${texte(f)}`,
 
+  // --- la vie du lieu ---
+  entendu: (f) => `Le personnage surprend ces mots${accoler(", que ", qui(f))} dit à d'autres : « ${texte(f)} »`,
+
   // --- les quêtes ---
   quete_offerte: (f) => FAITS_DE_QUETE_FR.offre(qui(f), quoi(f), [texte(f)]),
   annonce_lue: (f) => FAITS_DE_QUETE_FR.annonce(quoi(f), [texte(f)]),

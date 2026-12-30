@@ -58,6 +58,8 @@ const SCENE = {
   "revoir.blesse": ["nom"],
   "revoir.porte": ["nom", "porte"],
   "revoir.saison": [],
+  // Ce que dit la table voisine (V4-321), entre guillemets.
+  entendu: ["nom", "dit"],
 } as const;
 
 const REPLIQUES = {

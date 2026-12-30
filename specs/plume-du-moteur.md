@@ -399,6 +399,8 @@ Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trai
 
 Là où l'on parle et où il y a du monde, un sujet que le moteur porte déjà (nouvelle, rumeur, prix, loi) s'entend de temps en temps, au plus un par texte. Ce qui est entendu est su, avec sa source, par le même chemin que ce qu'un présent dit.
 
+**Fait.** Les sources sont une liste fermée et publique (`src/core/plume/vieDuLieu.ts`) : événement visible des deux derniers jours, loi, édit, cours du marché d'ici. Une intrigue, une quête ou un événement étouffé n'y entrent pas. Une source nouvelle s'ajoute là, avec sa façon d'être apprise dans `src/server/services/vieDuLieu.ts`.
+
 ## 14. Écrire une tournure (V4-314)
 
 1. Trouver le symbole au compteur : c'est lui qui dit où la plume est pauvre.

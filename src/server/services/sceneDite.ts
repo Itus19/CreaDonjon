@@ -58,6 +58,8 @@ export async function direLaSceneDuTour(
     /** V4-320 : ce qui se voit de chacun, lu avec les présents. */
     piece: Pick<GensDeLaPiece, "vus" | "objets">;
     phrases: readonly string[];
+    /** V4-321 : ce qu'on surprend à la table voisine. */
+    surpris?: VueADire;
     /** V4-319 : ce que le moteur a lu du geste, où que mène le personnage (`ici` : la pièce ou le lieu d'arrivée). */
     gestes: (ici: string | null) => readonly GesteARaconter[];
     /** La scène dite au tour d'avant. */
@@ -128,7 +130,7 @@ export async function direLaSceneDuTour(
     sensible,
     // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
     ...(recit && (recit.personne !== "il" || nom !== null) ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
-    vues,
+    vues: t.surpris ? [...vues, t.surpris] : vues,
     ...(lieuVu ? { lieuVu } : {}),
     dejaDites: avant?.tournures ?? [],
   });
