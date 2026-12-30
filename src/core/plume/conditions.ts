@@ -46,6 +46,10 @@ export interface Axes {
   /** Total moins seuil : `de_peu`, `de_loin` pour un échec, `de_justesse`, `haut_la_main` pour une réussite, `net` pour les deux. */
   marge: "de_peu" | "net" | "de_loin" | "de_justesse" | "haut_la_main";
   part_pv: "egratignure" | "leger" | "serieux" | "terrible";
+  /** Ce que vise le geste du personnage (V4-319) ; `objet` : un article ou un sort nommé par le moteur. */
+  vise: "aucune" | "personne" | "chose" | "lieu" | "objet";
+  /** Ce que le jet du geste mettait à l'épreuve (V4-319). */
+  epreuve: "corps" | "mains" | "parole" | "bete" | "spectacle" | "soin" | "savoir" | "echange";
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -57,6 +61,8 @@ export const DRAPEAUX = [
   "corps_fatigue", "corps_faim", "corps_soif", "corps_transi", "corps_brulant", "corps_blesse", "corps_peur",
   // La phrase reçoit une touche sensible à glisser dedans.
   "fond",
+  // Le geste du personnage porte ses paroles, dites entre guillemets (V4-319).
+  "cite",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -91,6 +97,8 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   issue: { reussite: true, echec: true, critique: true, fumble: true, partielle: true },
   marge: { de_peu: true, net: true, de_loin: true, de_justesse: true, haut_la_main: true },
   part_pv: { egratignure: true, leger: true, serieux: true, terrible: true },
+  vise: { aucune: true, personne: true, chose: true, lieu: true, objet: true },
+  epreuve: { corps: true, mains: true, parole: true, bete: true, spectacle: true, soin: true, savoir: true, echange: true },
 };
 
 export const CONDITIONS: ReadonlySet<string> = new Set([...Object.entries(VALEURS).flatMap(([axe, v]) => Object.keys(v).map((x) => `${axe}:${x}`)), ...DRAPEAUX]);

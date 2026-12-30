@@ -386,6 +386,8 @@ Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 
 Le texte d'un tour s'ouvre sur ce que le personnage fait, redit par le moteur d'après ce qu'il a **lu** de la phrase tapée : un verbe reconnu, une cible, un moyen. Aucun mot tapé n'entre dans le récit hors des guillemets d'une parole. Ce qui n'a pas été lu n'est pas raconté.
 
+**Fait (V4-319).** Les règles tenues par `gesteDuPersonnage.ts` : la tournure dit le geste **entrepris**, jamais son résultat ; l'issue est une phrase à part (`pc_issue`), tirée de l'épreuve et de la marge, et se tait pour une recherche ou une discrétion ; un déplacement ne se raconte que s'il a eu lieu ; après un geste raté, la suite de la phrase se tait. Une tournure du personnage s'écrit une fois pour les trois personnes : « {sujet} [pousses|poussez|pousse] {cible} », sans aucun accord avec le personnage.
+
 ### 13 ter. La première vue (V4-320)
 
 La première fois qu'un lieu, une personne, une créature ou un objet est perçu, deux ou trois phrases le décrivent d'après sa fiche : les traits les plus rares d'abord, ce qui est porté à découvert, puis une touche sensible. Ensuite, seulement ce qui a changé. Rien de caché n'y entre.

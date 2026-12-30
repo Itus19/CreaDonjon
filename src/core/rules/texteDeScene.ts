@@ -3,6 +3,7 @@ import type { Exposure, WeatherCue } from "../weather/perceived";
 import type { Weather } from "../weather/weather";
 import { deriveSeed } from "../worldgen/seed";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
+import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
 import { developper } from "../plume/grammaire";
@@ -22,8 +23,9 @@ import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/p
  * dans celui-ci tant qu'il en reste une autre. Les tournures viennent de la
  * grammaire de la plume (V4-304, `specs/plume-du-moteur.md`).
  *
- * Rien à dire (personne ne bouge, le temps n'a pas changé) : pas de texte. Un
- * tour calme se lit dans ses faits, sans remplissage. Module PUR.
+ * Le geste du personnage ouvre le texte (V4-319). Rien à dire (aucun geste lu,
+ * personne ne bouge, le temps n'a pas changé) : pas de texte, sans remplissage.
+ * Module PUR.
  */
 export interface SceneADire {
   graine: number;
@@ -53,6 +55,8 @@ export interface SceneADire {
    * texte n'a pas de touche sensible.
    */
   sensible?: Situation | null;
+  /** V4-319 — Ce que le personnage vient de faire, tel que le moteur l'a lu : il ouvre le texte. Absent ou vide, rien n'en est dit. */
+  geste?: GesteADire;
   /** Les tournures du texte précédent (`TexteDeScene.tournures`). */
   dejaDites: readonly string[];
 }
@@ -113,7 +117,7 @@ export function cleDuTemps(meteo: NonNullable<SceneADire["meteo"]>): string {
 }
 
 /** Plus le rang est grand, plus vite la phrase cède sa place. */
-const RANG = { phrase: 0, mouvement: 1, arrivee: 2, geste: 3, passage: 4, temps: 5, touche: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
+const RANG = { personnage: -1, phrase: 0, mouvement: 1, arrivee: 2, geste: 3, passage: 4, temps: 5, touche: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
 
 /** Comment une touche se retient d'un texte à l'autre, parmi les tournures. */
 const CHAMP = "champ:";
@@ -171,6 +175,11 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     phrases.push({ rang, texte: majuscule(dite.texte), tournures: dite.tournures });
   };
 
+  const duPersonnage = s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : [];
+  for (const g of duPersonnage) {
+    for (const t of g.tournures) dejaDites.add(t);
+    phrases.push({ rang: RANG.personnage, ...g });
+  }
   if (longtemps) dire(RANG.passage, "passage", "passage", { duree: dureeDite(s.ecoulees!) });
   if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu });
   if (s.entre || longtemps) {
@@ -219,7 +228,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   });
   phrases.splice(placeDesTouches, 0, ...seules);
 
-  const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX));
+  const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX + duPersonnage.length));
   const dans = phrases.filter((p) => gardees.has(p));
   return {
     texte: dans.map((p) => p.texte).join(" "),
