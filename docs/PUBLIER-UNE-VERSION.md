@@ -1,22 +1,21 @@
 # Publier une version de l'app installée
 
-Une version publiée est une étiquette `vX.Y.Z` posée sur `master`. Une fusion ordinaire ne publie rien : l'app en ligne (Vercel) suit `master`, les postes suivent les versions.
+Chaque fusion sur `master` qui change l'app publie une version (ADR 0196, décision de l'auteur du 30 décembre 2026). Il n'y a aucun geste à faire.
 
-**Qui le fait.** L'auteur, ou Claude quand l'auteur le demande. Jamais de façon automatique.
+## Ce qui se passe après une fusion
 
-## Avant
+1. L'action « Installateur » regarde ce qui a changé depuis la dernière version. De la documentation ou des tests seuls ne publient rien.
+2. Elle choisit le numéro : le dernier publié, plus un (`0.2.0`, `0.2.1`…).
+3. Elle construit sous Windows, demande à la base en ligne si elle a les migrations attendues, installe, ouvre, ferme, essaie une mise à jour, cherche des secrets.
+4. Elle dépose l'installateur dans les « Releases » et pose l'étiquette `vX.Y.Z`. Compter un quart d'heure. Une étape en échec ne publie rien.
 
-- Les migrations de cette version sont **appliquées à la base en ligne**. Sinon chaque poste mis à jour dira que la base est plus ancienne que lui.
-- L'app en ligne est à jour de `master` : le poste lui demande les signatures du moteur.
+Des fusions rapprochées sont groupées : pendant une publication, seule la dernière fusion attend son tour, et sa version contient les autres.
 
-## Les gestes
+## Les gestes qui restent
 
-1. Dans `poste/package.json`, monte `version` (et `poste/package-lock.json` : `npm version 0.2.0 --no-git-tag-version` dans `poste/` fait les deux). Fusionne.
-2. Pose l'étiquette sur `master`, ou demande-le à Claude (ne passe pas par le bouton « Draft a new release » de GitHub : il créerait une version sans installateur) :
-   `git fetch origin && git tag v0.2.0 origin/master && git push origin v0.2.0`
-3. L'action « Installateur » construit sous Windows, installe, ouvre, ferme, essaie une mise à jour, cherche des secrets, puis dépose l'installateur dans les « Releases ». Compter dix minutes. Une étape en échec ne publie rien.
-
-L'étiquette doit être sur `master` et porter la version de `poste/package.json` : l'action le vérifie d'abord.
+- **Une migration s'applique avant la fusion.** Sinon la publication échoue en la nommant ; une fois la migration appliquée, relance l'action (« Run workflow »). Une migration qui ne change qu'une fonction ou une règle d'accès n'est pas détectée.
+- **Marquer une étape** (`0.3.0`) : monte `version` dans `poste/` avec `npm version 0.3.0 --no-git-tag-version`, puis fusionne.
+- Ne passe pas par le bouton « Draft a new release » de GitHub : il créerait une version sans installateur.
 
 ## Ce que voit la personne
 
@@ -28,4 +27,4 @@ Le fichier reçu est comparé à la somme SHA-512 publiée avec la version ; un 
 
 ## Revenir en arrière
 
-Une version ratée ne se retire pas des postes qui l'ont prise : on publie la suivante, corrigée. Pour empêcher les autres de la prendre en attendant, supprime la version dans « Releases ».
+Une version ratée ne se retire pas des postes qui l'ont prise : on fusionne la correction, qui publie la suivante. Pour empêcher les autres de la prendre en attendant, supprime la version dans « Releases ».

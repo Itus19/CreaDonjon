@@ -94,7 +94,7 @@ Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se m
 
 ## 7. Versions et mises à jour
 
-- Une version publiée est une étiquette `vX.Y.Z` posée sur `master` par l'auteur, ou à sa demande. Une fusion ordinaire ne publie rien.
+- Chaque fusion sur `master` qui change l'app publie une version, étiquetée `vX.Y.Z` par l'action GitHub (ADR 0196). De la documentation ou des tests seuls ne publient rien.
 - Une action GitHub construit l'installateur sur une machine Windows et le dépose dans les « Releases » du dépôt (public). Elle n'utilise que le jeton fourni par GitHub.
 - Le poste compare sa version à la dernière publiée, propose, télécharge, vérifie l'intégrité, installe au redémarrage. Jamais de mise à jour forcée au milieu d'une partie.
 - **L'app et la base doivent s'entendre.** Le poste doit savoir si la base en ligne a reçu les migrations qu'il attend. V4-5 le lui apprend sans changer le schéma : il demande à la base ses dernières tables et colonnes, sans lire une ligne (`poste/src/noyau/temoins.ts`, ADR 0188).
