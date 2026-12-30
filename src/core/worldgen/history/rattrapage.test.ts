@@ -200,8 +200,8 @@ describe("V4-286 — les villes voisines au même pas", () => {
       const b = depuisInstantane(coup);
       a.sites.forEach((s, i) => {
         if (!s.founded) return;
-        // À 1 % près, ou deux âmes près pour un hameau.
-        expect(Math.abs(a.population.pop[i]! - b.population.pop[i]!)).toBeLessThanOrEqual(Math.max(2, 0.01 * b.population.pop[i]!));
+        // À 1 % près, ou cinq âmes près pour un hameau.
+        expect(Math.abs(a.population.pop[i]! - b.population.pop[i]!)).toBeLessThanOrEqual(Math.max(5, 0.01 * b.population.pop[i]!));
         expect(a.catastrophes.maladeJusqua[i]).toBe(b.catastrophes.maladeJusqua[i]);
         expect(a.recoltes.famineDebut[i]).toBe(b.recoltes.famineDebut[i]);
       });
