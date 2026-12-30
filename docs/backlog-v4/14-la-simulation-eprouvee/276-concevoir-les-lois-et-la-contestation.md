@@ -74,18 +74,23 @@ La conception en tire une **échelle** fermée (murmure, résistance du quotidie
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Le bloc « Régime » de chaque ville (`worldgen/regime.ts`, `specs/vie-du-monde.md` §11) tient déjà sept agrégats, dont la **légitimité**, l'**emprise**, la cohésion, le crime et la corruption, jusqu'à quatre **groupes d'intérêt** tirés des métiers avec leur satisfaction, et des normes par centre d'intérêt. La légitimité et l'emprise de ce ticket sont ces agrégats-là, auxquels on ajoute leur **source** ; les groupes partent de ces groupes d'intérêt et des classes et institutions de V4-39. La loi de chaque ville et ses peines : V4-47. Les lois de succession et qui peut régner : V4-44. Les édits : V4-87. Les réponses aux crises : V4-36. Une cause pour chaque fait politique : V4-231. Ce ticket relie ces morceaux et comble ce qui manque entre eux ; il ne pose pas un second régime à côté du premier.
 
 **Critères d'acceptation**
-- [ ] Chaque effet du tableau porte une source vérifiée ou « choix maison ».
-- [ ] Au moins une forme de société sans classes et une sans État sont décrites de bout en bout : leurs groupes, ce qui y tient lieu de loi, comment on y conteste.
-- [ ] Les axes du régime sont fermés, chacun avec ce qu'il change ; les sept formes du §1 bis se décrivent avec ces seuls axes.
-- [ ] L'appartenance (qui est des nôtres) et le droit de voix sont deux axes fermés, et chaque élargissement ou resserrement a sa cause au journal.
-- [ ] Les régimes royal, féodal, nationaliste et fasciste se décrivent par les axes, avec les causes qui les font naître et tomber.
-- [ ] Tout changement de régime a une cause au journal ; aucun régime ne sort d'un tirage seul.
-- [ ] La chaîne loi, groupe lésé, organisation, degré, issue est écrite en règles qu'un test peut vérifier.
-- [ ] Ce qu'on prend à chaque jeu cité, et ce qu'on ne prend pas.
-- [ ] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
+- [x] Chaque effet du tableau porte une source vérifiée ou « choix maison » (deux sources relues, le reste nommé choix maison ; la table complète des lois est une donnée de V4-277, avec un test qui refuse une ligne sans source).
+- [x] Au moins une forme de société sans classes et une sans État sont décrites de bout en bout : leurs groupes, ce qui y tient lieu de loi, comment on y conteste.
+- [x] Les axes du régime sont fermés, chacun avec ce qu'il change ; les sept formes du §1 bis se décrivent avec ces seuls axes.
+- [x] L'appartenance (qui est des nôtres) et le droit de voix sont deux axes fermés, et chaque élargissement ou resserrement a sa cause au journal.
+- [x] Les régimes royal, féodal, nationaliste et fasciste se décrivent par les axes, avec les causes qui les font naître et tomber.
+- [x] Tout changement de régime a une cause au journal ; aucun régime ne sort d'un tirage seul.
+- [x] La chaîne loi, groupe lésé, organisation, degré, issue est écrite en règles qu'un test peut vérifier.
+- [x] Ce qu'on prend à chaque jeu cité, et ce qu'on ne prend pas.
+- [x] Aucune couche nouvelle ; rien de stocké qui se recalcule (règle 16).
 
 **Dépend de.** V4-269 pour les valeurs : ce ticket n'ajoute pas d'axes de mœurs, il lit ceux de 269 (voir « Cohérence entre les conceptions » du [contexte](00-contexte.md)). À lire avec V4-273.
 
 **Sources ouvertes le 30 décembre.** [Journal n° 14 de Victoria 3](https://forum.paradoxplaza.com/forum/threads/victoria-3-dev-diary-14-political-movements.1490045/) · [Epstein 2002](https://pmc.ncbi.nlm.nih.gov/articles/PMC128592) · [*The Dawn of Everything*](https://en.wikipedia.org/wiki/The_Dawn_of_Everything). Les autres références sont citées de mémoire et se vérifient pendant le ticket.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket reste ouvert jusqu'au oui de l'auteur sur la carte).
+- `specs/societes.md` §2 (et non une section de `specs/histoire-du-monde.md` : règle « une seule spec » du contexte), un renvoi dans `specs/vie-du-monde.md` §19, le glossaire complété. ADR 0200 proposé. Lignes directrices dans V4-277.
+- Les groupes (dix genres), huit formes de société lues et non tirées, dix axes de régime dont huit gardés, quatorze noms de régime avec ce qui les fait naître et tomber, qui juge, neuf droits, les effets d'une loi par groupe, la loi réclamée, le grief et l'échelle, sept issues, sept formes décrites de bout en bout, les peuples sans ville.
+- **Sources** : Epstein 2002 et Nagin 2013 relus ce jour. Toutes les autres références sont citées de mémoire et leurs effets marqués « choix maison ». Le journal n° 14 de Victoria 3 n'a pas chargé.
+- **Choix faits sans attendre** : les cinq parts restent la mesure ; les malus directs des édits (stabilité, richesse) disparaissent ; « trop de prétendants » vaut zéro ; le régime de mobilisation porte le nom de son mouvement, le mot « fasciste » n'est pas dans le jeu ; réglage `politique` simple par défaut.
+- **Limite** : la table complète « loi par groupe » n'est donnée que pour les sept politiques d'édit ; le reste s'écrit en données dans V4-277, ligne à ligne, sous la même règle.
