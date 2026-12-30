@@ -24,6 +24,7 @@ import { piegesApresTour } from "@/src/server/services/piegesSolo";
 import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
+import type { FaitNarrable } from "@/src/core/plume/fait";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
 
 type TypedClient = SupabaseClient<Database>;
@@ -234,9 +235,11 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   };
 
   // V4-96 — les pièges de la pièce : entrer sur un piège au sol, ouvrir un objet piégé, neutraliser, se dégager d'un filet.
+  /** V4-303 : les suites qui ont un fait typé, rangées au journal avec leurs phrases. */
+  const typesDesSuites: FaitNarrable[] = [];
   const chainePieges = async (): Promise<string[]> => {
     try {
-      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge, detail: result.record.detail });
+      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge, detail: result.record.detail, types: typesDesSuites });
     } catch (erreur) {
       console.error("Pièges du tour impossibles à jouer", erreur);
       return [];
@@ -340,7 +343,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {
-    await noterLesSuites(supabase, { sessionId, eventId, faits: suites, sansRecit: p.sansRecit === true });
+    await noterLesSuites(supabase, { sessionId, eventId, faits: suites, types: typesDesSuites, sansRecit: p.sansRecit === true });
   } catch (erreur) {
     console.error("Suites du tour non gardées au journal", erreur);
   }

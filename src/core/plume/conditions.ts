@@ -2,6 +2,7 @@ import type { Maniere, Ton } from "../rules/repliques";
 import type { Lighting } from "../rules/scene";
 import type { WeatherCue } from "../weather/perceived";
 import type { Precipitation, Sky, Wind } from "../weather/weather";
+import type { Issue } from "./fait";
 
 /**
  * Les conditions d'une tournure (`specs/plume-du-moteur.md` §3) : une liste
@@ -27,6 +28,11 @@ export interface Axes {
   ciel: Sky;
   maniere: Maniere;
   ton: Ton;
+  /** Les trois suivantes se lisent d'un fait typé (`situationDuFait`, V4-303). */
+  issue: Issue;
+  /** Total moins seuil : `de_peu`, `de_loin` pour un échec, `de_justesse`, `haut_la_main` pour une réussite, `net` pour les deux. */
+  marge: "de_peu" | "net" | "de_loin" | "de_justesse" | "haut_la_main";
+  part_pv: "egratignure" | "leger" | "serieux" | "terrible";
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = ["flamme"] as const;
@@ -48,6 +54,9 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   ciel: { clear: true, hazy: true, cloudy: true, overcast: true },
   maniere: { bref: true, familier: true, bavard: true, pose: true, hesitant: true },
   ton: { froid: true, neutre: true, chaleureux: true },
+  issue: { reussite: true, echec: true, critique: true, fumble: true, partielle: true },
+  marge: { de_peu: true, net: true, de_loin: true, de_justesse: true, haut_la_main: true },
+  part_pv: { egratignure: true, leger: true, serieux: true, terrible: true },
 };
 
 export const CONDITIONS: ReadonlySet<string> = new Set([...Object.entries(VALEURS).flatMap(([axe, v]) => Object.keys(v).map((x) => `${axe}:${x}`)), ...DRAPEAUX]);
