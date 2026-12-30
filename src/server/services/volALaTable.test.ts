@@ -7,7 +7,7 @@ const depense = vi.fn();
 const effets = vi.fn();
 const signe = vi.fn();
 let etats: string[] = [];
-let fiche: { sheet: unknown } | null = null;
+let fiche: { sheet: unknown; activeEffects?: unknown[] } | null = null;
 let mj = true;
 
 vi.mock("@/src/server/repos/combats", () => ({
@@ -43,7 +43,7 @@ beforeEach(() => {
   effets.mockReset();
   signe.mockReset();
   etats = [];
-  fiche = { sheet: { speeds: { fly: { value: 60 } } } };
+  fiche = { sheet: { speeds: { fly: { value: 60 } } }, activeEffects: [] };
   mj = true;
 });
 
@@ -56,12 +56,25 @@ describe("V4-182 — la hauteur dans la capsule", () => {
   });
 
   it("sans vitesse de vol : refusé, rien n'est écrit ; se poser reste permis", async () => {
-    fiche = { sheet: { speeds: {} } };
+    fiche = { sheet: { speeds: {} }, activeEffects: [] };
     expect(await changerDeHauteur({} as never, { ...base, metres: 3 })).toEqual({ ok: false, reason: "no_fly" });
     expect(patch).not.toHaveBeenCalled();
     etats = ["en_vol:3"];
     expect(await changerDeHauteur({} as never, { ...base, metres: 0 })).toMatchObject({ ok: true, metres: 0 });
     expect(patch).toHaveBeenCalledWith(expect.objectContaining({ patch: { conditions: [] }, note: "Ilda se pose" }));
+  });
+
+  it("V4-195 (Lévitation) : sans vol, sa propre Lévitation l'élève jusqu'à 6 m, suspendue, sur son déplacement", async () => {
+    fiche = { sheet: { speeds: {}, speed: { value: 30 } }, activeEffects: [{ source: "e1", bearer: "e1", modifiers: [{ target: "levitation.max_m", op: "max", value: 6 }] }] };
+    expect(await changerDeHauteur({} as never, { ...base, metres: 9 })).toMatchObject({ ok: true, metres: 6 });
+    expect(patch).toHaveBeenCalledWith(expect.objectContaining({ patch: { conditions: ["en_vol:6", "suspendu"] } }));
+    expect(depense).toHaveBeenCalledWith(expect.objectContaining({ metres: 6, speedMetres: 9 }));
+  });
+
+  it("V4-195 (Lévitation) : portée par le sort d'un autre, la personne qui joue la cible ne la change pas", async () => {
+    mj = false;
+    fiche = { sheet: { speeds: {}, speed: { value: 30 } }, activeEffects: [{ source: "e2", bearer: "e1", modifiers: [{ target: "levitation.max_m", op: "max", value: 6 }] }] };
+    expect(await changerDeHauteur({} as never, { ...base, metres: 3 })).toEqual({ ok: false, reason: "not_yours" });
   });
 
   it("une joueuse : changement signé de sa ligne et de son état de jeu", async () => {

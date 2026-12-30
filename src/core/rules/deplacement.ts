@@ -174,6 +174,8 @@ export function tombeEnVol(p: { enVol: boolean; stationnaire: boolean; aTerre: b
 /** V4-182 — une créature en l'air, à cette hauteur (mètres ; 0 : au ras du sol, aucune hauteur dite). */
 export interface EnVol {
   metres: number;
+  /** V4-195 (Lévitation) : suspendue par le sort, sans vitesse de vol : elle ne tombe pas, et redescend doucement à sa fin. */
+  levitation?: true;
 }
 
 const HAUTEUR_DITE = /(\d+(?:[.,]\d+)?)\s*(?:m|mètres?|metres?)\b/i;
@@ -194,9 +196,17 @@ export function etatDeVolApres(p: {
   vitesseVol: number;
   lexique: Readonly<Partial<Record<Exclude<ModeDeDeplacement, "marche">, readonly string[]>>>;
   atterrir: readonly string[];
+  /** V4-195 (Lévitation) : la hauteur où le sort peut porter la créature (mètres), ou absente. */
+  levitation?: number;
 }): EnVol | null {
   if (contientUnMot(p.texte, p.atterrir)) return null;
   const allure = allureDuTexte(p.texte, p.lexique);
+  if (allure === "vol" && !aLaVitesse(p.vitesseVol) && p.levitation !== undefined && p.levitation > 0) {
+    const h = HAUTEUR_DITE.exec(p.texte);
+    const dite = h?.[1] ? Number(h[1].replace(",", ".")) : NaN;
+    const metres = Number.isFinite(dite) && dite > 0 ? dite : (p.avant?.metres ?? p.levitation);
+    return { metres: Math.min(metres, p.levitation), levitation: true };
+  }
   if (allure === "vol") {
     if (!aLaVitesse(p.vitesseVol)) return p.avant;
     const h = HAUTEUR_DITE.exec(p.texte);
@@ -208,9 +218,16 @@ export function etatDeVolApres(p: {
 }
 
 
+/** V4-195 (Lévitation) : la créature portée par le sort, qui ne lévite plus : elle redescend doucement au sol. */
+export function finDeLaLevitation(enVol: EnVol | null, levite: boolean): boolean {
+  return enVol?.levitation === true && !levite;
+}
+
 /** V4-182 — la hauteur dont tombe une créature en vol (`tombeEnVol`), ou `null` si elle reste en l'air. */
 export function chuteDuVol(p: { enVol: EnVol | null; etats: readonly string[]; vitesseVol: number; stationnaire?: boolean }): number | null {
   if (!p.enVol) return null;
+  // V4-195 (Lévitation) : suspendue par le sort, elle ne tombe pas ; le sort fini, elle redescend doucement (`finDeLaLevitation`).
+  if (p.enVol.levitation) return null;
   const tombe = tombeEnVol({
     enVol: true,
     stationnaire: p.stationnaire ?? false,

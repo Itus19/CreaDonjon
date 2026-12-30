@@ -48,7 +48,7 @@ import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDeman
 import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, NOURRITURE_QUOTA_KG, PORTIONS, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
-import { allureDuTexte, chuteDuVol, etatDeVolApres } from "@/src/core/rules/deplacement";
+import { allureDuTexte, chuteDuVol, etatDeVolApres, finDeLaLevitation } from "@/src/core/rules/deplacement";
 import { cleDEtat, empecheDAgir } from "@/src/core/rules/etats";
 import { LANDING_WORDS_FR, MOVEMENT_MODE_VERBS_FR } from "@/src/i18n/fr";
 import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/blocks/priceList";
@@ -1060,6 +1060,7 @@ async function applyResolvedTurn(
     ? (chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol(), stationnaire: ctx.sheet.hover === true }) ?? (plaqueParLeVent ? enVolAvant.metres : null))
     : null;
   const faitsDeChuteEnVol: string[] = plaqueParLeVent ? [`Le vent fort plaque ${ctx.entityName}, resté·e en l'air.`] : [];
+  if (finDeLaLevitation(enVolAvant, ctx.sheet.levitationMaxM !== undefined)) faitsDeChuteEnVol.push(`La Lévitation a pris fin : ${ctx.entityName} redescend doucement au sol.`);
   if (hauteurDeChute !== null) {
     const chute = degatsDeChute({ metres: hauteurDeChute, capacites: ctx.sheet.worldCapabilities });
     const lances = chute.des > 0 ? rollDice(chute.des, 6, serverRng).total : 0;
@@ -1636,7 +1637,12 @@ async function applyResolvedTurn(
       // V4-182 : en l'air ou non après la phrase (« je m'envole à 6 m », « je me pose ») ; tombé, il est au sol.
       const volAvant = scene.enVol?.[params.entityId] ?? null;
       const parleDeVol = volAvant !== null || allureDuTexte(params.text, MOVEMENT_MODE_VERBS_FR) === "vol";
-      const volApres = hauteurDeChute !== null || !parleDeVol ? null : etatDeVolApres({ texte: params.text, avant: volAvant, vitesseVol: vitesseVol(), lexique: MOVEMENT_MODE_VERBS_FR, atterrir: LANDING_WORDS_FR });
+      // V4-195 (Lévitation) : sans vitesse de vol, le sort la porte jusqu'à sa hauteur ; fini, elle redescend doucement.
+      const levitation = ctx.sheet.levitationMaxM;
+      const volApres =
+        hauteurDeChute !== null || !parleDeVol || finDeLaLevitation(volAvant, levitation !== undefined)
+          ? null
+          : etatDeVolApres({ texte: params.text, avant: volAvant, vitesseVol: vitesseVol(), lexique: MOVEMENT_MODE_VERBS_FR, atterrir: LANDING_WORDS_FR, ...(levitation !== undefined ? { levitation } : {}) });
       if (volApres || scene.enVol?.[params.entityId]) {
         const enVol = { ...(scene.enVol ?? {}) };
         if (volApres) enVol[params.entityId] = volApres;

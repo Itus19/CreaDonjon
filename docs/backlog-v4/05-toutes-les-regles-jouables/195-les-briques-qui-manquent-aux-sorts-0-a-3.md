@@ -275,3 +275,15 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 - **L'écran des personnes qui jouent** (règle 5, filtré avant l'envoi) : une zone camouflée que son personnage n'a pas reconnue ne part pas (`zonesCacheesA` dans `lireZonesDuPlan`), et son objet arrive masqué comme un adversaire caché (« Quelqu'un », sans position ni états, `playerCombatView`). Le MJ voit tout.
 - En solo, la personne qui joue est le MJ de sa partie et voit le plan entier ; seul le personnage pose ces zones, et il les connaît.
 - L'entrée de couverture de Croissance d'épines part.
+
+## Fait, quarante-deuxième lot : Lévitation, la hauteur sur le plan (30 décembre)
+
+- **L'effet** porte deux modificateurs : `levitation.max_m` (6 m, lu par la fiche : `levitationMaxM`) et `fly.hover` (vol stationnaire : ni chute À terre, ni Neutralisée).
+- **À la table**, les flèches de hauteur de la capsule (V4-182) portent la créature sans vitesse de vol, jusqu'à 6 m. La marque `suspendu` s'ajoute à `en_vol:<m>` (`enVol.ts`) :
+  - elle ne tombe pas (`chuteALaTable`) ;
+  - elle avance comme si elle grimpait, en prenant appui (un mètre de plus par mètre sans vitesse d'escalade) ;
+  - elle passe au-dessus du vide et de l'eau peints.
+  - Sa propre Lévitation se paie sur son déplacement. Celle d'un autre lanceur se change par le MJ, sur l'action de ce lanceur ; la personne qui joue la cible ne la change pas.
+  - Le sort fini, au début du tour suivant, elle redescend doucement au sol, sans chute (`descentesDouces`, dans `debutDeTour`). À la fin du combat, la marque part avec la hauteur.
+- **En solo**, la phrase (« je m'élève de 4 m ») l'élève sans vitesse de vol, à 6 m au plus (`etatDeVolApres`, `levitation`). La hauteur porte la marque `levitation` dans la scène : la créature ne tombe pas, et le sort fini, elle redescend doucement (`finDeLaLevitation`).
+- L'entrée de couverture de Lévitation part.
