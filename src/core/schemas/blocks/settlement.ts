@@ -1,4 +1,5 @@
 import { zSocietePresente } from "../../worldgen/societe";
+import { zLabourEcrit } from "../../worldgen/travail";
 import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
@@ -170,6 +171,8 @@ export const zSettlementBlockData = z.object({
   policies: zPolitiquesDuLieu.optional(),
   /** V4-328 : les axes de la parenté écrits à la main par le MJ ; chacun l'emporte sur l'axe déduit. */
   kinship: zParenteEcrite.optional(),
+  /** V4-332 : le régime de travail écrit à la main par le MJ, par secteur ; chaque axe écrit l'emporte, les autres se déduisent d'après lui. */
+  labour: zLabourEcrit.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**

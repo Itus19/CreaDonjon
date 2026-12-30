@@ -1416,6 +1416,8 @@ Sans porte, la personne descend les pentes de `condition.ts` (voler, se vendre, 
 
 **Un revenu pour tous est possible**, et c'est la porte `dole` quand `belonging` ouvre la cité à toute personne qui y vit. Il est tenable tant que la rente par tête le paie : une mine d'argent, un tribut, un détroit à péage. Il tombe quand la rente tombe (le filon s'épuise, les tributaires se révoltent, la route se déplace), et sa chute est une crise. **Il ne change pas l'ardeur au travail** : les essais modernes de revenu garanti sont cités de mémoire et ne montrent pas d'effet net établi ; l'effet vaut donc zéro (garde-fou contre un malus posé sans preuve).
 
+**Précisions du code (V4-332, choix maison).** Le poids d'un secteur est ce que la ville en **produit** (`productionDe`, la somme des familles du secteur), plus un cran de négoce au-delà de deux mille âmes : les cartes ne nomment presque jamais les métiers d'une ville. La régie ou le monopole d'une famille, quelle qu'elle soit, met aussi le négoce à la couronne. Ce que retiennent la couronne et le temple va à leur caisse et n'entre pas dans `partDesPossedants`. Là où chacun reçoit sa part (`common_share`), il n'y a pas d'aumône. La politique `licensed` sur une famille ferme son secteur (`guild_closed`). Le grain distribué demande une rente d'une année de pain par tête, que V4-283 calcule. La bourse des classes lit la part des possédants : les possédants gagnent l'écart à une ville ordinaire (0,2), qui travaille en perd la moitié.
+
 ### 5.6 Ce qui fait changer un régime, et ce qui le fait tenir
 
 Tout changement a l'une de ces causes, écrite dans l'événement `labour_shift` :

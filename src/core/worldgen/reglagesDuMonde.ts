@@ -3,6 +3,7 @@ import { CRANS_DE_GUILDE } from "./guilde";
 import { REGLAGES_DE_PARENTE } from "./parente";
 import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_DIPLOMATIE } from "./pactes";
+import { CRANS_DE_TRAVAIL } from "./travail";
 import type { AbstractWorld } from "./world";
 
 /**
@@ -16,10 +17,11 @@ export const zReglagesDuMonde = z.object({
   diplomatie: z.enum(CRANS_DE_DIPLOMATIE).optional(),
   parente: z.enum(REGLAGES_DE_PARENTE).optional(),
   guilde: z.enum(CRANS_DE_GUILDE).optional(),
+  travail: z.enum(CRANS_DE_TRAVAIL).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", travail: "simple" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

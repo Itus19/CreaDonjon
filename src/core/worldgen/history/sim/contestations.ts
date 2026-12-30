@@ -1,4 +1,5 @@
 import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
+import { possedantsDeLHistoire } from "./travail";
 import { cleDeDemande, demandeDeLaCle, quiReclame, reponseALaDemande, voixQuiLAdmet, type Demande, type SituationDesDemandes } from "../../demandes";
 import { vestigeDonneRaison } from "../../deplacements";
 import { formeDeSociete, groupesDe, type FormeDeSociete, type Groupe, type VilleDeForme, type VilleDesGroupes } from "../../groupes";
@@ -264,7 +265,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       const poigne = (v.emprise + 1) / 2;
       const zele = zeleDe(poigne, v.classes?.[3] ?? 0.03, v.traces.has("strong_rule"));
       const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false, sansAttaches: sansAttachesDe(state, i) > 0 };
-      return { v, forme, zele, mesures, groupes: groupesDe(v, forme) };
+      return { v, forme, zele, mesures, groupes: groupesDe(v, forme, possedantsDeLHistoire(state, monde, i, v, forme)) };
     };
     const raison = (g: Groupe) => vestigeDonneRaison(g, regime, r.vestiges[e]!);
     const exemple = (i: number, groupe: string) => r.contestations.some((l) => l.some((c) => c[1] === groupe && c[0] !== i && monde.voisins[i]!.includes(c[0])));

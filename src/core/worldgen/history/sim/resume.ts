@@ -1,8 +1,10 @@
 import { pactesDuPresent } from "./pactes";
 import { faitsDeLaParente, travailParente } from "./parente";
+import { possedantsDeLHistoire } from "./travail";
+import { formeDeSociete } from "../../groupes";
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
-import { nomDuGroupe } from "./contestations";
+import { formeLueDansLHistoire, nomDuGroupe } from "./contestations";
 import { societeDeLaVille } from "./societe";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
 import { languesDuMonde } from "../../langue";
@@ -281,10 +283,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
 
   // V4-328 : ce qui décide des maisons et que la page d'une ville ne sait pas trouver seule.
   const loin = monde.parente === "alive" ? travailParente(world, monde) : null;
-  const kinship: NonNullable<HistorySummary["present"]>["kinship"] = loin === null ? undefined : monde.siteIds.flatMap((siteId, i) => {
+  const kinship: NonNullable<HistorySummary["present"]>["kinship"] = loin === null ? undefined : monde.siteIds.flatMap((siteId, i): NonNullable<NonNullable<HistorySummary["present"]>["kinship"]> => {
     if (!state.sites[i].founded) return [];
     const f = faitsDeLaParente(state, monde, loin, i, present);
-    return Object.keys(f).length === 0 ? [] : [[siteId, f.land === "short" ? 1 : f.land === "ample" ? 2 : 0, f.away ? 1 : 0, f.hungry ? 1 : 0] as [string, number, 0 | 1, 0 | 1]];
+    const ligne: [string, number, 0 | 1, 0 | 1] = [siteId, f.land === "short" ? 1 : f.land === "ample" ? 2 : 0, f.away ? 1 : 0, f.hungry ? 1 : 0];
+    // V4-332 : la page lit la même part des possédants que l'histoire.
+    const possedants = monde.secteurs ? possedantsAuPresent(state, monde, i) : undefined;
+    if (possedants !== undefined) return [[...ligne, Math.round(100 * possedants)]];
+    return Object.keys(f).length === 0 ? [] : [ligne];
   });
 
   // V4-44 : qui monte sur chaque trône, et ce qui s'y passe.
@@ -461,4 +467,12 @@ function valeursDuResume(state: WorldSimState, monde: MondeSim): NonNullable<His
     return ecarts.length > 0 ? [[siteId, ecarts] as [string, [number, number][]]] : [];
   });
   return { peoples: monde.peupleIds.map((id, k) => [id, valuesAuRang(m.valeursDesPeuples!, k)]), states, towns };
+}
+
+/** La part des possédants au présent du monde : la ville est en guerre si son État mène ou suit une guerre en cours. */
+function possedantsAuPresent(state: WorldSimState, monde: MondeSim, i: number): number | undefined {
+  const e = state.politique.maitre[i]!;
+  const enGuerre = e >= 0 && state.guerres.enCours.some((g) => g.chefs.includes(e) || g.allies.some((camp) => camp.includes(e)));
+  const v = formeLueDansLHistoire(state, monde, i, enGuerre);
+  return possedantsDeLHistoire(state, monde, i, v, formeDeSociete(v));
 }

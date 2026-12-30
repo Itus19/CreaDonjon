@@ -215,7 +215,11 @@ export const zHistoryPresent = z.object({
    * `[ville, terre (0 suffit, 1 manque, 2 abonde), 1 si les hommes sont au loin, 1 si l'on y a faim depuis cinq ans]`.
    * Présent, même vide, dans un monde où la parenté vit ; absent sinon.
    */
-  kinship: z.array(z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])])).max(5_000).optional(),
+  /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
+  kinship: z
+    .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))
+    .max(5_000)
+    .optional(),
   /**
    * V4-277 (specs/societes.md §2) — le régime de chaque État vivant : `[État, ses huit axes, ses vestiges, ce qu'on y conteste]`, une contestation
    * étant `[ville, groupe, nom, loi, degré, année]`. Absent d'un monde au réglage « simple ».

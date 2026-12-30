@@ -6308,6 +6308,13 @@
         "alive": "Living",
         "aliveAide": "Who inherits, where couples live and who runs the house depend on each town, and change with it."
       },
+      "travail": {
+        "titre": "Work",
+        "simple": "Simple",
+        "simpleAide": "Work is done the same way everywhere.",
+        "alive": "Alive",
+        "aliveAide": "Who owns land and workshops, on what terms people work and who sets wages depend on each town; wealth is shared out accordingly."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",
