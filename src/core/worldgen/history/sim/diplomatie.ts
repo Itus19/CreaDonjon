@@ -34,7 +34,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
       : menaceDe({ forceIci: force(e), forceLa: force(v), relation: state.politique.relation[e]![v]!, rancune: rancuneContre(state, e, v), gout: gouteLaForce(state, tp.capitale[v]!) });
 
   // 1. Ceux qui tiennent encore, et ceux qui n'ont plus de raison d'être.
-  for (const p of [...d.pactes]) finir(state, p, year, tp, vit, menace, emit);
+  for (const p of [...d.pactes]) if (p.genre === "defence") finir(state, p, year, tp, vit, menace, emit);
 
   // 2. Qui craint le même voisin s'entend contre lui.
   for (let e = 0; e < S; e++) {
@@ -57,7 +57,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
     const signable = (x: number) => !enGuerre(x) && signeraient(Math.min(pire, menace(x, v)), entente(x));
 
     const cause = causeDeLaPeur(state, e, v);
-    const ouvert = d.pactes.find((p) => p.contre === v && p.membres.length < MEMBRES_MAX && p.membres.every((x) => vit(x) && signable(x)));
+    const ouvert = d.pactes.find((p) => p.genre === "defence" && p.contre === v && p.membres.length < MEMBRES_MAX && p.membres.every((x) => vit(x) && signable(x)));
     if (ouvert) {
       ouvert.membres.push(e);
       signer(state, ouvert, e, year, { kind: "pacte", because: [ouvert.id, ...cause] }, emit);

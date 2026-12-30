@@ -1016,6 +1016,8 @@ Aujourd'hui une ville reçoit le surplus d'une autre selon la distance et l'ouve
 6. **Ce qui le rompt**, chacun avec sa cause au journal : un lien de la route fermé (guerre, siège, port abîmé, col sous l'hiver, bande qui le presse : V4-289) ; l'embargo (relation sous −0,5) ; une mauvaise récolte chez le vendeur, qui garde son grain ; un meilleur offrant ; un impayé (le trésor de l'acheteur négatif deux ans).
 7. **La rupture vide l'étal** dans la saison : l'apport cesse, l'abondance de la famille retombe, et la raison que rend `prix.ts` nomme la cause (« la route de … est tenue par … », « … garde son grain »).
 
+*Lot 2 de V4-279* (`worldgen/approvisionnement.ts`) : grain, sel, fer et bois ; la capitale seule cherche, tous les deux ans ; une ville ne promet sa denrée qu'une fois ; une bande arrête le convoi dès qu'elle prend 15 % de la route.
+
 **Ce que le personnage en voit et peut y faire** : l'étal vide et sa raison, dite par les gens (un sujet de conversation) ; un convoi à escorter, une bande à déloger, un blocus à forcer, une ambassade à porter, du grain à passer en fraude (V4-88). Ces gestes pèsent par les faits de V4-220 : une route rouverte rétablit l'accord.
 
 ### 3.8 Ce qui fait tenir, et ce que coûte une rupture

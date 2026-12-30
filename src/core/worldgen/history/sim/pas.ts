@@ -17,6 +17,7 @@ import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique,
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { regimesInitiaux, stepContestations, travailContestations, type TravailContestations } from "./contestations";
 import { stepRegimes } from "./regimes";
+import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
 import { editsDeDepart, stepEdits } from "./edits";
@@ -211,6 +212,7 @@ const politique: Step = (state, year, { world, monde, travailPolitique: travail,
   stepContestations(state, year, graine, monde, t, travail, emit);
   // V4-279 : les pactes, sur la force et les guerres de l'année ; rien au réglage simple.
   stepDiplomatie(state, year, graine, travail, emit);
+  stepApprovisionnement(state, year, monde, travail, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
@@ -559,7 +561,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
     for (let i = 0; i < monde.siteIds.length; i++) for (const loi of Object.keys(LOIS_DE_FAMILLE) as LoiDeFamille[]) oter(state, i, loi);
   }
   // V4-279 : de même pour les pactes.
-  if (monde.diplomatie === "alive") state.diplomatie ??= diplomatieInitiale();
+  // Un instantané du premier lot ne garde pas encore les convois rompus.
+  if (monde.diplomatie === "alive") state.diplomatie = { ...diplomatieInitiale(), ...state.diplomatie };
   else delete state.diplomatie;
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);

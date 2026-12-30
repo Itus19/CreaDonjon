@@ -7,9 +7,10 @@ import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
 import { facteurDuMarcheNoir } from "../worldgen/vice";
 import type { NatureDeRuine } from "../worldgen/milieu";
+import type { FinDePacte } from "../worldgen/pactes";
 import type { AbstractWorld } from "../worldgen/world";
 import { EFFECTIF_MIN, pertesEnAttente, type Pertes } from "../worldgen/history/sim/territoires";
-import { CE_QUE_RETIENT_LA_TERRE, calculerAbondance, presentDuCommerce, type AbondanceDuMonde, type BandeQuiPille, type PresentDuCommerce } from "./abondance";
+import { CE_QUE_RETIENT_LA_TERRE, calculerAbondance, presentDuCommerce, type AbondanceDuMonde, type BandeQuiPille, type ConvoiRompu, type PresentDuCommerce } from "./abondance";
 import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
@@ -51,7 +52,7 @@ const NET_BON_MARCHE = 0.5;
 const LOIN_KM = 100;
 
 /** Pourquoi un prix s'écarte nettement de l'ordinaire. Les phrases vivent dans `src/i18n/denreesFr.ts`. */
-export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie", "terre"] as const;
+export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie", "terre", "accord"] as const;
 export type RaisonDePrix = (typeof RAISONS_DE_PRIX)[number];
 
 /** V4-289 — ce qui coupe la route d'une denrée, nommé : la bande qui la tient, ou les deux États fermés l'un à l'autre. Des noms, jamais des identifiants. */
@@ -59,7 +60,9 @@ export type Coupure =
   | { genre: "bande"; bande: BandeQuiPille["genre"]; chef: string; /** Les deux bouts de la route ; le premier est la ville même quand elle y touche. */ de: string; a: string; ici: boolean }
   | { genre: "embargo"; qui: string; aQui: string }
   /** V4-327 — la terre de la ville a cédé (`present.land`) : ce qu'elle ne donne plus, et depuis quand. */
-  | { genre: "terre"; nature: NatureDeRuine; depuis: number };
+  | { genre: "terre"; nature: NatureDeRuine; depuis: number }
+  /** V4-279 — un accord d'approvisionnement rompu : qui livrait, ce qui l'a coupé, et où. */
+  | { genre: "accord"; vendeur: string; raison: FinDePacte; lieux: readonly [string, string] | null };
 
 export interface DenreeAuMarche {
   niveau: NiveauDAbondance;
@@ -182,8 +185,15 @@ export interface CommerceDuMonde {
  */
 export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | undefined, bandesDefaites: ReadonlySet<string> = new Set()): CommerceDuMonde {
   const toutLePresent = presentDuCommerce(history);
-  const present: PresentDuCommerce = { ...toutLePresent, bandes: toutLePresent.bandes?.filter((b) => !bandesDefaites.has(b.id)) };
-  const { bandes = [], embargos = [] } = present;
+  // V4-279 : la bande dispersée, le convoi qu'elle arrêtait repart.
+  const repart = (c: ConvoiRompu) => c.bande !== null && bandesDefaites.has(c.bande);
+  const present: PresentDuCommerce = {
+    ...toutLePresent,
+    bandes: toutLePresent.bandes?.filter((b) => !bandesDefaites.has(b.id)),
+    convois: [...(toutLePresent.convois ?? []), ...(toutLePresent.convoisRompus ?? []).filter(repart)],
+    convoisRompus: toutLePresent.convoisRompus?.filter((c) => !repart(c)),
+  };
+  const { bandes = [], embargos = [], convois = [], convoisRompus = [] } = present;
   const calculs = new Map<string, AbondanceDuMonde>();
   /** Le même monde sans une cause : calculé la première fois qu'un prix le demande. */
   const sans = (cause: string, p: PresentDuCommerce): AbondanceDuMonde => {
@@ -193,7 +203,7 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
   };
   const abondance = calculerAbondance(world, { present });
   const enGuerre = (present.guerres?.length ?? 0) > 0 || (present.enGuerre?.size ?? 0) > 0;
-  const auCalme = () => (enGuerre || bandes.length > 0 || embargos.length > 0 ? sans("tout", { famines: present.famines, maitres: present.maitres }) : abondance);
+  const auCalme = () => (enGuerre || bandes.length > 0 || embargos.length > 0 ? sans("tout", { famines: present.famines, maitres: present.maitres, convois }) : abondance);
   const sites = new Map(world.sites.map((s) => [s.id, s]));
   const nomDuSite = (id: string) => sites.get(id)?.name ?? id;
   const etatDe = (id: string) => (present.maitres?.has(id) ? (present.maitres.get(id) ?? null) : (sites.get(id)?.stateId ?? null));
@@ -233,6 +243,15 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     return coupure && (coupure.genre === "bande" || coupure.genre === "embargo") ? { raison: coupure.genre, coupure } : null;
   };
 
+  /** V4-279 — l'accord rompu qui servait le pays de cette ville, si la denrée y serait moins rare avec lui. */
+  const accordRompu = (siteId: string, famille: FamilleDeDenree, rarete: number, niveauDe: (a: AbondanceDuMonde) => NiveauDAbondance): Coupure | null => {
+    const etat = etatDe(siteId);
+    const c = convoisRompus.find((x) => x.famille === famille && x.acheteur === etat);
+    if (!c || FACTEUR_DU_NIVEAU[niveauDe(sans("accord", { ...present, convois: [...convois, ...convoisRompus], convoisArrivent: true }))] >= rarete) return null;
+    const [a, b] = [c.route[c.lien], c.route[c.lien + 1]];
+    return { genre: "accord", vendeur: nomDeLEtat(c.vendeur) ?? "un pays voisin", raison: c.raison, lieux: c.lien >= 0 && a !== undefined && b !== undefined ? [nomDuSite(a), nomDuSite(b)] : null };
+  };
+
   const coter = (siteId: string, famille: FamilleDeDenree, niveauDe: (a: AbondanceDuMonde) => NiveauDAbondance, cheminDe: (a: AbondanceDuMonde) => readonly string[], km: number | null, politiques: readonly PolitiqueDuLieu[] | undefined): DenreeAuMarche => {
     const niveau = niveauDe(abondance);
     const nourrit = FAMILLES_NOURRICIERES.has(famille) || famille === "drink";
@@ -258,7 +277,8 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       // Sans la monnaie, le prix ne s'écarterait pas : c'est elle la raison.
       else if (rarete < NET_CHER) raison = "monnaie";
       else {
-        const c = cause(rarete, niveauDe, cheminDe);
+        const accord = accordRompu(siteId, famille, rarete, niveauDe);
+        const c = accord ? { raison: "accord" as const, coupure: accord } : cause(rarete, niveauDe, cheminDe);
         raison = c?.raison ?? (km !== null && km >= LOIN_KM ? "loin" : "manque");
         coupure = c?.coupure;
       }

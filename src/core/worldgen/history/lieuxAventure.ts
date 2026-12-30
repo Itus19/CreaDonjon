@@ -187,7 +187,7 @@ export function lieuxDAventureOf(world: AbstractWorld, sources: SourcesDesLieux)
         break;
       default:
         if (FLEAUX.has(e.kind)) {
-          const sites = "siteIds" in e ? e.siteIds : "siteId" in e && e.siteId !== null ? [e.siteId] : [];
+          const sites = "siteIds" in e ? (e.siteIds ?? []) : "siteId" in e && e.siteId !== null ? [e.siteId] : [];
           const locaux = uneParRegion(sites);
           for (const id of locaux) ajouter("village", id, e);
           // Un exode dit sa région, et les villes où l'on est allé.

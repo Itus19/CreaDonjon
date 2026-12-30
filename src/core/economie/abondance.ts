@@ -3,6 +3,8 @@ import { villeDuResume } from "../schemas/blocks/historySummary";
 import { ouvertureDuLien } from "../worldgen/history/sim/economie";
 import { enMer, PRESSION_MAX } from "../worldgen/history/sim/territoires";
 import { GENRES_DE_BANDE, type GenreDeBande } from "../worldgen/bandes";
+import { APPORT, PART_QUI_COUPE, type FamilleNegociee } from "../worldgen/approvisionnement";
+import type { FinDePacte } from "../worldgen/pactes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../worldgen/milieu";
@@ -17,7 +19,7 @@ import {
 } from "./familles";
 import { denreesAlterees } from "./alterees";
 import { denreeAlteree } from "./denreesAlterees";
-import { BESOIN, CRAN_KM, FACTEUR_MER, GRANDE_VILLE, PORTEE_DES_DROGUES, lieuDe, productionDe, type Lieu } from "./production";
+import { besoinDe, CRAN_KM, FACTEUR_MER, PORTEE_DES_DROGUES, lieuDe, productionDe, type Lieu } from "./production";
 
 /**
  * V4-84 (specs/economie-des-denrees.md §4) — l'abondance de chaque famille de
@@ -48,11 +50,6 @@ export { CRAN_KM };
 const FACTEUR_SENTIER = 1.5;
 const PORTEE: Partial<Record<FamilleDeDenree, number>> = { drugs: PORTEE_DES_DROGUES };
 
-/** Ce qu'une grande ville mange plus que sa campagne : la nourriture et le bois. */
-const MANGE_PLUS: ReadonlySet<FamilleDeDenree> = new Set([...FAMILLES_NOURRICIERES, "timber"]);
-/** Ce qu'une ville riche cherche plus, et qu'une ville modeste n'achète guère. */
-const CHERCHE_RICHE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious", "spices"]);
-const DEDAIGNE_MODESTE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious"]);
 /** Une famine en cours retire 1 cran plus sa force (0 à 1) à la nourriture ; finie, la moitié. */
 const FAMINE_CRAN = 1;
 /** Une denrée nommée : 3 dans sa zone, 4 là où elle a été tirée (sa réputation). */
@@ -84,6 +81,28 @@ export interface PresentDuCommerce {
   maitres?: ReadonlyMap<string, string | null>;
   /** V4-327 — les villes dont la terre a cédé (`present.land`), et depuis quand. */
   terres?: ReadonlyMap<string, { nature: NatureDeRuine; depuis: number }>;
+  /** V4-279 — les accords d'approvisionnement : la capitale servie ne manque pas de cette denrée tant que chaque lien de la route est ouvert. */
+  convois?: readonly Convoi[];
+  /** V4-279 — ceux qui ont rompu depuis peu : ils n'apportent plus rien, et disent pourquoi. */
+  convoisRompus?: readonly ConvoiRompu[];
+  /** Pour comparer : chaque convoi arrive, quoi qu'il en soit de sa route. */
+  convoisArrivent?: boolean;
+}
+
+export interface Convoi {
+  famille: FamilleNegociee;
+  acheteur: string;
+  vendeur: string;
+  /** De la capitale servie à la ville qui livre. */
+  route: readonly string[];
+}
+
+export interface ConvoiRompu extends Convoi {
+  raison: FinDePacte;
+  annee: number;
+  /** Le rang du lien coupé dans la route ; −1 : la route n'y est pour rien. */
+  lien: number;
+  bande: string | null;
 }
 
 /**
@@ -154,14 +173,6 @@ export function niveauDuSolde(valeur: number): NiveauDAbondance {
   return NIVEAUX_D_ABONDANCE[rang + 2];
 }
 
-function besoinDe(site: WorldSite, f: FamilleDeDenree): number {
-  let b = BESOIN;
-  if (site.settlement.population >= GRANDE_VILLE && MANGE_PLUS.has(f)) b += 1;
-  if (site.settlement.wealth === "reputee" && CHERCHE_RICHE.has(f)) b += 1;
-  if (site.settlement.wealth === "modeste" && DEDAIGNE_MODESTE.has(f)) b -= 1;
-  return b;
-}
-
 function famineDe(present: PresentDuCommerce | undefined, siteId: string): number {
   const f = present?.famines?.get(siteId);
   if (!f) return 0;
@@ -174,6 +185,8 @@ interface Arc {
   vers: number;
   km: number;
   crans: number;
+  /** V4-279 — une bande y prend assez pour arrêter un convoi. */
+  tenue: boolean;
 }
 
 const cleDeRoute = (a: string, b: string, mer: boolean): string => `${a}|${b}|${mer ? "mer" : "terre"}`;
@@ -201,8 +214,10 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
   const assiegees = present?.assiegees;
   const ports = present?.portsAbimes;
   const pillees = new Map<string, number>();
+  const tenues = new Set<string>();
   for (const b of present?.bandes ?? []) {
     for (const j of b.vers) for (const cle of [cleDeRoute(b.origine, j, b.mer), cleDeRoute(j, b.origine, b.mer)]) pillees.set(cle, CRANS_D_UNE_BANDE - Math.log2(1 - Math.min(PRESSION_MAX, b.part)));
+    if (b.part >= PART_QUI_COUPE) for (const j of b.vers) tenues.add(cleDeRoute(b.origine, j, b.mer)).add(cleDeRoute(j, b.origine, b.mer));
   }
 
   for (const link of world.links) {
@@ -220,8 +235,9 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
     const ouverture = siege ? 0 : ouvertureDuLien(entre, ailleurs, abime, hostile);
     const route = (link.distanceKm * (mer ? FACTEUR_MER : link.kind === "trail" ? FACTEUR_SENTIER : 1)) / CRAN_KM;
     const crans = ouverture > 0 ? route - Math.log2(ouverture) + (pillees.get(cleDeRoute(link.a, link.b, mer)) ?? 0) : Infinity;
-    arcs[a].push({ vers: b, km: link.distanceKm, crans });
-    arcs[b].push({ vers: a, km: link.distanceKm, crans });
+    const tenue = tenues.has(cleDeRoute(link.a, link.b, mer));
+    arcs[a].push({ vers: b, km: link.distanceKm, crans, tenue });
+    arcs[b].push({ vers: a, km: link.distanceKm, crans, tenue });
   }
   for (const liste of arcs) liste.sort((x, y) => x.vers - y.vers || x.km - y.km);
   return arcs;
@@ -368,9 +384,16 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
     for (const [f, crans] of Object.entries(retenu) as [FamilleDeDenree, number][]) p[f] = Math.min(p[f] - crans, besoinDe(l.site, f));
     return p;
   });
+  // V4-279 : les convois dont chaque lien est ouvert aujourd'hui, par denrée et capitale servie.
+  const servies = new Map<string, readonly string[]>();
+  for (const c of present?.convois ?? []) {
+    const passe = present?.convoisArrivent === true || c.route.every((id, k) => k === 0 || arcs[indice.get(c.route[k - 1]!) ?? -1]?.some((x) => x.vers === indice.get(id) && Number.isFinite(x.crans) && !x.tenue) === true);
+    if (passe && indice.has(c.route[0]!)) servies.set(`f:${c.famille}|${c.route[0]!}`, c.route);
+  }
   for (const f of FAMILLES_DE_DENREES) {
     const nourriture = FAMILLES_NOURRICIERES.has(f);
     for (let i = 0; i < n; i++) solde[i] = productions[i][f] - besoinDe(lieux[i].site, f) - (nourriture ? famine[i] : 0);
+    if (servies.size > 0) for (let i = 0; i < n; i++) if (servies.has(`f:${f}|${lieux[i].site.id}`)) solde[i] = Math.max(solde[i], APPORT);
     calculer(`f:${f}`, PORTEE[f] ?? 1);
   }
 
@@ -417,7 +440,9 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
     const avant = avants.get(cle);
     const out = [siteId];
     for (let i = indice.get(siteId) ?? -1; avant !== undefined && i >= 0 && avant[i] >= 0; i = avant[i]) out.push(lieux[avant[i]].site.id);
-    return out;
+    // Là où un convoi arrive, le chemin continue par sa route.
+    const convoi = servies.get(`${cle}|${out[out.length - 1]!}`);
+    return convoi ? [...out, ...convoi.slice(1)] : out;
   };
 
   return {
@@ -460,6 +485,8 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
     return part === undefined ? [] : [{ id, genre: GENRES_DE_BANDE[genre], chef: chefs[0], effectif, mer: enMer({ genre: GENRES_DE_BANDE[genre] }), origine, vers: vers.map(([v]) => v), part: part / 100 }];
   });
   out.embargos = p.embargoes ?? [];
+  if (p.supplies) out.convois = p.supplies.map(([famille, acheteur, vendeur, route]) => ({ famille, acheteur, vendeur, route }));
+  if (p.brokenSupplies) out.convoisRompus = p.brokenSupplies.map(([famille, acheteur, vendeur, route, annee, raison, lien, bande]) => ({ famille, acheteur, vendeur, route, annee, raison, lien, bande }));
   if (p.wars) {
     out.guerres = p.wars.map(([a, d]) => [a, d] as const);
     out.assiegees = new Set(p.wars.flatMap((w) => w[2]));

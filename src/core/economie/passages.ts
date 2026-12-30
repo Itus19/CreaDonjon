@@ -19,7 +19,7 @@ export function passagesDeLaScene(scene: SceneState): ReadonlySet<GenreDePassage
 }
 
 /** Les raisons qui tombent quand la foire comble le manque ; la monnaie et la politique de l'État, elles, restent vraies. */
-const RAISONS_DU_MANQUE: ReadonlySet<RaisonDePrix> = new Set(["guerre", "bande", "embargo", "loin", "manque"]);
+const RAISONS_DU_MANQUE: ReadonlySet<RaisonDePrix> = new Set(["guerre", "bande", "embargo", "accord", "loin", "manque"]);
 
 function coteDuPassage(d: DenreeAuMarche, famille: FamilleDeDenree, genres: ReadonlySet<GenreDePassage>): DenreeAuMarche {
   // V4-87 : ni la foire ni la foule ne touchent un prix officiel ou une denrée interdite.

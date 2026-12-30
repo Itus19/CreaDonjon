@@ -317,8 +317,8 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "state_religion": return `${etat} a changé de foi`;
     case "tax_revolt": return `l'impôt a soulevé le peuple ${deLEtat}`;
     case "servile_revolt": return `les esclaves de ${noms.ville(un ?? "")} se sont soulevés`;
-    case "pact_signed": return `${etat} et ${leNom(noms.etat(deux ?? ""))} ont juré de se défendre l'un l'autre`;
-    case "pact_broken": return `le pacte ${deLEtat} et ${deNom(noms.etat(deux ?? ""))} n'a pas tenu`;
+    case "pact_signed": return un === "supply" ? `${leNom(noms.etat(trois ?? ""))} a promis des convois à ${leNom(noms.etat(deux ?? ""))}` : `${leNom(noms.etat(deux ?? ""))} et ${leNom(noms.etat(trois ?? ""))} ont juré de se défendre l'un l'autre`;
+    case "pact_broken": return un === "supply" ? `les convois ${deNom(noms.etat(trois ?? ""))} n'arrivent plus chez ${leNom(noms.etat(deux ?? ""))}` : `le pacte ${deNom(noms.etat(deux ?? ""))} et ${deNom(noms.etat(trois ?? ""))} n'a pas tenu`;
     case "contest": return `on a tenu tête au pouvoir, à ${noms.ville(un ?? "")}`;
     case "law_demand": return `on a réclamé une loi, à ${noms.ville(un ?? "")}`;
     case "regime_change": return `on ne fait plus la loi comme avant, dans le pays ${deLEtat}`;

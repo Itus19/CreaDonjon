@@ -1,4 +1,5 @@
-import { direLePacte } from "../pactes";
+import { DE_LA_FAMILLE } from "../../economie/familles";
+import { direLePacte, PHRASE_DE_LA_FIN } from "../pactes";
 import { direLaContestationEnCours, direLeRegimeDIci } from "../politiqueEnVille";
 import { phraseDuTrone, phraseDuTrouble } from "../succession";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
@@ -167,6 +168,15 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
         for (const [genre, membres, contre, depuis] of resume.present?.pacts ?? []) {
           if (!membres.includes(e.stateId) && contre !== e.stateId) continue;
           lignes.push({ year: resume.presentYear, text: `${direLePacte(genre, membres.map((x) => etat(x) ?? x), etat(contre))} (depuis ${depuis}).` });
+        }
+      }
+      // V4-279 : ce qu'on lui livre ou qu'il livre, et les convois qui n'arrivent plus.
+      if (e.endYear === null) {
+        for (const [famille, acheteur, vendeur, , depuis] of resume.present?.supplies ?? []) {
+          if (acheteur === e.stateId || vendeur === e.stateId) lignes.push({ year: resume.presentYear, text: `${direLePacte("supply", [etat(acheteur) ?? acheteur, etat(vendeur) ?? vendeur], null, famille)} (depuis ${depuis}).` });
+        }
+        for (const [famille, acheteur, vendeur, , annee, raison] of resume.present?.brokenSupplies ?? []) {
+          if (acheteur === e.stateId) lignes.push({ year: resume.presentYear, text: `${etat(vendeur) ?? vendeur} ne livre plus ${DE_LA_FAMILLE[famille][1]} depuis ${annee} : ${PHRASE_DE_LA_FIN[raison][0]!.toLowerCase()}${PHRASE_DE_LA_FIN[raison].slice(1)}` });
         }
       }
       // V4-87 : ce qu'il règle du commerce.
