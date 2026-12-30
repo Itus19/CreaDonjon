@@ -15,6 +15,7 @@ import { CLIMAT_DU_BIOME } from "../worldgen/history/sim/monde";
 import { pertesDe } from "../worldgen/history/sim/recoltes";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldSite } from "../worldgen/world";
+import type { NatureDeRuine } from "../worldgen/milieu";
 import { ABUNDANCE, NATURE_RELIEFS, RESERVE_FAMILIES, type Period, type ReserveFamily } from "./catalogue";
 import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./memoire";
 
@@ -53,6 +54,8 @@ export interface Contree {
   histoire?: NatureDuPresent;
   /** V4-101 : une terre perdue, où vivent encore les dinosaures ; absent ailleurs. */
   perdue?: true;
+  /** V4-327 : la terre qui a cédé autour du site (`history_present.land`) ; absent, une terre qui tient. */
+  terre?: NatureDeRuine;
 }
 
 export interface DateDeNature {
@@ -99,6 +102,8 @@ export interface OptionsDeContree {
   relief?: readonly ReliefDeNature[];
   /** V4-79 : la nature du présent autour du site (`natureDuPresent`). */
   histoire?: NatureDuPresent | null;
+  /** V4-327 : la terre à bout du site (`terreDuPresent`) ; absente, celle que dit la page de la ville ; `null` : aucune. */
+  terre?: NatureDeRuine | null;
 }
 
 export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river">, options: OptionsDeContree = {}): Contree {
@@ -119,8 +124,25 @@ export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river
     graineMeteo: deriveSeed(seedForGame(options.graineDePartie ?? GAME_SEED_NONE, settlement.seed), "meteo"),
     perteDeLAnnee: perteDeLAnnee(site),
     ...(options.histoire ? { histoire: options.histoire } : {}),
+    ...terreDe(options.terre === undefined ? settlement.history_present?.land?.nature : options.terre),
   };
 }
+
+const terreDe = (t: NatureDeRuine | null | undefined): { terre?: NatureDeRuine } => (t ? { terre: t } : {});
+
+/**
+ * V4-327 — ce que la terre à bout laisse de chaque famille (1 : rien ne
+ * change) : une forêt rasée n'a plus son bois, ni la bête qui s'y cachait ; un
+ * champ lessivé, salé ou parti en poussière donne moins de racines, de fruits
+ * et d'herbes ; le poisson ne doit rien aux champs.
+ */
+export const CE_QUE_LAISSE_LA_TERRE: Readonly<Record<NatureDeRuine, Partial<Record<ReserveFamily, number>>>> = {
+  deforestation: { wood: 0.35, big_game: 0.6, small_game: 0.8, mushrooms: 0.6, fruits: 0.8, herbs: 0.85 },
+  exhaustion: { roots: 0.6, fruits: 0.7, herbs: 0.7, small_game: 0.85 },
+  erosion: { roots: 0.6, herbs: 0.7, fruits: 0.8, wood: 0.8, small_game: 0.85 },
+  salt: { roots: 0.4, fruits: 0.5, herbs: 0.5, mushrooms: 0.6, small_game: 0.8 },
+  dust: { roots: 0.5, fruits: 0.6, herbs: 0.6, mushrooms: 0.5, small_game: 0.7 },
+};
 
 const borner = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
 
@@ -251,7 +273,7 @@ function facteurDeLHistoire(f: ReserveFamily, h: NatureDuPresent | undefined): n
 function niveau(c: Contree, date: DateDeNature, f: ReserveFamily, pression: Pression, meteo: MeteoRecente): NiveauDeReserve {
   const periode = periodeDe(c.climat, date.phase);
   const saison = f === "wood" || f === "predators" ? 1 : periode === null ? SAISON_INCONNUE : SAISON[f][periode];
-  const nature = Math.min(4, baseDe(c, f) * saison * facteurMeteo(f, meteo) * facteurDeLHistoire(f, c.histoire) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
+  const nature = Math.min(4, baseDe(c, f) * saison * facteurMeteo(f, meteo) * facteurDeLHistoire(f, c.histoire) * (c.terre ? (CE_QUE_LAISSE_LA_TERRE[c.terre][f] ?? 1) : 1) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
   // Les gens raréfient ce qui était là, ils ne l'éteignent pas à eux seuls.
   const avecLesGens = Math.min(nature, Math.max(1, nature * (1 - SENSIBLE_AUX_GENS[f] * presenceDesGens(c.population))));
   return NIVEAUX_DE_RESERVE[borner(Math.round(avecLesGens - (pression[f] ?? 0)), 0, 4)];
