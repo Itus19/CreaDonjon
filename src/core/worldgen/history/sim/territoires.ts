@@ -1,5 +1,6 @@
 import type { BandeSim, WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
+import type { FaitQuiPese } from "./faits";
 import type { HistoryEvent } from "../simulate";
 
 /**
@@ -81,4 +82,18 @@ export function evenementDeBande(b: BandeSim, monde: MondeSim, end: EvenementDeB
     size: b.effectifMax,
     end,
   };
+}
+
+export type Pertes = Pick<FaitQuiPese, "genre" | "bande" | "force" | "chefs">;
+
+/** Ce que les faits en attente ont fait à une bande : son effectif, et combien de chefs sont tombés. */
+export function pertesEnAttente(id: string, effectif: number, faits: readonly Pertes[]): { effectif: number; chefsTues: number } {
+  let reste = effectif;
+  let chefsTues = 0;
+  for (const f of faits) {
+    if (f.genre !== "bande_touchee" || f.bande !== id) continue;
+    reste = apresLesPertes(reste, f.force, f.chefs ?? 0);
+    chefsTues += f.chefs ?? 0;
+  }
+  return { effectif: reste, chefsTues };
 }
