@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
+import { sousFormeGazeuse } from "@/src/core/rules/formeGazeuse";
 import { MIN_DC, drawThingQuality, fineDc, hasteInText, readThing, taskOf, thingDc, thingLabelFr, type CheckTask, type FineDcResult, type FineDcScene } from "@/src/core/rules/fineDc";
 import { pieceCourante } from "@/src/core/rules/scene";
 import { cleDObjet, minutesAbsolues, ouvertureSansMagie } from "@/src/core/rules/objetDuMonde";
@@ -57,6 +58,11 @@ export async function ddFinDuTest(
   }
   // V4-116 (G1) : la chose qu'un sort a touchée — déverrouillée (Déblocage), rien ne résiste ; sous Verrou magique,
   // aucune ouverture sans magie (SRD 5.2.1) : pas de jet du tout, le tour est refusé avant tout dé.
+  // V4-195 (Forme gazeuse) : le nuage de brume passe par les interstices d'une porte fermée, même à clé ou sous Verrou
+  // magique : la porte ne s'ouvre pas, il la traverse, sans jet qui compte.
+  if (!base && thing && (thing.kind === "lock" || thing.kind === "forcible") && sousFormeGazeuse(params.ctx.activeEffects.flatMap((e) => e.conditions))) {
+    base = { label: `${thing.noun} : par les interstices (Forme gazeuse)`, dc: MIN_DC };
+  }
   if (!base && thing && scene && (thing.kind === "lock" || thing.kind === "forcible")) {
     const cle = { locationId: scene.locationId, piece: pieceCourante(scene), nom: thing.noun };
     const ouverture = ouvertureSansMagie(scene.objetsDuMonde?.[cleDObjet(cle)], params.ctx.entityId, minutesAbsolues(scene.time));

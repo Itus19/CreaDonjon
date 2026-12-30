@@ -16316,7 +16316,7 @@
     }
   },
   "gaseous-form": {
-    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact, une de plus par niveau d'emplacement au-delà du 3e, devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle, n'attaque ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181).",
+    "_regle": "Forme gazeuse (sort, niveau 3, concentration 1 heure) : une créature consentante au contact, une de plus par niveau d'emplacement au-delà du 3e, devient un nuage de brume (état `forme_gazeuse`) ; Résistance aux dégâts contondants, perforants et tranchants, Immunité contre l'état À terre, Avantage aux sauvegardes de Force, Dextérité et Constitution ; seule vitesse : vol 3 m ; elle ne parle, n'attaque ni ne lance de sort ; le sort prend fin à 0 point de vie ou quand elle y met fin ; le Mur de vent l'arrête (V4-181). V4-195 : elle se glisse par les ouvertures les plus étroites : une porte fermée, même à clé ou sous Verrou magique, ne l'arrête pas (sans jet qui compte) ; les liquides sont pour elle des surfaces solides : elle n'entre pas dans l'eau, la glace fine ne cède pas sous elle, et sur le plan l'eau peinte se traverse sans nager (`formeGazeuse.ts`).",
     "activation": {
       "activations": [
         {
@@ -16440,15 +16440,6 @@
             "no_attack"
           ],
           "passage": "La cible bénéficie de la Résistance aux dégâts contondants, perforants et tranchants, et de l’Immunité contre l’état À terre ; elle a aussi l’Avantage aux jets de sauvegarde de Force, Dextérité et Constitution."
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.",
-          "missing": "Les ouvertures et les liquides ne sont pas sur le plan ; cela se joue au récit.",
-          "brick": "other"
         }
       ]
     }

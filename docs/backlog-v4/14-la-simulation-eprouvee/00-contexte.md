@@ -76,16 +76,16 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | C. Le pouvoir | Forme de société, régime, droits, lois, contestation, justice, parole, impôt, armée, envers de la loi | bloc Régime, loi et crime, édits, traces de crise, classes et institutions, marché noir | 276, 277, 282, 283, 287 |
 | D. Vivre et produire | Travail, propriété, crédit, logement, prix des services, savoir, soin | denrées, prix, négoce, train de vie, servitude, condition, guildes | 281, 284, 288, 275 |
 | E. Entre les États | Pactes, ligues, corps, droit commun, approvisionnement négocié | relations, tutelle, tribut, mariages, religions | 278, 279 |
-| F. Les personnes et l'aventure | Fil de vie, personnes qui pèsent, guilde d'aventure, donjons, place du personnage | PNJ recalculés, quêtes, réputation, compagnons, lieux d'aventure | 273, 274, 267, 268, 290, 291, 292 |
+| F. Les personnes et l'aventure | Fil de vie, personnes qui pèsent, guilde d'aventure, donjons, place du personnage | PNJ recalculés, quêtes, réputation, compagnons, lieux d'aventure | 273, 274, 267, 268, 290, 291, 292 à 301 |
 | G. Le présent sans convergence | Le monde généré vit son histoire | convergence vers la carte | 265, 266 |
 
-**Ordre des conceptions** : 269, puis 276, puis 280 et 281 et 278, puis 282, 283, 284, 287, 288, puis 273, 290, 291, puis 267, et 292 en dernier. Les blocs A et le ticket 289 n'attendent personne.
+**Ordre des conceptions** : 269, puis 276, puis 280 et 281 et 278, puis 282, 283, 284, 287, 288, puis 273, 290, 291, puis 267, et 292 en dernier ; les tickets 293 à 301 (gérer ce qu'on tient) en sont le code et les écrans, écrits d'avance à la demande de l'auteur, et se réajustent à la clôture de 292. Les blocs A et le ticket 289 n'attendent personne.
 
 **Quatre règles de plus, pour que l'ensemble tienne**
 - **Une seule spec.** Les conceptions des blocs B à E écrivent dans un fichier neuf, `specs/societes.md`, avec un glossaire commun en tête (peuple, groupe, valeur, droit, loi, régime, pacte, corps), au lieu d'ajouter quinze sections à `specs/histoire-du-monde.md`, qui dépasse déjà 1 200 lignes. V4-269 crée le fichier et le glossaire.
 - **Le MJ et le wiki gardent la main.** Tout ce qu'une conception fait naître (régime, loi, coutume, guilde, pacte) doit pouvoir être écrit ou corrigé à la main dans un bloc, et ce qui est écrit l'emporte sur ce qui est calculé. Une conception qui ne dit pas où cela s'édite n'est pas finie.
 - **Les réglages du monde tiennent en une liste.** Chaque conception déclare ses réglages de création (guilde d'aventure, donjons, et les autres s'il y en a), avec une valeur par défaut qui redonne le monde d'aujourd'hui. Ils vivent tous dans l'écran « Nouvelle partie » et dans les réglages en cours de partie.
-- **Chaque conception dit ce que le personnage peut y faire** ; V4-292 relit l'ensemble de ce point de vue.
+- **Chaque conception dit ce que le personnage peut y faire**, et la symétrie est la règle (décision de l'auteur, 30 décembre) : ce qui est possible pour un PNJ l'est pour le personnage, et inversement. La gestion qui en sort est voulue ; elle se délègue. V4-292 relit l'ensemble de ce point de vue et pose les écrans par fonction.
 
 **Ce que le tour d'horizon laisse de côté, exprès.** L'espionnage et les ambassades (dans 278) ; la mer, les pirates et les flottes (les bandes en mer existent, le reste attend la carte en V5) ; les villages et la campagne situés (V5-11, la contrée) ; les dieux qui agissent (V4-42 et V4-52 les tiennent) ; la faune, la flore et le climat (thème 8 et météo).
 
@@ -126,3 +126,22 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-290](290-concevoir-la-guilde-d-aventure.md) | ☐ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde |
 | [V4-291](291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde |
 | [V4-292](292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner |
+| [V4-293](293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ |
+| [V4-294](294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter |
+| [V4-295](295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes |
+| [V4-296](296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre |
+| [V4-297](297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes |
+| [V4-298](298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône |
+| [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |
+| [V4-300](300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
+| [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
+
+## Troisième passage (30 décembre) : ce qui manquait encore
+
+Passe par mots-clés sur le noyau, à confirmer en ouvrant chaque conception. La simulation couvre déjà plus qu'on ne le croit : épidémies, famines, catastrophes, climat, migrations, monnaie et dette (V4-48), longévité des peuples (V4-41), puissances magiques, pèlerinages, foires. Cinq sujets n'avaient ni code ni ticket ; ils sont rangés dans des conceptions existantes plutôt que dans des tickets nouveaux :
+
+- **Les langues** (elles ne servent qu'aux noms) : qui comprend qui, langue de cour, de culte, de commerce ; dans V4-269 et V4-287.
+- **Les suites de la guerre** : occupation, pillage, prisonniers et rançons, soldats démobilisés, réfugiés ; dans V4-283.
+- **Ce que la magie courante change** : soin, résurrection, nourriture créée, messages, vérité contrainte, et ce qu'en font l'économie, la justice et la guerre ; dans V4-284.
+- **La mort** : rites funéraires, deuil, culte des ancêtres, ce qu'on fait des corps là où l'on relève les morts ; dans V4-269.
+- **Les bêtes dans la société** : bétail, montures, bêtes de trait et de compagnie comme richesse et comme travail ; dans V4-281.

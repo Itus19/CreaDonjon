@@ -23,6 +23,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Les métiers d'une ville et ce que sa terre donne (bloc `settlement`, `trades` ; V4-40, `worldgen/milieu.ts`) ; les huit formes de servitude et leur loi (V4-219) ; guilde marchande et corps de métiers, avec leurs effets (V4-39) ; monopole, régie, concession, taxe (V4-87) ; la condition matérielle d'une personne, de l'aisance à la misère (V4-221) ; le train de vie, les gages et le travail payé du personnage (V4-97) ; les commerces du vice et leurs statuts (V4-217). Aucun de ces tickets ne dit qui possède l'outil ni sur quel lien on travaille : c'est le seul ajout.
 
+**Ajout du troisième passage (30 décembre).** Les bêtes : bétail, montures, bêtes de trait et de compagnie comme richesse, comme outil de travail et comme bien qu'on vole ou qu'on hérite.
+
 **Critères d'acceptation**
 - [ ] Le catalogue des régimes de propriété et des liens de travail est fermé, et se déduit par ville sans tirage seul.
 - [ ] Une ville à esclaves, une ville de guildes, une commune qui partage et une ville de régie d'État sont décrites de bout en bout, avec ce que le personnage peut y faire pour vivre.

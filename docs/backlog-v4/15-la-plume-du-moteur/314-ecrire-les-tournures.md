@@ -18,4 +18,4 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Le banc de lecture tient la cible de répétition sur trois cents heures.
 - [ ] Chaque lot a été relu par l'auteur sur la page de lecture.
 
-**Dépend de.** V4-312 ; chaque lot attend la brique qu'il nourrit (V4-307, 304, 306).
+**Dépend de.** V4-312 ; chaque lot attend la brique qu'il nourrit (V4-307, 313, 315).

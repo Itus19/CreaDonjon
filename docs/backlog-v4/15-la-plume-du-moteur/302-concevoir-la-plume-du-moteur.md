@@ -10,7 +10,7 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Trancher les dépendances, avec licence, taille et raison (`docs/SECURITE.md` §6). Recommandation du contexte : aucune dépendance à l'exécution, la grammaire et l'accord s'écrivent dans `src/core` ; un lexique de formes vérifié contre une source libre pendant le développement seulement. **S'arrêter et demander à l'auteur** si la conception conclut autrement.
 - Dire ce qui est gardé tel quel (graine fixe, texte jamais relu comme une donnée, tournures dans `src/i18n/`, épicène d'abord) et ce qui change (le genre connu d'une fiche peut être accordé, le texte de la plume peut être donné à un modèle pour reformulation, V4-317).
 - Fixer le format du fait typé (V4-303) et celui d'une tournure (V4-304) assez précisément pour que les deux tickets partent en parallèle.
-- Relire les tickets V4-303 à 308 et les corriger d'après la conception.
+- Relire les tickets V4-303 à 317 et les corriger d'après la conception.
 
 **Sous-tâches Haiku** : relever les familles de `faits.push` par fichier et par sorte (jet, combat, voyage, commerce, repos, conversation).
 

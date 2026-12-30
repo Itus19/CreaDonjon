@@ -4,6 +4,7 @@ import { lePartenaireSuit, profilDeLaLigne, selleApresUnePoussee } from "@/src/s
 import { z } from "zod";
 import type { Taille } from "@/src/core/rules/tailles";
 import { hauteurEnVol, MARQUE_SUSPENDU } from "@/src/core/rules/enVol";
+import { sousFormeGazeuse } from "@/src/core/rules/formeGazeuse";
 import { randomUUID } from "node:crypto";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
@@ -342,6 +343,8 @@ export async function moveParticipant(
       atterrissageDifficile = (peint?.(arrivee) ?? false) || (zones && ligneBougee ? (facteurDesZonesPour(zones, ligneBougee)?.(arrivee) ?? 1) > 1 : false);
     }
     const etatsBouge = (Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []).map(cleDEtat);
+    // V4-195 (Forme gazeuse) : l'eau est pour le nuage de brume une surface solide : il la traverse sans nager.
+    const gazeuse = sousFormeGazeuse(etatsBouge);
     // V4-91 : à terre, il rampe : chaque mètre en coûte un de plus (le terrain difficile s'y ajoute).
     // V4-182 : grimper ou nager sans la vitesse qui va avec coûte un mètre de plus par mètre.
     const ctx = distance(before, params.position) > 0 ? (ficheLue !== undefined ? ficheLue : await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale)) : null;
@@ -349,7 +352,7 @@ export async function moveParticipant(
     // V4-182 (esquisse A) : l'eau peinte se nage, la paroi peinte se grimpe, sans choisir l'allure (un mètre de plus
     // par mètre sans la vitesse qui va avec) ; l'allure déjà choisie (Nager, Grimper) les paie déjà ; en vol, rien.
     const surLesCases = (k: "water" | "sheer" | "high", mode: "nage" | "escalade", v: number | undefined) =>
-      autrement === "vol" || suspendue || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
+      autrement === "vol" || suspendue || autrement === mode || (v ?? 0) > 0 || (k === "water" && gazeuse) ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
     const surcout =
       surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb) + surLesCases("high", "escalade", allure.vitesses.climb);
     // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.

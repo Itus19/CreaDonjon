@@ -20,6 +20,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Les savoirs gardés d'une crise et leur usure (V4-36, que les institutions ralentissent : V4-39, « classes, institutions et savoirs ») ; l'école comme institution ; les écoles et ordres de mages (V4-42) ; les langues par peuple (V4-37) ; la mémoire et les récits de chaque peuple (V4-45) ; la fabrication (V4-89). Ce ticket étend la liste des savoirs et dit comment ils voyagent ; il garde le mécanisme des traces.
 
+**Ajout du troisième passage (30 décembre).** Ce que la magie courante change à la société : soin, résurrection, nourriture créée, messages à distance, vérité contrainte par un sort ; qui y a accès, à quel prix, et ce qu'en font l'économie, la justice et la guerre. S'appuyer sur la magie connue et les puissances déjà simulées (`worldgen/puissances.ts`).
+
 **Critères d'acceptation**
 - [ ] La liste des savoirs est fermée, et chacun change une grandeur que le moteur compte déjà.
 - [ ] La transmission et la perte ont des causes au journal.

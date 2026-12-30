@@ -21,7 +21,7 @@ Les tournures et les champs lexicaux s'écrivent **pendant le développement** (
 
 ```
 état du jeu ─▶ faits typés ─▶ plan du récit ─▶ grammaire de tournures ─▶ accord ─▶ voix ─▶ texte
-               (V4-303)       (V4-306)          (V4-304)                  (V4-305)  (V4-309, 301)
+               (V4-303)       (V4-306)          (V4-304)                  (V4-305)  (V4-309, 310)
                                   ▲                 ▲        ▲
                     déductions sensibles      registres   mémoire du récit
                          (V4-307)             (V4-308)       (V4-311)

@@ -287,3 +287,9 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
   - Le sort fini, au début du tour suivant, elle redescend doucement au sol, sans chute (`descentesDouces`, dans `debutDeTour`). À la fin du combat, la marque part avec la hauteur.
 - **En solo**, la phrase (« je m'élève de 4 m ») l'élève sans vitesse de vol, à 6 m au plus (`etatDeVolApres`, `levitation`). La hauteur porte la marque `levitation` dans la scène : la créature ne tombe pas, et le sort fini, elle redescend doucement (`finDeLaLevitation`).
 - L'entrée de couverture de Lévitation part.
+
+## Fait, quarante-troisième lot : Forme gazeuse, les ouvertures et les liquides (30 décembre)
+
+- **Les ouvertures les plus étroites** : une porte fermée, même à clé ou sous Verrou magique, n'arrête pas le nuage de brume. En solo, le DD fin d'une serrure ou d'une chose à forcer tombe au plus bas (« par les interstices (Forme gazeuse) », `fineDc`) : la porte ne s'ouvre pas, il la traverse. Le plan de combat ne peint pas d'interstices : un mur peint reste un mur.
+- **Les liquides, des surfaces solides** : en solo, le nuage n'entre pas dans l'eau (ni nage, ni noyade, `dansLEauApres`) et la glace fine ne cède pas sous lui. Sur le plan, l'eau peinte se traverse sans nager (`combatPositions`).
+- L'état se lit `forme_gazeuse` (`sousFormeGazeuse`, `formeGazeuse.ts`). L'entrée de couverture de Forme gazeuse part.
