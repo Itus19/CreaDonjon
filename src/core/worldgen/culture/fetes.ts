@@ -1,5 +1,6 @@
 import type { CalendarConfig } from "../../calendar/types";
 import type { SettlementBlockData } from "../../schemas/blocks/settlement";
+import { semaineDeLAssemblee } from "../politiqueEnVille";
 import { deriveSeed } from "../seed";
 import { cultureDuPeuple, type Motif } from "./peuple";
 import { graineDuPeuple, tirerPlusieurs, unAlea, v0 } from "./tirage";
@@ -13,7 +14,7 @@ import { graineDuPeuple, tirerPlusieurs, unAlea, v0 } from "./tirage";
  * qu'on y fait, pris dans une liste fermée de gestes. Rien n'est gardé.
  */
 
-export const GENRES_DE_FETE = ["longest_night", "longest_day", "sowing", "harvest", "dead_day", "faith", "fast", "games", "contest", "inverted", "rest_day", "remembrance", "fair"] as const;
+export const GENRES_DE_FETE = ["longest_night", "longest_day", "sowing", "harvest", "dead_day", "faith", "fast", "games", "contest", "inverted", "rest_day", "remembrance", "fair", "assembly"] as const;
 export type GenreDeFete = (typeof GENRES_DE_FETE)[number];
 export const GESTES_DE_FETE = ["rest", "fast", "drink", "dance", "mask", "bathe", "visit_dead", "joust", "market", "fires", "welcome"] as const;
 export type GesteDeFete = (typeof GESTES_DE_FETE)[number];
@@ -67,6 +68,7 @@ const GESTES: Record<GenreDeFete, readonly GesteDeFete[]> = {
   rest_day: ["rest"],
   remembrance: ["visit_dead", "rest"],
   fair: ["market", "welcome"],
+  assembly: ["rest"],
 };
 
 /**
@@ -115,5 +117,8 @@ export function fetesDeLAnnee(ville: VilleDeFetes, calendrier?: Pick<CalendarCon
   if (souvenir) ajouter("remembrance", unAlea(deriveSeed(ville.seed, "souvenir", souvenir.since), "jour") * longueur, 1);
   const foire = ville.history_present?.passages?.find((p) => p.genre === "foire");
   if (foire?.weeks?.length) ajouter("fair", (foire.weeks[0]! / 52) * longueur, 7);
+  // V4-277 : là où l'on vote ou s'assemble, un jour y est voué.
+  const assemblee = semaineDeLAssemblee(ville.seed, ville.history_present?.politics);
+  if (assemblee !== null) ajouter("assembly", (assemblee / 52) * longueur, 1);
   return fetes;
 }

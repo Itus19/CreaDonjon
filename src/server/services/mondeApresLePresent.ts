@@ -15,6 +15,7 @@ import { languesDesEtats } from "@/src/core/worldgen/langue";
 import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import type { PouvoirEcrit } from "@/src/core/worldgen/politiqueEnVille";
 import type { FaitQuiPese } from "@/src/core/worldgen/history/sim/faits";
 import { compresserInstantane, decompresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
@@ -242,6 +243,13 @@ async function vivreLeMonde(
     const ville = villeDeLaPage.get(b.entity_id);
     if (lu.success && ville) populations.set(ville, lu.data.population);
   }
+  // V4-277 : et ce que le MJ a écrit du pouvoir.
+  const pouvoirs = new Map<string, PouvoirEcrit>();
+  for (const b of regimes) {
+    const lu = zRegimeBlockData.safeParse(b.data);
+    const ville = villeDeLaPage.get(b.entity_id);
+    if (lu.success && lu.data.power && ville) pouvoirs.set(ville, lu.data.power);
+  }
   const maitres = new Map<string, string>();
   for (const l of liens) {
     const ville = villeDeLaPage.get(l.source_entity_id);
@@ -268,7 +276,7 @@ async function vivreLeMonde(
     console.error("Monde après le présent : les faits de la partie n'ont pas pu se lire tous", p.worldId, err);
     faits = p.scene.faitsQuiPesent ?? [];
   }
-  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres }, faits, ici });
+  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres, pouvoirs }, faits, ici });
   return { ...absence, blocsDesVilles, regimes, faits };
 }
 

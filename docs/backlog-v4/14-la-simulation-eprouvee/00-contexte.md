@@ -110,7 +110,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-274](274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
 | [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
-| [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
+| [V4-277](277-les-lois-et-la-contestation.md) | ☑ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
 | [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☑ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
 | [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |

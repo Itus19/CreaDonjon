@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { DEGRES, REVOLTE } from "../../contestation";
 import { loiDeLaCle } from "../../lois";
-import { zRegimeGarde } from "../../regimeAxes";
+import { zHistoryPresent, type HistorySummary } from "../../../schemas/blocks/historySummary";
+import { regimeDepuisRangs, zRegimeGarde } from "../../regimeAxes";
+import { CLES_DE_TRACES } from "../../reponses";
 import { deriveSeed } from "../../seed";
 import { grandMonde } from "../grandMondeEssai";
+import { histoireDe } from "../histoire";
 import { simulateHistory } from "../simulate";
 import { chronicleToTimelineEntries } from "../timeline";
-import { CONTESTATIONS_MAX } from "./contestations";
+import { CONTESTATIONS_MAX, ecrireLePouvoir } from "./contestations";
+import { appliquerLesFaits } from "./faits";
+import { indexerMonde } from "./monde";
+import { presentDeLaSimulation, resumeDeLHistoire } from "./resume";
 import { depuisInstantane, versInstantane } from "./instantane";
 import { idOf, type SimEvent } from "./journal";
 import { avancerDesAnnees, runSimulation } from "./pas";
@@ -116,4 +122,49 @@ describe("les lois contestées dans l'histoire (V4-277)", () => {
     expect(avancerDesAnnees(avant, mondes[0]!, 1).state.regimes!.axes.some((a) => a !== null)).toBe(true);
     expect(avancerDesAnnees(state, { ...mondes[0]!, politique: "simple" }, 1).state.regimes).toBeUndefined();
   }, 20_000);
+
+  it("le présent garde le régime de chaque État vivant et ce qu'on y conteste, et la page de l'État le dit", () => {
+    const m = mondes.find((_, k) => longues[k]!.state.regimes!.contestations.some((l) => l.some((c) => c[3] >= 0))) ?? mondes[0]!;
+    const sim = longues[mondes.indexOf(m)]!;
+    const resume = resumeDeLHistoire(sim, m, { globalAnomalyC: 0, centuryTrendC: 0 } as HistorySummary["climate"]);
+    expect(zHistoryPresent.safeParse(resume.present).success).toBe(true);
+    const vivants = sim.state.states.filter((s) => s.founded && s.mort === null);
+    expect(resume.present!.regimes!.map((r) => r[0]).sort()).toEqual(vivants.map((s) => s.id).sort());
+    const [etat] = resume.present!.regimes![0]!;
+    const lignes = histoireDe({ kind: "etat", stateId: etat }, resume, [], m);
+    expect(lignes.some((l) => /fait la loi|votent la loi|tient lieu de loi|vient des dieux/.test(l.text))).toBe(true);
+    const simple = runSimulation({ ...base, politique: "simple" }, { years: 50 });
+    expect(presentDeLaSimulation(simple, base).regimes).toBeUndefined();
+  });
+
+  it("ce qu'une personne pousse ou brise change le degré, et le pouvoir écrit par le MJ l'emporte", () => {
+    const k = longues.findIndex((s) => s.state.regimes!.contestations.some((l) => l.some((c) => c[3] >= 0)));
+    const m = mondes[Math.max(0, k)]!;
+    const etat = () => depuisInstantane(versInstantane(longues[Math.max(0, k)]!.state));
+    const monde = indexerMonde(m);
+    const fait = (genre: "contest_helped" | "contest_broken", force: number, ville: string, annee: number) => ({ id: `${genre}:${annee}:${ville}`, genre, annee, saison: 1, ville, force, source: "personnage" as const });
+    const essai = (genre: "contest_helped" | "contest_broken", force: number, degre: number) => {
+      const s = etat();
+      const e = s.states.findIndex((x, q) => x.founded && x.mort === null && s.regimes!.axes[q] && s.politique.maitre.includes(q));
+      const i = s.politique.maitre.indexOf(e);
+      s.regimes!.contestations[e] = [[i, "class:workers", "edict:tax:grain", degre, s.year - 1, degre]];
+      const vus: string[] = [];
+      appliquerLesFaits(s, s.year, [fait(genre, force, monde.siteIds[i]!, s.year)], monde, (x) => vus.push(x.kind));
+      return { degre: s.regimes!.contestations[e]![0]?.[3] ?? null, vus };
+    };
+    expect(essai("contest_helped", 1, 2)).toEqual({ degre: 3, vus: ["played_fact"] });
+    expect(essai("contest_helped", 0.25, 2)).toEqual({ degre: 2, vus: [] });
+    expect(essai("contest_broken", 1, 2).degre).toBe(1);
+    expect(essai("contest_broken", 1, 0).degre).toBeNull();
+
+    const s = etat();
+    const e = s.states.findIndex((x, q) => x.founded && x.mort === null && s.regimes!.axes[q] && s.politique.maitre.includes(q));
+    ecrireLePouvoir(s, e, { axes: { voice: "adults" }, laws: [{ law: "charter", posed: true }] });
+    expect(regimeDepuisRangs(s.regimes!.axes[e]!).voice).toBe("adults");
+    const i = s.politique.maitre.indexOf(e);
+    const charte = () => s.reponses!.traces[i]!.some((t) => t[0] === CLES_DE_TRACES.indexOf("charter"));
+    expect(charte()).toBe(true);
+    ecrireLePouvoir(s, e, { axes: {}, laws: [{ law: "charter", posed: false }] });
+    expect(charte()).toBe(false);
+  });
 });

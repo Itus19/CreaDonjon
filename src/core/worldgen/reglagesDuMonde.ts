@@ -1,0 +1,26 @@
+import { z } from "zod";
+import { CRANS_DE_GUILDE } from "./guilde";
+import { REGLAGES_DE_PARENTE } from "./parente";
+import { CRANS_DE_POLITIQUE } from "./regimeAxes";
+import type { AbstractWorld } from "./world";
+
+/**
+ * V4-277 — Les réglages de ce que l'histoire d'un monde simule, en une liste.
+ * Chacun a un défaut qui redonne le monde d'avant ; il vit dans la carte
+ * (`AbstractWorld`) et se change en cours de partie : il vaut alors à partir de
+ * l'année suivante, sans réécrire le passé. Module PUR.
+ */
+export const zReglagesDuMonde = z.object({
+  politique: z.enum(CRANS_DE_POLITIQUE).optional(),
+  parente: z.enum(REGLAGES_DE_PARENTE).optional(),
+  guilde: z.enum(CRANS_DE_GUILDE).optional(),
+});
+export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
+
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", parente: "simple", guilde: "none" } as const satisfies Required<ReglagesDuMonde>;
+
+/** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
+export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {
+  if (!r) return world;
+  return { ...world, ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) };
+}

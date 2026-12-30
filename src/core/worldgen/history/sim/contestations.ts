@@ -6,8 +6,9 @@ import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { estUnPeuple } from "../../bandes";
 import { NB_INTIMES } from "../../intime";
-import { aVoix, empriseDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
+import { aVoix, empriseDe, poigneDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
+import { avecLeRegimeEcrit, type PouvoirEcrit } from "../../politiqueEnVille";
 import { admetUneFormeDure } from "../../servitude";
 import { CLES_D_INSTITUTIONS } from "../../societe";
 import { LOIS_DE_SUCCESSION } from "../../succession";
@@ -15,7 +16,7 @@ import { NB_NOUVELLES_VALEURS } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
-import { EDITS_MAX, idDeLEdit, poigneDe } from "./edits";
+import { EDITS_MAX, idDeLEdit } from "./edits";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
@@ -325,9 +326,9 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
 }
 
 /** Le nom d'une foi ou d'un peuple ; les autres groupes se disent par leur genre. */
-function nomDuGroupe(state: WorldSimState, t: TravailContestations, groupe: string): string | null {
+export function nomDuGroupe(state: WorldSimState, noms: ReadonlyMap<string, string>, groupe: string): string | null {
   const cle = groupe.slice(groupe.indexOf(":") + 1);
-  if (groupe.startsWith("people:")) return t.noms.get(cle) ?? null;
+  if (groupe.startsWith("people:")) return noms.get(cle) ?? null;
   return groupe.startsWith("faith:") ? (state.religions?.noms[state.religions.ids.indexOf(cle)] ?? null) : null;
 }
 
@@ -341,7 +342,7 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
     stateId: state.states[e]!.id,
     siteId: monde.siteIds[i]!,
     group: groupe,
-    groupName: nomDuGroupe(state, t, groupe),
+    groupName: nomDuGroupe(state, t.noms, groupe),
     law,
     degree: DEGRES[pic]!,
     outcome: issue,
@@ -401,6 +402,19 @@ function retirer(state: WorldSimState, t: TravailContestations, e: number, loi: 
   emit({ kind: "edict", year, stateId, policy: "licensed", family: x.famille, outcome: "issued", grip: null }, cause);
 }
 
+/** Ce que le MJ a écrit du pouvoir d'un État : ses axes, et ses lois dans chacune de ses villes. Sans régime encore (le réglage vient de s'allumer), les axes attendent l'année d'après. */
+export function ecrireLePouvoir(state: WorldSimState, e: number, ecrit: PouvoirEcrit): void {
+  const rangs = state.regimes?.axes[e];
+  if (rangs) state.regimes!.axes[e] = regimeEnRangs(avecLeRegimeEcrit(regimeDepuisRangs(rangs), ecrit.axes));
+  for (const { law, posed } of ecrit.laws) {
+    for (let i = 0; i < state.politique.maitre.length; i++) {
+      if (state.politique.maitre[i] !== e || !state.sites[i]!.founded) continue;
+      if (posed) poser(state, i, CLES_DE_TRACES.indexOf(law), 1, state.year, REVOLTE_DANS_LES_CRISES, 0);
+      else oter(state, i, law);
+    }
+  }
+}
+
 /** Le groupe qui parle le plus fort demande ; un refus devient un grief, et la contestation commence à la supplique, puisqu'on l'a dit tout haut. */
 function reclamer(state: WorldSimState, monde: MondeSim, t: TravailContestations, tp: TravailPolitique, e: number, i: number, regime: Regime, groupes: readonly Groupe[], gardees: ContestationSim[], year: number, emit: Emit): void {
   if (gardees.some((c) => c[0] === i)) return;
@@ -420,7 +434,7 @@ function reclamer(state: WorldSimState, monde: MondeSim, t: TravailContestations
   const cle = cleDuGroupe(groupe);
   const demand = cleDeDemande(demande);
   const stateId = state.states[e]!.id;
-  emit({ kind: "law_demand", year, stateId, siteId: monde.siteIds[i]!, group: cle, groupName: nomDuGroupe(state, t, cle), demand, answer }, { kind: "demande", because: [] });
+  emit({ kind: "law_demand", year, stateId, siteId: monde.siteIds[i]!, group: cle, groupName: nomDuGroupe(state, t.noms, cle), demand, answer }, { kind: "demande", because: [] });
   if (answer === "refused") {
     if (gardees.length < CONTESTATIONS_MAX) gardees.push([i, cle, cleDeLoi({ sorte: "refusal", demande: demand }), SUPPLIQUE, year, SUPPLIQUE]);
     return;

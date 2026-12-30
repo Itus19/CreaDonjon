@@ -2,6 +2,7 @@ import { zSocietePresente } from "../../worldgen/societe";
 import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
+import { zPolitiquePresente } from "../../worldgen/politiqueEnVille";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
 import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
@@ -106,6 +107,8 @@ export const zSettlementHistoryPresent = z.object({
   land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
   /** V4-44 : le trône dont elle dépend : sa loi, qui peut régner, la régence ou la crise en cours. */
   throne: zTrone.optional(),
+  /** V4-277 : le régime de son État, et les lois qu'on conteste ici. Absent d'un monde au réglage « simple ». */
+  politics: zPolitiquePresente.optional(),
   /** V4-87 : ce que son État règle du commerce. */
   edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */

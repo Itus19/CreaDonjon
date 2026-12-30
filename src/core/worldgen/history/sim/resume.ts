@@ -1,6 +1,7 @@
 import { faitsDeLaParente, travailParente } from "./parente";
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
+import { nomDuGroupe } from "./contestations";
 import { societeDeLaVille } from "./societe";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
 import { languesDuMonde } from "../../langue";
@@ -293,6 +294,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[s.id, trone.loi, trone.eligibles, x ? [x.genre, x.depuis, x.raison] : null] as NonNullable<NonNullable<HistorySummary["present"]>["thrones"]>[number]];
   });
 
+  // V4-277 : le régime des États vivants, et ce qu'on y conteste ; les années de silence ne se disent pas.
+  const reg = state.regimes;
+  const nomsDesPeuples = new Map(world.cultures.map((c) => [c.id, c.name]));
+  const regimes: NonNullable<HistorySummary["present"]>["regimes"] = reg && state.states.flatMap((s, e) => {
+    const axes = reg.axes[e];
+    if (!s.founded || s.mort !== null || !axes) return [];
+    const contests = reg.contestations[e]!.flatMap(([i, groupe, loi, degre, depuis]) => (degre < 0 || state.politique.maitre[i] !== e ? [] : [[monde.siteIds[i]!, groupe, nomDuGroupe(state, nomsDesPeuples, groupe), loi, degre, depuis] as [string, string, string | null, string, number, number]]));
+    return [[s.id, [...axes], reg.vestiges[e]!.map((v) => [...v]), contests] as NonNullable<NonNullable<HistorySummary["present"]>["regimes"]>[number]];
+  });
+
   // V4-50 : les marques de la violence, sur les villes qui vivent.
   const scars: NonNullable<HistorySummary["present"]>["scars"] = state.violences && monde.siteIds.flatMap((siteId, i) => {
     const ici = state.sites[i].founded ? marquesDeLaVille(state, i) : [];
@@ -373,7 +384,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

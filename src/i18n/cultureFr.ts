@@ -58,10 +58,10 @@ export const phraseDeLaTenue = (t: Tenue): string => `On y va ${CORPS_FR[t.corps
 /** La forme du nom de chaque genre de fête : « la Nuit », « les Joutes ». */
 const FORME_DU_NOM: Record<GenreDeFete, string> = {
   longest_night: "la Nuit", longest_day: "le Grand Jour", sowing: "les Semailles", harvest: "la Moisson", dead_day: "le Jour des morts", faith: "la Fête",
-  fast: "le Jeûne", games: "les Joutes", contest: "le Concours", inverted: "la Fête des Masques", rest_day: "le jour chômé", remembrance: "le Jour du souvenir", fair: "la Foire",
+  fast: "le Jeûne", games: "les Joutes", contest: "le Concours", inverted: "la Fête des Masques", rest_day: "le jour chômé", remembrance: "le Jour du souvenir", fair: "la Foire", assembly: "le Jour d'assemblée",
 };
 /** Le Jour des morts et le Jour du souvenir se nomment seuls, les autres prennent leur motif. */
-const SANS_MOTIF: ReadonlySet<GenreDeFete> = new Set(["dead_day", "rest_day", "remembrance"]);
+const SANS_MOTIF: ReadonlySet<GenreDeFete> = new Set(["dead_day", "rest_day", "remembrance", "assembly"]);
 export const nomDeLaFete = (f: Pick<Fete, "genre" | "motif">): string => (SANS_MOTIF.has(f.genre) || f.motif === null ? FORME_DU_NOM[f.genre] : `${FORME_DU_NOM[f.genre]} ${MOTIF_DANS_UN_NOM[f.motif]}`);
 
 export const GESTE_DE_FETE_FR: Record<GesteDeFete, string> = {

@@ -328,7 +328,7 @@ export default function ColonneMonde({
       {onglet === "plan" && <OngletPlan campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} campaignId={campaignId} />}
-      {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
+      {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} worldSlug={worldSlug} initial={reglages.valeurs} lecture={reglages.lecture} />}
       {/* V3.2-67 : le combat en cours et l'historique, seulement dans le volet de jeu. */}
       {onglet === "combat" && voletDeJeu && <VoletCombat campaignId={campaignId} combatActif={combatActif} repere={repereCombat} />}
       {/* V3.2-169 : la réputation telle que le personnage la connaît. */}

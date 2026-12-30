@@ -891,7 +891,7 @@ Un degré monte chaque année où le groupe agit sans qu'une issue soit venue ; 
 
 **Ce qui se garde**, par État : huit axes (huit octets), trois vestiges au plus, quatre contestations au plus. Pour une centaine d'États : **moins de 3 ko** dans l'instantané, autant dans le résumé. Seize peuples sans ville au format d'une bande. Tout le reste est déduit : groupes, forme, noms, justice, droits, griefs.
 
-**Le temps.** Le calcul est par État et par groupe organisé (une dizaine par ville au plus), une fois l'an, sur les seules villes où une loi a changé ou où une contestation est en cours. Le critère de V4-277 (pas plus de 5 % sur le pas annuel) est tenable ; à mesurer.
+**Le temps.** Le calcul est par État et par groupe organisé (une dizaine par ville au plus), une fois l'an, sur les seules villes où une loi a changé ou où une contestation est en cours. Le critère de V4-277 (pas plus de 5 % sur le pas annuel) est tenable ; à mesurer. *Mesuré à la clôture* : 9 % au réglage « vivant », une demi-milliseconde par année simulée ; rien au réglage « simple ».
 
 **Tant que la convergence existe** (V4-265 non fait) : les régimes du passé sont libres ; celui du présent est ce que l'histoire a donné, puisque la carte ne dit rien du régime. Seules les frontières et les capitales convergent : un régime peut donc se trouver, au présent, à la tête d'un État dont la capitale a changé dans les dix dernières années ; il suit la capitale.
 

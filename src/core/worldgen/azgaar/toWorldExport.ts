@@ -4,6 +4,7 @@ import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { avecLesEspeces } from "./peuples";
+import { avecLesReglages, type ReglagesDuMonde } from "../reglagesDuMonde";
 import type { EspeceDePeuple } from "../longevite";
 import { azgaarToMapGeometry } from "./geometry";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
@@ -49,7 +50,7 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
 /** V4-41 : `especes`, l'espèce choisie pour chaque peuple (`c-1`…). */
-export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple> };
+export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple>; /** V4-277 : ce que l'histoire simule. */ reglages?: ReglagesDuMonde };
 export type ExportDeCarte = { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot };
 
 export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte = {}): ExportDeCarte {
@@ -60,7 +61,7 @@ export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte =
 export function* azgaarFileToWorldExportParSiecles(json: unknown, options: OptionsDeCarte = {}): Generator<AvancementDuCalcul, ExportDeCarte> {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
-  const world = avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes);
+  const world = avecLesReglages(avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes), options.reglages);
   const chronicle = yield* simulateHistoryParSiecles(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });

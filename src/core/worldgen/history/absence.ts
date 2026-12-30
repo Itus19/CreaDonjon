@@ -1,3 +1,6 @@
+import type { PouvoirEcrit } from "../politiqueEnVille";
+import { ecrireLePouvoir } from "./sim/contestations";
+import { capitaleDe } from "./sim/religions";
 import { tronesApres, type TroneApres } from "./apres";
 import { loisDesTrones } from "./sim/successions";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
@@ -59,6 +62,8 @@ export interface IciDuPersonnage {
 export interface WikiDesVilles {
   populations?: ReadonlyMap<string, number>;
   maitres?: ReadonlyMap<string, string>;
+  /** V4-277 — ce que le MJ a écrit du pouvoir, par ville ; seule une capitale compte. */
+  pouvoirs?: ReadonlyMap<string, PouvoirEcrit>;
 }
 
 export interface GuerreDeLAbsence {
@@ -118,6 +123,11 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles): void
     if (i === undefined || e < 0 || !state.sites[i]!.founded || state.politique.maitre[i] === e) continue;
     state.politique.maitre[i] = e;
     state.politique.maitres[i]!.push([state.year, e]);
+  }
+  for (const [siteId, ecrit] of wiki.pouvoirs ?? []) {
+    const i = indice.get(siteId);
+    const e = i === undefined ? -1 : state.politique.maitre[i]!;
+    if (i !== undefined && e >= 0 && capitaleDe(state, { indiceDe: indice }, e) === i) ecrireLePouvoir(state, e, ecrit);
   }
 }
 

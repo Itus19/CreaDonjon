@@ -1,4 +1,7 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { DEGRES, SUPPLIQUE } from "../worldgen/contestation";
+import { NOM_DU_DEGRE } from "../worldgen/direLaContestation";
+import { direLaCause, direLeRegimeDIci } from "../worldgen/politiqueEnVille";
 import { troneSuIci } from "../worldgen/troneEnVille";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
@@ -259,6 +262,18 @@ export function secretDuTrone(scene: SceneState | null): { name: string; text: s
   const trone = troneSuIci(page, scene.delaisDeNouvelles, scene.life?.cityId ?? null, scene.time.day * 24 + scene.time.hour);
   const trouble = phraseDuTrouble(trone);
   return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
+}
+
+/** V4-277 — qui fait la loi ici et ce qu'on y conteste, réservé au MJ. Un murmure reste un murmure : on n'en parle qu'à mi-voix. */
+export function secretDuPouvoir(scene: SceneState | null): { name: string; text: string }[] {
+  const h = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
+  const regime = direLeRegimeDIci(h);
+  if (!h || regime === null) return [];
+  const affaires = (h.politics?.contests ?? []).flatMap((c) => {
+    const cause = direLaCause(c);
+    return cause === null ? [] : [c.degree < SUPPLIQUE ? `À mi-voix seulement : ${cause[0]!.toLowerCase()}${cause.slice(1)}` : `Au grand jour (${NOM_DU_DEGRE[DEGRES[c.degree]!].toLowerCase()}) : ${cause[0]!.toLowerCase()}${cause.slice(1)}`];
+  });
+  return [{ name: "Le pouvoir", text: `${regime}${affaires.length > 0 ? ` ${affaires.join(" ")} Les gens d'ici prennent parti selon leur camp.` : ""} N'en parle que si l'on y vient.` }];
 }
 
 /**
