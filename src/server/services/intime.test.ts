@@ -63,6 +63,18 @@ describe("les usages demandés (V4-49)", () => {
     expect(revele.mock.calls[0]![1].facets).toContain("custom:arranged_by");
   });
 
+  it("V4-326 — les coutumes disent la foi du lieu et celles qu'on y admet, même sans usages connus", async () => {
+    const s = scene(null);
+    s.life!.settlement.history_present!.faiths = [
+      { id: "a", name: "Ordre du Soleil", family: null, share: 6, status: "first", ways: [] },
+      { id: "b", name: "Culte de la Lune", family: null, share: 2, status: "hidden", ways: [] },
+    ];
+    const faits = await suivre(s, "Quelles sont vos coutumes ?");
+    expect(faits).toHaveLength(1);
+    expect(faits[0]).toContain("Ordre du Soleil");
+    expect(faits[0]).not.toContain("Lune");
+  });
+
   it("une autre phrase, ou un monde sans usages connus, ne coûte rien", async () => {
     expect(await suivre(scene(STRICTE), "Je commande une bière.")).toEqual([]);
     expect(await suivre(scene(null), "Quelles sont vos coutumes ?")).toEqual([]);

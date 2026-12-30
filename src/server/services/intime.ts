@@ -12,6 +12,7 @@ import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { aisanceApparente } from "@/src/core/worldgen/condition";
 import { demandeEnMariage, demandeLesUsages, faitDeLaDemande, lienDeLaReponse, repondreALaDemande, usagesAppris } from "@/src/core/worldgen/demandeEnMariage";
 import { CLES_DES_USAGES, facetteDeLUsage, phrasesDesUsages, usagesConnus, usagesDeLIntime, type Usage, type UsagesDeLIntime } from "@/src/core/worldgen/intime";
+import { phraseDesFois } from "@/src/core/worldgen/lieuxDeCulte";
 import { estAdulteDIntimite, maturiteParDefaut, situationIntimeDe } from "@/src/core/worldgen/intimeEnVille";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -103,11 +104,15 @@ export async function suivreLIntime(supabase: TypedClient, p: TourIntime): Promi
   const demande = demandeEnMariage(p.texte);
   const curieux = !demande && demandeLesUsages(p.texte);
   const ici = demande || curieux ? usagesDuLieu(p.scene) : null;
-  if (!ici || p.scene.activeCombatId) return [];
+  if (p.scene.activeCombatId) return [];
   if (curieux) {
-    const nouveaux = await apprendre(supabase, p, ici.cityId, CLES_DES_USAGES);
-    return nouveaux.length === 0 ? [] : [`On explique au personnage les usages d'ici. ${phrasesDesUsages(ici.usages).join(" ")}`];
+    const { life } = p.scene;
+    // V4-326 : les coutumes disent aussi la foi du lieu, sans rien retenir : elle se redemande.
+    const foi = life && life.locationId === p.scene.locationId ? phraseDesFois(life.settlement.history_present?.faiths ?? []) : null;
+    const nouveaux = ici ? await apprendre(supabase, p, ici.cityId, CLES_DES_USAGES) : [];
+    return [...(ici && nouveaux.length > 0 ? [`On explique au personnage les usages d'ici. ${phrasesDesUsages(ici.usages).join(" ")}`] : []), ...(foi ? [foi] : [])];
   }
+  if (!ici) return [];
   return demanderEnMariage(supabase, p, ici);
 }
 
