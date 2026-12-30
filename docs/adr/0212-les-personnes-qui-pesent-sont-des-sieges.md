@@ -23,6 +23,14 @@ Les figures de l'histoire sont tirées après la simulation : personne n'a rien 
 6. **En deux temps** : d'abord le mobile (V4-362, ne change aucune histoire), puis les décisions (V4-268, après le banc).
 7. Réglage de monde `personnes` : `effacees` (défaut), `mobiles`, `decident`.
 
+## Amendement du 30 décembre : la voie de l'auteur
+
+L'auteur propose de mêler C et A selon le temps, et c'est désormais la recommandation :
+
+8. **Le passé** garde la voie C, et les figures y gagnent une **vie remontée à rebours** depuis les faits du journal, recalculée et jamais gardée (V4-362).
+9. **Le présent**, pour soixante personnes au plus près du personnage, passe à un vrai choix calculé à la saison, avec un fil de vie (V4-364). Leurs décisions s'écrivent comme des faits qui pèsent : toujours aucune couche.
+10. Un **banc court** (dix années jouées) garde ce présent décidé ; le réglage `personnes` gagne le cran `vivent`.
+
 ## Conséquences
 
 - Au cran `decident`, les histoires changent ; les fourchettes du banc doivent tenir sans retouche.

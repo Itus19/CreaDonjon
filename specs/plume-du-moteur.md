@@ -138,6 +138,10 @@ interface PhrasePrevue {
 }
 ```
 
+**Codé (V4-306)** : `src/core/plume/plan.ts` rend des éléments fondus ou seuls ; `direLaScene` les écrit l'un après l'autre et choisit alors les mentions, parce qu'elles dépendent de la phrase écrite juste avant. Une tournure jamais lue passe avant l'attaque différente.
+
+**Au combat (V4-313).** Le service compose sa ligne de chiffres et la donne au fait (`texte`) : la phrase d'origine d'un fait de combat, c'est elle, et elle ne s'écrit pas deux fois au journal. La plume n'en relit rien ; elle raconte d'après la marge, la part des points de vie et les circonstances. Ce qui a arrêté un coup (abri, bouclier, armure) ne se dit que si le total aurait suffi sans. Le texte est un événement à part, accroché au jet du tour, qui porte la mémoire des tournures récentes.
+
 ## 5. Les déductions sensibles (V4-307)
 
 Une déduction dit : « dans cet état, ce champ lexical est permis ».

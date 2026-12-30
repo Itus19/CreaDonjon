@@ -1,4 +1,4 @@
-# ☐ V4-357 — L'app installée télécharge et lance le moteur d'images · `M` · **avec modèle IA** · Modèle conseillé : Opus
+# ☐ V4-370 — L'app installée télécharge et lance le moteur d'images · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,6 +20,6 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 - [ ] Un téléchargement interrompu reprend.
 - [ ] L'installateur ne grossit pas du poids du modèle.
 
-**Dépend de.** V4-356, V4-5.
+**Dépend de.** V4-369, V4-5.
 
 **Ce qui a été fait** (à remplir à la clôture).

@@ -34,6 +34,9 @@ import { DAMAGE_TYPE_LABELS_FR, npcAttackFromAction, resoudreJetPnj } from "@/sr
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
+import { rangerLesFaits, ref } from "@/src/core/plume/fait";
+import { direLeChangement } from "@/src/server/services/faitsDuCombat";
+import { faitsRecueillis } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -899,8 +902,15 @@ export async function applyResolvedEffects(
     return { name: nameOf(who), ally: allie, hpMax: p?.hp_max ?? actors[who]?.hp.max ?? 0 };
   };
   const changes = applied.changes
-    .map((c) => (params.signedWrites ? describeChangeForPlayer(c, pourJoueur) : describeChange(c, nameOf)))
-    .filter((line): line is string => line !== null)
+    .flatMap((c) => {
+      const ligne = params.signedWrites ? describeChangeForPlayer(c, pourJoueur) : describeChange(c, nameOf);
+      if (ligne === null) return [];
+      if ((c.kind !== "hp" && c.kind !== "condition") || params.signedWrites) return [ligne];
+      // V4-313 : le fait de combat se range à côté de sa ligne, dans le recueil du tour solo ; à la table, il n'y en a pas.
+      const p = participants.find((x) => `participant:${x.id}` === c.who || (x.entity_id !== null && x.entity_id === c.who));
+      const pc = p ? p.entity_id !== null && pcEntityIds.has(p.entity_id) : c.who === params.actor?.entityId;
+      return [direLeChangement(c, ligne, { cible: ref(p ? `participant:${p.id}` : c.who, p?.label ?? nameOf(c.who), { estLePersonnage: pc }), allie: pc || p?.is_ally === true, acteur: actors[c.who] })];
+    })
     .concat(params.signedWrites ? concentrations.publiques : concentrations.mj);
   // V3.1-149 : les phrases que lisent les joueurs au journal.
   const changesPublics = params.signedWrites
@@ -925,7 +935,10 @@ export async function applyResolvedEffects(
     // bruts (PV d'un adversaire), seulement leurs phrases. Le MJ (journal à deux versions) garde les siens à part ;
     // un appel sans `gmJournal` (le tour solo, la sauvegarde d'un joueur sur son PJ) écrit tout, comme avant.
     // V3-B4 / V3-D4 : les phrases montrées à l'écran, écrites une fois, relues telles quelles par la narration et le fil.
-    const complet = { __v: 1, from_event: params.fromEventId, effects: params.effects, changes: applied.changes, persisted, changes_text: changes, hints_text: hints, ignored_text: ignored };
+    // V4-313 : les faits du tour solo. Jamais dans la version publique : ils portent la part des PV d'un adversaire (règle 5).
+    // Le tour des PNJ (sans `actor`) garde les siens dans son propre événement, dans l'ordre des coups.
+    const types = params.actor && params.combatId && !params.signedWrites && !params.gmJournal ? rangerLesFaits(faitsRecueillis().filter((t) => t.sorte === "pv" || t.sorte === "etat"), changes) : null;
+    const complet = { __v: 1, from_event: params.fromEventId, effects: params.effects, changes: applied.changes, persisted, changes_text: changes, hints_text: hints, ignored_text: ignored, ...(types ? { types } : {}) };
     const publique = { __v: 1, from_event: params.fromEventId, persisted, changes_text: changesPublics, hints_text: hints, ignored_text: ignored };
     const application = params.signedWrites
       ? { publique: publique as unknown as Json, mj: null }

@@ -1,4 +1,6 @@
 import "server-only";
+import { partDesPv, refDeLigne } from "@/src/server/services/faitsDuCombat";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { cauchemarDeLaHorde } from "@/src/server/services/rodeurEnCombat";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -376,7 +378,18 @@ async function porterLesCoups(
       }
       touche = fenetre.touche;
     }
-    faits.push(`${phrase}${verdictDuCoup({ touche, ca: pj.ac, critique: jet.critique, degats: jet.degats, types })}`);
+    const ligne = `${phrase}${verdictDuCoup({ touche, ca: pj.ac, critique: jet.critique, degats: jet.degats, types })}`;
+    const part = touche ? partDesPv(jet.degats, pj.hp_max) : undefined;
+    faits.push(
+      touche === null
+        ? ligne
+        : dire({
+            sorte: "coup", texte: ligne, acteur: refDeLigne(p, pj.entity_id), cible: refDeLigne(pj, pj.entity_id), moyen: { cle: jet.typesPortes[0] ?? "", nom: attaque.name },
+            issue: touche ? (jet.critique ? "critique" : "reussite") : jet.touche ? "echec" : jet.naturel === 1 ? "fumble" : "echec",
+            mesures: { total: jet.total, de: jet.naturel, ...(pj.ac !== null ? { dd: pj.ac } : {}), ...(touche && jet.degats > 0 ? { degats: jet.degats } : {}), ...(part !== undefined ? { part_pv: part } : {}) },
+            circonstances: ["saigne", ...(jet.touche && !touche ? (["pare"] as const) : [])],
+          })
+    );
     if (touche && jet.degats > 0) blesser(jet.degats);
   }
   if (effets.length === 0) return faits;

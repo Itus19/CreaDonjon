@@ -188,8 +188,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       graine,
       scene: apres,
       gestesDesPresents: tires.faits.map((f) => ({ ...f, genre: presents.find((x) => x.id === f.id)?.su?.genre ?? "inconnu", reprises: reprises.get(f.id) ?? [] })),
+      // V4-313 : le coup qui a fini le combat est déjà raconté, avec son issue.
       gestes: (ici) =>
-        gestesDuTour({ phrase: p.text, presents, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, presents), bouge: ici === null ? null : { ou: ici }, detail: p.detail ?? {} }),
+        combatRaconte(p.detail) ? [] : gestesDuTour({ phrase: p.text, presents, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, presents), bouge: ici === null ? null : { ou: ici }, detail: p.detail ?? {} }),
       presents,
       // Une bête, un compagnon ou quelqu'un d'inconscient est là aussi : leur compte serait faux, il ne se dit pas.
       presences: appele || ids.length !== autres.length || presents.length !== ids.length + esquissesIci(scene).length ? null : presents.length,
@@ -262,6 +263,11 @@ async function surprendre(supabase: TypedClient, p: ParamsPresentsDuTour, t: Par
 export async function faitsDesPresents(supabase: TypedClient, sessionId: string, eventId: string): Promise<string[]> {
   const event = await findEventDuTour(supabase, sessionId, "rule_application", eventId);
   return phrases((event?.payload as { faits?: unknown } | null)?.faits);
+}
+
+function combatRaconte(detail: Record<string, unknown> | undefined): boolean {
+  const intent = detail?.intent as { kind?: unknown; target_id?: unknown } | undefined;
+  return (intent?.kind === "weapon_attack" || intent?.kind === "weapon_damage") && typeof intent.target_id === "string" && intent.target_id.startsWith("participant:");
 }
 
 const phrases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);

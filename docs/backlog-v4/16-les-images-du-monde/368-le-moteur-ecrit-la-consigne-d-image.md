@@ -1,4 +1,4 @@
-# ☐ V4-355 — Le moteur écrit la consigne d'image : d'une page à une phrase, sans IA · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-354)
+# ☐ V4-368 — Le moteur écrit la consigne d'image : d'une page à une phrase, sans IA · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-367)
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -20,6 +20,6 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 - [ ] Un trait absent de l'entrée n'apparaît jamais dans la consigne.
 - [ ] `npm run test:core` passe.
 
-**Dépend de.** V4-354.
+**Dépend de.** V4-367.
 
 **Ce qui a été fait** (à remplir à la clôture).
