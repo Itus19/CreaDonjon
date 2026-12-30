@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 236 | 8 | 95 | 339 | 70 % |
+| Sorts | 237 | 7 | 95 | 339 | 70 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 834 | 193 | 463 | 1490 | 56 % |
+| **Ensemble** | 835 | 192 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 19 |
+| `other` (Autre) | 18 |
 
 ## Règles concernées, par brique
 
@@ -298,7 +298,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 19
+### `other` (Autre) — 18
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
@@ -310,7 +310,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
-- Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
@@ -325,13 +324,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 5
+### Sorts non jouables, niveaux 0 à 3 — 4
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 2 : Lévitation (`levitate`), partielle
-- niveau 2 : Croissance d’épines (`spike-growth`), partielle
 
 ## Par classe et par niveau
 
@@ -427,7 +425,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 74 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 76 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 77 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -449,7 +447,7 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 76 jouable(s) sur 111
 |---:|---:|---:|---:|
 | 0 | 9 | 9 | 100 % |
 | 1 | 17 | 17 | 100 % |
-| 2 | 16 | 17 | 94 % |
+| 2 | 17 | 17 | 100 % |
 | 3 | 12 | 12 | 100 % |
 | 4 | 8 | 17 | 47 % |
 | 5 | 3 | 14 | 21 % |
@@ -535,7 +533,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 28 jouable(s) sur 34
 
 ### Rôdeur
 
-aptitudes : 22 jouable(s) sur 22 ; sorts : 31 jouable(s) sur 38
+aptitudes : 22 jouable(s) sur 22 ; sorts : 32 jouable(s) sur 38
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -560,7 +558,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 31 jouable(s) sur 38
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 1 | 12 | 12 | 100 % |
-| 2 | 10 | 11 | 91 % |
+| 2 | 11 | 11 | 100 % |
 | 3 | 9 | 9 | 100 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 0 | 2 | 0 % |
