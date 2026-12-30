@@ -250,7 +250,13 @@ La **façon de prononcer** est un seul trait, `personality.speech.voice`, tiré 
 
 Le `s` final, le plus souvent muet, et le `s` entre deux voyelles, qui sonne déjà `z`, ne bougent pas.
 
-Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de lettres, à une place du mot) : deux ou trois par peuple, tirées de la graine du monde avec sa langue de nommage (V4-40), jamais stockées. L'accent ne s'écrit que si la personne n'est pas de la contrée où se tient le personnage.
+**L'accent d'un peuple** (V4-310, `accents.ts`) est du même moule : deux ou trois règles d'une liste fermée de treize (`src/i18n/plume/accentsFr.ts` : le r roulé « rr », « w » pour « v », « ch » pour « j », « ou » pour « u », un h soufflé, une finale avalée…), tirées de la graine du monde, plus souvent celles que sa langue de nommage porte (V4-37). Deux peuples d'un monde n'ont jamais les mêmes. Un mot prend une règle au plus. Rien n'est stocké.
+
+L'accent ne s'écrit que s'il est étranger ici : la personne n'habite pas cette ville (elle a sa place dans une autre, ou elle loge ou passe), et son peuple n'est pas le plus nombreux du lieu. Sur la route, ou quand on ne sait pas d'où elle vient, rien. Une personne qui passait, ancrée puis retrouvée ailleurs, n'a plus d'attache connue et perd son accent.
+
+Chaque peuple a aussi quatre mots de chez lui (un salut, un juron, « oui », « l'étranger »), nommés dans sa langue. Qui parle familièrement les laisse échapper : au salut toujours, ailleurs une réplique sur trois (une sur six en `legeres`), à une place où le sens se devine.
+
+L'accent et la façon de prononcer partagent la limite de lisibilité : à deux, l'accent en prend la moitié. Au réglage `non`, l'incise dit « L'accent n'est pas d'ici. ».
 
 **La limite de lisibilité** : un mot touché sur trois dans une réplique (arrondi au-dessus, pour qu'une phrase courte garde la voix) ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six, un bégaiement sur dix, une virgule sur deux et une seule phrase criée. Au réglage `non`, la réplique est intacte et une phrase sans accord suit les guillemets (« C'est dit en zozotant. »), à la première réponse d'une conversation seulement.
 

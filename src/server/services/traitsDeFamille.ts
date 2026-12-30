@@ -8,7 +8,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 import { zCharacterBlockData, type CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { infoboxValueText, zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { especeDe, especesDeLEnfant, type EspecesDUnePersonne } from "@/src/core/worldgen/especes";
 import { deriveSeed } from "@/src/core/worldgen/seed";
@@ -119,21 +119,17 @@ export async function heritagesDesGens(supabase: TypedClient, params: { worldId:
 }
 
 /**
- * V4-32 — Dans quels peuples tirer chaque personne : ceux de la ville où elle
- * a sa place (`located_in`, sinon `works_at`), pas de celle où on la
- * rencontre. `ici` : ceux de la ville de la scène, pour qui n'a de place
- * nulle part.
+ * La ville où chaque personne a sa place (`located_in`, sinon `works_at`), pas
+ * celle où on la rencontre : `ici`, une autre, ou `null` quand sa place n'est
+ * dans aucune ville. Absente : elle n'a de place nulle part.
  *
  * Coût : une lecture des relations ; deux de plus (lieux emboîtés, blocs
  * « Ville ») seulement si quelqu'un vient d'ailleurs.
  */
-async function peuplesDesGens(
+export async function villesDesGens(
   supabase: TypedClient,
   params: { worldId: string; scene: SceneState | null; ids: string[] }
-): Promise<{ chezEux: Map<string, PersonneATirer["peuples"]>; ici: PersonneATirer["peuples"] }> {
-  const life = params.scene?.life;
-  const graine = deriveSeed(0, params.worldId);
-  const ici = life ? repartitionsDeLaVille(life.settlement, { graine, cle: life.cityId ?? params.worldId }) : [];
+): Promise<Map<string, "ici" | { cle: string; ville: SettlementBlockData } | null>> {
   const attaches = await listRelationsOfTypesFromSources(supabase, { worldId: params.worldId, relationTypes: ["located_in", "works_at"], sourceIds: params.ids });
   const lieuDe = new Map(
     params.ids.flatMap((id) => {
@@ -142,9 +138,10 @@ async function peuplesDesGens(
       return lieu ? [[id, lieu] as const] : [];
     })
   );
-  const dIci = (lieu: string) => lieu === params.scene?.locationId || lieu === life?.cityId;
+  const cityId = params.scene?.life?.cityId;
+  const dIci = (lieu: string) => lieu === params.scene?.locationId || lieu === cityId;
   const ailleurs = [...new Set(lieuDe.values())].filter((l) => !dIci(l));
-  const parLieu = new Map<string, PersonneATirer["peuples"]>();
+  const parLieu = new Map<string, { cle: string; ville: SettlementBlockData }>();
   if (ailleurs.length > 0) {
     const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
     const chaines = new Map(ailleurs.map((l) => [l, placeChain(l, edges)]));
@@ -152,17 +149,27 @@ async function peuplesDesGens(
     for (const [lieu, chaine] of chaines) {
       const cle = chaine.find((id) => villes.some((b) => b.entity_id === id));
       const ville = zSettlementBlockData.safeParse(villes.find((b) => b.entity_id === cle)?.data);
-      if (cle && ville.success) parLieu.set(lieu, repartitionsDeLaVille(ville.data, { graine, cle }));
+      if (cle && ville.success) parLieu.set(lieu, { cle, ville: ville.data });
     }
   }
+  return new Map([...lieuDe].map(([id, lieu]) => [id, dIci(lieu) ? "ici" : (parLieu.get(lieu) ?? null)]));
+}
+
+/**
+ * V4-32 — Dans quels peuples tirer chaque personne : ceux de sa ville.
+ * `ici` : ceux de la ville de la scène, pour qui n'a de place nulle part.
+ */
+async function peuplesDesGens(
+  supabase: TypedClient,
+  params: { worldId: string; scene: SceneState | null; ids: string[] }
+): Promise<{ chezEux: Map<string, PersonneATirer["peuples"]>; ici: PersonneATirer["peuples"] }> {
+  const life = params.scene?.life;
+  const graine = deriveSeed(0, params.worldId);
+  const ici = life ? repartitionsDeLaVille(life.settlement, { graine, cle: life.cityId ?? params.worldId }) : [];
+  const villes = await villesDesGens(supabase, params);
   return {
     ici,
-    chezEux: new Map(
-      [...lieuDe].flatMap(([id, lieu]) => {
-        const peuples = parLieu.get(lieu) ?? (dIci(lieu) ? ici : undefined);
-        return peuples ? [[id, peuples] as const] : [];
-      })
-    ),
+    chezEux: new Map([...villes].flatMap(([id, v]) => (v === null ? [] : [[id, v === "ici" ? ici : repartitionsDeLaVille(v.ville, { graine, cle: v.cle })] as const]))),
   };
 }
 

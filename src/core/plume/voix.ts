@@ -1,6 +1,8 @@
 import type { Rng } from "../dice/rng";
 import { SeededRng } from "../dice/rng";
+import { INCISE_ACCENT_ET_VOIX_FR, INCISE_ACCENT_FR } from "@/src/i18n/plume/accentsFr";
 import { FACONS_FR, INCISE_FR, NOMBRES_FR, VOIX_CONTRAIRES_FR } from "@/src/i18n/plume/voixFr";
+import { prononcer, type Accent } from "./accents";
 
 /**
  * V4-309 (ADR 0198, `specs/plume-du-moteur.md` §9) — Les voix : une façon de
@@ -122,22 +124,24 @@ const CONSONNE = /^[bcdfgkmnpqrstvxz]/iu;
 const compter = (mots: readonly Mot[]) => mots.reduce((n, m) => n + m.mot.split(/\s+/u).length, 0);
 const minuscule = (m: Mot | undefined) => m?.mot.toLowerCase() ?? "";
 
+/** Combien de mots on peut toucher, accent et façon ensemble. */
+const limite = (segments: readonly Segment[], reglage: Ecrite) => Math.ceil(compter(enMots(segments).mots) / (reglage === "marquees" ? 3 : 6));
+
 /** Garde, parmi les mots qu'un filtre toucherait, les plus courts : les mots longs portent le sens. */
-function choisir(mots: readonly Mot[], touchables: readonly number[], reglage: Ecrite): number[] {
-  const max = Math.ceil(compter(mots) / (reglage === "marquees" ? 3 : 6));
+function choisir(mots: readonly Mot[], touchables: readonly number[], max: number): number[] {
   return [...touchables].sort((a, b) => mots[a]!.mot.length - mots[b]!.mot.length || a - b).slice(0, max);
 }
 
-function remplacer(segments: readonly Segment[], reglage: Ecrite, f: (mot: string) => string): string {
+function remplacer(segments: readonly Segment[], max: number, f: (mot: string) => string): string {
   const { tete, mots } = enMots(segments);
-  const pris = new Set(choisir(mots, mots.flatMap((m, i) => (!m.protege && f(m.mot) !== m.mot ? [i] : [])), reglage));
+  const pris = new Set(choisir(mots, mots.flatMap((m, i) => (!m.protege && f(m.mot) !== m.mot ? [i] : [])), max));
   return recoller(tete, mots.map((m, i) => (pris.has(i) ? { ...m, mot: f(m.mot) } : m)));
 }
 
 /** La fin d'un mot après une consonne : « rendre » → « rend' ». Ni « parle » ni « terre », qui y perdraient leur son. */
 const avalee = (mot: string) => mot.replace(/(?<=[bcdfgptv])[rl]es?$/iu, "'");
 
-function manger(segments: readonly Segment[], reglage: Ecrite): string {
+function manger(segments: readonly Segment[], max: number): string {
   const { tete, mots } = enMots(segments);
   const colle = (i: number) => mots[i]!.suite === " " && mots[i + 1] !== undefined && !mots[i + 1]!.protege;
   const nElide = (m: Mot | undefined) => m !== undefined && !m.protege && /^n['’]\p{L}/iu.test(m.mot) && !/^n['’]importe/iu.test(m.mot);
@@ -154,7 +158,7 @@ function manger(segments: readonly Segment[], reglage: Ecrite): string {
     const court = avalee(m.mot);
     return court !== m.mot ? { ...m, mot: court } : null;
   };
-  const pris = new Set(choisir(mots, mots.flatMap((_, i) => (essayer(i) ? [i] : [])), reglage));
+  const pris = new Set(choisir(mots, mots.flatMap((_, i) => (essayer(i) ? [i] : [])), max));
   const rendus = mots.map((m, i) => (pris.has(i) ? essayer(i)! : m));
   for (const i of pris) if (nElide(mots[i + 1]) && ["je", "ce"].includes(minuscule(mots[i]))) rendus[i + 1] = { ...mots[i + 1]!, mot: mots[i + 1]!.mot.slice(2) };
   // « Ne » tombé en tête : la majuscule passe au mot suivant.
@@ -162,12 +166,12 @@ function manger(segments: readonly Segment[], reglage: Ecrite): string {
   return recoller(tete, rendus);
 }
 
-function begayer(segments: readonly Segment[], reglage: Ecrite, graine: number): string {
+function begayer(segments: readonly Segment[], reglage: Ecrite, max: number, graine: number): string {
   const { tete, mots } = enMots(segments);
   const rng = new SeededRng(graine);
   const reste = mots.flatMap((m, i) => (!m.protege && m.mot.length > 1 && /^[bcdfgjklmnpqrstv]/iu.test(m.mot) ? [i] : []));
   const pris = new Set<number>();
-  for (let n = Math.max(1, Math.floor(compter(mots) / (reglage === "marquees" ? 5 : 10))); n > 0 && reste.length > 0; n--) pris.add(reste.splice(rng.nextInt(reste.length), 1)[0]!);
+  for (let n = Math.min(max, Math.max(1, Math.floor(compter(mots) / (reglage === "marquees" ? 5 : 10)))); n > 0 && reste.length > 0; n--) pris.add(reste.splice(rng.nextInt(reste.length), 1)[0]!);
   return recoller(
     tete,
     mots.map((m, i) => {
@@ -212,16 +216,16 @@ function murmurer(segments: readonly Segment[]): string {
   return `… ${segments[0]?.protege ? texte : texte.charAt(0).toLocaleLowerCase("fr") + texte.slice(1)}`;
 }
 
-function filtrer(segments: readonly Segment[], f: FaconDePrononcer, reglage: Ecrite, graine: number): string {
+function filtrer(segments: readonly Segment[], f: FaconDePrononcer, reglage: Ecrite, max: number, graine: number): string {
   switch (f) {
     case "lisp":
-      return remplacer(segments, reglage, (m) => siffler(m, "z", true));
+      return remplacer(segments, max, (m) => siffler(m, "z", true));
     case "hushing":
-      return remplacer(segments, reglage, (m) => siffler(m, "ch", false));
+      return remplacer(segments, max, (m) => siffler(m, "ch", false));
     case "stutter":
-      return begayer(segments, reglage, graine);
+      return begayer(segments, reglage, max, graine);
     case "clipped":
-      return manger(segments, reglage);
+      return manger(segments, max);
     case "halting":
       return hacher(segments, reglage);
     case "loud":
@@ -231,6 +235,20 @@ function filtrer(segments: readonly Segment[], f: FaconDePrononcer, reglage: Ecr
     case "nasal":
       return segments.map((s) => s.texte).join("");
   }
+}
+
+/** Les façons qui récrivent des mots : elles partagent la limite avec l'accent. */
+const TOUCHE_DES_MOTS: ReadonlySet<FaconDePrononcer> = new Set(["lisp", "hushing", "stutter", "clipped"]);
+
+/** L'accent d'abord (§9) ; rend des segments, pour que la façon passe dessus, et le nombre de mots touchés. */
+function accentuer(segments: readonly Segment[], accent: Accent, max: number): { segments: Segment[]; touches: number } {
+  const { tete, mots } = enMots(segments);
+  const pris = new Set(choisir(mots, mots.flatMap((m, i) => (!m.protege && prononcer(m.mot, accent) !== m.mot ? [i] : [])), max));
+  const rendus = mots.flatMap((m, i): Segment[] => [
+    { texte: pris.has(i) ? prononcer(m.mot, accent) : m.mot, protege: m.protege },
+    ...(m.suite ? [{ texte: m.suite, protege: false }] : []),
+  ]);
+  return { segments: tete ? [{ texte: tete, protege: false }, ...rendus] : rendus, touches: pris.size };
 }
 
 /** Que l'écriture ne montre pas, ou pas assez : l'incise la dit à tous les réglages. */
@@ -243,9 +261,26 @@ export interface RepliqueDite {
   incise: string | null;
 }
 
-/** La réplique (sans ses guillemets) telle que cette voix la prononce. `premiere` : on entend la personne pour la première fois de la conversation. */
-export function direAvecSaVoix(p: { texte: string; facon: FaconDePrononcer | null; noms: readonly string[]; reglage: VoixEcrites; graine: number; premiere: boolean }): RepliqueDite {
-  if (!p.facon) return { texte: p.texte, incise: null };
-  const incise = p.premiere && (p.reglage === "non" || SE_DIT.has(p.facon)) ? INCISE_FR.replace("{facon}", FACONS_FR[p.facon]) : null;
-  return { texte: p.reglage === "non" ? p.texte : filtrer(segmenter(p.texte, p.noms), p.facon, p.reglage, p.graine), incise };
+/** La phrase qui dit ce que l'écriture ne montre pas. */
+function inciseDe(facon: FaconDePrononcer | null, accent: Accent | null, reglage: VoixEcrites): string | null {
+  const dite = facon && (reglage === "non" || SE_DIT.has(facon)) ? FACONS_FR[facon] : null;
+  if (accent && reglage === "non") return dite ? INCISE_ACCENT_ET_VOIX_FR.replace("{facon}", dite) : INCISE_ACCENT_FR;
+  return dite ? INCISE_FR.replace("{facon}", dite) : null;
+}
+
+/**
+ * La réplique (sans ses guillemets) telle que cette voix la prononce : l'accent
+ * (V4-310, seulement s'il est étranger ici), puis la façon. `premiere` : on
+ * entend la personne pour la première fois de la conversation.
+ */
+export function direAvecSaVoix(p: { texte: string; facon: FaconDePrononcer | null; accent?: Accent | null; noms: readonly string[]; reglage: VoixEcrites; graine: number; premiere: boolean }): RepliqueDite {
+  const accent = p.accent ?? null;
+  if (!p.facon && !accent) return { texte: p.texte, incise: null };
+  const incise = p.premiere ? inciseDe(p.facon, accent, p.reglage) : null;
+  if (p.reglage === "non") return { texte: p.texte, incise };
+  const nets = segmenter(p.texte, p.noms);
+  const max = limite(nets, p.reglage);
+  const partage = p.facon !== null && TOUCHE_DES_MOTS.has(p.facon);
+  const dits = accent ? accentuer(nets, accent, partage ? Math.floor(max / 2) : max) : { segments: nets, touches: 0 };
+  return { texte: p.facon ? filtrer(dits.segments, p.facon, p.reglage, max - dits.touches, p.graine) : dits.segments.map((s) => s.texte).join(""), incise };
 }
