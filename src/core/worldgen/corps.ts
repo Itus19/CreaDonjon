@@ -54,7 +54,7 @@ export const DROIT_COMMUN: Partial<Record<GenreDeCorps, { guerre: number; usages
 /** §3.4 — les ligues : des corps qui ont une règle et des membres, non des maisons d'une même institution. */
 export const LIGUES: ReadonlySet<GenreDeCorps> = new Set(["merchant_league", "defence_league", "federation", "union", "sanctuary_peace", "gods_truce", "diet", "congress", "arbitration"]);
 
-export const FINS_DE_CORPS = ["schism", "lost_faith", "seized", "peace", "council_broken", "trade_ruined", "magic_banned", "purged", "charter_withdrawn", "bankrupt", "counter_lost", "shrine_fallen", "scattered", "swallowed", "hegemon", "federated", "pact_lost", "crowns_parted", "crowns_merged", "church_fallen", "guarantor_weak", "arbiter_at_war", "dissolved"] as const;
+export const FINS_DE_CORPS = ["schism", "lost_faith", "seized", "peace", "council_broken", "trade_ruined", "magic_banned", "purged", "charter_withdrawn", "bankrupt", "counter_lost", "shrine_fallen", "scattered", "swallowed", "hegemon", "federated", "pact_lost", "crowns_parted", "crowns_merged", "church_fallen", "guarantor_weak", "arbiter_at_war", "dissolved", "decreed"] as const;
 export type FinDeCorps = (typeof FINS_DE_CORPS)[number];
 
 export const PHRASE_DE_LA_FIN_D_UN_CORPS: Record<FinDeCorps, string> = {
@@ -81,6 +81,7 @@ export const PHRASE_DE_LA_FIN_D_UN_CORPS: Record<FinDeCorps, string> = {
   guarantor_weak: "Son garant n'est plus assez fort pour la faire respecter.",
   arbiter_at_war: "L'arbitre a pris les armes à son tour.",
   dissolved: "Ses membres se sont dispersés.",
+  decreed: "On en a décidé ainsi.",
 };
 
 /** Le plafond d'un monde ; au-delà, rien ne naît tant que rien n'est mort. */

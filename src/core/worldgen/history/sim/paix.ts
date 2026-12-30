@@ -31,6 +31,6 @@ export function apresLaPaix(state: WorldSimState, a: number, b: number, sansVain
     for (const i of villes) s.asservis[i]! /= 2;
     state.economie.tresor[siens]! -= PRIX_DU_RACHAT;
     state.economie.tresor[chez]! += PRIX_DU_RACHAT;
-    signer(state, { genre: "ransom", membres: [siens, chez], contre: -1 }, null, year, { kind: "pacte", because: [paixId] }, emit);
+    signer(state, { genre: "ransom", membres: [siens, chez], contre: -1 }, null, year, [paixId], emit);
   }
 }

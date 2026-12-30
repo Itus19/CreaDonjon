@@ -54,7 +54,8 @@ import { loiDeLaVille, type LoiDeLaVille } from "@/src/core/worldgen/loi";
 import { NOIR_FR } from "@/src/i18n/marcheNoirFr";
 import { lotsInterdits } from "@/src/server/services/contrebande";
 import { avecLaLoiDesDrogues, peageDeLaPorte } from "@/src/core/economie/politiques";
-import { presentDe } from "@/src/core/worldgen/history/present";
+import { exempteDePeage } from "@/src/core/worldgen/diplomatieEnVille";
+import { capitaleDuMaitre, presentDe } from "@/src/core/worldgen/history/present";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { totalValueCp } from "@/src/core/rules/currency";
 import { changeCurrency, readInventorySnapshot } from "@/src/server/services/inventoryActions";
@@ -422,7 +423,7 @@ export async function preparerLaRoute(
     const dernier = pas.voyage.troncons[pas.voyage.troncons.length - 1];
     const porte = lieu
       ? await passerLaPorte(supabase, {
-          lieu, siteId: pas.voyage.destinationSiteId, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId,
+          lieu, siteId: pas.voyage.destinationSiteId, venuDe: dernier?.from ?? null, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId,
           parLaMer: dernier?.kind === "sea", enDouce: pas.voyage.enDouce === true, jetDeRuse: (avantage) => p.jetDeCompetence(p.ruse ?? "deception", avantage),
         })
       : null;
@@ -453,7 +454,7 @@ export async function preparerLaRoute(
 async function passerLaPorte(
   supabase: TypedClient,
   p: {
-    lieu: string; siteId: string; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string;
+    lieu: string; siteId: string; /** La dernière ville traversée. */ venuDe: string | null; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string;
     parLaMer: boolean; enDouce: boolean; jetDeRuse: (avantage: "normal" | "disadvantage") => number;
   }
 ): Promise<{ faits: string[]; contrebande?: { loi: LoiDeLaVille; lots: number } }> {
@@ -462,9 +463,14 @@ async function passerLaPorte(
   if (ville && !ville.success) console.error("Bloc settlement illisible, le péage suit l'État", p.lieu, ville.error.issues.slice(0, 3));
   const present = presentDe(p.siteId, p.history);
   const politiques = avecLaLoiDesDrogues((ville?.success ? ville.data.policies : undefined) ?? present?.politiques ?? [], present?.vice?.statuts);
-  const prix = p.parLaMer ? 0 : peageDeLaPorte(politiques, p.avecDesBetes);
+  const peage = p.parLaMer ? 0 : peageDeLaPorte(politiques, p.avecDesBetes);
+  // V4-279 : qui vient d'un pays aux péages communs les a déjà payés.
+  const etat = peage > 0 && present?.diplomatie && p.venuDe ? capitaleDuMaitre(p.history, p.venuDe)?.stateId : undefined;
+  const franchise = etat === undefined ? null : exempteDePeage(present!.diplomatie!, etat);
+  const prix = franchise === null ? peage : 0;
+  const libre = franchise === null ? [] : [`À la porte de la ville, la garde ne demande rien au personnage : on ne paie qu'une fois pour traverser ces terres (${franchise}).`];
   const caches = ville?.success && politiques.some((x) => x.policy === "ban") ? lotsInterdits((await readInventorySnapshot(supabase, p.entityId))?.items ?? [], politiques) : [];
-  if (prix === 0 && caches.length === 0) return { faits: [] };
+  if (prix === 0 && caches.length === 0) return { faits: libre };
 
   const loi = ville?.success ? loiDeLaVille(ville.data) : null;
   const lots = caches.reduce((n, l) => n + l.qty, 0);
@@ -472,7 +478,7 @@ async function passerLaPorte(
     repression: loi?.zele ?? 0.5, lotsInterdits: lots, peage: prix > 0, enDouce: p.enDouce, avecDesBetes: p.avecDesBetes,
     tirage: serverRng.nextInt(1_000) / 1_000, total: p.jetDeRuse(p.enDouce ? "normal" : "disadvantage"),
   });
-  const faits: string[] = [];
+  const faits: string[] = [...libre];
   if (issue.interdit === "libre") faits.push(note(NOIR_FR.porteLibre));
   if (issue.interdit === "cachee") faits.push(note(NOIR_FR.porteCachee));
   if (issue.interdit === "pris") faits.push(note(NOIR_FR.portePrise(caches.map((l) => l.label))));

@@ -61,7 +61,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
     const ouvert = d.pactes.find((p) => p.genre === "defence" && p.contre === v && p.membres.length < MEMBRES_MAX && p.membres.every((x) => vit(x) && signable(x)));
     if (ouvert) {
       ouvert.membres.push(e);
-      signer(state, ouvert, e, year, { kind: "pacte", because: [ouvert.id, ...cause] }, emit);
+      signer(state, ouvert, e, year, [ouvert.id, ...cause], emit);
       continue;
     }
     if (d.pactes.length >= PACTES_MAX) continue;
@@ -74,7 +74,7 @@ export function stepDiplomatie(state: WorldSimState, year: number, graine: numbe
     }
     if (avec < 0) continue;
     const pacte = { genre: "defence" as const, membres: [e, avec], contre: v };
-    const id = signer(state, pacte, null, year, { kind: "pacte", because: [...new Set([...cause, ...causeDeLaPeur(state, avec, v)])] }, emit);
+    const id = signer(state, pacte, null, year, [...new Set([...cause, ...causeDeLaPeur(state, avec, v)])], emit);
     d.pactes.push({ ...pacte, id, depuis: year });
   }
 }
@@ -86,8 +86,8 @@ function finir(state: WorldSimState, p: PacteSim, year: number, tp: TravailPolit
   const S = state.states.length;
   const fini = () => !state.diplomatie!.pactes.includes(p);
   const chute = (e: number) => (state.states[e]!.mort === null ? [] : [eventId("state_fall", state.states[e]!.mort!, state.states[e]!.id)]);
-  // §3.4 : une ligue survit à l'ennemi qui l'a fait naître, et à la peur.
-  const ligue = ligueDuPacte(state, p.id) !== undefined;
+  // §3.4 : une ligue survit à l'ennemi qui l'a fait naître, et à la peur ; ce que le MJ a écrit aussi.
+  const ligue = p.ecrit !== undefined || ligueDuPacte(state, p.id) !== undefined;
   if (ligue && p.contre >= 0 && !vit(p.contre)) p.contre = -1;
   if (!ligue && !vit(p.contre)) return void rompre(state, p, null, "enemy_gone", year, chute(p.contre), emit);
   for (const m of [...p.membres]) {

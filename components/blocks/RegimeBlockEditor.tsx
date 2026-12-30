@@ -5,6 +5,9 @@ import { BoutonPetit } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
 import { REGIME_AGGREGATES, type InterestGroup, type InterestNorm, type RegimeAggregate, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { motDeLAxe } from "@/src/core/worldgen/direLaContestation";
+import { CATALOGUE_DES_CORPS } from "@/src/core/worldgen/corps";
+import { CORPS_A_POSER, PACTES_A_POSER, type CorpsAPoser, type CorpsEcrit, type PacteAPoser, type PacteEcrit } from "@/src/core/worldgen/diplomatieEnVille";
+import { CATALOGUE_DES_PACTES } from "@/src/core/worldgen/pactes";
 import { LOIS_A_POSER, type PouvoirEcrit } from "@/src/core/worldgen/politiqueEnVille";
 import { AXES_DU_REGIME, CLES_D_AXES, type AxeDuRegime } from "@/src/core/worldgen/regimeAxes";
 import { TRACES } from "@/src/core/worldgen/reponses";
@@ -38,12 +41,19 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
   // V4-277 : le pouvoir écrit à la main ; tout laissé à l'histoire, le champ disparaît du bloc.
   const pouvoir = data.power ?? { axes: {}, laws: [] };
   const majPouvoir = (p: PouvoirEcrit) => {
-    onChange({ ...data, power: Object.values(p.axes).every((v) => v === undefined) && p.laws.length === 0 ? undefined : p });
+    onChange({ ...data, power: Object.values(p.axes).every((v) => v === undefined) && p.laws.length === 0 && !p.pacts?.length && !p.bodies?.length ? undefined : p });
   };
   const majAxe = (axe: AxeDuRegime, valeur: string) => {
     const axes = { ...pouvoir.axes, [axe]: valeur === "" ? undefined : valeur } as PouvoirEcrit["axes"];
     majPouvoir({ ...pouvoir, axes });
   };
+  // V4-279 : les pactes de cet État et les corps qui siègent ici.
+  const pactes = pouvoir.pacts ?? [];
+  const majPactes = (liste: PacteEcrit[]) => majPouvoir({ ...pouvoir, pacts: liste });
+  const corps = pouvoir.bodies ?? [];
+  const majCorps = (liste: CorpsEcrit[]) => majPouvoir({ ...pouvoir, bodies: liste });
+  const corpsLibres = CORPS_A_POSER.filter((k) => !corps.some((c) => c.body === k));
+  const majuscule = (s: string) => `${s[0]!.toUpperCase()}${s.slice(1)}`;
   const loisLibres = LOIS_A_POSER.filter((k) => !pouvoir.laws.some((l) => l.law === k));
 
   return (
@@ -189,6 +199,50 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
             <BoutonPetit onClick={() => majPouvoir({ ...pouvoir, laws: [...pouvoir.laws, { law: loisLibres[0]!, posed: true }] })}>{t("ajouterLoi")}</BoutonPetit>
           </div>
         )}
+        <span className="text-xs text-ink-soft">
+          {t("alliances")} · {t("aideAlliances")}
+        </span>
+        {pactes.map((p, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_7rem_auto] items-end gap-2">
+            <select aria-label={t("pacte")} value={p.pact} onChange={(e) => majPactes(remplacerA(pactes, i, { ...p, pact: e.target.value as PacteAPoser }))} className={CHAMP}>
+              {PACTES_A_POSER.map((k) => (
+                <option key={k} value={k}>
+                  {majuscule(CATALOGUE_DES_PACTES[k].nom)}
+                </option>
+              ))}
+            </select>
+            <input aria-label={t("avecQui")} placeholder={t("avecQui")} value={p.with} onChange={(e) => majPactes(remplacerA(pactes, i, { ...p, with: e.target.value }))} className={CHAMP} />
+            <select aria-label={t("sensPacte")} value={p.posed ? "tient" : "rompu"} onChange={(e) => majPactes(remplacerA(pactes, i, { ...p, posed: e.target.value === "tient" }))} className={CHAMP}>
+              <option value="tient">{t("tient")}</option>
+              <option value="rompu">{t("rompu")}</option>
+            </select>
+            <button type="button" onClick={() => majPactes(retirerA(pactes, i))} className="pb-2 text-xs text-danger hover:underline">
+              {t("retirer")}
+            </button>
+          </div>
+        ))}
+        {corps.map((c, i) => (
+          <div key={c.body} className="grid grid-cols-[1fr_7rem_auto] items-end gap-2">
+            <select aria-label={t("corps")} value={c.body} onChange={(e) => majCorps(remplacerA(corps, i, { ...c, body: e.target.value as CorpsAPoser }))} className={CHAMP}>
+              {[c.body, ...corpsLibres].map((k) => (
+                <option key={k} value={k}>
+                  {CATALOGUE_DES_CORPS[k].nom}
+                </option>
+              ))}
+            </select>
+            <select aria-label={t("sensCorps")} value={c.posed ? "tient" : "rompu"} onChange={(e) => majCorps(remplacerA(corps, i, { ...c, posed: e.target.value === "tient" }))} className={CHAMP}>
+              <option value="tient">{t("siegeIci")}</option>
+              <option value="rompu">{t("dissous")}</option>
+            </select>
+            <button type="button" onClick={() => majCorps(retirerA(corps, i))} className="pb-2 text-xs text-danger hover:underline">
+              {t("retirer")}
+            </button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {pactes.length < 12 && <BoutonPetit onClick={() => majPactes([...pactes, { pact: "trade", with: "", posed: true }])}>{t("ajouterPacte")}</BoutonPetit>}
+          {corpsLibres.length > 0 && <BoutonPetit onClick={() => majCorps([...corps, { body: corpsLibres[0]!, posed: true }])}>{t("ajouterCorps")}</BoutonPetit>}
+        </div>
       </div>
     </div>
   );

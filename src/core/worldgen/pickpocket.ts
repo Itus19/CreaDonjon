@@ -139,6 +139,7 @@ const LIEU_DIT: Record<OccupantPlaceType, string> = {
   barracks: "à la caserne",
   workshop: "à l'atelier",
   hermitage: "à l'ermitage",
+  embassy: "à l'ambassade",
   smoking_den: "à la fumerie",
   gambling_house: "autour des tables de jeu",
   brothel: "à la maison close",
