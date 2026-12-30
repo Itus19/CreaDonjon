@@ -21,6 +21,7 @@
     "verifier:azgaar": "tsx scripts/azgaar/verifier.ts",
     "apercu:azgaar": "tsx scripts/apercu-azgaar.ts",
     "apercu:histoire": "tsx scripts/apercu-histoire.ts",
+    "apercu:partie": "node scripts/apercu-partie.mjs",
     "apercu:coherence": "tsx scripts/apercu-coherence.ts",
     "plume:banc": "tsx scripts/plume-banc.ts",
     "apercu:budget": "esbuild scripts/apercu-coherence.ts --bundle --platform=node --alias:@=. --log-level=error --outfile=node_modules/.cache/apercu-budget.cjs && node node_modules/.cache/apercu-budget.cjs",

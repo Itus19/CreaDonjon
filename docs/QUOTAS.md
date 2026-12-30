@@ -127,6 +127,16 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Supabase prévient par email** quand une limite approche. Un tel email est une **alerte de panne prochaine** : on regarde le jour même ce qui consomme.
 - **Une hausse sans raison** se diagnostique avec les outils de `CABLAGE.md` (§2) : quel écran fait le plus de requêtes, quelle route est la plus appelée.
 
+### Ce que consomme un tour de solo, en entier (V4-262)
+
+*Mesuré le 30 décembre* par le banc de partie entière (`npm run apercu:partie`), sur Anteau et 2 000 ans d'histoire, sans récit. Le relevé complet est dans `docs/historique/2026-12-30-banc-de-partie.md`.
+
+- **Un tour ordinaire** (médiane) : @@ORD@@.
+- **La relecture de l'écran après le tour** en refait presque autant : @@ECRAN@@.
+- **Les tours lourds** : une arrivée en ville (@@ARR@@), un changement de saison (@@SAI@@), un passage d'année (@@ANN@@).
+- **En somme** : @@SOMME@@
+- **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font @@BANC@@ par passage, qui videraient le plan gratuit en une fois.
+
 ### Ce que consomment les règles jouables (V3.1-129 à 132)
 
 - **Ouvrir une fiche de personnage** : une lecture de plus (`entity_active_effects` du personnage), dans la même vague que la fiche et ses blocs.
