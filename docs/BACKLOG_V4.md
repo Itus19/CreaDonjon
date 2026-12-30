@@ -46,6 +46,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
 | [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
+| [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 274) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -304,6 +305,21 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☑ | Sonnet | sans | Les écrans de combat | — |
 | [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☑ | Sonnet | sans | Le jeu à distance | — |
 | [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☑ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
+| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
+| [V4-261](backlog-v4/14-la-simulation-eprouvee/261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée | — |
+| [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
+| [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
+| [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
+| [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
+| [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
+| [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
+| [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
+| [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☐ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
+| [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
+| [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
+| [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
+| [V4-273](backlog-v4/14-la-simulation-eprouvee/273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance | — |
+| [V4-274](backlog-v4/14-la-simulation-eprouvee/274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) | — |
 
 ---
 

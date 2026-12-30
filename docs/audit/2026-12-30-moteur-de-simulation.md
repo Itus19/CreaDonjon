@@ -57,6 +57,8 @@ join entities e on e.id = r.entity_id
 where e.entity_kind = 'world_timeline';
 ```
 
+**Mesuré par l'auteur sur la vraie base, le 30 décembre** : 6 révisions, 1,3 Mo en tout, soit environ 220 ko chacune. L'estimation ci-dessus était sept fois trop haute (Postgres compresse mieux que compté, et les mondes en base sont plus petits). Le mécanisme est réel, mais il n'est pas urgent : il se corrige avant de jouer longtemps (V4-260). Le §2, point 3, et la ligne 1 du §7 se lisent avec cette mesure.
+
 Remède proposé (un ticket, Opus, sans migration) : les écritures du moteur sur cette fiche ne créent pas de révision, comme une écriture `system` ; et une purge des révisions déjà écrites, que l'auteur lance lui-même.
 
 ### 4.2 Tout le monde tient dans un seul bloc JSON
@@ -148,6 +150,10 @@ Tout est réglé sur Anteau (dix graines de la même carte). Le monde d'essai n'
 | 9 | **Les voisines au même pas que la ville du personnage** : rattraper à la saison les villes à moins de quelques jours de route | Cohérence de ce qu'on apprend en voyageant | Petit à moyen, après le point 3 |
 
 Les points 1 à 5 ne changent aucune histoire déjà générée. Les points 6 et 7 en changent : ils demandent le choix de l'auteur.
+
+## 7 bis. Les tickets
+
+Les recommandations et les demandes de l'auteur du 30 décembre (émergence à la manière de Dwarf Fortress, vie des PNJ) sont les tickets V4-260 à V4-274, `docs/backlog-v4/14-la-simulation-eprouvee/`.
 
 ## 8. Ce que cet audit n'a pas fait
 

@@ -112,6 +112,7 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 - **Laisser l'IA produire une donnée.** Ni chiffre, ni fait, ni page.
 - **Faire du graphisme une priorité.** Un plan schématique suffit.
 - **Ouvrir un chantier qui ne sert aucun des quatre piliers** sans que l'auteur le demande.
+- **Ajouter une couche à la simulation du monde avant de l'avoir éprouvée** (décision de l'auteur, 30 décembre 2026, V4-261). Aucune couche nouvelle dans le pas annuel tant que le banc de partie entière (V4-262) et la table des couches (V4-263) ne sont pas faits ; corriger, régler, brancher et concevoir restent permis (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`).
 
 ## 6. Les sources des règles
 
