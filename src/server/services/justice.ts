@@ -9,7 +9,7 @@ import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
 import { phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
 import { politiquesDeLaVille } from "@/src/core/schemas/blocks/settlement";
-import { DELITS, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
+import { delitsDeLaVille, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
 import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
 import { TRACE_FR } from "@/src/i18n/marcheNoirFr";
 import { lotsInterdits, saisirDesLots } from "@/src/server/services/contrebande";
@@ -164,7 +164,7 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
   }
 
   if (demandeLaLoi(p.texte)) {
-    const nouveaux = await apprendre(supabase, p, ici.cityId, DELITS);
+    const nouveaux = await apprendre(supabase, p, ici.cityId, delitsDeLaVille(ici.loi));
     if (nouveaux.length > 0) faits.push(dire({ sorte: "loi_expliquee", texte: phraseDesPeines(ici.loi.peines) }));
     // V4-87 : la loi dit aussi ce que l'État règle du commerce.
     const edits = await apprendreLesEdits(supabase, { campaignId: p.campaignId, cityId: ici.cityId, politiques: ici.politiques, sourceEventId: p.sessionEventId });
