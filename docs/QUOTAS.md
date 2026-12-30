@@ -131,11 +131,11 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 
 *Mesuré le 30 décembre* par le banc de partie entière (`npm run apercu:partie`), sur Anteau et 2 000 ans d'histoire, sans récit. Le relevé complet est dans `docs/historique/2026-12-30-banc-de-partie.md`.
 
-- **Un tour ordinaire** (médiane) : @@ORD@@.
-- **La relecture de l'écran après le tour** en refait presque autant : @@ECRAN@@.
-- **Les tours lourds** : une arrivée en ville (@@ARR@@), un changement de saison (@@SAI@@), un passage d'année (@@ANN@@).
-- **En somme** : @@SOMME@@
-- **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font @@BANC@@ par passage, qui videraient le plan gratuit en une fois.
+- **Un tour ordinaire** (médiane) : 126 requêtes, 62 allers-retours, 890 Ko lus, 55 Ko écrits, 43 ms de moteur.
+- **La relecture de l'écran après le tour** en refait presque autant : 106 requêtes et 690 Ko.
+- **Les tours lourds** : une arrivée en ville (289 requêtes, 5 Mo, jusqu'à 1 031 requêtes la première fois), un changement de saison (118 requêtes, 5,6 Mo lus, 1,4 Mo écrits), un passage d'année (1 232 requêtes, 11,6 Mo lus, 2,9 Mo écrits).
+- **En somme** : un tour joué lit environ **250 requêtes et 2 Mo** en moyenne, écran compris (JSON en clair ; ce qui sort de Supabase est compressé). Cent jours font 1 412 tours. Les règles, qui ne changent pas en cours de partie, font le tiers de ce total : c'est le premier endroit où gagner.
+- **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font 354 000 requêtes et 2,9 Go par passage, qui videraient le plan gratuit en une fois.
 
 ### Ce que consomment les règles jouables (V3.1-129 à 132)
 

@@ -1,4 +1,4 @@
-# ☐ V4-262 — Le banc de partie entière : cent jours joués par un script, sans IA · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-262 — Le banc de partie entière : cent jours joués par un script, sans IA · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,12 +16,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : mettre le relevé en tableau dans `docs/historique/`.
 
 **Critères d'acceptation**
-- [ ] Cent jours joués de bout en bout, deux fois : même graine, même relevé des faits montrés.
-- [ ] Le tableau « un tour ordinaire, un tour d'arrivée en ville, un changement de saison, un passage d'année » : requêtes, octets, millisecondes.
-- [ ] La liste des couches du pas annuel dont aucun fait n'a été montré en cent jours.
-- [ ] La page HTML s'ouvre d'un double-clic, montre les écarts du banc de cohérence et compare deux relevés.
-- [ ] `docs/QUOTAS.md` cite la somme mesurée d'un tour.
+- [x] Cent jours joués de bout en bout, deux fois : même graine, même relevé des faits montrés.
+- [x] Le tableau « un tour ordinaire, un tour d'arrivée en ville, un changement de saison, un passage d'année » : requêtes, octets, millisecondes.
+- [x] La liste des couches du pas annuel dont aucun fait n'a été montré en cent jours.
+- [x] La page HTML s'ouvre d'un double-clic, montre les écarts du banc de cohérence et compare deux relevés.
+- [x] `docs/QUOTAS.md` cite la somme mesurée d'un tour.
 
 **Dépend de.** V4-260 (sinon le banc mesure un défaut connu).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre 2026)
+
+- **`npm run apercu:partie`** (`scripts/apercu-partie.mjs`, `scripts/partie/`) joue les vraies routes de l'app, empaquetées par esbuild avec un faux `next` et un client Supabase enveloppé : l'app n'a pas une ligne pour le banc. Il refuse toute base qui n'est pas locale, et range derrière lui (un seul compte, ses mondes effacés avant chaque passage).
+- **Même graine, même partie** : hasard et identifiants semés, réponses remises dans l'ordre des demandes, lectures sans ordre triées par identifiant. Le premier passage mesure, le second suit d'où vient chaque phrase ; ils doivent montrer les mêmes faits, sinon le banc dit où ils divergent et sort en erreur.
+- **La page HTML** est écrite par les trois bancs (`apercu:partie`, `apercu:coherence`, `apercu:budget`) : les courbes du monde, chaque mesure et sa fourchette, le temps par couche, le coût des tours, les faits par couche, le journal des jours. `--avec ancien.json` met deux relevés côte à côte.
+- **Le relevé des cent jours** : `docs/historique/2026-12-30-banc-de-partie.md`. En bref : un tour ordinaire fait 126 requêtes et lit 890 Ko, le moteur y prend 43 ms ; les règles relues font le tiers du total ; **quinze couches sur vingt-quatre n'ont rien montré**.
+- **Un défaut de l'app corrigé en route** : depuis la rue d'une ville, on ne pouvait pas prendre la route (`preparerLaRoute`, avec son test).
+- **Durée** : environ 11 s par jour joué et par passage, soit 40 min pour cent jours deux fois ; dix jours suffisent pour comparer un réglage.

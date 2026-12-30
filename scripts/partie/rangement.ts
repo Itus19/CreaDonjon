@@ -27,7 +27,7 @@ export const RANGEMENT: Rangement = [
   // Ce qui a changé depuis la dernière visite, et les récits qu'on fait du passé.
   [/history\/(visite|recits|pagesDesLieux|rattrapage)#.*\|.*(tempête|incendie|crue|séisme|éruption|sauterelles)/i, "catastrophes"],
   [/history\/(visite|recits|pagesDesLieux|rattrapage)#.*\|.*(famine|disette|greniers)/i, "recoltes"],
-  [/history\/(visite|recits|pagesDesLieux|rattrapage)#.*\|.*(malad|peste|épidémie|fièvre|habitants|population)/i, "population"],
+  [/history\/(visite|recits|pagesDesLieux|rattrapage)#.*\|.*(malad|peste|épidémie|fièvre|habitants|population|peuplée|vidée)/i, "population"],
   [/history\/(visite|recits|pagesDesLieux|rattrapage)#.*\|.*(morts|guerre|bataille|siège|pris|brûlé|querelle|armée|bannière|assaut)/i, "guerres"],
   [/^core\/entities\/premierePhrase#.*\|.*(morts|guerre|bataille|querelle)/i, "guerres"],
   [/la guerre entre .* et /i, "guerres"],
@@ -37,6 +37,7 @@ export const RANGEMENT: Rangement = [
   [/^core\/economie\/.*\|.*(monnaie|pièces)/i, "monnaie"],
   [/^core\/economie\//, "economie"],
   [/comptoir#entendreUneRumeur/, "economie"],
+  [/voyage\/passages#.*\|.*(sévit la guerre|fuient la guerre)/i, "guerres"],
   // La route : son trafic, ses bandes, ses bêtes, ses portes.
   [/voyage\/(bandes|imprevus|phrases)#.*\|.*(bande|brigand|embuscade|détrouss|rançon)/i, "bandes"],
   [/voyage.*\|.*(péage|taxe|octroi)/i, "edits"],
@@ -44,7 +45,7 @@ export const RANGEMENT: Rangement = [
   [/voyage\/(passages|relais)#/, "routes"],
   [/voyage.*\|.*(convoi|caravane|croise|fréquenté|relais|patrouille|entretenu)/i, "routes"],
   [/#phrase.*Trafic/, "routes"],
-  [/blocks#avantEcritureBloc.*guilde/i, "societe"],
+  [/\|.*(la guilde marchande y fixe|les guildes y)/i, "societe"],
   [/^core\/worldgen\/(loi|reponses)#/, "politique"],
   [/^core\/worldgen\/(vice|lieuxDuVice)#/, "vice"],
   [/^core\/worldgen\/(violence|violenceEnVille)#/, "violences"],
@@ -59,6 +60,8 @@ export const RANGEMENT: Rangement = [
   [/^server\/services\/(conversation|npcChecks|turnFil|blocks|justice)#/, "présent"],
   [/voyage/, "personnage"],
   [/^core\/plume\/|texteDeScene#/, "langue"],
+  // Un mot seul (« Voilà. », « Écoute. ») est trop court pour qu'on en suive la source.
+  [/^\(source inconnue\):\|\S+( \?)?$/, "langue"],
   [/^(core\/rules|server\/services)\//, "personnage"],
   [/^core\/entities\//, "présent"],
 ];

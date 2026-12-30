@@ -71,6 +71,8 @@ const mesure: typeof fetch = async (entree, init) => {
   const methode = init?.method ?? "GET";
   const cible = url.pathname.replace(/^\/rest\/v1\//, "").replace(/^\/(auth|storage)\/v1\//, "$1/");
   const corps = typeof init?.body === "string" ? avecIdentifiants(url, methode, init.body, cible) : init?.body;
+  // Une lecture sans ordre rend les lignes dans celui du disque, qui change d'un passage à l'autre : à l'ordre près, la même partie.
+  if (methode === "GET" && tablesAvecId.has(cible) && !url.searchParams.has("order") && !/count\(/.test(url.searchParams.get("select") ?? "")) url.searchParams.set("order", "id");
   const ouvreUneVague = enCours === 0;
   enCours += 1;
   const debut = performance.now();

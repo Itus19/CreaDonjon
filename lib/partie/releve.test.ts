@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { COUCHES } from "../../src/core/worldgen/history/sim/couches";
-import { coutsParGenre, couchesMuettes, faitsParOrigine, mediane, phrasesDuFait, type CoutDeTour, type JourDuReleve } from "./releve";
-import { pageDuReleve, type Releve } from "./page";
-import { lireLesOptions } from "./fichiers";
+import { COUCHES } from "@/src/core/worldgen/history/sim/couches";
+import { coutsParGenre, couchesMuettes, faitsParOrigine, mediane, phrasesDuFait, type CoutDeTour, type JourDuReleve } from "@/scripts/partie/releve";
+import { pageDuReleve, type Releve } from "@/scripts/partie/page";
+import { lireLesOptions } from "@/scripts/partie/fichiers";
 
 const tour = (genre: CoutDeTour["genre"], requetes: number): CoutDeTour => ({ jour: 1, genre, phrase: "x", requetes, vagues: 1, ecritures: 0, octetsLus: 0, octetsEcrits: 0, msMoteur: 0, msBase: 0, ecranRequetes: 0, ecranOctets: 0, sceneOctets: 0 });
 const jour = (n: number, textes: string[], fonction: string): JourDuReleve => ({ jour: n, date: "1 mars", saison: "spring", lieu: "Brumeval", croissance: { revisions: n, evenements: n, mondeOctets: 1024 }, tours: [{ phrase: "je <regarde>", refus: null, faits: textes.map((texte) => ({ texte, fonction, genre: "foire" })) }] });
