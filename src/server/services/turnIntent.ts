@@ -1120,6 +1120,9 @@ async function executeService(
     if (restants === 0) {
       facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "spent" } };
+    } else if (entree.refus) {
+      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : refusé, ${entree.refus}. Rien n'est payé.`);
+      detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "refused" } };
     } else if (entree.priceCp === null) {
       facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "unavailable" } };
@@ -1144,6 +1147,7 @@ async function executeService(
         const m = services.mecaniques.get(cle);
         const inc = services.incantations.get(lanceurId);
         facts.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
+        if (entree.raisonDuPrix) facts.push(entree.raisonDuPrix);
         effects = m && inc ? lancerUnSortPaye({ m, niveau: entree.niveau, modIncantation: services.modsIncantation.get(lanceurId) ?? 0, incantation: inc, pjId: params.entityId }) : [];
         sceneAfter = { ...sceneBefore, sortsVendus: { ...(sceneBefore.sortsVendus ?? {}), [lanceurId]: compterUnLancer({ cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day }) } };
         detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, level: entree.niveau, status: "cast" } };

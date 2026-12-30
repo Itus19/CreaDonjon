@@ -3,8 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { gensDevantLui } from "@/src/core/rules/sceneLife";
 import { quelquUnIci } from "@/src/core/economie/comptoir";
+import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
-import { commerceCherche, infoboxDuLieuDuVice, LIEU_DU_COMMERCE, lieuxDuVice, reponseSurLeVice, saitOuCEst, type LieuDuVice } from "@/src/core/worldgen/lieuxDuVice";
+import { commerceCherche, infoboxDuLieuDuVice, LIEU_DU_COMMERCE, lieuxDuVice, reponseSurLeVice, saitOuCEst } from "@/src/core/worldgen/lieuxDuVice";
 import { INTERDIT } from "@/src/core/worldgen/vice";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -57,7 +58,7 @@ export async function repondreSurLeVice(
   const dire = (name: string) => reponseSurLeVice({ commerce, lieu: { name, statut }, interdit, dit: true });
 
   if (neuf && (await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) {
-    const id = await faireNaitre(supabase, { worldId: p.worldId, userId: p.callerId, ville, lieu: neuf });
+    const id = await faireNaitreLeLieu(supabase, { worldId: p.worldId, userId: p.callerId, ville, name: neuf.name, infobox: infoboxDuLieuDuVice(neuf, ville.townName) });
     if (id) {
       await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: id, level: "mentioned" });
       return { facts: [dire(neuf.name)], sceneARelire: true };
@@ -71,22 +72,22 @@ export async function repondreSurLeVice(
   return { facts: [deja ? dire(deja.name) : reponseSurLeVice({ commerce, lieu: null, interdit, dit: true })], sceneARelire: false };
 }
 
-/** La page du lieu : son infobox, et sa place dans la ville. `null` si elle ne peut pas naître. */
-async function faireNaitre(supabase: TypedClient, p: { worldId: string; userId: string; ville: VilleDuLieu; lieu: LieuDuVice }): Promise<string | null> {
-  const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name: p.lieu.name, aliases: [] }], freshWorld: false });
+/** La page d'un lieu dont on vient d'apprendre le chemin : son infobox, et sa place dans la ville. `null` si elle ne peut pas naître. */
+export async function faireNaitreLeLieu(supabase: TypedClient, p: { worldId: string; userId: string; ville: VilleDuLieu; name: string; infobox: InfoboxBlockData }): Promise<string | null> {
+  const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name: p.name, aliases: [] }], freshWorld: false });
   if (!cree) return null;
   await insertImportedBlocks(supabase, [
     {
       entityId: cree.id,
       blockType: "infobox",
       display: defaultBlockDisplay("infobox", "Infobox") as unknown as Json,
-      data: infoboxDuLieuDuVice(p.lieu, p.ville.townName) as unknown as Json,
+      data: p.infobox as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "public",
       createdBy: p.userId,
     },
   ]);
   const lien = await addRelation(supabase, { worldId: p.worldId, sourceEntityId: cree.id, targetEntityId: p.ville.townId, relationType: "part_of", visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId });
-  if (!lien.ok) console.error("Lieu du vice sans place dans sa ville", cree.id, lien.reason);
+  if (!lien.ok) console.error("Lieu sans place dans sa ville", cree.id, lien.reason);
   return cree.id;
 }

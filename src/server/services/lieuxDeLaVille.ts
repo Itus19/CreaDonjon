@@ -12,7 +12,7 @@ import type { VilleDuLieu } from "@/src/server/services/villeConnue";
 type TypedClient = SupabaseClient<Database>;
 
 /**
- * V4-363 — les auberges, tavernes, marché, temple, ateliers et casernes qui
+ * V4-363 — les auberges, tavernes, marché, temple et chapelles, ateliers et casernes qui
  * manquent à une ville née de la carte naissent quand le personnage y arrive :
  * une page chacun, son infobox lisible et sa place dans la ville. Ce sont des
  * faits du monde : « Annuler ce tour » ne les retire pas. Rend les arêtes
@@ -21,11 +21,11 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : rien quand rien ne manque (la ville est déjà lue par
  * l'appelant) ; une fois par ville, le droit de MJ, les slugs du monde, une
  * vérification par page, puis trois insertions groupées et une révision par
- * page (de une page au hameau à quatorze dans une capitale).
+ * page (de une page au hameau à dix-sept dans une capitale à quatre fois).
  */
 export async function faireNaitreLesLieuxDeLaVille(supabase: TypedClient, p: { worldId: string; userId: string; ville: Pick<VilleDuLieu, "townId" | "townName" | "settlement" | "lieux"> }): Promise<PartOfEdge[]> {
   const { ville } = p;
-  const lieux = lieuxQuiManquent(ville.settlement, ville.lieux.map((l) => l.type));
+  const lieux = lieuxQuiManquent(ville.settlement, ville.lieux);
   if (lieux.length === 0 || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) return [];
   const pages = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: lieux.map((l) => ({ entityKind: "location", name: l.name, aliases: [] })), freshWorld: false });
   const parNom = new Map(lieux.map((l) => [l.name, l]));

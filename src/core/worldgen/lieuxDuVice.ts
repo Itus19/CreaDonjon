@@ -101,10 +101,16 @@ const DEMANDER = /\b(cherch\w*|trouv\w*|ou (?:est|sont|se|puis|peut|pourrais|all
 /** Acheter ou vendre ici même n'est pas demander son chemin. */
 const COMMERCER = /\b(j'achete|je (?:lui |leur )?(?:vends?|achete|propose|cede))\b/;
 
+/** La phrase demande où se trouve quelque chose, sans rien acheter ni vendre. */
+export function demandeOuCEst(phrase: string): boolean {
+  const t = normalizeForMatching(phrase).replace(/[’`]/g, "'");
+  return DEMANDER.test(t) && !COMMERCER.test(t);
+}
+
 /** « Où trouver un tripot ? » : le rang du commerce que la phrase cherche, `null` sinon. */
 export function commerceCherche(phrase: string): number | null {
   const t = normalizeForMatching(phrase).replace(/[’`]/g, "'");
-  if (!DEMANDER.test(t) || COMMERCER.test(t)) return null;
+  if (!demandeOuCEst(phrase)) return null;
   const rang = MOTS.findIndex((re) => re.test(t));
   return rang < 0 ? null : rang;
 }
