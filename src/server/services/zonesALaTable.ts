@@ -14,6 +14,7 @@ import { issueAvecSituation } from "@/src/core/rules/situation";
 import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones";
 import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { appuiDesZonesPosees } from "@/src/server/services/toileEnFeu";
 import { ancreDeLaZone, campDeLaLigne, lireLesZones, posOf, zonesDitesPour, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
@@ -908,6 +909,8 @@ export async function apparitionDesZonesDeLObjet(
       phrases.push(`${effet.label} dissipe ${e.label}${porteur ? ` de ${porteur.label}` : ""}`);
     }
   }
+  // V4-195 (Toile d'araignée) : posée sans appui sur le plan, la toile s'effondre au prochain tour du lanceur.
+  phrases.push(...(await appuiDesZonesPosees(supabase, { campaignId: p.campaignId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm, objetId: p.objetId, scene })));
   for (const effet of scene.effets) {
     const zone = effet.zone;
     if (!zone || zone.wall || zone.anchor !== "spell_object" || !(zone.hits ?? []).some((h) => h.when.includes("appear"))) continue;

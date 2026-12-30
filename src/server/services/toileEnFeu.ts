@@ -5,6 +5,8 @@ import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { auFeuSurLePlan, caseLaPlusProche, PORTEE_DE_LA_FLAMME, casesExposees, feuxEteints, metLeFeuALaToile, marqueDeBrulure, MARQUE_BRULE, toileConsumee } from "@/src/core/rules/toileQuiBrule";
 import { quadrillageDe } from "@/src/core/rules/zones";
+import { zObstacles } from "@/src/core/rules/obstaclesDuCombat";
+import { MARQUE_EFFONDREE, marqueDEffondrement, seEffondreAuTourDe, zoneAppuyee } from "@/src/core/rules/toileSansAppui";
 import { typeDeDegatsFr } from "@/src/core/rules/legendaires";
 import { flammesNuesPortees } from "@/src/core/rules/lumieres";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
@@ -12,11 +14,11 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
-import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { ancreDeLaZone, lireLesZones, posOf, type ScèneDesZones } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -188,4 +190,66 @@ export function caseAEnflammer(scene: Pick<ScèneDesZones, "zones">, zoneId: str
   const q = z ? quadrillageDe(z) : null;
   const c = z && q ? caseLaPlusProche(q, z.brulees ?? [], pos) : null;
   return z && c && c.distance <= PORTEE_DE_LA_FLAMME ? { centre: c.centre, label: z.label } : null;
+}
+
+/**
+ * V4-195 (Toile d'araignée) — l'objet du sort vient d'être posé (ou déplacé) : une zone qui cherche un appui
+ * (`needs_support`) et n'en trouve pas sur le plan (`zoneAppuyee`) s'effondre ; la marque sur l'objet dit que le sort
+ * finira au début du prochain tour du lanceur. Reposée sur un appui, la marque part. Rend les phrases du journal.
+ * Coût (QUOTAS) : rien sans zone qui cherche un appui ; sinon une écriture de l'objet quand sa marque change.
+ */
+export async function appuiDesZonesPosees(
+  supabase: TypedClient,
+  p: { campaignId: string; combat: Pick<CombatRow, "obstacles">; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; objetId: string; scene: ScèneDesZones },
+): Promise<string[]> {
+  const objet = p.lignes.find((l) => l.id === p.objetId);
+  if (!objet) return [];
+  const lu = zObstacles.safeParse(p.combat.obstacles ?? []);
+  const obstacles = lu.success ? lu.data : [];
+  const phrases: string[] = [];
+  for (const e of p.scene.effets) {
+    if (!e.zone?.needs_support || ancreDeLaZone({ ...e, zone: e.zone }, p.lignes, p.pcEntityIds) !== p.objetId) continue;
+    const posee = p.scene.zones.find((z) => z.instanceId === e.instanceId);
+    const lanceur = p.scene.ligneDe(e.source) ?? p.scene.ligneDe(e.bearer);
+    if (!posee?.centre || !lanceur) continue;
+    const avant = etatsDe(objet);
+    const sans = avant.filter((c) => !c.startsWith(MARQUE_EFFONDREE));
+    const tient = zoneAppuyee({ centre: posee.centre, size: posee.zone.area.size }, obstacles);
+    const apres = tient ? sans : [...sans, marqueDEffondrement(lanceur.id)];
+    if (apres.length === avant.length && apres.every((c, i) => c === avant[i])) continue;
+    await ecrireLesEtats(supabase, p, objet.id, apres);
+    phrases.push(
+      tient
+        ? `${e.label} trouve un appui : elle tient`
+        : `${e.label} ne trouve aucun appui (ni sol, ni mur, ni paroi) : elle s'effondre, et le sort prend fin au début du prochain tour de ${lanceur.label}`,
+    );
+  }
+  return phrases;
+}
+
+/**
+ * V4-195 (Toile d'araignée) — au début du tour de `ligneId` : la toile qu'elle a posée sans appui s'effondre, son
+ * sort prend fin (la concentration aussi) et son objet quitte le plan. Rend les phrases du journal.
+ * Coût (QUOTAS) : rien sans marque d'effondrement à son nom (lue dans les lignes déjà lues) ; sinon la lecture des
+ * effets du combat et une écriture par toile.
+ */
+export async function effondrerLesZonesDe(
+  supabase: TypedClient,
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; ligneId: string },
+): Promise<string[]> {
+  const objets = p.lignes.filter((l) => estObjetDeSort(l) && seEffondreAuTourDe(etatsDe(l), p.ligneId));
+  if (objets.length === 0) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  const lanceur = p.lignes.find((l) => l.id === p.ligneId);
+  const phrases: string[] = [];
+  for (const objet of objets) {
+    for (const e of scene.effets) {
+      if (!e.zone?.needs_support || ancreDeLaZone({ ...e, zone: e.zone }, p.lignes, p.pcEntityIds) !== objet.id) continue;
+      if (p.callerIsGm) await deleteFeatureEffect(supabase, e.instanceId);
+      else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: e.instanceId }] });
+      if (lanceur && e.ruleKey) await endFormsAndSummons(supabase, { campaignId: p.campaignId, combatId: p.combatId, bearerParticipantId: lanceur.id, sourceRuleKey: e.ruleKey, callerIsGm: p.callerIsGm });
+      phrases.push(`${e.label} s'effondre faute d'appui : le sort prend fin`);
+    }
+  }
+  return phrases;
 }
