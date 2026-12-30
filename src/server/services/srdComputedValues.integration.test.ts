@@ -127,7 +127,8 @@ describe.skipIf(!hasCreds)("valeurs calculées du SRD (V3.1-158, integration, ba
     // V4-169 : jouables depuis le barbare complet (V4-130) et le paladin complet (V4-146), relevé du 12 décembre.
     expect(await etat("barbarian-rage")).toBe("playable");
     expect(await etat("paladin-aura-of-protection")).toBe("playable");
-    expect(await etat("paladin-channel-divinity")).toBe("partial");
+    // V4-191 : jouable depuis les dernières aptitudes de classe.
+    expect(await etat("paladin-channel-divinity")).toBe("playable");
     // V3.1-139 : jouée par le bloc de sa sous-classe (Résistance et dégâts déclarés en V3.1-171), plus aucune lacune.
     expect(await etat("draconic-sorcery-elemental-affinity")).toBe("playable");
   });
