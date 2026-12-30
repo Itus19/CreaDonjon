@@ -592,7 +592,14 @@ export const zZoneBrick = z
      * `damage` frappe qui y commence son tour ; brûlée, la case n'est plus de la zone (`toileQuiBrule.ts`). Un cube.
      */
     flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
+    /**
+     * V4-195 (Toile d'araignée) : la zone doit s'appuyer sur un sol, un mur ou une paroi du plan ; posée sans appui
+     * (au-dessus du vide ou de l'eau, rien de solide contre elle), elle s'effondre et le sort finit au début du
+     * prochain tour du lanceur (`toileSansAppui.ts`). Seulement sur l'objet d'un sort.
+     */
+    needs_support: z.literal(true).optional(),
   })
+  .refine((z0) => z0.needs_support === undefined || z0.anchor === "spell_object", { message: "Seule une zone posée sur l'objet d'un sort cherche un appui." })
   .refine((z0) => z0.flammable === undefined || z0.area.shape === "cube", { message: "Une zone qui brûle par cases est un cube." })
   .refine((z0) => z0.aura === undefined || z0.anchor === "bearer", { message: "Une zone d'aura suit son porteur." })
   .refine((z0) => z0.area.shape !== "cone" && (z0.area.shape !== "line" || z0.wall !== undefined || z0.aimed === true), { message: "Une zone qui dure est une sphère, un cube, un cylindre ou une émanation ; une ligne seulement pour un mur ou une ligne dirigée." })

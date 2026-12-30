@@ -120,6 +120,8 @@ export interface ZoneFigee {
   wind?: NonNullable<ZoneBrick["wind"]>;
   /** V4-195 (Toile d'araignée) : la zone brûle par cases (`toileQuiBrule.ts`). */
   flammable?: { cell_m: number; damage: { amount: FormulaNode; damage_type: string } };
+  /** V4-195 (Toile d'araignée) : sans sol ni masse solide sous elle, la zone s'effondre (`toileSansAppui.ts`). */
+  needs_support?: true;
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -204,6 +206,7 @@ export const zZoneFigee = z.object({
   dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
   level: z.number().int().min(0).max(9).optional(),
   flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
+  needs_support: z.literal(true).optional(),
   modifiers: z
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() }))
     .max(20)
@@ -350,6 +353,7 @@ export function figerZone(
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
     ...(zone.aimed ? { aimed: true as const } : {}),
     ...(zone.wind ? { wind: { ...zone.wind } } : {}),
+    ...(zone.needs_support ? { needs_support: true as const } : {}),
     ...(zone.flammable ? { flammable: { cell_m: zone.flammable.cell_m, damage: { amount: zone.flammable.damage.amount, damage_type: zone.flammable.damage.damage_type } } } : {}),
   };
 }

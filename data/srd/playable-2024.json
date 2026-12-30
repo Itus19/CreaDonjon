@@ -8736,7 +8736,7 @@
     }
   },
   "web": {
-    "_regle": "Toile d'araignée (sort, niveau 2, concentration 1 heure) : un Cube de 6 m en un point à 18 m ; Terrain difficile et Visibilité réduite ; une créature qui y entre pour la première fois d'un tour ou y commence son tour fait un JS de Dextérité, Entravée sur un échec (V4-108 : zone posée sur l'objet du sort, D5 et D6). V4-195 : la toile brûle par cases de 1,50 m (`flammable`) : un sort de feu qui l'atteint, ou une flamme nue portée par la phrase en solo, met le feu aux cases touchées ; elles brûlent un round (2d4 de feu à qui y commence son tour), puis la toile n'y est plus.",
+    "_regle": "Toile d'araignée (sort, niveau 2, concentration 1 heure) : un Cube de 6 m en un point à 18 m ; Terrain difficile et Visibilité réduite ; une créature qui y entre pour la première fois d'un tour ou y commence son tour fait un JS de Dextérité, Entravée sur un échec (V4-108 : zone posée sur l'objet du sort, D5 et D6). V4-195 : la toile brûle par cases de 1,50 m (`flammable`) : un sort de feu qui l'atteint, ou une flamme nue portée par la phrase en solo, met le feu aux cases touchées ; elles brûlent un round (2d4 de feu à qui y commence son tour), puis la toile n'y est plus. Posée sans appui sur le plan (rien que du vide ou de l'eau sous elle, aucun mur ni paroi contre elle), elle s'effondre et le sort prend fin au début du prochain tour du lanceur (`needs_support`).",
     "activation": {
       "activations": [
         {
@@ -8830,6 +8830,7 @@
               "difficult_terrain": true,
               "obscured": "light"
             },
+            "needs_support": true,
             "flammable": {
               "cell_m": 1.5,
               "damage": {
@@ -8845,15 +8846,6 @@
               }
             }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si les fils ne peuvent pas se fixer à deux volumes solides",
-          "missing": "Le plan ne connaît pas les appuis : la toile tient toujours.",
-          "brick": "other"
         }
       ]
     }

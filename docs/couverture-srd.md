@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 233 | 11 | 95 | 339 | 69 % |
+| Sorts | 235 | 9 | 95 | 339 | 69 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 831 | 196 | 463 | 1490 | 56 % |
+| **Ensemble** | 833 | 194 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 22 |
+| `other` (Autre) | 20 |
 
 ## Règles concernées, par brique
 
@@ -298,17 +298,15 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 22
+### `other` (Autre) — 20
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
-- Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Glyphe de garde (`glyph-of-warding`) : Glyphe à sort. Vous pouvez charger le glyphe d’un sort du 3e niveau ou inférieur
 - Glyphe de garde (`glyph-of-warding`) : Vous inscrivez un glyphe qui produira ultérieurement des effets magiques.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Lévitation (`levitate`) : monte verticalement d’un maximum de 6 m et y reste, en suspension
-- Lumière (`light`) : Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
@@ -328,14 +326,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 8
+### Sorts non jouables, niveaux 0 à 3 — 6
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
-- niveau 2 : Flamme éternelle (`continual-flame`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 2 : Lévitation (`levitate`), partielle
-- niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
@@ -369,7 +365,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 83 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 84 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -388,7 +384,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 83 jouable(s) sur 116
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 9 | 10 | 90 % |
+| 0 | 10 | 10 | 100 % |
 | 1 | 20 | 20 | 100 % |
 | 2 | 20 | 20 | 100 % |
 | 3 | 14 | 15 | 93 % |
@@ -401,7 +397,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 83 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 72 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 74 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -420,9 +416,9 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 72 jouable(s) sur 107
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 6 | 7 | 86 % |
+| 0 | 7 | 7 | 100 % |
 | 1 | 15 | 15 | 100 % |
-| 2 | 16 | 17 | 94 % |
+| 2 | 17 | 17 | 100 % |
 | 3 | 17 | 19 | 89 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
@@ -595,7 +591,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 105 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 106 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -615,7 +611,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 15 | 16 | 94 % |
+| 0 | 16 | 16 | 100 % |
 | 1 | 20 | 20 | 100 % |
 | 2 | 22 | 24 | 92 % |
 | 3 | 19 | 20 | 95 % |
@@ -659,7 +655,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 49 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 138 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 140 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -677,9 +673,9 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 138 jouable(s) sur 214
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 14 | 15 | 93 % |
+| 0 | 15 | 15 | 100 % |
 | 1 | 30 | 30 | 100 % |
-| 2 | 31 | 34 | 91 % |
+| 2 | 32 | 34 | 94 % |
 | 3 | 25 | 28 | 89 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |

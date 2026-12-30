@@ -1,6 +1,7 @@
 import "server-only";
 import { MARQUE_BRULE, auFeuSurLePlan } from "@/src/core/rules/toileQuiBrule";
-import { eteindreLesFeuxDe, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
+import { effondrerLesZonesDe, eteindreLesFeuxDe, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
+import { MARQUE_EFFONDREE } from "@/src/core/rules/toileSansAppui";
 import { attaqueDesarmee, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
@@ -8359,12 +8360,16 @@ async function feuxAuDebutDuTourDuPj(supabase: TypedClient, p: { campaignId: str
   try {
     const [combat, lues, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
     const pj = lues.find((l) => l.entity_id === p.pjEntityId);
-    if (!combat || combat.status !== "running" || !partie || !pj || !lues.some((l) => (Array.isArray(l.conditions) ? l.conditions : []).some((c) => typeof c === "string" && c.startsWith(MARQUE_BRULE)))) return [];
+    if (!combat || combat.status !== "running" || !partie || !pj || !lues.some((l) => (Array.isArray(l.conditions) ? l.conditions : []).some((c) => typeof c === "string" && (c.startsWith(MARQUE_BRULE) || c.startsWith(MARQUE_EFFONDREE))))) return [];
     const pcEntityIds = new Set([p.pjEntityId]);
-    const eteints = await eteindreLesFeuxDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: lues, pcEntityIds, callerIsGm: true, ligneId: pj.id, finir: "toujours" });
-    const lignes = eteints.phrases.length > 0 ? await listCombatParticipants(supabase, p.combatId) : lues;
+    // La toile que le personnage a posée sans appui s'effondre au début de son tour.
+    const effondrees = (await effondrerLesZonesDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: lues, pcEntityIds, callerIsGm: true, ligneId: pj.id }));
+    const restantes = effondrees.length > 0 ? await listCombatParticipants(supabase, p.combatId) : lues;
+    if (!restantes.some((l) => (Array.isArray(l.conditions) ? l.conditions : []).some((c) => typeof c === "string" && c.startsWith(MARQUE_BRULE)))) return effondrees;
+    const eteints = await eteindreLesFeuxDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: restantes, pcEntityIds, callerIsGm: true, ligneId: pj.id, finir: "toujours" });
+    const lignes = eteints.phrases.length > 0 ? await listCombatParticipants(supabase, p.combatId) : restantes;
     const brules = await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds, creatures: lignes.filter((l) => l.id === pj.id), moment: "turn_start", callerId: p.callerId, seulement: (coup) => coup.where === "burning" });
-    return [...eteints.phrases, ...brules];
+    return [...effondrees, ...eteints.phrases, ...brules];
   } catch (err) {
     console.error("V4-195 : feux de toile au début du tour du personnage impossibles", p.combatId, err);
     return [];
