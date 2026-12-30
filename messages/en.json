@@ -2923,6 +2923,7 @@
     "creerFiche": "Create {prenom}'s sheet",
     "introSolo": "{monde} · create your own, or play one of the characters drawn for this game, one per class.",
     "tireNiveau": "{classe} 1",
+    "tireFoi": "Faith: {foi}",
     "tireBadge": "drawn",
     "retirer": "Draw again",
     "retirageEnCours": "Drawing…",
@@ -5446,6 +5447,16 @@
     }
   },
   "creation": {
+    "foi": {
+      "titre": "Faith",
+      "aucune": "None",
+      "autre": "Other…",
+      "libre": "Faith, other",
+      "exemple": "A god, an order, a rite…",
+      "note": "In a temple of their faith, your character is welcomed better and pays less. You can change it later in the infobox of their page.",
+      "villes": "Practised openly in {n, plural, one {# town} other {# towns}}.",
+      "pratiques": "{pratiques}."
+    },
     "descr": {
       "intro": "Write your character's appearance. It becomes the description on their sheet.",
       "introObligatoire": "Write your character's appearance: one sentence is enough. The AI reads it to narrate you, and the sheet keeps it.",

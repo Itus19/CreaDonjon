@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FaitADire } from "../plume/fait";
 import { formatCpFr } from "../../i18n/fr";
 import { PALIERS_DE_VIE, SERVICES_SRD, type PalierDeVie, type TablesDeServices } from "./servicesSrd";
 
@@ -107,13 +108,13 @@ export function phraseDuReglement(r: ReglementDeVie, palier: PalierDeVie): strin
 export function finirLesJoursDeVie(p: { etat: TrainDeVieEtat; jour: number; palier: PalierDeVie; bourseCp: number; tables?: TablesDeServices }): {
   etat: TrainDeVieEtat;
   payeCp: number;
-  faits: string[];
+  faits: FaitADire[];
 } {
   const tables = p.tables ?? SERVICES_SRD;
   let etat: TrainDeVieEtat = { ...p.etat, palier: p.palier };
   let bourse = p.bourseCp;
   let payeCp = 0;
-  const faits: string[] = [];
+  const faits: FaitADire[] = [];
   const fin = Math.min(p.jour, etat.jour + JOURS_MAX_PAR_BILAN);
   while (etat.jour < fin) {
     const duJour = Math.max(0, tables.trainDeVieCp[p.palier] - etat.logementCp);
@@ -122,7 +123,7 @@ export function finirLesJoursDeVie(p: { etat: TrainDeVieEtat; jour: number; pali
       const r = reglerLaSemaine({ etat, palier: p.palier, bourseCp: bourse, tables });
       bourse -= r.payeCp;
       payeCp += r.payeCp;
-      faits.push(phraseDuReglement(r, p.palier));
+      faits.push({ sorte: "train_de_vie", moyen: { cle: r.vecu, nom: "" }, issue: r.descendu ? "echec" : "reussite", mesures: { pc: r.payeCp }, texte: phraseDuReglement(r, p.palier) });
       etat = { jour: etat.jour, jours: 0, dusCp: 0, logementCp: 0, palier: p.palier, vecu: r.vecu };
     }
   }

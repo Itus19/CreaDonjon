@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
+import { listerLesFois } from "@/src/server/services/foiDuPersonnage";
 import CharacterCreatorWizard from "@/components/blocks/CharacterCreatorWizard";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 
@@ -21,6 +22,7 @@ export default async function MjCreationPersonnagePage({
   const supabase = await createClient();
   const world = await getWorldBySlug(supabase, worldSlug);
   if (!world) notFound();
+  const fois = await listerLesFois(supabase, world.id);
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +33,7 @@ export default async function MjCreationPersonnagePage({
           Composez un personnage étape par étape en suivant les règles du monde, puis créez sa fiche.
         </p>
       </div>
-      <CharacterCreatorWizard worldSlug={worldSlug} worldId={world.id} />
+      <CharacterCreatorWizard worldSlug={worldSlug} worldId={world.id} foi={{ fois }} />
     </div>
   );
 }

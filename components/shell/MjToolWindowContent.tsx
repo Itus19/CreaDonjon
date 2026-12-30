@@ -129,7 +129,7 @@ export default function MjToolWindowContent({ worldSlug, data }: { worldSlug: st
               Composez un personnage étape par étape en suivant les règles du monde, puis créez sa fiche.
             </p>
           </div>
-          <CharacterCreatorWizard worldSlug={worldSlug} worldId={data.worldId} />
+          <CharacterCreatorWizard worldSlug={worldSlug} worldId={data.worldId} foi={{ fois: data.fois }} />
         </div>
       );
 

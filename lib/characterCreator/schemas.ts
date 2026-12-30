@@ -24,6 +24,9 @@ export const zWizardDescription = z
   .max(12, "12 paragraphes au plus.");
 export type WizardDescription = z.infer<typeof zWizardDescription>;
 
+/** V4-326 — la foi du personnage telle que sa page l'écrit ; chaîne vide : aucune. */
+const zFoi = z.string().trim().max(200, "200 caractères maximum.").optional();
+
 export const createCharacterFromWizardSchema = z.object({
   worldId: z.guid(),
   name: z.string().trim().min(1, "Le nom est requis.").max(200, "200 caractères maximum."),
@@ -31,6 +34,7 @@ export const createCharacterFromWizardSchema = z.object({
   inventory: zInventoryBlockData.optional(),
   spellcasting: zSpellcastingBlockData.optional(),
   description: zWizardDescription.optional(),
+  faith: zFoi,
 });
 
 /**
@@ -46,4 +50,5 @@ export const overwriteCharacterFromWizardSchema = z.object({
   character: zCharacterBlockData,
   inventory: zInventoryBlockData.optional(),
   spellcasting: zSpellcastingBlockData.optional(),
+  faith: zFoi,
 });

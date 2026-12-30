@@ -2924,6 +2924,7 @@
     "creerFiche": "Créer la fiche de {prenom}",
     "introSolo": "{monde} · crée le tien, ou joue un des personnages tirés au sort pour cette partie, un par classe.",
     "tireNiveau": "{classe} 1",
+    "tireFoi": "Foi : {foi}",
     "tireBadge": "tiré au sort",
     "retirer": "Retirer au sort",
     "retirageEnCours": "Tirage…",
@@ -5447,6 +5448,16 @@
     }
   },
   "creation": {
+    "foi": {
+      "titre": "Foi",
+      "aucune": "Aucune",
+      "autre": "Autre…",
+      "libre": "Foi, autre",
+      "exemple": "Un dieu, un ordre, un rite…",
+      "note": "Dans un temple de sa foi, ton personnage est mieux accueilli et paie moins cher. Elle se change ensuite dans l'encadré de sa page.",
+      "villes": "Pratiquée au grand jour dans {n, plural, one {# ville} other {# villes}}.",
+      "pratiques": "{pratiques}."
+    },
     "etapesAria": "Étapes de la création",
     "descr": {
       "intro": "Écris l'apparence de ton personnage. Elle devient la description de sa fiche.",

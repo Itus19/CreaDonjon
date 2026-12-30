@@ -61,6 +61,8 @@ const COURTES = {
   reussites: "r", echecs: "z",
   /** Une somme, en pièces d'or ou en pièces de cuivre. */
   po: "w", pc: "p",
+  /** Ce qu'un prix a gagné ou perdu. */
+  pourcent: "i",
 } as const;
 export type Mesure = keyof typeof COURTES;
 export const MESURES = Object.keys(COURTES) as Mesure[];

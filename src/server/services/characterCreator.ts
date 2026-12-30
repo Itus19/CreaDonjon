@@ -11,6 +11,7 @@ import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type Blo
 import type { EntitySummary } from "@/src/server/repos/entities";
 import { canUserEditEntity } from "@/src/server/services/permissions";
 import { claimCampaignCharacter } from "@/src/server/repos/campaigns";
+import { ecrireLaFoi } from "@/src/server/services/foiDuPersonnage";
 import { descriptionEnBlocTexte, type ParagrapheDescription } from "@/src/core/entities/descriptionPersonnage";
 
 type TypedClient = SupabaseClient<Database>;
@@ -45,6 +46,8 @@ export async function createCharacterFromWizard(
     claimInCampaignId?: string;
     /** V3.2-104 : l'étape « Description », qui devient le bloc Texte de la fiche. */
     description?: readonly ParagrapheDescription[];
+    /** V4-326 : la foi choisie, écrite dans l'infobox de la page (là où les temples la lisent). */
+    faith?: string;
   }
 ): Promise<EntitySummary> {
   const entity = await createEntity(supabase, {
@@ -59,6 +62,8 @@ export async function createCharacterFromWizard(
     const claimed = await claimCampaignCharacter(supabase, { campaignId: params.claimInCampaignId, entityId: entity.id });
     if (!claimed) throw new Error("Réclamation de la fiche tout juste créée refusée (invariant : elle n'est liée à personne).");
   }
+
+  if (params.faith?.trim()) await ecrireLaFoi(supabase, { entityId: entity.id, foi: params.faith, userId: params.createdBy, pageNeuve: true });
 
   // V3.2-104 : avant la fiche jouable, comme la description d'une page ; c'est là que la narration lit l'apparence.
   const texte = params.description ? descriptionEnBlocTexte(params.description, () => crypto.randomUUID()) : null;
@@ -183,6 +188,8 @@ export async function overwriteCharacterFromWizard(
     spellcasting: SpellcastingBlockData | undefined;
     /** ADR 0130 (2b) : sans inventaire choisi, garde celui que la fiche a déjà (un compagnon qui reprend garde ses affaires). */
     garderInventaireExistant?: boolean;
+    /** V4-326 : la foi choisie ; chaîne vide, aucune ; absente, l'assistant ne l'a pas demandée et la page ne change pas. */
+    faith?: string;
   }
 ): Promise<UpdateEntityResult> {
   const current = await getEntityById(supabase, params.entityId);
@@ -246,6 +253,8 @@ export async function overwriteCharacterFromWizard(
     shouldCreateIfMissing: Boolean(params.spellcasting && params.spellcasting.known.length > 0),
     createdBy: params.changedBy,
   });
+
+  if (params.faith !== undefined) await ecrireLaFoi(supabase, { entityId: params.entityId, foi: params.faith, userId: params.changedBy });
 
   return renamed;
 }

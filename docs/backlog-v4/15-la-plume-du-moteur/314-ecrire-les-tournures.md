@@ -79,4 +79,17 @@ La cible des dix heures est tenue **sur la partie d'essai du banc** (une seule g
 
 **Ce qui reste.** 79 situations sous leurs 12 moules, que la partie d'essai ne lit presque jamais : les croisements d'un niveau de langue et d'une manière (2 moules), l'attitude montrée d'un mot (3), et des situations nées d'autres tickets pendant ce lot (`geste.deux`, `revoir.saison`). Lots suivants, dans l'ordre du ticket : les jets et les gestes, le combat (V4-313), le voyage et le temps long (V4-315), le commerce, les rappels (V4-311) ; chacun attend la brique qu'il nourrit.
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 et 2.
+### Lot 3 — la première vue et l'attitude (30 décembre 2026)
+
+390 tournures de plus : dans `premiereVueFr.ts`, la sorte d'une créature (huit de plus pour chacune des quatorze sortes, vraies de toute la sorte), sa taille par comparaison, ce que son corps laisse deviner, la sorte d'un lieu (huit de plus pour chacun des onze), la place qu'il y a, le lieu revu à une autre saison, ce qui a changé chez une personne revue ; dans `repliquesFr.ts`, l'attitude montrée d'un mot (neuf de plus par ton) ; dans `sceneFr.ts`, deux gestes à la suite. Règles tenues : `{nom}` sans genre ni préposition qui s'élide, ni vêtement, ni bruit, ni lumière, ni jugement.
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| Situations de la scène et des répliques sous leur cible | 79 sur 376 | 0 sur 376 | 0 |
+| Phrase relue au mot près en dix heures | 4,5 % | 4,4 % | moins de 5 % |
+
+Ces situations ne sont presque jamais jouées par la partie d'essai (aucune lecture) : le banc dit qu'elles ont leurs douze moules, pas comment elles se lisent en partie.
+
+**Ce qui reste.** Le combat a son propre compteur (`npm run plume:banc -- toutes`, second tableau) : 115 situations sur 122 sous leur cible (blessure, coup porté ou reçu, état, garde…). C'est le lot 4. Viendront ensuite le voyage et le temps long (V4-315), le commerce, les rappels (V4-311), quand leurs briques seront là.
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 3.
