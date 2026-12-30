@@ -1,4 +1,4 @@
-# ☐ V4-292 — Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☐ V4-292 — Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,16 +14,32 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Régner** : recevoir un fief, épouser un trône, usurper, mener une révolte ; ce que le moteur sait jouer à cette échelle et ce qu'il résume.
 - **Le domaine** : accorder les bastions de D&D 2024 (Guide du maître, règle personnelle de l'auteur si elle n'est pas au SRD) avec la propriété simulée, plutôt que deux systèmes.
 - **Le temps long** : ce que tout cela devient quand le personnage s'absente un an, vieillit, meurt ; ce dont hérite la relève.
-- **Les garde-fous** : chaque geste est un fait fermé que le moteur arbitre (V4-220), jamais un récit de l'IA ; le jeu reste un jeu de rôle textuel et ne devient pas un jeu de gestion : dire où l'on s'arrête, et ce qui se règle en une ligne par saison.
+- **La symétrie** (décision de l'auteur, 30 décembre) : ce qui est possible pour un PNJ l'est pour le personnage, et inversement. Une conception du thème qui donne un rôle à un PNJ (propriétaire, patron, maître de guilde, élu, seigneur, chef de compagnie) donne le même au personnage, avec les mêmes règles et les mêmes chiffres.
+- **La gestion est voulue** (décision de l'auteur, 30 décembre : « ce n'est pas un problème que cela tourne un peu en jeu de gestion, c'est même chouette »). Elle reste un choix : qui ne veut pas gérer délègue, ou n'y touche pas, et le monde tourne quand même.
+- **Un écran par fonction, qui n'apparaît que si on la tient.** Un volet « Mes charges » liste ce que le personnage tient ; chaque fonction ouvre son écran :
+  - *propriétaire* : ses biens, loyers, locataires, réparations, impôt ;
+  - *artisan ou patron* : l'atelier ou l'échoppe, ce qu'on produit et vend (V4-89, V4-86), les stocks, les prix, la clientèle, les comptes par saison ;
+  - *employeur* : les personnes embauchées, leur métier, leurs gages (V4-288), leur humeur et leur loyauté (ce sont des personnes au fil de vie, V4-273 : elles tombent malades, volent, partent, demandent une hausse, se mettent en grève selon V4-276), embaucher, former, renvoyer ;
+  - *chef de compagnie* : les membres, les contrats, les parts, le renom (V4-290) ;
+  - *maître de guilde, de temple, d'école* : les membres, les règles du corps, ses intérêts ;
+  - *élu, magistrat, seigneur, souverain* : l'écran de gouvernement.
+- **L'écran de gouvernement**, dans l'esprit de Democracy 4 pour la lisibilité : les politiques en vigueur et celles qu'on peut prendre, les groupes et ce que chacun en pense, les effets attendus avant de décider, le trésor, les crises en cours. Mais branché sur **notre** simulation et non sur un modèle à part : les politiques sont les lois de V4-276 et les édits de V4-87, les groupes sont ceux de V4-276, les effets sont ceux du tableau sourcé (pas les coefficients de Democracy 4, que l'auteur juge biaisés), et ce qu'on peut décider seul dépend du régime (un élu d'assemblée propose et doit convaincre ; un prince décrète et en paie le prix). **Le même écran à toutes les échelles** : chef de famille, patron, maître de guilde, magistrat d'une ville, souverain d'un État ; seuls changent le nombre de leviers et de groupes.
+- **Déléguer.** Chaque fonction peut être confiée à une personne (intendant, contremaître, régent, lieutenant) : son talent, sa loyauté et ses valeurs décident de ce qu'elle fait en l'absence du personnage, y compris mal faire ou détourner. On peut donner une consigne courte (tenir, étendre, épargner) et recevoir un compte par saison. C'est ce qui permet de partir à l'aventure.
+- **Les PNJ gèrent avec les mêmes règles** : un patron PNJ embauche, un seigneur PNJ lève l'impôt, par un choix calculé à graine fixe sur les mêmes leviers. C'est ce qui garde la symétrie, et ce qui donne des rivaux.
+- **Les garde-fous** : chaque décision est un fait fermé que le moteur arbitre (V4-220), jamais un récit de l'IA ; le calcul se fait à la saison, pas au tour, pour rester léger ; tout écran passe par des esquisses (trois propositions, l'auteur choisit) et réutilise le catalogue ; le MJ humain peut donner ou retirer une fonction à la main.
 
 **Règles communes** ([contexte](00-contexte.md)). L'inventaire d'abord ; aucune couche nouvelle ; rien de stocké qui se recalcule ; les écrans passent par des esquisses et la grammaire des mécaniques.
 
-**À rendre.** Une section de spec, la liste fermée des faits nouveaux pour V4-220, et le découpage du code en tickets.
+**À rendre.** Une section de spec, la liste fermée des fonctions et de leurs leviers, les faits nouveaux pour V4-220, les esquisses des écrans, et le découpage du code en tickets (Opus pour le moteur, Sonnet pour les écrans).
+
+**Jeux à lire.** Democracy 4 (lisibilité du graphe de politiques) ; Crusader Kings 3 (le domaine, le conseil, déléguer) ; Mount and Blade (ateliers, fiefs, compagnie) ; Kenshi et Battle Brothers (la troupe) ; Recettear et Moonlighter (l'échoppe) ; Suzerain (gouverner par décisions écrites) ; Fable 2 et 3 (acheter des maisons et des commerces, puis régner).
 
 **Critères d'acceptation**
 - [ ] Pour chaque conception du thème, ce que le personnage peut y faire est écrit, ou la raison pour laquelle il ne peut rien.
 - [ ] Posséder un bien et tenir une charge sont décrits de bout en bout, absence et mort comprises.
-- [ ] La limite avec un jeu de gestion est écrite.
+- [ ] Chaque fonction a son écran esquissé, activé seulement si on la tient, et peut se déléguer.
+- [ ] L'écran de gouvernement est le même de la maison à l'État, et ne lit que les lois, les groupes et les effets de V4-276.
+- [ ] Un PNJ et le personnage tenant la même fonction suivent les mêmes règles (écrit pour un test).
 
 **Dépend de.** V4-276, V4-281, V4-288, V4-290 : se conçoit en dernier, comme la relecture du thème du point de vue de la personne qui joue.
 
