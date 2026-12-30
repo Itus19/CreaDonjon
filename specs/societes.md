@@ -910,7 +910,7 @@ La règle tient donc ainsi : **deux effets sont sourcés** (la forme du grief, l
 
 ## 3. Ce qui dépasse les États : pactes, ligues, corps et droit commun (V4-278)
 
-*Conception du 30 décembre 2026, ADR 0201 (proposée). Code : V4-279. Suite du §2, qui traite l'intérieur d'un État.*
+*Conception du 30 décembre 2026, ADR 0201. Code : V4-279, fait. Suite du §2, qui traite l'intérieur d'un État.*
 
 ### 3.1 Ce qui existe, et ce qui manque
 
@@ -1087,7 +1087,7 @@ Et l'accord d'approvisionnement : Mirval manque de grain deux ans ; Ostrelande e
 
 - **Aucune couche nouvelle.** `guerres` lit les pactes à la place du seuil ; `politique` les fait naître et finir ; `economie` et `monnaie` lisent `trade`, `tolls`, `coinage`, `supply` ; `religions` et `societe` portent les corps ; `bandes` cède devant un ordre.
 - **Ce qui se garde** : quarante-huit pactes au plus (une quinzaine d'octets chacun, la route d'un `supply` comprise) et vingt-quatre corps (comme une bande) : **environ 2 ko** dans l'instantané, autant dans le résumé pour ceux du présent. Les marques de parjure vont avec les rancunes.
-- **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel.
+- **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel ; mesuré, de 7 à 14 % quand les alliances sont vivantes, rien au réglage simple.
 - **Tant que la convergence existe** (V4-265 non fait) : les pactes du passé sont libres. Ceux du présent doivent rejoindre la diplomatie de la carte (§6 de l'histoire) : dix ans avant le présent, un pacte entre deux États que la carte donne pour ennemis se rompt, cause `reglement` ; deux États que la carte donne pour alliés ou suzerain et vassal reçoivent le pacte correspondant s'ils ne l'ont pas. Dans un monde sans convergence (V5), rien de cela.
 - **Le récit** : un pacte de l'État d'ici et un corps présent dans la ville, une phrase chacun ; tout le reste passe par des canaux du moteur (§3.10).
 
