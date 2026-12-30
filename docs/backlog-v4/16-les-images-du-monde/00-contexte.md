@@ -6,7 +6,7 @@ Demande de l'auteur (30 décembre 2026, fil « Étudier un générateur d'images
 
 ## Ce que l'étude a montré
 
-`docs/audit/2026-12-30-generateur-d-images.md` (V4-352). Sur une machine sans carte graphique (4 cœurs, 16 Go), SDXL Turbo avec OpenVINO rend un paysage en 10 à 15 secondes et un portrait en 6 à 7 secondes, dans un style qui tient sur une série. Il occupe 4,5 Go de disque et 8 Go de mémoire pendant qu'il travaille : jamais en même temps que le modèle de texte sur 16 Go.
+`docs/audit/2026-12-30-generateur-d-images.md` (V4-365). Sur une machine sans carte graphique (4 cœurs, 16 Go), SDXL Turbo avec OpenVINO rend un paysage en 10 à 15 secondes et un portrait en 6 à 7 secondes, dans un style qui tient sur une série. Il occupe 4,5 Go de disque et 8 Go de mémoire pendant qu'il travaille : jamais en même temps que le modèle de texte sur 16 Go.
 
 ## Les principes
 
@@ -21,11 +21,11 @@ Demande de l'auteur (30 décembre 2026, fil « Étudier un générateur d'images
 
 ```
 page du wiki ─▶ consigne d'image ─▶ fournisseur d'images ─▶ fichier ─▶ image de la page
-(traits, lieu)     (V4-355)            (V4-356, V4-357)      (assets)   (V4-358, V4-359)
+(traits, lieu)     (V4-368)            (V4-369, V4-370)      (assets)   (V4-371, V4-372)
 
-repli sans IA : la bibliothèque toute faite (V4-360)
+repli sans IA : la bibliothèque toute faite (V4-373)
 ```
 
 ## Ordre
 
-V4-353 (mesure sur la Surface), puis V4-354 (conception, après le choix de l'auteur), puis V4-355 et V4-356 ensemble, V4-357, et enfin l'écran choisi : V4-358 (A), V4-359 (B, avec la refonte graphique du backlog V6) ou V4-360 (C).
+V4-366 (mesure sur la Surface), puis V4-367 (conception, après le choix de l'auteur), puis V4-368 et V4-369 ensemble, V4-370, et enfin l'écran choisi : V4-371 (A), V4-372 (B, avec la refonte graphique du backlog V6) ou V4-373 (C).

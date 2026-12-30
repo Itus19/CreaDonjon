@@ -1,4 +1,4 @@
-# ☐ V4-356 — Le fournisseur d'images : une consigne entre, un fichier sort, un appel à la fois · `M` · **avec modèle IA** · Modèle conseillé : Opus (lignes directrices : Fable, V4-354)
+# ☐ V4-369 — Le fournisseur d'images : une consigne entre, un fichier sort, un appel à la fois · `M` · **avec modèle IA** · Modèle conseillé : Opus (lignes directrices : Fable, V4-367)
 
 Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -7,7 +7,7 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 **Objectif.** L'app ne sait parler qu'à des modèles de texte. Une fois le ticket fait, elle sait demander une image à un moteur local, sans jamais gêner le récit.
 
 **À faire.**
-- Dans `src/server/ai/` (règle 12) : une interface de fournisseur d'images et un adaptateur pour le moteur choisi par V4-354.
+- Dans `src/server/ai/` (règle 12) : une interface de fournisseur d'images et un adaptateur pour le moteur choisi par V4-367.
 - Passer par la file locale de V4-26 : jamais une image pendant qu'un récit s'écrit.
 - Écrire `ai_usage_log` à chaque appel, réussi ou non (règle 13).
 - Ranger le fichier par l'interface de stockage (règle 24), converti et réduit avant tout envoi en ligne (`uploadAsset`, `docs/QUOTAS.md` Q5).
@@ -22,6 +22,6 @@ Thème : [16-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V4.md](../
 - [ ] Une ligne `ai_usage_log` par appel, y compris en échec.
 - [ ] Aucun appel hors de `src/server/ai/`.
 
-**Dépend de.** V4-354.
+**Dépend de.** V4-367.
 
 **Ce qui a été fait** (à remplir à la clôture).
