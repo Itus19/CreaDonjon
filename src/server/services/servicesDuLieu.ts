@@ -9,6 +9,7 @@ import { offreDeSortPaye, tailleDuLieu, vendSesSorts, TAILLE_LIBELLE_FR } from "
 import { engager, ficheDeGages, tacheDuMetier, TACHE_LIBELLE_FR, type Engagement } from "@/src/core/rules/gages";
 import type { TradeHireEntry, TradeSpellServiceEntry } from "@/src/core/rules/tradeIntent";
 import { SERVICES_SRD, type TailleDeLieu } from "@/src/core/rules/servicesSrd";
+import { accueilDuLieu, direLAccueil, foiEcrite, lireLaFoi, PRIX_SELON_L_ACCUEIL } from "@/src/core/worldgen/lieuxDeCulte";
 import { metierDesEntrees, archetypeDeVie } from "@/src/core/worldgen/lifeArchetype";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
@@ -54,10 +55,13 @@ const VIDE = (taille: TailleDeLieu): ServicesDuLieu => ({ hires: [], engages: []
  * Le métier vient de l'archétype de vie : celui que la vie de la ville
  * connaît (`life.workers`), sinon celui de la fiche (`routine`), sinon celui
  * que suggère le métier de l'infobox. La taille du lieu vient de la ville de
- * la scène ; hors d'une ville, on la tient pour un village.
+ * la scène ; hors d'une ville, on la tient pour un village. V4-326 : dans un
+ * lieu dont la page dit la foi, une prêtresse ou un prêtre fait payer moins
+ * cher les siens, plus cher les autres, ou refuse (`lieuxDeCulte.ts`) ; la foi
+ * du personnage est l'entrée « Foi » (ou « Religion ») de son infobox.
  *
  * Coût (docs/QUOTAS.md) : rien sans présent ; sinon les noms et les blocs
- * personnalité, infobox et fiche allégée des présents (deux lectures), et,
+ * personnalité, infobox et fiche allégée des présents (deux lectures ; ceux du lieu et du personnage viennent avec), et,
  * s'il y a un lanceur, ce que le personnage sait de sa magie, puis la partie, le ruleset et les fiches de ses sorts.
  */
 export async function servicesDuLieu(
@@ -71,14 +75,17 @@ export async function servicesDuLieu(
   const ids = [...new Set(presentsIci(scene).map((p) => p.entityId).filter((id) => id !== params.pcEntityId))];
   if (ids.length === 0) return VIDE(taille);
 
-  const [entites, blocs] = await Promise.all([listEntitiesByIds(supabase, ids), listBlocksByTypesForEntities(supabase, ids, ["personality", "infobox", "statblock"])]);
+  const [entites, blocs] = await Promise.all([listEntitiesByIds(supabase, ids), listBlocksByTypesForEntities(supabase, [...ids, scene.locationId, params.pcEntityId], ["personality", "infobox", "statblock"])]);
   const noms = new Map(entites.map((e) => [e.id, e.name]));
   const routines = new Map<string, string | null>();
   const infoboxes = new Map<string, InfoboxEntry[]>();
   const incantations = new Map<string, IncantationPnj>();
   const modsIncantation = new Map<string, number>();
   const fiches = new Map<string, { force: number; perceptionPassive: number }>();
+  const desPresents = new Set(ids);
   for (const b of blocs) {
+    // Du lieu et du personnage, seule l'infobox sert (leur foi, V4-326).
+    if (!desPresents.has(b.entity_id) && b.block_type !== "infobox") continue;
     if (b.block_type === "personality") {
       const lu = zPersonalityBlockData.safeParse(b.data);
       if (lu.success) routines.set(b.entity_id, lu.data.routine);
@@ -116,12 +123,19 @@ export async function servicesDuLieu(
     if (!vendSesSorts({ archetype: archetypes.get(id) ?? null, facettes: facettes.get(id) ?? new Set() })) incantations.delete(id);
   }
   const mecaniques = incantations.size > 0 ? await chargerSortsDesPnj(supabase, { campaignId: params.campaignId, incantations: [...incantations.values()], locale: params.locale }) : new Map<string, MecaniqueSort>();
+  // V4-326 : au temple ou dans une chapelle, le clergé reçoit selon la foi du lieu et celle du personnage.
+  const fois = settlement?.history_present?.faiths ?? [];
+  const foiDuLieu = lireLaFoi(foiEcrite(infoboxes.get(scene.locationId) ?? []), fois);
+  const foiDuPersonnage = lireLaFoi(foiEcrite(infoboxes.get(params.pcEntityId) ?? []), fois);
+  const accueil = foiDuLieu ? accueilDuLieu(foiDuLieu, foiDuPersonnage) : null;
+  const dit = foiDuLieu && accueil ? direLAccueil(accueil, foiDuLieu, foiDuPersonnage) : null;
   const spellServices: TradeSpellServiceEntry[] = [...incantations].flatMap(([id, inc]) =>
     inc.sorts.flatMap((s) => {
       const m = mecaniques.get(s.key);
       if (!m || !sortVendable(m)) return [];
       const niveau = s.niveauLance ?? m.niveau;
-      const offre = offreDeSortPaye({ niveau, taille, ...(m.material?.cost_gp ? { composanteCoutPo: m.material.cost_gp } : {}) });
+      const duClerge = accueil !== null && archetypes.get(id) === "pretre";
+      const offre = offreDeSortPaye({ niveau, taille, ...(duClerge && accueil !== "ferme" ? { facteur: PRIX_SELON_L_ACCUEIL[accueil] } : {}), ...(m.material?.cost_gp ? { composanteCoutPo: m.material.cost_gp } : {}) });
       return [
         {
           id: `${id}|${s.key}`,
@@ -130,8 +144,9 @@ export async function servicesDuLieu(
           casterTargetId: `entity:${id}`,
           casterLabel: noms.get(id) ?? "",
           niveau,
-          priceCp: offre.ok ? offre.prixCp : null,
+          priceCp: offre.ok && !(duClerge && accueil === "ferme") ? offre.prixCp : null,
           ailleurs: offre.ok ? null : TAILLE_LIBELLE_FR[offre.lieuMin],
+          ...(duClerge && dit && offre.ok ? (accueil === "ferme" ? { refus: dit } : { raisonDuPrix: dit }) : {}),
         },
       ];
     })

@@ -82,8 +82,8 @@ describe("lieuxQuiManquent", () => {
   it("un genre que la ville porte déjà n'est pas doublé", () => {
     const v = ville({});
     expect(lieuxQuiManquent(v, []).length).toBe(lieuxOrdinaires(v).length);
-    expect(lieuxQuiManquent(v, ["inn", null]).some((l) => l.type === "inn")).toBe(false);
-    expect(lieuxQuiManquent(v, lieuxOrdinaires(v).map((l) => l.type))).toEqual([]);
+    expect(lieuxQuiManquent(v, [{ type: "inn" }, { type: null }]).some((l) => l.type === "inn")).toBe(false);
+    expect(lieuxQuiManquent(v, lieuxOrdinaires(v))).toEqual([]);
   });
 
   it("une ville écrite à la main, sans ville de la carte derrière elle, reste telle quelle", () => {
@@ -100,5 +100,50 @@ describe("infoboxDuLieuOrdinaire", () => {
     };
     expect(avec([foi("Culte caché", "hidden"), foi("Ordre du Soleil", "first")])).toBe("Ordre du Soleil");
     expect(avec([foi("Culte caché", "hidden")])).toBeUndefined();
+  });
+});
+
+describe("V4-326 — une chapelle pour chaque foi admise", () => {
+  const foi = (id: string, status: "first" | "tolerated" | "hidden", family: string | null = null) => ({ id, name: `Rite ${id}`, family, share: 3, status, ways: [] });
+  const avec = (faiths: ReturnType<typeof foi>[], p: Partial<SettlementBlockData> = {}) => ville({ ...p, history_present: { stability: 0.8, famine: null, epidemic: null, refugees: 0, war: null, faiths } });
+  const cultes = (v: SettlementBlockData) => lieuxOrdinaires(v).filter((l) => l.type === "temple");
+  const DEUX = [foi("a", "first"), foi("b", "tolerated", "Ordre")];
+
+  it("deux fois, deux lieux de culte ; la foi pourchassée n'en a pas au grand jour", () => {
+    expect(cultes(avec(DEUX)).map((l) => l.foi)).toEqual(["Rite a", "Rite b (Ordre)"]);
+    expect(cultes(avec([...DEUX, foi("c", "hidden")]))).toEqual(cultes(avec(DEUX)));
+    expect(cultes(avec(DEUX))[1]!.name).toMatch(/^Chapelle /);
+  });
+
+  it("le temple garde son nom, et une chapelle le sien quand une autre foi arrive", () => {
+    for (const seed of GRAINES.slice(0, 60)) {
+      const [temple, chapelle] = cultes(avec(DEUX, { seed }));
+      expect(temple!.name).toBe(lieuxOrdinaires(ville({ seed })).find((l) => l.type === "temple")!.name);
+      expect(cultes(avec([...DEUX, foi("z", "tolerated")], { seed }))[1]).toEqual(chapelle);
+      const quatre = cultes(avec([...DEUX, foi("c", "tolerated"), foi("d", "tolerated")], { seed })).map((l) => l.name.split(" ").slice(1, -1).join(" "));
+      expect(new Set(quatre).size).toBe(4);
+    }
+  });
+
+  it("un hameau sans temple n'a pas de chapelle", () => {
+    expect(cultes(avec(DEUX, { zone: "bourg", population: 200 }))).toEqual([]);
+  });
+
+  it("une partie d'avant garde son temple et ne gagne que la chapelle ; une page écrite pour cette foi n'est pas doublée", () => {
+    const v = avec(DEUX);
+    const manque = (deja: Parameters<typeof lieuxQuiManquent>[1]) => lieuxQuiManquent(v, deja).filter((l) => l.type === "temple").map((l) => l.foi);
+    expect(manque([{ type: "temple" }])).toEqual(["Rite b (Ordre)"]);
+    expect(manque([{ type: "temple", foi: "Rite a" }])).toEqual(["Rite b (Ordre)"]);
+    expect(manque([{ type: "temple", foi: "rite B" }])).toEqual(["Rite a"]);
+    expect(manque(cultes(v))).toEqual([]);
+  });
+
+  it("« Chapelle » se relit comme un lieu de culte, et la phrase y mène", () => {
+    const [temple, chapelle] = cultes(avec(DEUX));
+    expect(placeTypeOf("", infoboxDuLieuOrdinaire(chapelle!, "Hornver").entries)).toBe("temple");
+    const lieux = [{ id: "t", name: temple!.name }, { id: "c", name: chapelle!.name }];
+    const aller = (texte: string) => lireDeplacement(texte, { ici: { id: "hornver", name: "Hornver" }, lieux, parentId: null, pieces: [], piecesDuPlan: [], pieceCourante: null }, DEPLACEMENT_FR);
+    expect(aller("je vais au temple")).toMatchObject({ kind: "lieu", id: "t" });
+    expect(aller("je vais à la chapelle")).toMatchObject({ kind: "lieu", id: "c" });
   });
 });

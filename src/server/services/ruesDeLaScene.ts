@@ -10,6 +10,7 @@ import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { discoverEntity, listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { grapheDesRues, minutesDeMarche } from "@/src/core/worldgen/ville/ruesDeVille";
+import { estUnCulteCache } from "@/src/core/worldgen/lieuxDeCulte";
 import { estCache } from "@/src/core/worldgen/lieuxDuVice";
 import { faireNaitreLesLieuxDeLaVille } from "@/src/server/services/lieuxDeLaVille";
 import { lireLaVille } from "@/src/server/services/villeConnue";
@@ -123,8 +124,8 @@ export async function flanerDansLaScene(
   if (minutes > 0) next = advanceSceneTime(next, minutes);
 
   const connus = await listDiscoveredEntityIds(supabase, params.campaignId, params.userId);
-  // V4-217 : un lieu que la loi interdit n'a pas d'enseigne.
-  const enseignes = enseignesRemarquees(pas.rue, ville.lieux.filter((l) => !estCache(ville.settlement, l.type)), connus);
+  // V4-217, V4-326 : un lieu que la loi interdit n'a pas d'enseigne, celui d'une foi pourchassée non plus.
+  const enseignes = enseignesRemarquees(pas.rue, ville.lieux.filter((l) => !estCache(ville.settlement, l.type) && !estUnCulteCache(ville.settlement, l)), connus);
   for (const entityId of enseignes) {
     await discoverEntity(supabase, { campaignId: params.campaignId, userId: params.userId, entityId, level: "mentioned" });
   }

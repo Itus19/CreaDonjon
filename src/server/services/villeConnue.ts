@@ -5,6 +5,7 @@ import { placeChain } from "@/src/core/entity-tree/placeChain";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { foiEcrite } from "@/src/core/worldgen/lieuxDeCulte";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import { batimentsDesLieux, type BatimentDuPlan } from "@/src/core/worldgen/ville/lieuxDuPlan";
 import { planDeVille, type TownPlan } from "@/src/core/worldgen/ville/planDeVille";
@@ -66,7 +67,8 @@ export async function lireLaVille(supabase: TypedClient, params: { locationId: s
           const parsed = zInfoboxBlockData.safeParse(b.data);
           return parsed.success ? parsed.data.entries : [];
         });
-      return { id: e.id, name: e.name, type: placeTypeOf(e.name, entries) };
+      const foi = foiEcrite(entries);
+      return { id: e.id, name: e.name, type: placeTypeOf(e.name, entries), ...(foi ? { foi } : {}) };
     });
   const plan = planDeVille(settlement.data);
   return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed) };
