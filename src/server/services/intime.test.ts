@@ -47,7 +47,7 @@ const scene = (intimates: Intimates | null, presents = ["ilwen"]): SceneState =>
       settlement: { __v: 1, seed: 7, population: 5_000, zone: "bourg", wealth: "correcte", biome: "grassland", peoples: [], trades: [], history_present: { stability: 0.6, famine: null, epidemic: null, war: null, refugees: 0, ...(intimates ? { intimates } : {}) } },
     },
   }) as unknown as SceneState;
-const suivre = (s: SceneState, texte: string) => suivreLIntime({} as never, { campaignId: "c", worldId: "w", pcEntityId: "pj", pcName: "Ada", callerId: "u", sessionEventId: "tour", scene: s, texte });
+const suivre = async (s: SceneState, texte: string) => (await suivreLIntime({} as never, { campaignId: "c", worldId: "w", pcEntityId: "pj", pcName: "Ada", callerId: "u", sessionEventId: "tour", scene: s, texte })).faits;
 
 beforeEach(() => {
   axes = { friendship_hostility: 60, attraction_repulsion: 60 };

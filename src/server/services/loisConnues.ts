@@ -5,6 +5,9 @@ import { editsConnus, estUneFacetteDEdit, phraseDeLEdit } from "@/src/core/econo
 import { politiquesDeLaVille, zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { delitsDeLaVille, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
 import { phrasesDesUsages, usagesConnus, usagesDeLIntime } from "@/src/core/worldgen/intime";
+import { axesConnus, axesSinguliers } from "@/src/core/worldgen/parente";
+import { parenteDeLaPage } from "@/src/core/worldgen/parenteEnVille";
+import { phrasesDeLaParente } from "@/src/i18n/parenteFr";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 
@@ -41,8 +44,9 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const facettes = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [p.entityId], userId: p.userId })).get(p.entityId);
   const connus = loisConnues(facettes ?? []);
   const usagesSus = usagesConnus(facettes ?? []);
+  const axesSus = axesConnus(facettes ?? []);
   const unEdit = [...(facettes ?? [])].some(estUneFacetteDEdit);
-  if (connus.length === 0 && !unEdit && usagesSus.length === 0) return null;
+  if (connus.length === 0 && !unEdit && usagesSus.length === 0 && axesSus.length === 0) return null;
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entityId], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (!ville?.success) {
@@ -53,7 +57,10 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const lois = peinesGroupees(Object.fromEntries(connus.map((d) => [d, peines[d]]))).map(({ peine, delits }) => ({ peine: peineEnMots(peine), delits: delits.map(nomDuDelit) }));
   const commerce = editsConnus(facettes ?? [], politiquesDeLaVille(ville.data)).map(phraseDeLEdit);
   const usagesDeLaVille = usagesDeLIntime(ville.data.history_present);
-  const usages = usagesDeLaVille === null ? [] : phrasesDesUsages(usagesDeLaVille, usagesSus);
+  // V4-331 : la parenté à la suite des usages, et seulement ce qu'elle a de singulier.
+  const parente = parenteDeLaPage(ville.data);
+  const singuliers = parente ? axesSinguliers(parente).filter((a) => axesSus.includes(a)) : [];
+  const usages = [...(usagesDeLaVille === null ? [] : phrasesDesUsages(usagesDeLaVille, usagesSus)), ...(parente ? phrasesDeLaParente(parente, singuliers) : [])];
   // L'édit appris a pu être levé depuis.
   if (lois.length === 0 && commerce.length === 0 && usages.length === 0) return null;
   return { lois, commerce, usages, resteAApprendre: connus.length < delitsDeLaVille({ peines }).length };

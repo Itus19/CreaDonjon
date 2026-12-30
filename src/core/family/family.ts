@@ -132,13 +132,13 @@ export interface ContexteFamilial {
    * stable, âge) : seule, en couple sans noces, mariée ou veuve. Absent ou
    * `null` : la ville n'a pas d'usages connus, une union simple se tire.
    */
-  situation?: (cle: string, age: number) => "single" | "couple" | "married" | "widowed" | null;
+  situation?: (cle: string, age: number, genre?: Genre) => "single" | "couple" | "married" | "widowed" | null;
   /** V4-329 — la parenté de la ville. Absente, le foyer est celui d'avant : un couple au plus, l'aîné·e pour héritier. */
   parente?: ParenteDuFoyer;
   /** V4-329 — le genre de qui l'a écrit sur sa fiche ; les autres se tirent. */
   genres?: ReadonlyMap<string, Genre>;
   /** V4-329 — cette personne vit avec quelqu'un de même genre. */
-  memeGenre?: (cle: string, age: number) => boolean;
+  memeGenre?: (cle: string, age: number, genre?: Genre) => boolean;
 }
 
 /** V4-329 — Une maison de possédants n'a pas toujours plusieurs unions : la moitié, là où c'est l'usage. */
@@ -259,13 +259,13 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     const centieme = () => rng.nextInt(100);
     const [uDroit, uPlus] = [rng.nextInt(10_000) / 10_000, centieme()];
     const signe = (p: Proche): Proche => ({ ...p, genre: genreDe(p.id) });
-    const horsUnion = t.spouse === null && ctx.situation?.(key, t.age) !== "couple";
+    const horsUnion = t.spouse === null && ctx.situation?.(key, t.age, genre) !== "couple";
     const base: Tirage = {
       ...t,
       genre,
       parents: t.parents.map(signe),
       siblings: t.siblings.map(signe),
-      spouse: t.spouse && { ...t.spouse, genre: ctx.memeGenre?.(key, t.age) ? genre : AUTRE[genre] },
+      spouse: t.spouse && { ...t.spouse, genre: ctx.memeGenre?.(key, t.age, genre) ? genre : AUTRE[genre] },
       children: t.children.map((c) => ({ ...signe(c), ...(horsUnion ? { horsUnion: true as const } : {}) })),
     };
     const { spouse } = base;
@@ -341,8 +341,8 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     const jet = u(100);
     const ageConjoint = Math.max(AGE_ADULTE, age + u(17) - 8);
     const vieConjoint = vie();
-    const situation = ctx.situation?.(key, age) ?? null;
     const genre = usage ? (genreDonne ?? genreDe(key)) : null;
+    const situation = ctx.situation?.(key, age, genre ?? undefined) ?? null;
     // V4-329 : là où quelques foyers ont plusieurs unions, d'autres n'en ont aucune.
     const seul = usage !== null && situation === null && new SeededRng(deriveSeed(graine, "family-alone", key)).nextInt(1000) < 1000 * (genre === "m" ? usage.seuls.hommes : usage.seuls.femmes);
     const marie = situation === null ? jet < pMarie && !seul : situation === "married" || situation === "widowed";

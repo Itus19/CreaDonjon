@@ -2629,6 +2629,19 @@
       "jour": "Jour {jour}",
       "plusAncien": "Plus ancien"
     },
+    "maison": {
+      "titre": "Ta maison",
+      "gestes": {
+        "accepter": "Accepter",
+        "refuser": "Refuser",
+        "demander": "Faire la demande",
+        "celebrer": "Célébrer les noces",
+        "travailler": "Travailler",
+        "payer": "Payer",
+        "rembourser": "Payer la dette",
+        "contester": "Contester"
+      }
+    },
     "reputation": {
       "chargement": "Chargement…",
       "erreur": "Ta réputation ne peut pas s'afficher.",

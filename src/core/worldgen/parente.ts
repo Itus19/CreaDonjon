@@ -408,6 +408,26 @@ export function morcelerUneGeneration(avant: number, v: Pick<VilleDeParente, "te
   return Math.max(0, avant - PART_PERDUE_PAR_GENERATION);
 }
 
+/**
+ * V4-331 — l'ordinaire de partout : ce à quoi on compare une ville pour dire
+ * ce qu'elle a de singulier. Le jeu ne sait pas encore de quelle ville vient un
+ * personnage ; quand il le saura, c'est sa parenté qu'on passera ici.
+ */
+export const PARENTE_ORDINAIRE: Parente = {
+  unions: "one", descent: "father", residence: "his", inheritance: "partition", exchange: "bridewealth", authority: "father",
+  rearing: "parents", union_age: "early", childhood: "home", coming_of_age: "none", old_age: "honoured", care: "kin",
+};
+/** Les axes où cette ville s'écarte de ce que le personnage tient pour ordinaire, dans l'ordre du §4.2. */
+export const axesSinguliers = (p: Parente, origine: Parente = PARENTE_ORDINAIRE): AxeDeParente[] => CLES_DE_PARENTE.filter((a) => p[a] !== origine[a]);
+
+/** Ce que le personnage sait d'une parenté étrangère : une facette par axe, comme les usages (`facetteDeLUsage`). */
+const PREFIXE_DE_PARENTE = "kinship:";
+export const facetteDeParente = (a: AxeDeParente): string => `${PREFIXE_DE_PARENTE}${a}`;
+export function axesConnus(facettes: Iterable<string>): AxeDeParente[] {
+  const sues = new Set(facettes);
+  return CLES_DE_PARENTE.filter((a) => sues.has(facetteDeParente(a)));
+}
+
 // ——— La bascule —————————————————————————————————————————————————————————————
 
 /** Ce qui a fait basculer un axe : une condition devenue vraie ou tombée, une loi tenue une génération ou levée. */

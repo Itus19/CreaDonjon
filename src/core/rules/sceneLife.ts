@@ -558,11 +558,16 @@ export interface FicheIntime {
   archetype: string | null;
   penchants: NonNullable<PersonneIntime["penchants"]>;
   style: PersonneIntime["style"];
+  /** V4-331 : son genre, quand ses pronoms le disent. */
+  genre?: "f" | "m";
   unionEcrite: "married" | "couple" | null;
   amourCache?: boolean;
 }
 
 const maturiteDe = (people: string | null, life: SceneLife): number => especeDe({ people }, life.settlement.history_present?.species)?.adult ?? maturiteParDefaut(life.settlement);
+
+/** La ville où la scène se tient ; `null` en route, ou quand la vie du lieu n'est pas encore lue. */
+export const villeDeLaScene = (scene: Pick<SceneState, "life" | "locationId">): string | null => (scene.life?.cityId && scene.life.locationId === scene.locationId ? scene.life.cityId : null);
 
 /** La personne d'une fiche, telle que l'intime la lit : une personne ancrée garde l'âge et la graine qu'elle avait avant d'avoir une page. */
 export function personneIntime(life: SceneLife, day: number, f: FicheIntime): PersonneIntime {
@@ -574,6 +579,7 @@ export function personneIntime(life: SceneLife, day: number, f: FicheIntime): Pe
     adulte: maturiteDe(place?.people ?? null, life),
     archetype: f.archetype ?? place?.archetype ?? null,
     penchants: f.penchants,
+    ...(f.genre ? { genre: f.genre } : {}),
     style: f.style,
     unionEcrite: f.unionEcrite,
     ...(f.amourCache ? { amourCache: true } : {}),

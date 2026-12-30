@@ -27,7 +27,7 @@ const COUTUMES =
 /** Le personnage demande les usages du lieu. */
 export const demandeLesUsages = (texte: string): boolean => COUTUMES.test(normaliser(texte).replace(/œ/g, "oe"));
 
-export const REPONSES_A_LA_DEMANDE = ["not_adult", "taken", "not_attracted", "not_in_love", "refused_by_custom", "consent_refused", "together", "promised", "wed"] as const;
+export const REPONSES_A_LA_DEMANDE = ["not_adult", "taken", "not_attracted", "not_in_love", "refused_by_custom", "consent_refused", "no_right", "spouse_refuses", "service_first", "together", "promised", "wed"] as const;
 export type ReponseALaDemande = (typeof REPONSES_A_LA_DEMANDE)[number];
 
 export interface Demande {
@@ -48,9 +48,16 @@ export interface Demande {
   promis: boolean;
   /** Le jet de l'accord des familles, du temple ou du pouvoir, dans [0, 1). */
   accord: number;
-  /** L'aisance que le personnage montre. */
+  /** L'aisance que montre la personne qui demande. */
   aisance: Aisance;
+  /** V4-331 — l'une des deux est déjà unie, là où l'usage l'admet : y a-t-elle droit (`aDroitAUneAutreUnion`), et les conjoints déjà là y consentent-ils ? Absent : ce monde n'a pas de parenté. */
+  seconde?: { droit: boolean; accord: boolean; reconnue: boolean };
+  /** V4-331 — les jours de service encore dus aux beaux-parents avant les noces. */
+  serviceDu?: number;
 }
+
+/** V4-331 — l'accord d'un conjoint déjà là se joue comme une demande : les mêmes seuils. De qui ne partage pas la vie de l'autre, on n'attend que l'amitié. */
+export const conjointConsent = (c: { amitie: number; attirance: number; sien: boolean }): boolean => c.amitie >= LIEN_POUR_UNE_UNION && (!c.sien || c.attirance >= LIEN_POUR_UNE_UNION);
 
 /** Il faut un lien franc : le seuil des bandes « ami·e » et « attiré·e ». */
 export const LIEN_POUR_UNE_UNION = 34;
@@ -63,14 +70,21 @@ export function repondreALaDemande(d: Demande): ReponseALaDemande {
   const memeGenre = d.memeGenre === true;
   const accueil = accueilDeLUnion(d.usages, { memeGenre, dejaUni: d.pnjUni || d.pjUni });
   // Promises ailleurs, elles restent un couple, mais on ne les marie que là où l'usage l'admet.
-  if (d.promis) return accueil === "refused" ? "refused_by_custom" : accueil;
+  if (d.promis) {
+    if (accueil === "refused") return "refused_by_custom";
+    if ((d.serviceDu ?? 0) > 0) return "service_first";
+    // Une seconde union que la loi ne reconnaît pas se vit sans noces.
+    return d.seconde?.reconnue === false ? "together" : accueil;
+  }
   if (d.pnjUni && d.usages.couple === "one") return "taken";
   if (d.penchant === "none" || (d.memeGenre !== null && d.penchant !== "any" && (d.penchant === "same") !== d.memeGenre)) return "not_attracted";
   if (d.amitie < LIEN_POUR_UNE_UNION || d.attirance < LIEN_POUR_UNE_UNION) return "not_in_love";
   if (accueil === "refused") return "refused_by_custom";
+  if (d.seconde && !d.seconde.droit) return "no_right";
+  if (d.seconde && !d.seconde.accord) return "spouse_refuses";
   const qui = d.usages.arranged_by;
   if (qui !== "persons" && d.accord >= ACCORD_DE[qui] + ACCORD_SELON_LA_MISE[d.aisance]) return "consent_refused";
-  return accueil === "together" ? "together" : "promised";
+  return accueil === "together" || d.seconde?.reconnue === false ? "together" : "promised";
 }
 
 /** Le lien que la réponse écrit au wiki. */
@@ -88,6 +102,8 @@ export function usagesAppris(r: ReponseALaDemande): Usage[] {
     case "together":
       return ["couple", "acceptance"];
     case "taken":
+    case "no_right":
+    case "spouse_refuses":
       return ["couple"];
     default:
       return [];
@@ -113,6 +129,12 @@ export function faitDeLaDemande(r: ReponseALaDemande, p: { pj: string; pnj: stri
       return `${pnj} voudrait dire oui à ${pj}, mais les usages d'ici refusent cette union : personne ne la célébrera, et la vivre au grand jour coûterait cher. Reste à se cacher, à partir, ou à renoncer.`;
     case "consent_refused":
       return `${pnj} dit oui à ${pj}, mais ${qui} décide des unions ici et refuse celle-ci. Il faudra convaincre, passer outre ou partir.`;
+    case "no_right":
+      return `${pnj} refuse la demande en mariage de ${pj} : ici, l'usage n'ouvre pas une autre union à qui en a déjà une dans ces conditions.`;
+    case "spouse_refuses":
+      return `${pnj} dirait oui à ${pj}, mais l'une de ces deux personnes a déjà quelqu'un, et ce conjoint refuse d'en accueillir un autre. Sans son accord, rien ne se fera.`;
+    case "service_first":
+      return `${pnj} attend les noces autant que ${pj}, mais le service promis aux beaux-parents n'est pas fini : on ne célèbre rien avant.`;
     case "together":
       return `${pnj} dit oui à ${pj}. Les usages d'ici admettent que ces deux personnes vivent ensemble, sans noces.`;
     case "promised":
