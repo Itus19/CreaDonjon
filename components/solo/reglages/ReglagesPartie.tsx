@@ -3,18 +3,17 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Interrupteur from "@/components/rules/Interrupteur";
+import Choix from "./Choix";
 import CranDuRecit from "./CranDuRecit";
+import ReglagesDeLaPlume from "./ReglagesDeLaPlume";
 import {
   MATURE_CONTENTS,
   MATURE_TONES,
-  RECIT_PERSONNES,
   REGISTRE_MAX,
   STYLE_MATURE_MAX,
   type MatureContent,
-  type RecitPersonne,
   type RecitSettings,
 } from "@/src/core/campaigns/recit";
-import { VOIX_ECRITES } from "@/src/core/plume/voix";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
 import { PALIERS_DE_VIE, SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -57,7 +56,6 @@ export default function ReglagesPartie({
   const t = useTranslations("partie");
   const { recit } = valeurs;
   const [registre, setRegistre] = useState(recit.registre);
-  const libelles: Record<RecitPersonne, string> = { tu: t("recit.tu"), vous: t("recit.vous"), il: t("recit.il") };
 
   return (
     <div className="flex flex-col gap-3">
@@ -72,40 +70,6 @@ export default function ReglagesPartie({
 
       <Section titre={t("recit.titre")}>
         <CranDuRecit recit={recit} occupe={occupe} onChange={(patch) => onChange({ recit: patch })} />
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.personne")}>
-          {RECIT_PERSONNES.map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={recit.personne === p}
-              disabled={occupe}
-              onClick={() => p !== recit.personne && onChange({ recit: { personne: p } })}
-              className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${recit.personne === p ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
-            >
-              {libelles[p]}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-xs text-ink-muted">{t("recit.voix")}</span>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.voix")}>
-            {VOIX_ECRITES.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={recit.voix === v}
-                disabled={occupe}
-                onClick={() => v !== recit.voix && onChange({ recit: { voix: v } })}
-                className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${recit.voix === v ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
-              >
-                {t(`recit.voix_${v}`)}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-accent">{t(`recit.voixAide_${recit.voix}`)}</p>
-        </div>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-ink-muted">{t("recit.registre")}</span>
           <textarea
@@ -124,6 +88,10 @@ export default function ReglagesPartie({
           titre={t("recit.issue")}
           aide={t("recit.issueAide")}
         />
+      </Section>
+
+      <Section titre={t("plume.titre")} aide={t("plume.aide")}>
+        <ReglagesDeLaPlume recit={recit} occupe={occupe} onChange={(patch) => onChange({ recit: patch })} />
       </Section>
 
       <Section titre={t("jeu.titre")}>
@@ -250,45 +218,6 @@ function ContenuMature({
           </label>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Un choix parmi quelques valeurs, en pastilles (même recette que la personne du récit). */
-function Choix<T extends string>({
-  libelle,
-  options,
-  actuelle,
-  aide,
-  occupe,
-  onChange,
-}: {
-  libelle: string;
-  options: { valeur: T; texte: string }[];
-  actuelle: T;
-  aide: string;
-  occupe: boolean;
-  onChange: (valeur: T) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs text-ink-muted">{libelle}</span>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={libelle}>
-        {options.map((o) => (
-          <button
-            key={o.valeur}
-            type="button"
-            role="radio"
-            aria-checked={actuelle === o.valeur}
-            disabled={occupe}
-            onClick={() => o.valeur !== actuelle && onChange(o.valeur)}
-            className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${actuelle === o.valeur ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
-          >
-            {o.texte}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-ink-muted">{aide}</p>
     </div>
   );
 }

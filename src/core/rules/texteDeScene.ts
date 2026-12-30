@@ -17,7 +17,7 @@ import { dureeDite, majuscule } from "../plume/duree";
 import type { FaitDePresent } from "./presentsDuTour";
 import type { GameTime, Lighting } from "./scene";
 import { PLUME } from "@/src/i18n/plume";
-import type { RegistreDuRecit } from "../campaigns/recit";
+import type { RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
 import { MOTS_EN_SITUATION } from "@/src/i18n/plume/motsEnSituationFr";
 import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/plume/sceneFr";
 
@@ -39,6 +39,8 @@ import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/p
 export interface SceneADire {
   /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
   registre?: RegistreDuRecit;
+  /** V4-316 : `breve`, une phrase de moins, et rien de ce qui se sent. */
+  richesse?: RichesseDeLaPlume;
   graine: number;
   /** L'identifiant du tour. */
   tour: string;
@@ -207,7 +209,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // V4-307 : ce qui se sent, tiré avant le reste pour qu'une phrase puisse le porter et qu'aucune ne le redise.
   const rngDesTouches = new SeededRng(deriveSeed(s.graine, "scene", s.tour, "touches"));
-  const touches = s.sensible
+  const touches = s.sensible && s.richesse !== "breve"
     ? tirerLesTouches({
         vraies,
         dejaDits: enMemoire([...dejaDites].filter((t) => t.startsWith(CHAMP)).map((t) => t.slice(CHAMP.length))),
@@ -282,7 +284,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // 2. Le plan. Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
   if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length && !s.tempsLong?.length) return null;
-  const longueur = longueurVisee(s.entre ? "arrivee" : longtemps ? "temps_passe" : "calme", s.registre) + elements.filter((e) => e.vue).length;
+  const longueur = longueurVisee(s.entre ? "arrivee" : longtemps ? "temps_passe" : "calme", s.registre, s.richesse) + elements.filter((e) => e.vue).length;
   const seules = touches.map((touche, i): Element => ({ id: `touche-${i}`, sorte: "touche", ...PLACE.touche, touche, ...(touche.champ.startsWith("corps_") ? { poids: CE_QUE_SENT_LE_CORPS } : {}) }));
   const prevoir = (dites: readonly Element[]) => planifier([...elements, ...dites], { longueur, seFondent: (a, b) => seFondent(a, b) && !(aGlisser && b.sorte === "moment") }).phrases;
   /** La touche qui cherche une phrase où se glisser. */
@@ -349,7 +351,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     return ecrire("geste.ensemble", a.acteur!, { ...commun, cases: { geste: gesteEtAir(a.geste!), suite: gesteEtAir(g) }, noms: { qui: accordable(un), autre: accordable(autre) } });
   };
 
-  for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, registre: s.registre, dejaDites }) : []) poser(g);
+  for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, registre: s.registre, richesse: s.richesse, dejaDites }) : []) poser(g);
   for (const phrase of s.tempsLong ?? []) poser(phrase);
   const decrits: TexteDeScene["decrits"] = [];
   /** Le nom entier dans chaque phrase : ses tournures le mettent où un pronom n'irait pas (« devant Bran »). */
@@ -422,6 +424,8 @@ export interface SceneAuJournal {
   /** V4-311 — En entrant : où, et avec combien de monde. Et les gestes qui se remarquent quand on les refait. */
   passage?: Passage;
   gestes?: string[];
+  /** V4-316 — Pourquoi elle a dit ce qui se sent ; écrit seulement au réglage qui le montre. */
+  causes?: string[];
 }
 
 /** Relue du journal : tout ce qui n'a pas la forme attendue compte comme absent. */
@@ -431,11 +435,13 @@ export function lireLaSceneDite(valeur: unknown): SceneAuJournal | null {
   const m = v.moment as Partial<GameTime> | null | undefined;
   if (typeof m?.day !== "number" || typeof m.hour !== "number" || typeof m.minute !== "number") return null;
   const mots = (x: unknown): string[] => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : []);
+  const causes = mots(v.causes);
   return {
     texte: typeof v.texte === "string" && v.texte !== "" ? v.texte : null,
     tournures: mots(v.tournures),
     moment: { day: m.day, hour: m.hour, minute: m.minute },
     meteo: typeof v.meteo === "string" ? v.meteo : null,
     nouvelles: mots(v.nouvelles),
+    ...(causes.length > 0 ? { causes } : {}),
   };
 }

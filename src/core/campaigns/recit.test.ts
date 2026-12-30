@@ -91,3 +91,13 @@ describe("les voix écrites (V4-309)", () => {
     expect(mergeRecit(DEFAULT_RECIT, zRecitPatch.parse({ voix: "non" })).voix).toBe("non");
   });
 });
+
+describe("la plume du moteur (V4-308, V4-316)", () => {
+  it("une valeur illisible retombe sur le défaut ; un changement garde le reste", () => {
+    expect(parseRecit({ registre_plume: "criard", richesse_plume: 3, causes_plume: "oui" })).toMatchObject({ registre_plume: "apre", richesse_plume: "detaillee", causes_plume: false });
+    const change = mergeRecit(DEFAULT_RECIT, zRecitPatch.parse({ richesse_plume: "breve", causes_plume: true }));
+    expect(change).toEqual({ ...DEFAULT_RECIT, richesse_plume: "breve", causes_plume: true });
+    expect(parseRecit(change)).toEqual(change);
+    expect(zRecitPatch.safeParse({ registre_plume: "criard" }).success).toBe(false);
+  });
+});

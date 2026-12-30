@@ -147,6 +147,7 @@ export async function direLaSceneDuTour(
 
   const dite = direLaScene({
     registre: recit.registre_plume,
+    richesse: recit.richesse_plume,
     graine: t.graine,
     tour: p.eventId,
     moment: scene.time,
@@ -172,7 +173,8 @@ export async function direLaSceneDuTour(
   });
   // Ce qui a été décrit ne se redira pas : seulement ce qui est bien dans le texte.
   await Promise.all((dite?.decrits ?? []).filter((d) => d.facettes.length > 0).map((d) => revealFacets(supabase, { campaignId: p.campaignId, entityId: d.id, facets: [...d.facettes], userId: null, sourceEventId: p.eventId })));
-  return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle), ...(passage ? { passage } : {}), ...(clesDesGestes.length > 0 ? { gestes: clesDesGestes } : {}) };
+  const causes = recit.causes_plume ? [...new Set((dite?.causes ?? []).map((c) => c.cause))] : [];
+  return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle), ...(passage ? { passage } : {}), ...(clesDesGestes.length > 0 ? { gestes: clesDesGestes } : {}), ...(causes.length > 0 ? { causes } : {}) };
 }
 
 /** Les clés du temps (`cleDuTemps`) où l'on voit la neige tomber. */
@@ -187,10 +189,10 @@ export async function direLeTempsDuTour(
   t: { graine: number; recit: RecitSettings; faits: readonly FaitNarrable[]; dejaDites: readonly string[] }
 ): Promise<GesteDit[]> {
   if (!t.faits.some(seRaconte)) return [];
-  const { personne, registre_plume: registre } = t.recit;
+  const { personne, registre_plume: registre, richesse_plume: richesse } = t.recit;
   const nom = personne === "il" ? (await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name : "";
   // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
-  return nom === undefined ? [] : direLeTempsLong({ graine: t.graine, tour: p.eventId, personne, registre, nom, faits: t.faits, dejaDites: t.dejaDites });
+  return nom === undefined ? [] : direLeTempsLong({ graine: t.graine, tour: p.eventId, personne, registre, richesse, nom, faits: t.faits, dejaDites: t.dejaDites });
 }
 
 type Regard = "clair" | "gris" | "rien";
