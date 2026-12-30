@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as MOTS from "../../i18n/sceneFr";
+import { SCENE, TROP_DE_NOMS } from "@/src/i18n/plume/sceneFr";
 import { PRECIPITATIONS, SKIES, WINDS, type Weather } from "../weather/weather";
 import { PHRASES_MAX, cleDuTemps, direLaScene, dureeDite, momentDuJour, type SceneADire } from "./texteDeScene";
 
@@ -26,24 +26,19 @@ const geste = (nom: string, plus: Partial<SceneADire["gestes"][number]> = {}) =>
 /** Des noms de tous les genres, à voyelle initiale, à h, avec article ou en libellé. */
 const NOMS = ["Mabelle", "Odon Barrique", "Anna", "Élie", "Hugo", "Alix", "la femme au manteau gris", "l'homme à la cicatrice", "une personne masquée"];
 
-/** Toutes les listes de tournures du fichier de mots. */
-function listes(v: unknown, chemin = ""): [string, string[]][] {
-  if (Array.isArray(v)) return [[chemin, v as string[]]];
-  return typeof v === "object" && v !== null ? Object.entries(v).flatMap(([k, x]) => listes(x, `${chemin}/${k}`)) : [];
-}
-const TOURNURES = listes({ ...MOTS }).filter(([nom]) => nom !== "/NOMBRES" && nom !== "/TICS");
+const lot = (nom: string) => SCENE.find((l) => l.lot === nom)!.textes;
 
 describe("les tournures", () => {
   it("sont au moins trois par sorte, toutes différentes", () => {
-    for (const [nom, liste] of TOURNURES) {
+    for (const { lot: nom, textes: liste } of SCENE) {
       expect(liste.length, nom).toBeGreaterThanOrEqual(3);
       expect(new Set(liste).size, nom).toBe(liste.length);
     }
-    for (const liste of [MOTS.GESTES_AVEC_AIR, MOTS.GESTES_SANS_AIR]) expect(liste.length).toBeGreaterThanOrEqual(6);
+    for (const nom of ["geste-air", "geste"]) expect(lot(nom).length).toBeGreaterThanOrEqual(6);
   });
 
   it("ne s'adressent à personne, et ne mettent ni préposition ni article devant un nom", () => {
-    for (const [nom, liste] of TOURNURES)
+    for (const { lot: nom, textes: liste } of SCENE)
       for (const t of liste) {
         expect(t, nom).not.toMatch(/(?<!\p{L})(?:tu|toi|te|ton|ta|tes|vous|votre)(?!\p{L})/iu);
         expect(t, nom).not.toMatch(/(?:\bde|\bà|\bdu|\bau|\ble|\bla|\bpar|\bavec|d'|l')\s*\{(?:noms?|ou)\}/i);
@@ -114,7 +109,7 @@ describe("direLaScene", () => {
   it("nomme jusqu'à trois départs, puis les compte", () => {
     const partis = (n: number) => direLaScene({ ...calme, mouvements: NOMS.slice(0, n).map((nom) => ({ nom, change: "leave" as const })) })!.texte;
     expect(partis(3)).toContain("Mabelle, Odon Barrique et Anna");
-    expect(partis(4).toLowerCase()).toContain(MOTS.TROP_DE_NOMS);
+    expect(partis(4).toLowerCase()).toContain(TROP_DE_NOMS);
     expect(partis(4)).not.toContain("Mabelle");
   });
 
@@ -128,7 +123,7 @@ describe("direLaScene", () => {
           expect(direLaScene({ ...calme, meteo: { weather: w, exposure: "indoor", cues: [] } })).toBeNull();
         }
     const dedans = direLaScene({ ...calme, meteo: { weather: { ...beau, precipitation: "rain" }, exposure: "indoor", cues: ["rain_on_roof"] } })!;
-    expect(MOTS.PERCUS.rain_on_roof).toContain(dedans.texte);
+    expect(lot("percu-rain_on_roof")).toContain(dedans.texte);
     expect(cleDuTemps(dehors())).not.toBe(cleDuTemps(dehors({ precipitation: "rain" })));
   });
 
