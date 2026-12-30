@@ -19,6 +19,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À rendre.** Une section de spec, le catalogue fermé avec ses causes, ses effets et ses fins, ce que le personnage en voit et peut en faire, et le découpage du code en tickets (ils prennent les numéros libres à ce moment-là et attendent le banc V4-262).
 
+**Le crédit entre les gens** (ajout du 30 décembre). Prêter et emprunter : à la famille, au marchand, à l'usurier, au temple, à la guilde ; le gage, la caution, l'intérêt, ce qu'en disent la loi et la foi (usure interdite, tolérée, réservée à une minorité), et ce qui arrive à qui ne rend pas (saisie, servitude pour dettes, fuite). La dette d'État (V4-48), la servitude pour dettes (V4-219), le crédit des guildes (V4-39) et « ce que tu dois » à un PNJ (V3.2-11) existent : on les relie.
+
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Les métiers d'une ville et ce que sa terre donne (bloc `settlement`, `trades` ; V4-40, `worldgen/milieu.ts`) ; les huit formes de servitude et leur loi (V4-219) ; guilde marchande et corps de métiers, avec leurs effets (V4-39) ; monopole, régie, concession, taxe (V4-87) ; la condition matérielle d'une personne, de l'aisance à la misère (V4-221) ; le train de vie, les gages et le travail payé du personnage (V4-97) ; les commerces du vice et leurs statuts (V4-217). Aucun de ces tickets ne dit qui possède l'outil ni sur quel lien on travaille : c'est le seul ajout.
 
 **Critères d'acceptation**
