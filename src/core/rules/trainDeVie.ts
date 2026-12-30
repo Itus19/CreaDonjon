@@ -105,7 +105,7 @@ export function phraseDuReglement(r: ReglementDeVie, palier: PalierDeVie): strin
  * palier, moins la nuit d'auberge payée ce jour-là. À la septième, la
  * semaine se règle sur la bourse (qui baisse d'une semaine à l'autre).
  */
-export function finirLesJoursDeVie(p: { etat: TrainDeVieEtat; jour: number; palier: PalierDeVie; bourseCp: number; tables?: TablesDeServices }): {
+export function finirLesJoursDeVie(p: { etat: TrainDeVieEtat; jour: number; palier: PalierDeVie; bourseCp: number; /** V4-331 : ce que la maison où il vit lui donne chaque jour. */ nourriCp?: number; tables?: TablesDeServices }): {
   etat: TrainDeVieEtat;
   payeCp: number;
   faits: FaitADire[];
@@ -117,7 +117,7 @@ export function finirLesJoursDeVie(p: { etat: TrainDeVieEtat; jour: number; pali
   const faits: FaitADire[] = [];
   const fin = Math.min(p.jour, etat.jour + JOURS_MAX_PAR_BILAN);
   while (etat.jour < fin) {
-    const duJour = Math.max(0, tables.trainDeVieCp[p.palier] - etat.logementCp);
+    const duJour = Math.max(0, tables.trainDeVieCp[p.palier] - etat.logementCp - (p.nourriCp ?? 0));
     etat = { ...etat, jour: etat.jour + 1, jours: etat.jours + 1, dusCp: etat.dusCp + duJour, logementCp: 0 };
     if (etat.jours >= JOURS_PAR_REGLEMENT) {
       const r = reglerLaSemaine({ etat, palier: p.palier, bourseCp: bourse, tables });

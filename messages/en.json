@@ -2628,6 +2628,19 @@
       "jour": "Day {jour}",
       "plusAncien": "Older"
     },
+    "maison": {
+      "titre": "Your household",
+      "gestes": {
+        "accepter": "Accept",
+        "refuser": "Decline",
+        "demander": "Propose",
+        "celebrer": "Hold the wedding",
+        "travailler": "Work",
+        "payer": "Pay",
+        "rembourser": "Pay the debt",
+        "contester": "Contest"
+      }
+    },
     "reputation": {
       "chargement": "Loading…",
       "erreur": "Your reputation cannot be shown.",

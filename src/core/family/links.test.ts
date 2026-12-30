@@ -110,7 +110,10 @@ describe("V4-238 — les liens de famille du vivier", () => {
   });
 
   it("sont les mêmes à chaque calcul, et les mineurs grandissent avec les semaines", () => {
-    expect(liensDeFamille(entreeDeLaVille())).toEqual(liensDeFamille(entreeDeLaVille()));
+    // `calcul` porte des fonctions : on compare ce qu'il répond, et tout le reste tel quel.
+    const [a, b] = [liensDeFamille(entreeDeLaVille()), liensDeFamille(entreeDeLaVille())];
+    expect({ ...a, calcul: null }).toEqual({ ...b, calcul: null });
+    for (const p of a.people) expect(a.calcul.familleDe(p.id)).toEqual(b.calcul.familleDe(p.id));
     const tard = liensDeFamille(entreeDeLaVille({ semaine: 52 * 20 }));
     expect(tard.mineurs.size).toBeLessThan(liensDeFamille(entreeDeLaVille()).mineurs.size);
   });

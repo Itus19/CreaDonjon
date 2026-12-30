@@ -6,6 +6,8 @@ import type { SceneState } from "@/src/core/rules/scene";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
 import { finirLesJoursDeVie, logementPaye, trainDeVieDuJour } from "@/src/core/rules/trainDeVie";
 import { payerLesGages } from "@/src/core/rules/gages";
+import { nourriSousCeToit, toitDIci } from "@/src/core/rules/maisonDuPersonnage";
+import { villeDeLaScene } from "@/src/core/rules/sceneLife";
 import { totalValueCp } from "@/src/core/rules/currency";
 import { splitCp } from "@/src/core/rules/tradeIntent";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -76,7 +78,7 @@ export async function comptesDeLaVie(
 
   // Les gages d'abord (chaque jour), puis le train de vie (chaque semaine), sur ce qui reste.
   const gages = payerLesGages({ engages, jour, bourseCp, amities });
-  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp }) : null;
+  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp, nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], villeDeLaScene(scene))) }) : null;
   const totalCp = gages.payeCp + (vie?.payeCp ?? 0);
 
   if (totalCp > 0) {

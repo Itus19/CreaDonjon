@@ -89,6 +89,10 @@ export interface Heritage {
   adopte: string | null;
 }
 
+/** Une maison qui ne se partage pas et n'a aucun enfant vivant cherche à qui la laisser (§4.4). */
+export const maisonQuiAdopte = (foyer: Foyer, regle: RegleDHeritage): boolean =>
+  (regle.inheritance === "eldest" || regle.inheritance === "undivided") && enfantsAppeles(foyer.proches.filter((p) => p.lien === "child" && p.vivant), regle).length === 0;
+
 /** Une maison sans enfant qui ne se partage pas adopte une nièce ou un neveu adulte, avant de passer à la fratrie (§4.4). */
 function adopterPourLaMaison(calc: CalculFamilial, foyer: Foyer, exclus: ReadonlySet<string>): string | null {
   const neveux = foyer.proches
