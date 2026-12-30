@@ -1,4 +1,4 @@
-# ☐ V4-290 — Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-290 — Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -33,7 +33,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-276 et V4-278 (régime, corps de plusieurs villes). À lire avec V4-273, V4-275, V4-288, V4-291.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 30 décembre).
 - `specs/societes.md` §11 : la maison d'aventure (onzième institution de ville, née de deux primes payées en vingt ans) et la guilde (un genre de corps du §3.5) ; son statut par État déduit du régime (interdite, tenue, à charte, tolérée) ; ses rivales et ses causes de chute.
 - Le réglage de monde `guilde` à cinq crans, `none` par défaut, avec ce que monter ou baisser veut dire en cours de partie.
 - Trois formes de lieu ; sept rangs en données (trois jeux de libellés), points, seuils, trois épreuves, garde-fous, ce que chaque rang ouvre, calés sur le facteur de puissance et les quatre paliers de D&D.

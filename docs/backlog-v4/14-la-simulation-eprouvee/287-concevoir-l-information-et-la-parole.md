@@ -1,4 +1,4 @@
-# ☐ V4-287 — Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-287 — Concevoir l'information et la parole : qui dit quoi, qui le contrôle, ce qu'on a le droit de dire · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -29,7 +29,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-276. À lire avec V4-282.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 30 décembre).
 - `specs/societes.md` §9 : sept voix fermées (crieur, prêche, marché, colporteurs, lettres, murs, théâtre), chacune avec qui la tient, son public, sa langue et sa vitesse.
 - Le régime de la parole d'un État en trois axes déduits (taire, faire dire, surveiller), six sujets interdits, un seul délit de plus (`sedition`).
 - Cinq biais ; la version entendue compose la déformation de la distance, qui existe, et le biais de la voix. La règle écrite pour un test : deux voix, deux phrases, le même fait au journal, rien d'écrit.
