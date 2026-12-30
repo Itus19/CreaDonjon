@@ -557,3 +557,13 @@ Rien d'autre n'est tranché : parlementer se raconte, la garde attend. La captiv
 ### 18.3 Qui sait quoi
 
 Le récit reçoit la loi d'ici et l'affaire en cours dans la partie réservée au MJ. Le MJ lit les peines et la garde dans le bloc « Ville ». La personne qui joue ne voit, sur la page de la ville, que les lois apprises : en la demandant (« quelles sont les lois ici ? »), ou quand la garde l'applique. Chacune est une facette de la ville, `law:<délit>` (`entity_facet_discoveries`, sans migration) ; les peines sont calculées côté serveur, et seuls les délits appris partent vers l'écran (règle 5).
+
+## 19. Le régime, la justice et la contestation au présent (Fable, 30 décembre, V4-276)
+
+La conception est dans `specs/societes.md` §2. Ce qui touche la vie du monde au présent :
+
+- **Le bloc « Régime »** garde ses sept agrégats. La légitimité et l'emprise sont celles que lisent les axes du régime (§2.4 là-bas) ; le MJ y écrit les axes, une loi ou un droit, et ce qu'il écrit l'emporte.
+- **Qui juge** (§2.5) complète le §18 : les peines, le zèle et la corruption ne changent pas ; la procédure dépend du régime et des coutumes.
+- **Les événements de la semaine** (§7) reçoivent les degrés visibles d'une contestation (supplique ou vote, refus de l'impôt, grève, émeute) ; les degrés bas sous une garde zélée sont des événements cachés (§7.3).
+- **Le tamis du présent** (§17) en fait des fils ; deux faits qui pèsent s'ajoutent à la liste de V4-220 (`contest_helped`, `contest_broken`).
+

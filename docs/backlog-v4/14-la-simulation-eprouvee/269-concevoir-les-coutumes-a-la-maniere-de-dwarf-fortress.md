@@ -1,4 +1,4 @@
-# ☐ V4-269 — Concevoir les coutumes visibles, au plus près de Dwarf Fortress · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-269 — Concevoir les coutumes visibles, au plus près de Dwarf Fortress · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -36,12 +36,12 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Critères d'acceptation**
 - [x] ADR proposé, spec écrite, « Lignes directrices » dans V4-270 et V4-271.
-- [ ] Les trois listes validées par l'auteur.
+- [x] Les trois listes validées par l'auteur (carte du 30 décembre : « Valider telles quelles »).
 - [x] L'exemple de l'auteur est déroulé de bout en bout : d'où vient le pays naturiste, ce qu'on y voit, ce qui arrive à l'étranger habillé, et à qui en sort.
 
 **Dépend de.** Rien pour la conception ; V4-272 se conçoit avec lui.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket reste ouvert jusqu'à la validation des trois listes par l'auteur).
+**Ce qui a été fait** (30 décembre, Fable ; listes validées par l'auteur le même jour).
 - `specs/societes.md` créée : le glossaire commun du thème (§0) et la conception (§1), avec l'inventaire de ce qui existe, les trois étages, l'écart entre sociétés, le calendrier, les langues, la mort, ce qu'on en voit en jeu, les garde-fous, la main du MJ, les réglages, le poids et le gel, et les deux exemples (le pays naturiste est déroulé en huit temps, §1.16).
 - ADR 0199 proposé. Lignes directrices écrites dans V4-270, V4-271 et V4-272.
 - **Les trois listes à valider** : vingt-huit valeurs (§1.2), cinquante pratiques et les huit usages de l'intime (§1.4), vingt et un portraits (§1.8).
