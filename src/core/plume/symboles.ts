@@ -34,6 +34,18 @@ const SCENE = {
   "geste.sans_air": ["nom", "geste", "fond"],
   "geste.puis_parole": ["nom", "geste", "suite"],
   voix: ["voix"],
+  // La première vue (V4-320), et ce qui a changé quand on revoit.
+  "vue.personne": ["nom", "trait", "autre"],
+  "vue.allure": ["nom", "allure"],
+  "vue.porte": ["nom", "porte"],
+  "vue.creature": ["nom"],
+  "vue.gabarit": ["nom"],
+  "vue.distinction": ["nom"],
+  "vue.lieu": [],
+  "vue.grandeur": [],
+  "revoir.blesse": ["nom"],
+  "revoir.porte": ["nom", "porte"],
+  "revoir.saison": [],
 } as const;
 
 const REPLIQUES = {

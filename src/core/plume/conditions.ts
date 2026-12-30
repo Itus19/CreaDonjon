@@ -1,5 +1,6 @@
 import type { Maniere, Ton } from "../rules/repliques";
 import type { Lighting } from "../rules/scene";
+import type { Taille } from "../rules/tailles";
 import type { WeatherCue } from "../weather/perceived";
 import type { Exposure } from "../weather/perceived";
 import type { Season } from "../weather/season";
@@ -19,6 +20,10 @@ import type { NiveauDeLangue } from "./niveauDeLangue";
  */
 export type MomentDuJour = "aube" | "matin" | "midi" | "apres_midi" | "soir" | "nuit";
 export type Foule = "vide" | "seul" | "peu" | "du_monde" | "plein";
+
+/** Les quatorze types du SRD. */
+export type GenreDeCreature =
+  | "beast" | "undead" | "dragon" | "giant" | "fiend" | "fey" | "celestial" | "construct" | "elemental" | "monstrosity" | "ooze" | "plant" | "aberration" | "humanoid";
 
 export interface Axes {
   moment: MomentDuJour;
@@ -46,6 +51,11 @@ export interface Axes {
   /** Total moins seuil : `de_peu`, `de_loin` pour un échec, `de_justesse`, `haut_la_main` pour une réussite, `net` pour les deux. */
   marge: "de_peu" | "net" | "de_loin" | "de_justesse" | "haut_la_main";
   part_pv: "egratignure" | "leger" | "serieux" | "terrible";
+  /** La première vue (V4-320) : la sorte et la taille d'une créature, le rang d'un lieu et la place qu'on y a. */
+  genre: GenreDeCreature;
+  gabarit: Taille;
+  rang: "modeste" | "correct" | "repute";
+  grandeur: "petit" | "moyen" | "grand";
   /** Ce que vise le geste du personnage (V4-319) ; `objet` : un article ou un sort nommé par le moteur. */
   vise: "aucune" | "personne" | "chose" | "lieu" | "objet";
   /** Ce que le jet du geste mettait à l'épreuve (V4-319). */
@@ -61,6 +71,8 @@ export const DRAPEAUX = [
   "corps_fatigue", "corps_faim", "corps_soif", "corps_transi", "corps_brulant", "corps_blesse", "corps_peur",
   // La phrase reçoit une touche sensible à glisser dedans.
   "fond",
+  // La première vue (V4-320) : deux traits à dire ; ce que le corps d'une créature laisse deviner.
+  "deux_traits", "vole", "nage", "fouit", "grimpe", "cuirasse",
   // Le geste du personnage porte ses paroles, dites entre guillemets (V4-319).
   "cite",
 ] as const;
@@ -97,6 +109,13 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   issue: { reussite: true, echec: true, critique: true, fumble: true, partielle: true },
   marge: { de_peu: true, net: true, de_loin: true, de_justesse: true, haut_la_main: true },
   part_pv: { egratignure: true, leger: true, serieux: true, terrible: true },
+  genre: {
+    beast: true, undead: true, dragon: true, giant: true, fiend: true, fey: true, celestial: true, construct: true, elemental: true, monstrosity: true,
+    ooze: true, plant: true, aberration: true, humanoid: true,
+  },
+  gabarit: { tiny: true, small: true, medium: true, large: true, huge: true, gargantuan: true },
+  rang: { modeste: true, correct: true, repute: true },
+  grandeur: { petit: true, moyen: true, grand: true },
   vise: { aucune: true, personne: true, chose: true, lieu: true, objet: true },
   epreuve: { corps: true, mains: true, parole: true, bete: true, spectacle: true, soin: true, savoir: true, echange: true },
 };

@@ -5,6 +5,12 @@ import type { PresentsTires } from "@/src/core/rules/presentsDuTour";
 import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
+import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
+import { vueDuLieu, vuesADire, type VueADire } from "@/src/core/plume/premiereVue";
+import type { Locale } from "@/src/i18n/request";
+import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
+import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
+import type { GensDeLaPiece, ObjetPorte } from "@/src/server/services/lesPresents";
 import type { GesteARaconter } from "@/src/core/plume/gesteDuPersonnage";
 import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
@@ -31,10 +37,13 @@ const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
  * lectures) et ce qui se sent (une à trois, `ceQuiSeSent.ts`) ; le nom des
  * personnes parties, seulement s'il y en a. Quand le personnage a fait un geste
  * (V4-319), le réglage de la partie ; son nom, à la troisième personne seulement.
+ * La première vue (V4-320) : en entrant, les facettes du lieu ; puis, une fois par
+ * chose décrite, une relecture et une écriture de ses facettes, et les noms de ce
+ * qui est porté.
  */
 export async function direLaSceneDuTour(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; playerEntityId: string; eventId: string; entre: boolean },
+  p: { worldId: string; campaignId: string; playerEntityId: string; eventId: string; text: string; entre: boolean; echange?: { npcId: string }; monde?: { slug: string; locale: Locale } },
   t: {
     graine: number;
     scene: SceneState;
@@ -43,7 +52,9 @@ export async function direLaSceneDuTour(
     presences: number | null;
     reperes: readonly string[];
     /** Le plan de la pièce, quand on vient de le lire en y entrant. */
-    plan: SpacePlan | null;
+    plan: { plan: SpacePlan; espace: string } | null;
+    /** V4-320 : ce qui se voit de chacun, lu avec les présents. */
+    piece: Pick<GensDeLaPiece, "vus" | "objets">;
     phrases: readonly string[];
     /** V4-319 : ce que le moteur a lu du geste, où que mène le personnage (`ici` : la pièce ou le lieu d'arrivée). */
     gestes: (ici: string | null) => readonly GesteARaconter[];
@@ -71,8 +82,24 @@ export async function direLaSceneDuTour(
   const crue = recit?.violence_crue === true;
   const nom = recit?.personne === "il" && gestes.length > 0 ? ((await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name ?? null) : null;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
-  const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan }) : null;
+  const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan?.plan ?? null }) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
+
+  // V4-320 : ce qui se voit pour la première fois, ou qui a changé. Dans le noir, rien ne se voit : ce sera pour la première lumière.
+  const voit = scene.lighting !== "dark" || sensible?.flamme === true;
+  const vues = !voit ? [] : await avecLesNoms(supabase, p, t.piece.objets, vuesADire({ graine: t.graine, vus: t.piece.vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]) }));
+  const ici = scene.life?.locationId === scene.locationId ? scene.life : null;
+  const lieuVu =
+    entre && lieu !== null && voit
+      ? vueDuLieu({
+          id: scene.locationId,
+          connues: (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [scene.locationId], userId: null })).get(scene.locationId) ?? new Set(),
+          piece: pieceCourante(scene) === null ? null : (t.plan?.espace ?? pieceCourante(scene)),
+          sorte: ici ? { type: ici.placeType, richesse: ici.settlement.wealth } : null,
+          surface: t.plan ? t.plan.plan.width * t.plan.plan.depth : null,
+          saison: sensible?.exposition === "outdoor" ? (sensible.saison ?? null) : null,
+        })
+      : null;
 
   const dite = direLaScene({
     graine: t.graine,
@@ -92,7 +119,30 @@ export async function direLaSceneDuTour(
     sensible,
     // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
     ...(recit && (recit.personne !== "il" || nom !== null) ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
+    vues,
+    ...(lieuVu ? { lieuVu } : {}),
     dejaDites: avant?.tournures ?? [],
   });
+  // Ce qui a été décrit ne se redira pas : seulement ce qui est bien dans le texte.
+  await Promise.all((dite?.decrits ?? []).filter((d) => d.facettes.length > 0).map((d) => revealFacets(supabase, { campaignId: p.campaignId, entityId: d.id, facets: [...d.facettes], userId: null, sourceEventId: p.eventId })));
   return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };
+}
+
+/** Ce qui est porté, sous son nom dans la langue de la partie ; sans nom, la phrase se tait. */
+async function avecLesNoms(
+  supabase: TypedClient,
+  p: { worldId: string; monde?: { slug: string; locale: Locale } },
+  objets: ReadonlyMap<string, ObjetPorte>,
+  vues: readonly VueADire[]
+): Promise<VueADire[]> {
+  const items = vues.flatMap((v) => v.phrases.flatMap((x) => (x.objets ?? []).flatMap((id) => objets.get(id) ?? [])));
+  const noms = new Map(items.length > 0 && p.monde ? (await nameInventoryItems(supabase, { world: { id: p.worldId, slug: p.monde.slug }, locale: p.monde.locale, items })).map((i) => [i.id, i.name]) : []);
+  return vues.map((v) => ({
+    ...v,
+    phrases: v.phrases.flatMap((x) => {
+      if (!x.objets) return [x];
+      const dits = x.objets.flatMap((id) => noms.get(id) ?? []).map((n) => n.charAt(0).toLocaleLowerCase("fr") + n.slice(1));
+      return dits.length > 0 ? [{ ...x, cases: { ...x.cases, porte: dits.join(" et ") } }] : [];
+    }),
+  }));
 }

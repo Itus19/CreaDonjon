@@ -87,6 +87,15 @@ const COMMUNE: Repartition = {
   eyes: [36, 14, 14, 12, 10, 14, 0],
 };
 
+/** V4-320 — La part des gens qui ont ce trait, de 0 à 1 : ce qui se remarque est ce qui est rare. */
+export function partDuTrait(trait: Trait, valeur: string): number {
+  // Une ascendance mêlée est rare partout.
+  if (trait === "ancestry") return 0;
+  const rang = (valeursDe(trait) as string[]).indexOf(valeur);
+  const poids = (COMMUNE as Partial<Record<Trait, number[]>>)[trait];
+  return poids ? (poids[rang] ?? 0) / poids.reduce((a, b) => a + b, 0) : 1 / valeursDe(trait).length;
+}
+
 const sansAccent = (texte: string): string => normalizeForMatching(texte);
 
 /** Combien un peuple s'écarte du commun : un poids se multiplie ou se divise par quatre et demi, au plus. */
