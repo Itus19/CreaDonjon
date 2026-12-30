@@ -3,7 +3,7 @@ import { marquesDeSoinsEteintes, soinsBloques } from "@/src/core/rules/soinsBloq
 import { eteindreLesFeuxDe } from "@/src/server/services/toileEnFeu";
 import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
-import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { offrirLaReapparition, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { offrirLesDansesDeFinDeTour } from "@/src/server/services/deplacementExaltantTable";
 import { offrirLesBranchesAuDebutDuTour } from "@/src/server/services/branchesDeLArbreTable";
 import { offrirLesVengeancesAuDebutDuTour } from "@/src/server/services/vengeanceAveuglante";
@@ -290,18 +290,21 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   if (entrantEthere && Array.isArray(entrantEthere.conditions) && entrantEthere.conditions.includes(MARQUE_ETHERE)) {
     try {
       const reste = entrantEthere.conditions.filter((c): c is string => typeof c === "string" && c !== MARQUE_ETHERE);
-      // Son jeton n'a pas bougé : sa place prise entre-temps, l'espace libre le plus proche (le choix d'une autre place à 3 m reste au geste).
+      // Son jeton n'a pas bougé : sa place prise entre-temps, l'espace libre le plus proche.
       const ici = entrantEthere.pos_x !== null && entrantEthere.pos_y !== null ? { x: Number(entrantEthere.pos_x), y: Number(entrantEthere.pos_y) } : null;
       const autres = participants.flatMap((l) => (l.id !== entrantEthere.id && !estObjetDeSort(l) && l.pos_x !== null && l.pos_y !== null ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }] : []));
       const place = ici ? placeDuRetour(ici, autres) : null;
       if (place) await updateCombatParticipant(supabase, entrantEthere.id, { position: place });
+      // Sur le plan, l'autre place à 3 m au choix : le premier pas du jeton, de 3 m au plus, ne coûte rien (`offrirLaReapparition`).
+      if (ici) await offrirLaReapparition(supabase, { campaignId: combat.campaign_id, participantId: entrantEthere.id });
+      const auChoix = ici ? " Son premier pas de 3 m au plus, avant tout mouvement, est sa réapparition : il ne coûte rien." : "";
       await patchCombatParticipant(supabase, {
         participantId: entrantEthere.id,
         patch: { conditions: reste },
         actorUserId: params.actorUserId,
         note: place
-          ? `${entrantEthere.label} revient du Plan Éthéré : sa place est prise, il réapparaît dans l'espace libre le plus proche.`
-          : `${entrantEthere.label} revient du Plan Éthéré, à sa place (un autre espace libre à 3 m au plus se place à la main).`,
+          ? `${entrantEthere.label} revient du Plan Éthéré : sa place est prise, le jeton passe à l'espace libre le plus proche.${auChoix}`
+          : `${entrantEthere.label} revient du Plan Éthéré, à sa place.${auChoix}`,
       });
       participants = await listCombatParticipants(supabase, combat.id);
     } catch (err) {

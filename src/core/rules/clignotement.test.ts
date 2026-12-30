@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clignoteALaFinDuTour, horsDAtteinteEthere, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour } from "./clignotement";
+import { clignoteALaFinDuTour, horsDAtteinteEthere, MARQUE_ETHERE, ONCE_RETOUR_ETHERE, offrirLeRetour, phraseDuClignotement, placeDuRetour, retourLibre } from "./clignotement";
 import { conditionLabel } from "./weaponMastery";
 import { effectFromRow, effectToRow, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -53,5 +53,22 @@ describe("V4-195 — Clignotement : le retour du Plan Éthéré", () => {
     for (let dx = -3; dx <= 3; dx += 1.5) for (let dy = -3; dy <= 3; dy += 1.5) pris.push({ x: 3 + dx, y: 3 + dy });
     const p = placeDuRetour({ x: 3, y: 3 }, pris)!;
     expect(Math.max(Math.abs(p.x - 3), Math.abs(p.y - 3))).toBeCloseTo(4.5);
+  });
+});
+
+describe("V4-195 — Clignotement : réapparaître à 3 m au choix, à la table", () => {
+  const once = offrirLeRetour({}, "r2t1");
+  it("le retour s'offre pour ce tour, d'un seul pas", () => {
+    expect(once[ONCE_RETOUR_ETHERE]).toBe("r2t1");
+  });
+  it("le premier pas de 3 m au plus, avant tout mouvement, est la réapparition : il ne se compte pas", () => {
+    expect(retourLibre(once, "r2t1", 0, 3)).toBe(true);
+    expect(retourLibre(once, "r2t1", 0, 2.1)).toBe(true);
+  });
+  it("plus loin, après un pas, à un autre tour ou sans retour : un pas ordinaire", () => {
+    expect(retourLibre(once, "r2t1", 0, 3.5)).toBe(false);
+    expect(retourLibre(once, "r2t1", 1.5, 1.5)).toBe(false);
+    expect(retourLibre(once, "r3t1", 0, 1.5)).toBe(false);
+    expect(retourLibre({}, "r2t1", 0, 1.5)).toBe(false);
   });
 });
