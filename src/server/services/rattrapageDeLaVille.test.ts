@@ -232,3 +232,43 @@ describe("ce que la partie a changé dans la ville (V4-220)", () => {
     expect((base.get("regime")!.data as RegimeBlockData).equilibrium).not.toEqual(regime.equilibrium);
   });
 });
+
+describe("les villes voisines au même pas (V4-286)", () => {
+  it("une épidémie née cette saison dans une ville voisine est connue en y arrivant : sa page la sait, la scène l'annonce, sans la faire vivre deux fois", async () => {
+    const { villesAuMemePas } = await import("@/src/core/worldgen/history/rattrapage");
+    const voisines = villesAuMemePas(MONDE_ESSAI, SITE);
+    expect(voisines.length).toBeGreaterThan(1);
+    const VOISINE = voisines[1]!;
+    // Un présent sans maladie, pour voir celle de la voisine naître.
+    const g = base.get("gen")!;
+    const etat = depuisInstantane(await decompresserInstantane(simulation));
+    etat.catastrophes.maladeJusqua = etat.catastrophes.maladeJusqua.map(() => null);
+    etat.catastrophes.immuniseJusqua = etat.catastrophes.immuniseJusqua.map(() => null);
+    const present = { ...chronique.summary!.present!, towns: chronique.summary!.present!.towns.filter((t) => t[0] !== VOISINE) };
+    base.set("gen", { ...g, data: { ...(g.data as object), history: { ...chronique.summary!, present }, simulation: await compresserInstantane(versInstantane(etat)) } });
+    const site = MONDE_ESSAI.sites.find((s) => s.id === VOISINE)!;
+    const ville = { ...site.settlement, siteId: VOISINE };
+    base.set("ville-voisine", { ...g, id: "ville-voisine", entity_id: "page-voisine", block_type: "settlement", version: 1, data: ville });
+
+    // Le personnage est à Hornver en hiver ; la voisine porte le fléau de la partie.
+    const fait = { id: `fleau_porte:354:${VOISINE}`, genre: "fleau_porte" as const, annee: 354, saison: 0, ville: VOISINE, force: 0.2, source: "personnage" as const };
+    await arriver(scene(HIVER, { faitsQuiPesent: [fait] }));
+    expect(histoire().present!.towns.find((t) => t[0] === VOISINE)?.[2]?.[0]).toBe(354);
+
+    // Il arrive dans la voisine la même saison : elle est à jour, sa population ne bouge plus (seules ses propres voisines, plus loin, rattrapent).
+    const popDe = async () => {
+      const e = depuisInstantane(await decompresserInstantane(monde().simulation));
+      return e.population.pop[e.sites.findIndex((s) => s.id === VOISINE)];
+    };
+    const popAvant = await popDe();
+    const avant = { quand: 354 * 4, population: 0, maitre: null, famine: false, malade: false, murailles: false, fleaux: [] };
+    const vieVoisine = { ...vie(), locationId: "page-voisine", cityId: "page-voisine", settlement: ville } as SceneLife;
+    const ici = await arriver({ ...emptyScene("page-voisine", { day: HIVER + 2, hour: 9, minute: 0 }), life: vieVoisine, visitesDesVilles: { [VOISINE]: { ...avant, population: Math.round(etat.population.pop[etat.sites.findIndex((s) => s.id === VOISINE)]!) } } });
+    expect(await popDe()).toBe(popAvant);
+    expect((base.get("ville-voisine")!.data as SettlementBlockData).history_present?.epidemic?.since).toBe(354);
+    expect(ici.life?.settlement.history_present?.epidemic?.since).toBe(354);
+    expect(nouvellesNonDites(ici).some((n) => n.id.startsWith(`histoire-${VOISINE}-`))).toBe(true);
+  });
+
+  const histoire = () => monde().history;
+});

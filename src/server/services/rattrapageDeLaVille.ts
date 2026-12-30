@@ -9,7 +9,7 @@ import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { entreesDesEvenements, fusionnerEntrees, presentApres } from "@/src/core/worldgen/history/absence";
 import { avecLaNatureDe, presentDe, resumeApresLeRattrapage } from "@/src/core/worldgen/history/present";
-import { rattraper } from "@/src/core/worldgen/history/rattrapage";
+import { rattraperLesVilles, villesAuMemePas } from "@/src/core/worldgen/history/rattrapage";
 import { laVisite, phraseDuChangement, type VisiteDeVille } from "@/src/core/worldgen/history/visite";
 import { VISITES_GARDEES } from "@/src/core/worldgen/history/visiteDeVille";
 import { compresserInstantane, decompresserInstantane, depuisInstantane } from "@/src/core/worldgen/history/sim/instantane";
@@ -45,6 +45,9 @@ type TypedClient = SupabaseClient<Database>;
  * deux écritures (le monde généré, la frise), une fois par ville et par saison.
  * V4-220 : une lecture et deux écritures de plus (la page de la ville, son
  * régime) la saison où une famine ou une épidémie y commence ou y finit.
+ * V4-286 : ses voisines à trois jours de route (dix au plus) rattrapent dans
+ * le même calcul et la même écriture ; arrivé dans une voisine déjà à jour,
+ * seule sa page s'accorde, si son présent a changé.
  */
 export async function rattraperLaVilleDeLaScene(
   supabase: TypedClient,
@@ -81,15 +84,21 @@ export async function rattraperLaVilleDeLaScene(
     return scene;
   }
   const graine = await readGameSeed(supabase, p.campaignId);
-  const r = rattraper({ instantane, world: g.world, siteId, jusqua: date, graineDePartie: graine, faits: scene.faitsQuiPesent ?? [] });
+  // V4-286 : la ville et ses voisines à quelques jours de route, au même pas.
+  const villes = villesAuMemePas(g.world, siteId);
+  const r = rattraperLesVilles({ instantane, world: g.world, siteIds: villes, jusqua: date, graineDePartie: graine, faits: scene.faitsQuiPesent ?? [] });
+  const ici = r.changements[0]!;
+  let histoire = g.history ?? null;
 
-  if (r.changements.saisons > 0) {
-    // V4-220 : une famine ou une épidémie qui commence ou finit pendant ces saisons change le présent de la ville, et de elle seule.
+  if (r.changements.some((c) => c.saisons > 0)) {
+    // V4-220 : une famine ou une épidémie qui commence ou finit pendant ces saisons change le présent de chaque ville rattrapée, et d'elle seule.
     const etat = depuisInstantane(r.instantane);
-    const resume = g.history ? resumeApresLeRattrapage(g.history, siteId, presentApres(g.world, etat, r.events), etat.year) : null;
-    const base = resume ?? g.history;
-    const histoire = base ? avecLaNatureDe(base, siteId, r.changements.nature) : null;
-    // V4-285 : une saison ne change que le présent et l'instantané : seul le bloc de la saison s'écrit.
+    const frais = histoire ? presentApres(g.world, etat, r.events) : null;
+    for (const c of r.changements) {
+      if (c.saisons === 0 || !histoire || !frais) continue;
+      histoire = avecLaNatureDe(resumeApresLeRattrapage(histoire, c.siteId, frais, etat.year) ?? histoire, c.siteId, c.nature);
+    }
+    // V4-285 : une saison ne change que le présent et l'instantané : seul le bloc de la saison s'écrit, une fois pour toutes les villes.
     const ecrit = await ecrireLeMonde(supabase, { carte, suivant: { ...g, ...(histoire ? { history: histoire } : {}), simulation: await compresserInstantane(r.instantane) }, parties: ["saison"], userId: p.userId });
     if (!ecrit.ok) {
       // Un autre onglet a rattrapé la ville (ou fait passer l'année) : on ne dit rien de ce qu'on n'a pas écrit.
@@ -98,11 +107,17 @@ export async function rattraperLaVilleDeLaScene(
     }
     instantane = r.instantane;
     await ecrireLaFrise(supabase, { userId: p.userId, blocs, r, world: g.world, siteId, annee: instantane.etat.year });
-    const present = resume && histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
-    if (present && histoire) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: presentDeLaPage(siteId, present, histoire, g.world.cultures) });
   }
 
-  const v = laVisite({ instantane, world: g.world, siteId, quand, avant, rattrapage: r.changements.saisons > 0 ? r.changements : null });
+  // V4-286 : la page de la ville prend son présent quand il a changé, ici ou déjà quand elle était voisine.
+  const present = histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
+  if (present && histoire && scene.life) {
+    const page = presentDeLaPage(siteId, present, histoire, g.world.cultures);
+    const tenu = scene.life.settlement.history_present;
+    if (!tenu || JSON.stringify([tenu.famine, tenu.epidemic]) !== JSON.stringify([page.famine, page.epidemic])) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: page });
+  }
+
+  const v = laVisite({ instantane, world: g.world, siteId, quand, avant, rattrapage: ici.saisons > 0 ? ici : null });
   if (!v) return scene;
   scene = { ...scene, visitesDesVilles: garderLesVisites({ ...(scene.visitesDesVilles ?? {}), [siteId]: v.visite }) };
   const nom = g.world.sites.find((s) => s.id === siteId)?.name ?? "la ville";
@@ -144,7 +159,7 @@ function garderLesVisites(visites: Record<string, VisiteDeVille>): Record<string
 /** Ce que le rattrapage a écrit entre dans la frise ; sans elle, le récit de l'arrivée se fait quand même. */
 async function ecrireLaFrise(
   supabase: TypedClient,
-  p: { userId: string; blocs: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>; r: ReturnType<typeof rattraper>; world: Parameters<typeof rattraper>[0]["world"]; siteId: string; annee: number }
+  p: { userId: string; blocs: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>; r: ReturnType<typeof rattraperLesVilles>; world: Parameters<typeof rattraperLesVilles>[0]["world"]; siteId: string; annee: number }
 ): Promise<void> {
   if (p.r.events.length === 0) return;
   const blocFrise = p.blocs.find((b) => b.block_type === "timeline");
