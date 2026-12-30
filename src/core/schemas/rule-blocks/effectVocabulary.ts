@@ -4,6 +4,7 @@ import { EFFECT_TAGS } from "../../rules/dissiper";
 import { zConductBrick } from "../../rules/conduite";
 import { effectBranches, TRIGGER_EVENTS, zEffect, type EffectNode } from "../../rules/triggers";
 import { TAILLES } from "../../rules/tailles";
+import { SKILLS, type Skill } from "../../rules/abilities";
 
 /**
  * V4-61 (ADR 0152) — LE vocabulaire commun de « ce que la règle fait en jeu ».
@@ -598,7 +599,14 @@ export const zZoneBrick = z
      * prochain tour du lanceur (`toileSansAppui.ts`). Seulement sur l'objet d'un sort.
      */
     needs_support: z.literal(true).optional(),
+    /**
+     * V4-195 (Croissance d'épines) : la zone se camoufle. Qui la voit apparaître la sait dangereuse ; une autre
+     * créature doit Chercher et réussir un test de Sagesse avec l'une de ces compétences contre ce DD (`solPiege.ts`).
+     * Le plan ne la montre à une personne qui joue que si son personnage la connaît ou s'y tient.
+     */
+    camouflaged: z.object({ dc: zFormulaNode, skills: z.array(z.enum(SKILLS as unknown as [Skill, ...Skill[]])).min(1) }).optional(),
   })
+  .refine((z0) => z0.camouflaged === undefined || z0.anchor === "spell_object", { message: "Seule une zone posée sur l'objet d'un sort se camoufle." })
   .refine((z0) => z0.needs_support === undefined || z0.anchor === "spell_object", { message: "Seule une zone posée sur l'objet d'un sort cherche un appui." })
   .refine((z0) => z0.flammable === undefined || z0.area.shape === "cube", { message: "Une zone qui brûle par cases est un cube." })
   .refine((z0) => z0.aura === undefined || z0.anchor === "bearer", { message: "Une zone d'aura suit son porteur." })

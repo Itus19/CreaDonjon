@@ -84,7 +84,7 @@ describe("Frappe piégeuse : Avantage d'une grande cible, se libérer par une ac
 
 describe("Croissance d'épines : 2d4 par tranche de 1,50 m parcourue dedans", () => {
   const bloc = zActivationBlockData.parse((PLAYABLE["spike-growth"] as { activation: unknown }).activation);
-  const fige = figerZone(bloc.durable_effects![0]!.zone!, {});
+  const fige = figerZone(bloc.durable_effects![0]!.zone!, { spell_save_dc: 15 });
   const zones = zonesPosees([{ instanceId: "e1", label: "Croissance d'épines", source: "rodeuse", bearer: "objet", zone: fige, ruleKey: "spike-growth" }], () => ({ x: 0, y: 0 }));
   const creature = { id: "participant:gobelin", team: "adversaires" };
   const camp = () => "adversaires";

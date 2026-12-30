@@ -30,7 +30,8 @@ type TypedClient = SupabaseClient<Database>;
 
 const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
-async function ecrireLesEtats(supabase: TypedClient, p: { campaignId: string; callerIsGm: boolean }, objetId: string, conditions: readonly string[]): Promise<void> {
+/** Écrit les états d'un objet de sort : le MJ directement, une joueuse par écriture signée. */
+export async function ecrireLesEtats(supabase: TypedClient, p: { campaignId: string; callerIsGm: boolean }, objetId: string, conditions: readonly string[]): Promise<void> {
   if (p.callerIsGm) await updateCombatParticipant(supabase, objetId, { conditions: [...conditions] as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "participant", id: objetId, conditions: [...conditions] }] });
 }

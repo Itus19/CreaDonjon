@@ -9,6 +9,7 @@ import { zFormulaNode, zModifierCondition, type ModifierCondition } from "../sch
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { caseBruleeAuPoint, enFeuAuPoint, type CaseBrulee, type Quadrillage } from "./toileQuiBrule";
 import { TAILLES, type Taille } from "./tailles";
+import { SKILLS, type Skill } from "./abilities";
 import { profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "./etats";
 
 /**
@@ -122,6 +123,8 @@ export interface ZoneFigee {
   flammable?: { cell_m: number; damage: { amount: FormulaNode; damage_type: string } };
   /** V4-195 (Toile d'araignée) : sans sol ni masse solide sous elle, la zone s'effondre (`toileSansAppui.ts`). */
   needs_support?: true;
+  /** V4-195 (Croissance d'épines) : la zone se camoufle ; DD figé à la pose (`solPiege.ts`). */
+  camouflaged?: { dc: number; skills: Skill[] };
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -207,6 +210,7 @@ export const zZoneFigee = z.object({
   level: z.number().int().min(0).max(9).optional(),
   flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
   needs_support: z.literal(true).optional(),
+  camouflaged: z.object({ dc: z.number().int(), skills: z.array(z.enum(SKILLS as unknown as [Skill, ...Skill[]])).min(1) }).optional(),
   modifiers: z
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional(), if: zModifierCondition.optional() }))
     .max(20)
@@ -354,6 +358,7 @@ export function figerZone(
     ...(zone.aimed ? { aimed: true as const } : {}),
     ...(zone.wind ? { wind: { ...zone.wind } } : {}),
     ...(zone.needs_support ? { needs_support: true as const } : {}),
+    ...(zone.camouflaged ? { camouflaged: { dc: evaluate(zone.camouflaged.dc, refs, SANS_DE, "roll").value, skills: [...zone.camouflaged.skills] } } : {}),
     ...(zone.flammable ? { flammable: { cell_m: zone.flammable.cell_m, damage: { amount: zone.flammable.damage.amount, damage_type: zone.flammable.damage.damage_type } } } : {}),
   };
 }

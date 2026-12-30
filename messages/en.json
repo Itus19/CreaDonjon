@@ -3877,7 +3877,7 @@
     }
   },
   "voletCombat": {
-    "verbe": {"aide": "Help", "influencer": "Influence", "etudier": "Study", "utiliser": "Utilize"},
+    "verbe": {"aide": "Help", "influencer": "Influence", "etudier": "Study", "utiliser": "Utilize", "chercher": "Search"},
     "personneAAider": "No one on this side to help.",
     "sousLEau": "Underwater",
     "selle": {

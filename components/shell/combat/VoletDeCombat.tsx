@@ -20,6 +20,8 @@ import { changerDeHauteur } from "@/lib/ui/planCombatApi";
 import { hauteurEnVol } from "@/src/core/rules/enVol";
 import SeTenirPret from "./SeTenirPret";
 import ChoixDeLActionRestante from "./ChoixDeLActionRestante";
+import { SKILL_LABELS_FR } from "@/src/i18n/fr";
+import { COMPETENCES_DE_CHERCHER } from "@/src/core/rules/solPiege";
 import LumiereDeLaCreature from "./LumiereDeLaCreature";
 import { sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import { MARQUE_SOUS_L_EAU, sansMarquesDeSelle } from "@/src/core/rules/combatsParticuliers";
@@ -620,7 +622,7 @@ function ActionsDeBase(props: VoletDeCombatProps) {
           const deplie = ouverte === cle;
           const boutons: BoutonDeRangee[] = jeu
             ? [{ libelle: nom, onClick: jeu, inactif: occupe }]
-            : tour && (branche === "aide" || aLire)
+            : tour && (branche === "aide" || branche === "chercher" || aLire)
               ? [{ libelle: <>{t(`verbe.${branche}`)} ▸</>, onClick: () => basculer(cle, aLire), inactif: occupe, deplie }]
               : [];
           return (
@@ -631,6 +633,15 @@ function ActionsDeBase(props: VoletDeCombatProps) {
                   {allies.map((a) => (
                     <button key={a.id} type="button" disabled={occupe} onClick={() => void jouer("help", a)} className={PASTILLE_DE_CHOIX}>
                       {a.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {deplie && branche === "chercher" && (
+                <div className="flex flex-wrap gap-1.5">
+                  {COMPETENCES_DE_CHERCHER.map((skill) => (
+                    <button key={skill} type="button" disabled={occupe} onClick={() => void jouerRestante(cle, { kind: "search", skill: skill as "perception" })} className={PASTILLE_DE_CHOIX}>
+                      {SKILL_LABELS_FR[skill]}
                     </button>
                   ))}
                 </div>

@@ -1,4 +1,5 @@
 import "server-only";
+import { zonesCacheesA } from "@/src/server/services/solPiegeTable";
 import { estLumiereDeSort, SORTS_A_COUVRIR, type CouvertureOfferte } from "@/src/core/rules/objetCouvert";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -73,7 +74,9 @@ export async function lireZonesDuPlan(
   const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
   // Son personnage : lu seulement quand une zone laisse s'en libérer, qu'un mur peut être le sien (V4-143), une lanterne sourde (V4-187),
   // ou qu'une créature est en feu, qu'un piège refermé se retend, qu'un objet posé se ramasse (V4-132).
-  const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape) || e.zone?.wall || e.faisceau || e.zone?.sprung || estObjetPose(e) || estEnFeu(e) || (e.ruleKey !== undefined && SORTS_A_COUVRIR.has(e.ruleKey)) || estLumiereDeSort(e)) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
+  const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape) || e.zone?.wall || e.faisceau || e.zone?.sprung || estObjetPose(e) || estEnFeu(e) || (e.ruleKey !== undefined && SORTS_A_COUVRIR.has(e.ruleKey)) || estLumiereDeSort(e) || e.zone?.camouflaged !== undefined) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
   const miennes = mine ? lignes.filter((l) => l.entity_id === mine) : [];
-  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles, false, (e) => mine !== null && e.bearer === mine), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes), extinctions: extinctionsDesLignes(effets, pcIds, miennes), retensions: retensionsDesLignes(effets, lignes, pcIds, miennes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, miennes), conduites: [], reveils: reveilsDesLignes(effets, lignes, pcIds, miennes), incendies: incendiesDesLignes(effets, lignes, pcIds, miennes), couvertures: couverturesDesLignes(effets, lignes, pcIds, miennes) };
+  // V4-195 (Croissance d'épines), règle 5 : un sol piégé que son personnage n'a pas reconnu ne part pas.
+  const cachees = zonesCacheesA(effets, lignes, pcIds, miennes);
+  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles, false, (e) => mine !== null && e.bearer === mine).filter((z) => !cachees.has(z.id)), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes), extinctions: extinctionsDesLignes(effets, pcIds, miennes), retensions: retensionsDesLignes(effets, lignes, pcIds, miennes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, miennes), conduites: [], reveils: reveilsDesLignes(effets, lignes, pcIds, miennes), incendies: incendiesDesLignes(effets, lignes, pcIds, miennes), couvertures: couverturesDesLignes(effets, lignes, pcIds, miennes) };
 }

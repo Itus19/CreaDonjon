@@ -107,9 +107,10 @@ export type CleActionDeBase =
 /**
  * Ce que le code sait jouer : une action commune, Aider (qui nomme un allié),
  * Se cacher, Se tenir prêt, et (V4-90) Étudier, Influencer, Utiliser, qui
- * ouvrent un choix (cible, compétence, outil) ; sinon, la phrase seule.
+ * ouvrent un choix (cible, compétence, outil), et (V4-195) Chercher, qui ouvre
+ * le choix de la compétence ; sinon, la phrase seule.
  */
-export type BrancheAction = "commune" | "aide" | "cacher" | "pret" | "etudier" | "influencer" | "utiliser" | "aucune";
+export type BrancheAction = "commune" | "aide" | "cacher" | "pret" | "etudier" | "influencer" | "utiliser" | "chercher" | "aucune";
 
 const BRANCHES: Record<CleActionDeBase, BrancheAction> = {
   attack: "aucune",
@@ -121,7 +122,7 @@ const BRANCHES: Record<CleActionDeBase, BrancheAction> = {
   ready: "pret",
   grapple: "aucune",
   shove: "aucune",
-  search: "aucune",
+  search: "chercher",
   study: "etudier",
   influence: "influencer",
   utilize: "utiliser",

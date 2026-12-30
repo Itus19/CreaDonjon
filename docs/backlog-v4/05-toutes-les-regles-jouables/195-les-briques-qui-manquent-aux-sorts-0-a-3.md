@@ -266,3 +266,12 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 - **L'appui** : la zone le déclare (`needs_support`, sur l'objet d'un sort seulement). Le plan du combat est vu de dessus : une case sans obstacle peint est un sol. La toile tient dès qu'une case sous le cube est un sol, ou qu'un mur, une paroi ou un obstacle haut est dans le cube ou contre lui (`zoneAppuyee`, `toileSansAppui.ts`). Sinon, au-dessus du vide ou de l'eau seulement, elle s'effondre.
 - **L'effondrement** : à la pose ou au déplacement de l'objet du sort (`apparitionDesZonesDeLObjet`, à la table comme en solo), la marque `effondree:<lanceur>` se pose sur l'objet et le journal le dit ; reposée sur un appui, la marque part. Au début du prochain tour du lanceur, le sort prend fin, la concentration aussi, et l'objet quitte le plan (`effondrerLesZonesDe` : `debutDeTour` à la table, `feuxAuDebutDuTourDuPj` en solo).
 - L'entrée de couverture de la Toile part.
+
+## Fait, quarante et unième lot : Croissance d'épines, le sol piégé à reconnaître (30 décembre)
+
+- **Le camouflage** : la zone le déclare (`camouflaged` : le DD, figé à la pose, et les compétences qui le percent, ici Perception et Survie ; sur l'objet d'un sort seulement). Ce que chaque créature sait vit en marques `reconnu:<ligne>` sur l'objet du sort (`solPiege.ts`, `solPiegeTable.ts`).
+- **Qui la sait** : à la pose, le lanceur et toute créature du combat qui n'est ni aveuglée ni inconsciente (une fois : l'objet déplacé ne refait pas les marques). Une créature que la zone frappe la sait ensuite. Une autre doit **Chercher**.
+- **Chercher à la table** : l'action de base « Chercher » joue enfin : elle déplie les cinq compétences de Sagesse du SRD, paie l'action, et le serveur lance le dé (le jet se range sans DD ni verdict). Le total se dit ; un sol piégé du plan que le test perce (bonne compétence, DD atteint) est reconnu, sinon « Le MJ dit ce qu'on trouve ».
+- **L'écran des personnes qui jouent** (règle 5, filtré avant l'envoi) : une zone camouflée que son personnage n'a pas reconnue ne part pas (`zonesCacheesA` dans `lireZonesDuPlan`), et son objet arrive masqué comme un adversaire caché (« Quelqu'un », sans position ni états, `playerCombatView`). Le MJ voit tout.
+- En solo, la personne qui joue est le MJ de sa partie et voit le plan entier ; seul le personnage pose ces zones, et il les connaît.
+- L'entrée de couverture de Croissance d'épines part.
