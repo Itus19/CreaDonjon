@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPLIQUES_FR } from "@/src/i18n/repliquesFr";
+import { REPLIQUES } from "@/src/i18n/plume/repliquesFr";
 import { SeededRng } from "../dice/rng";
 import { direAvecSaVoix, FACONS_DE_PRONONCER, segmenter, tirerLaVoix, type FaconDePrononcer, type VoixEcrites } from "./voix";
 
@@ -8,7 +8,7 @@ const dire = (texte: string, facon: FaconDePrononcer | null, extra: { noms?: str
 const ecrit = (...p: Parameters<typeof dire>) => dire(...p).texte;
 
 const mots = (t: string): string[] => t.match(/[\p{L}\d][\p{L}\d'’-]*/gu) ?? [];
-const TOUTES = Object.values(REPLIQUES_FR).flatMap((m) => Object.values(m).flat()).map((t) => t.replace("{dit}", "Mabelle doit 12 pièces d'argent à Jehan Sorel, le forgeron du Fanal.").replace("{vers}", "Le Fanal"));
+const TOUTES = REPLIQUES.flatMap((l) => l.textes).map((t) => t.replace("{dit}", "Mabelle doit 12 pièces d'argent à Jehan Sorel, le forgeron du Fanal.").replace("{vers}", "Le Fanal"));
 const NOMS = ["Mabelle", "Jehan Sorel", "Le Fanal"];
 
 describe("les façons de prononcer", () => {
