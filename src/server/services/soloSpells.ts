@@ -58,6 +58,7 @@ import type { DurableEffect, TargetFilter } from "@/src/core/schemas/rule-blocks
 import { exclueParSesEtats } from "@/src/core/rules/targetRestriction";
 import { etatsTenusParLeSort } from "@/src/core/rules/desarmement";
 import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
+import { poseLObjetDuSort } from "@/src/core/rules/objetCouvert";
 import { listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -1385,6 +1386,16 @@ export async function castSoloSpell(
       Object.assign(zonesForcees, r.zones);
       detail.teleport = { range_m: tp.range_m, to: tp.to };
     }
+  } else if (spell.genre === "buff" && poseLObjetDuSort(spell.key, params.text ?? "")) {
+    // V4-195 (Lumière, Flamme éternelle) : l'objet posé, que personne ne tient, est l'objet du sort sur le plan
+    // (son activation « objet posé ») ; hors du plan d'un combat, la lumière reste au récit, là où l'objet est posé.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label} sur un objet posé.`);
+    const zonePosee = await poserLaZoneEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, texte: params.text ?? "", cibleIds: [] });
+    if (zonePosee) facts.push(...zonePosee.facts);
+    else facts.push(`L'objet éclaire là où il est posé (6 m de Lumière vive, 6 m de faible au-delà) : hors du plan d'un combat, le récit garde cette lumière.`);
+    detail.narrative_effect = zonePosee === null;
   } else if (spell.genre === "buff") {
     // V4-110 : un effet qui dure posé sur chaque cible nommée, jusqu'au nombre du sort, soi par défaut
     // (Respiration aquatique, Feuille morte, Marche sur l'onde).

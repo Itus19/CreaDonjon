@@ -43,3 +43,18 @@ describe("V4-195 — l'objet de la Lumière tenu, offert à qui le tient", () =>
     expect(couverturesDesLignes([{ ...lumiere, modifiers: [] }], [mage], pcs, [mage])[0]?.couvert).toBe(true);
   });
 });
+
+describe("V4-195 — la Lumière posée sur un objet que personne ne tient", () => {
+  const posee = () => {
+    const bloc = zActivationBlockData.parse(PLAYABLE["light"]!.activation);
+    const def = bloc.durable_effects.find((d) => d.id === "light-object")!;
+    return { ...instantiateDurableEffect(def, { activationId: "light-object", bearer: "mage", source: "mage", locale: "fr", round: 1, currentTurn: "mage" }), instanceId: "e-lumiere-posee", ruleKey: "light", zone: figerZone(def.zone!, {}) };
+  };
+  const pierre = (conditions: string[]) => ligne({ id: "l-pierre", label: "Lumière", summoned_by: "l-mage", rule_key: "light", source_rule_key: "light", pos_x: 1.5, pos_y: 0, conditions: conditions as never });
+  it("l'objet du sort éclaire en Sphère de 6 m, et se recouvre comme les Ténèbres", () => {
+    const [zone] = zonesDesLignes([posee()], [mage, pierre([])], pcs).zones;
+    expect(zone?.zone.scene?.light).toEqual({ bright: 6, dim: 6 });
+    expect(zonesDesLignes([posee()], [mage, pierre([MARQUE_COUVERT])], pcs).zones).toEqual([]);
+    expect(couverturesDesLignes([posee()], [mage, pierre([])], pcs, [mage]).map((c) => c.objetId)).toEqual(["l-pierre"]);
+  });
+});

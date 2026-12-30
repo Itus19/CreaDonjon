@@ -254,3 +254,9 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 
 - **L'objet tenu recouvert** : la lumière du sort est un effet sur la créature qui tient l'objet. Recouvert, il n'éclaire plus (l'effet perd ses `light.*`) ; découvert, ses 6 m de Lumière vive et 6 m de faible au-delà reviennent (`couvrirLaLumiereDuSort`). À la table, la même rangée « Couvrir l'objet de Lumière » s'offre à la créature qui la porte (puce « Interaction ») ; en solo, la phrase le dit (« je couvre ma pierre de ma cape »), en combat comme hors combat (`lumiereDeSortSolo`, lu avec les lumières du sac). Une lumière recouverte n'est pas dissipée par les Ténèbres : elle n'éclaire rien.
 - Reste : l'objet posé, tenu par personne (lot suivant).
+
+## Fait, trente-neuvième lot : Lumière et Flamme éternelle sur un objet posé (30 décembre)
+
+- **L'objet posé** : posé sur un objet que personne ne tient, le sort est l'objet du sort sur le plan, comme les Ténèbres : une Sphère de 6 m de Lumière vive, puis 6 m de faible (activation « Lumière (objet posé) », effet `light-object`, `continual-flame-object`). Il se recouvre par la même rangée « Couvrir l'objet de… », et les Ténèbres d'un sort de niveau 2 au plus le dissipent comme toute lumière de sort qu'elles chevauchent. Relancer la Lumière remplace l'objet posé d'avant.
+- À la table, la carte « Lumière (objet posé) » s'ajoute aux sorts à activation ; le lancer ordinaire reste celui de l'objet tenu. En solo, la phrase le dit (« sur une pierre que je pose au sol », `poseLObjetDuSort`) : en combat, l'objet du sort se pose aux pieds du personnage (`poserLaZoneEnSolo`, qui choisit l'activation qui pose l'objet) ; hors du plan d'un combat, le récit garde la lumière là où l'objet est posé, comme pour toute zone posée sur un objet de sort (V4-108).
+- Les entrées de couverture de Lumière et Flamme éternelle partent.

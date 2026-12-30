@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basculerLaCouverture, couverturesPossibles, couvrirLaLumiereDuSort, estCouvert, gesteDeCouverture, lumiereDeSortCouverte, MARQUE_COUVERT } from "./objetCouvert";
+import { basculerLaCouverture, couverturesPossibles, couvrirLaLumiereDuSort, estCouvert, gesteDeCouverture, lumiereDeSortCouverte, MARQUE_COUVERT, poseLObjetDuSort } from "./objetCouvert";
 
 describe("V4-195 — l'objet d'un sort de lumière ou de ténèbres, recouvert", () => {
   const tenebres = { instanceId: "e1", label: "Ténèbres", ruleKey: "darkness", zone: { anchor: "spell_object" as const } };
@@ -42,5 +42,14 @@ describe("V4-195 — la Lumière portée, recouverte", () => {
     const torche = { ruleKey: "torch", modifiers: lumiere.modifiers };
     expect(couvrirLaLumiereDuSort(torche, true)).toBe(torche);
     expect(lumiereDeSortCouverte(torche)).toBe(false);
+  });
+});
+
+describe("V4-195 — la Lumière posée sur un objet que personne ne tient", () => {
+  it("« sur une pierre que je pose au sol », « sur la table » : posée ; « sur mon bâton » : tenue ; un autre sort : non", () => {
+    expect(poseLObjetDuSort("light", "Je lance Lumière sur une pierre que je pose au sol")).toBe(true);
+    expect(poseLObjetDuSort("continual-flame", "Flamme éternelle sur la table")).toBe(true);
+    expect(poseLObjetDuSort("light", "Lumière sur mon bâton")).toBe(false);
+    expect(poseLObjetDuSort("darkness", "je pose les ténèbres au sol")).toBe(false);
   });
 });

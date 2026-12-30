@@ -17389,13 +17389,70 @@
     }
   },
   "light": {
-    "_regle": "V4-194 — Lumière : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-194 — Lumière : ce que la charge ne joue pas. V4-195 : posé sur un objet que personne ne tient, le sort est l'objet du sort sur le plan, une Sphère de 6 m de Lumière vive (puis 6 m de faible) qui se recouvre (`couvert`) ; tenu, la charge du sort le pose sur qui le tient.",
+    "activation": {
+      "activations": [
         {
-          "text": "Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre",
-          "missing": "La lumière suit la créature qui tient l'objet, et l'objet tenu se recouvre (V4-195) ; un objet posé, qui n'est tenu par personne, se joue à la main.",
-          "brick": "other"
+          "id": "light-object",
+          "label": {
+            "fr": "Lumière (objet posé)",
+            "en": "Light (object set down)"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "light",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "light-object"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "light-object",
+          "label": {
+            "fr": "Lumière (objet posé)",
+            "en": "Light (object set down)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "light": {
+                "bright": 6,
+                "dim": 6
+              }
+            }
+          }
         }
       ]
     }
@@ -18168,13 +18225,72 @@
     }
   },
   "continual-flame": {
-    "_regle": "V4-194 — Flamme éternelle : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
+    "_regle": "V4-194 — Flamme éternelle : ce que la charge ne joue pas. V4-195 : posée sur un objet que personne ne tient, la flamme est l'objet du sort sur le plan, une Sphère de 6 m de Lumière vive (puis 6 m de faible) qui se recouvre (`couvert`).",
+    "activation": {
+      "activations": [
         {
-          "text": "Une flamme jaillit d’un objet que vous touchez physiquement.",
-          "missing": "La lumière suit la créature qui tient l'objet, et l'objet tenu se recouvre (V4-195) ; un objet posé, qui n'est tenu par personne, se joue à la main.",
-          "brick": "other"
+          "id": "continual-flame-object",
+          "label": {
+            "fr": "Flamme éternelle (objet posé)",
+            "en": "Continual Flame (object set down)"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "continual-flame",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "continual-flame-object"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "continual-flame-object",
+          "label": {
+            "fr": "Flamme éternelle (objet posé)",
+            "en": "Continual Flame (object set down)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "permanent"
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "sphere",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "light": {
+                "bright": 6,
+                "dim": 6
+              }
+            }
+          }
         }
       ]
     }
