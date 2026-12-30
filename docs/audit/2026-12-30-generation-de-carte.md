@@ -115,7 +115,7 @@ Licences et états vérifiés le 30 décembre sur les pages des dépôts.
 | **MapGenerator** (ProbableTrain) | LGPL-3.0 | TypeScript | villes en damier à l'américaine | pas le bon siècle |
 | **Cataclysm: Dark Days Ahead** | CC BY-SA 3.0 | C++, données JSON | une carte du monde en tuiles, chaque tuile bâtie par des gabarits imbriqués écrits en données | pas un générateur à reprendre, mais **la meilleure bibliothèque de méthode pour les intérieurs** |
 
-Les autres outils de watabou qui couvrent justement nos trous (régions à l'échelle de la contrée, villages, intérieurs de maison, grottes, donjons d'une page) ne sont, à ma connaissance, pas publiés en code ouvert : à vérifier avant tout emprunt, je ne l'ai pas contrôlé aujourd'hui.
+Les autres outils de watabou couvrent justement nos trous : Realm (la région, à l'échelle de la contrée), Village, Cave/Glade, Dungeon, Dwelling (l'intérieur d'une maison). Vérifié le 30 décembre sur sa foire aux questions : ils sont gratuits à l'usage et leurs cartes sont libres d'emploi, mais leur code n'est pas publié, sauf l'ancienne version de City que nous avons portée. On ne peut donc pas les embarquer ; ils servent de référence de méthode et de rendu (V5-10). Un projet tiers, `maphub` (MPL-2.0), en réécrit plusieurs : à évaluer dans V5-10.
 
 **Conclusion.** Aucun projet ne couvre du monde à la pièce, et aucun ne simule une société sur son relief. Les jeux qui le font (ci-dessous) l'ont tous écrit eux-mêmes. Le choix n'est donc pas « Azgaar ou un autre », mais « que demande-t-on à Azgaar, et qu'écrit-on ».
 
@@ -244,5 +244,6 @@ Trois choix, chacun avec ma recommandation :
 - [mapgen4](https://github.com/redblobgames/mapgen4)
 - [TownGeneratorOS](https://github.com/watabou/TownGeneratorOS)
 - [MapGenerator](https://github.com/ProbableTrain/MapGenerator)
+- [Les générateurs de watabou](https://watabou.github.io/) et [sa foire aux questions](https://watabou.github.io/faq.html)
 - [Dwarf Fortress, génération avancée du monde](https://dwarffortresswiki.org/index.php/40d:Advanced_World_Generation)
 - [Caves of Qud, zones et mondes](https://wiki.cavesofqud.com/wiki/Modding:Intro_-_Zones_and_Worlds)
