@@ -402,6 +402,11 @@ export type ServerTurnOutcome = TurnOutcome & {
   indicesRemarques?: { seed: number; text: string }[];
   /** V4-20 — le personnage a changé de lieu, de pièce ou de rue ce tour : la route du tour relit la scène pour l'écran (un drapeau sans donnée). */
   sceneARelire?: true;
+  /**
+   * V4-303 — ce que le monde a fait de ce tour (route, faim, poison, vol, repos…) : déjà dans `changes`, mais dans
+   * aucun événement. Les suites du tour le gardent au journal ; sans récit, c'est le seul endroit où il se lit.
+   */
+  duMonde?: string[];
 };
 
 export async function playTurn(
@@ -648,7 +653,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = { ...lu, changes: [...lu.changes, ...ajouts] };
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts], ...(ajouts.length > 0 ? { duMonde: [...(lu.duMonde ?? []), ...ajouts] } : {}) };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -2339,6 +2344,7 @@ async function applyResolvedTurn(
     // verrouille) : la narration, si elle existe, est ajoutee par
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
+    ...(extra.length + horsBudget.length > 0 ? { duMonde: [...extra, ...horsBudget] } : {}),
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
     ...(sceneDeplacee ? { sceneARelire: true as const } : {}),
     ...(embuscade ? { embuscade: true as const } : {}),

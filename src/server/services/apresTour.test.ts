@@ -231,6 +231,8 @@ describe("jouerApresTour — le résultat du tour", () => {
     const p = params();
     await jouerApresTour(supabase, p);
     expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte", "Mira confie une tâche"]]);
+    await jouerApresTour(supabase, { ...params(), duMonde: ["la soif"] });
+    expect(notees[1]!.slice(0, 2)).toEqual(["la soif", "échec de quête"]);
     echoue = new Set(["journal"]);
     const q = params();
     await jouerApresTour(supabase, q);

@@ -40,6 +40,16 @@ describe("summarizeTurns — la ligne de chaque tour", () => {
     expect(t).toMatchObject({ changes: ["PV 20 → 25", "Pièce « une chambre » ajoutée", "Ajouté au wiki : « Les chambres sentent le bois. »"], hints: ["Un conseil"], ignored: ["Effet inconnu"], worldNotes: 1, afterEventId: "w2", time: null });
   });
 
+  it("V4-303 : les suites disent ce que le monde a fait, sans redire ce qu'un autre événement du tour montre", () => {
+    const events = [
+      action("a1", 1, scene(1, 22, 0)),
+      ev("r1", 2, "rule_application", { changes_text: ["Edran : 12 → 8 PV"] }),
+      ev("s1", 3, "rule_application", { suites_de: "a1", changes_text: ["Edran subit le poison basique : 4 dégâts de poison.", "Edran : 12 → 8 PV", "Fin du jour 1 : la soif."] }),
+      ev("r2", 4, "rule_application", { changes_text: ["Fin du jour 1 : la soif."] }),
+    ];
+    expect(summarizeTurns(events, null)[0]!.changes).toEqual(["Edran : 12 → 8 PV", "Edran subit le poison basique : 4 dégâts de poison.", "Fin du jour 1 : la soif."]);
+  });
+
   it("V3.2-69 : la demande honorée est de la tenue de compte, pas un changement ; la demande posée ou abandonnée reste", () => {
     const events = [
       action("a1", 1, scene(1, 22, 0)),

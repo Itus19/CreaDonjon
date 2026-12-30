@@ -91,6 +91,8 @@ export interface ParamsApresTour {
   marcheNoir?: IssueDeLaRecherche;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
+  /** V4-303 — ce que le monde a fait du tour, qu'aucun événement ne garde encore (`ServerTurnOutcome.duMonde`). */
+  duMonde?: readonly string[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
   sceneARelire?: boolean;
   /** V4-21 — la partie se joue sans récit : ce que font les présents se lit dans la ligne du tour. */
@@ -343,7 +345,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {
-    await noterLesSuites(supabase, { sessionId, eventId, faits: suites, types: typesDesSuites, sansRecit: p.sansRecit === true });
+    await noterLesSuites(supabase, { sessionId, eventId, faits: [...(p.duMonde ?? []), ...suites], types: typesDesSuites, sansRecit: p.sansRecit === true });
   } catch (erreur) {
     console.error("Suites du tour non gardées au journal", erreur);
   }

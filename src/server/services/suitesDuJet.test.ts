@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { apres, ca, pistes } = vi.hoisted(() => ({ apres: vi.fn(), ca: vi.fn(), pistes: vi.fn() }));
+const { apres, noter, ca, pistes } = vi.hoisted(() => ({ apres: vi.fn(), noter: vi.fn(), ca: vi.fn(), pistes: vi.fn() }));
 vi.mock("@/src/server/services/apresTour", () => ({ jouerApresTour: apres }));
+vi.mock("@/src/server/services/suitesAuJournal", () => ({ noterLesSuites: noter }));
 vi.mock("@/src/server/services/checkClues", () => ({ revealAcFromAttack: ca }));
 vi.mock("@/src/server/services/intrigues", () => ({ ouvrirQuetesDIntrigue: pistes }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "seance" }));
@@ -33,6 +34,15 @@ describe("jouerLesSuitesDuJet (V4-242)", () => {
     expect(apres).not.toHaveBeenCalled();
     await jouer(tour({ kind: "weapon_damage", text: "j'attaque" }));
     expect(apres).toHaveBeenCalledTimes(1);
+  });
+
+  it("V4-303 : ce que le monde a fait part au journal, jamais en double à l'écran", async () => {
+    const duMonde = ["Fin du jour 2 : la soif coûte 1 niveau d'Épuisement."];
+    const fini = await jouer(tour({ kind: "skill_check", action_id: "stealth", text: "j'attends" }, { duMonde }));
+    expect(apres.mock.calls[0]![1]).toMatchObject({ duMonde });
+    const enchaine = await jouer(tour({ kind: "weapon_attack", text: "j'attaque" }, { duMonde, chained: { kind: "weapon_damage" } }));
+    expect(noter.mock.calls.at(-1)![1]).toMatchObject({ eventId: "ev", faits: duMonde });
+    for (const rendu of [fini, enchaine]) expect(rendu).not.toHaveProperty("duMonde");
   });
 
   it("un jet d'initiative n'a pas de suites", async () => {
