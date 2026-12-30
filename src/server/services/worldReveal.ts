@@ -297,6 +297,7 @@ export async function creerLesPagesDesVilles(
       visibilityLevel: current.visibility_level,
       visibilityScopeId: current.visibility_scope_id,
       changedBy: params.userId,
+      sansRevision: true,
     });
     if (saved.ok) {
       await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id) });

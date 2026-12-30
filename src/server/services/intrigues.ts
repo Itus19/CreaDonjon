@@ -1858,6 +1858,7 @@ export async function defaireEffetsDIntrigue(supabase: TypedClient, p: { worldId
           visibilityLevel: bloc.visibility_level,
           visibilityScopeId: bloc.visibility_scope_id,
           changedBy: p.callerId,
+          sansRevision: true,
         });
         if (ecrit.ok) n += 1;
       } else {

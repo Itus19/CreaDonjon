@@ -307,7 +307,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-255](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/255-les-ecrans-de-combat.md) | ☑ | Sonnet | sans | Les écrans de combat | — |
 | [V4-256](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/256-le-jeu-a-distance.md) | ☑ | Sonnet | sans | Le jeu à distance | — |
 | [V4-257](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/257-listes-menus-et-dialogues.md) | ☑ | Sonnet | sans | Les listes, menus et dialogues, et la fin du comptage | — |
-| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☐ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
+| [V4-260](backlog-v4/14-la-simulation-eprouvee/260-le-monde-simule-ne-fait-plus-de-revision.md) | ☑ | Opus | sans | Le monde simulé ne remplit plus l'historique des révisions | — |
 | [V4-261](backlog-v4/14-la-simulation-eprouvee/261-geler-la-largeur.md) | ☑ | Fable | sans | Geler la largeur : aucune couche nouvelle tant que la simulation n'est pas éprouvée | — |
 | [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☐ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☐ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
