@@ -1,4 +1,5 @@
 import "server-only";
+import { aNom } from "@/src/core/plume/accord";
 import { ref, type FaitNarrable } from "@/src/core/plume/fait";
 import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -210,14 +211,6 @@ export async function emmenerEnCaptivite(
   const enferme = pieceDeCaptivite(scene, { wikiRooms, pjId: params.pjEntityId, lieuDeGarde: poste !== null });
   await putSceneState(supabase, { campaignId: params.campaignId, state: enferme, updatedBy: params.callerId });
   const ou = pieceCourante(enferme) ?? "une pièce fermée";
-  const vers = poste && scene.locationId === poste.id ? aLieu(poste.name) : undefined;
+  const vers = poste && scene.locationId === poste.id ? aNom(poste.name) : undefined;
   return dire({ sorte: "emmene_captif", ...eux, moyen: { cle: "", nom: `${ou.charAt(0).toLowerCase()}${ou.slice(1)}` }, ...(vers ? { texte: vers } : {}) });
-}
-
-/** « à » devant un nom de lieu, contracté avec son article : au poste, aux docks, à la forge, à Valmont. */
-function aLieu(nom: string): string {
-  if (/^(la\s|l['’])/i.test(nom)) return `à ${nom.charAt(0).toLowerCase()}${nom.slice(1)}`;
-  const m = /^(le|les)\s+(.*)$/i.exec(nom);
-  if (!m) return `à ${nom}`;
-  return `${m[1]!.toLowerCase() === "le" ? "au" : "aux"} ${m[2]}`;
 }

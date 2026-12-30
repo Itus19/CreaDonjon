@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import { deNom } from "../rules/conduite";
+import { deNom } from "../plume/accord";
 import { deriveSeed } from "../worldgen/seed";
 import { familleDeLaBete, laisseDesTraces, vitIci } from "./betes";
 import { estAlteree } from "./betesAlterees";

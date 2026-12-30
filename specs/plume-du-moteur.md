@@ -194,12 +194,13 @@ Les cases d'un texte :
 |---|---|
 | `{cle}` | un texte déjà fait, donné par le fait (`{geste}`, `{duree}`), tel quel |
 | `{#symbole}` | développe un autre symbole (emboîtement, profondeur bornée à 4) |
-| `{nom:x}` | le nom, le pronom ou la reprise de `x`, selon le plan |
+| `{nom:x}` | le nom de `x`, ou « tu », « vous » quand le récit lui parle ; la reprise vient avec le plan (V4-306) |
+| `{il:x}` | le pronom : « il », « elle », « iel », « tu », « vous » |
 | `{le:x}` `{un:x}` `{de:x}` `{a:x}` | l'article ou la préposition, élidés et contractés |
-| `{v:verbe:x}` | le verbe conjugué, accordé avec `x` |
+| `{v:verbe:x}` | le verbe au présent, accordé avec `x` ; `{v.imparfait:…}`, `{v.passe:…}` pour les deux autres temps |
 | `{adj:mot:x}` | l'adjectif ou le participe accordé avec `x` |
 | `{fond}` | une touche sensible en complément : « dans la pénombre » (§5) |
-| `{chiffre:cle}` | un nombre écrit comme on le dit (« six », « une dizaine ») |
+| `{chiffre:mot:cle}` | un nombre exact et ce qu'il compte : « une heure », « seize jours », « 24 jours » |
 
 Le choix, à graine fixe (partie, tour, identifiant du fait) :
 
@@ -213,14 +214,14 @@ Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gard�
 
 ## 7. L'accord (V4-305)
 
-`accord.ts` reçoit la tournure développée et rend la phrase.
+**Codé** (`src/core/plume/accord.ts`). La grammaire lui donne chaque case accordée et le nom `x` que l'appelant fournit (`noms`) ; il rend la forme, ou rien, et la grammaire prend alors une autre tournure. Au contrat d'un symbole, un nom accordé s'écrit `@x`.
 
-- **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom propre généré reçoit ces trois traits de son générateur ; un nom de fiche écrit à la main prend le genre de la fiche, et son initiale se déduit de l'orthographe.
+- **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom se lit tel qu'il est écrit, sans rien stocker : son article dit son genre et son nombre (« Le Fanal », « une rousse ») ; sans article, son premier mot s'il est au lexique (« Auberge du Pont ») ; sinon le genre de la fiche. L'initiale se déduit de l'orthographe et d'une liste de h aspirés.
 - **Élision et contraction** : `le`, `la`, `de`, `que`, `ne`, `je`, `se` devant voyelle ou h muet ; `à le` → `au`, `de les` → `des`, etc.
 - **Adjectifs et participes** : quatre formes au lexique, plus la forme neutre choisie par le projet (point médian) quand le genre est `n`.
 - **Verbes** : présent, imparfait, passé composé. Le récit est au présent (comme le texte de scène d'aujourd'hui) ; l'imparfait et le passé composé servent aux rappels (§10) et aux résumés. Les verbes réguliers se conjuguent par règle, les irréguliers sont listés au lexique.
 - **La personne du récit** : `tu`, `vous` ou `il` pour le personnage ; une case `{nom:x}` dont `x` est le personnage rend le bon pronom et accorde le verbe.
-- **La ponctuation** : majuscule en tête, espaces insécables françaises, guillemets « ».
+- **La ponctuation** : majuscule en tête (déjà posée par qui compose la phrase) ; les espaces insécables se posent au rendu du texte (V4-306).
 
 Le lexique (`src/i18n/plume/lexiqueFr.ts`) ne contient que les mots employés par les tournures. Un mot employé et absent fait échouer les tests.
 

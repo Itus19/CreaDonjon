@@ -9,7 +9,7 @@ import {
 import { especeDeBete } from "@/src/core/nature/betes";
 import { normaliser } from "@/src/core/nature/lexique";
 import type { MondeDesOs } from "@/src/core/nature/terresPerdues";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { PlaceFossils } from "@/src/core/schemas/blocks/nature";

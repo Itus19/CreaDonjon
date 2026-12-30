@@ -15,7 +15,7 @@ import {
   ajouterDesRestes, ajouterUnePeau, apresLaMise, betePistee, ddDeLaPiste, fraisJusquA, issueDeLApproche, jeterLaViandeGatee, MINUTES_DE_TRAQUE, phraseDeLaPiste, phraseDesCarcasses, phraseDuDepecage, phraseSansPiste, traqueEcrite, type Depecage,
 } from "@/src/core/nature/traque";
 import { abilityModifier } from "@/src/core/rules/combat";
-import { deNom } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
 import { encounterBudget } from "@/src/core/rules/encounter";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";

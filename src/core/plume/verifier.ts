@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { LEXIQUE } from "@/src/i18n/plume/lexiqueFr";
+import { estAccordee, lireLaCase, veutLeGenre } from "./accord";
 import { estUneCondition } from "./conditions";
 import { CASE, PROFONDEUR_MAX, type Lot } from "./grammaire";
 
@@ -13,8 +15,10 @@ const lotSchema = z.strictObject({
   textes: z.array(z.string().trim().min(1)).min(1),
 });
 
-/** Devant une case, ces mots s'élideraient ou se contracteraient mal : « de Anna », « à le Fanal ». */
-const MOT_QUI_S_ACCROCHE = /(?:(?<!\p{L})(?:à|au|aux|de|du|des|le|la|les|que|chez|vers|dans|par|avec)\s+|(?<!\p{L})(?:qu|[dljmnst])['’])\{(?!#)/iu;
+/** Devant une case toute faite, ces mots s'élideraient ou se contracteraient mal : « de Anna », « à le Fanal ». */
+const MOT_QUI_S_ACCROCHE = /(?:(?<!\p{L})(?:à|au|aux|de|du|des|le|la|les|que|chez|vers|dans|par|avec)\s+|(?<!\p{L})(?:qu|[dljmnst])['’])\{(?!#|[^{}]*:)/iu;
+/** Une case accordée porte déjà sa préposition et son article : « à {le:x} » s'écrit « {a:x} ». */
+const MOT_EN_TROP = /(?:(?<!\p{L})(?:à|au|aux|de|du|des|le|la|les)\s+|[dl]['’])\{(?:nom|le|un|de|a):/iu;
 /** Le récit tient quelle que soit la personne du récit ; seule une réplique s'adresse à quelqu'un. */
 const ADRESSE = /(?<!\p{L})(?:tu|toi|te|ton|ta|tes|vous|votre|vos)(?!\p{L})/iu;
 
@@ -41,9 +45,21 @@ export function verifierLesTournures(lots: readonly Lot<string>[], symboles: Rea
       const id = `${lot.lot}:${i}`;
       if (lot.textes.indexOf(texte) < i) fautes.push(`${id} : déjà écrite dans ce lot`);
       if (MOT_QUI_S_ACCROCHE.test(texte)) fautes.push(`${id} : une préposition ou un article devant une case`);
+      if (MOT_EN_TROP.test(texte)) fautes.push(`${id} : une préposition ou un article devant une case qui a le sien ({de:x}, {a:x})`);
       if (!lot.symbole.startsWith("replique.") && ADRESSE.test(texte)) fautes.push(`${id} : s'adresse à quelqu'un hors d'une réplique`);
       if (/[{}]/.test(texte.replace(CASE, ""))) fautes.push(`${id} : accolade orpheline`);
       for (const { emboite, cle } of casesDe(texte)) {
+        if (!emboite && estAccordee(cle)) {
+          const c = lireLaCase(cle);
+          if (!c) fautes.push(`${id} : case accordée mal écrite {${cle}}`);
+          else {
+            const attendue = c.op === "chiffre" ? c.cle : `@${c.cle}`;
+            if (recues && !recues.includes(attendue)) fautes.push(`${id} : ${c.op === "chiffre" ? "le nombre" : "le nom"} « ${c.cle} » n'est pas donné à « ${lot.symbole} »`);
+            const liste = c.op === "v" ? LEXIQUE.verbes : c.op === "adj" ? LEXIQUE.adjectifs : c.op === "chiffre" ? LEXIQUE.noms : null;
+            if (liste && !Object.hasOwn(liste, c.mot!)) fautes.push(`${id} : « ${c.mot} » n'est pas au lexique`);
+          }
+          continue;
+        }
         if (!emboite) {
           if (recues && !recues.includes(cle)) fautes.push(`${id} : la case {${cle}} n'est pas donnée à « ${lot.symbole} »`);
           continue;
@@ -58,10 +74,21 @@ export function verifierLesTournures(lots: readonly Lot<string>[], symboles: Rea
     });
   }
 
-  for (const symbole of Object.keys(symboles)) if (!lots.some((l) => l.symbole === symbole)) fautes.push(`« ${symbole} » n'a aucune tournure`);
+  for (const symbole of Object.keys(symboles)) {
+    const siens = lots.filter((l) => l.symbole === symbole);
+    if (siens.length === 0) fautes.push(`« ${symbole} » n'a aucune tournure`);
+    // Un genre inconnu, un nom absent : il reste une tournure qui n'accorde personne.
+    else if (!siens.some((l) => l.textes.some(sansAccord))) fautes.push(`« ${symbole} » n'a pas de tournure sans accord, pour un genre inconnu`);
+  }
   for (const symbole of appels.keys()) if (hauteur(appels, symbole, 1) > PROFONDEUR_MAX) fautes.push(`« ${symbole} » : emboîtement en boucle, ou plus profond que ${PROFONDEUR_MAX}`);
   return fautes;
 }
+
+const sansAccord = (texte: string) =>
+  casesDe(texte).every(({ emboite, cle }) => {
+    const c = emboite || !estAccordee(cle) ? null : lireLaCase(cle);
+    return !c || !veutLeGenre(c);
+  });
 
 /** Bornée : une boucle dépasse la limite et s'arrête là. */
 function hauteur(appels: ReadonlyMap<string, ReadonlySet<string>>, symbole: string, niveau: number): number {
