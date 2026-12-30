@@ -1,5 +1,5 @@
 /**
- * ADR 0196 — dit à l'action « Installateur » s'il faut publier, et sous quel
+ * ADR 0197 — dit à l'action « Installateur » s'il faut publier, et sous quel
  * numéro : `node poste/scripts/choisir-version.mjs`. Écrit `version=` dans la
  * sortie de l'étape ; vide, il n'y a rien à publier.
  */

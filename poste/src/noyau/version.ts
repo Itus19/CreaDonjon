@@ -1,5 +1,5 @@
 /**
- * ADR 0196 — quelle version publier après une fusion, et s'il y a lieu. Pur :
+ * ADR 0197 — quelle version publier après une fusion, et s'il y a lieu. Pur :
  * `poste/scripts/choisir-version.mjs` lit Git et applique la réponse.
  */
 type Numero = readonly [number, number, number];

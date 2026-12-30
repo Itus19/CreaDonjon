@@ -1,5 +1,5 @@
 /**
- * ADR 0196 — avant de publier, demander à la base en ligne si elle a reçu les
+ * ADR 0197 — avant de publier, demander à la base en ligne si elle a reçu les
  * migrations que cette version attend : la même question que l'app pose à son
  * démarrage, avec les mêmes témoins. À lancer après `npm run construire`.
  */

@@ -319,6 +319,8 @@ export async function moveParticipant(
   let aptitudes: string[] = [];
   /** V4-182 : un saut qui retombe sur un sol difficile (Acrobaties DD 10, au journal). */
   let atterrissageDifficile = false;
+  /** V4-195 (Clignotement) : le pas était la réapparition au retour du Plan Éthéré (ni mouvement, ni opportunité). */
+  let reapparition = false;
   if (before && params.position && entityId && combat.status === "running") {
     // V4-108 (D6) : un mètre en terrain difficile en coûte deux.
     // V4-161 : et un mètre sur une case de terrain difficile peinte par le MJ.
@@ -361,8 +363,9 @@ export async function moveParticipant(
       const auras = zones && ligneAvant ? await vitesseDesAurasPour(supabase, { campaignId: params.campaignId, lignes: zones.lignes, pcEntityIds: zones.pcIds, cible: ligneAvant, locale: params.locale, arrivee: params.position }) : { depart: 0, arrivee: 0 };
       const etatsDuPas = Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : [];
       const vitessePour = (enPlus: number) => vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value + enPlus)), etatsDuPas);
-      const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: vitessePour(auras.depart), callerIsGm, aura: { ...auras, vitessePour } });
+      const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: vitessePour(auras.depart), callerIsGm, aura: { ...auras, vitessePour }, droit: distance(before, params.position) });
       if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : spent.speedMetres, over: spent.over };
+      if (spent?.reapparition) reapparition = true;
     }
   } else if (objetCompte !== undefined) {
     movement = objetCompte;
@@ -374,7 +377,7 @@ export async function moveParticipant(
   // V4-65 (esquisse A) : le pas sort de l'allonge d'ennemis : chacun qui peut réagir reçoit une offre sur sa ligne.
   // Un échec ici n'annule pas le déplacement, déjà écrit : il est signalé, et le MJ peut frapper à la main.
   let opportunites: string[] = [];
-  if (before && params.position && combat.status === "running") {
+  if (before && params.position && combat.status === "running" && !reapparition) {
     try {
       opportunites = await proposerOpportunitesALaTable(supabase, { campaignId: params.campaignId, combat, moverId: params.participantId, avant: before, apres: params.position, callerIsGm });
     } catch (e) {

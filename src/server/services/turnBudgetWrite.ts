@@ -21,6 +21,7 @@ import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type Defi
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
 import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
+import { offrirLeRetour, retourLibre, sansLeRetour } from "@/src/core/rules/clignotement";
 import { attaqueOfferte, attaqueOfferteJouee } from "@/src/core/rules/attaqueOfferte";
 import { attaqueEnBonusApresUnSort, attaqueEnBonusPendantLaConcentration, frappeAgileJouee, frappeAgileOfferte, ONCE_SORT_D_ACTION } from "@/src/core/rules/collegesDuBarde";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
@@ -435,9 +436,12 @@ export async function spendMovementFor(
      * Vitesse en mètres pour un bonus donné. Le bonus gagné se garde jusqu'à la fin de son tour suivant.
      */
     aura?: { depart: number; arrivee: number; vitessePour: (piedsEnPlus: number) => number };
+    /** V4-195 (Clignotement) : la distance à vol d'oiseau du pas, lue pour la réapparition à 3 m au choix. */
+    droit?: number;
   },
-): Promise<({ over: boolean; moved: number; budget: TurnBudget; speedMetres: number } & Interdit) | null> {
+): Promise<({ over: boolean; moved: number; budget: TurnBudget; speedMetres: number; /** V4-195 : le pas était la réapparition du Clignotement. */ reapparition?: true } & Interdit) | null> {
   let moved = 0;
+  let reapparition = false;
   let vitesse = params.speedMetres;
   let demi: { stamp: string; reste: number } | null = null;
   const a = params.aura;
@@ -452,6 +456,11 @@ export async function spendMovementFor(
         moved = pas.moved;
         demi = { stamp: ctx.stamp, reste: pas.reste };
         return { budget, over: pas.over };
+      }
+      // V4-195 (Clignotement) : de retour du Plan Éthéré, le premier pas de 3 m au plus est la réapparition, sans mouvement.
+      if (params.droit !== undefined && retourLibre(ctx.once, ctx.ownStamp, budget.moved ?? 0, params.droit)) {
+        reapparition = true;
+        return { budget, over: false };
       }
       if (a) vitesse = a.vitessePour(Math.max(a.depart, vitesseDAuraGardee(ctx.once, ctx.ownStamp)));
       // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
@@ -468,12 +477,22 @@ export async function spendMovementFor(
     undefined,
     (once, stamp) => {
       if (demi) return poserDemiDeplacement(once, demi.stamp, demi.reste);
-      const avecAura = a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : once;
+      if (reapparition) return sansLeRetour(once);
+      const sans = sansLeRetour(once);
+      const avecAura = a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(sans, Math.max(a.depart, a.arrivee), stamp) : sans;
       // V4-197 (Fente, esquisse A) : le pas de ce tour, d'un seul geste (un trait droit), lu par une réaction à élan.
       return poserDernierPas(avecAura, stamp, moved);
     },
   );
-  return r ? { ...r, moved, speedMetres: vitesse } : null;
+  return r ? { ...r, moved, speedMetres: vitesse, ...(reapparition ? { reapparition: true as const } : {}) } : null;
+}
+
+/**
+ * V4-195 (Clignotement) — de retour du Plan Éthéré au début de son tour, la réapparition à 3 m au choix s'offre
+ * pour ce tour (`offrirLeRetour`). Coût : le combat, ses lignes, une écriture.
+ */
+export async function offrirLaReapparition(supabase: TypedClient, params: { campaignId: string; participantId: string }): Promise<void> {
+  await updateTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, callerIsGm: true }, (budget) => ({ budget, over: false }), undefined, (once, stamp) => offrirLeRetour(once, stamp));
 }
 
 /**

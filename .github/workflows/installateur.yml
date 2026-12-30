@@ -1,7 +1,7 @@
 # V4-5, V4-6 — construire l'installateur sous Windows et l'essayer pour de vrai :
 # installer, ouvrir, arriver à l'écran de connexion, fermer, ne rien laisser,
 # se mettre à jour. Après une fusion sur master qui change l'app, il est publié
-# (docs/PUBLIER-UNE-VERSION.md, ADR 0196).
+# (docs/PUBLIER-UNE-VERSION.md, ADR 0197).
 # Aucun secret : `poste/base-en-ligne.json` ne porte que des valeurs publiques,
 # et la publication n'emploie que le jeton que GitHub donne à cette action.
 name: Installateur

@@ -1,4 +1,4 @@
-# 0196 — Chaque fusion qui change l'app publie une version
+# 0197 — Chaque fusion qui change l'app publie une version
 
 **Date :** 2026-12-30
 **Statut :** acceptée (décision de l'auteur). Amende l'ADR 0189, point 3.

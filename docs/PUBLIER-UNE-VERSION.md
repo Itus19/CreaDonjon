@@ -1,6 +1,6 @@
 # Publier une version de l'app installée
 
-Chaque fusion sur `master` qui change l'app publie une version (ADR 0196, décision de l'auteur du 30 décembre 2026). Il n'y a aucun geste à faire.
+Chaque fusion sur `master` qui change l'app publie une version (ADR 0197, décision de l'auteur du 30 décembre 2026). Il n'y a aucun geste à faire.
 
 ## Ce qui se passe après une fusion
 

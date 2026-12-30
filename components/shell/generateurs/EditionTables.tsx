@@ -120,7 +120,7 @@ export default function EditionTables({
           ×
         </button>
       </div>
-      <p className="text-xs text-ink-muted">Les tables sont des fiches de règles du ruleset : pondérées, modifiables.</p>
+      <p className="text-xs text-ink-muted">Vos changements valent pour ce monde seulement.</p>
       {loadError && <p className="text-xs text-danger">{loadError}</p>}
       {saveError && <p className="text-xs text-danger">{saveError}</p>}
       {!tables && !loadError && <p className="text-xs italic text-ink-muted">Chargement…</p>}

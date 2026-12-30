@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-29.
+Généré le 2026-12-30.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 229 | 15 | 95 | 339 | 68 % |
+| Sorts | 230 | 14 | 95 | 339 | 68 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 182 | 152 | 0 | 334 | 54 % |
 | États | 10 | 5 | 0 | 15 | 67 % |
-| **Ensemble** | 827 | 200 | 463 | 1490 | 56 % |
+| **Ensemble** | 828 | 199 | 463 | 1490 | 56 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 231 |
-| `other` (Autre) | 28 |
+| `other` (Autre) | 27 |
 
 ## Règles concernées, par brique
 
@@ -298,7 +298,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 28
+### `other` (Autre) — 27
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
@@ -307,7 +307,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Lumière du jour (`daylight`) : vous pouvez lancer le sort sur un objet porté par personne
 - Lumière du jour (`daylight`) : Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur
-- Souffle du dragon (`dragon-s-breath`) : Vous touchez physiquement une créature consentante
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Glyphe de garde (`glyph-of-warding`) : Glyphe à sort. Vous pouvez charger le glyphe d’un sort du 3e niveau ou inférieur
 - Glyphe de garde (`glyph-of-warding`) : Vous inscrivez un glyphe qui produira ultérieurement des effets magiques.
@@ -334,14 +333,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 12
+### Sorts non jouables, niveaux 0 à 3 — 11
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Clignotement (`blink`), partielle
 - niveau 2 : Flamme éternelle (`continual-flame`), partielle
 - niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 3 : Lumière du jour (`daylight`), partielle
-- niveau 2 : Souffle du dragon (`dragon-s-breath`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 2 : Lévitation (`levitate`), partielle
@@ -605,7 +603,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 101 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 102 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -627,7 +625,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 15 | 16 | 94 % |
 | 1 | 20 | 20 | 100 % |
-| 2 | 20 | 24 | 83 % |
+| 2 | 21 | 24 | 88 % |
 | 3 | 17 | 20 | 85 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
@@ -669,7 +667,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 48 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 135 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 136 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -689,7 +687,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 135 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 14 | 15 | 93 % |
 | 1 | 30 | 30 | 100 % |
-| 2 | 29 | 34 | 85 % |
+| 2 | 30 | 34 | 88 % |
 | 3 | 24 | 28 | 86 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |

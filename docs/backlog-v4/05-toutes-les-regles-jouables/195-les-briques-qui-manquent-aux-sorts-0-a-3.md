@@ -235,3 +235,11 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 ## Fait, trente-quatrième lot : Tempête de neige éteint les flammes (28 décembre)
 
 - **Tempête de neige** : la zone porte `scene.douses_flames`. Au début de son tour, une créature qui s'y trouve perd l'effet En feu (feu grégeois) avant qu'il ne brûle, et sa flamme nue allumée s'éteint (torche, bougie, lampe : `open_flame`). C'est joué à la table et en solo, pour les PNJ comme pour le personnage posé sur le plan (`feuxEteintsParLesZones`). Les lanternes, qui ne sont pas des flammes nues, restent allumées. L'entrée de couverture part.
+
+## Fait, trente-cinquième lot : Souffle du dragon d'une créature menée par le moteur (30 décembre)
+
+- **Souffle du dragon** : en solo, un compagnon ou un PNJ que le moteur mène et qui porte le souffle du sort l'exhale de lui-même. Le jeton du sort (DD et dés figés à la pose) se lit comme une capacité à sauvegarde : Cône de 4,50 m, JS de Dextérité, moitié sur une réussite, du type choisi au lancement (`souffleDuDragonPorte`). Son tour le joue comme un souffle de monstre : quand il vaut mieux que ses attaques, visé pour prendre le plus d'ennemis et le moins d'alliés, sans borne d'usages tant que le sort dure. L'entrée de couverture part.
+
+## Fait, trente-sixième lot : Clignotement, la place au retour choisie à la table (30 décembre)
+
+- **Clignotement** : « vous réapparaissez dans un espace inoccupé de votre choix situé dans un rayon de 3 m ». À la table, au retour du Plan Éthéré, le tour s'inscrit (`offrirLaReapparition`, clé `retour-ethere`) : le premier glissé du jeton, s'il ne dépasse pas 3 m à vol d'oiseau et précède tout mouvement, est la réapparition. Il ne coûte pas de mouvement et n'ouvre aucune attaque d'opportunité (`retourLibre` dans `spendMovementFor`). Tout autre pas d'abord fait passer l'offre. Le journal le dit au retour. Sans esquisse : c'est le geste sur le plan déjà connu. L'entrée de couverture part.

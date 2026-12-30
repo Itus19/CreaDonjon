@@ -259,6 +259,7 @@ import { allongeDesArmesTenues, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
+import { souffleDuDragonPorte } from "@/src/core/rules/souffleDuDragonPorte";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { MARQUE_DU_CHASSEUR } from "@/src/core/rules/rodeur";
 import { enMinutesDuMonde } from "@/src/core/rules/mortsAnimes";
@@ -7392,7 +7393,9 @@ async function jouerTourDesPnjSansSelles(
       }
     }
     // V4-104 (A6) : une capacité bornée par ses usages (souffle, toile), quand elle vaut mieux que ses attaques.
-    const sesCapacites = capacites.get(pnj.entity_id) ?? [];
+    // V4-195 : le Souffle du dragon qu'un sort lui a donné, sans borne d'usages tant que le sort dure.
+    const souffle = souffleDuDragonPorte(effetsDesLignes.get(pnj.id) ?? []);
+    const sesCapacites = [...(capacites.get(pnj.entity_id) ?? []), ...(souffle ? [souffle] : [])];
     if (sesCapacites.length > 0 && ennemis.length > 0 && esprit?.but !== "survivre") {
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
       const visee = lignes.find((p) => p.id === (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id))!;
@@ -7407,10 +7410,10 @@ async function jouerTourDesPnjSansSelles(
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
       const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
-      let choix: { cap: NpcSaveAction; cle: string; cibles: string[]; valeur: number } | null = null;
+      let choix: { cap: NpcSaveAction; cle: string | null; cibles: string[]; valeur: number } | null = null;
       for (const cap of sesCapacites) {
-        const res = ressources.get(pnj.entity_id)?.find((r) => r.key === abilityKey(cap.name));
-        if (!res || usagesRestants(utilises, res) <= 0) continue;
+        const res = cap === souffle ? null : ressources.get(pnj.entity_id)?.find((r) => r.key === abilityKey(cap.name));
+        if (cap !== souffle && (!res || usagesRestants(utilises, res) <= 0)) continue;
         // Loin, un souffle court ne l'atteint pas.
         if (zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18) continue;
         const cibles = horsDeLEthere(sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres })));
@@ -7420,11 +7423,11 @@ async function jouerTourDesPnjSansSelles(
         // V4-184 : ni sur qui porte déjà l'état aggravé (Pétrifié par le Souffle de la gorgone).
         const dejaPris = [cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => c !== null && etatsDe(visee).includes(c));
         const valeur = cap.failDamage ? moyenneSauvegarde(cap) * (prisEnnemis - prisAllies) : cap.failCondition && !dejaPris ? Number.POSITIVE_INFINITY : 0;
-        if (valeur > valeurArmes && (!choix || valeur > choix.valeur)) choix = { cap, cle: res.key, cibles, valeur };
+        if (valeur > valeurArmes && (!choix || valeur > choix.valeur)) choix = { cap, cle: res?.key ?? null, cibles, valeur };
       }
       if (choix) {
         const issue = await jouerCapacite(pnj, choix.cap, choix.cibles);
-        usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
+        if (choix.cle) usagesApres.set(pnj.id, depenserUsage(utilises, choix.cle));
         if (issue !== "suite") break;
         continue;
       }

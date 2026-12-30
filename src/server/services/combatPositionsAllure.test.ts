@@ -11,6 +11,8 @@ const journal = vi.fn();
 let fiche: { sheet: unknown } = { sheet: {} };
 let budget: unknown = null;
 let etatsDeLaLigne: string[] = [];
+let reapparition = false;
+const offres = vi.fn(async () => [] as string[]);
 
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", campaign_id: "camp", status: "running", round: 2, turn_index: 0 }),
@@ -28,7 +30,7 @@ vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActio
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({
   spendMovementFor: async (_s: unknown, p: { metres: number; speedMetres: number }) => {
     depense(p);
-    return { moved: p.metres, over: false, budget: {} };
+    return reapparition ? { moved: 0, over: false, budget: {}, reapparition: true } : { moved: p.metres, over: false, budget: {} };
   },
   spendSpellObjectMovement: async () => null,
 }));
@@ -44,7 +46,7 @@ const demandes = vi.fn();
 vi.mock("@/src/server/repos/saveRequests", () => ({ insertSaveRequest: async (_s: unknown, p: unknown) => demandes(p) }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => null }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "e1", user_id: "joueuse", is_pc: true }], getClaimedCharacterEntityId: async () => null, getCampaignById: async () => null }));
-vi.mock("@/src/server/services/opportunitesTable", () => ({ proposerOpportunitesALaTable: async () => [] }));
+vi.mock("@/src/server/services/opportunitesTable", () => ({ proposerOpportunitesALaTable: () => offres() }));
 vi.mock("@/src/server/services/peurEtApproche", () => ({ approcheDeSaPeur: async () => [] }));
 vi.mock("@/src/server/services/combatPerception", () => ({ recomputeMasking: async () => undefined }));
 vi.mock("@/src/server/services/zonesALaTable", () => ({ zonesAuPas: async () => [] }));
@@ -66,6 +68,8 @@ beforeEach(() => {
   journal.mockReset();
   budget = null;
   etatsDeLaLigne = [];
+  reapparition = false;
+  offres.mockClear();
   obstacles = [];
   demandes.mockReset();
 });
@@ -170,5 +174,20 @@ describe("V4-182 — le test d'Acrobaties à l'atterrissage, par la fenêtre des
     expect(ecrit).not.toHaveBeenCalled();
     obstacles = [];
     expect((await bouger({ saut: { genre: "longueur", elan: true } })).ok).toBe(true);
+  });
+});
+
+describe("V4-195 — Clignotement : la réapparition à 3 m au choix, à la table", () => {
+  it("le pas porte sa distance à vol d'oiseau ; la réapparition n'ouvre aucune attaque d'opportunité", async () => {
+    fiche = ficheDe({});
+    reapparition = true;
+    expect((await bouger({})).ok).toBe(true);
+    expect(depense).toHaveBeenCalledWith(expect.objectContaining({ droit: 3 }));
+    expect(offres).not.toHaveBeenCalled();
+  });
+  it("un pas ordinaire les ouvre toujours", async () => {
+    fiche = ficheDe({});
+    await bouger({});
+    expect(offres).toHaveBeenCalledTimes(1);
   });
 });

@@ -83,6 +83,8 @@ Le bloc `random_table` peut s'attacher aux **deux** côtés du modèle :
 
 C'est le bénéfice direct d'avoir donné la même enveloppe de blocs aux fiches de règles et aux fiches de wiki : **un seul schéma, un seul moteur de tirage, un seul composant d'affichage**, deux emplacements. Rien à dupliquer.
 
+**Le contenu fourni (V4-259, ADR 0196).** Les tables des générateurs de MJ sont livrées avec l'app (`src/core/generators/contenu/`). Une table de même clé dans le monde l'emporte ; « Éditer les tables » copie dans le monde celles de la section ouverte.
+
 ### 2.3 Attribution
 
 Les captures de référence créditent les auteurs des tables (« Par Orkish Blade »). C'est la bonne pratique et ça doit être un champ, pas une convention. Le jour où des tables se partagent entre utilisateurs, l'attribution est déjà là.
