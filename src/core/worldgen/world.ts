@@ -4,6 +4,7 @@ import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
 import { CRANS_DE_GUILDE } from "./guilde";
+import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
@@ -154,6 +155,8 @@ export const zAbstractWorld = z
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
     /** V4-352 — ce que l'histoire peut faire de la guilde d'aventure ; absent : aucune. */
     guilde: z.enum(CRANS_DE_GUILDE).optional(),
+    /** V4-277 — des régimes qui bougent et des lois contestées ; absent : simple. */
+    politique: z.enum(CRANS_DE_POLITIQUE).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),

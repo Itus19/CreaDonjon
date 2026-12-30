@@ -281,6 +281,8 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `après le retour de l'esclavage en ${cause.year}`;
     case "institution_founded":
       return `depuis la fondation d'une institution en ${cause.year}`;
+    case "contest":
+      return `après la contestation de ${cause.year}`;
     case "institution_ended":
       return `après la fin d'une institution en ${cause.year}`;
     default:

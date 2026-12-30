@@ -21,6 +21,7 @@ import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
 import type { GenreDeBande } from "../bandes";
+import type { Degre, Issue } from "../contestation";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
@@ -237,6 +238,11 @@ export type HistoryEvent =
   | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
   /** V4-87 — un État règle le commerce d'une famille de denrées (`grip` : comment il gouverne alors), ou lève son édit. */
   | { kind: "edict"; year: number; stateId: string; policy: Politique; family: FamilleDeDenree; outcome: "issued" | "lifted"; grip: Poigne | null }
+  /**
+   * V4-277 — la fin d'une contestation : dans une ville, un groupe (« genre:clé ») contre une loi (`cleDeLoi`), depuis `since` ;
+   * `degree` : le plus haut degré atteint ; `groupName` : le nom d'une foi ou d'un peuple.
+   */
+  | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
   /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
@@ -356,6 +362,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   servitude_restored: 53,
   institution_founded: 54,
   institution_ended: 55,
+  contest: 56,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

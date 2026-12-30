@@ -1,4 +1,7 @@
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
+import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE } from "../direLaContestation";
+import type { GenreDeGroupe } from "../groupes";
+import { loiDeLaCle } from "../lois";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
@@ -453,6 +456,22 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: event.outcome === "issued" ? `${POURQUOI_CET_EDIT[event.policy]} : ${effetDeLaPolitique(event.policy)}.` : "Le commerce redevient libre.",
         visibility,
         scope: event.outcome === "issued" ? "notable" : "detail",
+      };
+    }
+    // V4-277 — une loi contestée, et ce qu'il en est sorti.
+    if (event.kind === "contest") {
+      const loi = loiDeLaCle(event.law);
+      const [genre, ...cle] = event.group.split(":");
+      const groupe = direLeGroupe(genre as GenreDeGroupe, cle.join(":"), event.groupName);
+      const grave = event.degree === "riot" || event.degree === "revolt";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: grave ? "revolt" : "society",
+        title: `${NOM_DU_DEGRE[event.degree]} à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}. ${PHRASE_DE_L_ISSUE[event.outcome]}`,
+        visibility,
+        scope: grave || event.outcome === "charter" ? "notable" : "detail",
       };
     }
     if (event.kind === "tax_revolt") {

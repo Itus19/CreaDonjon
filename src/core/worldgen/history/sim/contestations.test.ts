@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { DEGRES, REVOLTE } from "../../contestation";
+import { loiDeLaCle } from "../../lois";
+import { zRegimeGarde } from "../../regimeAxes";
+import { deriveSeed } from "../../seed";
+import { grandMonde } from "../grandMondeEssai";
+import { simulateHistory } from "../simulate";
+import { chronicleToTimelineEntries } from "../timeline";
+import { CONTESTATIONS_MAX } from "./contestations";
+import { depuisInstantane, versInstantane } from "./instantane";
+import { idOf, type SimEvent } from "./journal";
+import { avancerDesAnnees, runSimulation } from "./pas";
+
+const route = grandMonde();
+const base = { ...route, links: [...route.links, ...route.sites.slice(12).map((site, k) => ({ a: route.sites[k]!.id, b: site.id, distanceKm: 40, kind: "road" as const }))] };
+const mondes = Array.from({ length: 4 }, (_, k) => ({ ...base, seed: deriveSeed(base.seed, "contestations", k), politique: "alive" as const }));
+const longues = mondes.map((m) => runSimulation(m, { years: 700 }));
+type Contest = Extract<SimEvent, { kind: "contest" }>;
+const contestations = (j: readonly SimEvent[]) => j.filter((e): e is Contest => e.kind === "contest");
+
+describe("les lois contestées dans l'histoire (V4-277)", () => {
+  it("au réglage simple, rien ne naît : ni régime, ni contestation", () => {
+    const sim = runSimulation({ ...base, politique: "simple" }, { years: 200 });
+    expect(sim.state.regimes).toBeUndefined();
+    expect(contestations(sim.journal)).toEqual([]);
+  });
+
+  it("chaque contestation nomme sa loi, son groupe et sa ville", () => {
+    const toutes = longues.flatMap((s) => contestations(s.journal));
+    expect(toutes.length).toBeGreaterThan(10);
+    for (const c of toutes) {
+      expect(loiDeLaCle(c.law), c.law).not.toBeNull();
+      expect(c.group).toMatch(/^[a-z_]+:.+/);
+      expect(c.since).toBeLessThanOrEqual(c.year);
+      expect(DEGRES).toContain(c.degree);
+    }
+    expect(new Set(toutes.map((c) => c.outcome)).size).toBeGreaterThan(2);
+  });
+
+  it("chaque édit retiré ou adouci avant son heure cite sa contestation, écrite la même année", () => {
+    let vus = 0;
+    for (const { journal } of longues) {
+      const ids = new Set(contestations(journal).map(idOf));
+      for (const e of journal) {
+        if (e.kind !== "edict" || e.cause?.kind !== "contestation") continue;
+        vus += 1;
+        expect(e.cause.because).toHaveLength(1);
+        expect(ids.has(e.cause.because[0]!)).toBe(true);
+      }
+      for (const c of contestations(journal)) {
+        if (!c.law.startsWith("edict:") || (c.outcome !== "withdrawn" && c.outcome !== "conceded")) continue;
+        expect(journal.some((e) => e.kind === "edict" && e.outcome === "lifted" && e.year === c.year && e.cause?.kind === "contestation" && e.cause.because[0] === idOf(c))).toBe(true);
+      }
+    }
+    expect(vus).toBeGreaterThan(0);
+  });
+
+  it("chaque contestation se lit dans la frise, en français et sans clé technique", () => {
+    const chronique = simulateHistory(mondes[0]!, { years: 700 });
+    const n = chronique.events.filter((e) => e.kind === "contest").length;
+    const frise = chronicleToTimelineEntries(chronique, mondes[0]!).filter((e) => e.id.includes("contest"));
+    expect(n).toBeGreaterThan(0);
+    expect(frise).toHaveLength(n);
+    for (const e of frise) expect(`${e.title} ${JSON.stringify(e.summary)}`).not.toMatch(/undefined|null|edict:|trace:|_/);
+  }, 20_000);
+
+  it("deux contestations n'ont jamais le même identifiant, et l'état reste borné", () => {
+    for (const { state, journal } of longues) {
+      const ids = contestations(journal).map(idOf);
+      expect(new Set(ids).size).toBe(ids.length);
+      const r = state.regimes!;
+      state.states.forEach((s, e) => {
+        if (s.founded && r.axes[e]) expect(zRegimeGarde.safeParse(r.axes[e]).success).toBe(true);
+        expect(r.contestations[e]!.length).toBeLessThanOrEqual(CONTESTATIONS_MAX);
+        for (const c of r.contestations[e]!) expect(c[3]).toBeLessThanOrEqual(REVOLTE);
+      });
+    }
+  });
+
+  it("le même monde donne la même histoire, et dix pas d'un an, dix ans d'un coup", () => {
+    const { state } = longues[0]!;
+    const dun = avancerDesAnnees(state, mondes[0]!, 10);
+    let x = state;
+    const evenements: SimEvent[] = [];
+    for (let k = 0; k < 10; k++) {
+      const pas = avancerDesAnnees(x, mondes[0]!, 1);
+      x = pas.state;
+      evenements.push(...pas.events);
+    }
+    expect(evenements).toEqual(dun.events);
+    expect(x.regimes).toEqual(dun.state.regimes);
+  }, 20_000);
+
+  it("l'instantané garde les régimes ; un monde d'avant les reçoit quand on allume le réglage, et les perd quand on l'éteint", () => {
+    const { state } = longues[0]!;
+    const relu = depuisInstantane(versInstantane(state));
+    expect(relu.regimes!.contestations).toEqual(state.regimes!.contestations);
+    const { regimes: _sans, ...avant } = state;
+    expect(avancerDesAnnees(avant, mondes[0]!, 1).state.regimes!.axes.some((a) => a !== null)).toBe(true);
+    expect(avancerDesAnnees(state, { ...mondes[0]!, politique: "simple" }, 1).state.regimes).toBeUndefined();
+  }, 20_000);
+});

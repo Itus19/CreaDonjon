@@ -1,3 +1,4 @@
+import { REVOLTE } from "../../contestation";
 import * as Co from "./couches";
 import { ajouterEtat, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
@@ -64,6 +65,10 @@ const ANNEXION_CHANCE = 0.03;
 const SERVILE_VICTOIRE = 0.2;
 const SERVILE_RESTE = 0.67;
 const SERVILE_RICHESSE = 0.1;
+
+/** V4-277 — une ville arrivée au bout de l'échelle contre une loi pousse son groupe à rompre. */
+const LOI_EN_REVOLTE = 4;
+const onSYRevolte = (state: WorldSimState, e: number, i: number): boolean => state.regimes?.contestations[e]?.some((c) => c[0] === i && c[3] === REVOLTE) === true;
 
 /** Ce que la couche garde d'une année à l'autre : les groupes de l'année (réutilisés). */
 export interface TravailRevoltes {
@@ -381,7 +386,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
-        coutumes += pop[i] * effetDe(state, i, "revolte") * facteurDeSociete(state, monde, i, guerre);
+        coutumes += pop[i] * effetDe(state, i, "revolte") * facteurDeSociete(state, monde, i, guerre) * (onSYRevolte(state, e, i) ? LOI_EN_REVOLTE : 1);
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
         if (state.moeurs) {
           liberte += pop[i] * liberteDe(state, i);

@@ -1,3 +1,4 @@
+import type { RegimesSim } from "./contestations";
 import type { EditsSim } from "./edits";
 import type { AbstractWorld } from "../../world";
 import type { CauseDeBande, GenreDeBande } from "../../bandes";
@@ -393,6 +394,8 @@ export interface WorldSimState {
   monnaie?: MonnaieSim;
   /** V4-87 — les édits en vigueur, par État ; absents quand la couche est coupée. */
   edits?: EditsSim;
+  /** V4-277 — les régimes et les contestations ; absents d'un monde dont le réglage `politique` est simple. */
+  regimes?: RegimesSim;
   /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
   vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
