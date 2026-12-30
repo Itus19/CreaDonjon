@@ -23,7 +23,7 @@ describe("la parenté dans l'histoire (V4-328)", () => {
     const absente = simulateHistory(base, { years: 150 });
     const simple = simulateHistory({ ...base, parente: "simple" }, { years: 150 });
     expect(JSON.stringify(simple)).toBe(JSON.stringify(absente));
-    expect(absente.summary.present?.kinship).toBeUndefined();
+    expect(absente.summary!.present?.kinship).toBeUndefined();
   });
 
   it("au réglage vivant, elle n'ajoute que ses bascules : le reste du journal et l'instantané ne bougent pas", () => {

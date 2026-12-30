@@ -1130,7 +1130,7 @@ La **parenté** d'une ville est un jeu de huit axes fermés, `PARENTE`, **dédui
 
 ### 4.3 D'où vient chaque axe
 
-Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage.
+Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage. *Réglé au banc (V4-328) : le seuil est 0,25, soit trois dixièmes une fois la valeur arrondie sur la page.*
 
 **`unions`** (seulement quand l'usage `couple` vaut `several`) :
 
@@ -1283,7 +1283,7 @@ Cités de mémoire, non relus ce jour.
 
 - **Le MJ garde la main.** Le bloc `settlement` reçoit un champ optionnel `kinship` (les douze axes, chacun optionnel) : un axe écrit l'emporte sur l'axe déduit, comme pour les usages. Aucune migration : c'est un champ optionnel d'un bloc existant. À signaler à V4-272, qui pose les mœurs de départ par milieu.
 - **Un réglage de monde, `parente`** : `simple` (défaut) ou `vivante`. `simple` donne le monde d'aujourd'hui : `unions` suit `couple` sans le préciser, le foyer se calcule comme aujourd'hui, l'héritier est l'aîné. `vivante` ouvre tout ce qui précède. Les réglages de contenu de la partie coupent la **mise en scène** (l'intime), jamais les faits (qui est uni à qui).
-- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans, en pratique quelques dizaines sur toute une histoire, **moins de 1 ko**. Le calcul : douze lectures de table par ville tous les dix ans, dans le budget de la couche `moeurs` (750 ms, §1.15) sans le changer.
+- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans. **Amendé à la mise en code (V4-328)** : un axe ne bascule qu'après deux relectures de suite, à trente ans l'une de l'autre, sans quoi une ville posée sur un seuil change d'usage tous les dix ans ; il en reste environ 16 000 sur Anteau en 2 000 ans, une par ville tous les 85 ans. Le journal n'est pas gardé et la frise reste plafonnée. Le calcul : douze lectures de table par ville tous les dix ans, chaque ville étant relue une fois par génération. Mesuré : la couche `moeurs` passe de 510 à 850 ms sur Anteau quand le réglage est allumé, au-dessus des 750 ms du §1.15 ; rien ne change quand il est éteint. La page garde les seuls faits qu'elle ne peut pas retrouver (la terre, les hommes au loin, la faim), jamais un axe.
 - **Aucune couche nouvelle** (gel V4-261). `moeurs` déduit la parenté et écrit les bascules ; `demographie` lit le facteur des naissances ; `societe` lit le morcellement ; `bandes` lit les hommes sans épouse et les cadet·tes ; `politique` porte les quatre lois de famille comme les autres lois.
 - **Tant que la convergence existe** (V4-265 non fait) : la parenté du présent se déduit des valeurs du présent, qui convergent déjà ; rien à régler de plus.
 
