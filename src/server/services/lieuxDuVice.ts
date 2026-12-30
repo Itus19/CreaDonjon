@@ -5,7 +5,8 @@ import { gensDevantLui } from "@/src/core/rules/sceneLife";
 import { quelquUnIci } from "@/src/core/economie/comptoir";
 import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
-import { commerceCherche, infoboxDuLieuDuVice, LIEU_DU_COMMERCE, lieuxDuVice, reponseSurLeVice, saitOuCEst } from "@/src/core/worldgen/lieuxDuVice";
+import { commerceCherche, enversDuCommerce, infoboxDuLieuDuVice, LIEU_DU_COMMERCE, lieuxDuVice, reponseSurLeVice, saitOuCEst } from "@/src/core/worldgen/lieuxDuVice";
+import { seCacheIci } from "@/src/core/worldgen/enversEnVille";
 import { INTERDIT } from "@/src/core/worldgen/vice";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -45,7 +46,10 @@ export async function repondreSurLeVice(
 
   const type = LIEU_DU_COMMERCE[commerce]!;
   const interdit = ville.settlement.history_present?.vice?.laws[commerce] === INTERDIT;
-  if (interdit && !gensDevantLui(scene).some((o) => saitOuCEst(commerce, o))) {
+  // V4-337 : où vit ce commerce interdit. La garde ferme les yeux : n'importe qui l'indique. Au for intérieur : personne n'en dit rien.
+  const degre = enversDuCommerce(ville.settlement, commerce)?.degre;
+  const deBouche = interdit && (degre === undefined || seCacheIci(degre));
+  if (deBouche && !gensDevantLui(scene).some((o) => saitOuCEst(commerce, o))) {
     return { facts: [reponseSurLeVice({ commerce, lieu: null, interdit, dit: false })], sceneARelire: false };
   }
 
@@ -55,7 +59,7 @@ export async function repondreSurLeVice(
   const page = duWiki.find((l) => !connus.has(l.id));
   const neuf = page ? undefined : aNaitre[0];
   const statut = ville.settlement.history_present?.vice?.laws[commerce] ?? null;
-  const dire = (name: string) => reponseSurLeVice({ commerce, lieu: { name, statut }, interdit, dit: true });
+  const dire = (name: string) => reponseSurLeVice({ commerce, lieu: { name, statut }, interdit, dit: true, ...(degre ? { degre } : {}) });
 
   if (neuf && (await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) {
     const id = await faireNaitreLeLieu(supabase, { worldId: p.worldId, userId: p.callerId, ville, name: neuf.name, infobox: infoboxDuLieuDuVice(neuf, ville.townName) });
@@ -69,7 +73,7 @@ export async function repondreSurLeVice(
     return { facts: [dire(page.name)], sceneARelire: true };
   }
   const deja = duWiki[0];
-  return { facts: [deja ? dire(deja.name) : reponseSurLeVice({ commerce, lieu: null, interdit, dit: true })], sceneARelire: false };
+  return { facts: [deja ? dire(deja.name) : reponseSurLeVice({ commerce, lieu: null, interdit, dit: true, ...(degre ? { degre } : {}) })], sceneARelire: false };
 }
 
 /** La page d'un lieu dont on vient d'apprendre le chemin : son infobox, et sa place dans la ville. `null` si elle ne peut pas naître. */

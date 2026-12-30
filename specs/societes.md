@@ -1597,7 +1597,7 @@ La **pression** est `p = z × (0,5 + 0,5 × s)`. Un interdit que personne ne sou
 
 | Degré | Identifiant | Ce que c'est | Quand |
 |---|---|---|---|
-| 1 | `open_secret` | toléré au grand jour : la garde ferme les yeux | `p` sous 0,2 |
+| 1 | `open_secret` | toléré au grand jour : la garde ferme les yeux | `p` sous 0,25 |
 | 2 | `district` | un quartier, une rue où c'est su | `p` sous 0,4, et la ville passe deux mille âmes |
 | 3 | `front` | un lieu à double usage : l'arrière-salle, l'étuve, la confrérie pieuse qui est autre chose | `p` sous 0,6 |
 | 4 | `network` | des personnes, sans lieu | `p` sous 0,8 |
@@ -1680,6 +1680,8 @@ Les canaux (§31.5 de l'histoire) : décision du moteur (le prix, le DD, le risq
 | la résistance cachée | le genre `dissent` | la trace reste ; la cascade la lit |
 | la compagnie de l'ombre, les contrebandiers | « qui le tient » (§6.5) | rien |
 | les événements cachés | la règle de visibilité du §6.9 | rien |
+
+*Précision de V4-337* : le premier seuil valait 0,2, et aucune ville tirée n'y descendait ; à 0,25, une loi sans soutien se pratique au grand jour dès que la garde est moins zélée que l'ordinaire. Le marché noir d'une ville se lit sur sa denrée interdite la moins serrée. Un lieu du vice garde `reste ÷ demande` de ses maisons, aucune aux degrés 4 et 5. Parmi les façades, seule celle d'une foi pourchassée est un envers ; celles qui viennent des normes de la ville ne changent pas.
 
 ### 6.11 Trois cas et un refuge, de bout en bout
 

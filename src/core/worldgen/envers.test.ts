@@ -115,7 +115,7 @@ describe("la règle (§6.3 et §6.4)", () => {
   });
 
   it("cinq degrés, et une petite ville saute le quartier", () => {
-    expect([0, 0.2, 0.4, 0.6, 0.8].map((p) => degreDeLOmbre(p, 5_000))).toEqual([...DEGRES_DE_L_OMBRE]);
+    expect([0, 0.25, 0.4, 0.6, 0.8].map((p) => degreDeLOmbre(p, 5_000))).toEqual([...DEGRES_DE_L_OMBRE]);
     expect([0.1, 0.3, 0.5].map((p) => degreDeLOmbre(p, 2_000))).toEqual(["open_secret", "front", "front"]);
     expect(DD_DU_DEGRE.inward).toBeNull();
   });

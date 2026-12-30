@@ -1,3 +1,4 @@
+import { DD_DU_DEGRE, type DegreDeLOmbre } from "../worldgen/envers";
 import { SeededRng } from "../dice/rng";
 import { normalizeForMatching } from "../linker/normalize";
 import { prixMultiplie } from "../rules/priceList";
@@ -98,18 +99,20 @@ export interface RechercheAuNoir {
   milieuIci: boolean;
   /** Ce que la ville dit du personnage ; `null` : rien. */
   humeur: "craint" | "admire" | "meprise" | "partage" | null;
+  /** V4-337 : le degré de l'ombre où vit ce commerce (`envers.ts`) ; il remplace la répression et la rareté. Absent : le calcul d'avant. */
+  degre?: DegreDeLOmbre;
 }
 
 /** Le DD pour trouver le marché noir d'une ville. */
 export function ddDuMarcheNoir(p: RechercheAuNoir): number {
-  const repression = Math.round(8 * p.repression);
-  const rarete = Math.round(4 * (1 - (p.force || 0.5)));
+  // Ce que chacun tait ne se trouve pas en cherchant : le DD le plus haut, à moins que quelqu'un du milieu soit là.
+  const base = p.degre ? (DD_DU_DEGRE[p.degre] ?? DD_MAX) : DD_DE_BASE + Math.round(8 * p.repression) + Math.round(4 * (1 - (p.force || 0.5)));
   // Dans un bourg où tout le monde se connaît, on se tait devant les gens de passage.
   const petit = p.population < 1_000 ? 2 : 0;
   const milieu = p.milieuIci ? -4 : 0;
   // Un mauvais nom ouvre les portes du milieu, une bonne réputation les ferme.
   const nom = p.humeur === "craint" || p.humeur === "meprise" ? -2 : p.humeur === "admire" ? 2 : 0;
-  return Math.min(DD_MAX, Math.max(DD_MIN, DD_DE_BASE + repression + rarete + petit + milieu + nom));
+  return Math.min(DD_MAX, Math.max(DD_MIN, base + petit + milieu + nom));
 }
 
 export interface PersonneDuMilieu {

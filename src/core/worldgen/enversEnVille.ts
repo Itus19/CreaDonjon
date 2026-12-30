@@ -2,7 +2,7 @@ import type { FamilleDeDenree } from "../economie/familles";
 import { politiquesDeLaVille, type SettlementBlockData } from "../schemas/blocks/settlement";
 import { cransPerdus, DEGRES, tortDe } from "./contestation";
 import { cranDeLaReprobation, jugeDeLaVille, jugementPropre, ORDINAIRES, porteSesValeurs, PRATIQUES, reprobationLegere, type Pratique, type PratiqueDef } from "./coutumes";
-import type { LienDeLEnvers, VilleDeLEnvers } from "./envers";
+import { cleDeLInterdit, degreDeLOmbre, enversDe, interditsDe, pressionDe, rangDuDegre, type DegreDeLOmbre, type Envers, type GenreDInterdit, type LienDeLEnvers, type VilleDeLEnvers } from "./envers";
 import { groupesDe, villeDuPresent, type Groupe } from "./groupes";
 import { usagesDeLIntime } from "./intime";
 import { loiDeLaVille } from "./loi";
@@ -100,3 +100,43 @@ export function villeDeLEnversDeLaPage(s: SettlementBlockData, autour: AutourDeL
     liens: autour.liens ?? [],
   };
 }
+
+// ——— Ce que les morceaux existants y lisent (V4-337, §6.10) ————————————————————
+
+/**
+ * Tous les envers d'une ville, par clé d'interdit ; `null` au réglage « simple » : chaque morceau garde alors sa règle.
+ * Lus à l'équilibre de la ville : un lieu ne ferme pas d'une semaine à l'autre. Le voisinage d'une scène
+ * les demande souvent, et la page ne change pas : on ne les calcule qu'une fois par page lue.
+ */
+const DEJA_LUS = new WeakMap<SettlementBlockData, ReadonlyMap<string, Envers>>();
+export function enversDeLaPage(s: SettlementBlockData): ReadonlyMap<string, Envers> | null {
+  if (!s.history_present?.shadow) return null;
+  const lus = DEJA_LUS.get(s);
+  if (lus) return lus;
+  const v = villeDeLEnversDeLaPage(s);
+  const tous = new Map(interditsDe(v).map((i) => [cleDeLInterdit(i), enversDe(v, i)]));
+  DEJA_LUS.set(s, tous);
+  return tous;
+}
+
+/** L'envers d'un interdit précis ; `null` : ce monde n'en a pas, ou la ville ne l'interdit pas. */
+export const enversDUn = (s: SettlementBlockData, genre: GenreDInterdit, cle: string): Envers | null => enversDeLaPage(s)?.get(cleDeLInterdit({ genre, cle })) ?? null;
+
+/** Jusqu'au troisième degré, cela a un lieu ; au-delà, des personnes seulement. */
+export const aUnLieu = (d: DegreDeLOmbre): boolean => rangDuDegre(d) <= rangDuDegre("front");
+/** Tant que la garde ferme les yeux, personne n'a rien à cacher : ni enseigne, ni voix basse, ni façade. */
+export const seCacheIci = (d: DegreDeLOmbre): boolean => d !== "open_secret";
+
+/**
+ * Le marché noir de la ville, vu comme un interdit : parmi les denrées interdites, la moins serrée, celle par où l'on
+ * entre. `zele` : celui de la garde ce jour. `null` : réglage « simple », ou rien d'interdit à la vente.
+ */
+export function ombreDuMarche(s: SettlementBlockData, zele: number): { pression: number; degre: DegreDeLOmbre } | null {
+  const denrees = [...(enversDeLaPage(s)?.values() ?? [])].filter((e) => e.interdit.genre === "goods" || e.interdit.genre === "substance");
+  if (denrees.length === 0) return null;
+  const pression = pressionDe(zele, Math.min(...denrees.map((e) => e.soutien)));
+  return { pression, degre: degreDeLOmbre(pression, s.population) };
+}
+
+/** Ce que la garde met à poursuivre un échange au marché noir : son zèle, ou la pression de l'interdit là où la règle de l'envers vaut. */
+export const repressionDuMarche = (s: SettlementBlockData, zele: number): number => ombreDuMarche(s, zele)?.pression ?? zele;

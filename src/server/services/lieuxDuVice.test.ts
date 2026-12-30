@@ -93,6 +93,13 @@ describe("repondreSurLeVice", () => {
     expect(base.lieux.length).toBeGreaterThan(0);
   });
 
+  it("V4-337 : là où la garde ferme les yeux, la rue indique le tripot interdit", async () => {
+    const libre = { ...ville([0, INTERDIT, 0, 0]), seed: 2 };
+    base.settlement = { ...libre, history_present: { ...libre.history_present!, mores: [5, 10, 5, -5, 0, 0], traces: [{ key: "charter", since: 900, crisis: "revolt", borrowed: false }, { key: "council", since: 900, crisis: "revolt", borrowed: false }], shadow: {} } };
+    expect((await demander("Je cherche un tripot")).facts[0]).toContain("la garde ferme les yeux");
+    expect(base.lieux).toHaveLength(1);
+  });
+
   it("ne dit rien pour une autre phrase, en combat, ou sans personne à qui parler", async () => {
     expect((await demander("Je regarde la rue")).facts).toEqual([]);
     base.scene = emptyScene("grenier", { day: 20, hour: 12, minute: 0 });

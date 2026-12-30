@@ -71,6 +71,20 @@ describe("la parenté dans l'histoire (V4-328)", () => {
   });
 });
 
+describe("la règle de l'envers sur la page d'une ville (V4-337)", () => {
+  it("au réglage vivant, l'histoire est la même et la page porte la marque ; au réglage simple, rien", () => {
+    const simple = simulateHistory({ ...base, ombre: "simple" }, { years: 150 });
+    const absente = simulateHistory(base, { years: 150 });
+    expect(JSON.stringify(simple)).toBe(JSON.stringify(absente));
+    const monde = { ...base, ombre: "alive" as const };
+    const vive = simulateHistory(monde, { years: 150 });
+    expect(vive.events).toEqual(absente.events);
+    const page = (r: typeof vive) => zSettlementBlockData.parse(villeAuPresent(base.sites[0]!, r.summary, base.cultures));
+    expect(page(vive).history_present?.shadow).toEqual({});
+    expect(page(absente).history_present?.shadow).toBeUndefined();
+  });
+});
+
 describe("la parenté sur la page d'une ville (V4-328)", () => {
   const { summary } = simulateHistory(vivant, { years: 400 });
   const pages = vivant.sites.map((s) => ({ site: s, page: zSettlementBlockData.parse(villeAuPresent(s, summary, vivant.cultures)) }));

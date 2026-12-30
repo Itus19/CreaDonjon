@@ -6321,6 +6321,13 @@
         "alive": "Living",
         "aliveAide": "Who inherits, where couples live and who runs the house depend on each town, and change with it."
       },
+      "ombre": {
+        "titre": "The shadow of the law",
+        "simple": "Simple",
+        "simpleAide": "The black market and forbidden places each have their own rule.",
+        "alive": "Living",
+        "aliveAide": "What a law forbids does not vanish: depending on the guard and on who backs the law, it is tolerated, hides in a back room, or lives on only between people."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",

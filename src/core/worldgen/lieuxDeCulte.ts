@@ -3,7 +3,9 @@ import { normalizeForMatching } from "../linker/normalize";
 import { infoboxValueText, type InfoboxBlockData, type InfoboxEntry } from "../schemas/blocks/infobox";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { direLaFoi, direLesEcarts, foiDeLaPersonne, type FoiDeVille } from "./courants";
+import { aUnLieu, enversDUn, seCacheIci } from "./enversEnVille";
 import { demandeOuCEst } from "./lieuxDuVice";
+import type { DegreDeLOmbre } from "./envers";
 import { deriveSeed } from "./seed";
 
 /**
@@ -27,10 +29,13 @@ export interface LieuDeCulteCache {
 /** Ni « porte », ni « rue », ni « place » : une phrase qui les dit y ferait entrer. */
 const NOMS_CACHES = ["La Cave aux cierges", "Le Grenier aux cantiques", "Le Cellier muré", "La Chambre basse", "La Citerne aux lampes", "Le Fournil éteint", "La Remise aux linges", "Le Souterrain des voix"] as const;
 
-/** Un lieu par foi que l'État pourchasse ; jamais d'enseigne, jamais dit d'emblée. */
+/** V4-337 — où vit cette foi pourchassée ; `null` au réglage « simple ». */
+export const degreDuCulte = (ville: SettlementBlockData, foi: Pick<FoiDeVille, "id" | "family">): DegreDeLOmbre | null => enversDUn(ville, foi.family === null ? "faith" : "current", foi.id)?.degre ?? null;
+
+/** Un lieu par foi que l'État pourchasse ; jamais d'enseigne, jamais dit d'emblée. Trop serrée, elle n'en a plus (V4-337) : elle vit chez des personnes, ou se tait. */
 export function lieuxDeCulteCaches(ville: SettlementBlockData): LieuDeCulteCache[] {
   if (ville.population === 0) return [];
-  const cachees = (ville.history_present?.faiths ?? []).filter((f) => f.status === "hidden");
+  const cachees = (ville.history_present?.faiths ?? []).filter((f) => f.status === "hidden" && aUnLieu(degreDuCulte(ville, f) ?? "front"));
   const pris = new Set<string>();
   return cachees.map((foi) => {
     let k = new SeededRng(deriveSeed(ville.seed, "culte-cache", foi.id)).nextInt(NOMS_CACHES.length);
@@ -129,7 +134,10 @@ export function culteCherche(phrase: string, fois: readonly FoiDeVille[]): "ouve
 /** Le lieu d'une foi pourchassée ici : on ne le dit pas à la cantonade, et rien ne le signale en passant. */
 export function estUnCulteCache(ville: SettlementBlockData, lieu: { foi?: string }): boolean {
   const fois = ville.history_present?.faiths ?? [];
-  return lireLaFoi(lieu.foi ?? null, fois)?.status === "hidden";
+  const foi = lireLaFoi(lieu.foi ?? null, fois);
+  if (foi?.status !== "hidden") return false;
+  const deVille = fois.find((f) => f.name === foi.name);
+  return seCacheIci((deVille && degreDuCulte(ville, deVille)) ?? "front");
 }
 
 /** Une personne sur trois se fie à qui elle ne connaît pas. */

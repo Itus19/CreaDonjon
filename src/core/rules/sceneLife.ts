@@ -1,4 +1,6 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { seCacheIci } from "../worldgen/enversEnVille";
+import { degreDuCulte } from "../worldgen/lieuxDeCulte";
 import { DEGRES, SUPPLIQUE } from "../worldgen/contestation";
 import { NOM_DU_DEGRE } from "../worldgen/direLaContestation";
 import { direLaCause, direLeRegimeDIci } from "../worldgen/politiqueEnVille";
@@ -546,7 +548,7 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.
   const personnes = autres.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
     const f = g.seed === null ? null : foiDeLaPersonne(g.seed, fois);
-    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
+    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? (seCacheIci(degreDuCulte(life.settlement, f) ?? "front") ? " Cette personne la cache, et risque gros si on l'apprend." : " La loi la pourchasse, et la garde ferme les yeux.") : ""}` }];
   });
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
 }
