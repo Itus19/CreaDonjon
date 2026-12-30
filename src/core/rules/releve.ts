@@ -16,7 +16,10 @@ import type { GameTime, SceneState } from "./scene";
  * `releve` fait passer la suite par l'ouverture.
  */
 export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneState["heritage"]>): SceneState {
-  const { tabs: ardoise, combatMinds: _esprits, deferredDiscoveries: _vols, ...reste } = scene;
+  const { tabs: ardoise, combatMinds: _esprits, deferredDiscoveries: _vols, conversations: _dites, savoir: _savoir, ...reste } = scene;
+  // V4-275 : ce qu'on lui avait confié et ce qu'il avait vendu partent avec lui.
+  void _dites;
+  void _savoir;
   void _esprits;
   void _vols;
   return {
@@ -41,7 +44,9 @@ export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneSta
  * le vol à la tire qu'il n'avait pas encore remarqué.
  */
 export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneState {
-  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, deferredDiscoveries: _vols, ...reste } = scene;
+  const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, deferredDiscoveries: _vols, conversations: _dites, savoir: _savoir, ...reste } = scene;
+  void _dites;
+  void _savoir;
   void _ardoise;
   void _vols;
   void _esprits;

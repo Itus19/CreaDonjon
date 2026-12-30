@@ -136,7 +136,24 @@ Aucune table pour les rumeurs, la renommée ni le jugement : ils se recalculent 
 
 ---
 
-## 9. Critères d'ensemble
+## 9. Le savoir comme monnaie (V4-275)
+
+Ce que le personnage apprend se donne ou se vend à qui le cherche ; le renom gagné auprès d'un groupe s'y dépense. Noyau : `src/core/reputation/savoirVendu.ts` ; en jeu : `src/server/services/monnaieDuSavoir.ts`. Chaque chiffre est un choix de la maison.
+
+- **Un fait** est une chose que le moteur tient déjà et que le personnage sait : un secret percé, un tort et son auteur, une nouvelle pas encore arrivée, un lieu ou un artefact situé, la version vraie d'un récit disputé, un trafic. Jamais un texte de l'IA.
+- **Qui le cherche** se calcule et ne se dit pas d'avance (règle 5) : la victime et sa maison, un rival, une institution, une faction, la garde, un temple, une bande, les marchands, les gens de métier. « J'ai quelque chose pour toi » montre tous les faits connus, à tout le monde ; c'est la réponse qui apprend si la personne est preneuse.
+- **Le prix** : de 1 à 3 selon le groupe, 5 po par point pour qui paie en pièces (victime, rival, bande, marchands), un point de renom par point pour les autres. Un secret perd la moitié de sa valeur en 91 jours, une nouvelle vaut selon l'avance qu'elle garde, et chaque autre groupe déjà informé ôte quatre dixièmes. Le même groupe n'achète jamais deux fois ; un membre des siens refuse et prévient la personne visée.
+- **Les suites** : l'acheteur sait désormais le fait. La personne vendue l'apprend ou non, à graine fixe (de 30 à 70 % selon le groupe) ; si oui, c'est une trahison, donc un tort, et peut-être une intrigue.
+- **Le renom** (`renomAupresDe`) ne se stocke pas (règle 16) : les ventes, plus les hauts faits envers les siens, moins ce qui est dépensé.
+- **« Demander une faveur »** : une adresse (1), un secret du groupe (2), une recette (3), faire classer une affaire (3). Une même personne n'accorde jamais plus de 5 en tout.
+- **Une recette** est un objet magique commun ou peu commun : le personnage en trouve alors toujours les matières chez un marchand. Elle ne dispense ni des outils, ni de la maîtrise, ni du temps.
+- **Un enseignement** (coût 5) n'existe qu'au noyau : les règles de 2024 ne prévoient pas d'apprentissage auprès d'un maître. Il attend les règles sans classes de l'auteur ; le rite d'accueil attend V4-269.
+
+Le registre (`scene_states.state.savoir` : ventes, dépenses, recettes) part avec la scène : « Annuler ce tour » le rend, et il disparaît à la mort du personnage.
+
+---
+
+## 10. Critères d'ensemble
 
 - [ ] Un meurtre vu sur la place d'un bourg est su d'une grande partie du bourg en deux jours ; un larcin vu d'un seul témoin reste confidentiel.
 - [ ] Une même graine donne les mêmes rumeurs, déformations, rencontres et arrivées.

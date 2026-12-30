@@ -26,6 +26,7 @@ import {
   coutDuDepart,
   jourDeTravail,
   lireFabrication,
+  lireRarete,
   livrerLOuvrage,
   quantiteLivree,
   matieresDisponibles,
@@ -50,9 +51,11 @@ import { FABRICATION_SRD, type CategorieHorsListe } from "@/src/core/rules/fabri
 import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
 import { tailleDuLieu } from "@/src/core/rules/sortsPayants";
 import type { SceneState } from "@/src/core/rules/scene";
+import { deriveSeed } from "@/src/core/worldgen/seed";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listRulesetEntries, listRulesetEntriesByKeys, listTranslationsForEntries } from "@/src/server/repos/rules";
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
@@ -293,6 +296,35 @@ export async function catalogueDesObjets(supabase: TypedClient, rulesetId: strin
   return [...parCle.values()];
 }
 
+/**
+ * V4-275 — Une recette qu'un groupe peut donner : un objet magique commun ou
+ * peu commun que les règles savent fabriquer et que le personnage n'a pas
+ * encore, toujours le même pour ce groupe tant qu'il ne l'a pas donné.
+ *
+ * Coût, seulement quand une recette s'accorde : la liste des objets magiques,
+ * puis quarante fiches tirées, lues d'un coup.
+ */
+export async function recetteADonner(supabase: TypedClient, p: { rulesetId: string; graine: number; connues: readonly string[] }): Promise<{ cle: string; nom: string } | null> {
+  const noms = new Map<string, string>();
+  for (const link of await walkRulesetChain(supabase, p.rulesetId)) {
+    for (const e of await listRulesetEntries(supabase, link.rulesetId, { entryTypes: ["magic_item"], locale: "fr" })) {
+      if (noms.has(e.entry_key) || p.connues.includes(e.entry_key)) continue;
+      const brut = e.source_raw as { name?: unknown } | null;
+      noms.set(e.entry_key, e.translated_name ?? (typeof brut?.name === "string" ? brut.name : e.entry_key));
+    }
+  }
+  // La liste ne dit pas la rareté : une poignée d'objets tirés, leurs fiches lues d'un coup.
+  const tires = [...noms].sort(([a], [b]) => deriveSeed(p.graine, a) - deriveSeed(p.graine, b)).slice(0, 40);
+  const blocs = await resolveEntryBlocksInRulesetBatch(supabase, p.rulesetId, [...tires.map(([cle]) => cle), ...OUTILS]);
+  for (const [cle, nom] of tires) {
+    const fiche = blocs.get(cle);
+    const rarete = fiche ? lireRarete(proprietes(fiche)?.rarity) : null;
+    if (!fiche || (rarete !== "common" && rarete !== "uncommon")) continue;
+    if (planDOuvrage(ficheAFabriquer({ cle, nom, fiche, base: null, blocsDesOutils: blocs })).ok) return { cle, nom };
+  }
+  return null;
+}
+
 /** La demande que la phrase désigne : l'objet (et sa base pour « une épée longue +1 »), ou le sort à recopier. */
 async function demandeDeLaPhrase(supabase: TypedClient, ctx: CharacterActionContext, texte: string, parchemin: boolean): Promise<DemandeDOuvrage | null> {
   if (parchemin) {
@@ -386,7 +418,7 @@ export async function tourDeFabrication(
     const deQuoi = reliquat ? "restes de bête" : pied ? "matières altérées" : "plantes du sac";
     const reste = cout - (apport?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
-      const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
+      const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [], recette: scene.savoir?.recettes.includes(plan.cle) ?? false });
       if (!dispo.ok) {
         if (dispo.essai && charge) {
           const ecrit = await writeInventory(supabase, charge, retenirLEssai(inventaire, dispo.essai), params.callerId);
@@ -818,6 +850,10 @@ export async function magiquesDeLaFiche(supabase: TypedClient, params: { entityI
     magiques.push({ cle, nom, genre: "magique", prixCp: variantes[0]?.prixCp ?? 0, jours: variantes[0]?.jours ?? 0, quantite: 1, refus: [], rarete, phrase: "", recoit, variantes });
   }
   magiques.sort((a, b) => (a.recoit ? 1 : 0) - (b.recoit ? 1 : 0) || a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
+  // V4-275 : les recettes obtenues d'un groupe, devant tout le reste.
+  const recettes = new Set(params.campaignId ? ((await getSceneState(supabase, params.campaignId))?.savoir?.recettes ?? []) : []);
+  const apprises = magiques.filter((l) => recettes.has(l.cle));
+  if (apprises.length > 0) groupes.unshift({ id: "recettes", titre: "Mes recettes (matières trouvées chez tout marchand)", lignes: apprises });
   if (magiques.length > 0) groupes.push({ id: "magiques", titre: "Objets magiques", lignes: magiques });
   return groupes;
 }
