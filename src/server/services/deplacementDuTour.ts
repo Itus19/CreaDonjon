@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import type { SceneState } from "@/src/core/rules/scene";
 import { consentASuivre, invitesAuDeplacement, lireDeplacement, piecesDuPlanDuLieu, verbeDeDeplacement, type DeplacementLu, type PieceDuPlan } from "@/src/core/rules/deplacementLu";
 import { pieceCourante, presentsIci } from "@/src/core/rules/scenePresence";
@@ -13,9 +14,12 @@ import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
+import { faireNaitreLesLieuxDeLaVille } from "@/src/server/services/lieuxDeLaVille";
 import { applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
 import { resolveMoveTargetsFromEdges } from "@/src/server/services/turnContext";
+import { lireLaVille } from "@/src/server/services/villeConnue";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 
 type TypedClient = SupabaseClient<Database>;
@@ -41,20 +45,27 @@ export interface LectureDuDeplacement {
  * Coût, seulement pour une phrase de mouvement : le lecteur (une à deux
  * requêtes), les arêtes `part_of`, la visibilité et les noms des voisins
  * (trois), les blocs « Pièces » du lieu et son nom (deux).
+ *
+ * V4-363 : une partie d'avant peut se trouver dans une ville de la carte sans
+ * aucun lieu ; ils naissent ici, une seule fois. Et quand la phrase désigne
+ * plusieurs lieux (« je vais à l'auberge », la ville en a deux), le seul où le
+ * personnage est déjà entré l'emporte : une lecture des découvertes, dans ce
+ * cas seulement.
  */
 export async function lireLeDeplacementDuTour(
   supabase: TypedClient,
-  p: { scene: SceneState; text: string; worldId: string; callerId: string },
+  p: { scene: SceneState; text: string; worldId: string; campaignId: string; callerId: string },
 ): Promise<LectureDuDeplacement | null> {
   const { scene } = p;
   if (scene.activeCombatId || scene.voyage || !verbeDeDeplacement(p.text, DEPLACEMENT_FR)) return null;
   const viewer = await buildViewerForWorld(supabase, p.worldId, p.callerId);
-  const [edges, lieuIci, blocs] = await Promise.all([
+  const [aretes, lieuIci, blocs] = await Promise.all([
     listPartOfRelationsForWorld(supabase, p.worldId),
     listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null),
     listBlocksByTypesForEntities(supabase, [scene.locationId], ["rooms"]),
   ]);
   if (!lieuIci) return null;
+  const edges = await avecLesLieuxDeLaVille(supabase, { ...p, edges: aretes });
   const lieux = await resolveMoveTargetsFromEdges(supabase, scene.locationId, viewer, edges);
   // Dans la rue d'une ville, on est déjà dehors : « dans la rue » ne mène pas plus loin.
   const parents = edges.filter((e) => e.source_entity_id === scene.locationId).map((e) => e.target_entity_id);
@@ -69,11 +80,18 @@ export async function lireLeDeplacementDuTour(
   const esquisses = (scene.roomSketches ?? []).filter((s) => s.locationId === scene.locationId);
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
   const piecesDuPlan = piecesDuPlanDuLieu(life?.placeType ?? null);
-  const lu = lireDeplacement(
-    p.text,
-    { ici: { id: lieuIci.id, name: lieuIci.name }, lieux, parentId, pieces: [...wikiRooms, ...esquisses], piecesDuPlan, pieceCourante: pieceCourante(scene) },
-    DEPLACEMENT_FR,
-  );
+  const lire = (parmi: typeof lieux) =>
+    lireDeplacement(
+      p.text,
+      { ici: { id: lieuIci.id, name: lieuIci.name }, lieux: parmi, parentId, pieces: [...wikiRooms, ...esquisses], piecesDuPlan, pieceCourante: pieceCourante(scene) },
+      DEPLACEMENT_FR,
+    );
+  let lu = lire(lieux);
+  if (lu?.kind === "ambigu") {
+    const vus = await listDiscoveriesForUser(supabase, p.campaignId, p.callerId);
+    const familier = lire(lieux.filter((l) => vus.has(l.id) && vus.get(l.id) !== "mentioned"));
+    if (familier?.kind === "lieu") lu = familier;
+  }
   if (!lu) return null;
   return {
     lu,
@@ -83,6 +101,14 @@ export async function lireLeDeplacementDuTour(
     wikiRooms,
     pieceDuPlan: lu.kind === "piece" && lu.nouvelle ? (piecesDuPlan.find((x) => x.name === lu.name) ?? null) : null,
   };
+}
+
+/** Les arêtes, avec celles des lieux qui naissent quand le personnage se tient dans une ville de la carte qui n'en a aucun. Rien de lu ailleurs. */
+async function avecLesLieuxDeLaVille(supabase: TypedClient, p: { scene: SceneState; worldId: string; callerId: string; edges: PartOfEdge[] }): Promise<PartOfEdge[]> {
+  const { scene, edges } = p;
+  if (scene.street?.townId !== scene.locationId || edges.some((e) => e.target_entity_id === scene.locationId)) return edges;
+  const ville = await lireLaVille(supabase, { locationId: scene.locationId, edges });
+  return ville ? [...edges, ...(await faireNaitreLesLieuxDeLaVille(supabase, { worldId: p.worldId, userId: p.callerId, ville }))] : edges;
 }
 
 /**

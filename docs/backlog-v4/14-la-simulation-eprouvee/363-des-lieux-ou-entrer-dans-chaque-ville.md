@@ -1,4 +1,4 @@
-# ☐ V4-363 — Des lieux où entrer dans chaque ville née de la carte · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-363 — Des lieux où entrer dans chaque ville née de la carte · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,10 +13,16 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Règles 9, 16 et 20 ; ADR 0104 (matérialiser à la découverte), 0132. Aucune couche nouvelle (V4-261). Dire le coût en requêtes.
 
 **Critères d'acceptation**
-- [ ] Une ville de la carte a au moins une auberge et un atelier dès cent habitants ; une capitale en a plusieurs ; une ville déserte n'a rien (tests du noyau).
-- [ ] Arriver deux fois dans la même ville ne crée rien la seconde fois, et une auberge écrite à la main n'est pas doublée (tests du service).
-- [ ] « Je vais à l'auberge », sans récit, y mène et l'on y trouve du monde (banc de partie, sans ses lieux de secours).
+- [x] Une ville de la carte a au moins une auberge et un atelier dès cent habitants ; une capitale en a plusieurs ; une ville déserte n'a rien (tests du noyau).
+- [x] Arriver deux fois dans la même ville ne crée rien la seconde fois, et une auberge écrite à la main n'est pas doublée (tests du service).
+- [x] « Je vais à l'auberge », sans récit, y mène et l'on y trouve du monde (banc de partie, sans ses lieux de secours).
 
 **Dépend de.** V4-262 (fait).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre).
+- **Noyau** : `src/core/worldgen/lieuxOrdinaires.ts`. Un hameau a un atelier ; dès cent habitants, une auberge ; dès cinq cents, taverne, marché et temple (plus tôt si la carte dit une place ou un temple) ; une caserne derrière des remparts. Une ville a neuf lieux, une capitale quatorze. Les noms évitent celui de la ville et les mots « porte », « place », « rue », « pont », qui y feraient entrer par erreur. Le temple dit la foi la plus suivie, jamais une foi cachée.
+- **Service** : `lieuxDeLaVille.ts`, appelé par `marcherEnVille` quand le personnage arrive dans les rues d'une ville née de la carte. Un genre que la ville porte déjà ne naît pas. Une partie d'avant, déjà dans la rue d'une ville vide, les reçoit au premier déplacement écrit (`lireLeDeplacementDuTour`).
+- **« Je vais à l'auberge » quand il y en a deux** : le moteur donne les noms et demande laquelle ; ensuite, la seule où l'on est déjà entré l'emporte.
+- **Coût** : rien de plus quand rien ne manque. Une fois par ville : le droit de MJ, les slugs, une vérification et une révision par page, trois insertions groupées, une relecture de la ville.
+- **Vérifié** : `lieuxOrdinaires.test.ts`, `lieuxDeLaVille.test.ts`, et dix jours du banc de partie sur Anteau, sans lieux de secours, deux passages identiques (148 tours : on dort, achète, travaille, prie et se bat dans deux villes).
+- **À savoir** : un genre de lieu dont on supprime toutes les pages renaît à la prochaine arrivée. Un lieu par foi reste à V4-326.
