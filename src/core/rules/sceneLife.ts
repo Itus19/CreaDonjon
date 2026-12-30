@@ -22,6 +22,7 @@ import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDe
 import { bandeQuiRecrute, conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
 import type { InstitutionPresente } from "../worldgen/societe";
 import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
+import type { Classe } from "../worldgen/societe";
 import { maturiteParDefaut, phraseDeLaSituation, phraseDeLIntime, situationAuSecret, situationIntimeDe, type PersonneIntime } from "../worldgen/intimeEnVille";
 import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
@@ -412,7 +413,7 @@ const personneDuLieu = (o: Occupant, life: SceneLife): PersonneDeCondition => ({
 });
 
 /** La condition d'un PNJ du wiki dans la ville de la scène : une personne ancrée garde celle qu'elle avait avant d'avoir une page. */
-export function conditionDuPnj(life: SceneLife, day: number, f: FicheDeCondition): { personne: PersonneDeCondition; condition: Condition } {
+export function conditionDuPnj(life: SceneLife, day: number, f: Omit<FicheDeCondition, "psyche"> & Partial<Pick<FicheDeCondition, "psyche">>): { personne: PersonneDeCondition; condition: Condition } {
   const place = attachesDuLieu(life, day).find((o) => o.entityId === f.entityId);
   const personne: PersonneDeCondition = {
     seed: life.workers.find((w) => w.entityId === f.entityId)?.seed ?? graineDeLaCondition(life.settlement, f.entityId),
@@ -424,6 +425,18 @@ export function conditionDuPnj(life: SceneLife, day: number, f: FicheDeCondition
     ...ageDeCondition(f.age, place?.people ?? null, life),
   };
   return { personne, condition: conditionDe(personne, life.settlement) };
+}
+
+/** V4-318 — la classe d'un présent, fiche ou personne calculée, telle que la société de la ville la lit ; sans ville, d'après son métier seul. */
+export function rangDuPresent(scene: SceneState, p: { id: string; archetype: string | null }): { classe: Classe; aisance: Aisance; archetype: string | null } {
+  const life = scene.life?.locationId === scene.locationId ? scene.life : null;
+  if (!life) return { classe: classeDeLaPersonne({ seed: 0, archetype: p.archetype, adulte: true }, "enough"), aisance: "enough", archetype: p.archetype };
+  const graine = graineCalculee(p.id);
+  const place = graine === null ? undefined : attachesDuLieu(life, scene.time.day).find((o) => o.seed === graine);
+  const personne =
+    graine === null ? conditionDuPnj(life, scene.time.day, { entityId: p.id, age: null, archetype: p.archetype }).personne : place ? personneDuLieu(place, life) : { seed: graine, archetype: p.archetype };
+  const { aisance } = conditionDe(personne, life.settlement);
+  return { classe: classeDeLaPersonne(personneDeSociete(personne, life.settlement), aisance), aisance, archetype: personne.archetype };
 }
 
 /** Au plus tant de présents dont le manque se dit en un tour. */

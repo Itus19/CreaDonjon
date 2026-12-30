@@ -43,6 +43,8 @@ export interface PresentQuiParle extends PresentATirer {
   confidences: readonly Confidence[];
   /** Ce qu'il sait ou croit du personnage (`npc_knowledge`). */
   sait: readonly KnowledgeFact[];
+  /** Son métier, écrit en clair sur sa page. */
+  metier?: string | null;
 }
 
 export interface TirageDeLaParole {

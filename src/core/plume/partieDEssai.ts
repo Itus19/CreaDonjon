@@ -7,6 +7,8 @@ import { lightingAt } from "../rules/scene";
 import type { OccupantPlaceType } from "../worldgen/occupants";
 import type { Situation } from "./conditions";
 import { fouleDe, lumiereAvecFlamme, soleilBas } from "./sensible";
+import { adresseEnvers, niveauDe, rangDe } from "./niveauDeLangue";
+import { classeDeLaPersonne } from "../worldgen/societeEnVille";
 import { deriveSeed } from "../worldgen/seed";
 import { reperesEnEntrant, tirerLesPresents, type PresentATirer } from "../rules/presentsDuTour";
 import { composerLaReplique, maniereDe } from "../rules/repliques";
@@ -132,10 +134,13 @@ export function* partieDEssai(graine: number): Generator<TourDEssai, never> {
     if (parleA) {
       const [qui, archetype] = parleA;
       const parle = tires.parole?.id === qui ? tires.parole.parle : null;
+      const maniere = maniereDe({ graine, pnj: `${qui}:${archetype}`, register: parle?.register ?? null });
+      const ton = (["froid", "neutre", "chaleureux"] as const)[deriveSeed(graine, "ton", qui) % 3]!;
+      const rang = { archetype, aisance: "enough" as const, classe: classeDeLaPersonne({ seed: 0, archetype, adulte: true }, "enough") };
+      const niveau = niveauDe({ ...rang, metier: null });
       const r = composerLaReplique({
         graine, pnj: qui, cle: null, echange: n, sorte: SORTES[rng.nextInt(SORTES.length)]!,
-        maniere: maniereDe({ graine, pnj: `${qui}:${archetype}`, register: parle?.register ?? null }),
-        ton: (["froid", "neutre", "chaleureux"] as const)[deriveSeed(graine, "ton", qui) % 3]!,
+        maniere, ton, langue: { niveau, adresse: adresseEnvers({ parle: rangDe(rang), prete: 1, ton, niveau, maniere, genre: "n" }) },
         tics: [], dit: DITS[rng.nextInt(DITS.length)]!, vers: ENDROITS[rng.nextInt(ENDROITS.length)]!.nom, derniere: dernieres.get(qui) ?? null,
       });
       dernieres.set(qui, r.tournure);

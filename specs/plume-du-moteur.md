@@ -292,6 +292,8 @@ Deux déductions de plus, pour les répliques seulement. Le récit garde le regi
 
 Le rang du personnage est celui qu'on **lui prête** : sa tenue, ses armes, sa réputation, une charge connue. Jamais sa fiche. Les usages d'un peuple peuvent déplacer la table quand ses mœurs le disent.
 
+**Tel que codé** (`src/core/plume/niveauDeLangue.ts`). Quatre rangs : à l'écart, qui travaille, qui possède ou sert le temple, la noblesse. Le rang prêté est le plus haut de ce que disent le train de vie vécu, une tenue ou une armure de prix, un surnom qui honore, une charge connue ; sans rien, on prend le personnage pour quelqu'un qui travaille. La colère demande une hostilité montrée et une nature impulsive. Un titre se dit au premier échange, puis une fois sur trois, jamais devant la réponse elle-même ni devant une exclamation ; un parler soigné se passe de « toi, là ». Une tournure n'a pas à déclarer son pronom : il se lit dans le texte, et un test refuse celle qui mêle les deux.
+
 Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, familier, V4-229) et avec la voix (§9) : les trois sont indépendants. Rien n'est stocké.
 
 ## 10. La mémoire (V4-311)

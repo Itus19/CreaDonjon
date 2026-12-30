@@ -31,6 +31,7 @@ import {
   type Sujet,
 } from "@/src/core/rules/conversation";
 import { motDuPays, type Accent } from "@/src/core/plume/accents";
+import type { Langue } from "@/src/core/plume/niveauDeLangue";
 import { direAvecSaVoix, type VoixEcrites } from "@/src/core/plume/voix";
 import { faconDeParler } from "@/src/core/rules/presentsDuTour";
 import { composerLaReplique, faitDeLaReplique, maniereDe, tonDe } from "@/src/core/rules/repliques";
@@ -66,6 +67,7 @@ import { discoverEntity } from "@/src/server/services/discoveries";
 import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresents";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
+import { langueEnvers } from "@/src/server/services/niveauDeLangue";
 import { legendesDeLaVille, vieDeLAbsent, type ParamsDeLaParole, type ParoleDite } from "@/src/server/services/parolesDuTour";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
@@ -308,7 +310,8 @@ export async function preparerLaConversation(
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
     // Aborder quelqu'un sans rien demander : la personne salue, et attend.
     const salue = cles.length === 0 && conversationOuverte(scene) !== present.id;
-    const salut = salue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", ...repliqueDe({ reglages: pret.reglages, accent: await accentEntendu(supabase, { worldId: p.worldId, scene, personneId: present.id }), present, scene, cle: null, sorte: "saluer", entites }) }) : null;
+    const [accent, langue] = salue ? await Promise.all([accentEntendu(supabase, { worldId: p.worldId, scene, personneId: present.id }), langueEnvers(supabase, { ...p, scene, present, graine: pret.reglages.graine })]) : [null, null];
+    const salut = langue ? faitDeLaReplique({ nom: present.name, sorte: "saluer", ...repliqueDe({ reglages: pret.reglages, accent, langue, present, scene, cle: null, sorte: "saluer", entites }) }) : null;
     return montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut, ...(cles.length > 1 ? { seulement: cles } : {}) });
   }
 
@@ -334,12 +337,13 @@ interface AReplique {
 }
 
 async function repliqueLue(supabase: TypedClient, p: QuiParle, t: AReplique) {
-  const [reglages, accent] = await Promise.all([readReglagesDeLaParole(supabase, p.campaignId), accentEntendu(supabase, { worldId: p.worldId, scene: t.scene, personneId: t.present.id })]);
-  return repliqueDe({ ...t, reglages, accent });
+  const reglages = await readReglagesDeLaParole(supabase, p.campaignId);
+  const [accent, langue] = await Promise.all([accentEntendu(supabase, { worldId: p.worldId, scene: t.scene, personneId: t.present.id }), langueEnvers(supabase, { ...p, scene: t.scene, present: t.present, graine: reglages.graine })]);
+  return repliqueDe({ ...t, reglages, accent, langue });
 }
 
-/** La réplique d'une personne, avec sa façon de parler, l'attitude qu'elle montre (V4-229), son accent (V4-310) et sa voix (V4-309). */
-function repliqueDe(p: AReplique & { reglages: ReglagesDeLaParole; accent: Accent | null }): { replique: string; incise: string | null; tournure: string } {
+/** La réplique d'une personne, avec sa façon de parler, son niveau de langue (V4-318), l'attitude qu'elle montre (V4-229), son accent (V4-310) et sa voix (V4-309). */
+function repliqueDe(p: AReplique & { reglages: ReglagesDeLaParole; accent: Accent | null; langue: Langue }): { replique: string; incise: string | null; tournure: string } {
   const { present } = p;
   const { graine } = p.reglages;
   const conv = p.scene.conversations?.find((c) => c.avec === present.id);
@@ -357,6 +361,7 @@ function repliqueDe(p: AReplique & { reglages: ReglagesDeLaParole; accent: Accen
     dit: p.dit ?? null,
     vers: p.vers ?? null,
     derniere: conv?.tournure ?? null,
+    langue: p.langue,
   });
   const graineDite = deriveSeed(graine, "voix-dite", present.id, p.cle ?? "", String(echange), p.sorte);
   const { voix } = p.reglages;
@@ -369,6 +374,7 @@ function repliqueDe(p: AReplique & { reglages: ReglagesDeLaParole; accent: Accen
     noms: [present.name, ...[...p.entites.values()].map((e) => e.name), ...(p.vers ? [p.vers] : [])],
     accent: p.accent,
     reglage: voix,
+    populaire: p.langue.niveau === "populaire",
     graine: graineDite,
     // Un salut ou une hésitation ne passent pas de tour : la voix se dit avec la première vraie réponse.
     premiere: echange === 0 && p.sorte !== "saluer" && p.sorte !== "hesiter",
