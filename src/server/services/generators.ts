@@ -7,8 +7,11 @@ import { zGeneratorBlockData, type GeneratorBlockData } from "@/src/core/schemas
 import { isProseSlot, isFragmentNameSlot, type GeneratorTableSlotTier } from "@/src/core/generators/types";
 import { drawOnce, drawMultiple, buildFilteredTable } from "@/src/core/tables/roll";
 import { composeFragmentName } from "@/src/core/generators/nameFragments";
-import { getBlockById, listBlocksForEntity } from "@/src/server/repos/blocks";
-import { findTableBlockByKey, resolveCascade } from "@/src/server/services/tables";
+import { sectionFournie, sectionVierge, tableFournie } from "@/src/core/generators/contenu";
+import { getBlockById, insertBlock, listBlocksForEntity, maxDisplayOrder } from "@/src/server/repos/blocks";
+import { chercherDansLesBlocs, resolveCascade, type ChercherTable } from "@/src/server/services/tables";
+import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
+import type { Json } from "@/src/types/database";
 import type { PendingProseSlot } from "@/src/server/ai/generatorProse";
 import { GENERATOR_TOOLS, toolForSectionKey, type GeneratorToolConfig } from "@/src/core/generators/tools";
 import { resolveVariantValue, orderedNeighbors, entriesUpToTier, entriesAtExactTier } from "@/src/core/generators/variants";
@@ -147,6 +150,62 @@ function applyTierFilter(
   return eligible.length === table.entries.length ? table : buildFilteredTable(table, eligible);
 }
 
+type BlocLu = { block_type: string; data: unknown };
+
+/**
+ * V4-259 (ADR 0196) : ce que vaut une section dans ce monde. Celle que le MJ a
+ * ecrite l'emporte ; une section jamais remplie prend le contenu fourni.
+ */
+function sectionDuMonde(data: GeneratorBlockData, chercher: ChercherTable): { generator: GeneratorBlockData; vierge: boolean } {
+  const present = new Set(chercher("nouvelle-table") ? ["nouvelle-table"] : []);
+  if (!data.key || !sectionVierge(data, present)) return { generator: data, vierge: false };
+  const fournie = sectionFournie(data.key);
+  return { generator: fournie ? { __v: 1, ...fournie } : data, vierge: true };
+}
+
+/** Les cles des tables d'une section, axes resolus. */
+function clesDesTables(generator: GeneratorBlockData, variantKeys: Record<string, string>): string[] {
+  const cles = generator.slots.flatMap((slot) => {
+    if (isProseSlot(slot)) return [];
+    if (isFragmentNameSlot(slot)) return [slot.fragments.starts, ...(slot.fragments.mids ? [slot.fragments.mids] : []), slot.fragments.ends];
+    return [slot.table];
+  });
+  return [...new Set(cles.map((cle) => renderGeneratorTemplate(cle, variantKeys)))];
+}
+
+/** Vrai si le MJ a change le contenu d'une table fournie (l'ouvrir la copie telle quelle, ce qui ne compte pas). */
+function tableRetouchee(key: string, duMonde: ChercherTable): boolean {
+  const copie = duMonde(key);
+  if (!copie) return false;
+  const textes = (t: { entries: readonly { text: string }[] } | null) => JSON.stringify(t?.entries.map((e) => e.text));
+  return textes(copie) !== textes(tableFournie(key));
+}
+
+/** Les tables du monde d'abord, le contenu fourni ensuite, pour les seules sections de l'outil MJ (un generateur de fiche n'a que ses tables). */
+function chercherAvecLeFourni(blocks: readonly BlocLu[], sectionKey: string | undefined): ChercherTable {
+  const duMonde = chercherDansLesBlocs(blocks);
+  if (!sectionKey || !toolForSectionKey(sectionKey)) return duMonde;
+  return (key) => {
+    const trouvee = duMonde(key);
+    if (trouvee) return trouvee;
+    const fournie = tableFournie(key);
+    return fournie ? { __v: 1, ...fournie } : null;
+  };
+}
+
+export interface OptionsDeTirage {
+  onlySlotKey?: string;
+  variant?: Record<string, string>;
+  /** V2-J9quater, accord entre emplacements — palier deja connu d'un emplacement NON redessine cette passe (relance individuelle d'un autre emplacement), pour qu'un `fromSlot` retrouve son accord sans tout retirer. */
+  knownSlotTiers?: Record<string, string>;
+  /**
+   * V4-259 : ne tire que ce que le MJ a ecrit ou retouche ; une section restee
+   * telle que fournie rend `null`. Le solo s'en sert pour nommer les gens : sans
+   * choix du MJ, la langue de la ville (V4-37) vaut mieux qu'une table generale.
+   */
+  seulementDuMj?: boolean;
+}
+
 /**
  * Tire les emplacements `table` du bloc `generator` `blockId` (V1-E2/V2-J1,
  * specs/outils-mj.md §3) : un tirage par emplacement, sur une table
@@ -179,17 +238,48 @@ export async function drawTableSlotsFromGeneratorBlock(
   supabase: TypedClient,
   blockId: string,
   rng: Rng,
-  options?: {
-    onlySlotKey?: string;
-    variant?: Record<string, string>;
-    /** V2-J9quater, accord entre emplacements — palier deja connu d'un emplacement NON redessine cette passe (relance individuelle d'un autre emplacement), pour qu'un `fromSlot` retrouve son accord sans tout retirer. */
-    knownSlotTiers?: Record<string, string>;
-  }
+  options?: OptionsDeTirage
 ): Promise<GeneratorTableDraw | null> {
   const block = await getBlockById(supabase, blockId);
   if (!block || block.block_type !== "generator") return null;
+  const data = zGeneratorBlockData.parse(block.data);
+  const blocks = await listBlocksForEntity(supabase, block.entity_id);
+  const chercher = chercherAvecLeFourni(blocks, data.key);
+  const { generator, vierge } = sectionDuMonde(data, chercher);
+  if (options?.seulementDuMj && vierge) {
+    const { variantKeys } = resolveGeneratorVariant(data.key ? toolForSectionKey(data.key) : undefined, options.variant ?? {}, rng);
+    const duMonde = chercherDansLesBlocs(blocks);
+    if (!clesDesTables(generator, variantKeys).some((cle) => tableRetouchee(cle, duMonde))) return null;
+  }
+  return tirerLesEmplacements(generator, chercher, rng, options);
+}
 
-  const generator = zGeneratorBlockData.parse(block.data);
+/**
+ * V4-259 : tire une section de l'outil MJ par sa cle, meme dans un monde ou
+ * personne n'a ouvert l'outil (`entityId` nul : le contenu fourni seul). `null`
+ * si la cle ne designe aucune section connue.
+ */
+export async function drawGeneratorSection(
+  supabase: TypedClient,
+  params: { entityId: string | null; sectionKey: string },
+  rng: Rng,
+  options?: OptionsDeTirage
+): Promise<GeneratorTableDraw | null> {
+  const blocks = params.entityId ? await listBlocksForEntity(supabase, params.entityId) : [];
+  const chercher = chercherAvecLeFourni(blocks, params.sectionKey);
+  for (const block of blocks) {
+    if (block.block_type !== "generator") continue;
+    const parsed = zGeneratorBlockData.safeParse(block.data);
+    if (parsed.success && parsed.data.key === params.sectionKey) {
+      return tirerLesEmplacements(sectionDuMonde(parsed.data, chercher).generator, chercher, rng, options);
+    }
+  }
+  const fournie = sectionFournie(params.sectionKey);
+  return fournie ? tirerLesEmplacements({ __v: 1, ...fournie }, chercher, rng, options) : null;
+}
+
+/** Le tirage lui-meme, sans aucune lecture : la section et de quoi trouver ses tables sont deja la. */
+function tirerLesEmplacements(generator: GeneratorBlockData, chercher: ChercherTable, rng: Rng, options?: OptionsDeTirage): GeneratorTableDraw {
   const slotsToProcess = options?.onlySlotKey ? generator.slots.filter((s) => s.key === options.onlySlotKey) : generator.slots;
 
   const tool: GeneratorToolConfig | undefined = generator.key ? toolForSectionKey(generator.key) : undefined;
@@ -213,30 +303,30 @@ export async function drawTableSlotsFromGeneratorBlock(
     if (isFragmentNameSlot(slot)) {
       const startsKey = renderGeneratorTemplate(slot.fragments.starts, variantKeys);
       const endsKey = renderGeneratorTemplate(slot.fragments.ends, variantKeys);
-      const rawStarts = await findTableBlockByKey(supabase, block.entity_id, startsKey);
-      const rawEnds = await findTableBlockByKey(supabase, block.entity_id, endsKey);
+      const rawStarts = chercher(startsKey);
+      const rawEnds = chercher(endsKey);
       if (!rawStarts || rawStarts.entries.length === 0 || !rawEnds || rawEnds.entries.length === 0) continue;
       const ends = applyTierFilter(rawEnds, slot.tier, tool, variantKeys, resolvedSlotTiers);
       if (!ends) continue;
 
       const startDraw = drawOnce(rawStarts, rng);
-      const startResolved = await resolveCascade(supabase, block.entity_id, startDraw, rng, new Set([rawStarts.key]), 1);
+      const startResolved = resolveCascade(chercher, startDraw, rng, new Set([rawStarts.key]), 1);
 
       let midText: string | null = null;
       const midRefs: BlockReference[] = [];
       if (slot.fragments.mids && rng.nextInt(100) < FRAGMENT_MID_CHANCE_PERCENT) {
         const midsKey = renderGeneratorTemplate(slot.fragments.mids, variantKeys);
-        const rawMids = await findTableBlockByKey(supabase, block.entity_id, midsKey);
+        const rawMids = chercher(midsKey);
         if (rawMids && rawMids.entries.length > 0) {
           const midDraw = drawOnce(rawMids, rng);
-          const midResolved = await resolveCascade(supabase, block.entity_id, midDraw, rng, new Set([rawMids.key]), 1);
+          const midResolved = resolveCascade(chercher, midDraw, rng, new Set([rawMids.key]), 1);
           midText = midResolved.text;
           midRefs.push(...midResolved.refs);
         }
       }
 
       const endDraw = drawOnce(ends, rng);
-      const endResolved = await resolveCascade(supabase, block.entity_id, endDraw, rng, new Set([ends.key]), 1);
+      const endResolved = resolveCascade(chercher, endDraw, rng, new Set([ends.key]), 1);
 
       const text = composeFragmentName(startResolved.text, midText, endResolved.text);
       const refs = [...startResolved.refs, ...midRefs, ...endResolved.refs];
@@ -246,7 +336,7 @@ export async function drawTableSlotsFromGeneratorBlock(
     }
 
     const tableKey = renderGeneratorTemplate(slot.table, variantKeys);
-    const rawTable = await findTableBlockByKey(supabase, block.entity_id, tableKey);
+    const rawTable = chercher(tableKey);
     if (!rawTable || rawTable.entries.length === 0) continue;
     const table = applyTierFilter(rawTable, slot.tier, tool, variantKeys, resolvedSlotTiers);
     if (!table) continue;
@@ -262,7 +352,7 @@ export async function drawTableSlotsFromGeneratorBlock(
       const items: GeneratorSlotItem[] = [];
       const refs: BlockReference[] = [];
       for (const draw of draws) {
-        const resolved = await resolveCascade(supabase, block.entity_id, draw, rng, new Set([table.key]), 1);
+        const resolved = resolveCascade(chercher, draw, rng, new Set([table.key]), 1);
         texts.push(resolved.text);
         items.push({ text: resolved.text, price: resolved.price });
         refs.push(...resolved.refs);
@@ -274,7 +364,7 @@ export async function drawTableSlotsFromGeneratorBlock(
     }
 
     const draw = drawOnce(table, rng);
-    const resolved = await resolveCascade(supabase, block.entity_id, draw, rng, new Set([table.key]), 1);
+    const resolved = resolveCascade(chercher, draw, rng, new Set([table.key]), 1);
     resolvedSlotTiers[slot.key] = resolved.tier;
     slots.push({ key: slot.key, text: resolved.text, refs: resolved.refs, price: resolved.price, tier: resolved.tier, die: table.die, rolled: draw.roll });
     slotTexts[slot.key] = resolved.text;
@@ -337,11 +427,12 @@ export interface GeneratorToolWindowData {
  */
 export async function resolveGeneratorToolsForEntity(supabase: TypedClient, entityId: string): Promise<GeneratorToolWindowData[]> {
   const blocks = await listBlocksForEntity(supabase, entityId);
+  const chercher = chercherDansLesBlocs(blocks);
   const byKey = new Map<string, { blockId: string; data: GeneratorBlockData }>();
   for (const block of blocks) {
     if (block.block_type !== "generator") continue;
     const parsed = zGeneratorBlockData.safeParse(block.data);
-    if (parsed.success && parsed.data.key) byKey.set(parsed.data.key, { blockId: block.id, data: parsed.data });
+    if (parsed.success && parsed.data.key) byKey.set(parsed.data.key, { blockId: block.id, data: sectionDuMonde(parsed.data, chercher).generator });
   }
   return GENERATOR_TOOLS.map((tool) => ({
     key: tool.key,
@@ -368,41 +459,53 @@ export async function resolveGeneratorToolsForEntity(supabase: TypedClient, enti
  * dont la table est introuvable est simplement absent du resultat, meme
  * discipline que le tirage lui-meme (`{cle}` reste tel quel plutot que
  * d'echouer tout l'appel).
+ *
+ * V4-259 : une table du contenu fourni que le monde n'a pas encore y est
+ * copiee ici, pour devenir modifiable — seulement celles de la section
+ * ouverte, et sans revision (elle ne dit encore rien de neuf). L'appelant a
+ * deja verifie le droit d'ecrire sur l'entite.
  */
 export async function listGeneratorSectionTables(
   supabase: TypedClient,
   blockId: string,
   rng: Rng,
-  variant?: Record<string, string>
+  params: { variant?: Record<string, string>; userId: string }
 ): Promise<VisibleBlock[] | null> {
   const block = await getBlockById(supabase, blockId);
   if (!block || block.block_type !== "generator") return null;
 
-  const generator = zGeneratorBlockData.parse(block.data);
-  const tool: GeneratorToolConfig | undefined = generator.key ? toolForSectionKey(generator.key) : undefined;
-  const { variantKeys } = resolveGeneratorVariant(tool, variant ?? {}, rng);
-
-  const tableKeys = new Set<string>();
-  for (const slot of generator.slots) {
-    if (isProseSlot(slot)) continue;
-    if (isFragmentNameSlot(slot)) {
-      tableKeys.add(renderGeneratorTemplate(slot.fragments.starts, variantKeys));
-      if (slot.fragments.mids) tableKeys.add(renderGeneratorTemplate(slot.fragments.mids, variantKeys));
-      tableKeys.add(renderGeneratorTemplate(slot.fragments.ends, variantKeys));
-      continue;
-    }
-    tableKeys.add(renderGeneratorTemplate(slot.table, variantKeys));
-  }
-
   const entityBlocks = await listBlocksForEntity(supabase, block.entity_id);
+  const { generator } = sectionDuMonde(zGeneratorBlockData.parse(block.data), chercherDansLesBlocs(entityBlocks));
+  const tool: GeneratorToolConfig | undefined = generator.key ? toolForSectionKey(generator.key) : undefined;
+  const { variantKeys } = resolveGeneratorVariant(tool, params.variant ?? {}, rng);
+
   const tables: VisibleBlock[] = [];
-  for (const key of tableKeys) {
+  let ordre: number | null = null;
+  for (const key of clesDesTables(generator, variantKeys)) {
     const row = entityBlocks.find((b) => {
       if (b.block_type !== "random_table") return false;
       const parsed = zRandomTableBlockData.safeParse(b.data);
       return parsed.success && parsed.data.key === key;
     });
-    if (row) tables.push(toVisibleBlock(row));
+    if (row) {
+      tables.push(toVisibleBlock(row));
+      continue;
+    }
+    const fournie = tool ? tableFournie(key) : null;
+    if (!fournie) continue;
+    ordre ??= await maxDisplayOrder(supabase, block.entity_id);
+    ordre += 1000;
+    const copie = await insertBlock(supabase, {
+      entityId: block.entity_id,
+      blockType: "random_table",
+      display: defaultBlockDisplay("random_table", key),
+      data: { __v: 1, ...fournie } as unknown as Json,
+      displayOrder: ordre,
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      createdBy: params.userId,
+    });
+    tables.push(toVisibleBlock(copie));
   }
   return tables;
 }
