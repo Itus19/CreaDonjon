@@ -111,10 +111,10 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
 | [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
 | [V4-277](277-les-lois-et-la-contestation.md) | ☐ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |
-| [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☐ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
+| [V4-278](278-concevoir-ce-qui-depasse-les-etats.md) | ☑ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun |
 | [V4-279](279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) |
-| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☐ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
-| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☐ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
+| [V4-280](280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison |
+| [V4-281](281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi |
 | [V4-282](282-concevoir-l-envers-de-la-loi.md) | ☐ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve |
 | [V4-283](283-concevoir-l-impot-la-depense-et-l-armee.md) | ☐ | Fable | sans | Concevoir l'impôt, la dépense et l'armée : ce que le pouvoir prend, ce qu'il en fait, qui porte les armes |
 | [V4-284](284-concevoir-le-savoir-et-sa-transmission.md) | ☐ | Fable | sans | Concevoir le savoir : écrit, écoles, techniques, et comment ils se répandent |
@@ -146,6 +146,10 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-333](333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
 | [V4-335](335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
+| [V4-336](336-la-regle-de-l-envers.md) | ☐ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
+| [V4-337](337-les-morceaux-lisent-l-envers.md) | ☐ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
+| [V4-338](338-l-envers-dans-l-histoire.md) | ☐ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
+| [V4-339](339-l-envers-en-jeu.md) | ☐ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
 
 ## Troisième passage (30 décembre) : ce qui manquait encore
 

@@ -1,4 +1,4 @@
-# ☐ V4-280 — Concevoir la famille et la parenté : unions, filiation, héritage, maison · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-280 — Concevoir la famille et la parenté : unions, filiation, héritage, maison · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -32,7 +32,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-269 (valeurs), V4-276 (formes de société, groupes).
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validée par l'auteur le 30 décembre).
 - `specs/societes.md` §4 : la parenté d'une ville en douze axes fermés (huit de parenté, quatre des âges de la vie), déduits des valeurs, de la forme de société, des terres et des classes, par des tables ordonnées sans tirage ; `unions` précise l'usage `couple` de V4-49 sans le doubler ; la bascule d'un axe a sa cause au journal, un axe par ville et par pas de dix ans.
 - Quatre lois de famille dans le catalogue des lois ; l'écart entre la loi et l'usage ; la correspondance avec les lois de succession du trône.
 - Ce que le foyer calculé en fait (champ optionnel : absent, rien ne change) ; ce que le personnage voit et peut faire ; quatre sociétés de bout en bout (Sarranque, le Val d'Estène, les Hauts-Prés, Corvelune).
