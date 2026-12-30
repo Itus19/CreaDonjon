@@ -1,4 +1,5 @@
 import { accordable, avecLe, pronom, type Accordable } from "./accord";
+import type { RegistreDuRecit } from "../campaigns/recit";
 import type { Genre } from "./fait";
 
 /**
@@ -43,11 +44,19 @@ export const INDISPENSABLE = 9;
 /** En dessous, un fait écarté se tait tout à fait. */
 export const RESUME_DES = 3;
 
+/** Ce qu'un tour raconte surtout. */
+export type SituationDuRecit = "arrivee" | "temps_passe" | "calme" | "jet" | "combat" | "voyage" | "repos";
 /**
- * Les longueurs visées, en phrases (spec §8), au registre `apre` tant que V4-308 n'en ouvre pas d'autre.
- * Le geste du personnage s'y ajoute.
+ * Les longueurs visées, en phrases (V4-308, spec §8). Le geste du personnage s'y ajoute ; `jet` : ce geste et son issue.
+ * Un élément `INDISPENSABLE` passe outre : la longueur borne le texte, elle ne cache pas une mort.
  */
-export const LONGUEURS = { arrivee: 4, temps_passe: 4, calme: 2, combat: 3 } as const;
+const LONGUEURS: Readonly<Record<RegistreDuRecit, Readonly<Record<SituationDuRecit, number>>>> = {
+  sobre: { arrivee: 3, temps_passe: 3, calme: 1, jet: 1, combat: 2, voyage: 2, repos: 1 },
+  apre: { arrivee: 4, temps_passe: 4, calme: 2, jet: 2, combat: 3, voyage: 3, repos: 2 },
+  soutenu: { arrivee: 5, temps_passe: 5, calme: 2, jet: 2, combat: 4, voyage: 4, repos: 3 },
+};
+/** Sans registre donné : la longueur du réglage par défaut. */
+export const longueurVisee = (situation: SituationDuRecit, registre: RegistreDuRecit = "apre"): number => LONGUEURS[registre][situation];
 
 export function planifier<E extends ElementDuRecit>(elements: readonly E[], p: { longueur: number; seFondent: (a: E, b: E) => boolean }): Plan<E> {
   const parId = new Map(elements.map((e) => [e.id, e]));

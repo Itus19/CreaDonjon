@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { mergeTableSettings, parseTableSettings, withPlayStyle, type CampaignTableSettings, type CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+import type { RecitSettings } from "@/src/core/campaigns/recit";
 import type { VoixEcrites } from "@/src/core/plume/voix";
 import type { PlayStyle } from "@/src/core/remote/feed";
 import { getActiveCombatForCampaign, updateCombat } from "@/src/server/repos/combats";
@@ -23,6 +24,12 @@ export async function readTableSettings(supabase: TypedClient, campaignId: strin
  */
 export async function readGameSeed(supabase: TypedClient, campaignId: string): Promise<number> {
   return parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).world_seed;
+}
+
+/** V4-308 — ce que lit la scène du tour : la graine de la partie et le réglage du récit, en une lecture. */
+export async function readReglagesDuRecit(supabase: TypedClient, campaignId: string): Promise<{ graine: number; recit: RecitSettings }> {
+  const lus = parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId));
+  return { graine: lus.world_seed, recit: lus.recit };
 }
 
 /** V4-309 — ce que lit une réplique : la graine de la partie et le réglage des voix écrites, en une lecture. */

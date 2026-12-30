@@ -249,9 +249,13 @@ Longueurs visées, en phrases :
 | Tour calme | 0 à 1 | 1 à 2 | 1 à 2 |
 | Jet | 1 | 1 à 2 | 2 |
 | Tour de combat (tous les acteurs) | 2 | 2 à 3 | 3 à 4 |
-| Voyage, par étape résumée | 1 à 2 | 2 | 2 à 3 |
+| Voyage | 1 à 2 | 2 à 3 | 3 à 4 |
+| Repos | 1 | 1 à 2 | 2 à 3 |
+| Temps passé d'un coup | 2 à 3 | 3 à 4 | 4 à 5 |
 
 Un tour où rien ne bouge n'a toujours pas de texte.
+
+En place depuis V4-308 : le réglage est `recit.registre_plume` (âpre par défaut), à part du champ libre `registre`, la consigne du modèle. `sobre` n'a pas de condition : c'est le repli de tout symbole sans tournure du ton. Un voyage demande une phrase de plus que prévu, parce que son résumé en a trois (V4-315). Le récapitulatif, les paroles entendues et les répliques gardent un seul ton.
 
 ## 9. Les voix (V4-309, V4-310)
 

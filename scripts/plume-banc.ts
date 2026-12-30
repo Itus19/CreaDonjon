@@ -7,24 +7,26 @@
 // Lancement :
 //   npm run plume:banc                                   trois cents heures, les vingt situations les plus pauvres
 //   npm run plume:banc -- toutes                         toutes les situations sous leur cible (la commande de V4-314)
-//   npm run plume:banc -- page [fichier.html] [graine]   cent tours et deux combats à lire d'un coup, pour juger du ton
+//   npm run plume:banc -- page [fichier.html] [graine] [sobre|apre|soutenu]   cent tours et deux combats à lire d'un coup, pour juger du ton
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CIBLES, compterLesMoules, jugerLesCibles, lesPlusPauvres, lireLaPartie, pourCent, TOURS_PAR_HEURE } from "../src/core/plume/banc";
+import { REGISTRES_DU_RECIT } from "../src/core/campaigns/recit";
 import { jouerLEssai } from "../src/core/plume/partieDEssai";
 import { jouerLesCombats } from "../src/core/plume/combatDEssai";
 import { TOURNURES, TOURNURES_DU_COMBAT } from "../src/i18n/plume";
 
 const HEURES = 300;
 const COMBATS = 30;
-const [quoi, fichier = join(tmpdir(), "plume-lecture.html"), graine = "7"] = process.argv.slice(2);
+const [quoi, fichier = join(tmpdir(), "plume-lecture.html"), graine = "7", ton = "apre"] = process.argv.slice(2);
+const registre = REGISTRES_DU_RECIT.find((r) => r === ton) ?? "apre";
 if (quoi === "page") page(fichier, Number(graine));
 else banc(quoi === "toutes" ? Infinity : 20);
 
 function banc(combien: number) {
   const depart = performance.now();
-  const partie = jouerLEssai(7, HEURES * TOURS_PAR_HEURE);
+  const partie = jouerLEssai(7, HEURES * TOURS_PAR_HEURE, "apre");
   const msParTour = (performance.now() - depart) / partie.length;
   const l = lireLaPartie(partie, TOURNURES);
   const situations = compterLesMoules(TOURNURES);
@@ -38,7 +40,7 @@ function banc(combien: number) {
   console.log("Les cibles (specs/plume-du-moteur.md §12)");
   console.table(jugerLesCibles(situations, l, msParTour).map((v) => ({ mesure: v.mesure, cible: v.cible, mesurée: v.mesuree, tenue: v.tenue ? "oui" : "non" })));
 
-  const combats = lireLaPartie(jouerLesCombats(7, COMBATS), TOURNURES_DU_COMBAT);
+  const combats = lireLaPartie(jouerLesCombats(7, COMBATS, "apre"), TOURNURES_DU_COMBAT);
   const auCombat = compterLesMoules(TOURNURES_DU_COMBAT);
   const maigres = lesPlusPauvres(auCombat, combats.lectures);
   console.log(`Le combat : ${COMBATS} combats de dix rounds à la suite, ${combats.phrases} phrases, ${combats.reditesProches} relues au mot près à moins de ${CIBLES.toursSansRedite} rounds`);
@@ -48,7 +50,7 @@ function banc(combien: number) {
 
 function page(chemin: string, g: number) {
   const net = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const partie = [...jouerLEssai(g, 100), ...jouerLesCombats(g, 2)];
+  const partie = [...jouerLEssai(g, 100, registre), ...jouerLesCombats(g, 2, registre)];
   const muets = partie.filter((t) => !t.texte && !t.replique).length;
   const lignes = partie.map((t, i) => {
     const titre = i === 0 || partie[i - 1]!.lieu !== t.lieu ? `<h2>${net(t.lieu)}</h2>` : "";
@@ -62,7 +64,7 @@ function page(chemin: string, g: number) {
     `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>La plume : page de lecture</title>
 <style>:root{color-scheme:light dark}body{font:18px/1.6 Georgia,serif;max-width:42rem;margin:0 auto;padding:1.5rem 1rem 4rem}h1{font-size:1.5rem;line-height:1.25}h2{font-size:1.15rem;margin:2.5rem 0 .5rem;border-bottom:1px solid #8886;padding-bottom:.25rem}section{margin:0 0 1.1rem}small{font:13px/1.4 system-ui,sans-serif;opacity:.7}p{margin:.15rem 0}.dit{margin-left:1.2rem}.muet{opacity:.6;font-style:italic}</style>
 <h1>La plume du moteur : ${partie.length} tours à lire</h1>
-<p>Partie d'essai tirée à la graine ${g}, sans modèle d'IA. En petit : ce que fait le personnage. Dessous : ce que le moteur écrit. ${muets} tours sur ${partie.length} n'ont pas de texte.</p>
+<p>Partie d'essai tirée à la graine ${g}, au registre « ${registre} », sans modèle d'IA. En petit : ce que fait le personnage. Dessous : ce que le moteur écrit. ${muets} tours sur ${partie.length} n'ont pas de texte.</p>
 ${lignes.join("\n")}</html>\n`
   );
   console.log(`${partie.length} tours, ${muets} sans texte : ${chemin}`);

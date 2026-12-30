@@ -1,5 +1,5 @@
 import { aNom, deNom } from "./accord";
-import type { RecitPersonne } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
 import { SeededRng } from "../dice/rng";
 import { npcNomme } from "../ai/npcAddressed";
 import { alternative, aPlat, AUTRE_SUJET, CLITIQUES, ENTREPRENDRE, JE, PAS_ENCORE, sansParoles, vide } from "../psyche/gestesDuTour";
@@ -10,6 +10,7 @@ import { CHOSES_DU_GESTE, GESTE_D_UNE_COMPETENCE, LEXIQUE_DES_GESTES, type Entre
 import { conditionsVraies, type Axes } from "./conditions";
 import { situationDuFait } from "./fait";
 import { developper, enMemoire, grammaireDe, retenir, type Grammaire, type Lot } from "./grammaire";
+import { longueurVisee } from "./plan";
 import type { SymboleDuPersonnage } from "./symboles";
 
 /**
@@ -247,7 +248,7 @@ export interface GesteDit {
 }
 
 /** Une entrée par geste, son issue à la suite. */
-export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; dejaDites: ReadonlySet<string> }): GesteDit[] {
+export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; registre?: RegistreDuRecit | undefined; dejaDites: ReadonlySet<string> }): GesteDit[] {
   const dejaDites = enMemoire(p.dejaDites);
   const grammaire = GRAMMAIRES[g.personne];
   const sujet = g.personne === "il" ? g.nom : g.personne;
@@ -259,7 +260,7 @@ export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; 
     const cite = paroles !== null;
     const geste = developper(grammaire, {
       symbole: `pc.${verbe}`,
-      vraies: conditionsVraies({ vise, cite }),
+      vraies: conditionsVraies({ vise, cite, registre: p.registre ?? null }),
       cases,
       dejaDites,
       rng,
@@ -271,7 +272,7 @@ export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; 
       issue &&
       developper(grammaire, {
         symbole: "pc_issue",
-        vraies: conditionsVraies({ epreuve: issue.epreuve, ...situationDuFait({ issue: issue.reussie ? "reussite" : "echec", ...(issue.marge === null ? {} : { mesures: { total: issue.marge, dd: 0 } }) }) }),
+        vraies: conditionsVraies({ registre: p.registre ?? null, epreuve: issue.epreuve, ...situationDuFait({ issue: issue.reussie ? "reussite" : "echec", ...(issue.marge === null ? {} : { mesures: { total: issue.marge, dd: 0 } }) }) }),
         cases: { sujet },
         dejaDites,
         rng,
@@ -279,6 +280,11 @@ export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; 
     const dits = suite ? [geste, suite] : [geste];
     const tournures = dits.flatMap((d) => d.tournures);
     for (const x of tournures) retenir(dejaDites, x);
+    // Un jet sobre tient en une phrase (V4-308) : « Tu forces la porte : l'effort paie. » Un nom propre garde sa majuscule.
+    if (suite && longueurVisee("jet", p.registre) === 1 && !cite && !/[.!?:] /.test(geste.texte) && !suite.texte.includes(" : ")) {
+      const fin = suite.texte.startsWith(sujet) ? suite.texte : suite.texte[0]!.toLocaleLowerCase("fr") + suite.texte.slice(1);
+      return [{ texte: `${majuscule(geste.texte).replace(/\.$/, "")} : ${fin}`, tournures }];
+    }
     return [{ texte: dits.map((d) => majuscule(d.texte)).join(" "), tournures }];
   });
 }

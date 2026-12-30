@@ -37,7 +37,7 @@ export async function raconterLeCombat(supabase: TypedClient, p: { campaignId: s
     const reste = resteARaconter(journal.filter((e) => !defaits.has(e.id)), p.enPlus ?? []);
     if (!reste || reste.faits.length === 0) return;
     const { world_seed, recit } = parseTableSettings(brut);
-    const dit = direLeCombat({ graine: world_seed, tour: `${reste.geste}:${reste.faits.length}:${journal[0]?.seq ?? 0}`, personne: recit.personne, crue: recit.violence_crue, faits: reste.faits, dejaDites: reste.dejaDites });
+    const dit = direLeCombat({ graine: world_seed, tour: `${reste.geste}:${reste.faits.length}:${journal[0]?.seq ?? 0}`, personne: recit.personne, crue: recit.violence_crue, registre: recit.registre_plume, faits: reste.faits, dejaDites: reste.dejaDites });
     if (!dit) return;
     await insertSessionEvent(supabase, {
       sessionId,

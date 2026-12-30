@@ -7,8 +7,8 @@ import { VOIX_ECRITES, type VoixEcrites } from "../plume/voix";
  * si les scènes intimes sont permises, et (V3.2-91) la violence crue et les
  * thèmes durs, coupés par défaut comme elles. Il vit dans
  * `campaigns.table_settings.recit` (jsonb, aucune migration) et ne voyage
- * que jusqu'à la consigne du modèle : le moteur n'en lit rien, sauf `voix`, que
- * la plume lit pour écrire les répliques (V4-309).
+ * que jusqu'à la consigne du modèle : le moteur n'en lit rien, sauf ce que
+ * la plume lit pour écrire : `personne`, `voix` (V4-309), `registre_plume` (V4-308) et `violence_crue`.
  *
  * V3.2-174 — Chaque contenu mature a un ton préréglé (`MATURE_TONES` :
  * pudique, romancé, cru) qui choisit une consigne écrite d'avance
@@ -37,6 +37,10 @@ export const DEFAULT_RECIT_CRAN: RecitCran = "grand";
 
 export const RECIT_PERSONNES = ["tu", "vous", "il"] as const;
 export type RecitPersonne = (typeof RECIT_PERSONNES)[number];
+
+/** V4-308 — Le ton du texte que le moteur écrit lui-même (`specs/plume-du-moteur.md` §8). Le champ libre `registre` reste la consigne du modèle. */
+export const REGISTRES_DU_RECIT = ["sobre", "apre", "soutenu"] as const;
+export type RegistreDuRecit = (typeof REGISTRES_DU_RECIT)[number];
 
 /** Bornes de colonne : de quoi écrire une page de consignes, pas un roman. */
 export const REGISTRE_MAX = 2000;
@@ -72,7 +76,9 @@ export interface RecitSettings {
   personne: RecitPersonne;
   /** V4-309 — les façons de prononcer dans les répliques : bien marquées, légères, ou dites en une phrase à côté. Vaut à tous les crans. */
   voix: VoixEcrites;
-  /** Le ton général, en texte libre. */
+  /** V4-308 — le ton de la plume du moteur. Vaut à tous les crans. */
+  registre_plume: RegistreDuRecit;
+  /** Le ton général, en texte libre : la consigne du modèle. */
   registre: string;
   /** Coupé par défaut. Allumé, `style_intime` rejoint la consigne. */
   scenes_intimes: boolean;
@@ -102,6 +108,8 @@ export const DEFAULT_RECIT: RecitSettings = {
   ia_propose: true,
   personne: "tu",
   voix: "marquees",
+  // Celui du réglage « Récit » de l'auteur, `REGISTRE_PAR_DEFAUT`.
+  registre_plume: "apre",
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
   ton_intime: DEFAULT_MATURE_TONE,
@@ -121,6 +129,7 @@ export const zRecitPatch = z
     ia_propose: z.boolean().optional(),
     personne: z.enum(RECIT_PERSONNES).optional(),
     voix: z.enum(VOIX_ECRITES).optional(),
+    registre_plume: z.enum(REGISTRES_DU_RECIT).optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
     ton_intime: zMatureTone.optional(),
@@ -154,6 +163,7 @@ export function parseRecit(raw: unknown): RecitSettings {
     ia_propose: source.ia_propose !== false,
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
     voix: z.enum(VOIX_ECRITES).safeParse(source.voix).data ?? DEFAULT_RECIT.voix,
+    registre_plume: z.enum(REGISTRES_DU_RECIT).safeParse(source.registre_plume).data ?? DEFAULT_RECIT.registre_plume,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
     ton_intime: lireTon(source.ton_intime),
@@ -174,6 +184,7 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     ia_propose: patch.ia_propose ?? current.ia_propose,
     personne: patch.personne ?? current.personne,
     voix: patch.voix ?? current.voix,
+    registre_plume: patch.registre_plume ?? current.registre_plume,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
     ton_intime: patch.ton_intime ?? current.ton_intime,
