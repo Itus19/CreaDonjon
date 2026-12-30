@@ -13,6 +13,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Critères d'acceptation**
 - [ ] À graine fixe, une loi qui lèse un groupe organisé sous un pouvoir faible est contestée ; la même sous un pouvoir tenu ne l'est pas au grand jour.
+- [ ] Le régime d'un État se lit sur ses axes, chaque changement nomme sa cause, et un peuple qui vote ses lois porte d'abord son grief au vote.
 - [ ] Une société sans classes joue sans erreur et conteste à sa façon.
 - [ ] Chaque contestation du journal nomme sa loi, et chaque loi retirée sa contestation.
 - [ ] Le temps du pas annuel ne monte pas de plus de 5 % sur Anteau.
