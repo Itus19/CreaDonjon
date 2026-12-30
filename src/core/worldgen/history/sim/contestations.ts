@@ -6,6 +6,7 @@ import { cleDeLoi, estUneTraceLoi, loiDeLaCle, type Loi } from "../../lois";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { estUnPeuple } from "../../bandes";
 import { NB_INTIMES } from "../../intime";
+import { estUneLoiDeFamille, loisQueLUsageContredit, SEUIL_DE_VALEUR, type Parente, type VilleDeParente } from "../../parente";
 import { aVoix, empriseDe, poigneDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, type Regime, type Vestige } from "../../regimeAxes";
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
 import { avecLeRegimeEcrit, type PouvoirEcrit } from "../../politiqueEnVille";
@@ -16,6 +17,7 @@ import { NB_NOUVELLES_VALEURS } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
+import { sansAttachesDe } from "./foyers";
 import { EDITS_MAX, idDeLEdit } from "./edits";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
@@ -76,6 +78,8 @@ export interface TravailContestations {
   /** L'indice de chaque ville et de chaque État, par identifiant. */
   sites: ReadonlyMap<string, number>;
   etats: Map<string, number>;
+  /** V4-330 : les usages de famille d'une ville et ses lois ; absent d'un monde où la parenté est restée simple. */
+  parenteDe?: (i: number, year: number, enGuerre: boolean) => { parente: Parente; lois: VilleDeParente["lois"] };
 }
 const METIERS_D_UN_BOURG = [{ cle: "paysan·ne", part: 0.6 }, { cle: "artisan·e", part: 0.2 }, { cle: "commerçant·e", part: 0.1 }];
 
@@ -156,6 +160,16 @@ function loisDe(state: WorldSimState, i: number, e: number): Loi[] {
       return estUneTraceLoi(trace) ? [{ sorte: "trace", trace }] : [];
     }),
   ];
+}
+
+/** Celles qu'on peut contester : une loi de famille que l'usage suit déjà ne pèse sur personne (V4-330). */
+function loisQuiPesent(state: WorldSimState, t: TravailContestations, i: number, e: number, year: number, enGuerre: boolean): Loi[] {
+  const lois = loisDe(state, i, e);
+  const deFamille = (l: Loi) => l.sorte === "trace" && estUneLoiDeFamille(l.trace);
+  if (!lois.some(deFamille)) return lois;
+  const p = t.parenteDe?.(i, year, enGuerre);
+  const contredites: readonly string[] = p ? loisQueLUsageContredit(p.lois, p.parente) : [];
+  return lois.filter((l) => !deFamille(l) || contredites.includes((l as Extract<Loi, { sorte: "trace" }>).trace));
 }
 
 const borner = (v: number) => Math.min(1, Math.max(0, v));
@@ -249,7 +263,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       const forme = formeDeSociete(v);
       const poigne = (v.emprise + 1) / 2;
       const zele = zeleDe(poigne, v.classes?.[3] ?? 0.03, v.traces.has("strong_rule"));
-      const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false };
+      const mesures: MesuresDeContestation = { valeurs: v.valeurs, legitimite, zele, declin: state.economie.ereTon[e] === "crise", ouverture: ouverture || state.recoltes.famineDebut[i] !== null, exemple: false, sansAttaches: sansAttachesDe(state, i) > 0 };
       return { v, forme, zele, mesures, groupes: groupesDe(v, forme) };
     };
     const raison = (g: Groupe) => vestigeDonneRaison(g, regime, r.vestiges[e]!);
@@ -267,7 +281,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
       }
       const loi = loiDeLaCle(loiCle);
       // La loi est tombée d'elle-même : il n'y a plus rien à contester.
-      if (loi === null || (loi.sorte === "refusal" ? !tientEncore(loi.demande, loisDe(state, i, e)) : !loisDe(state, i, e).some((l) => cleDeLoi(l) === loiCle))) continue;
+      if (loi === null || (loi.sorte === "refusal" ? !tientEncore(loi.demande, loisDe(state, i, e)) : !loisQuiPesent(state, t, i, e, year, guerre).some((l) => cleDeLoi(l) === loiCle))) continue;
       // Les années de silence se comptent sans rien relire de la ville.
       if (degre < 0) {
         // Le premier murmure d'après rouvre l'affaire : elle repart de cette année.
@@ -311,7 +325,7 @@ export function stepContestations(state: WorldSimState, year: number, graine: nu
     // 2. Une ville par État : le grief le plus pressant y murmure.
     if (chercher && gardees.length < CONTESTATIONS_MAX) {
       const i = villes[Math.floor(tirage(graine, 5_500_000 + e, 0) * villes.length)]!;
-      const lois = loisDe(state, i, e);
+      const lois = loisQuiPesent(state, t, i, e, year, guerre);
       if (lois.length > 0 && !gardees.some((c) => c[0] === i)) {
         const { groupes, mesures } = pese(i);
         const pire = griefsDe(lois, groupes, mesures, raison)[0];
@@ -426,6 +440,7 @@ function reclamer(state: WorldSimState, monde: MondeSim, t: TravailContestations
     dure: (state.moeurs?.villes[i * NB_AXES + ENTRAIDE] ?? 0) < -0.1,
     editsPleins: (state.edits?.enVigueur[e]?.length ?? EDITS_MAX) >= EDITS_MAX,
     tresor: state.economie.tresor[e]!,
+    ...(t.parenteDe ? { parente: t.parenteDe(i, year, tp.enGuerre[e] === 1).parente, libre: (state.moeurs?.villes[i * NB_AXES + LIBERTE] ?? 0) > SEUIL_DE_VALEUR } : {}),
   };
   const trouve = quiReclame(groupes, situation);
   if (!trouve) return;

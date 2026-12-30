@@ -1,6 +1,7 @@
 import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree } from "../economie/familles";
 import type { Politique } from "../economie/politiques";
 import type { Groupe } from "./groupes";
+import type { LoiDeFamille } from "./parente";
 import type { CleDeTrace } from "./reponses";
 import type { FormeDeServitude } from "./servitude";
 import { INSTITUTIONS, type Classe, type CleDInstitution } from "./societe";
@@ -33,6 +34,7 @@ export type CleDeTraceLoi = Extract<
   CleDeTrace,
   | "public_granaries" | "birth_law" | "birth_reward" | "charter" | "strong_rule" | "standing_army" | "debt_relief" | "religious_peace" | "persecution"
   | "inquisition" | "revenge_oath" | "debt_bondage" | "forest_law" | "magic_ban" | "abolition" | "imposed_unions" | "free_unions"
+  | LoiDeFamille
 >;
 
 /** « edict:tax:salt » : ce qui nomme une loi au journal et dans une contestation. */
@@ -119,6 +121,11 @@ export const EFFETS_DES_TRACES_LOIS: Readonly<Record<CleDeTraceLoi, readonly Lig
   abolition: [L("bonded", "liberty", 2), L("owners", "purse", -1)],
   imposed_unions: [L("workers", "liberty", -1), L("houses", "liberty", -1)],
   free_unions: [L("workers", "liberty", 1), L("houses", "rank", -1)],
+  // V4-330 (§4.5) : les lois de famille ne pèsent que là où l'usage les contredit encore (`loisQueLUsageContredit`).
+  one_spouse: [L("workers", "liberty", 1), L("clergy", "rank", 1), L("owners", "rank", -1), L("houses", "rank", -1)],
+  equal_shares: [L("workers", "purse", 1), L("owners", "purse", -1), L("owners", "rank", -1), L("houses", "purse", -1), L("houses", "rank", -1)],
+  entail: [L("owners", "safety", 1), L("houses", "rank", 1), L("workers", "purse", -1)],
+  no_bride_price: [L("workers", "liberty", 1), L("owners", "purse", -1), L("houses", "purse", -1)],
 };
 
 /** Une forme de servitude admise : qui est tenu y perd tout, qui le tient y gagne. */
@@ -161,6 +168,10 @@ export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | 
   abolition: "rank",
   imposed_unions: "union_choice",
   free_unions: "kinship",
+  one_spouse: "rank",
+  equal_shares: "rank",
+  entail: "mutual_aid",
+  no_bride_price: "kinship",
   bondage: "freedom",
 };
 

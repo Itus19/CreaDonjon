@@ -1,6 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { usagesDeLIntime } from "../worldgen/intime";
-import { parenteDeLaVille, partDesFoyersAPlusieurs, partSansConjoint, SEUIL_DE_VALEUR, type CranDeParente, type Parente } from "../worldgen/parente";
+import { loisQueLUsageContredit, parenteDeLaVille, partDesFoyersAPlusieurs, partSansConjoint, SEUIL_DE_VALEUR, type CranDeParente, type Parente } from "../worldgen/parente";
 import { villeDeParenteDeLaPage } from "../worldgen/parenteEnVille";
 import { rangDeValeur } from "../worldgen/valeurs";
 import { AGE_ADULTE } from "./ages";
@@ -28,6 +28,7 @@ export function parenteDuFoyer(ville: SettlementBlockData | undefined): ParenteD
     seuls: partSansConjoint(v, parente),
     lignage: (v.valeurs[rangDeValeur("kinship")] ?? 0) > SEUIL_DE_VALEUR,
     enfants: usagesDeLIntime(ville.history_present)!.children,
+    ...(loisQueLUsageContredit(v.lois, parente).includes("one_spouse") ? { uneSeuleReconnue: true as const } : {}),
   };
 }
 

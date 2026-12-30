@@ -6295,6 +6295,13 @@
         "alive": "Vivant",
         "aliveAide": "Chaque État a son régime, qui change avec les faits. On réclame des lois, on les conteste, de la supplique à la révolte, et des peuples vivent sans ville."
       },
+      "diplomatie": {
+        "titre": "Les alliances",
+        "simple": "Simples",
+        "simpleAide": "Deux États qui s'entendent se suivent à la guerre, sans rien signer.",
+        "alive": "Vivantes",
+        "aliveAide": "Des États signent des pactes contre qui les menace, les tiennent ou les trahissent, et s'en souviennent."
+      },
       "parente": {
         "titre": "Les familles",
         "simple": "Simples",

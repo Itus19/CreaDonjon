@@ -1,3 +1,4 @@
+import { CRANS_DE_DIPLOMATIE } from "./pactes";
 import { z } from "zod";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
@@ -158,6 +159,8 @@ export const zAbstractWorld = z
     guilde: z.enum(CRANS_DE_GUILDE).optional(),
     /** V4-277 — des régimes qui bougent et des lois contestées ; absent : simple. */
     politique: z.enum(CRANS_DE_POLITIQUE).optional(),
+    /** V4-279 — des pactes nommés entre États, à la place d'une entente chiffrée ; absent : simple. */
+    diplomatie: z.enum(CRANS_DE_DIPLOMATIE).optional(),
     /** V4-328 — des maisons qui n'héritent, ne s'unissent et ne vivent pas partout pareil ; absent : simple. */
     parente: z.enum(REGLAGES_DE_PARENTE).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */

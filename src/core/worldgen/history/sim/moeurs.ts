@@ -368,6 +368,9 @@ export function facteurDeGuerre(state: WorldSimState, capitale: number): number 
   return capitale < 0 ? 1 : 1 + 0.4 * (state.moeurs?.villes[capitale * NB_AXES + AXE_FORCE] ?? 0);
 }
 
+/** V4-279 — le goût de la force d'une ville, de −1 à 1. */
+export const gouteLaForce = (state: WorldSimState, i: number): number => state.moeurs?.villes[i * NB_AXES + AXE_FORCE] ?? 0;
+
 /** Des gens épris de liberté, ou aux mœurs loin de celles de la capitale, se révoltent plus : ×0,5 à ×2 (pur). */
 export function facteurDeRevolte(liberte: number, ecart: number): number {
   return Math.min(2, Math.max(0.5, 1 + 0.5 * liberte + 2 * (ecart - 0.15)));

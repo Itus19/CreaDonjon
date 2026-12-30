@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Mores } from "./moeurs";
+import type { CranDeParente } from "./parente";
 
 /**
  * V4-44 (specs/histoire-du-monde.md §23) — qui monte sur le trône, et ce qui
@@ -14,6 +15,9 @@ export type LoiDeSuccession = (typeof LOIS_DE_SUCCESSION)[number];
 /** Qui peut régner : tout le monde, les hommes seuls, les femmes seules. */
 export const ELIGIBLES = ["all", "men", "women"] as const;
 export type Eligibles = (typeof ELIGIBLES)[number];
+
+/** V4-330 (`specs/societes.md` §4.5) — un trône naît comme les maisons de la ville où il naît : le nom y passe par le père, la mère, ou les deux. */
+export const ELIGIBLES_SELON_LA_FILIATION: Readonly<Record<CranDeParente<"descent">, Eligibles>> = { father: "men", mother: "women", both: "all" };
 
 /** Ce qui a mis le trône en jeu : la cause lisible d'une crise. */
 export const RAISONS_DE_CRISE = ["no_heir", "rival_heirs", "disputed_vote", "disputed_choice"] as const;

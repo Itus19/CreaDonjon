@@ -72,7 +72,7 @@ export type ParenteEcrite = z.infer<typeof zParenteEcrite>;
 
 // ——— Ce qu'on lit d'une ville ————————————————————————————————————————————————
 
-/** Les quatre lois de famille (§4.5) : ce qu'elles imposent, une fois tenues une génération. V4-330 les fait voter. */
+/** Les quatre lois de famille (§4.5) : ce qu'elles imposent, une fois tenues une génération. On les réclame et on les conteste comme les autres (`lois.ts`, `demandes.ts`). */
 export const LOIS_DE_FAMILLE = {
   one_spouse: { axe: "unions", cran: "one" },
   equal_shares: { axe: "inheritance", cran: "partition" },
@@ -80,6 +80,7 @@ export const LOIS_DE_FAMILLE = {
   no_bride_price: { axe: "exchange", cran: "none" },
 } as const satisfies Record<string, { axe: AxeDeParente; cran: CranDeParente }>;
 export type LoiDeFamille = keyof typeof LOIS_DE_FAMILLE;
+export const estUneLoiDeFamille = (cle: string): cle is LoiDeFamille => cle in LOIS_DE_FAMILLE;
 /** Une loi tenue tant d'années l'emporte sur l'usage (choix maison). */
 export const ANS_POUR_L_USAGE = 30;
 
@@ -87,6 +88,7 @@ export const ANS_POUR_L_USAGE = 30;
 export const TERRES_DE_VILLE = ["short", "enough", "ample"] as const;
 export type TerreDeVille = (typeof TERRES_DE_VILLE)[number];
 
+const zAnnees = z.number().int().nonnegative();
 /**
  * Ce que la page d'une ville ne sait pas trouver seule, copié de l'histoire :
  * des faits, jamais un axe. Un fait absent est le cas ordinaire.
@@ -97,6 +99,8 @@ export const zFaitsDeParente = z.object({
   away: z.literal(true).optional(),
   /** On y a faim depuis cinq ans. */
   hungry: z.literal(true).optional(),
+  /** V4-330 : les lois de famille de son État, et depuis combien d'années elles y tiennent. */
+  laws: z.object({ one_spouse: zAnnees, equal_shares: zAnnees, entail: zAnnees, no_bride_price: zAnnees }).partial().optional(),
 });
 export type FaitsDeParente = z.infer<typeof zFaitsDeParente>;
 
@@ -354,10 +358,54 @@ export function partSansConjoint(v: Pick<VilleDeParente, "classes">, parente: Pi
   return { hommes: parente.unions === "many_wives" ? part : 0, femmes: parente.unions === "many_husbands" ? part : 0 };
 }
 
-/** Ce que la parenté fait au nombre d'enfants (§4.7), jamais plus d'un dixième dans un sens ou dans l'autre. Chiffres : choix maison. */
+/**
+ * Ce que la parenté fait au nombre d'enfants (§4.7), jamais plus d'un dixième
+ * dans un sens ou dans l'autre. Chiffres : choix maison. Là où des frères
+ * partagent une épouse, c'est le nombre d'unions qui borne les naissances, pas
+ * leur âge : un dixième de moins, qu'on s'unisse tôt ou tard (V4-330).
+ */
 export function naissancesDe(parente: Pick<Parente, "unions" | "union_age">): number {
-  const f = (parente.unions === "many_husbands" ? 0.9 : 1) * (parente.union_age === "late" ? 0.92 : parente.union_age === "early" ? 1.05 : 1);
-  return Math.min(1.1, Math.max(0.9, f));
+  if (parente.unions === "many_husbands") return 0.9;
+  return parente.union_age === "late" ? 0.92 : parente.union_age === "early" ? 1.05 : 1;
+}
+
+/**
+ * V4-330 (§4.5) — les lois de famille que l'usage de la ville contredit encore :
+ * l'écart. Les secondes unions y restent, sans droits ; le partage s'y fait en
+ * cachette. Tenue une génération, une loi devient l'usage et l'écart se ferme.
+ */
+export function loisQueLUsageContredit(lois: VilleDeParente["lois"], parente: Pick<Parente, "unions" | "inheritance" | "exchange">): LoiDeFamille[] {
+  if (lois === undefined) return [];
+  return (Object.keys(LOIS_DE_FAMILLE) as LoiDeFamille[]).filter((l) => {
+    if (lois[l] === undefined) return false;
+    const { axe, cran } = LOIS_DE_FAMILLE[l];
+    // Des unions qu'aucun droit ne range n'ont rien à opposer à une loi sur le nombre d'épouses.
+    return parente[axe] !== cran && !(l === "one_spouse" && parente.unions === "free");
+  });
+}
+
+/** Celles et ceux qu'un seul héritier laisse sans part (choix maison) : le vivier des compagnies, du temple et des départs. */
+const CADETS_SANS_PART = 0.15;
+export const SANS_ATTACHES_MAX = 0.3;
+
+/** La part des adultes que rien ne retient : les hommes sans épouse d'une ville à plusieurs épouses, les cadet·tes d'une ville d'aînesse ou sous la loi du domaine indivisible (0 à 0,3). */
+export function partSansAttaches(v: Pick<VilleDeParente, "classes" | "lois">, parente: Pick<Parente, "unions" | "inheritance">): number {
+  const cadets = parente.inheritance === "eldest" || v.lois?.entail !== undefined ? CADETS_SANS_PART : 0;
+  return Math.min(SANS_ATTACHES_MAX, partSansConjoint(v, parente).hommes + cadets);
+}
+
+const PART_PERDUE_PAR_GENERATION = 0.1;
+export const MORCELE_MAX = 0.5;
+
+/**
+ * Une génération de plus : là où l'on partage une terre qui manque, chaque
+ * maison tient un dixième de moins ; ailleurs, les domaines se refont aussi
+ * lentement. D'elle-même, une ville sans terre cesse de partager (§4.3) : cela
+ * joue le temps qu'elle change d'usage, et tant qu'une loi l'y force.
+ */
+export function morcelerUneGeneration(avant: number, v: Pick<VilleDeParente, "terre">, parente: Pick<Parente, "inheritance">): number {
+  if (parente.inheritance === "partition" && v.terre === "short") return Math.min(MORCELE_MAX, avant + PART_PERDUE_PAR_GENERATION * (1 - avant));
+  return Math.max(0, avant - PART_PERDUE_PAR_GENERATION);
 }
 
 // ——— La bascule —————————————————————————————————————————————————————————————

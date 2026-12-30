@@ -2,6 +2,7 @@ import { FAMILLES_NOURRICIERES, type FamilleDeDenree } from "../economie/famille
 import { corruptionDe, mainsDe } from "./contestation";
 import type { Groupe } from "./groupes";
 import { cleDeLoi, denreesDuMetier, loiDeLaCle, type Loi } from "./lois";
+import type { Parente } from "./parente";
 import { aVoix, poidsDuGroupe, type Regime } from "./regimeAxes";
 import { INSTITUTIONS, type Classe, type CleDInstitution } from "./societe";
 
@@ -44,6 +45,10 @@ export interface SituationDesDemandes {
   editsPleins: boolean;
   /** En années de recette. */
   tresor: number;
+  /** V4-330 : les usages de famille de la capitale ; absents d'un monde où la parenté est restée simple. */
+  parente?: Pick<Parente, "unions" | "inheritance" | "exchange">;
+  /** On y tient haut la liberté : l'école y porte les idées neuves. */
+  libre?: boolean;
 }
 
 /** Sous cette organisation, un groupe se plaint, il ne réclame pas. */
@@ -64,6 +69,8 @@ export function demandeDe(g: Groupe, s: SituationDesDemandes, metiers: readonly 
   const edit = (politique: Extract<Loi, { sorte: "edict" }>["politique"], famille: FamilleDeDenree): Demande | null =>
     s.editsPleins || enVigueur((l) => l.sorte === "edict" && l.famille === famille) ? null : { sorte: "pose", loi: { sorte: "edict", politique, famille } };
   const taxe = s.lois.find((l): l is Extract<Loi, { sorte: "edict" }> => l.sorte === "edict" && l.politique === "tax");
+  // V4-330 (`specs/societes.md` §4.5) : ce qu'on demande à la loi contre l'usage des maisons.
+  const plusieurs = s.parente !== undefined && s.parente.unions !== "one" && s.parente.unions !== "free";
   const voix = (): Demande | null => (aVoix(g, s.regime) ? null : { sorte: "voix" });
 
   if (GUILDES.has(g.cle) || g.genre === "trade") {
@@ -81,14 +88,20 @@ export function demandeDe(g: Groupe, s: SituationDesDemandes, metiers: readonly 
   if (g.genre === "house") return voix();
   switch (classeDe(g)) {
     case "workers":
-      return (s.cherte ? edit("price_cap", "grain") : null) ?? voix();
+      // Les hommes sans épouse, puis les cadet·tes sans part : le pain d'abord.
+      return (
+        (s.cherte ? edit("price_cap", "grain") : null) ??
+        (s.parente?.unions === "many_wives" ? trace("one_spouse") : null) ??
+        (s.parente?.inheritance === "eldest" ? trace("equal_shares") : null) ??
+        voix()
+      );
     case "clergy":
-      if (g.cle === "school") return voix();
-      return (s.pieuse ? (edit("ban", "drink") ?? trace("inquisition")) : null) ?? voix();
+      if (g.cle === "school") return (s.libre && s.parente && s.parente.exchange !== "none" ? trace("no_bride_price") : null) ?? voix();
+      return (s.pieuse && plusieurs ? trace("one_spouse") : null) ?? (s.pieuse ? (edit("ban", "drink") ?? trace("inquisition")) : null) ?? voix();
     case "arms":
       return trace("standing_army") ?? voix();
     case "owners":
-      return (taxe ? ({ sorte: "leve", loi: taxe } as const) : s.dure ? trace("debt_bondage") : null) ?? voix();
+      return (taxe ? ({ sorte: "leve", loi: taxe } as const) : s.dure ? trace("debt_bondage") : null) ?? (s.parente?.inheritance === "partition" ? trace("entail") : null) ?? voix();
     default:
       return voix();
   }
