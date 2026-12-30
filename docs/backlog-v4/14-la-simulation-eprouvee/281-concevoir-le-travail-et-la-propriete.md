@@ -26,11 +26,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Ajout du troisième passage (30 décembre).** Les bêtes : bétail, montures, bêtes de trait et de compagnie comme richesse, comme outil de travail et comme bien qu'on vole ou qu'on hérite.
 
 **Critères d'acceptation**
-- [ ] Le catalogue des régimes de propriété et des liens de travail est fermé, et se déduit par ville sans tirage seul.
-- [ ] Une ville à esclaves, une ville de guildes, une commune qui partage et une ville de régie d'État sont décrites de bout en bout, avec ce que le personnage peut y faire pour vivre.
-- [ ] Ce qui existe (servitude, guildes, édits, condition) est repris, pas doublé.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] Le catalogue des régimes de propriété et des liens de travail est fermé, et se déduit par ville sans tirage seul.
+- [x] Une ville à esclaves, une ville de guildes, une commune qui partage et une ville de régie d'État sont décrites de bout en bout, avec ce que le personnage peut y faire pour vivre.
+- [x] Ce qui existe (servitude, guildes, édits, condition) est repris, pas doublé.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-269, V4-276. À lire avec V4-273.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §5 : cinq secteurs fermés (chaque famille de denrées dans un seul) et, par secteur, quatre axes déduits : qui possède (sept crans), le lien de travail (neuf), qui fixe le prix (quatre), qui peut exercer (trois). `bonded` renvoie aux huit formes de servitude sans les doubler.
+- La part des possédants, déduite ; six portes du secours, dont le grain distribué et le revenu pour tous, avec ce qui les tient et ce qui les fait tomber ; ce qui fait changer un régime, cause au journal ; les trois conditions qui font tenir un commun.
+- Deux lois (`wage_cap`, `enclosure`) ; les métiers impurs ; le crédit entre les gens (statut de l'usure, sûreté, intérêt en table, ce qui arrive à qui ne rend pas) ; les bêtes ; ce que la magie change au travail.
+- Ce que le personnage voit et peut faire ; quatre villes de bout en bout (Port-Cendre, Brumeval, les Aulnes, Kharsel).
+- ADR 0203 (proposée). Le code : V4-332, V4-333, V4-334, V4-335.
+- **Sources.** Relus ce jour par leurs résumés en ligne : Ostrom (les huit principes), Ogilvie 2014, Scheidel, l'ordonnance de 1349 et le statut de 1351. De mémoire, non relus : Polanyi, Finley, Patterson, Epstein, Card et Krueger, les essais de revenu de base, les jeux. Toutes les tables et les bornes sont des choix maison.
+- **À valider par l'auteur.** En réglage `vivant`, l'effet `richesse` des deux guildes (1,04 aujourd'hui) passe à 1, parce que la recherche le discute.
+- **Limites dites.** Rien n'est codé ni mesuré. Prendre une terre, acheter un atelier : renvoyés à V4-292. La distribution du grain comme dépense : V4-283. Le prix des services : V4-288.
