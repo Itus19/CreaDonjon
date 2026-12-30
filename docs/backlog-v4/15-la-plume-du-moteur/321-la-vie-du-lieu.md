@@ -1,4 +1,4 @@
-# ☐ V4-321 — La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+# ☑ V4-321 — La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi · `M` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,8 +16,18 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : compter les sortes de sujets disponibles dans trois villes de banc.
 
 **Critères d'acceptation**
-- [ ] Dans une taverne pleine, un sujet réel du monde s'entend en quelques tours ; dans une pièce vide, jamais (test).
-- [ ] Ce qui est entendu figure dans ce que le personnage sait, avec sa source (test).
-- [ ] Aucun sujet gardé ou secret ne s'entend (test).
+- [x] Dans une taverne pleine, un sujet réel du monde s'entend en quelques tours ; dans une pièce vide, jamais (test).
+- [x] Ce qui est entendu figure dans ce que le personnage sait, avec sa source (test).
+- [x] Aucun sujet gardé ou secret ne s'entend (test).
 
 **Dépend de.** V4-304 ; V4-22, V4-46 (faits).
+
+**Ce qui a été fait (30 décembre 2026).**
+- `src/core/plume/vieDuLieu.ts` (pur) dresse les sujets et tire : événements visibles de la ville depuis deux jours, peines de la loi, édits sur le commerce, denrées qui manquent ou abondent ici. Un sujet déjà su (facette de la ville, « Cours connus », nouvelle du lieu) n'y entre pas. La sorte se tire avant le sujet, pour que l'unique édit s'entende autant que les nombreuses rixes.
+- `src/server/services/vieDuLieu.ts` écrit ce qui est appris avec sa source : témoignage sur la page de la ville (« Selon Mabelle : … »), facette `law:` ou `edict:`, ou rumeur dans « Cours connus ». La phrase rejoint les nouvelles du lieu, et devient ainsi un sujet de conversation.
+- Une chance sur trois par tour, dès quatre personnes capables de parler ; jamais en entrant, ni quand quelqu'un parle au personnage, ni si un des derniers tours en a déjà donné ; trois par lieu et par jour de jeu au plus.
+- 215 textes (`entenduFr.ts`), par sorte de lieu et par niveau de langue.
+- Comptage au banc (un soir de taverne) : bourg de 300 personnes, 1 événement, 9 lois, 1 édit ; ville de 6 000, 63 événements ; capitale de 60 000, 965 événements.
+- Les nouvelles de la route (V4-46) et les prix d'ailleurs (V4-86) se disaient déjà à l'arrivée : elles ne sont pas tirées une seconde fois.
+
+**Limites.** La phrase entendue garde l'orthographe courante : ni accent (V4-310) ni défaut de prononciation (V4-309) sur la citation. Les événements de la semaine (fête, foire) ne se racontent pas encore après coup.

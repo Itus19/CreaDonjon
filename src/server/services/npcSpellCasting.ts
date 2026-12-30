@@ -1,4 +1,6 @@
 import "server-only";
+import { ref } from "@/src/core/plume/fait";
+import { dire } from "@/src/server/services/recueilDesFaits";
 import { tablesDesUsages } from "@/src/core/rules/activation";
 import { tiragesDesTables } from "@/src/core/rules/triggers";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -328,6 +330,7 @@ export function resoudreSortDePnj(p: {
   const niveau = p.niveauLance ?? m.niveau;
   const quoi = p.nomVu ?? "un sort";
   const types = m.typeDegats ? ` ${DAMAGE_TYPE_LABELS_FR[m.typeDegats.toLowerCase()] ?? m.typeDegats}` : "";
+  const cleDuType = m.typeDegats?.toLowerCase() ?? "";
   const degats = new Map<string, number>();
   const premiere = p.cibles[0]!;
   // V4-120 : la charge de la fiche, montée au niveau du lancer, jouée par l'exécuteur unique. Un sort d'attaque ne vise que la première.
@@ -425,8 +428,9 @@ export function resoudreSortDePnj(p: {
     const total = degats.get(premiere.id) ?? 0;
     const verdict = !jet || jet.hit === null ? "" : jet.hit ? ` contre CA ${premiere.ac} — touché` : ` contre CA ${premiere.ac} — raté`;
     const explosion = eclats ? eclatsDuSortDePnj({ eclats: eclats.effet, cibles: p.cibles, numbers, lanceurId, quoi, cle: m.key }) : null;
+    const ligne = `${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet?.total ?? 0} (dé : ${jet?.natural ?? 0})${verdict}${jet?.critical ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`;
     return {
-      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet?.total ?? 0} (dé : ${jet?.natural ?? 0})${verdict}${jet?.critical ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`, ...(explosion?.faits ?? [])],
+      faits: [!jet || jet.hit === null ? ligne : dire({ sorte: "coup", texte: ligne, acteur: ref(lanceurId, p.lanceur), cible: ref(premiere.id, premiere.label), moyen: { cle: cleDuType, nom: quoi }, issue: jet.critical ? "critique" : jet.hit ? "reussite" : "echec", mesures: { total: jet.total, de: jet.natural, ...(premiere.ac !== null ? { dd: premiere.ac } : {}), ...(total > 0 ? { degats: total } : {}) }, circonstances: ["sort"] }), ...(explosion?.faits ?? [])],
       degats,
       niveau,
       ratees: jet?.hit ? [premiere.id] : [],
@@ -456,13 +460,17 @@ export function resoudreSortDePnj(p: {
     const subis = degats.get(c.id) ?? 0;
     return `${jet?.automatic ? "ratée d'office (ses états)" : `${reussi ? "réussie" : "ratée"} (${jet?.total ?? 0}, dé : ${jet?.roll ?? 0})`}${subis > 0 ? `, ${subis} dégâts${types}` : ", aucun dégât"}`;
   };
+  /** V4-313 : la ligne d'une cible, avec son issue pour la plume ; une sauvegarde encore demandée n'en a pas. */
+  const enFait = (c: CibleDeSort, ligne: string) =>
+    c.demandee
+      ? ligne
+      : dire({ sorte: "sauvegarde_au_sort", texte: ligne, acteur: ref(lanceurId, p.lanceur), cible: ref(c.id, c.label), moyen: { cle: cleDuType, nom: quoi }, issue: ratees.includes(c.id) ? "echec" : "reussite", mesures: { dd, ...((degats.get(c.id) ?? 0) > 0 ? { degats: degats.get(c.id)! } : {}) } });
   const entete = `${p.lanceur} lance ${quoi}${ordreDit} sur ${p.cibles.map((c) => c.label).join(", ").replace(/, ([^,]*)$/, " et $1")} : sauvegarde de ${ABILITY_LABELS[sauvegarde.caracteristique]} DD ${dd}`;
   const avecConduites = conduites.length > 0 ? { conduites } : {};
   if (p.cibles.length === 1) {
-    const fait = `${entete} — ${issue(premiere)}.`;
-    return { faits: [fait], degats, niveau, ratees, jets, figes, ...avecConduites, ...avecTirages };
+    return { faits: [enFait(premiere, `${entete} — ${issue(premiere)}.`)], degats, niveau, ratees, jets, figes, ...avecConduites, ...avecTirages };
   }
-  const faits = [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)];
+  const faits = [`${entete}.`, ...p.cibles.map((c) => enFait(c, `${c.label} : sauvegarde ${issue(c)}.`))];
   return { faits, degats, niveau, ratees, jets, figes, ...avecConduites, ...avecTirages };
 }
 

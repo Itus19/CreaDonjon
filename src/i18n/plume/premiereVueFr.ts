@@ -18,6 +18,21 @@ import type { ValeurDe } from "@/src/core/worldgen/traits";
  *   bruit, ni odeur, ni lumière, ni jugement.
  */
 export const PREMIERE_VUE: readonly Lot[] = [
+  {
+    lot: "vue-gris",
+    symbole: "vue.gris",
+    si: [],
+    textes: [
+      "Dans le noir, le regard perce, mais tout est gris.",
+      "Aucune couleur ici : le noir ne rend que des gris.",
+      "L'obscurité se laisse lire, en gris et sans une couleur.",
+      "Sans lumière, les formes viennent quand même, grises sur gris.",
+      "Le noir s'ouvre en nuances de gris.",
+      "Tout se devine en gris, du plus pâle au plus sombre.",
+      "Le noir n'arrête pas le regard ; il lui prend seulement les couleurs.",
+      "Des gris, rien que des gris : c'est ainsi que le noir se montre.",
+    ],
+  },
   // ── Une personne : un trait, puis deux.
   {
     lot: "vue-personne-un",
@@ -209,6 +224,10 @@ export const PREMIERE_VUE: readonly Lot[] = [
   { lot: "revoir-saison-summer", symbole: "revoir.saison", si: ["saison:summer"], textes: ["L'été a pris la place : le jour s'attarde sur ce lieu.", "Depuis la dernière fois, l'année a tourné jusqu'à l'été.", "L'endroit, revu en été, n'a plus le même air.", "Les jours sont longs à présent : c'est le même lieu, en été."] },
   { lot: "revoir-saison-autumn", symbole: "revoir.saison", si: ["saison:autumn"], textes: ["L'automne est passé par ici : le jour raccourcit sur ce lieu.", "L'année penche vers sa fin : c'est l'automne, et l'air a changé.", "On reconnaît l'endroit, mais la lumière du jour n'est plus la même : c'est l'automne.", "Le lieu a suivi l'année : le voici en automne, sous des jours plus courts."] },
 ];
+
+/** Ce qu'une vue en gris ne peut pas dire : un nom de couleur dans un trait ou un objet se retire. */
+export const COULEURS_DITES =
+  /\s(?:d['’]un )?(?:rouges?|bleue?s?|verte?s?|verdâtres?|jaunes?|oranges?|violets?|violettes?|roses?|pourpres?|écarlates?|dorée?s?|argentée?s?|bruns?|brunes?|noire?s?|blancs?|blanches?|grise?s?|ocres?|cramoisie?s?|azur|(?:en|de) cuivre)(?!\p{L})/giu;
 
 /** L'article qu'une phrase met devant un trait de la page (« une petite taille ») ; un trait banal, sans article ici, ne se remarque pas. */
 export const ARTICLES_DES_TRAITS: {

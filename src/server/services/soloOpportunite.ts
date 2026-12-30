@@ -1,4 +1,5 @@
 import "server-only";
+import { recueillir } from "@/src/server/services/recueilDesFaits";
 import { placesDuDemiDeplacement, placesParZones, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { Point } from "@/src/core/rules/geometry";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -35,7 +36,9 @@ export type RefusOpportunite = "not_found" | "forbidden" | "plus_en_attente";
  * et ses dégâts (deux jets enregistrés), une écriture de sa ligne, les
  * écritures des PV ; ensuite ce que coûte la reprise du tour des PNJ.
  */
-export async function repondreOpportunite(
+export const repondreOpportunite: typeof repondre = (...p) => recueillir(() => repondre(...p));
+
+async function repondre(
   supabase: TypedClient,
   params: {
     campaignId: string;
