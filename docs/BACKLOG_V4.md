@@ -28,6 +28,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 6. **Le moteur donne à raconter** : V4-21 à 24, V4-26. Les essais V4-27 et V4-28 quand leurs dépendances sont là. **Jouer sans IA** (demande du 21 décembre) : V4-225 peut partir tout de suite ; V4-226 après V4-21 ; la conversation par sujets, V4-227 (conception), puis V4-228 à 230 après V4-22.
 7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-54. Les tickets écrits par V4-30 (V4-64 à V4-68 : le tour solo en plusieurs gestes, les réactions, les actions communes) passent avant toute classe complète ; V4-69 trie les fiches 2014 restées dans le ruleset. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
 8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) est fait (`specs/plume-du-moteur.md`, ADR 0198), V4-304 (la grammaire) aussi ; puis V4-312, V4-303 et V4-305, et les briques du récit (V4-306 à 311). V4-309 (les voix), V4-310 (les accents) et V4-307 (les déductions sensibles) sont faits. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
+9. **Les images du monde** (demande du 30 décembre : un générateur d'images léger) : V4-352 (étude) est fait (`docs/audit/2026-12-30-generateur-d-images.md`) ; V4-353 (mesure sur la Surface) peut partir ; le reste attend le choix de l'auteur entre les propositions A, B et C. Hors du chemin critique. Détail dans [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md).
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -49,6 +50,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`13-l-interface-a-la-taille-de-la-fenetre/`](backlog-v4/13-l-interface-a-la-taille-de-la-fenetre/00-contexte.md) | Chaque écran se range selon la place qu'il a dans la fenêtre, sans changer de style (V4-249 à 257) |
 | [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 301) |
 | [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md) | Un récit riche sans IA : faits typés, plan du récit, grammaire de tournures, accord du français, déductions sensibles, registres, voix et accents, mémoire, banc de lecture (V4-302 à 308) |
+| [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md) | Un générateur d'images léger sur le poste : paysages, fonds de scène et portraits dans un même style, la consigne écrite par le moteur (V4-352 à 360), hors du chemin critique |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -374,6 +376,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
 | [V4-347](backlog-v4/14-la-simulation-eprouvee/347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
 | [V4-348](backlog-v4/14-la-simulation-eprouvee/348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
+| [V4-349](backlog-v4/14-la-simulation-eprouvee/349-le-facteur-des-services-et-le-gage-du-jour.md) | ☐ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
+| [V4-350](backlog-v4/14-la-simulation-eprouvee/350-le-logement.md) | ☐ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
+| [V4-351](backlog-v4/14-la-simulation-eprouvee/351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
+| [V4-352](backlog-v4/14-la-simulation-eprouvee/352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☐ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
+| [V4-353](backlog-v4/14-la-simulation-eprouvee/353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
+| [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
+| [V4-355](backlog-v4/14-la-simulation-eprouvee/355-la-guilde-en-jeu.md) | ☐ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
@@ -396,6 +405,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-321](backlog-v4/15-la-plume-du-moteur/321-la-vie-du-lieu.md) | ☐ | Opus | sans | La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi (tournures : Fable) | — |
 | [V4-322](backlog-v4/15-la-plume-du-moteur/322-le-rappel-d-ouverture-sans-ia.md) | ☐ | Opus | sans | Le rappel d'ouverture et le résumé de séance, composés par le moteur (tournures : Fable) | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
+| [V4-352](backlog-v4/16-les-images-du-monde/352-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
+| [V4-353](backlog-v4/16-les-images-du-monde/353-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | — |
+| [V4-354](backlog-v4/16-les-images-du-monde/354-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | — |
+| [V4-355](backlog-v4/16-les-images-du-monde/355-le-moteur-ecrit-la-consigne-d-image.md) | ☐ | Opus | sans | Le moteur écrit la consigne d'image : d'une page à une phrase, sans IA (lignes directrices : Fable, V4-354) | — |
+| [V4-356](backlog-v4/16-les-images-du-monde/356-le-fournisseur-d-images.md) | ☐ | Opus | **avec** | Le fournisseur d'images : une consigne entre, un fichier sort, un appel à la fois (lignes directrices : Fable, V4-354) | — |
+| [V4-357](backlog-v4/16-les-images-du-monde/357-l-app-installee-lance-le-moteur-d-images.md) | ☐ | Opus | **avec** | L'app installée télécharge et lance le moteur d'images | — |
+| [V4-358](backlog-v4/16-les-images-du-monde/358-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | — |
+| [V4-359](backlog-v4/16-les-images-du-monde/359-les-images-viennent-seules-en-solo.md) | ☐ | Opus | **avec** | En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | — |
+| [V4-360](backlog-v4/16-les-images-du-monde/360-une-bibliotheque-d-images-toute-faite.md) | ☐ | Sonnet | sans | Une bibliothèque d'images toute faite, pour jouer illustré sans IA (proposition C) | — |
 
 ---
 

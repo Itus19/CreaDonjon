@@ -25,12 +25,21 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À rendre.** Une section de spec, les catalogues fermés, les réglages de création du monde, les esquisses des écrans, et le découpage du code en tickets (numéros libres à ce moment-là ; ce qui change l'histoire simulée attend le banc V4-262).
 
 **Critères d'acceptation**
-- [ ] Le réglage du monde à cinq crans est défini, avec ce qu'il borne dans l'histoire et ce qu'il change en jeu.
-- [ ] Les sept rangs, leurs seuils, leurs épreuves et ce qu'ils ouvrent sont en données, calés sur les tranches de danger de D&D.
-- [ ] Chaque genre de quête du tableau cite le fait du moteur dont il sort ; aucune quête n'est inventée hors du monde.
-- [ ] Former, rejoindre et perdre une compagnie est décrit de bout en bout, avec son coût par tour.
-- [ ] Les quêtes, la réputation, les compagnons et les compagnies existants sont repris, pas doublés.
+- [x] Le réglage du monde à cinq crans est défini, avec ce qu'il borne dans l'histoire et ce qu'il change en jeu.
+- [x] Les sept rangs, leurs seuils, leurs épreuves et ce qu'ils ouvrent sont en données, calés sur les tranches de danger de D&D.
+- [x] Chaque genre de quête du tableau cite le fait du moteur dont il sort ; aucune quête n'est inventée hors du monde.
+- [x] Former, rejoindre et perdre une compagnie est décrit de bout en bout, avec son coût par tour.
+- [x] Les quêtes, la réputation, les compagnons et les compagnies existants sont repris, pas doublés.
 
 **Dépend de.** V4-276 et V4-278 (régime, corps de plusieurs villes). À lire avec V4-273, V4-275, V4-288, V4-291.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §11 : la maison d'aventure (onzième institution de ville, née de deux primes payées en vingt ans) et la guilde (un genre de corps du §3.5) ; son statut par État déduit du régime (interdite, tenue, à charte, tolérée) ; ses rivales et ses causes de chute.
+- Le réglage de monde `guilde` à cinq crans, `none` par défaut, avec ce que monter ou baisser veut dire en cours de partie.
+- Trois formes de lieu ; sept rangs en données (trois jeux de libellés), points, seuils, trois épreuves, garde-fous, ce que chaque rang ouvre, calés sur le facteur de puissance et les quatre paliers de D&D.
+- Douze genres de quête, chacun né d'un fait du moteur et constaté par une vérification (deux à créer) ; les quêtes que d'autres prennent, et leur issue.
+- Les compagnies : quatre façons d'en être, quatre partages, la loyauté en quatre marches, trois compagnons au plus en jeu ; les compagnies rivales, les noms, les légendes.
+- Trois esquisses d'écran (A recommandée : un onglet « Guilde » du volet « Réputation ») ; les sujets non cités triés ; la face sombre.
+- ADR 0209 (proposée). Le code : V4-352 à V4-355.
+- **Sources.** Paliers et facteur de puissance : SRD 5.2.1. Jeux cités de mémoire. Tous les chiffres sont des choix maison.
+- **Limites dites.** Rien n'est codé ni mesuré. Le temps par tour à quatre n'est pas connu : c'est un critère de V4-354. L'assurance, la rançon, les classements et les tournois sont laissés. Les donjons où mènent les quêtes de reconnaissance : V4-291.
