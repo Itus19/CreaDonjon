@@ -90,7 +90,11 @@ describe.skipIf(!hasCreds)("suitesDuJet (integration, base reelle)", () => {
     const suites = await faitsDesSuites(client, sessionId, eventId);
     expect(suites.join("\n")).toMatch(/piège/);
     const presents = await faitsDesPresents(client, sessionId, eventId);
-    expect(tour.record.facts.slice(-presents.length - suites.length)).toEqual([...suites, ...presents]);
+    // V4-303 : ce que le monde a fait du tour (le temps passé) se garde avec elles ; la réponse le porte dans ses changements.
+    const [duMonde, ...desSuites] = suites;
+    expect(duMonde).toMatch(/^Le personnage fouille toute la pièce : \d+ minutes?\.$/);
+    expect(tour.changes).toContain(duMonde);
+    expect(tour.record.facts.slice(-presents.length - desSuites.length)).toEqual([...desSuites, ...presents]);
     const applications = (await listSessionEvents(client, sessionId)).filter((e) => ["suites", "presents"].includes(String((e.payload as { source?: unknown } | null)?.source)));
     expect(applications.filter((e) => (e.payload as { source?: unknown }).source === "suites")).toHaveLength(1);
 

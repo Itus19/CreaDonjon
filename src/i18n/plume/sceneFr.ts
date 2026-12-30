@@ -12,14 +12,16 @@ import type { Lot } from "@/src/core/plume/grammaire";
  * - une tournure ne dit que ce que le moteur a décidé : ni odeur, ni bruit, ni
  *   objet sans cause ;
  * - sans « tu » ni « il » : la phrase tient quelle que soit la personne du récit ;
- * - un nom ne reçoit jamais d'accord ni de préposition : son genre est inconnu,
- *   et « de », « à » demanderaient une élision ou une contraction (V4-305).
+ * - une case toute faite (`{nom}`) ne reçoit ni accord ni préposition ; une case
+ *   accordée (`{a:lieu}`, `{v.passe:entrer:qui}`, V4-305) porte les siens, et ne
+ *   sort que si le moteur sait accorder ce nom.
  */
 export const SCENE: readonly Lot[] = [
   // `{duree}` : « une heure », « trois heures », « deux jours ».
   { lot: "passage", symbole: "passage", textes: ["Le temps a passé : {duree}.", "Il s'est écoulé {duree}.", "{duree} plus tard."] },
   // `{ou}` : le lieu, ou la pièce et son lieu.
   { lot: "arrivee", symbole: "arrivee", textes: ["Voici {ou}.", "L'arrivée se fait ici : {ou}.", "Un pas de plus, et c'est là : {ou}.", "Le décor change : {ou}.", "Nouvel endroit : {ou}."] },
+  { lot: "arrivee-lieu", symbole: "arrivee", textes: ["Tout autour, {le:lieu}.", "Le chemin mène {a:lieu}.", "Voici donc {le:lieu}.", "Les pas s'arrêtent {a:lieu}."] },
   // `{fond}` : une touche sensible en complément, « dans la pénombre » (V4-307).
   { lot: "arrivee-fond", symbole: "arrivee", si: ["fond"], textes: ["Voici {ou}, {fond}.", "{ou}, {fond}.", "Un pas de plus, et c'est là, {fond} : {ou}."] },
   { lot: "geste-fond", symbole: "geste.sans_air", si: ["fond"], textes: ["{fond}, {nom} {geste}.", "{nom} {geste}, {fond}.", "{nom}, {fond}, {geste}."] },
@@ -76,8 +78,10 @@ export const SCENE: readonly Lot[] = [
   { lot: "presences", symbole: "presences.plusieurs", textes: ["Il y a {nombre} personnes.", "{nombre} personnes sont là.", "On compte {nombre} personnes."] },
   // `{noms}` : une personne, ou plusieurs.
   { lot: "depart-une", symbole: "depart.une", textes: ["{noms} s'en va.", "{noms} quitte les lieux.", "Un départ : {noms}."] },
+  { lot: "depart-une-accord", symbole: "depart.une", textes: ["{nom:qui} {v.passe:repartir:qui}.", "On ne voit plus {nom:qui}.", "La place {de:qui} est vide."] },
   { lot: "depart-plusieurs", symbole: "depart.plusieurs", textes: ["{noms} s'en vont.", "{noms} quittent les lieux.", "Des départs : {noms}."] },
   { lot: "venue-une", symbole: "venue.une", textes: ["{noms} arrive.", "{noms} entre dans la scène.", "Une arrivée : {noms}."] },
+  { lot: "venue-une-accord", symbole: "venue.une", textes: ["{nom:qui} vient d'arriver.", "{nom:qui} {v.passe:entrer:qui}.", "Voilà {nom:qui}."] },
   { lot: "venue-plusieurs", symbole: "venue.plusieurs", textes: ["{noms} arrivent.", "{noms} entrent dans la scène.", "Des arrivées : {noms}."] },
   // Ce que fait un présent. `{air}` : « las », « méfiant » ; sans air quand il n'a pas changé.
   { lot: "geste-air", symbole: "geste.avec_air", textes: [

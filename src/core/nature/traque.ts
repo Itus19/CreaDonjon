@@ -1,6 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import { priceCp } from "../rules/priceList";
-import { deNom } from "../rules/conduite";
+import { deNom } from "../plume/accord";
 import { denreeEnGros } from "../economie/negoce";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import type { TravelTerrain } from "../voyage/terrain";

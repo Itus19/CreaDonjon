@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Rng } from "../dice/rng";
+import { deNom } from "../plume/accord";
 import type { Point } from "./geometry";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
 
@@ -223,14 +224,6 @@ export function faitDeConduite(p: { nom: string; sourceNom: string; conduite: Co
     default:
       return `${ordre}.`;
   }
-}
-
-/** « de Mira », « du mage », « des gardes », « d'Ysolde ». */
-export function deNom(nom: string): string {
-  if (/^le /i.test(nom)) return `du ${nom.slice(3)}`;
-  if (/^les /i.test(nom)) return `des ${nom.slice(4)}`;
-  if (/^[aeiouyhâéèêîôû]/i.test(nom)) return `d'${nom}`;
-  return `de ${nom}`;
 }
 
 // ---------------------------------------------------------------------------

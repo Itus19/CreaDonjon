@@ -76,14 +76,14 @@ describe("rien n'a changé à la lecture (test doré)", () => {
     expect(lignes.slice(0, 6)).toMatchInlineSnapshot(`
       [
         "Il s'est écoulé une heure. On n'y voit rien. Un orage éclate au-dessus des têtes. Mabelle a l'air las et essuie une chope. On remarque sa voix : registre bas, avec des mots qui reviennent : « hein ». | passage:1 lumiere-dark:0 precipitation-thunderstorm:2 geste-air:3 voix:2",
-        "Le temps a passé : trois heures. L'arrivée se fait ici : Le Fanal. Le vent hurle au-dehors. Pendant ce temps, Mabelle essuie une chope. Sa façon de parler : registre bas, avec des mots qui reviennent : « hein ». | passage:0 arrivee:1 percu-wind_howls:0 geste:1 voix:0",
-        "Un départ : Anna. Une arrivée : Mabelle. Odon Barrique la femme au manteau gris refuse le rendez-vous. Anna n'a rien entendu. | depart-une:2 venue-une:2",
+        "Le temps a passé : trois heures. Un pas de plus, et c'est là : Le Fanal. Le vent hurle au-dehors. Pendant ce temps, Mabelle essuie une chope. Sa façon de parler : registre bas, avec des mots qui reviennent : « hein ». | passage:0 arrivee:2 percu-wind_howls:0 geste:1 voix:0",
+        "La place d'Anna est vide. Mabelle arrive. Odon Barrique la femme au manteau gris refuse le rendez-vous. Anna n'a rien entendu. | depart-une-accord:2 venue-une:0",
         "Mabelle Odon Barrique L'air las, Mabelle essuie une chope. D'abord, Anna essuie une chope ; puis refuse le rendez-vous. Anna n'a rien entendu. | geste-air:2 geste-parole:1",
-        "Mabelle arrive. Odon Barrique Mabelle essuie une chope, puis refuse le rendez-vous. Anna n'a rien entendu. | venue-une:0 geste-parole:0",
-        "Il s'est écoulé deux jours. Le décor change : Le Fanal. La neige tombe. Ce qui se remarque d'abord : le comptoir ; une sortie, vers la rue. Des départs : Mabelle, Odon Barrique et Anna. | passage:1 arrivee:3 precipitation-snow:1 decor:0 depart-plusieurs:2",
+        "Mabelle entre dans la scène. Odon Barrique Mabelle essuie une chope, puis refuse le rendez-vous. Anna n'a rien entendu. | venue-une:1 geste-parole:0",
+        "Il s'est écoulé deux jours. Tout autour, le Fanal. La neige tombe. Ce qui se remarque d'abord : le comptoir ; une sortie, vers la rue. Des départs : Mabelle, Odon Barrique et Anna. | passage:1 arrivee-lieu:0 precipitation-snow:1 decor:0 depart-plusieurs:2",
       ]
     `);
-    expect(empreinte(lignes)).toMatchInlineSnapshot(`"f63e25bee39e576d1976ff48c4233c2e67688c4df7f8de267d74ace3d31adfc2"`);
+    expect(empreinte(lignes)).toMatchInlineSnapshot(`"2954b1074e5f798fed4b0af5afcd65350f06e41377f8d1e2756231b378307d82"`);
   });
 
   it("les répliques", () => {

@@ -7,6 +7,7 @@ import { direLesGestes, type GesteADire } from "../plume/gesteDuPersonnage";
 import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
 import type { VueADire } from "../plume/premiereVue";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
+import { accordable, compter, type Accordable } from "../plume/accord";
 import { developper } from "../plume/grammaire";
 import type { Symbole } from "../plume/symboles";
 import type { FaitDePresent } from "./presentsDuTour";
@@ -94,8 +95,8 @@ export function momentDuJour(hour: number): MomentDuJour {
 /** « une heure », « trois heures », « deux jours » : arrondi, comme on le dit. */
 export function dureeDite(minutes: number): string {
   const heures = Math.round(minutes / 60);
-  const [n, mot] = heures < 24 ? [heures, "heure"] : [Math.round(heures / 24), "jour"];
-  return `${n === 1 && mot === "jour" ? "un" : (NOMBRES[n] ?? n)} ${mot}${n > 1 ? "s" : ""}`;
+  const [n, mot] = heures < 24 ? ([heures, "heure"] as const) : ([Math.round(heures / 24), "jour"] as const);
+  return compter(n, mot)!;
 }
 
 const majuscule = (s: string) => (s === "" ? s : s[0]!.toLocaleUpperCase("fr") + s.slice(1));
@@ -164,12 +165,12 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   const redirait = (situation: Situation) => touches.some((d) => sAppuieSur(d, conditionsVraies(situation)));
 
   /** `sorte` et `repere` font la graine : la même phrase du même tour se tire pareil. */
-  const dire = (rang: number, sorte: string, symbole: Symbole, cases: Readonly<Record<string, string>> = {}, repere = "") => {
+  const dire = (rang: number, sorte: string, symbole: Symbole, cases: Readonly<Record<string, string>> = {}, repere = "", noms: Readonly<Record<string, Accordable>> = {}) => {
     const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, sorte, repere));
     const glissee = fond && SE_GLISSE.has(symbole) ? fond : null;
     const dite = glissee
-      ? developper(PLUME, { symbole, vraies: new Set([...vraies, "fond"]), cases: { ...cases, fond: glissee.texte }, dejaDites, rng })
-      : developper(PLUME, { symbole, vraies, cases, dejaDites, rng });
+      ? developper(PLUME, { symbole, vraies: new Set([...vraies, "fond"]), cases: { ...cases, fond: glissee.texte }, noms, dejaDites, rng })
+      : developper(PLUME, { symbole, vraies, cases, noms, dejaDites, rng });
     if (!dite) return;
     if (glissee && dite.texte.includes(glissee.texte)) {
       fond = null;
@@ -201,7 +202,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   };
 
   if (longtemps) dire(RANG.passage, "passage", "passage", { duree: dureeDite(s.ecoulees!) });
-  if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu });
+  if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu }, "", s.piece ? {} : { lieu: accordable(s.lieu) });
   if (s.entre && s.lieuVu) decrire(s.lieuVu);
   if (s.entre || longtemps) {
     dire(RANG.moment, `moment-${moment}`, "moment");
@@ -222,7 +223,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     const noms = [...new Set(s.mouvements.filter((m) => m.change === change).map((m) => m.nom))];
     if (noms.length === 0) continue;
     const forme = noms.length === 1 ? "une" : "plusieurs";
-    dire(RANG.mouvement, `${sorte}-${forme}`, `${sorte}.${forme}`, { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) });
+    dire(RANG.mouvement, `${sorte}-${forme}`, `${sorte}.${forme}`, { noms: noms.length > NOMS_MAX ? TROP_DE_NOMS : enumerer(noms) }, "", noms.length === 1 ? { qui: accordable(noms[0]!) } : {});
   }
   for (const m of s.mouvements) if (m.change === "event") phrases.push({ rang: RANG.mouvement, texte: majuscule(m.nom), tournures: [] });
 

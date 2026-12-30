@@ -1,4 +1,4 @@
-# ☐ V4-305 — L'accord du français : un lexique de formes et un accordeur (genre, nombre, élision, contraction, conjugaison) · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
+# ☑ V4-305 — L'accord du français : un lexique de formes et un accordeur (genre, nombre, élision, contraction, conjugaison) · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable, V4-302)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,8 +15,22 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : lister les mots des tournures absents du lexique.
 
 **Critères d'acceptation**
-- [ ] Un jeu de cinquante noms (féminins, masculins, neutres, à voyelle, à h aspiré, pluriels) s'accorde sans faute dans vingt tournures (test).
-- [ ] Un mot employé par une tournure et absent du lexique fait échouer les tests.
-- [ ] Aucune dépendance nouvelle à l'exécution (ou la décision de l'auteur est citée).
+- [x] Un jeu de cinquante noms (féminins, masculins, neutres, à voyelle, à h aspiré, pluriels) s'accorde sans faute dans vingt tournures (test).
+- [x] Un mot employé par une tournure et absent du lexique fait échouer les tests.
+- [x] Aucune dépendance nouvelle à l'exécution (ou la décision de l'auteur est citée).
 
 **Dépend de.** V4-302 ; V4-304 pour le format des tournures.
+
+## Ce qui a été fait
+
+**L'accordeur (30 décembre 2026).** `src/core/plume/accord.ts`, pur, sans dépendance.
+
+- **Une tournure s'écrit une fois** : `{nom:x}`, `{il:x}`, `{le:x}`, `{un:x}`, `{de:x}`, `{a:x}`, `{adj:secoué:x}`, `{v:entrer:x}`, `{v.imparfait:…}`, `{v.passe:…}`, `{chiffre:heure:n}`. Le mot qui précède s'élide tout seul (« qu'Anna », « s'il »).
+- **Le nom se lit tel qu'il est écrit**, rien n'est stocké : « Le Fanal » donne « au Fanal », « Auberge du Pont » donne « à l'Auberge du Pont » (son premier mot est au lexique), « une rousse » est au féminin, « Valombre » reste nu. L'article écrit l'emporte sur la fiche ; sans article, c'est le genre de la fiche.
+- **Un genre inconnu ne se devine pas** : la tournure qui en aurait besoin s'efface devant une autre. Le vérificateur exige que chaque symbole en garde une sans accord. Le neutre est un genre connu : « iel », « secoué·e », « heureux·se ».
+- **Le vérificateur** refuse un mot absent du lexique, un nom que le symbole ne reçoit pas, et une préposition devant une case qui a déjà la sienne.
+- **Dans la partie** : dix tournures accordées pour l'arrivée dans un lieu, un départ, une venue ; les phrases du journal perdent leurs « de le mal », « de Aube » et leurs masculins d'office (« Aube est ébranlée », ou « ébranlé·e » quand la fiche ne dit rien).
+- **Une seule règle d'élision** : trois copies de « de » et « à » devant un nom (ordres de combat, cercles de téléportation, captivité) passent par ici. Celles de la génération du monde restent à part : elles nomment des lieux déjà écrits dans des parties.
+- **Le lexique** (`src/i18n/plume/lexiqueFr.ts`) : moins de cent mots, très loin des cinq cents où il faudrait demander un outil. Un test tient ce plafond.
+
+**Ce que cela ne fait pas encore.** Les fiches allégées des PNJ ne portent pas de genre, et la scène n'en lit pas : dans son texte, seuls s'accordent les noms qui le portent (« la femme au manteau gris ») et le personnage. Les espaces insécables se posent au rendu du texte (V4-306).

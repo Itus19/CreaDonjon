@@ -217,7 +217,8 @@ import { abriRecuDesAuras, defensesDesAurasDuPjPour, esquiveDesAurasDuPjPour, fi
 import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage, vitesseDeVol } from "@/src/core/rules/npcPlanMoves";
 import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
-import { conduiteDuTour, deNom, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
+import { deNom } from "@/src/core/plume/accord";
+import { conduiteDuTour, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePlan";

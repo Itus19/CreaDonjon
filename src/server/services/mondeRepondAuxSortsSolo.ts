@@ -1,4 +1,5 @@
 import "server-only";
+import { deNom } from "@/src/core/plume/accord";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { MAGIE_LUE_MAX, pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
@@ -448,11 +449,6 @@ async function cercleEtudie(supabase: TypedClient, p: { scene: SceneState; pcId:
   const connus = apprendreLeCercle(p.scene.cerclesConnus, p.pcId, cercle);
   if (connus[p.pcId]?.length === p.scene.cerclesConnus?.[p.pcId]?.length) return { connus, fait: `Le personnage connaît déjà la séquence de runes du cercle ${deNom(page.name)}.` };
   return { connus, fait: `Le personnage étudie le cercle permanent ${deNom(page.name)} une minute et en grave la séquence de runes.` };
-}
-
-/** « de Givreval », « d'Ostral ». */
-function deNom(nom: string): string {
-  return /^[aeiouyhàâéèêëîïôöûüAEIOUYHÀÂÉÈÊËÎÏÔÖÛÜ]/.test(nom) ? `d'${nom}` : `de ${nom}`;
 }
 
 /** V4-196 — les « Particularités du lieu » d'une page, ou `null` (une lecture). */
