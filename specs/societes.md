@@ -1585,6 +1585,8 @@ Un **interdit** est une chose que la loi d'ici punit. La liste des genres est fe
 - **Le soutien** `s`, de 0 à 1 : la part du poids des groupes (§2.2) qui ont réclamé l'interdit ou y gagnent.
 - **Le zèle** `z` : celui de `loiDeLaVille`, qui compte déjà l'emprise et la corruption.
 
+*Précision de V4-336* : le soutien se compare entre groupes d'un même genre (les classes entre elles, les institutions entre elles), chacun pesé par son organisation, et le genre le plus favorable l'emporte ; sinon la même personne compterait trois fois, et le clergé ne porterait jamais une loi. L'âge de l'interdit, quand on ne le connaît pas, est ancien.
+
 La **pression** est `p = z × (0,5 + 0,5 × s)`. Un interdit que personne ne soutient ne tient qu'à moitié, même sous une garde zélée : c'est une loi de papier. Un interdit que la ville approuve n'a pas besoin de garde, parce que `d` y est déjà basse.
 
 **Le reste** est ce qui se pratique encore : `d × (1 − 0,7 × p)` pendant les dix premières années de l'interdit, puis `d × (1 − 0,35 × p)`. L'interdit mord fort, puis l'usage remonte : c'est ce que mesurent Miron et Zwiebel pour l'alcool (relu, §6.13 : tombé au tiers, remonté aux deux tiers). Les deux coefficients sont un choix maison calé sur cet ordre de grandeur.
