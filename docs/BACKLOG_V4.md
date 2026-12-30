@@ -320,7 +320,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
 | [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
-| [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
+| [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☑ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
 | [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☐ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
 | [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☑ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
 | [V4-273](backlog-v4/14-la-simulation-eprouvee/273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance | — |

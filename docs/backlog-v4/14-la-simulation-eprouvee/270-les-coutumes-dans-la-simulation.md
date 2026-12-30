@@ -1,4 +1,4 @@
-# ☐ V4-270 — Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-270 — Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -24,8 +24,8 @@ Dans l'ordre, un commit par étape, tests d'abord :
 
 **Critères d'acceptation**
 - [x] Sur dix graines d'Anteau, au moins un portrait nommé par monde, et aucun porté par plus d'un tiers des États (banc).
-- [ ] Deux peuples partis des mêmes valeurs, séparés mille ans : des coutumes différentes (test).
-- [ ] Rien de déduit n'est stocké (règle 16) ; budget de V4-264 tenu.
+- [x] Deux peuples partis des mêmes valeurs, séparés mille ans : des coutumes différentes (test).
+- [x] Rien de déduit n'est stocké (règle 16) ; budget de V4-264 tenu. *Les budgets de V4-264 restent à écrire d'après la Surface : sur cette machine, la couche des mœurs tient les 750 ms proposés au §1.15 (586 ms), et V4-264 les fera tenir par un test.*
 
 **Dépend de.** V4-269, V4-262 et V4-263 si c'est une couche nouvelle (gel).
 
@@ -51,3 +51,10 @@ Dans l'ordre, un commit par étape, tests d'abord :
 - `worldgen/portraits.ts` : les 21 portraits du §1.8 en données, au plus deux, les plus nets d'abord, aucun sans valeurs nouvelles. Seuils réglés au banc : « haut » vaut 0,7 pour les mœurs et l'intime, 0,3 pour les valeurs nouvelles, qui passent rarement ±0,4 en deux mille ans (à 0,5 partout, le portrait guerrier tenait 4 États sur 9 et une graine n'en avait aucun).
 - Banc : thème « coutumes » dans `sim/coherence/coutumes.ts` (`portrait_par_monde` au moins 100 % ; `portrait_le_plus_porte` au plus un tiers, pire monde, sans objet sous six États). Dix graines d'Anteau, 2 000 ans : chaque monde a un portrait au moins ; le plus porté tient au plus 3 États sur 9 (graines 1 et 7, juste au tiers). Le calcul des portraits coûte environ 0,4 s pour les 681 villes d'un monde.
 - Limites : le berceau d'un peuple n'est lu que par son climat (la côte et la montagne ne sont pas sur la page) ; les arts, rites et fêtes se penchent sur les valeurs de la ville, qui sont celles de son peuple sauf écart d'au moins trois dixièmes.
+
+*Lot 4 (30 décembre, étape 7, sans migration).*
+- `jugementDesCoutumes.ts` : `scandaleEntre(a, b)` (ce que A punit ou tient pour impensable et que B admet ou tient pour dû), `jugementSansLaLoi` et `maniereDueLegere`, que la page et la simulation partagent ; `coutumes.ts` : `JugeLeger`, `reprobationLegere` (le même calcul que `reprobation`, sans page).
+- `sim/scandales.ts` : chaque ville se juge dans la simulation comme sur sa page (un test compare pratique par pratique), sans les pratiques que la loi ou la servitude jugent (la simulation n'a pas la loi). Rien dans l'instantané : un souvenir de calcul par décennie, hors de l'état (juger chaque année coûtait 1,8 s de plus sur Anteau ; une histoire reprise d'un instantané au milieu d'une décennie juge ses villes à la reprise, à un cran près sur une pratique).
+- Les cinq lectures : la relation entre deux États voisins perd jusqu'à la moitié de ce que le commerce lui rend, 5 % par scandale, dans les deux sens (`politique.ts`) ; une guerre d'hostilité entre deux sociétés qui se scandalisent prend la cause `scandale`, et le journal dit ce qui scandalise (« ils brûlent leurs morts », `tamis.ts`), sans toucher à la chance ; la crainte d'une ville conquise dure trois ans de plus par scandale devant son vainqueur, soixante au plus (`moeurs.ts`) ; les lois contre une minorité chassent d'abord le peuple qui scandalise le plus le peuple le plus nombreux (`reponses.ts`, toutes les minorités sans scandale) ; qui fuit un fléau perd 10 % d'attrait pour une voisine par scandale (`migrations.ts`, pas les échanges ordinaires ni le surpeuplement : la spec nommait `population.ts`, les départs vivent dans `migrations.ts`).
+- Coût sur Anteau, 2 000 ans : la population passe de 2,46 à 2,93 s, le reste ne bouge pas. Banc des portraits refait : la pudeur, qui s'écarte bien plus que les autres valeurs nouvelles, prend un seuil de 0,4 ; dix graines, au moins un portrait par monde, au plus trois États sur neuf.
+- `MondeSim.biome` : le biome de chaque ville, pour juger ses coutumes.

@@ -27,7 +27,9 @@ export type Portrait = (typeof PORTRAITS)[number];
  */
 export const SEUIL_DES_MOEURS = 0.7;
 export const SEUIL_DES_VALEURS = 0.3;
-const seuilDe = (v: Valeur): number => (rangDeValeur(v) < NB_VALEURS - NB_NOUVELLES_VALEURS ? SEUIL_DES_MOEURS : SEUIL_DES_VALEURS);
+/** La pudeur s'écarte bien plus que les autres valeurs nouvelles (elle suit le plaisir et la foi, et le froid d'Anteau la tire vers le bas) : son seuil est plus haut, réglé au banc. */
+const SEUILS_PROPRES: Partial<Record<Valeur, number>> = { modesty: 0.4 };
+const seuilDe = (v: Valeur): number => SEUILS_PROPRES[v] ?? (rangDeValeur(v) < NB_VALEURS - NB_NOUVELLES_VALEURS ? SEUIL_DES_MOEURS : SEUIL_DES_VALEURS);
 
 type Condition =
   | { valeur: Valeur; haut: true }

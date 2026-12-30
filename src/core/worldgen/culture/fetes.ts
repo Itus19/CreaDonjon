@@ -19,7 +19,7 @@ export type GenreDeFete = (typeof GENRES_DE_FETE)[number];
 export const GESTES_DE_FETE = ["rest", "fast", "drink", "dance", "mask", "bathe", "visit_dead", "joust", "market", "fires", "welcome"] as const;
 export type GesteDeFete = (typeof GESTES_DE_FETE)[number];
 
-const SAISONS = ["longest_night", "longest_day", "sowing", "harvest"] as const satisfies readonly GenreDeFete[];
+type Saison = "longest_night" | "longest_day" | "sowing" | "harvest";
 
 export interface Fete {
   genre: GenreDeFete;
@@ -94,7 +94,7 @@ export function fetesDeLAnnee(ville: VilleDeFetes, calendrier?: Pick<CalendarCon
 
   // Les fêtes de saison : deux à quatre, tous les peuples en ont.
   const nbSaisons = 2 + Math.floor(unAlea(graine, "nb-saisons") * 3);
-  const decalage: Record<(typeof SAISONS)[number], number> = { longest_night: 0, longest_day: 0.5, sowing: 0.25, harvest: 0.62 };
+  const decalage: Record<Saison, number> = { longest_night: 0, longest_day: 0.5, sowing: 0.25, harvest: 0.62 };
   for (const s of tirerPlusieurs(graine, "saisons", { longest_night: 1, longest_day: 1, sowing: 1, harvest: 1 }, nbSaisons)) ajouter(s, hiver + decalage[s] * longueur, 1 + Math.floor(unAlea(graine, "duree", s) * 3));
 
   const ancetres = v0(ville, "ancestors");
