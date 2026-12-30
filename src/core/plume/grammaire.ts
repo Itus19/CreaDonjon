@@ -1,0 +1,117 @@
+import type { Rng } from "../dice/rng";
+import type { Condition } from "./conditions";
+import type { Symbole } from "./symboles";
+
+/**
+ * La grammaire de tournures (V4-304, `specs/plume-du-moteur.md` §6, ADR 0198) :
+ * un symbole entre, une tournure développée sort. La méthode est celle de
+ * Tracery (des tournures qui s'emboîtent) et d'Improv (la plus précise
+ * l'emporte), avec ce qui leur manque : une graine fixe et une mémoire.
+ *
+ * Une tournure est une DONNÉE (`src/i18n/plume/`), jamais du code. Deux cases :
+ * - `{cle}` : un texte déjà fait que l'appelant fournit ;
+ * - `{#symbole}` : un autre symbole, développé à son tour, avec les mêmes cases.
+ *
+ * Module PUR.
+ */
+export interface Tournure<S extends string = Symbole> {
+  /** Court et stable : c'est ce que la mémoire retient. */
+  id: string;
+  symbole: S;
+  /** Toutes doivent être vraies. Plus il y en a, plus la tournure est précise. */
+  si: readonly Condition[];
+  texte: string;
+}
+
+/**
+ * Des tournures écrites ensemble : même symbole, mêmes conditions. L'identifiant
+ * de chacune est celui du lot et son rang (« moment-nuit:2 ») : on ajoute à la
+ * FIN d'un lot, pour ne pas changer l'identifiant des autres.
+ */
+export interface Lot<S extends string = Symbole> {
+  lot: string;
+  symbole: S;
+  si?: readonly Condition[];
+  textes: readonly string[];
+}
+
+export type Grammaire<S extends string = Symbole> = ReadonlyMap<string, readonly Tournure<S>[]>;
+
+export function grammaireDe<S extends string>(lots: readonly Lot<S>[]): Grammaire<S> {
+  const g = new Map<string, Tournure<S>[]>();
+  for (const { lot, symbole, si = [], textes } of lots) {
+    const liste = g.get(symbole) ?? [];
+    textes.forEach((texte, i) => liste.push({ id: `${lot}:${i}`, symbole, si, texte }));
+    g.set(symbole, liste);
+  }
+  return g;
+}
+
+/** Une tournure qui en appelle une autre, qui en appelle une autre… : pas plus bas. */
+export const PROFONDEUR_MAX = 4;
+export const CASE = /\{(#?)([^{}]*)\}/g;
+
+export interface Demande<S extends string = Symbole> {
+  symbole: S;
+  /** Ce qui est vrai dans la situation (`conditionsVraies`). */
+  vraies: ReadonlySet<string>;
+  cases?: Readonly<Record<string, string>>;
+  /** Les tournures lues récemment : elles ne reviennent que s'il n'en reste pas d'autre. */
+  dejaDites?: ReadonlySet<string>;
+  /** Le tirage, à graine fixe : l'appelant la dérive de la partie, du tour et du fait. */
+  rng: Rng;
+  /** Un tri de plus, propre à l'appelant (un salut qui n'est pas une question). */
+  garder?: (t: Tournure<S>) => boolean;
+}
+
+export interface Developpee {
+  texte: string;
+  /** Les tournures employées, l'emboîtante d'abord. */
+  tournures: string[];
+}
+
+/** Le poids d'une tournure : la précise l'emporte souvent, la générale revient aussi. */
+const poidsDe = (t: Tournure<string>) => 1 + 2 * t.si.length;
+
+function tirer<T extends Tournure<string>>(liste: readonly T[], rng: Rng): T {
+  let reste = rng.nextInt(liste.reduce((s, t) => s + poidsDe(t), 0));
+  return liste.find((t) => (reste -= poidsDe(t)) < 0)!;
+}
+
+/** `null` : aucune tournure ne convient, l'appelant dit sa phrase par défaut. */
+export function developper<S extends string>(g: Grammaire<S>, d: Demande<S>): Developpee | null {
+  return descendre(g, d, d.symbole, 1);
+}
+
+function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: string, profondeur: number): Developpee | null {
+  if (profondeur > PROFONDEUR_MAX) return null;
+  let candidates = (g.get(symbole) ?? []).filter((t) => t.si.every((c) => d.vraies.has(c)) && (profondeur > 1 || !d.garder || d.garder(t)));
+  while (candidates.length > 0) {
+    const neuves = candidates.filter((t) => !d.dejaDites?.has(t.id));
+    const choisie = tirer(neuves.length > 0 ? neuves : candidates, d.rng);
+    const texte = remplir(g, d, choisie, profondeur);
+    if (texte) return texte;
+    // Une case manque, ou un symbole emboîté n'a rien à dire ici : une autre tournure.
+    candidates = candidates.filter((t) => t !== choisie);
+  }
+  return null;
+}
+
+function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S>, profondeur: number): Developpee | null {
+  const tournures = [t.id];
+  let manque = false;
+  // Un seul passage : une accolade venue d'un nom écrit à la main n'est jamais développée.
+  const texte = t.texte.replace(CASE, (_, diese: string, cle: string) => {
+    if (manque) return "";
+    if (!diese) {
+      const valeur = d.cases && Object.hasOwn(d.cases, cle) ? d.cases[cle] : undefined;
+      manque = valeur === undefined;
+      return valeur ?? "";
+    }
+    const dedans = descendre(g, d, cle, profondeur + 1);
+    manque = dedans === null;
+    tournures.push(...(dedans?.tournures ?? []));
+    return dedans?.texte ?? "";
+  });
+  return manque ? null : { texte, tournures };
+}

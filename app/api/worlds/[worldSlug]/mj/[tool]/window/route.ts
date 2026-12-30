@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { listEntities, ensureGeneratorToolsEntity } from "@/src/server/services/entities";
-import { resolveGeneratorToolsForEntity } from "@/src/server/services/generators";
+import { resolveGeneratorTools } from "@/src/server/services/generators";
 import { listCampaigns, getCampaignCharacters, resolveCampaignId } from "@/src/server/services/campaigns";
 import { isSuperadmin } from "@/src/server/services/account";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -217,8 +217,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     }
 
     case "generateurs": {
-      const entityId = await ensureGeneratorToolsEntity(supabase, world.id, user.id);
-      const tools = await resolveGeneratorToolsForEntity(supabase, entityId);
+      const { entityId, blocks } = await ensureGeneratorToolsEntity(supabase, world.id, user.id);
+      const tools = resolveGeneratorTools(blocks);
       data = { tool, entityId, tools };
       break;
     }

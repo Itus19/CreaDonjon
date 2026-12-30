@@ -12,6 +12,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Une longueur visée par situation (V4-308 la règle) : ce qui dépasse est résumé (« trois autres coups ne portent pas »), les chiffres restent sous le texte.
 - Le plan ne supprime aucun fait du journal : il choisit ce qui se raconte, le détail reste dépliable.
 
+- **Le rythme** (audit, §4.1) : deux phrases de suite n'ont pas la même attaque (pas deux fois un nom en tête, pas deux fois « Pendant ce temps »), et une phrase longue est suivie d'une courte.
+
 **Sous-tâches Haiku** : rejouer vingt tours dorés et compter les phrases avant et après.
 
 **Critères d'acceptation**
@@ -19,5 +21,7 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Un lien de cause n'est écrit que si le moteur porte cette cause (test).
 - [ ] Aucune reprise ne révèle un métier, un nom ou un trait que le personnage ignore (test, règle 5).
 - [ ] Un tour de dix faits tient dans la longueur visée, et le journal garde les dix.
+
+- [ ] Sur mille tours du banc, jamais deux phrases de suite avec la même attaque tant qu'une autre tournure convient (test).
 
 **Dépend de.** V4-303, V4-304, V4-305.

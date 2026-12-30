@@ -240,6 +240,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☑ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
 | [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☑ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-259](backlog-v4/07-un-monde-neuf-a-chaque-partie/259-remplir-les-generateurs-de-mj.md) | ☑ | Opus | sans | Remplir les générateurs de MJ | — |
+| [V4-324](backlog-v4/07-un-monde-neuf-a-chaque-partie/324-neuf-especes-dans-les-noms.md) | ☑ | Opus | sans | Les neuf espèces dans l'outil « Noms » | V4-259 |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
@@ -349,9 +350,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
+| [V4-324](backlog-v4/14-la-simulation-eprouvee/324-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
+| [V4-325](backlog-v4/14-la-simulation-eprouvee/325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
+| [V4-326](backlog-v4/14-la-simulation-eprouvee/326-chaque-foi-a-son-lieu.md) | ☐ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☐ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
-| [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☐ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
+| [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
 | [V4-305](backlog-v4/15-la-plume-du-moteur/305-l-accord-du-francais.md) | ☐ | Opus | sans | L'accord du français : un lexique de formes et un accordeur (genre, nombre, élision, contraction, conjugaison) (lignes directrices : Fable, V4-302) | — |
 | [V4-306](backlog-v4/15-la-plume-du-moteur/306-le-plan-du-recit.md) | ☐ | Opus | sans | Le plan du récit : ordonner les faits, fondre, lier, taire le banal (lignes directrices : Fable, V4-302) | — |
 | [V4-307](backlog-v4/15-la-plume-du-moteur/307-les-deductions-sensibles.md) | ☐ | Opus | sans | Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule (tables : Fable) | — |
@@ -365,6 +369,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |
 | [V4-316](backlog-v4/15-la-plume-du-moteur/316-regler-la-plume.md) | ☐ | Sonnet | sans | Régler la plume : richesse du texte, registre, voix écrites (esquisses d'abord) | — |
 | [V4-317](backlog-v4/15-la-plume-du-moteur/317-la-plume-nourrit-le-recit-de-l-ia.md) | ☐ | Opus | **avec** | La plume nourrit le récit de l'IA : un modèle minuscule reformule, un garde vérifie | — |
+| [V4-318](backlog-v4/15-la-plume-du-moteur/318-le-niveau-de-langue.md) | ☐ | Opus | sans | Le niveau de langue : chacun parle selon son rang, et selon la personne à qui il parle (tournures : Fable) | — |
+| [V4-319](backlog-v4/15-la-plume-du-moteur/319-le-geste-du-personnage-se-raconte.md) | ☐ | Opus | sans | Le geste du personnage se raconte : « tu pousses la porte », sans IA (tournures : Fable) | — |
+| [V4-320](backlog-v4/15-la-plume-du-moteur/320-la-premiere-vue.md) | ☐ | Opus | sans | La première vue : un lieu, une personne, une créature, un objet se décrivent d'après leur fiche (tournures : Fable) | — |
+| [V4-321](backlog-v4/15-la-plume-du-moteur/321-la-vie-du-lieu.md) | ☐ | Opus | sans | La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi (tournures : Fable) | — |
+| [V4-322](backlog-v4/15-la-plume-du-moteur/322-le-rappel-d-ouverture-sans-ia.md) | ☐ | Opus | sans | Le rappel d'ouverture et le résumé de séance, composés par le moteur (tournures : Fable) | — |
+| [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 
 ---
 

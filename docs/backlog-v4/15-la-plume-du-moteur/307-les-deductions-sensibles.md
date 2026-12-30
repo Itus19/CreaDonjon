@@ -13,6 +13,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Les champs se branchent dans les tournures par symbole (« {lumiere.nom} », « {foule.bruit} »), V4-304.
 - Au plus une ou deux touches sensibles par texte, et pas la même que la fois d'avant (V4-311).
 
+- **Le corps du personnage** (audit, §5.4) : fatigue et épuisement, faim et soif, froid et chaleur, blessure, ivresse, peur, quand le moteur les porte. Une touche du corps compte parmi les deux touches du texte.
+
 **Sous-tâches Haiku** : compter les entrées par champ et par sens.
 
 **Critères d'acceptation**

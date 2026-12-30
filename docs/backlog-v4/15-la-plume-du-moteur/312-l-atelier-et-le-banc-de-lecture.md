@@ -10,7 +10,9 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Le vérificateur (dans les tests) : symboles et conditions connus, mots au lexique, aucune préposition mal placée devant un nom, aucune tournure qui affirme un fait qu'elle ne reçoit pas, écriture épicène quand le genre n'est pas donné.
 - Le compteur : pour chaque situation (sorte de fait × registre × conditions), combien de textes distincts la plume peut produire. Les situations sous le seuil sortent en liste : c'est la commande d'écriture de V4-314.
 - Le banc de lecture (`npm run plume:banc`), sans base ni modèle : rejoue des tours tirés à graine fixe (ou une partie du banc de partie entière, V4-262, quand il existe) et rend le taux de phrases déjà lues, heure par heure, sur l'équivalent de trois cents heures.
-- Une page de lecture pour l'auteur : cent tours au hasard, à lire d'un coup, pour juger du ton.
+- La page de lecture de V4-304 devient une commande du banc.
+
+- Reprendre la mesure de l'audit comme point de départ : 55 moules de phrase sur cent heures dans un même lieu, 99 % de moules déjà lus dans les dix heures. Le banc compte les **moules** (la phrase sans ses noms ni ses cases), pas seulement les textes.
 
 **Sous-tâches Haiku** : lancer le banc et reporter les chiffres dans le ticket.
 

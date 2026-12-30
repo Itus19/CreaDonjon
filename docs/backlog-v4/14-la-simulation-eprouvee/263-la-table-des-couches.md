@@ -11,8 +11,13 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Critères d'acceptation**
 - [ ] La table est complète, chaque ligne cite un fichier lecteur ou dit « aucun ».
-- [ ] Les verdicts « muette » sont présentés à l'auteur avec une recommandation.
+- [x] Les verdicts « muette » sont présentés à l'auteur avec une recommandation (aucune couche muette ; recommandation : n'en sortir aucune).
 
 **Dépend de.** V4-262 pour les comptes ; la lecture du code peut commencer avant.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket reste ouvert jusqu'au relevé de V4-262).
+- `specs/histoire-du-monde.md` §31 : la table des vingt-quatre couches, avec ce que chacune laisse au présent, ses lecteurs (fichiers), ce qu'on en voit, et un verdict.
+- **Aucune couche n'est muette** à la lecture du code : il n'y a donc pas de couche à sortir du pas d'après le présent, et pas de carte à poser. Quatre n'arrivent que par le récit (`terres`, `regnes`, `religions` hors pèlerins, `courants`) : trois tickets les branchent, V4-324, V4-325 et V4-326.
+- Une règle pour la suite (§31.5) : toute conception du thème dit par quel canal chaque fait nouveau arrive au jeu.
+- **Reste** : la colonne « en cent jours », quand V4-262 aura tourné ; une couche lue par le code mais sans effet mesuré sera rouverte.
+- **Limite** : les lecteurs ont été relevés par recherche de mots-clés sur les champs du présent, puis recoupés avec les sections « en jeu » de la spec. Un lecteur qui passe par une déstructuration peut manquer.
