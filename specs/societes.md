@@ -1856,6 +1856,8 @@ Sources : que la part des gens armés élargisse la voix est une thèse d'Andres
 | Les soldats démobilisés | les bandes par `licenciement` | §7.5 |
 | Les réfugiés | les migrations (`sim/migrations.ts`) | la ville qui reçoit les compte dans sa part « à l'écart » pendant dix ans, sans droits d'ici tant que `belonging` ne les ouvre pas (§2.6) : c'est un groupe `people`, avec son grief |
 
+**Précisions (V4-341).** Un État relit son impôt, son armée et l'ordre de ses postes tous les dix ans ; entre deux, l'histoire garde ce qu'il a décidé. Il paie autant de postes que son surplus en couvre, et tous si son trésor passe deux années de recette. Un pouvoir que personne n'écoute paie sa garde et son faste. Un groupe ne se plaint d'un impôt au grand jour qu'à partir d'un tort de 0,3. Le trésor mesuré : médiane de 4,8 à 9,6 années selon la graine, sous zéro 3 à 12 % du temps. Détail dans le ticket.
+
 ### 7.7 Le soin
 
 **Qui soigne** : cinq portes, fermées, chacune déduite pour une ville, comme les portes du secours (§5.5).

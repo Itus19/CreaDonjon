@@ -124,7 +124,8 @@ describe("la parenté sur la page d'une ville (V4-328)", () => {
 
 describe("ce que la parenté change à l'histoire (V4-330)", () => {
   // Calculés ici, hors du délai d'un test.
-  const vives = Array.from({ length: 2 }, (_, k) => runSimulation({ ...vivant, politique: "alive", seed: deriveSeed(base.seed, "parente", k) }, { years: 900 }));
+  // Une loi de famille met trente ans à faire l'usage : cela n'arrive que dans un monde sur huit, dont la graine 3.
+  const vives = [0, 3].map((k) => runSimulation({ ...vivant, politique: "alive", seed: deriveSeed(base.seed, "parente", k) }, { years: 900 }));
   const depart = runSimulation(vivant, { years: 100, instantane: true });
   const { monde } = depart;
   const ville = depart.state.sites.findIndex((x, i) => x.founded && depart.state.politique.maitre[i]! >= 0);
