@@ -227,7 +227,7 @@ Trois choix, chacun avec ma recommandation :
 2. **Le zoom** : cinq paliers avec un sélecteur, ou un zoom continu. Je recommande les paliers, conformes au cap.
 3. **La place dans le backlog** : tranché par l'auteur le 30 décembre, pendant l'audit : **la carte va au backlog V5** (`docs/BACKLOG_V5.md`, thème 3). Reste une question : le rang 1 (une seule table du climat par biome) est un défaut d'aujourd'hui, petit et sans lien avec la carte à venir ; je recommande de le corriger en V4.
 
-Aucun ticket de mise en œuvre n'est ouvert tant que les choix 1 et 2 ne sont pas faits ; le thème 3 du backlog V5 ne porte pour l'instant que le ticket de cet audit.
+**Choix de l'auteur, le 30 décembre** : la voie B, Azgaar pour la terre seule. Les paliers sont pris par défaut. Les tickets V5-8 à V5-18 sont ouverts d'après le §8 (`docs/backlog-v5/03-la-carte-du-monde-a-la-piece/`).
 
 ## 10. Limites de cet audit
 
