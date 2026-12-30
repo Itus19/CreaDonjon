@@ -20,6 +20,11 @@ import { serverRng } from "@/src/server/services/rng";
 import { loadMonsterBlocks, targetSaveBonus } from "@/src/server/services/participantSave";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { tailleDe, type Taille } from "@/src/core/rules/tailles";
+import { chargeDuSortRange } from "@/src/core/rules/glypheASort";
+import type { Ability } from "@/src/core/rules/abilities";
+import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -162,7 +167,10 @@ export async function frapperAvecLePiege(
 ): Promise<string[]> {
   const palier = palierDuPiege(p.piege, p.instance.palier) ?? p.piege.paliers[0]!;
   const v = p.victime;
-  const carac = palier.sauvegarde?.carac ?? null;
+  // V4-195 (Glyphe à sort) : le sort rangé joue à la place de l'explosion, sur qui déclenche.
+  const range = p.instance.sort?.range ? await chargeDuSortRangeEnBase(supabase, p.campaignId, p.instance.sort.range.cle) : null;
+  if (p.instance.sort?.range && !range) return [`${p.piege.nom} se déclenche, mais le sort qu'il garde (${p.instance.sort.range.nom}) est introuvable : le MJ tranche.`];
+  const carac: Ability | null = range ? range.carac : (palier.sauvegarde?.carac ?? null);
   let nom: string;
   let taille: Taille | null;
   let save: { mod: number; dice: readonly { count: number; faces: number }[] } | null = null;
@@ -182,7 +190,7 @@ export async function frapperAvecLePiege(
   const faits: string[] = [];
   if (reussitParSaTaille(palier, taille)) return [`${p.piege.nom} se déclenche sur ${nom}, trop grand pour en être gêné.`];
 
-  const { effects, durableEffects } = effetsDuPiege(p.piege, palier);
+  const { effects, durableEffects } = range ?? effetsDuPiege(p.piege, palier);
   const numbers: Record<string, number> = {};
   const saveDice: NonNullable<TriggerActorState["saveDice"]> = {};
   if (carac && save) {
@@ -192,13 +200,18 @@ export async function frapperAvecLePiege(
   const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
   const cle = v.kind === "pj" ? v.ctx.entityId : `participant:${v.ligne.id}`;
   const porteur = porteurs.find((x) => x.cle === cle) ?? (v.kind === "pj" ? { cle, nom, entityId: cle, participant: null, estPj: true } : { cle, nom, entityId: v.ligne.entity_id, participant: v.ligne, estPj: false });
+  // Le sort rangé : sa cible est qui déclenche (une zone ne touche qu'elle), contre sa CA pour une attaque de sort.
+  const ca = range ? (v.kind === "pj" ? v.ctx.sheet.ac.value : v.ligne.ac) : null;
+  if (ca !== null) numbers["ac"] = ca;
+  const s = p.instance.sort;
+  const nombresDuLanceur: Record<string, number> = range && s?.range ? { spell_save_dc: s.dd, spell_attack_bonus: s.range.attaque, "slot.level": s.range.niveau } : {};
   const joue = runEffectList({
     effects,
     durableEffects,
     actorId: "piege",
     targetIds: [cle],
     ctx: {
-      actors: { piege: { conditions: [], features: [], numbers: {} }, [cle]: { conditions: [], features: [], numbers, saveDice } },
+      actors: { piege: { conditions: [], features: [], numbers: nombresDuLanceur }, [cle]: { conditions: [], features: [], numbers, saveDice } },
       // V4-118 (H13) : l'état du bloc, s'il est là (plusieurs victimes d'un même déclenchement) ; sinon celui de l'instance lue.
       tablesDrawn: (p.bloc?.data.traps.find((t) => t.id === p.instance.id) ?? p.instance).tirages ?? {},
     },
@@ -225,7 +238,7 @@ export async function frapperAvecLePiege(
   const consequence = {
     ...consequenceVide(),
     degats: joue.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 ? [{ porteur: cle, montant: e.amount, type: e.damage_type ?? "" }] : [])),
-    poser: joue.applied.map((e) => ({ ...e, ruleKey: `piege-${p.piege.cle}` })),
+    poser: joue.applied.map((e) => ({ ...e, ruleKey: s?.range ? s.range.cle : `piege-${p.piege.cle}` })),
   };
   await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.callerId, combatId, porteurs: [porteur], consequence, avant: [], note: p.piege.nom, moteur: MOTEUR_DES_AFFLICTIONS });
   // Un état sans durée (À terre) : posé tel quel, comme un geste.
@@ -244,6 +257,21 @@ export async function frapperAvecLePiege(
       combatId: porteur.participant ? combatId : null,
     });
   }
+  if (s?.range) faits.push(`${p.piege.nom} libère ${s.range.nom} sur ${nom}.`);
   faits.push(...faitsDuPiege(nom, p.piege, joue.effects, joue.applied.flatMap((e) => e.conditions)));
   return faits;
+}
+
+/**
+ * V4-195 (Glyphe à sort) : la charge du sort rangé, lue sur sa fiche résolue dans le ruleset de la campagne (ses
+ * effets sur la cible, sans Concentration). Coût (QUOTAS) : la campagne et la fiche du sort (deux lectures).
+ * `null` : le sort n'a pas de charge jouable dans ce ruleset.
+ */
+async function chargeDuSortRangeEnBase(supabase: TypedClient, campaignId: string, cle: string): Promise<ReturnType<typeof chargeDuSortRange> | null> {
+  const partie = await getCampaignById(supabase, campaignId);
+  if (!partie) return null;
+  const blocs = await resolveEntryBlocksInRuleset(supabase, partie.ruleset_id, cle);
+  const lu = zEffectsBlockData.safeParse(blocs?.blocksByType.get("effects"));
+  if (!lu.success || lu.data.effects.length === 0) return null;
+  return chargeDuSortRange(lu.data);
 }

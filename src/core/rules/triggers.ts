@@ -476,7 +476,7 @@ export type EffectNode =
    * lanceur, avec ses chiffres : le DD de ses sorts (`dc`), le type de dégâts choisi et le nombre de d8 (`dice`,
    * selon l'emplacement). Le service l'écrit dans le bloc « Pièges » du lieu, réservé au MJ.
    */
-  | { action: "set_trap"; who: string; trap: string; dc: FormulaNode; damage_type: string; dice: FormulaNode }
+  | { action: "set_trap"; who: string; trap: string; dc: FormulaNode; damage_type: string; dice: FormulaNode; /** V4-195 (Glyphe à sort) : le glyphe range un sort que la phrase nomme. */ stores_spell?: true }
   /**
    * V4-116 (brique G3) — le voyage lointain du groupe (`travelers` voyageurs au
    * plus, lanceur compris) : vers un lieu connu (`familiarity` : la table de
@@ -616,7 +616,7 @@ export type ResolvedEffect =
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
   | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
   /** V4-195 (Glyphe de garde) : le DD et le nombre de d8 résolus avec les nombres du lanceur. */
-  | { action: "set_trap"; who: string; trap: string; dc: number; damage_type: string; dice: number }
+  | { action: "set_trap"; who: string; trap: string; dc: number; damage_type: string; dice: number; stores_spell?: true; /** Le niveau d'emplacement du glyphe, figé à la pose (glyphe à sort). */ level?: number }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -872,6 +872,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       dc: zFormulaNode,
       damage_type: z.string().regex(/^[a-z]{1,20}$/),
       dice: zFormulaNode,
+      stores_spell: z.literal(true).optional(),
     }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
@@ -1403,7 +1404,15 @@ function resolveEffect(
     case "set_trap":
       // V4-195 (Glyphe de garde) : le DD des sorts et les dés selon l'emplacement, lus dans les nombres du lanceur (bornés).
       return {
-        resolved: { ...effect, dc: Math.min(40, Math.max(1, Math.trunc(evalNumber(effect.dc, ctx, fired, rng)))), dice: Math.min(20, Math.max(1, Math.trunc(evalNumber(effect.dice, ctx, fired, rng)))) },
+        resolved: {
+          ...effect,
+          dc: Math.min(40, Math.max(1, Math.trunc(evalNumber(effect.dc, ctx, fired, rng)))),
+          dice: Math.min(20, Math.max(1, Math.trunc(evalNumber(effect.dice, ctx, fired, rng)))),
+          // V4-195 (Glyphe à sort) : le niveau d'emplacement du glyphe, qui borne le sort rangé.
+          ...(effect.stores_spell
+            ? { level: Math.trunc(evalNumber({ op: "ref", name: "slot.level" }, ctx, fired, rng)) }
+            : {}),
+        },
         branch: [],
       };
     case "end_effect": {
