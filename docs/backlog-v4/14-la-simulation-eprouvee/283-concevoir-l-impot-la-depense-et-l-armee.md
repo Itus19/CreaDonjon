@@ -21,6 +21,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Déjà là, à reprendre et non à refaire** (vérifié dans le backlog et le code le 30 décembre). Le trésor, la recette, la dette et les révoltes fiscales (`sim/monnaie.ts`, V4-232) ; les édits qui rapportent (V4-87) ; le tribut et la tutelle (`sim/guerres.ts`) ; l'armée de métier et l'ordre militaire comme trace et institution (V4-36, V4-39) ; les compagnies de mercenaires (V4-216) ; la part « qui porte les armes » des classes ; les péages et la fouille aux portes (V4-88).
 
+**Ajout du troisième passage (30 décembre).** Les suites de la guerre : occupation d'une ville prise, pillage, prisonniers et rançons, soldats démobilisés sans emploi, réfugiés (les migrations existent déjà : `sim/migrations.ts`).
+
 **Critères d'acceptation**
 - [ ] Chaque impôt dit sur quel groupe il pèse, et chaque dépense ce qu'elle change.
 - [ ] Trois façons de lever une armée sont décrites avec leurs effets sur le régime.

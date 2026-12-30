@@ -19,6 +19,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À rendre.** Une section de spec, le catalogue fermé, ce que le personnage en voit et peut en faire, et le découpage du code en tickets (numéros libres à ce moment-là ; ils attendent le banc V4-262).
 
+**Ajout du troisième passage (30 décembre).** La langue comme barrière : une nouvelle, une affiche ou une rumeur ne passe que vers qui la comprend ; les interprètes et les langues de commerce (posées par V4-269).
+
 **Critères d'acceptation**
 - [ ] Les voix d'une ville et qui les tient forment un catalogue fermé.
 - [ ] Un même fait arrive au personnage en deux versions selon la ville et la voix, et le fait vrai reste au journal (règle écrite pour un test).
