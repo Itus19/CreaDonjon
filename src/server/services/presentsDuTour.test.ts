@@ -23,15 +23,17 @@ let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 let effets: { payload: unknown }[];
 let atre: boolean;
-const ecritures = { effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+let personne: "tu" | "vous" | "il";
+const ecritures = { reglages: [] as unknown[], effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
 const echanges: unknown[] = [];
 let repondu: () => unknown;
 let parole: { texte: string; annonce?: string } | null;
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void ecritures.scenes.push(p.state) }));
+vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => (ecritures.reglages.push(1), { recit: { personne } }) }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: "taverne", name: "Le Fanal" }, { id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }].filter((e) => ids.includes(e.id)) }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: "taverne", name: "Le Fanal" }, { id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }, { id: PJ, name: "Edran" }].filter((e) => ids.includes(e.id)) }));
 vi.mock("@/src/server/repos/npcKnowledge", () => ({ listNpcKnowledge: async () => [] }));
 vi.mock("@/src/server/services/parolesDuTour", () => ({
   direLaParole: async (_s: unknown, _p: unknown, t: { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }) => (ecritures.tablees.push(t), parole),
@@ -81,11 +83,30 @@ beforeEach(() => {
   etats = [];
   effets = [];
   atre = false;
+  personne = "tu";
   evenements = [];
   for (const liste of Object.values(ecritures)) liste.length = 0;
 });
 
 describe("presentsDuTour", () => {
+  it("V4-319 — le geste du personnage ouvre le texte, à la personne de la partie, avec l'issue du jet", async () => {
+    scene.present = [{ entityId: PJ, zone: "engaged" }];
+    const texte = async (plus: object, i = 0) => {
+      evenements = [];
+      await presentsDuTour(supabase, { ...base, eventId: `g-${i}`, ...plus });
+      return lireLaSceneDite(evenements[0]?.payload.scene)?.texte ?? null;
+    };
+    expect(await texte({ text: "J'ouvre le coffre." })).toMatch(/^(?=.*(?<!\p{L})tu )(?=.*coffre)/iu);
+    personne = "il";
+    expect(await texte({ text: "J'ouvre le coffre." })).toMatch(/^(?=.*Edran)(?=.*coffre)/);
+    const detail = { intent: { kind: "skill_check", action_id: "sleight_of_hand" }, check: { total: 9, dc: 15, verdict: "fail" } };
+    expect((await texte({ text: "Je crochète la serrure.", detail }))!.match(/[.!]/g)!.length).toBeGreaterThanOrEqual(2);
+    // Rien de lu : rien de raconté, et le réglage de la partie n'est pas relu.
+    ecritures.reglages.length = 0;
+    expect((await texte({ text: "Frobnique." }, 1)) ?? "").not.toMatch(/Edran|frobnique/i);
+    expect(ecritures.reglages).toHaveLength(0);
+  });
+
   it("fait réagir la personne à qui l'on parle, sous le nom que le personnage lui connaît", async () => {
     const r = await presentsDuTour(supabase, base);
     expect(r.faits[0]).toMatch(/^Le vieux buveur .+, l'air .+\. Sa façon de parler : /);

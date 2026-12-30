@@ -5,6 +5,7 @@ import type { PresentsTires } from "@/src/core/rules/presentsDuTour";
 import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
+import type { GesteARaconter } from "@/src/core/plume/gesteDuPersonnage";
 import { cleDuTemps, direLaScene, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { lumiereAvecFlamme } from "@/src/core/plume/sensible";
@@ -25,10 +26,11 @@ const enMinutes = (t: GameTime) => (t.day * 24 + t.hour) * 60 + t.minute;
  * V4-226 — La scène dite par le moteur, à partir de ce qu'il vient de décider
  * pour ce tour. Le texte est pur (`texteDeScene.ts`) ; ici, les lectures.
  *
- * Coût (docs/QUOTAS.md) : rien pour un tour ordinaire. En entrant quelque part,
+ * Coût (docs/QUOTAS.md) : rien pour un tour sans geste ni nouveauté. En entrant quelque part,
  * le nom du lieu ; en entrant ou quand l'heure a changé, la météo (quatre
  * lectures) et ce qui se sent (une à trois, `ceQuiSeSent.ts`) ; le nom des
- * personnes parties, seulement s'il y en a.
+ * personnes parties, seulement s'il y en a. Quand le personnage a fait un geste
+ * (V4-319), le réglage de la partie ; son nom, à la troisième personne seulement.
  */
 export async function direLaSceneDuTour(
   supabase: TypedClient,
@@ -36,13 +38,15 @@ export async function direLaSceneDuTour(
   t: {
     graine: number;
     scene: SceneState;
-    gestes: PresentsTires["faits"];
+    gestesDesPresents: PresentsTires["faits"];
     presents: readonly { id: string; name: string }[];
     presences: number | null;
     reperes: readonly string[];
     /** Le plan de la pièce, quand on vient de le lire en y entrant. */
     plan: SpacePlan | null;
     phrases: readonly string[];
+    /** V4-319 : ce que le moteur a lu du geste, où que mène le personnage (`ici` : la pièce ou le lieu d'arrivée). */
+    gestes: (ici: string | null) => readonly GesteARaconter[];
     /** La scène dite au tour d'avant. */
     avant: SceneAuJournal | null;
   }
@@ -62,7 +66,10 @@ export async function direLaSceneDuTour(
     nommerLesNouvelles(supabase, { news: news.filter((n) => !deja.has(cle(n))), playerEntityId: p.playerEntityId, connus: t.presents }),
   ]);
   // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
-  const crue = mouvements.some((m) => m.change === "event") && parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit.violence_crue;
+  const gestes = t.gestes(p.entre && !scene.voyage ? (pieceCourante(scene) ?? lieu) : null);
+  const recit = gestes.length > 0 || mouvements.some((m) => m.change === "event") ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, p.campaignId)).recit : null;
+  const crue = recit?.violence_crue === true;
+  const nom = recit?.personne === "il" && gestes.length > 0 ? ((await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name ?? null) : null;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
   const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan }) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
@@ -80,9 +87,11 @@ export async function direLaSceneDuTour(
     reperes: t.reperes,
     presences: t.presences,
     mouvements: mouvements.map((m) => (m.change === "event" ? { ...m, nom: direLEvenement(m.nom, crue) } : m)),
-    gestes: t.gestes,
+    gestes: t.gestesDesPresents,
     phrases: t.phrases,
     sensible,
+    // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
+    ...(recit && (recit.personne !== "il" || nom !== null) ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
     dejaDites: avant?.tournures ?? [],
   });
   return { texte: dite?.texte ?? null, tournures: dite?.tournures ?? [], moment: scene.time, meteo: cleMeteo, nouvelles: news.map(cle) };

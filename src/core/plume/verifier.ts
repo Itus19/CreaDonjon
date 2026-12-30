@@ -22,6 +22,9 @@ const MOT_EN_TROP = /(?:(?<!\p{L})(?:à|au|aux|de|du|des|le|la|les)\s+|[dl]['’
 /** Le récit tient quelle que soit la personne du récit ; seule une réplique s'adresse à quelqu'un. */
 const ADRESSE = /(?<!\p{L})(?:tu|toi|te|ton|ta|tes|vous|votre|vos)(?!\p{L})/iu;
 
+/** « [pousses|poussez|pousse] » : les trois personnes du récit, dans une tournure du personnage seulement (V4-319). */
+const TROIS_PERSONNES = /\[[^[\]|]+\|[^[\]|]+\|[^[\]|]+\]/gu;
+
 const casesDe = (texte: string) => [...texte.matchAll(CASE)].map((m) => ({ emboite: m[1] === "#", cle: m[2]! }));
 
 /** Une ligne par faute, avec le nom de la tournure. Vide : tout va bien. */
@@ -41,9 +44,11 @@ export function verifierLesTournures(lots: readonly Lot<string>[], symboles: Rea
     const axes = (lot.si ?? []).map((c) => c.split(":")[0]!);
     if (new Set(axes).size < axes.length) fautes.push(`${lot.lot} : deux conditions sur le même axe, la tournure ne sortirait jamais`);
 
-    lot.textes.forEach((texte, i) => {
+    lot.textes.forEach((ecrit, i) => {
       const id = `${lot.lot}:${i}`;
-      if (lot.textes.indexOf(texte) < i) fautes.push(`${id} : déjà écrite dans ce lot`);
+      const texte = /^pc[._]/.test(lot.symbole) ? ecrit.replace(TROIS_PERSONNES, "…") : ecrit;
+      if (/[[\]|]/.test(texte)) fautes.push(`${id} : les trois personnes s'écrivent « [tu|vous|il] », dans une tournure du personnage`);
+      if (lot.textes.indexOf(ecrit) < i) fautes.push(`${id} : déjà écrite dans ce lot`);
       if (MOT_QUI_S_ACCROCHE.test(texte)) fautes.push(`${id} : une préposition ou un article devant une case`);
       if (MOT_EN_TROP.test(texte)) fautes.push(`${id} : une préposition ou un article devant une case qui a le sien ({de:x}, {a:x})`);
       if (!lot.symbole.startsWith("replique.") && ADRESSE.test(texte)) fautes.push(`${id} : s'adresse à quelqu'un hors d'une réplique`);
