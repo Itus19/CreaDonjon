@@ -3,7 +3,7 @@ import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
 import { lePartenaireSuit, profilDeLaLigne, selleApresUnePoussee } from "@/src/server/services/selleALaTable";
 import { z } from "zod";
 import type { Taille } from "@/src/core/rules/tailles";
-import { hauteurEnVol } from "@/src/core/rules/enVol";
+import { hauteurEnVol, MARQUE_SUSPENDU } from "@/src/core/rules/enVol";
 import { randomUUID } from "node:crypto";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import type { SaveRequestEffect } from "@/src/core/rules/saveRequest";
@@ -162,8 +162,12 @@ export async function moveParticipant(
   /** V4-132 (règles 2014) : un pas prudent, à la moitié de sa Vitesse ; pas un saut. */
   const prudent = params.prudent === true && !params.saut;
   let autrement: Exclude<AllureDuPas, "marche"> | null = params.allure !== undefined && params.allure !== "marche" ? params.allure : null;
+  /** V4-195 (Lévitation) : suspendue en l'air, elle passe au-dessus du vide peint. */
+  let suspendue = false;
   const enLAir = (c: unknown) => {
-    if (autrement === null && !params.saut && hauteurEnVol(c) !== null) autrement = "vol";
+    // V4-195 (Lévitation) : suspendue, elle ne vole pas : elle avance en prenant appui, comme si elle grimpait.
+    if (Array.isArray(c) && c.includes(MARQUE_SUSPENDU) && hauteurEnVol(c) !== null) suspendue = true;
+    if (autrement === null && !params.saut && hauteurEnVol(c) !== null) autrement = suspendue ? "escalade" : "vol";
   };
   /**
    * V4-182 — avant d'écrire : voler demande une vitesse de vol ; un saut ne va pas au-delà de sa portée.
@@ -176,7 +180,7 @@ export async function moveParticipant(
   const obstaclesDuPlan = async () => (obstaclesLus ??= await lireObstacles(supabase, combat.id));
   const verifierLaManiere = async (avant: Point | null, entite: string | null, budgetBrut: unknown): Promise<MoveResult | null> => {
     // V4-182 (esquisse A) : le vide peint ne se traverse ni ne se gagne à pied ; un saut ne peut pas y retomber.
-    if (avant && params.position && combat.status === "running" && autrement !== "vol") {
+    if (avant && params.position && combat.status === "running" && autrement !== "vol" && !suspendue) {
       const obstacles = await obstaclesDuPlan();
       if (params.saut ? auDessusDuVide(obstacles, params.position) : traverseLeVide(obstacles, avant, params.position)) return { ok: false, reason: "void" };
       // V4-182 (esquisse A) : un obstacle haut peint ne se saute pas ; un bas demandera Athlétisme DD 10 (après le saut).
@@ -345,7 +349,7 @@ export async function moveParticipant(
     // V4-182 (esquisse A) : l'eau peinte se nage, la paroi peinte se grimpe, sans choisir l'allure (un mètre de plus
     // par mètre sans la vitesse qui va avec) ; l'allure déjà choisie (Nager, Grimper) les paie déjà ; en vol, rien.
     const surLesCases = (k: "water" | "sheer" | "high", mode: "nage" | "escalade", v: number | undefined) =>
-      autrement === "vol" || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
+      autrement === "vol" || suspendue || autrement === mode || (v ?? 0) > 0 ? 0 : metresSurLesCases(obstacles, before, params.position!, k);
     const surcout =
       surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb) + surLesCases("high", "escalade", allure.vitesses.climb);
     // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.

@@ -1,14 +1,17 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { avecHauteur, chuteALaTable, hauteurEnVol } from "@/src/core/rules/enVol";
+import { avecHauteur, chuteALaTable, descenteDouceALaTable, hauteurEnVol, MARQUE_SUSPENDU } from "@/src/core/rules/enVol";
 import { rollDice } from "@/src/core/dice/roll";
-import { getCombatById, getCombatParticipantById, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
-import { spendMovementFor } from "@/src/server/services/turnBudgetWrite";
+import { spendMovementFor, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { serverRng } from "@/src/server/services/rng";
 import { vitessesSpecialesEnMetres } from "@/src/server/services/combatPositions";
@@ -70,9 +73,16 @@ export async function changerDeHauteur(
   const avant = hauteurEnVol(etats) ?? 0;
   const ctx = entityId ? await resolveCharacterActionContext(supabase, entityId, params.campaignId, params.locale) : null;
   const vol = ctx ? (vitessesSpecialesEnMetres(ctx.sheet).fly ?? 0) : null;
-  if (params.metres > 0 && vol !== null && vol <= 0) return { ok: false, reason: "no_fly" };
+  // V4-195 (Lévitation) : sans vitesse de vol, le sort la porte jusqu'à sa hauteur ; elle y est suspendue.
+  const levitation = ctx ? levitationDesEffets(ctx.activeEffects) : await levitationDeLaLigne(supabase, { campaignId: params.campaignId, participantId: params.participantId });
+  const suspendue = levitation !== null && (vol === null || vol <= 0);
+  if (params.metres > 0 && vol !== null && vol <= 0 && !suspendue) return { ok: false, reason: "no_fly" };
+  // Portée par le sort d'une autre créature : c'est son lanceur qui la monte ou la descend, avec son action (le MJ à la table).
+  const lanceurAutre = suspendue && levitation.source !== levitation.bearer ? levitation.source : null;
+  if (lanceurAutre && !callerIsGm) return { ok: false, reason: "not_yours" };
+  const metres = suspendue ? Math.min(params.metres, levitation.maxM) : params.metres;
 
-  const avec = avecHauteur(etats, params.metres);
+  const avec = avecHauteur(etats, metres, suspendue);
   const apres = hauteurEnVol(avec) ?? 0;
   const note = apres > 0 ? `${label} ${apres > avant ? "s'élève" : "descend"} à ${metresFr(apres)}` : `${label} se pose`;
   if (callerIsGm) {
@@ -89,6 +99,18 @@ export async function changerDeHauteur(
   // Monter ou descendre se paie en mètres de vol (un PJ ; le mouvement d'un monstre n'est pas compté à la table).
   let movement: { moved: number; speed: number; over: boolean } | null = null;
   const ecart = Math.abs(apres - avant);
+  if (suspendue && ecart > 0) {
+    // V4-195 (Lévitation) : sa propre Lévitation se paie sur son déplacement ; celle d'un autre, sur l'action du lanceur.
+    if (lanceurAutre) {
+      const lanceur = (await listCombatParticipants(supabase, combat.id)).find((l) => l.id === lanceurAutre.replace(/^participant:/, "") || (l.entity_id !== null && l.entity_id === lanceurAutre));
+      if (lanceur) await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { participantId: lanceur.id }, kind: "action", attacksPerAction: 1, callerIsGm, callerId: params.userId });
+    } else if (ctx) {
+      const marche = feetToPlanMetres(ctx.sheet.speed.value);
+      const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres: ecart, speedMetres: marche, callerIsGm });
+      if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : marche, over: spent.over };
+    }
+    return { ok: true, participantId: params.participantId, metres: apres, movement };
+  }
   if (ctx && vol && ecart > 0) {
     const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres: ecart, speedMetres: vol, callerIsGm });
     if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : vol, over: spent.over };
@@ -179,4 +201,48 @@ export async function resoudreLaChute(
     });
   }
   return { ok: true, participantId: ligne.id, metres: chute.metres, des: chute.des, total };
+}
+
+/** V4-195 (Lévitation) : l'effet qui porte la créature (`levitation.max_m`), sa hauteur, son lanceur et son porteur. */
+type Levitation = { maxM: number; source: string; bearer: string };
+
+function levitationDesEffets(effets: readonly Pick<ActiveDurableEffect, "modifiers" | "source" | "bearer">[]): Levitation | null {
+  for (const e of effets) {
+    const m = e.modifiers.find((x) => x.target === "levitation.max_m" && typeof x.value === "number");
+    if (m && typeof m.value === "number" && m.value > 0) return { maxM: m.value, source: e.source, bearer: e.bearer };
+  }
+  return null;
+}
+
+/** La Lévitation d'une créature sans fiche (sa ligne de combat). Coût (QUOTAS) : une lecture de ses effets. */
+export async function levitationDeLaLigne(supabase: TypedClient, p: { campaignId: string; participantId: string }): Promise<Levitation | null> {
+  const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [p.participantId] });
+  return levitationDesEffets(lignes.flatMap((r) => effectFromRow(r, `participant:${p.participantId}`) ?? []));
+}
+
+/**
+ * V4-195 (Lévitation) — au début de chaque tour : la créature suspendue dont la Lévitation est finie redescend
+ * doucement au sol (sa hauteur et sa suspension partent, sans chute). Rend les phrases du journal.
+ * Coût (QUOTAS) : rien sans ligne suspendue (lue dans les lignes déjà lues) ; sinon une lecture de leurs effets,
+ * une écriture par créature posée.
+ */
+export async function descentesDouces(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; actorUserId: string },
+): Promise<string[]> {
+  const suspendues = p.lignes.filter((l) => etatsDe(l.conditions).includes(MARQUE_SUSPENDU));
+  if (suspendues.length === 0) return [];
+  const pj = (l: CombatParticipantRow) => (l.entity_id !== null && p.pcEntityIds.has(l.entity_id) ? l.entity_id : null);
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: suspendues.flatMap((l) => pj(l) ?? []), participantIds: suspendues.map((l) => l.id) });
+  const phrases: string[] = [];
+  for (const l of suspendues) {
+    const cle = pj(l) ?? `participant:${l.id}`;
+    const siens = rows.filter((r) => (pj(l) !== null && r.entity_id === pj(l)) || r.combat_participant_id === l.id).flatMap((r) => effectFromRow(r, cle) ?? []);
+    const posee = descenteDouceALaTable(etatsDe(l.conditions), levitationDesEffets(siens) !== null);
+    if (!posee) continue;
+    const note = `${l.label} redescend doucement au sol : la Lévitation a pris fin`;
+    await patchCombatParticipant(supabase, { participantId: l.id, patch: { conditions: posee }, actorUserId: p.actorUserId, note });
+    phrases.push(note);
+  }
+  return phrases;
 }

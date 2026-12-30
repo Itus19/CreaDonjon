@@ -1,6 +1,7 @@
 import "server-only";
 import { marquesDeSoinsEteintes, soinsBloques } from "@/src/core/rules/soinsBloques";
 import { effondrerLesZonesDe, eteindreLesFeuxDe } from "@/src/server/services/toileEnFeu";
+import { descentesDouces } from "@/src/server/services/volALaTable";
 import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
 import { offrirLaReapparition, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -210,6 +211,8 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
           ...(await eteindreLesFeuxDe(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: participants, pcEntityIds, callerIsGm: true, ligneId: entrantId })).phrases,
           // Et la toile qu'il a posée sans appui s'effondre : son sort prend fin.
           ...(await effondrerLesZonesDe(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: participants, pcEntityIds, callerIsGm: true, ligneId: entrantId })),
+          // V4-195 (Lévitation) : la créature suspendue dont le sort est fini redescend doucement au sol.
+          ...(await descentesDouces(supabase, { campaignId: combat.campaign_id, lignes: participants, pcEntityIds, actorUserId: params.actorUserId })),
         ];
         if (eteints.length > 0) {
           await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: eteints.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });

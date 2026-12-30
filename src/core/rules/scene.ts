@@ -1037,7 +1037,7 @@ export const zSceneState = z.object({
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))
     .optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
-  enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
+  enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000), levitation: z.literal(true).optional() })).optional(),
   milieu: z.record(z.string(), zEtatDuMilieu).optional(),
   milieuPose: zMilieuPose.optional(),
   objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),

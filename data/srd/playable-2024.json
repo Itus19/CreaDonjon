@@ -18420,18 +18420,6 @@
       ]
     }
   },
-  "levitate": {
-    "_regle": "V4-194 — Lévitation : ce que l'effet décrit ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "monte verticalement d’un maximum de 6 m et y reste, en suspension",
-          "missing": "La sauvegarde de Constitution d'une cible non consentante se joue (comme Agrandissement) ; l'altitude n'est pas sur le plan : la hauteur et le déplacement en prenant appui se jouent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "sleet-storm": {
     "_regle": "V4-194 — Tempête de neige (sort, niveau 3, concentration 1 minute) : un Cylindre de 6 m de rayon et 12 m de haut en un point à 45 m ; Visibilité nulle, Terrain difficile ; qui y entre pour la première fois d'un tour ou y commence son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108).",
     "activation": {

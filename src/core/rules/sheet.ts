@@ -591,6 +591,8 @@ export interface DerivedSheet {
   opportunityHit?: { speedZero: boolean; moveHalf: boolean };
   /** V4-197 (Ange vengeur, cible `fly.hover`) : son vol est stationnaire, il ne tombe pas À terre ou Neutralisé en l'air. */
   hover?: true;
+  /** V4-195 (Lévitation, cible `levitation.max_m`) : la hauteur où le sort la porte (mètres), sans vitesse de vol. */
+  levitationMaxM?: number;
   /** V4-197 (Chaos maîtrisé, cible `table.choose_of_two`) : une table qui le permet (`roll_table.choice_if`) se tire deux fois, l'un gardé. */
   doubleTirageDeTable?: true;
   /** V4-197 (Révélation incarnée : Déplacement sinueux) : se dégager d'une empoignade sans jet ni action, pour 1,50 m de déplacement (cible `escape.by_movement`). */
@@ -1483,6 +1485,8 @@ export function characterSheet(
   const doubleTirageDeTable = drapeau("table.choose_of_two");
   const evasionParLeDeplacement = drapeau("escape.by_movement");
   const unseenByDarkvision = drapeau("sight.unseen_by_darkvision");
+  let levitationMaxM = 0;
+  for (const m of allModifiers) if (m.target === "levitation.max_m" && (m.op === "set" || m.op === "max") && typeof m.value === "number") levitationMaxM = Math.max(levitationMaxM, m.value);
   const teleportCompanions: Record<string, number> = {};
   for (const m of allModifiers) {
     if (!m.target.startsWith("teleport_companions.") || (m.op !== "set" && m.op !== "max") || typeof m.value !== "number") continue;
@@ -1651,7 +1655,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(levitationMaxM > 0 ? { levitationMaxM } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
