@@ -19,7 +19,7 @@ export function passagesDeLaScene(scene: SceneState): ReadonlySet<GenreDePassage
 }
 
 /** Les raisons qui tombent quand la foire comble le manque ; la monnaie et la politique de l'État, elles, restent vraies. */
-const RAISONS_DU_MANQUE: ReadonlySet<RaisonDePrix> = new Set(["guerre", "loin", "manque"]);
+const RAISONS_DU_MANQUE: ReadonlySet<RaisonDePrix> = new Set(["guerre", "bande", "embargo", "loin", "manque"]);
 
 function coteDuPassage(d: DenreeAuMarche, famille: FamilleDeDenree, genres: ReadonlySet<GenreDePassage>): DenreeAuMarche {
   // V4-87 : ni la foire ni la foule ne touchent un prix officiel ou une denrée interdite.
@@ -45,7 +45,9 @@ export function marcheAvecPassages(marche: Marche, genres: ReadonlySet<GenreDePa
 }
 
 /** Le commerce du monde vu de la scène : la ville où l'on est vit sa foire ou reçoit ses réfugiés, les autres gardent leur cours. */
-export function commerceDeLaScene(commerce: CommerceDuMonde, scene: SceneState, siteId: string | null): CommerceDuMonde {
+export function commerceDeLaScene(duMonde: CommerceDuMonde, scene: SceneState, siteId: string | null): CommerceDuMonde {
+  // V4-289 : une bande que le personnage a dispersée ne pille plus, sans attendre que l'année tourne.
+  const commerce = duMonde.apresLesFaits(scene.faitsQuiPesent ?? []);
   const genres = passagesDeLaScene(scene);
   if (!siteId || !(genres.has("foire") || genres.has("refugies"))) return commerce;
   const familleDe = (cle: string) => DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;

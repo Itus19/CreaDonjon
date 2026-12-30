@@ -201,13 +201,13 @@ export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string
  */
 export function offresAuCatalogue(carte: CarteAuMarche | null): TradeOfferEntry[] {
   if (!carte) return [];
-  const ecarts = new Map(carte.ecarts.map((e) => [e.famille, e.raison]));
+  const ecarts = new Map(carte.ecarts.map((e) => [e.famille, e]));
   return tradeOffersFromPriceList(carte.offers, TRADE_LODGING_TERMS_FR).map((entree, i) => {
     const famille = familleDeLOffre(carte.offers[i]);
     const maigre = carte.nature?.raretes.get(carte.offers[i].id);
     if (maigre) return { ...entree, raisonDuPrix: faitDeLaReserveFr(maigre) };
-    const raison = famille ? ecarts.get(famille) : undefined;
-    if (!famille || !raison || (raison === "abonde" && entree.priceCp < COIN_VALUE_CP.gp)) return entree;
-    return { ...entree, raisonDuPrix: faitDuPrixFr(famille, raison) };
+    const ecart = famille ? ecarts.get(famille) : undefined;
+    if (!famille || !ecart || (ecart.raison === "abonde" && entree.priceCp < COIN_VALUE_CP.gp)) return entree;
+    return { ...entree, raisonDuPrix: faitDuPrixFr(famille, ecart.raison, ecart.coupure) };
   });
 }

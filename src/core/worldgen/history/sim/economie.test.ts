@@ -43,11 +43,11 @@ const richesseEn = (world: AbstractWorld, annee: number, ville: number) => {
 };
 
 describe("le commerce", () => {
-  it("un lien entre deux États en guerre est fermé ; une guerre ailleurs, un port abîmé, l'embargo le divisent par deux", () => {
+  it("un lien entre deux États en guerre est fermé ; une guerre ailleurs, un port abîmé le divisent par deux ; l'embargo le ferme (V4-289)", () => {
     expect(ouvertureDuLien(true, true, false, false)).toBe(0);
     expect(ouvertureDuLien(false, false, false, false)).toBe(1);
     expect(ouvertureDuLien(false, true, true, false)).toBe(0.25);
-    expect(ouvertureDuLien(false, false, false, true)).toBe(0.5);
+    expect(ouvertureDuLien(false, false, false, true)).toBe(0);
   });
 
   it("le volume suit le modèle gravitaire et baisse de moitié à 80 km", () => {

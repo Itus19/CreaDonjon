@@ -104,14 +104,24 @@ describe("l'abondance d'une famille dans une ville", () => {
     expect(guerre.origine("ile", "salt")).toBeNull();
   });
 
-  it("une guerre ailleurs, un siège, un port abîmé, un embargo resserrent les routes", () => {
+  it("une guerre ailleurs, un port abîmé resserrent les routes ; un siège, un embargo les ferment", () => {
     const w = monde([ville("cote", "grassland", { cote: true, etat: "s-a" }), ville("ile", "grassland", { etat: "s-b" })], [route("cote", "ile", 60, "sea")], ["s-a", "s-b", "s-c"]);
     const valeur = (present: Parameters<typeof calculerAbondance>[1]) => calculerAbondance(w, present).valeur("ile", "salt");
     const paix = valeur({});
     expect(valeur({ present: { guerres: [[["s-a"], ["s-c"]]] } })).toBeCloseTo(paix - 1);
     expect(valeur({ present: { portsAbimes: new Set(["cote"]) } })).toBeCloseTo(paix - 1);
-    expect(valeur({ present: { embargos: [["s-b", "s-a"]] } })).toBeCloseTo(paix - 1);
+    expect(calculerAbondance(w, { present: { embargos: [["s-b", "s-a"]] } }).niveau("ile", "salt")).toBe("penurie");
     expect(calculerAbondance(w, { present: { assiegees: new Set(["ile"]) } }).niveau("ile", "salt")).toBe("penurie");
+  });
+
+  it("une bande qui pille coûte un cran au moins sur sa route, et la ville le retrouve quand elle n'est plus là (V4-289)", () => {
+    const w = monde([ville("cote", "grassland", { cote: true }), ville("terres", "grassland")], [route("cote", "terres", 60)]);
+    const sel = (part?: number, mer = false) => calculerAbondance(w, { present: part === undefined ? {} : { bandes: [{ id: "b", genre: "brigands", chef: "Maud", effectif: 40, mer, origine: "cote", vers: ["terres"], part }] } }).valeur("terres", "salt");
+    expect(sel(0)).toBeCloseTo(sel() - 1);
+    expect(sel(0.3)).toBeCloseTo(sel() - 1 + Math.log2(0.7));
+    // Des pirates ne tiennent pas une route de terre.
+    expect(sel(0.3, true)).toBe(sel());
+    expect(calculerAbondance(w).chemin("terres", "salt")).toEqual(["terres", "cote"]);
   });
 
   it("la famine fait tomber les denrées qui se mangent, moins quand elle est finie", () => {

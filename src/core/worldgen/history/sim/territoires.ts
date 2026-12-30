@@ -9,7 +9,7 @@ import type { HistoryEvent } from "../simulate";
  */
 
 /** Une bande ne ferme jamais un lien : au pire, il garde sept dixièmes de son passage. */
-const PRESSION_MAX = 0.3;
+export const PRESSION_MAX = 0.3;
 /** Ce que chaque membre arrête de passage en un an. */
 const TRAFIC_PAR_TETE = 20;
 
