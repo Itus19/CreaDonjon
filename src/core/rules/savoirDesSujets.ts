@@ -317,6 +317,10 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
       return rumeursConnues(present, new Set()).map((r): Etape => ({ rang: rangDe(r.deedId), couche: "ouverte", sorte: "oui_dire", dit: `Voici le bruit qui court : ${r.claim}.`, nomme: [], effet: { genre: "reputation", deedId: r.deedId } }));
     case "family":
       return f.proches.map((k, i): Etape => ({ rang: rangDe(k.id), couche: i === 0 ? "ouverte" : "reservee", sorte: i === 0 ? "renseigner" : "se_confier", dit: `J'ai ma famille ici : ${k.label}.`, nomme: [], proche: k }));
+    case "offer":
+    case "ask":
+      // V4-275 : `monnaieDuSavoir.ts` en dresse la liste et y répond.
+      return [];
     case "quest":
       // Aucune réponse de conversation : demander du travail joue le tour, et `quetesDuTour` (V4-24) offre, refuse ou n'a rien.
       return [];

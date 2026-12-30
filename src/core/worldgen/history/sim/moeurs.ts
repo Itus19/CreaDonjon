@@ -8,6 +8,7 @@ import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
 import { penchantsDesPeuples, type PenchantDuPeuple } from "../../penchants";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, PENCHANT_DES_VALEURS } from "../../valeurs";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -42,6 +43,10 @@ export interface MoeursSim {
   peuples: number[];
   /** V4-49 — les usages de l'intime (`NB_INTIMES` valeurs par ville) ; absents d'un instantané plus ancien. */
   intimes?: number[];
+  /** V4-270 — les dix-huit valeurs nouvelles (`NB_NOUVELLES_VALEURS` par ville) ; absentes d'un instantané plus ancien. */
+  valeurs?: number[];
+  /** V4-270 — celles que chaque peuple a tirées au départ (`monde.peupleIds`). */
+  valeursDesPeuples?: number[];
 }
 
 export interface TravailMoeurs {
@@ -62,6 +67,11 @@ export interface TravailMoeurs {
   deltaIntime: Float64Array;
   courantIntime: Float64Array;
   avantIntimes: Float64Array;
+  /** V4-270 — les mêmes tableaux, pour les valeurs nouvelles. */
+  arriveesValeurs: Float64Array;
+  deltaValeurs: Float64Array;
+  courantValeurs: Float64Array;
+  avantValeurs: Float64Array;
 }
 
 /** Un peuple tire chaque axe entre −0,8 et 0,8 ; une ville s'écarte de ses peuples de 0,15 au plus au départ. */
@@ -100,6 +110,17 @@ const ATTRAIT_DES_MOEURS = 0.002;
 /** Vers quoi les mœurs tirent chaque axe de l'intime : `[axe des mœurs, poids]`, à plat pour la boucle. */
 const PENCHANTS = INTIMATE_AXES.map((axe) => MORES_AXES.flatMap((m, a) => (PENCHANT_DES_MOEURS[axe][m] === undefined ? [] : [[a, PENCHANT_DES_MOEURS[axe][m]] as const])));
 const [AXE_LIBERTE, AXE_OUVERTURE, AXE_FORCE] = [1, 2, 5];
+/** V4-270 — les valeurs nouvelles bougent plus lentement : la couche les passe tous les dix ans, dix ans d'un coup (§1.15). */
+export const PAS_DES_VALEURS = 10;
+/** V4-270 — au rattrapage d'un monde plus ancien, la part de ce que ses mœurs et son intime font attendre ; le reste est un tirage du peuple. */
+const PART_ATTENDUE = 0.4;
+/** Vers quoi les dix valeurs d'avant tirent chaque valeur nouvelle : `[rang parmi les dix, poids]`, à plat pour la boucle. */
+const PENCHANTS_VALEURS = NOUVELLES_VALEURS.map((v) =>
+  Object.entries(PENCHANT_DES_VALEURS[v]).map(([axe, poids]) => {
+    const m = (MORES_AXES as readonly string[]).indexOf(axe);
+    return [m >= 0 ? m : NB_AXES + (INTIMATE_AXES as readonly string[]).indexOf(axe), poids!] as const;
+  })
+);
 
 const borne = (v: number) => (v < -1 ? -1 : v > 1 ? 1 : v);
 
@@ -131,7 +152,56 @@ export function moeursInitiales(world: AbstractWorld, monde: MondeSim, state: Wo
       villes[i * NB_AXES + a] = borne(v + ECART_DE_DEPART * (2 * tirage(graine, 2_000_000 + i, a) - 1));
     }
   }
-  return { villes, peuples, intimes: intimesInitiaux(world, monde, state, villes, penchants) };
+  const intimes = intimesInitiaux(world, monde, state, villes, penchants);
+  return { villes, peuples, intimes, ...valeursInitiales(world, monde, state, villes, intimes, penchants, false) };
+}
+
+/**
+ * V4-270 (specs/societes.md §1.2) — ce que les dix valeurs d'avant de la ville
+ * `i` font attendre de la valeur nouvelle `a` (−1 à 1). `intimes` absent : les
+ * mœurs seules.
+ */
+function attenduDesValeurs(villes: ArrayLike<number>, intimes: ArrayLike<number> | undefined, i: number, a: number): number {
+  let v = 0;
+  for (const [axe, poids] of PENCHANTS_VALEURS[a]) v += poids * (axe < NB_AXES ? villes[i * NB_AXES + axe] : (intimes?.[i * NB_INTIMES + axe - NB_AXES] ?? 0));
+  return borne(v);
+}
+
+/**
+ * V4-270 — les valeurs nouvelles au départ : chaque peuple les tire (entre
+ * −0,8 et 0,8, penchées par son milieu), une ville naît avec celles de ses
+ * peuples, à 0,15 près. `ancien` : un instantané plus ancien les reçoit à son
+ * premier passage, 60 % du tirage du peuple, 40 % de ce que ses mœurs et son
+ * intime font attendre. Une graine propre : aucun tirage d'avant ne bouge.
+ */
+export function valeursInitiales(world: AbstractWorld, monde: MondeSim, state: WorldSimState, villes: readonly number[], intimes: readonly number[] | undefined, penchants: readonly PenchantDuPeuple[] | null, ancien: boolean): { valeurs: number[]; valeursDesPeuples: number[] } {
+  const graine = graineDeLAnnee(world.seed, "moeurs", "-1:valeurs");
+  const V = NB_NOUVELLES_VALEURS;
+  const K = monde.peupleIds.length;
+  const p = state.population;
+  const tirer = (cle: number, a: number) => TIRAGE_DU_PEUPLE * (2 * tirage(graine, cle, a) - 1);
+  const valeursDesPeuples = new Array<number>(K * V);
+  for (let k = 0; k < K; k++) for (let a = 0; a < V; a++) valeursDesPeuples[k * V + a] = borne(tirer(k, a) + (penchants?.[k]!.valeurs[a] ?? 0));
+  const valeurs = new Array<number>(monde.siteIds.length * V);
+  for (let i = 0; i < monde.siteIds.length; i++) {
+    const habitee = state.sites[i].founded;
+    for (let a = 0; a < V; a++) {
+      let v = 0;
+      for (let k = 0; k <= K; k++) {
+        const part = habitee ? (p.parts[i * p.nbParts + k] ?? 0) : k === monde.peuple[i] ? 1 : 0;
+        if (part > 0) v += part * (k < K ? valeursDesPeuples[k * V + a] : tirer(1_000_000 + monde.region[i], a));
+      }
+      const depart = ancien ? (1 - PART_ATTENDUE) * v + PART_ATTENDUE * attenduDesValeurs(villes, intimes, i, a) : v;
+      valeurs[i * V + a] = borne(depart + ECART_DE_DEPART * (2 * tirage(graine, 2_000_000 + i, a) - 1));
+    }
+  }
+  return { valeurs, valeursDesPeuples };
+}
+
+/** V4-270 — un instantané écrit avant les valeurs nouvelles les reçoit d'après ses peuples, ses mœurs et son intime. */
+export function completerLesValeurs(world: AbstractWorld, monde: MondeSim, state: WorldSimState): void {
+  const m = state.moeurs;
+  if (m && m.valeurs === undefined) Object.assign(m, valeursInitiales(world, monde, state, m.villes, m.intimes, null, true));
 }
 
 /** Ce que les mœurs de la ville `i` font attendre d'un axe de l'intime (−1 à 1). */
@@ -185,6 +255,10 @@ export function travailMoeurs(monde: MondeSim, state: WorldSimState): TravailMoe
     deltaIntime: new Float64Array(NB_INTIMES),
     courantIntime: new Float64Array(monde.regionIds.length * NB_INTIMES),
     avantIntimes: new Float64Array(n * NB_INTIMES),
+    arriveesValeurs: new Float64Array(state.moeurs ? n * NB_NOUVELLES_VALEURS : 0),
+    deltaValeurs: new Float64Array(NB_NOUVELLES_VALEURS),
+    courantValeurs: new Float64Array(monde.regionIds.length * NB_NOUVELLES_VALEURS),
+    avantValeurs: new Float64Array(n * NB_NOUVELLES_VALEURS),
   };
 }
 
@@ -200,6 +274,7 @@ export function melangerMoeurs(state: WorldSimState, vers: number, depuis: numbe
   if (m === undefined || poidsVers + partis <= 0) return;
   meler(m.villes, NB_AXES, vers, depuis, poidsVers, partis);
   if (m.intimes) meler(m.intimes, NB_INTIMES, vers, depuis, poidsVers, partis);
+  if (m.valeurs) meler(m.valeurs, NB_NOUVELLES_VALEURS, vers, depuis, poidsVers, partis);
 }
 
 /** Les migrants de l'année, partis de `i` vers `j`. */
@@ -208,6 +283,8 @@ export function accueillirMoeurs(state: WorldSimState, t: TravailMoeurs | undefi
   if (m === undefined || t === undefined) return;
   for (let a = 0; a < NB_AXES; a++) t.arrivees[j * NB_AXES + a] += m.villes[i * NB_AXES + a] * venus;
   if (m.intimes) for (let a = 0; a < NB_INTIMES; a++) t.arriveesIntimes[j * NB_INTIMES + a] += m.intimes[i * NB_INTIMES + a] * venus;
+  // Un travail plus ancien que les valeurs (un test) n'a pas leurs tableaux : elles ne voyagent pas.
+  if (m.valeurs && t.arriveesValeurs.length > 0) for (let a = 0; a < NB_NOUVELLES_VALEURS; a++) t.arriveesValeurs[j * NB_NOUVELLES_VALEURS + a] += m.valeurs[i * NB_NOUVELLES_VALEURS + a] * venus;
 }
 
 /** Les arrivées de l'année se mêlent aux mœurs de `j`. */
@@ -222,6 +299,7 @@ export function appliquerArriveesMoeurs(state: WorldSimState, t: TravailMoeurs |
   };
   fondre(m.villes, t.arrivees, NB_AXES);
   if (m.intimes) fondre(m.intimes, t.arriveesIntimes, NB_INTIMES);
+  if (m.valeurs && t.arriveesValeurs.length > 0) fondre(m.valeurs, t.arriveesValeurs, NB_NOUVELLES_VALEURS);
 }
 
 /** V4-49 — un axe de l'intime d'une ville (−1 à 1), 0 sans cette couche. */
@@ -286,7 +364,10 @@ export function facteurDeRevolte(liberte: number, ecart: number): number {
 
 export function stepMoeurs(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailMoeurs): void {
   const m = state.moeurs;
-  if (m === undefined || (year - state.startYear) % PAS_DES_MOEURS !== 0) return;
+  if (m === undefined) return;
+  // V4-270 : les valeurs nouvelles d'abord, sur les mœurs du début de l'année, avec leur propre graine.
+  if (m.valeurs && (year - state.startYear) % PAS_DES_VALEURS === 0) stepValeurs(state, m, year, monde, t);
+  if ((year - state.startYear) % PAS_DES_MOEURS !== 0) return;
   const A = NB_AXES;
   const n = monde.siteIds.length;
   const v = t.avant;
@@ -377,9 +458,74 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
   }
 }
 
+/**
+ * V4-270 (specs/societes.md §1.2) — la dérive des valeurs nouvelles, tous les
+ * dix ans, dix ans d'un coup : mêmes chemins que les mœurs (courant de la
+ * région, inflexion de la ville, retour à la mesure, voisines reliées, tutelle,
+ * crainte qui raidit), et l'attrait lent de ce que les mœurs et l'intime font
+ * attendre. Les traces poussent dans `reponses.ts`, les migrants dans
+ * `migrations.ts`. Graine propre (`année:valeurs`) : rien d'autre ne bouge.
+ */
+function stepValeurs(state: WorldSimState, m: MoeursSim, year: number, monde: MondeSim, t: TravailMoeurs): void {
+  const graine = graineDeLAnnee(monde.graine, "moeurs", `${year}:valeurs`);
+  const V = NB_NOUVELLES_VALEURS;
+  const n = monde.siteIds.length;
+  const valeurs = m.valeurs!;
+  const w = t.avantValeurs;
+  w.set(valeurs);
+  const mv = m.villes;
+  const pop = state.population.pop;
+  const maitre = state.politique.maitre;
+  const relation = state.politique.relation;
+  const r = state.religions;
+  const h = PAS_DES_VALEURS;
+  const bruit = (cle: number, k: number) => (tirage(graine, cle, k) + tirage(graine, cle, k + 1) - 1) * Math.sqrt(6);
+  for (let g = 0; g < monde.regionIds.length; g++) for (let a = 0; a < V; a++) t.courantValeurs[g * V + a] = COURANT * bruit(1_000_000 + g, 2 * a);
+  const foiDe = (i: number) => (!state.sites[i].founded ? -2 : r ? religionPremiere(r, i) : -1);
+  for (let i = 0; i < n; i++) {
+    const foi = foiDe(i);
+    if (foi === -2) continue;
+    const d = t.deltaValeurs;
+    d.fill(0);
+    const e = maitre[i] ?? -1;
+    const passage = state.economie.ouverture[i] * (1 + 0.5 * mv[i * NB_AXES + AXE_OUVERTURE]);
+    const voisins = monde.voisins[i];
+    for (let q = 0; q < voisins.length; q++) {
+      const j = voisins[q];
+      if (!state.sites[j].founded) continue;
+      const f = maitre[j] ?? -1;
+      const poids = (t.proximite[i][q] * pop[j]) / (pop[i] + pop[j] + 1);
+      const craint = e >= 0 && f >= 0 && e !== f && relation[e][f] < CRAINTE;
+      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && foiDe(j) === foi ? MEME_FOI : 1);
+      for (let a = 0; a < V; a++) d[a] += pas * (w[j * V + a] - w[i * V + a]);
+    }
+    const siege = e >= 0 ? state.states[e] : undefined;
+    const c = siege ? (t.indiceDe.get(siege.capitales[siege.capitales.length - 1]?.[1] ?? siege.capitalSiteId) ?? -1) : -1;
+    if (c >= 0 && c !== i && state.sites[c].founded) {
+      const memoire = state.politique.maitres[i];
+      const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;
+      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && year - depuis < RAIDEUR_ANNEES && monde.peuple[c] !== monde.peuple[i];
+      if (!conquise) for (let a = 0; a < V; a++) d[a] += TUTELLE * (w[c * V + a] - w[i * V + a]);
+    }
+    const inflexion = Math.floor(tirage(graine, i, 0) * V);
+    const inflexionIci = INFLEXION * (1 + SEUL_AU_MONDE * monde.isolement[i]) * bruit(i, 1);
+    const elan = oubliDeLaVille(state, monde, i);
+    for (let a = 0; a < V; a++) {
+      const k = i * V + a;
+      const hasard = t.courantValeurs[monde.region[i] * V + a] + (a === inflexion ? inflexionIci : 0);
+      valeurs[k] = borne(w[k] + elan * (h * (d[a] - RETOUR * w[k] + ATTRAIT_DES_MOEURS * (attenduDesValeurs(mv, m.intimes, i, a) - w[k])) + hasard));
+    }
+  }
+}
+
 /** Les mœurs à plat de rang `i` (une ville, un peuple), en dixièmes. */
 export function moresAuRang(valeurs: readonly number[], i: number): Mores {
   return Array.from({ length: NB_AXES }, (_, a) => Math.round(10 * (valeurs[i * NB_AXES + a] ?? 0)) || 0) as Mores;
+}
+
+/** V4-270 — les dix-huit valeurs nouvelles de rang `i` (une ville, un peuple), en dixièmes. */
+export function valuesAuRang(valeurs: readonly number[], i: number): number[] {
+  return Array.from({ length: NB_NOUVELLES_VALEURS }, (_, a) => Math.round(10 * (valeurs[i * NB_NOUVELLES_VALEURS + a] ?? 0)) || 0);
 }
 
 /** V4-49 — les usages de l'intime de la ville `i`, en dixièmes. */

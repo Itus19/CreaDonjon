@@ -15,7 +15,7 @@ import { eventId, idOf } from "./journal";
 import type { MondeSim } from "./monde";
 import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
-import { intimatesAuRang, moresAuRang } from "./moeurs";
+import { intimatesAuRang, moresAuRang, valuesAuRang } from "./moeurs";
 import { passagesDe } from "./passages";
 import { sousEmbargo } from "./economie";
 import { resteDeLaBande } from "./mesures";
@@ -251,6 +251,9 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
   const intimates: NonNullable<HistorySummary["present"]>["intimates"] =
     intimes && monde.siteIds.flatMap((siteId, i) => (state.sites[i].founded ? [[siteId, intimatesAuRang(intimes, i)] as [string, ReturnType<typeof intimatesAuRang>]] : []));
 
+  // V4-270 : les valeurs nouvelles, par peuple, par État (sa capitale), et ce qui s'en écarte ville par ville.
+  const values = valeursDuResume(state, monde);
+
   // V4-32 : de quels peuples descendent les gens de chaque ville qui vit.
   const climats = climatsDesPeuples(monde);
   const ancestry: NonNullable<HistorySummary["present"]>["ancestry"] = state.population.lignees && monde.peupleIds.length > 0 ? {
@@ -361,7 +364,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
@@ -409,4 +412,29 @@ function bandesDuPresent(world: AbstractWorld, monde: Simulation["monde"], state
     const vue = bandeAuPresent(world, monde, state, b, langues);
     return [b.id, GENRES_DE_BANDE.indexOf(b.genre), CAUSES_DE_BANDE.indexOf(b.cause), vue.villeId, b.effectif, vue.chefs, b.liens.map((j, k) => [monde.siteIds[j], vue.vers[k]] as [string, string]), vue.ville];
   });
+}
+
+/** Un écart d'une ville à la capitale de son État ne se garde qu'à partir de trois dixièmes : à deux, Anteau en garde 19 ko, au-delà des 12 permis (§1.15) ; à trois, 4 ko. */
+const ECART_GARDE = 3;
+
+/** V4-270 — les valeurs nouvelles au résumé ; absentes d'un état qui ne les porte pas. */
+function valeursDuResume(state: WorldSimState, monde: MondeSim): NonNullable<HistorySummary["present"]>["values"] {
+  const m = state.moeurs;
+  if (!m?.valeurs || !m.valeursDesPeuples) return undefined;
+  const v = m.valeurs;
+  const indiceDe = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const capitale = state.states.map((_, e) => {
+    const c = capitaleDe(state, { indiceDe }, e);
+    return c >= 0 && state.sites[c]!.founded && state.states[e]!.mort === null ? c : -1;
+  });
+  const states = state.states.flatMap((s, e) => (capitale[e]! >= 0 ? [[s.id, valuesAuRang(v, capitale[e]!)] as [string, number[]]] : []));
+  const towns = monde.siteIds.flatMap((siteId, i) => {
+    if (!state.sites[i]!.founded) return [];
+    const e = state.politique.maitre[i] ?? -1;
+    const base = e >= 0 && capitale[e]! >= 0 ? valuesAuRang(v, capitale[e]!) : null;
+    const ici = valuesAuRang(v, i);
+    const ecarts = ici.flatMap((x, a) => (base ? Math.abs(x - base[a]!) >= ECART_GARDE : x !== 0) ? [[a, x] as [number, number]] : []);
+    return ecarts.length > 0 ? [[siteId, ecarts] as [string, [number, number][]]] : [];
+  });
+  return { peoples: monde.peupleIds.map((id, k) => [id, valuesAuRang(m.valeursDesPeuples!, k)]), states, towns };
 }

@@ -307,6 +307,8 @@ export interface ConversationVue {
   sujets: { cle: string; libelle: string; etat: "neuf" | "aborde" }[];
   /** La personne vient d'être abordée : ce qu'elle dit pour saluer. */
   salut?: string;
+  /** V4-275 : ce que la liste montrée demande de savoir (« Ton renom : 3 »), à la place de la question d'usage. */
+  note?: string;
   /** La liste s'est ouverte sans qu'un tour passe : personne abordée, ou phrase dont le sujet n'est pas reconnu. */
   sansTour?: true;
   /** Elle a pris congé : plus de sujets pour l'instant. */

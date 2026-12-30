@@ -1,3 +1,4 @@
+import { zRegistreDuSavoir, type RegistreDuSavoir } from "../reputation/savoirVendu";
 import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
 import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
@@ -337,6 +338,8 @@ export interface SceneState {
   influencesRatees?: InfluenceRatee[];
   /** V4-228 : les conversations par sujets, la dernière à la fin (`conversation.ts`) : la patience de chacun et ce qui a déjà été dit. Facultative. */
   conversations?: ConversationEnCours[];
+  /** V4-275 : ce que le personnage a vendu de ce qu'il sait, le renom dépensé et les recettes obtenues (`savoirVendu.ts`). Rien avant la première vente. Facultative. */
+  savoir?: RegistreDuSavoir;
   /**
    * V4-123 — les créatures convoquées en combat solo (Convocation de dragon…),
    * par ligne de combat : leur maître, les noms qui les désignent dans une
@@ -811,6 +814,7 @@ export const zSceneState = z.object({
     )
     .max(CONVERSATIONS_GARDEES)
     .optional(),
+  savoir: zRegistreDuSavoir.optional(),
   convoques: z.array(zConvoqueEnScene).max(12).optional(),
   actionsPreparees: z
     .array(

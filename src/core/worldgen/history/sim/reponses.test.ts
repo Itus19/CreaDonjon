@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NB_AXES } from "../../moeurs";
-import { CLES_DE_TRACES, CRISES, REPONSES, type CleDeTrace, type Crise } from "../../reponses";
+import { CLES_DE_TRACES, CRISES, REPONSES, VALEURS_DES_TRACES, type CleDeTrace, type Crise } from "../../reponses";
+import { NOUVELLES_VALEURS } from "../../valeurs";
 import { deriveSeed } from "../../seed";
 import { grandMonde } from "../grandMondeEssai";
 import { MONDE_ESSAI } from "../mondeEssai";
@@ -160,6 +161,16 @@ describe("la couche des réponses aux crises (V4-36)", () => {
     });
     const ici = state.sites.map((_, i) => tracesDeLaVille(state, i));
     expect(ici.filter((t) => t.some((x) => x.key === "medicine" && x.borrowed)).length).toBeGreaterThan(villes);
+  });
+
+  it("V4-270 — une trace pousse les valeurs nouvelles : un tribunal de la foi tire la pureté, une charte la loi écrite", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 10 });
+    const valeur = (s: WorldSimState, cle: string) => s.moeurs!.valeurs![NOUVELLES_VALEURS.indexOf(cle as never)]!;
+    const avec = (k: CleDeTrace) => vivre(sim, () => [], 20, (s) => { vider(s); s.moeurs!.valeurs!.fill(0); poser(s, 0, rang(k), 1, 1, 0, 0); }).state;
+    expect(valeur(avec("inquisition"), "purity")).toBeGreaterThan(0);
+    expect(valeur(avec("charter"), "law")).toBeGreaterThan(0);
+    expect(valeur(avec("chaste_orders"), "modesty")).toBeLessThan(0);
+    expect(Object.keys(VALEURS_DES_TRACES).every((k) => CLES_DE_TRACES.includes(k as CleDeTrace))).toBe(true);
   });
 
   it("sans crise, une trace s'use et finit par s'oublier", () => {
