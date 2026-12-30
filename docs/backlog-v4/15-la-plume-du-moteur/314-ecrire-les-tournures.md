@@ -66,4 +66,17 @@ La cible des dix heures est tenue **sur la partie d'essai du banc** (une seule g
 
 **Ce qui reste.** Les 158 situations pauvres sont les répliques par manière de parler (3 moules pour 12) et les croisements d'un niveau et d'une manière (2 moules) : seconde moitié du lot 2.
 
+### Lot 2, seconde moitié — les répliques par manière de parler (30 décembre 2026)
+
+720 répliques de plus dans `src/i18n/plume/repliquesFr.ts` : neuf par sorte de réplique et par manière (brève, familière, bavarde, posée, hésitante), en fin de lot, ce qui porte chaque lot de 3 à 12. La manière familière tutoie ou ne s'adresse à personne, les autres ne tutoient jamais ; aucune n'est accordée en genre. Le test doré des répliques a été relevé.
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| Moules de phrase | 2 479 | 2 732 | |
+| Situations sous leur cible | 158 sur 366 | 79 sur 376 | 0 |
+| Phrase relue à moins de 20 tours | 71 sur 20 132 | 70 sur 20 132 | jamais |
+| Phrase relue au mot près en dix heures | 4,7 % | 4,5 % | moins de 5 % |
+
+**Ce qui reste.** 79 situations sous leurs 12 moules, que la partie d'essai ne lit presque jamais : les croisements d'un niveau de langue et d'une manière (2 moules), l'attitude montrée d'un mot (3), et des situations nées d'autres tickets pendant ce lot (`geste.deux`, `revoir.saison`). Lots suivants, dans l'ordre du ticket : les jets et les gestes, le combat (V4-313), le voyage et le temps long (V4-315), le commerce, les rappels (V4-311) ; chacun attend la brique qu'il nourrit.
+
 **Relecture de l'auteur** : à faire sur la page de lecture, lots 1 et 2.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
-import { facteurDeFamine, presentDe } from "./present";
+import { capitaleDuMaitre, facteurDeFamine, presentDe } from "./present";
 
 function resume(present: HistorySummary["present"]): HistorySummary {
   return {
@@ -122,5 +122,16 @@ describe("la météo suit le climat du présent (V3.2-195)", () => {
     const base = { biome: "grassland" as const, climate: { precipitation: 50 } };
     expect(climateOf({ ...base, climate: { precipitation: 50, drought: true } }, DEFAULT_WORLD_CLIMATE).humidity).toBe(50 * DROUGHT_HUMIDITY);
     expect(climateOf(base, DEFAULT_WORLD_CLIMATE)).toEqual(climateOf({ ...base, climate: { precipitation: 50 } }, DEFAULT_WORLD_CLIMATE));
+  });
+});
+
+describe("capitaleDuMaitre — V4-325", () => {
+  it("l'État qui tient la ville et sa capitale d'aujourd'hui ; rien hors d'un État vivant", () => {
+    const r = { ...resume(undefined), states: [["e1", "Valmont", 5, null, null, [[5, "v0"], [400, "v2"]], [null, 0], []]] } as HistorySummary;
+    expect(capitaleDuMaitre(r, "v1")).toEqual({ stateId: "e1", capitalSiteId: "v2" });
+    expect(capitaleDuMaitre(r, "inconnue")).toBeNull();
+    const mort = { ...r, states: [["e1", "Valmont", 5, 900, "conquest", [[5, "v0"]], [null, 0], []]] } as HistorySummary;
+    expect(capitaleDuMaitre(mort, "v1")).toBeNull();
+    expect(capitaleDuMaitre(null, "v1")).toBeNull();
   });
 });

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SCENE, TROP_DE_NOMS } from "@/src/i18n/plume/sceneFr";
 import { PRECIPITATIONS, SKIES, WINDS, type Weather } from "../weather/weather";
 import { LONGUEURS } from "../plume/plan";
-import { cleDuTemps, direLaScene, dureeDite, momentDuJour, type SceneADire } from "./texteDeScene";
+import { cleDuTemps, direLaScene, momentDuJour, type SceneADire } from "./texteDeScene";
+import { dureeDite } from "../plume/duree";
 
 const beau: Weather = { sky: "clear", precipitation: "none", wind: "calm", fog: false, temperatureC: 15, feel: "mild" } as Weather;
 const dehors = (w: Partial<Weather> = {}) => ({ weather: { ...beau, ...w }, exposure: "outdoor" as const, cues: [] });

@@ -24,7 +24,11 @@ export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre",
   /** Le milieu et les découvertes (V4-303). */
   "couverture", "avantage", "desavantage", "pluie", "en_preparant", "ailleurs", "secoue",
   /** Le combat (V4-313). `saigne` : une créature de chair ; `a_zero` : elle vient de tomber à 0 point de vie ; `allie` : du camp du personnage. */
-  "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu"] as const;
+  "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu",
+  /** La route (V4-315). */
+  "en_mer",
+  /** Le repos (V4-315) : pris en chemin, à la belle étoile. */
+  "dehors"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
 
 export type Genre = "f" | "m" | "n" | "inconnu";
@@ -48,6 +52,8 @@ const COURTES = {
   /** « 2 sur 3 » : des réussites comptées, et combien il en faut. */
   compte: "k", sur: "o",
   minutes: "m", heures: "h", jour: "j", jours: "y", metres: "l", quantite: "q",
+  /** L'heure qu'il est, de 0 à 23. */
+  heure: "n",
   /** Une température, et ce que le DD gagne à chaque fois. */
   degres: "c", dd_pas: "u",
   /** Un poids, et ce qu'on peut en porter. */
