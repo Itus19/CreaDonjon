@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -35,6 +35,12 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **pacte** | Un accord nommé entre des États : genre, membres, année, cause, clause, fin. Quinze genres fermés (§3.3). Gardé. | à créer ; la tutelle, le tribut et le mariage d'alliance existent |
 | **ligue** | Un pacte à trois membres ou plus qui a une règle et un siège (§3.4). | à créer |
 | **corps** | Un groupe de genre `body` qui n'est d'aucun État : une Église, un ordre, une banque, une assemblée (§3.5, §3.6). Gardé. | à créer ; les institutions par ville existent |
+| **parenté** | Les douze axes fermés qui disent, pour une ville, les unions, la filiation, la résidence, l'héritage, l'échange, l'autorité, qui élève, l'âge d'union et les âges de la vie (§4.2, §4.6). Déduite, jamais stockée. | à créer ; précise les usages de V4-49 |
+| **foyer** | Les personnes qui vivent sous un toit, calculées à graine fixe autour d'une ancre (`familleDe`). | existe (V4-238) |
+| **maison** | Une lignée qui a un nom, un bien et un héritier ou une règle de partage (`family/houses.ts`). Un groupe de genre maison au sens du §2.2. | existe (V4-238) |
+| **secteur** | L'un des cinq pans du travail d'une ville : `land`, `wilds`, `mines`, `workshops`, `trade` (§5.2). Chaque famille de denrées appartient à un seul. | à créer |
+| **régime de travail** | Pour un secteur d'une ville : qui possède, sur quel lien on travaille, qui fixe le prix, qui a le droit d'exercer (§5.2, §5.7). Déduit, jamais stocké. | à créer |
+| **porte du secours** | Ce qu'une personne sans revenu reçoit, et de qui (§5.5). | à créer ; `relief_house` existe |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1049,3 +1055,441 @@ Et l'accord d'approvisionnement : Mirval manque de grain deux ans ; Ostrelande e
 - **Le temps** : la naissance d'un pacte se regarde tous les cinq ans, chaque État son année ; un `supply`, chaque année, pour les seuls États en manque. Critère de V4-279 : pas plus de 5 % sur le pas annuel.
 - **Tant que la convergence existe** (V4-265 non fait) : les pactes du passé sont libres. Ceux du présent doivent rejoindre la diplomatie de la carte (§6 de l'histoire) : dix ans avant le présent, un pacte entre deux États que la carte donne pour ennemis se rompt, cause `reglement` ; deux États que la carte donne pour alliés ou suzerain et vassal reçoivent le pacte correspondant s'ils ne l'ont pas. Dans un monde sans convergence (V5), rien de cela.
 - **Le récit** : un pacte de l'État d'ici et un corps présent dans la ville, une phrase chacun ; tout le reste passe par des canaux du moteur (§3.10).
+
+---
+
+## 4. La famille et la parenté (V4-280)
+
+Par qui passe le nom, qui hérite, où l'on vit, combien d'unions une personne peut tenir, ce qui s'échange quand deux maisons s'allient, et ce qu'une société fait de ses enfants, de ses vieilles gens et de celles et ceux qui restent seuls. Cette section **précise** ce qui existe (les usages de V4-49, le foyer de V4-238, les lois de succession de V4-44) et ne le refait pas. Décision : ADR 0202.
+
+### 4.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Le nombre d'unions | l'usage `couple` (`one`, `several`, `free`), déduit de la valeur `couple` (`worldgen/intime.ts`) | `several` ne dit pas *qui* a plusieurs unions, ni qui y a droit en pratique |
+| Qui choisit, la séparation, les enfants nés hors union | les usages `arranged_by`, `separation`, `children` | rien : ils restent tels quels |
+| Le foyer | `familleDe` (`src/core/family/family.ts`) : un couple, des parents, une fratrie, 2,3 à 3,2 enfants ; les conjoints écrits au-delà du premier sont déjà portés (`extraConjoints`) | le foyer calculé suppose partout un couple seul, la même taille et le même toit |
+| L'héritier d'une maison | `heritierDe` (`family/houses.ts`) : l'aîné vivant non déshérité, partout | la règle ne change jamais d'un peuple à l'autre |
+| Le trône | `LOIS_DE_SUCCESSION` (`primogeniture`, `partition`, `election`, `designation`) et `ELIGIBLES` (`all`, `men`, `women`) | le trône et la ferme ne parlent pas la même langue |
+| Les âges | la maturité et la longévité par espèce (`longevite.ts`), l'âge adulte à 18 ans au moins (`family/ages.ts`) | ce qu'une société *fait* de chaque âge |
+| La forme du rite de majorité | §1.6 | ce que la majorité ouvre |
+
+Rien n'est mort dans cet existant : tout se lit en jeu. La parenté s'y ajoute comme une **lecture de plus des mêmes valeurs**, à la manière des usages.
+
+### 4.2 La parenté d'une ville : huit axes fermés
+
+La **parenté** d'une ville est un jeu de huit axes fermés, `PARENTE`, **déduits et jamais stockés** (règle 16), exactement comme `usagesDeLIntime` déduit les huit usages. Elle appartient à la ville, parce que les valeurs appartiennent à la ville ; deux villes d'un même peuple ont presque toujours la même, et l'écart, quand il existe, est un fait à raconter.
+
+| Axe | Crans (identifiants) | En clair |
+|---|---|---|
+| `unions` | `one` · `many_wives` · `many_husbands` · `group` · `free` | le nombre : un seul lien ; un homme et plusieurs épouses ; une femme et plusieurs époux ; une union de groupe ; des liens libres |
+| `descent` | `father` · `mother` · `both` | par qui passent le nom et la maison |
+| `residence` | `his` · `hers` · `apart` · `longhouse` | où vit le couple : dans la maison de l'époux, de l'épouse, à part, ou sous le grand toit d'un lignage |
+| `inheritance` | `eldest` · `partition` · `youngest` · `daughter` · `undivided` · `none` | qui hérite : l'aîné·e, tous à parts égales, le ou la dernier-né, la fille, personne car la maison reste indivise, personne car tout revient au groupe |
+| `exchange` | `dowry` · `bridewealth` · `service` · `none` | ce qui s'échange à l'union : la dot, le prix de la fiancée, un temps de service chez les beaux-parents, rien |
+| `authority` | `father` · `mothers_kin` · `elders` · `couple` | qui commande dans la maison : le père ; la mère et son frère ; les plus âgé·es ; le couple |
+| `rearing` | `parents` · `mothers_kin` · `house` · `community` | qui élève les enfants |
+| `union_age` | `early` · `settled` · `late` | quand on s'unit : dès la majorité ; une fois établi·e (un métier, une terre) ; tard |
+
+**Rien n'est doublé avec V4-49.** `unions` est la précision de l'usage `couple` : `couple = one` donne toujours `unions = one`, `couple = free` donne toujours `free`, et seul `couple = several` se précise en `many_wives`, `many_husbands` ou `group`. Les usages `arranged_by`, `separation`, `children`, `acceptance` ne sont pas repris : la parenté les lit.
+
+**Les unions entre personnes de même genre** suivent l'usage `acceptance`, inchangé. Là où il vaut `tolerated` ou `ordinary`, l'union se noue comme une autre ; les mots « épouses » et « époux » des crans ci-dessus décrivent la forme la plus courante, pas une condition. La maison se continue alors par l'adoption (§4.4).
+
+**Les unions entre espèces de longévités différentes** ne sont pas un axe : ce sont des conséquences. Quand la longévité de l'un passe le double de celle de l'autre (`longevite.ts`), le veuvage est certain et le moteur le sait. Trois suites, toutes déduites : une ville de valeur `openness` basse les juge (le jugement de la pratique `wed_outsider`, à ajouter à la fin de la liste des pratiques du §1.3, penchants `openness −`, `purity +`, `kinship +`) ; les enfants suivent l'axe `descent` pour la maison et la règle des espèces (V4-41) pour le corps ; et l'héritage d'une personne à longue vie s'ouvre si tard que ses héritiers à vie courte meurent avant elle : le moteur passe alors à la génération vivante suivante, sans règle de plus.
+
+### 4.3 D'où vient chaque axe
+
+Chaque axe se lit dans une table de conditions **dans l'ordre : la première ligne vraie l'emporte**, la dernière est toujours vraie. « Haute » veut dire au-dessus de +0,3, « basse » au-dessous de −0,3, sur l'échelle des valeurs du §1.2. Les entrées sont les valeurs de la ville, sa forme de société (§2.3), sa part de chaque classe, ses terres (`terres`), ses guerres, et rien d'autre. Aucun tirage.
+
+**`unions`** (seulement quand l'usage `couple` vaut `several`) :
+
+| Condition | Cran | Pourquoi |
+|---|---|---|
+| la terre manque (la ville est à saturation de ses terres depuis vingt ans) **et** `kinship` haute **et** l'héritage n'est pas `partition` | `many_husbands` | des frères partagent une épouse pour ne pas partager le domaine (Goldstein, relu, §4.14) |
+| `rank` haute, ou la part des possédants (`partDesPossedants`, §5.4) passe un tiers | `many_wives` | plusieurs épouses sont une marque de rang et de richesse |
+| `mutual_aid` haute et `rank` basse | `group` | une maisonnée d'adultes liés entre eux, les enfants à tous |
+| sinon | `many_wives` | la forme de loin la plus répandue quand plusieurs unions sont admises (Henrich, Boyd et Richerson, relu) |
+
+**Qui y a droit en pratique.** Une société `many_wives` n'est jamais une société où chaque homme a plusieurs épouses : il y a autant de femmes que d'hommes. La part des foyers à plusieurs épouses est **la part possédante de la ville, bornée à un foyer sur cinq** ; tous les autres foyers sont à un seul couple. Ce que cela laisse : une part d'hommes pauvres **sans épouse**, égale au nombre d'épouses en plus. Le moteur la compte (§4.7). De même en `many_husbands` : la pratique est celle des maisons qui ont une terre à garder, les autres vivent en couple, et il reste des femmes sans époux.
+
+**`descent`** :
+
+| Condition | Cran |
+|---|---|
+| `warlike` haute, ou forme `slave` ou `castes`, ou une armée de métier | `father` |
+| les hommes sont au loin la moitié de l'année (une ville de gens de mer, de caravanes, de troupeaux, ou en guerre depuis dix ans) et `warlike` n'est pas haute | `mother` |
+| `kinship` basse, ou forme `merchant` ou `scribal` | `both` |
+| sinon | `father` |
+
+**`residence`** : `longhouse` si l'héritage est `undivided` ou la forme `lineages` avec `kinship` haute ; `apart` si `kinship` est basse, ou la forme `merchant`, ou une ville de plus de dix mille âmes ; sinon `hers` quand la filiation est `mother`, `his` dans les autres cas.
+
+**`inheritance`** :
+
+| Condition | Cran | Pourquoi |
+|---|---|---|
+| forme `bands`, ou forme `temple` pour les terres du temple | `none` | il n'y a rien à transmettre que le groupe ne tienne déjà |
+| `kinship` haute et (la terre manque, ou forme `lineages`) | `undivided` | la maison est la propriétaire ; on n'en sort pas sa part |
+| filiation `mother` et `kinship` qui n'est pas basse | `daughter` | la maison passe par les filles |
+| `rank` haute, ou la terre manque | `eldest` | un domaine partagé ne tient plus son rang |
+| la terre abonde (une ville jeune, une frontière) et `freedom` haute | `youngest` | les aîné·es partent tôt s'établir ; qui reste garde les parents et la maison |
+| sinon | `partition` | |
+
+**`exchange`** : `none` si `union_choice` est haute et `kinship` basse ; `bridewealth` si l'union est `many_wives` (les épouses sont recherchées, les maisons se les disputent) ; `dowry` si l'héritage est `eldest` ou `partition` et la ville a des classes (formes `orders`, `castes`, `merchant`, `scribal`) : la dot est la part d'héritage de la fille, donnée d'avance (Goody, relu) ; `service` si la ville est pauvre ou de forme `bands` ; sinon `bridewealth` : la maison qui perd une personne et son travail est dédommagée.
+
+**`authority`** : `elders` si `ancestors` est haute ou la résidence `longhouse` ; `mothers_kin` si la filiation est `mother` ; `couple` si `freedom` est haute ou `kinship` basse ; sinon `father`. Ce que chaque genre peut faire dans la maison (posséder, témoigner, quitter) reste la table des droits du §2.6 : `authority` dit qui tranche, pas qui a des droits.
+
+**`rearing`** : `community` si `mutual_aid` est haute et la forme `bands` ou l'union `group` ; `house` si la résidence est `longhouse` ; `mothers_kin` si la filiation est `mother` et la résidence n'est pas `his` ; sinon `parents`.
+
+**`union_age`** : `late` si la longévité de l'espèce dominante passe 150 ans, ou si l'échange est `bridewealth` et que l'union est `many_wives` ou la ville pauvre (il faut réunir le prix) ; `settled` si la forme est `merchant` ou `orders`, ou l'héritage `eldest` ; sinon `early`. **Jamais avant l'âge adulte** : `early` veut dire « dès la maturité de l'espèce et dix-huit ans au moins », la règle de V4-49, que rien ici ne peut abaisser.
+
+**La cause est au journal.** Les valeurs bougent par pas de dix ans dans la couche `moeurs` (§1.15). À chaque pas, cette couche recalcule la parenté avec les valeurs d'avant et celles d'après ; quand un cran change, elle écrit un événement `kinship_shift` qui nomme l'axe, l'ancien cran, le nouveau, et la condition qui a basculé (« la terre manque depuis vingt ans », « les possédants tiennent le tiers de la richesse »). Rien n'est gardé pour cela : les deux états sont dans la main de la couche au moment du pas. **Au plus un axe change par ville et par pas**, le premier dans l'ordre de la table du §4.2 ; les autres attendent le pas suivant. C'est ce qui fait qu'une parenté ne se renverse pas en une nuit.
+
+### 4.4 L'adoption, les enfants nés hors union, les secondes unions
+
+- **L'adoption** existe partout (la relation `adopted_by` du wiki, déjà lue par le foyer). Ce qu'elle vaut pour l'héritage suit `kinship` : basse, l'enfant adopté hérite comme un autre ; haute, il ou elle hérite seulement si la maison n'a pas d'autre héritier. Une maison sans enfant en `undivided` ou `eldest` adopte **toujours** un neveu, une nièce ou un·e adulte de valeur : c'est la suite ordinaire d'une lignée qui s'éteint, avant la crise `no_heir`.
+- **Les enfants nés hors union** suivent l'usage `children` de V4-49 (`outcast`, `lesser`, `equal`) : `equal` hérite, `lesser` hérite après tous les autres, `outcast` n'hérite pas et porte un tort (§4.7).
+- **Qui survit à son conjoint** suit `inheritance` et `authority` : en `father` et `eldest`, la veuve dépend de l'héritier ; en `mothers_kin`, le veuf retourne chez les siens ; en `undivided`, rien ne change, la maison continue ; en `couple`, qui survit garde tout jusqu'à sa mort. Se remarier suit l'usage `separation` : là où se séparer est `forbidden`, le veuvage se porte à vie.
+- **Le lévirat** (épouser la veuve de son frère) n'est pas un cran : c'est ce que fait d'elle-même une maison `father` à `bridewealth`, qui a payé et ne veut pas perdre. Le moteur le propose comme l'union arrangée la plus probable d'une veuve dans ces villes, rien de plus.
+
+### 4.5 La loi et l'usage
+
+La parenté est un **usage**. La loi d'un État peut le contredire, et c'est là que naissent les histoires. Quatre lois de famille entrent dans le catalogue des lois du §2.7, avec leurs gagnants et leurs perdants, réclamées et contestées comme les autres :
+
+| Loi | Ce qu'elle impose | Qui la réclame | Qui y perd |
+|---|---|---|---|
+| `one_spouse` | une seule union reconnue | le clergé d'une foi qui tient le couple pour sacré ; qui travaille, dans une ville `many_wives` (les hommes sans épouse) | les possédants à plusieurs épouses (rang −1) |
+| `equal_shares` | le partage forcé entre tous les enfants | les cadet·tes, qui travaille | les maisons à domaine (rang −1, bourse −1) |
+| `entail` | le domaine indivisible, à un seul héritier | qui possède, la couronne (des vassaux solides) | les cadet·tes (bourse −1) |
+| `no_bride_price` | ni dot ni prix : l'union ne s'achète pas | un courant d'idées à `freedom` haute | les maisons qui en vivaient (bourse −1) |
+
+Une loi qui contredit l'usage ne change pas la parenté de la ville : elle crée un **écart**, que le moteur lit comme le §1.4 lit un délit de coutume. La seconde épouse existe toujours, mais elle n'a pas de droits devant un tribunal, ses enfants tombent sous l'usage `children`, et la chose se sait ou se cache (un secret de famille de plus pour V4-239). La loi ne finit par changer l'usage que d'une façon : **tenue trente ans** sans être abrogée, elle l'emporte au pas suivant de la couche `moeurs`, qui écrit la bascule de l'axe concerné avec sa cause, « la loi, tenue une génération » (les lois sont datées ; trente ans est un choix maison). Abrogée avant, elle ne laisse que ses secrets. Le détail de la double vie sous la loi appartient à V4-282.
+
+**Le trône parle la même langue.** Les lois de succession ne changent pas ; la correspondance est écrite une fois : `primogeniture` est l'héritage `eldest` appliqué au trône, `partition` est `partition`, et `election` et `designation` n'ont pas d'équivalent domestique. `ELIGIBLES` se lit avec `descent` : un État né dans une ville à filiation `mother` naît avec `women`, à filiation `father` avec `men`, à filiation `both` avec `all`, **au moment de sa fondation seulement** ; ensuite la loi du trône vit sa vie (§23 de l'histoire du monde) et peut s'écarter de l'usage des maisons. Un trône `primogeniture` au-dessus de maisons `partition` est un écart comme un autre, que les maisons nobles vivent mal.
+
+### 4.6 Les âges de la vie
+
+Quatre axes de plus, déduits de la même façon, dans la même fonction. Les âges eux-mêmes viennent de l'espèce (`longevite.ts`) : ceci est ce qu'on en fait.
+
+| Axe | Crans | D'où il vient |
+|---|---|---|
+| `childhood` | `home` · `apprenticed` · `schooled` | `schooled` si `knowledge` haute et la ville a une école ; `apprenticed` si `craft` ou `commerce` haute, ou des guildes ; sinon `home` (l'enfant apprend en aidant les siens) |
+| `coming_of_age` | `rite` · `service` · `union` · `none` | `service` si `warlike` haute ou une armée de conscrits (un temps d'armes ou de corvée) ; `rite` si `ancestors`, `piety` ou `kinship` haute (la forme du rite est celle du §1.6) ; `union` si `union_age` vaut `early` et `kinship` haute (on est adulte quand on est uni) ; sinon `none` |
+| `old_age` | `rule` · `honoured` · `set_aside` | `rule` si `authority` vaut `elders` ; `set_aside` si `novelty` haute et `ancestors` basse, ou une ville en disette depuis cinq ans ; sinon `honoured` |
+| `care` | `kin` · `house` · `guild` · `temple` · `nobody` | qui recueille les orphelins, les veufs et les veuves, les vieilles gens sans enfants : `house` si la résidence est `longhouse` ; `temple` si `piety` haute et un temple ; `guild` si la forme est `merchant` ; `kin` si `kinship` n'est pas basse ; sinon `nobody` |
+
+- **L'enfance ne se met pas en scène.** Un enfant est un fait du foyer : son âge, qui l'élève, ce qu'il apprend. Aucune action intime, aucune union, aucun rite d'union ne le concerne, quels que soient les réglages de contenu (règle de V4-49, répétée ici parce que `union_age` existe).
+- **`coming_of_age`** donne au personnage et aux PNJ leur entrée dans la classe d'âge (`age_set`, §2.2) et, là où il vaut `service`, un passé commun avec celles et ceux de la même année.
+- **`care = nobody`** est ce qui remplit la part « à l'écart » de la ville : c'est une cause, lue par la condition matérielle des personnes (V4-273), pas un effet chiffré de plus.
+- **`old_age = set_aside`** est un fait et un jugement, jamais une mise à mort : la pratique d'abandonner ses vieilles gens n'entre pas au catalogue.
+
+### 4.7 Ce que cela change
+
+Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
+
+| Ce qui change | La règle | Canal | Source |
+|---|---|---|---|
+| La taille du foyer | `longhouse` : trois à cinq couples et leurs enfants sous un toit ; `many_wives` chez les possédants : deux à quatre épouses ; `apart` : le couple et ses enfants ; `undivided` : les frères et sœurs adultes restent | écran (la famille), décision du moteur (le foyer calculé) | choix maison |
+| Les naissances | un facteur de plus à côté de `facteurDesNaissances`, borné à ±10 % : `many_husbands` −10 %, `union_age = late` −8 %, `early` +5 % | décision du moteur (la démographie) | la polyandrie fait moins de naissances par maison : Goldstein, relu ; les chiffres sont un choix maison |
+| Les hommes sans épouse | en `many_wives`, leur part (au plus un homme sur cinq) grossit ce qui recrute déjà : les compagnies et les pillards (`bandes`), le risque du groupe « qui travaille » dans la contestation (§2.9, risque −0,05) | décision du moteur, nouvelle | Henrich, Boyd et Richerson 2012, relu : l'effet sur la violence est leur thèse, discutée ; il vaut donc **zéro** sur la sûreté de la ville, et seul le recrutement est compté (choix maison) |
+| Les cadet·tes sans terre | en `eldest` et `entail`, chaque maison donne des adultes sans part : ils et elles nourrissent le clergé, l'armée, les compagnies, la migration vers une ville jeune (les réponses aux crises existantes) et sont un vivier d'aventuriers | décision du moteur, fait pour la plume | choix maison |
+| Le morcellement | en `partition`, quand la terre manque, la part « qui possède » maigrit d'une génération à l'autre au profit de « qui travaille » ; quand la terre abonde, rien | décision du moteur (les parts de classes) | choix maison |
+| Qui possède | `daughter` et `mothers_kin` : les maisons sont au nom des femmes ; le droit de posséder du §2.6 se lit avec | écran (la ville, la maison) | choix maison |
+| Les alliances entre maisons | `facteurDesAlliances` existe ; l'échange s'y ajoute : `dowry` rapproche des maisons de même rang, `bridewealth` et `service` laissent une dette entre deux maisons tant que le prix n'est pas payé | décision du moteur, événement de la ville | choix maison |
+| Trois torts de plus | le cadet ou la cadette sans part (`eldest`, `entail`), le sort de qui survit à son conjoint (`father`), l'enfant mis à l'écart (`children = outcast`) : ce sont des torts au sens des intrigues, portés par des proches calculés | intrigue (V4-239), fait pour la plume | choix maison |
+| Le fil de vie | l'âge d'union, qui élève, le service, le veuvage posent les étapes du fil de vie d'une personne | lu par V4-273 | sans objet |
+
+**Ce qui n'a pas d'effet.** La filiation, la résidence et l'autorité ne changent **ni la richesse ni la stabilité** d'une ville. La thèse de Todd, qui lie le type familial à l'idéologie d'un pays, est discutée : elle vaut zéro, et le régime continue de se déduire du §2.4 sans lire la parenté.
+
+### 4.8 Ce que le foyer calculé en fait
+
+`ContexteFamilial` reçoit un champ optionnel de plus, `parente`, la parenté déduite de la ville. **Absent, le calcul d'aujourd'hui ne change pas d'un octet** : c'est ce qui garde les parties en cours.
+
+| Ce que le calcul fait aujourd'hui | Ce qu'il fait avec une parenté |
+|---|---|
+| un seul conjoint tiré | `many_wives`, `many_husbands` : des conjoints en plus pour les seuls foyers qui y ont droit (§4.3), tirés à graine fixe, identifiants `kin:<ancre>:spouse:<rang>` (le rang existe déjà) ; `group` : deux à quatre adultes liés ; `free` : comme aujourd'hui, la situation de V4-49 décide |
+| 2,3 à 3,2 enfants par couple | la même moyenne **par mère**, fois le facteur des naissances |
+| le nom tiré d'après l'ancre (`nomDuProche`) | le nom de maison suit `descent` : celui du père, de la mère, ou les deux accolés |
+| les parents de l'ancre | la résidence dit **quels** parents vivent sous le même toit : ceux de l'époux (`his`), de l'épouse (`hers`), aucun (`apart`), tout le lignage de la ligne de `descent` (`longhouse`) |
+| `heritierDe` : l'aîné vivant | l'héritier selon `inheritance` : l'aîné·e ; personne en particulier (`partition`, `undivided`, `none`) ; le ou la plus jeune ; la fille aînée. En `partition`, `undivided` et `none`, la maison n'a pas d'héritier unique et les querelles d'héritier de V4-239 deviennent des querelles de partage |
+| un adulte de plus dans une maison noble | inchangé |
+
+**Se reconnaître reste vrai** : la famille d'un proche est toujours celle de son ancre vue depuis lui. Une coépouse calculée depuis l'ancre retrouve les mêmes coépouses, parce qu'elle projette le même foyer. **Le wiki l'emporte toujours** : une relation écrite remplace la part calculée qu'elle contredit, comme aujourd'hui.
+
+### 4.9 Ce que le personnage voit et peut faire
+
+Le personnage et les PNJ suivent les mêmes règles : tout ce qui suit vaut pour un PNJ qui demande, hérite ou adopte, avec les mêmes fonctions.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit la parenté en une ou deux phrases, à la suite des usages (`phrasesDesUsages`), et seulement les axes **qui s'écartent des mœurs de sa ville d'origine**, comme les usages singuliers aujourd'hui. Ce qu'il sait d'une ville étrangère suit les facettes de connaissance (`facetteDeLUsage`) : on apprend les usages d'une ville en y vivant ou en le demandant. La fiche d'une personne montre sa famille avec ses mots justes : coépouse, oncle maternel, aîné·es de la maison.
+- **Demander une union** (`demandeEnMariage`, V4-49) veut maintenant dire quelque chose de précis, que l'écran annonce **avant** la demande : qui répond (l'usage `arranged_by`, inchangé) et **ce qui s'échange**. `dowry` : la maison de l'épouse donne ; `bridewealth` : la maison de l'époux paie ; `service` : une saison à un an de travail chez les beaux-parents, que le jeu traite comme un emploi ; `none` : rien. Le montant vient des règles, jamais de l'IA : **un an du train de vie de la maison qui reçoit** (les trains de vie de V4-97), un choix maison. Un prix qui n'est pas payé est une dette entre deux maisons.
+- **Une seconde union** est possible là où `unions` l'admet et où le personnage y a droit en pratique (§4.3) : il faut l'accord du ou des conjoints déjà là, qui se joue comme une demande (les seuils de V4-49). Être demandé·e comme second conjoint se refuse sans suite.
+- **Où l'on vit** : la résidence dit quelle maison s'ouvre au personnage uni. `his`, `hers`, `longhouse` lui donnent un toit et des obligations (l'autorité de la maison peut lui demander un service) ; `apart` ne lui donne rien.
+- **Hériter.** À la mort d'un parent, la règle de la ville où se tient la maison s'applique au personnage comme aux autres : en `eldest`, un personnage cadet ne reçoit rien et le sait d'avance ; en `partition`, sa part ; en `undivided`, sa place dans la maison tant qu'il y reste. Il peut contester un partage devant qui juge (§2.5).
+- **Adopter et être adopté·e** : une maison sans héritier peut le proposer à un personnage adulte qu'elle estime (amitié haute, service rendu). C'est une proposition du moteur, avec ce qu'elle ouvre (un nom, un toit, un héritage) et ce qu'elle lie (les torts de la maison deviennent les siens).
+- **L'étranger.** L'union se noue selon l'usage **de la ville où elle se célèbre** et la loi de son État ; ce qu'elle vaut ailleurs suit la ville d'ailleurs. Deux épouses reconnues ici, une seule là-bas : l'écart est un fait que les PNJ de là-bas jugent (§1.5).
+- **Au récit**, la parenté arrive comme des faits pour la plume : « chez les Hauts-Prés, la maison passe par les filles » ; jamais une liste d'axes.
+
+### 4.10 Quatre sociétés, de bout en bout
+
+**Une société à plusieurs épouses : Sarranque.** Ville de foire, riche, `rank` haute, `couple` haute (usage `several`), les possédants tiennent quatre dixièmes de la richesse. Déduit : `many_wives`, `father`, `his`, `eldest`, `bridewealth`, `father`, `parents`, `late` (le prix est lourd, les hommes pauvres attendent). Un foyer sur cinq a deux à quatre épouses ; un homme sur sept n'en aura pas. Ils s'engagent aux compagnies : la ville recrute facilement, et son groupe « qui travaille » est plus prompt à contester. Le clergé d'une foi venue du nord réclame `one_spouse` ; si la loi passe, les secondes épouses perdent leurs droits devant le tribunal, pas leur maison, et la ville compte un secret de plus par grande maison. **Le personnage**, homme sans fortune, apprend à l'écran que demander la main de la fille d'un marchand coûte un an du train de vie de cette maison ; riche, il peut demander une seconde union si la première épouse y consent ; femme, on peut la demander comme seconde épouse, et elle refuse sans suite.
+
+**Une société à plusieurs époux : le Val d'Estène.** Haute vallée, terres à saturation depuis trente ans, `kinship` haute, usage `several`. Déduit : `many_husbands`, `father`, `longhouse`, `undivided`, `bridewealth`, `elders`, `house`, `early`. Les maisons à terre marient deux ou trois frères à une seule épouse ; le domaine ne se partage jamais ; les naissances baissent d'un dixième, et la vallée tient sur ses terres sans famine. Il reste des femmes sans époux : elles tiennent les métiers, le temple, ou partent. Un frère cadet qui trouve mieux ailleurs s'en va (la cause de rupture qu'observe Goldstein) : c'est un départ au journal de la maison. **Le personnage** qui épouse dans une maison du Val épouse aussi une place parmi des frères, sous l'autorité des aîné·es ; s'il est le cadet d'une maison, la demande de son aîné vaut pour lui, et il peut partir.
+
+**Une société où la maison passe par les mères : les Hauts-Prés.** Ville pauvre de bergers, les hommes sont en estive la moitié de l'année, `warlike` moyenne. Déduit : `one`, `mother`, `hers`, `daughter`, `service`, `mothers_kin`, `mothers_kin`, `early`. La maison est au nom de la mère et passe à la fille aînée ; l'époux vient vivre chez elle après une saison de service ; l'oncle maternel élève et répond des enfants. L'État, lui, est né d'une conquête venue de la plaine : son trône est `primogeniture` et `men`. L'écart est là, et il se voit : un gouverneur veut traiter avec « le chef de maison » et on lui présente une femme et son frère. **Le personnage** homme qui épouse aux Hauts-Prés doit une saison de travail et n'aura pas de maison à lui ; ses enfants porteront le nom de leur mère. Veuf, il retourne chez les siens.
+
+**Une société à maisons indivises : Corvelune** (les gens du §2.11). Forme `lineages`, `kinship` et `ancestors` hautes. Déduit : `one`, `father`, `longhouse`, `undivided`, `bridewealth`, `elders`, `house`, `early`. Neuf maisons longues, quatre couples chacune ; personne ne possède en propre ; les aîné·es tranchent ; les orphelins sont à la maison. On entre dans l'âge adulte par l'épreuve (§1.6) et l'union suit. Il n'y a pas d'héritier à déshériter : les querelles sont des querelles de place, et la seule sortie est la scission, quand une maison trop pleine en fonde une autre (un événement de la ville). **Le personnage** uni à Corvelune reçoit un toit, une table et des aîné·es à qui obéir ; ce qu'il gagne dehors, la maison s'attend à en voir une part, et le garder pour soi est un écart que la maison juge.
+
+### 4.11 Ce qu'on prend aux jeux, et ce qu'on laisse
+
+Cités de mémoire, non relus ce jour.
+
+| Jeu | Ce qu'on prend | Ce qu'on laisse |
+|---|---|---|
+| Crusader Kings 3 | des doctrines fermées par foi et par culture (nombre de conjoints, héritage, genre des héritiers) ; le partage qui défait un domaine | le mariage comme pur outil de joueur : ici la maison d'en face décide d'après ses usages |
+| Dwarf Fortress | les unions et les familles sortent des valeurs et de l'histoire, personne ne les règle | l'opacité : ici chaque bascule a sa cause au journal |
+| RimWorld Ideology | des préceptes lisibles sur le couple, que les personnes jugent | des malus d'humeur fixes par précepte : ici le jugement est celui du §1.5 |
+
+### 4.12 La main du MJ, le réglage, le poids et le gel
+
+- **Le MJ garde la main.** Le bloc `settlement` reçoit un champ optionnel `kinship` (les douze axes, chacun optionnel) : un axe écrit l'emporte sur l'axe déduit, comme pour les usages. Aucune migration : c'est un champ optionnel d'un bloc existant. À signaler à V4-272, qui pose les mœurs de départ par milieu.
+- **Un réglage de monde, `parente`** : `simple` (défaut) ou `vivante`. `simple` donne le monde d'aujourd'hui : `unions` suit `couple` sans le préciser, le foyer se calcule comme aujourd'hui, l'héritier est l'aîné. `vivante` ouvre tout ce qui précède. Les réglages de contenu de la partie coupent la **mise en scène** (l'intime), jamais les faits (qui est uni à qui).
+- **Le poids.** Rien dans l'instantané : la parenté se déduit. Les événements `kinship_shift` vont au journal comme les autres : au plus un par ville et par pas de dix ans, en pratique quelques dizaines sur toute une histoire, **moins de 1 ko**. Le calcul : douze lectures de table par ville tous les dix ans, dans le budget de la couche `moeurs` (750 ms, §1.15) sans le changer.
+- **Aucune couche nouvelle** (gel V4-261). `moeurs` déduit la parenté et écrit les bascules ; `demographie` lit le facteur des naissances ; `societe` lit le morcellement ; `bandes` lit les hommes sans épouse et les cadet·tes ; `politique` porte les quatre lois de famille comme les autres lois.
+- **Tant que la convergence existe** (V4-265 non fait) : la parenté du présent se déduit des valeurs du présent, qui convergent déjà ; rien à régler de plus.
+
+### 4.13 Le découpage du code
+
+Quatre tickets, qui attendent le banc V4-262 comme tout le code du thème :
+
+- **V4-328** — la parenté déduite : `worldgen/parente.ts` (les douze axes, les tables du §4.3 et du §4.6, les phrases), la bascule au journal dans `moeurs`, le réglage de monde, le champ du MJ. Opus, tests d'abord.
+- **V4-329** — le foyer suit la parenté : `ContexteFamilial.parente`, les conjoints en plus, la résidence, l'héritier par règle, les trois torts (§4.8, §4.7). Opus.
+- **V4-330** — la parenté dans l'histoire : le facteur des naissances, les hommes sans épouse, les cadet·tes, le morcellement, les quatre lois de famille (§4.5, §4.7). Opus ; dépend de V4-277.
+- **V4-331** — la parenté en jeu : les phrases du bloc « Ville », la demande d'union avec son échange, la seconde union, l'héritage et l'adoption pour le personnage et les PNJ (§4.9). Opus pour les règles, l'écran à Sonnet.
+
+### 4.14 Les sources, et ce qui a été relu
+
+- **Relu ce jour (30 décembre 2026)**, par leurs résumés en ligne : Henrich, Boyd et Richerson, « The puzzle of monogamous marriage », *Phil. Trans. R. Soc. B* 367, 2012 (environ 85 % des sociétés connues ont admis qu'un homme ait plusieurs épouses ; la monogamie imposée réduirait la concurrence entre hommes : c'est une thèse, d'où l'effet à zéro sur la sûreté) ; Goody et Tambiah, *Bridewealth and Dowry*, 1973 (la dot comme héritage donné d'avance aux filles, le prix de la fiancée comme transfert entre deux groupes de parents) ; Goldstein sur la polyandrie fraternelle au Tibet et à Limi (garder le domaine entier là où la terre manque ; les cadets partent quand une autre voie s'ouvre ; d'autres explications existent et sont discutées).
+- **De mémoire, non relu** : les fréquences de l'*Ethnographic Atlas* de Murdock pour la filiation et la résidence (elles ne fondent aucun chiffre ici) ; Lévi-Strauss sur l'alliance ; Todd, dont la thèse vaut zéro (§4.7) ; les trois jeux du §4.11.
+- **Choix maison** : toutes les tables de conditions du §4.3 et du §4.6, les bornes (un foyer sur cinq, ±10 % sur les naissances, un an de train de vie), et l'ordre des axes. Ce sont des points de départ, à régler au banc.
+
+---
+
+## 5. Le travail et la propriété (V4-281)
+
+Qui possède la terre et l'outil, sur quel lien on travaille, qui fixe le prix du travail, ce qu'on reçoit sans travailler, qui a le droit d'exercer, et comment on prête. Cette section **relie** ce qui existe (les huit formes de servitude, les guildes, les édits, la condition matérielle, les gages) par la seule chose qui manquait : *comment on travaille ici*. Décision : ADR 0203.
+
+### 5.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Ce que la ville produit | les métiers du bloc `settlement` (`trades`), le milieu (V4-40), dix-sept familles de denrées (`economie/familles.ts`) | à qui est le champ, la mine, l'atelier |
+| La servitude | huit formes et leur loi par État, la part asservie par ville (`servitude.ts`, V4-219) | les liens de travail **libres** n'ont pas de nom |
+| Les guildes | `merchant_guild`, `craft_guilds` et huit autres institutions, avec leurs effets (`societe.ts`, V4-39) | ce que la guilde ferme, et à qui |
+| Les édits | sept politiques par famille de denrées (`politiques.ts`, V4-87) | la régie dit que l'État vend, pas qui travaille pour lui |
+| Les classes | cinq parts par ville (`CLASSES`) | la part de la richesse que tient « qui possède » |
+| La condition d'une personne | aisance, travail (`steady`, `precarious`, `none`), dette et créancier, sept pentes (`condition.ts`, V4-221) | d'où vient ce travail, et ce qui la rattrape quand il cesse |
+| Gagner sa vie | train de vie, gages, travail payé du personnage (V4-97) | les gages ne changent pas d'une ville à l'autre selon la façon d'y travailler |
+| Prêter | la pratique `usury` et son jugement (§1.3), la dette d'État (V4-48), la servitude pour dettes, le crédit des guildes | le prêt entre deux personnes n'a pas de règle |
+
+### 5.2 Cinq secteurs, trois questions
+
+Dix-sept familles de denrées sont trop fines pour dire qui possède : une ville ne change pas de régime entre le grain et les légumes. Le travail se décrit par **secteur**, une liste fermée de cinq, et chaque famille appartient à un seul :
+
+| Secteur | Familles de denrées | Ce qu'on y possède |
+|---|---|---|
+| `land` | `grain`, `produce`, `meat`, `livestock` | la terre, les bêtes |
+| `wilds` | `fish`, `timber` | l'eau, le bois, la pâture, la chasse |
+| `mines` | `stone`, `iron`, `salt`, `precious` | le filon, la carrière, le marais salant |
+| `workshops` | `cloth`, `craft`, `drink`, `remedies`, `luxury`, `drugs` | l'atelier, l'outil |
+| `trade` | `spices` et tout ce qui se revend sans se faire ici | le navire, la caravane, l'entrepôt |
+
+Pour chaque secteur présent dans une ville, **le régime de travail** répond à trois questions, par trois axes fermés, **déduits et jamais stockés** :
+
+| Axe | Crans | En clair |
+|---|---|---|
+| `owner` | `self` · `house` · `temple` · `crown` · `commons` · `guild` · `company` | qui possède : chacun le sien ; un maître ou une maison ; le temple ; le prince ou l'État ; la commune ; la guilde ; une compagnie à parts |
+| `bond` | `own_account` · `household` · `bonded` · `tenancy` · `apprenticeship` · `wage` · `putting_out` · `cooperative` · `service_due` | le lien : pour soi ; en famille ; asservi ; à part de fruits ou à loyer ; apprenti puis compagnon ; à gages ; à la tâche, chez soi, pour un marchand ; en coopérative ; en service dû au groupe |
+| `wage_setter` | `custom` · `guild` · `crown` · `market` | qui fixe le prix du travail |
+
+**Rien n'est doublé avec la servitude.** `bonded` ne nomme aucune forme : il dit que ce secteur tourne surtout par la part asservie, et la forme est celle que la ville a déjà (`chattel`, `serfdom`, `corvee`…, V4-219). La corvée et le servage restent donc des formes de servitude, pas des liens de plus.
+
+Le lien d'un secteur est son lien **dominant**. Une ville `bonded` sur ses mines a aussi des contremaîtres à gages ; le moteur ne les compte pas à part.
+
+### 5.3 D'où vient chaque axe
+
+Comme au §4.3 : des tables ordonnées, la première ligne vraie l'emporte, aucun tirage. Les entrées sont les valeurs (§1.2), la forme de société (§2.3), les institutions, les édits, la loi de servitude et la part asservie, la taille de la ville.
+
+**`owner`**, par secteur :
+
+| Secteur | Dans l'ordre |
+|---|---|
+| `land` | `temple` si la forme est `temple` · `commons` si la forme est `bands` ou `lineages`, ou si `mutual_aid` est haute et `rank` basse · `crown` si un édit `state_run` porte sur le grain · `house` si la forme est `slave` ou `castes`, ou `rank` haute · sinon `self` |
+| `wilds` | `crown` si l'emprise (`reach`) est à son plus haut · `house` si `rank` est haute (réserves, chasses gardées) · sinon `commons` : le bois, l'eau et la pâture sont à tous ceux d'ici |
+| `mines` | `crown` si un édit `state_run` ou `monopoly` porte sur la famille · `company` si la forme est `merchant` · `commons` si la forme est `bands` ou `lineages` · sinon `house` |
+| `workshops` | `guild` si `craft_guilds` vit dans la ville · `temple` si la forme est `temple` · `house` si la forme est `slave`, ou si `commerce` est haute sans guilde (le marchand donne l'ouvrage) · sinon `self` |
+| `trade` | `crown` si un édit `state_run` ou `monopoly` porte sur la famille · `guild` si `merchant_guild` vit dans la ville · `company` si `commerce` est haute et la ville passe dix mille âmes · sinon `self` |
+
+**`bond`**, d'après le propriétaire :
+
+| `owner` | Dans l'ordre |
+|---|---|
+| `self` | `household` si `kinship` est haute · sinon `own_account` |
+| `commons` | `service_due` dans les formes `bands` et `lineages` · sinon `cooperative` |
+| `guild` | `apprenticeship` |
+| `company` | `wage` |
+| `house` | `bonded` si la part asservie de la ville passe un cinquième ou si le servage est admis et le secteur est `land` · `tenancy` sur `land` · `putting_out` sur `workshops` · sinon `wage` |
+| `temple` | `bonded` si la servitude de temple est admise · `tenancy` sur `land` · sinon `service_due` |
+| `crown` | `bonded` si la corvée ou le travail pénal sont admis · sinon `wage` |
+
+**`wage_setter`** : `crown` si la loi `wage_cap` est en vigueur (§5.7) · `guild` si le lien est `apprenticeship` · `custom` si `novelty` est basse ou si le lien est `household`, `service_due`, `tenancy` ou `bonded` · sinon `market`.
+
+**La cause est au journal.** La couche `societe` recalcule à son pas ; quand un cran change, elle écrit un événement `labour_shift` (ville, secteur, axe, ancien, nouveau, cause). **Un seul secteur change par ville et par pas.** Rien n'est gardé pour cela.
+
+### 5.4 La part des possédants
+
+Le moteur n'avait pas de mesure du partage. Elle se déduit, sans rien stocker : `partDesPossedants(ville)` est la moyenne, pondérée par le poids de chaque secteur dans les métiers de la ville, de ce que le propriétaire retient du fruit du travail :
+
+| Régime du secteur | Part retenue par « qui possède » |
+|---|---|
+| `house` et `bonded` | 0,6 |
+| `house` et `tenancy` | 0,5 |
+| `house` et `wage` ou `putting_out` ; `company` | 0,4 |
+| `guild` | 0,3 (aux maîtres) |
+| `crown`, `temple` | 0,3, qui vont à la caisse de l'État ou du temple, pas à une classe |
+| `self` | 0,15 |
+| `commons` | 0,1 |
+
+Ces nombres sont un **choix maison**. C'est cette mesure que lit le §4.3 (« les possédants tiennent plus du tiers de la richesse ») et la bourse des groupes du §2.2.
+
+**Rien ne dérive tout seul.** Le partage change parce qu'un lien change, et un lien change par les causes du §5.6. C'est la lecture retenue de Scheidel (relu, §5.13) : les grands resserrements de l'inégalité viennent de chocs violents, pas d'une pente douce.
+
+### 5.5 Ce qu'on reçoit sans travailler : les portes du secours
+
+Une ville a de zéro à six **portes**, chacune déduite pour elle-même, chacune avec son public. Une personne sans revenu passe par la première qui s'ouvre **pour elle**, dans cet ordre :
+
+| Porte | Elle existe quand | Pour qui | Ce qui la tient, ce qui la ferme |
+|---|---|---|---|
+| `common_share` la part de chacun | un secteur `commons` en `service_due` | qui est des nôtres (né·e ici, adopté·e, uni·e ici : §4.9) | tient tant que la commune tient (§5.6) |
+| `dole` le grain distribué | l'État a une rente (tribut, mine en régie, péage, butin) qui dépasse un seuil par tête, et une voix à ménager (axe `voice` du §2.4 au-delà d'un seul) | les citoyen·nes seulement (axe `belonging`) ; les étrangers et les asservis n'ont rien | payée par la caisse chaque année ; **tombe avec la rente**. La retirer est le tort le plus lourd du §2.9 : on ne reprend pas un acquis sans émeute |
+| `guild_chest` la caisse de la guilde | `craft_guilds` ou `merchant_guild` | les membres, leurs veufs et veuves, leurs orphelins | tient avec la guilde |
+| `temple_share` la part du temple | `temple_order` ou `relief_house`, et `piety` qui n'est pas basse | tout le monde, les fidèles d'abord | tient avec la richesse du temple |
+| `kin` les siens | l'axe `care` du §4.6 vaut `kin` ou `house` | la parenté | toujours |
+| `alms` l'aumône | `mutual_aid` n'est pas basse | qui mendie ; la pratique se juge (§1.3) | toujours, et maigre |
+
+Sans porte, la personne descend les pentes de `condition.ts` (voler, se vendre, partir…), comme aujourd'hui. Le secours n'ajoute donc pas un état : il **retarde la pression** d'autant de crans que la porte est large.
+
+**Un revenu pour tous est possible**, et c'est la porte `dole` quand `belonging` ouvre la cité à toute personne qui y vit. Il est tenable tant que la rente par tête le paie : une mine d'argent, un tribut, un détroit à péage. Il tombe quand la rente tombe (le filon s'épuise, les tributaires se révoltent, la route se déplace), et sa chute est une crise. **Il ne change pas l'ardeur au travail** : les essais modernes de revenu garanti sont cités de mémoire et ne montrent pas d'effet net établi ; l'effet vaut donc zéro (garde-fou contre un malus posé sans preuve).
+
+### 5.6 Ce qui fait changer un régime, et ce qui le fait tenir
+
+Tout changement a l'une de ces causes, écrite dans l'événement `labour_shift` :
+
+| Cause | Ce qu'elle fait | Source |
+|---|---|---|
+| **Les bras manquent** (une épidémie, une guerre, un départ qui ôte un cinquième des gens en dix ans) | sur `land`, `bonded` et `tenancy` glissent vers `wage`, et le prix du travail monte ; les possédants réclament `wage_cap` | la Peste noire et l'ordonnance de 1349, relues : le plafond a été voté et mal tenu |
+| **Les bras abondent** (la ville est à saturation) | `wage` glisse vers `tenancy` ou `putting_out` ; le prix du travail baisse | choix maison |
+| **Une conquête, des captifs** | la part asservie monte : `bonded` gagne les mines et la terre | la servitude existante (V4-219) |
+| **Une guilde naît ou meurt** | `workshops` passe à `guild` et `apprenticeship`, ou en sort | les institutions existantes (V4-39) |
+| **Un édit** `state_run` ou `monopoly` | le secteur passe à `crown` | les édits existants (V4-87) |
+| **L'enclosure** (loi, §5.7) | `wilds` et `land` en `commons` passent à `house` | choix maison |
+| **L'abolition** (la loi de servitude change) | `bonded` passe à `tenancy` ou `wage` ; la part asservie devient « qui travaille » | la loi existante |
+| **Les valeurs** bougent | le cran suit, au pas suivant | §1.15 |
+
+**Les communs tiennent, à des conditions.** Un secteur `commons` reste `commons` tant que trois choses sont vraies, tirées des principes d'Ostrom (relus par leurs résumés, §5.13) : on sait **qui en est** (la ville compte moins de deux mille âmes, ou sa forme est `bands` ou `lineages`) ; ceux qui en usent **en font la règle** (`mutual_aid` n'est pas basse) ; et **l'autorité au-dessus le reconnaît** (aucune loi `enclosure`). Qu'une seule tombe, et le secteur bascule au pas suivant. **Un commun n'épuise pas la terre plus vite qu'un autre régime** : la couche `terres` ne lit pas `owner`. La « tragédie des communs » n'est pas un effet du moteur.
+
+**Ce que fait une guilde.** Deux thèses s'opposent : pour Ogilvie (relue), la guilde sert ses membres et ferme le métier ; pour Epstein (de mémoire), elle forme et garantit. Le moteur ne garde que ce qui n'est pas discuté : la guilde **répartit** (ses membres y gagnent, ceux du dehors n'exercent pas). L'effet `richesse` des deux guildes dans `societe.ts` (1,04 aujourd'hui) est un effet contesté : en réglage `vivant`, il vaut 1 ; l'effet `credit` reste. En réglage `simple`, rien ne change.
+
+### 5.7 La loi, et qui a le droit d'exercer
+
+Deux lois entrent au catalogue du §2.7 ; la distribution du grain est une **dépense** et appartient à V4-283.
+
+| Loi | Ce qu'elle impose | Qui la réclame | Qui y perd | Ce qu'elle fait vraiment |
+|---|---|---|---|---|
+| `wage_cap` | un prix du travail plafonné | qui possède, quand les bras manquent | qui travaille (bourse −1, liberté −1) | elle tient là où l'on ne peut pas partir ; ailleurs les gens s'en vont vers qui paie (le degré « partir » du §2.9). Elle ne rend pas les possédants plus riches : effet zéro sur leur bourse |
+| `enclosure` | les communs deviennent des biens | qui possède, quand la terre manque et `rank` est haute | qui usait du commun (bourse −2) | le secteur bascule ; la part « à l'écart » grossit de ceux qui vivaient du bois et de la pâture (choix maison) |
+
+**Le droit d'exercer** est un axe de plus par secteur, `entry` : `open`, `guild_closed` (il faut être reçu·e : un apprentissage, un droit d'entrée, un ouvrage montré), `reserved` (le métier appartient à un groupe : une caste dans la forme `castes`, un peuple, un genre ; lu sur la table des droits du §2.6). Exercer sans droit est le délit que la politique `licensed` punit déjà.
+
+**Les métiers impurs.** Là où `purity` est haute, cinq familles de métiers sont impures, liste fermée : qui touche les morts, qui tue les bêtes, qui tanne, qui vide les fosses, qui exécute. Qui les exerce est compté dans la part « à l'écart », ne s'unit pas hors d'elle (§4) et se lit dans le jugement des PNJ. Ces métiers sont aussi les seuls où personne ne dispute la place.
+
+### 5.8 Le crédit entre les gens
+
+**Qui prête** : les quatre créanciers qui existent (`person`, `guild`, `temple`, `state`), sans en ajouter. `person` couvre la famille, le marchand et l'usurier ; la différence est l'intérêt.
+
+**Le statut de l'usure** se lit sur le jugement de la pratique `usury` (§1.5), en quatre crans : `open` (admise) ; `tolerated` (mal vue : on prête, on ne le dit pas) ; `reserved` (mise au ban ou punie, mais `commerce` n'est pas basse et la ville a un peuple minoritaire ou une foi admise qui n'a pas cet interdit : le prêt lui revient, avec ce que cela lui vaut de haine, lu par §2.2) ; `forbidden` (punie, et personne pour le faire : il reste le prêt sans intérêt des siens et le prêt caché).
+
+**Un prêt** a quatre champs, tous fermés : le créancier, le poids (`light`, `heavy`, ce que `condition.ts` garde déjà), la sûreté (`pledge` un gage remis, `surety` une caution qui répond, `word` la parole seule) et le terme (une saison, un an). L'intérêt n'est pas un nombre libre : c'est une table par créancier et par statut, de rien (la famille, le temple là où l'usure est interdite) à un cinquième par an (le marchand, `open`) et à la moitié (l'usurier caché, `forbidden`). Choix maison, bornes à régler.
+
+**Qui ne rend pas** suit un ordre fixe : le gage est perdu ; la caution paie, et c'est une dette d'honneur envers elle (une rancune, un tort) ; puis la **saisie** par qui juge (§2.5) ; puis la **servitude pour dettes**, seulement là où la loi l'admet (`debt_bondage`, existant) ; sinon la **fuite** (la pente `leave`, existante) et une marque dans la ville quittée. Une personne à la parole haute (`oath`) rend avant de manger.
+
+La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce sont les mêmes mots, à l'échelle au-dessus. « Ce que tu dois » à un PNJ (V3.2-11) devient un prêt de créancier `person`, sûreté `word`.
+
+### 5.9 Les bêtes, et ce que D&D ajoute
+
+**Les bêtes** sont trois choses, sans objet nouveau :
+- **une richesse** : dans une ville de pâtures (le milieu, V4-40), la bourse d'une maison se dit en têtes, et c'est en bêtes que se paient le prix de la fiancée (§4.3) et le prix du sang (§2.5) ;
+- **un outil** : les bêtes de trait font partie de ce qu'on possède sur `land` ; une ville qui perd son bétail (une épizootie de `nature`, une razzia) perd sur sa récolte suivante, un choix maison à brancher sur l'abondance de `livestock` qui existe ;
+- **un bien** : une bête se vole (le délit `theft`, et la razzia des bandes, existants), s'hérite selon le §4.3, se saisit pour dette. La monture et la bête de compagnie du personnage suivent les mêmes règles que celles d'un PNJ.
+
+**Ce que la magie change au travail**, en quatre faits déduits, chacun rare :
+- **Les morts au travail** : possible là où la pratique `animate_dead` est au plus « mal vue » (§1.5) et où quelqu'un sait le faire. Ils comptent comme une part asservie qui ne se révolte ni ne fuit ; ils prennent la place de qui travaillait, et le grief de « qui travaille » monte comme pour un édit qui lui ôte son pain (bourse −2).
+- **Les constructs** : la même chose, dans une ville riche à `craft` et `knowledge` hautes, sans le jugement sur les morts.
+- **Les sorts qui remplacent des bras** : une école et `knowledge` haute rendent l'eau, la lumière, les soins courants moins chers ; cela appartient au prix des services (V4-288), cité ici pour mémoire.
+- **Les maîtres à longue vie** : dans une guilde tenue par une espèce qui vit trois siècles, la maîtrise ne se libère pas. Les compagnons d'une espèce à vie courte ne passent jamais maîtres : c'est un tort porté par le groupe `trade`, et la cause ordinaire d'une guilde rivale ou d'un départ.
+
+### 5.10 Ce que cela change
+
+| Ce qui change | La règle | Canal (§31.5) | Source |
+|---|---|---|---|
+| La bourse des groupes | lue sur `partDesPossedants` et le lien du secteur | décision du moteur (§2.2) | choix maison |
+| Le prix du travail | les gages de V4-97, fois un facteur borné à ±30 % : les bras qui manquent ou abondent, et qui fixe le prix (`guild` : plus haut pour les membres ; `crown` avec `wage_cap` : plafonné ; `custom` : ne bouge pas) | décision du moteur, écran (l'offre de travail) | la hausse après une mortalité : relue ; les bornes : choix maison |
+| Le travail d'une personne | `travail` de `condition.ts` se lit sur le lien de son secteur : `wage` à la journée et `putting_out` donnent `precarious` ; `apprenticeship`, `tenancy`, `household`, `service_due`, `cooperative` donnent `steady` ; `bonded` suit la servitude | décision du moteur (la condition), lu par V4-273 | choix maison |
+| Qui perd son revenu | passe par les portes du §5.5 avant les pentes | décision du moteur | choix maison |
+| Les formes du grief | l'échelle du §2.9 ne change pas ; le lien lui donne son visage : `wage`, la grève (degré 4) ; `tenancy`, la redevance refusée (degré 3) ; `putting_out`, la malfaçon et l'outil brisé (degrés 1 et 5) ; `apprenticeship`, les compagnons qui s'en vont ensemble (partir) ; `bonded`, la fuite et la trace « résistance cachée » | événement de la ville, nouvelle | choix maison |
+| Les prix des denrées | rien de neuf : `guild` et `crown` passent par les politiques `licensed`, `monopoly` et `state_run` qui existent | sans objet | sans objet |
+| Les classes | l'abolition, l'enclosure et le manque de bras déplacent des gens d'une part à l'autre | décision du moteur (`societe`) | choix maison |
+
+**Ce qui n'a pas d'effet.** Aucun régime de propriété n'est « plus productif » qu'un autre : la récolte et l'abondance ne lisent ni `owner` ni `bond`. Le salaire plancher et le revenu garanti n'ôtent pas d'emplois (Card et Krueger, les essais de revenu de base : de mémoire, effet discuté, donc zéro). Le moteur répartit ; il ne juge pas.
+
+### 5.11 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ, par les mêmes fonctions.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit en une phrase comment on travaille ici, pour le ou les secteurs qui font vivre la ville (« la terre est aux maisons et se travaille à part de fruits ; les ateliers sont à la guilde »), et les portes du secours qui existent. L'offre de travail d'un lieu dit le lien avant qu'on l'accepte.
+- **Gagner sa vie**, selon le lien du secteur :
+
+| Lien | Ce que le personnage peut y faire |
+|---|---|
+| `wage` | s'embaucher à la journée ou à l'année, comme aujourd'hui (V4-97), au prix du travail d'ici |
+| `own_account`, `household` | exercer son métier à son compte si `entry` est `open` ; vendre ce qu'il fait |
+| `apprenticeship` | être reçu·e par la guilde : montrer un ouvrage (un jet avec la maîtrise d'outil, DD posé par le moteur) et payer le droit d'entrée ; sinon travailler comme compagnon chez un maître, ou exercer sans droit et risquer la peine |
+| `putting_out` | prendre de l'ouvrage chez un marchand, payé à la pièce |
+| `tenancy` | prendre une terre à part de fruits : hors du jeu d'aventure, dit en une phrase et renvoyé à V4-292 (tenir un bien) |
+| `service_due`, `cooperative` | rien sans en être : un étranger reçoit l'hospitalité (§1.7), pas une part. On en devient par l'union, l'adoption (§4.9) ou l'accueil de l'assemblée |
+| `bonded` | ce que la loi de servitude permet déjà au personnage, inchangé (V4-219) |
+
+- **Emprunter et prêter.** Le personnage emprunte à qui prête ici, à l'intérêt de la table, contre un gage, une caution ou sa parole (un PNJ ne prête sur parole qu'à qui il estime). Il peut prêter, et sa pratique se juge selon le statut de l'usure. S'il ne rend pas, l'ordre du §5.8 s'applique à lui comme à tous.
+- **Recevoir.** Les portes du secours s'ouvrent au personnage aux mêmes conditions : la caisse de sa guilde s'il en est, la part du temple, le grain s'il est citoyen.
+- **Posséder.** Acheter un atelier, une part de compagnie ou une terre suit le droit de posséder du §2.6 et appartient à V4-292 ; ici, seule la règle : on n'achète pas ce que le régime ne vend pas (un commun, un bien de la couronne, une maîtrise fermée).
+- **Au récit**, des faits pour la plume : « ici, rien ne se forge sans le sceau de la guilde ».
+
+### 5.12 Quatre villes, de bout en bout
+
+**Une ville à esclaves : Port-Cendre.** Forme `slave`, la part asservie fait trois dixièmes sous la forme `chattel`, des guerres heureuses depuis quarante ans. Déduit : `land` et `mines` à `house`, `bonded`, `custom` ; `workshops` à `house`, `bonded` ; `trade` à `self`. La part des possédants : 0,55. Portes du secours : les siens, l'aumône. Qui est libre et pauvre n'a presque pas d'ouvrage, puisque les asservis le font : la part « à l'écart » est large, et c'est elle, pas les asservis, qui fait les émeutes. Vingt ans de paix : plus de captifs, la part asservie fond, les bras manquent, et la ville glisse vers `tenancy`. **Le personnage** y trouve peu de travail à gages, sauf comme garde, contremaître ou marin ; il peut acheter et affranchir selon la loi ; s'il s'endette, la servitude pour dettes est admise et le créancier le sait.
+
+**Une ville de guildes : Brumeval.** Forme `merchant`, `craft` et `commerce` hautes, `craft_guilds` et `merchant_guild` vivantes. Déduit : `workshops` à `guild`, `apprenticeship`, prix fixé par `guild`, `entry` fermée ; `trade` à `guild` ; `land` à `self`. Portes : la caisse de la guilde, la part du temple, l'aumône. Les maîtres sont des nains qui vivent trois siècles : aucun compagnon humain n'est passé maître depuis soixante ans, et le grief du métier a monté jusqu'au départ d'un tiers des compagnons vers la ville voisine, cause au journal. **Le personnage** forgeron ne vend rien sans être reçu : il montre un ouvrage et paie, ou travaille chez un maître, ou vend sous le manteau et risque l'amende. Reçu, il a un prix garanti et une caisse s'il tombe malade.
+
+**Une commune qui partage : les Aulnes.** Mille deux cents âmes, forme `lineages`, `mutual_aid` haute, `rank` basse. Déduit : `land` et `wilds` à `commons`, `service_due`, `custom` ; `workshops` à `self`, `household`. La part des possédants : 0,12. Portes : la part de chacun, les siens. Personne n'y a faim tant que la récolte tient, et personne n'y est riche. Les trois conditions tiennent ; si la ville passait deux mille âmes, ou si l'État au-dessus votait l'enclosure pour ses fidèles, les communs basculeraient à `house` au pas suivant, avec la cause écrite. **Le personnage** de passage est nourri trois jours par l'hospitalité et ne peut rien y gagner : il n'y a pas de gages. Uni ou adopté, il doit ses journées à la commune et reçoit sa part ; ce qu'il gagne dehors, on s'attend à ce qu'il le mette au pot.
+
+**Une ville de régie d'État : Kharsel.** Forme `scribal`, emprise haute, `novelty` basse, un édit `state_run` sur le sel et le grain, des salines riches. Déduit : `mines` et `land` à `crown`, `wage` (la corvée n'est pas admise), prix fixé par `custom` ; `trade` du sel à `crown`. La rente du sel par tête passe le seuil et le régime écoute ses citoyens : la porte `dole` existe, le grain est distribué à qui est inscrit. Les étrangers, un quart de la ville, n'ont rien : c'est le grief qui couve. Le jour où une saline rivale ouvre et que le prix du sel tombe, la caisse ne paie plus ; retirer le grain met les citoyens à l'émeute en deux ans. **Le personnage** étranger travaille aux salines à gages fixes, sans grain ; il ne peut ni vendre du sel ni en sortir sans la régie (le marché noir existe, V4-88). Citoyen par une charge ou une union, il est inscrit et reçoit.
+
+### 5.13 Ce qu'on prend aux jeux, le réglage, le poids, les sources
+
+**Aux jeux** (de mémoire) : à Victoria 3, l'idée que *qui possède le bâtiment* décide de qui reçoit, et qu'une loi économique a des gagnants ; on laisse ses bonus de production par loi. À Songs of Syx et Dwarf Fortress, le travail comme fait de chaque personne. À Frostpunk, la loi votée sous la contrainte, qui soulage aujourd'hui et se paie plus tard ; on laisse son compteur d'espoir.
+
+- **Le MJ garde la main** : un champ optionnel `labour` du bloc `settlement` (par secteur, chaque axe optionnel), sans migration.
+- **Un réglage de monde, `travail`** : `simple` (défaut : le monde d'aujourd'hui, aucun axe lu, gages inchangés, effets des guildes inchangés) ou `vivant`.
+- **Le poids** : rien dans l'instantané. Cinq secteurs, quatre axes, les portes : une soixantaine de lectures de table par ville et par pas de `societe`. Les événements `labour_shift` : au plus un par ville et par pas, **moins de 1 ko** au journal. Les prêts du présent sont ceux que `condition.ts` déduit déjà ; seuls les prêts **du personnage** sont gardés, avec sa partie.
+- **Aucune couche nouvelle** : `societe` déduit et écrit les bascules ; `servitude`, `edits`, `politique` restent les sources ; `bandes` reçoit les fuyards comme aujourd'hui.
+- **Le code** : V4-332 (le régime de travail déduit), V4-333 (le travail dans l'histoire), V4-334 (le travail en jeu), V4-335 (le crédit entre les gens).
+
+**Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : les huit principes d'Ostrom (*Governing the Commons*, 1990) ; Ogilvie, « The Economics of Guilds », *Journal of Economic Perspectives* 28(4), 2014 ; Scheidel, *The Great Leveler* (guerre de masse, révolution, effondrement de l'État, grande épidémie) ; l'ordonnance de 1349 et le statut de 1351 (plafond voté, mal tenu ; l'ampleur de la hausse des salaires est discutée). De mémoire, non relus : Polanyi, Finley, Patterson, Epstein, Card et Krueger, les essais de revenu de base, les quatre jeux. **Choix maison** : toutes les tables de conditions, les parts retenues du §5.4, les intérêts, les bornes.

@@ -1,4 +1,4 @@
-# ☐ V4-276 — Concevoir les lois, leurs effets et la contestation, pour toute forme de société · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-276 — Concevoir les lois, leurs effets et la contestation, pour toute forme de société · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -88,7 +88,7 @@ La conception en tire une **échelle** fermée (murmure, résistance du quotidie
 
 **Sources ouvertes le 30 décembre.** [Journal n° 14 de Victoria 3](https://forum.paradoxplaza.com/forum/threads/victoria-3-dev-diary-14-political-movements.1490045/) · [Epstein 2002](https://pmc.ncbi.nlm.nih.gov/articles/PMC128592) · [*The Dawn of Everything*](https://en.wikipedia.org/wiki/The_Dawn_of_Everything). Les autres références sont citées de mémoire et se vérifient pendant le ticket.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket reste ouvert jusqu'au oui de l'auteur sur la carte).
+**Ce qui a été fait** (30 décembre, Fable ; validée telle quelle par l'auteur le 30 décembre).
 - `specs/societes.md` §2 (et non une section de `specs/histoire-du-monde.md` : règle « une seule spec » du contexte), un renvoi dans `specs/vie-du-monde.md` §19, le glossaire complété. ADR 0200 proposé. Lignes directrices dans V4-277.
 - Les groupes (dix genres), huit formes de société lues et non tirées, dix axes de régime dont huit gardés, quatorze noms de régime avec ce qui les fait naître et tomber, qui juge, neuf droits, les effets d'une loi par groupe, la loi réclamée, le grief et l'échelle, sept issues, sept formes décrites de bout en bout, les peuples sans ville.
 - **Sources** : Epstein 2002 et Nagin 2013 relus ce jour. Toutes les autres références sont citées de mémoire et leurs effets marqués « choix maison ». Le journal n° 14 de Victoria 3 n'a pas chargé.

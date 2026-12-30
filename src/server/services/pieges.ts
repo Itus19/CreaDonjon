@@ -21,6 +21,8 @@ import { loadMonsterBlocks, targetSaveBonus } from "@/src/server/services/partic
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { tailleDe, type Taille } from "@/src/core/rules/tailles";
 import { chargeDuSortRange } from "@/src/core/rules/glypheASort";
+import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
+import { placeSpellTrapForEngine } from "@/src/server/services/engineSigning";
 import type { Ability } from "@/src/core/rules/abilities";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
@@ -73,6 +75,26 @@ export async function poserLePiegeDuSort(
   if (!ok) return null;
   await revealFacets(supabase, { campaignId: p.campaignId, entityId: p.locationId, facets: fiche.detection.map((d) => facetteDuPiege(instance.id, d.id)), userId: p.userId });
   return instance;
+}
+
+/**
+ * V4-195 (Glyphe de garde) — le glyphe tracé par une personne qui joue à la table : le bloc « Pièges » lui est fermé
+ * (ni lecture ni écriture), le moteur signe donc le piège et la base l'ajoute (`engine_place_spell_trap`), avec le
+ * premier identifiant libre ; le lanceur connaît ses détections. Coût (QUOTAS) : un appel signé. `null` : refusé.
+ */
+export async function poserLePiegeDuSortSigne(
+  supabase: TypedClient,
+  p: { campaignId: string; locationId: string; piece: string | null; objet: string | null; cle: string; sort: NonNullable<TrapInstance["sort"]>; userId: string },
+): Promise<string | null> {
+  const instance = { cle: p.cle, palier: 1, piece: p.piece, objet: p.objet, etat: "arme" as const, declenchements: 0, sort: p.sort };
+  const fiche = piegeDeLInstance(instance);
+  if (!fiche) return null;
+  try {
+    return await placeSpellTrapForEngine(supabase, { campaignId: p.campaignId, locationId: p.locationId, userId: p.userId, trap: instance, detections: fiche.detection.map((d) => d.id), display: defaultBlockDisplay("traps", "Pièges") as Record<string, unknown> });
+  } catch (e) {
+    console.error("Glyphe d'une personne qui joue refusé", e);
+    return null;
+  }
 }
 
 /** Remplace un piège du bloc par son état d'après. Une écriture (version vérifiée). */

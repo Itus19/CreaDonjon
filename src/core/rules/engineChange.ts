@@ -294,3 +294,23 @@ export const zEngineTrapSpring = z
     obstacles: zObstacles,
   })
   .strict();
+
+/**
+ * V4-195 (Glyphe de garde) — le glyphe tracé par une personne qui joue (`public.engine_place_spell_trap`) : le piège
+ * posé par un sort (avec `sort`), sans identifiant (la base donne le premier libre), les détections que le lanceur
+ * connaît d'office, et l'affichage du bloc s'il faut le créer.
+ */
+export const zEngineSpellTrapPlace = z
+  .object({
+    key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    nonce: z.string().uuid(),
+    issued_at: z.string().datetime(),
+    campaign_id: z.string().uuid(),
+    location_id: z.string().uuid(),
+    user_id: z.string().uuid(),
+    trap: zTrapInstance.omit({ id: true }).required({ sort: true }).strict(),
+    detections: z.array(z.string().regex(/^[a-z0-9_-]{1,20}$/)).max(10),
+    display: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+export type EngineSpellTrapPlace = z.infer<typeof zEngineSpellTrapPlace>;
