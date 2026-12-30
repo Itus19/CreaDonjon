@@ -72,6 +72,8 @@ const EFFET = {
 const PIETE = MORES_AXES.indexOf("piety");
 const GUERRE = MORES_AXES.indexOf("warlike");
 const ARMEE = CLES_DE_TRACES.indexOf("standing_army");
+const ENCLOSURE = CLES_DE_TRACES.indexOf("enclosure");
+export const PART_DES_ENCLOS = 0.05;
 /** Ce qu'une guerre en cours met de soldats dans une ville, une armée de métier, un ordre militaire. */
 const GARNISON_DE_GUERRE = 0.35;
 const GARNISON_DE_METIER = 0.45;
@@ -107,11 +109,14 @@ export interface TravailSociete {
 export const travailSociete = (monde: MondeSim): TravailSociete => ({ indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])), debutDuJournal: 0 });
 export const societeInitiale = (monde: MondeSim): SocieteSim => ({ villes: monde.siteIds.map(() => []) });
 
-/** Ce que les institutions de la ville `i` font à un effet : 1 sans personne (ou sans la couche). */
-export function effetDesInstitutions(state: WorldSimState, i: number, effet: keyof typeof EFFET): number {
+/** V4-333 (§5.6) : la guilde répartit, elle n'enrichit pas ; là où le travail se lit, son effet sur la richesse, contesté, vaut zéro. */
+const GUILDES = new Set([RANG.merchant_guild, RANG.craft_guilds]);
+
+/** Ce que les institutions de la ville `i` font à un effet : 1 sans personne (ou sans la couche). `sansLesGuildes` : le réglage `travail` vivant. */
+export function effetDesInstitutions(state: WorldSimState, i: number, effet: keyof typeof EFFET, sansLesGuildes = false): number {
   const liste = state.societe?.villes[i];
   let f = 1;
-  if (liste !== undefined) for (let q = 0; q < liste.length; q++) f *= 1 + EFFET[effet][liste[q][0]] * liste[q][1];
+  if (liste !== undefined) for (let q = 0; q < liste.length; q++) if (!(sansLesGuildes && GUILDES.has(liste[q][0]))) f *= 1 + EFFET[effet][liste[q][0]] * liste[q][1];
   return f;
 }
 
@@ -155,6 +160,12 @@ export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
   if (perdu > 0) {
     classes[0]! -= perdu;
     classes[1]! += perdu;
+  }
+  // V4-333 (§5.7) : l'enclosure jette à l'écart ceux qui vivaient du bois et de la pâture (choix maison : un vingtième des gens).
+  if (monde.travail === "alive" && (state.reponses?.traces[i] ?? []).some((x) => x[0] === ENCLOSURE)) {
+    const chasses = Math.min(PART_DES_ENCLOS, classes[1]!);
+    classes[1]! -= chasses;
+    classes[4]! += chasses;
   }
   return classes;
 }

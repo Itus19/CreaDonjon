@@ -1,5 +1,6 @@
 import type { DegreDeLOmbre, TenantDeLOmbre } from "../envers";
 import type { FamilleDeDenree } from "../../economie/familles";
+import type { CauseDuTravail, Secteur, VisageDuGrief } from "../travail";
 import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
@@ -256,7 +257,7 @@ export type HistoryEvent =
    * V4-277 — la fin d'une contestation : dans une ville, un groupe (« genre:clé ») contre une loi (`cleDeLoi`), depuis `since` ;
    * `degree` : le plus haut degré atteint ; `groupName` : le nom d'une foi ou d'un peuple.
    */
-  | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue }
+  | { kind: "contest"; year: number; since: number; stateId: string; siteId: string; group: string; groupName: string | null; law: string; degree: Degre; outcome: Issue; /** V4-333 : le visage du grief de qui travaille (§5.10). */ face?: VisageDuGrief }
   /** V4-277 — un axe du régime d'un État se déplace, et le fait qui l'a déplacé (`deplacements.ts`). */
   | { kind: "regime_change"; year: number; stateId: string; axis: AxeDuRegime; from: string; to: string; fact: FaitDuRegime | "voice_granted" }
   /** V4-279 — un corps qui n'est d'aucun État se donne un siège : `siteIds`, ses maisons ; `faithName`, la foi d'une Église ou d'une confrérie ; `stateId`, qui a donné sa charte à une compagnie. */
@@ -274,6 +275,8 @@ export type HistoryEvent =
    * qui l'a fait ; `fallen` : elle a cessé d'être vraie, au lieu de le devenir.
    */
   | { kind: "kinship_shift"; year: number; siteId: string; axis: AxeDeParente; from: CranDeParente; to: CranDeParente; reason: ConditionDeParente | LoiDeFamille; fallen: boolean }
+  /** V4-333 — un axe du régime de travail d'un secteur change dans une ville (`specs/societes.md` §5.6), et ce qui l'a fait changer. */
+  | { kind: "labour_shift"; year: number; siteId: string; sector: Secteur; axis: "owner" | "bond" | "wage_setter" | "entry"; from: string; to: string; reason: CauseDuTravail }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
   /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
@@ -401,6 +404,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   law_demand: 57,
   regime_change: 58,
   kinship_shift: 59,
+  labour_shift: 65,
   crackdown: 62,
   coming_to_light: 63,
   shadow_feud: 64,

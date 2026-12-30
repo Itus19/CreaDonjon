@@ -48,7 +48,8 @@ export interface SituationDesDemandes {
   /** V4-330 : les usages de famille de la capitale ; absents d'un monde où la parenté est restée simple. */
   parente?: Pick<Parente, "unions" | "inheritance" | "exchange">;
   /** On y tient haut la liberté : l'école y porte les idées neuves. */
-  libre?: boolean;
+  libre?: boolean;  /** V4-333 (§5.7) : ce qui fait réclamer les lois du travail ; absent d'un monde où le travail est resté simple. */
+  travail?: { brasManquent: boolean; terreManque: boolean; rangHaut: boolean };
 }
 
 /** Sous cette organisation, un groupe se plaint, il ne réclame pas. */
@@ -101,7 +102,14 @@ export function demandeDe(g: Groupe, s: SituationDesDemandes, metiers: readonly 
     case "arms":
       return trace("standing_army") ?? voix();
     case "owners":
-      return (taxe ? ({ sorte: "leve", loi: taxe } as const) : s.dure ? trace("debt_bondage") : null) ?? (s.parente?.inheritance === "partition" ? trace("entail") : null) ?? voix();
+      return (
+        (taxe ? ({ sorte: "leve", loi: taxe } as const) : s.dure ? trace("debt_bondage") : null) ??
+        (s.parente?.inheritance === "partition" ? trace("entail") : null) ??
+        // V4-333 (§5.7) : quand les bras manquent, le plafond des gages ; quand la terre manque là où le rang compte, l'enclosure.
+        (s.travail?.brasManquent ? trace("wage_cap") : null) ??
+        (s.travail?.terreManque && s.travail.rangHaut ? trace("enclosure") : null) ??
+        voix()
+      );
     default:
       return voix();
   }
