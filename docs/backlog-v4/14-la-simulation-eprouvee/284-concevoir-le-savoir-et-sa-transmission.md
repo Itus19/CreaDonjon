@@ -23,11 +23,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Ajout du troisième passage (30 décembre).** Ce que la magie courante change à la société : soin, résurrection, nourriture créée, messages à distance, vérité contrainte par un sort ; qui y a accès, à quel prix, et ce qu'en font l'économie, la justice et la guerre. S'appuyer sur la magie connue et les puissances déjà simulées (`worldgen/puissances.ts`).
 
 **Critères d'acceptation**
-- [ ] La liste des savoirs est fermée, et chacun change une grandeur que le moteur compte déjà.
-- [ ] La transmission et la perte ont des causes au journal.
-- [ ] Les traces de crise, l'institution « école » et les écoles de magie sont reprises, pas doublées.
-- [ ] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
+- [x] La liste des savoirs est fermée, et chacun change une grandeur que le moteur compte déjà.
+- [x] La transmission et la perte ont des causes au journal.
+- [x] Les traces de crise, l'institution « école » et les écoles de magie sont reprises, pas doublées.
+- [x] Chaque effet porte sa source ou « choix maison » ; aucune couche nouvelle.
 
 **Dépend de.** V4-276. À lire avec V4-275.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+- `specs/societes.md` §8 : le savoir reste une trace de la famille « inventer ». Seize savoirs fermés (les onze existants et cinq nouveaux : navires, beau métal, écrit, comptes, routes), chacun avec la grandeur qu'il change et ce qu'il exige.
+- Qui tient un savoir (six crans déduits, dont le secret de guilde et le savoir d'État) et qui lit (quatre crans, et la langue savante).
+- Deux naissances seulement (un besoin, une rencontre) ; neuf porteurs, chacun déclenché par un fait qui existe ; quatre causes de perte ; ce qu'une ruine garde ; les livres, dont les livres interdits rangés sous la règle de l'envers.
+- Ce que la magie courante change (six usages fermés) ; ce que le personnage voit et peut faire, dont porter un savoir ; trois histoires de bout en bout.
+- ADR 0206 (proposée). Le code : V4-343, V4-344, V4-345.
+- **Sources.** Relus ce jour par leurs résumés en ligne : Henrich 2004 et sa critique par Read 2006. De mémoire, non relus : Mokyr, Goody, Diamond, les jeux. Liste, exigences et effets : choix maison.
+- **À valider par l'auteur.** Le doublement de l'usure des savoirs dans une ville dépeuplée (dans le code depuis V4-36) repose sur une thèse contestée : la conception le met à zéro en réglage `vivants`.
+- **Limites dites.** Rien n'est codé ni mesuré. Huit traces au plus par ville : cinq savoirs de plus se disputent ces places ; le banc dira s'il faut relever la limite. Le message au loin attend V4-287 ; le prix des services magiques, V4-288.

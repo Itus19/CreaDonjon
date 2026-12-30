@@ -2,7 +2,7 @@
 
 Ce qu'est un peuple, comment il se gouverne, comment on y vit, et ce qui passe par-dessus les États. Cette spec est écrite par les conceptions du thème 14 du backlog V4 (`docs/backlog-v4/14-la-simulation-eprouvee/00-contexte.md`), une section par ticket, au lieu d'allonger `specs/histoire-du-monde.md`. Ce qui existe déjà reste décrit là-bas (§14 les mœurs, §15 les réponses aux crises, §29 l'intime) et dans `specs/vie-du-monde.md` (§18 la loi) : cette spec y renvoie et ne le recopie pas.
 
-**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
+**Sommaire.** §0 le glossaire commun · §1 les valeurs et les coutumes (V4-269) · §2 le pouvoir, les lois et la contestation (V4-276) · §3 ce qui dépasse les États (V4-278) · §4 la famille et la parenté (V4-280) · §5 le travail et la propriété (V4-281) · §6 l'envers de la loi (V4-282) · §7 l'impôt, la dépense et l'armée (V4-283) · §8 le savoir (V4-284). Les sections suivantes s'ajoutent à la suite, dans l'ordre de conception du thème.
 
 ---
 
@@ -48,6 +48,8 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **régime fiscal** | Pour un État : l'assiette principale, la forme et qui perçoit (§7.2). Déduit, jamais stocké. | à créer ; le trésor existe |
 | **poste** | Une des huit dépenses d'un État (§7.3). | à créer ; l'armée et la dette sont déjà comptées |
 | **levée** | Qui porte les armes dans un État, parmi huit façons fermées (§7.5). Déduite. | à créer ; la force et les compagnies existent |
+| **savoir** | Une trace de la famille `inventer` : l'un des seize savoirs fermés qui changent une grandeur que le moteur compte (§8.2). | onze existent (`reponses.ts`) ; cinq à ajouter |
+| **porteur** | Ce par quoi un savoir passe d'une ville à une autre : neuf, fermés (§8.4). | le voisinage existe |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1861,3 +1863,151 @@ Les canaux (§31.5 de l'histoire) : décision du moteur (ce qu'on doit, l'appel,
 - **Le code** : V4-340 (le régime fiscal et les armes, déduits), V4-341 (la dépense et la levée dans l'histoire), V4-342 (l'impôt, l'appel et le soin en jeu).
 
 **Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Levi, *Of Rule and Revenue* (un impôt intrusif ne tient que par un consentement « quasi volontaire », qui suppose que le pouvoir tienne sa part) ; Tilly, *Coercion, Capital, and European States* (la guerre de plus en plus chère, et des cités marchandes là où dominent le capital et les marchands). Les résumés lus ne décrivent pas le marchandage entre prince et contribuables dans le détail : la ligne du §2.4 reste un choix maison inspiré d'eux. De mémoire, non relus : Scheidel sur l'impôt, Finer, Andreski, les jeux. Laffer et le multiplicateur : écartés. **Choix maison** : toutes les tables, les rendements, les coûts par levée, le prix d'un poste.
+
+---
+
+## 8. Le savoir (V4-284)
+
+Ce qu'un peuple sait faire, qui le sait, qui sait lire, et comment une technique passe d'une ville à l'autre ou se perd. Le moteur a déjà le bon mécanisme : **les traces** de la famille « inventer », qu'une ville garde d'une crise, qui s'usent et qui passent aux voisines. Cette section **allonge la liste**, dit ce que chaque savoir exige, qui le tient et par où il voyage. Elle ne crée ni arbre ni époque. Décision : ADR 0206.
+
+### 8.1 Ce qui existe, et ce qui manque
+
+| Sujet | Ce qui existe | Ce qui manque |
+|---|---|---|
+| Les savoirs | onze traces de la famille `inventer` (`worldgen/reponses.ts`) : `medicine`, `crop_rotation`, `irrigation`, `sturdy_building`, `fortification`, `new_trades`, `terraces`, `healing_circle`, `conjured_bread`, `called_rain`, `magic_school` ; chacune a un effet que le moteur compte | rien sur les navires, le métal, l'écrit, les comptes, les routes |
+| Leur naissance | une réponse à une crise, tirée d'après les valeurs, la richesse, la magie de la ville, et les savoirs déjà là (`apres` : un savoir en amène un autre) | un savoir ne naît jamais d'une rencontre |
+| Leur usure | 0,005 par pas ; doublée quand la ville a perdu la moitié de ses gens ; ralentie par les institutions (l'école : × 0,35 ; le tribunal de la foi : × 1,3) (`sim/reponses.ts`) | la perte ne dit pas pourquoi |
+| Leur voyage | une ville prend une trace d'une voisine toute proche aux mêmes goûts ; le conquérant apporte ses lois | tout passe de la même façon : il n'y a pas de secret |
+| Huit traces au plus par ville | `TRACES_MAX` | voir §8.9 |
+| L'école | institution `school` | qui y entre |
+| La magie | le niveau de magie d'une ville (0 à 1), les écoles et les ordres (V4-42), les puissances (`puissances.ts`) | ce que la magie courante change à la justice, à la guerre, aux nouvelles |
+| Les langues | une langue par peuple et par État (`langue.ts`, V4-37) | qui lit, et dans quelle langue |
+| Les ruines | V4-43 | ce qu'on y retrouve |
+| Fabriquer | V4-89 | ce qui se fabrique *ici* |
+
+### 8.2 Seize savoirs, et pas un de plus
+
+Les onze qui existent, et **cinq nouveaux**, ajoutés **à la fin** de `TRACES` (l'ordre gardé ne change jamais). Chacun change une grandeur que le moteur compte déjà, et **exige** quelque chose : sans cela il ne naît pas, et il se perd (§8.5).
+
+| Savoir | Ce qu'il change (qui le lit) | Ce qu'il exige |
+|---|---|---|
+| `crop_rotation`, `irrigation`, `terraces` *(existants)* | la récolte, la sécheresse, la terre | des champs ; pour `irrigation`, une eau à retenir |
+| `sturdy_building`, `fortification` *(existants)* | les catastrophes, le siège | de la pierre ou du bois à portée (`stone`, `timber`) |
+| `medicine` *(existant)* | la virulence, la contagion | une ville de 2 000 âmes |
+| `new_trades` *(existant)* | la richesse | une ville de 3 000 âmes |
+| `healing_circle`, `conjured_bread`, `called_rain`, `magic_school` *(existants)* | le soin, la faim, la sécheresse, la richesse | de la magie dans la ville, et une loi qui l'admet (§2.6) |
+| **`shipwrights`** les charpentiers de marine | les liens de mer de la ville : ce que `routes` et le commerce en tirent, et la portée d'une flotte en guerre | un port, du bois (`timber`) |
+| **`fine_metal`** le beau métal | la force à la guerre (l'effet `guerre` des traces) et ce qui se forge ici (V4-89) | du fer (`iron`), du bois ou du charbon, une ville de 1 000 âmes |
+| **`writing`** l'écrit | l'usure de tous les autres savoirs de la ville (comme une école) ; ouvre la forme `scribal`, la loi écrite, le contrat (§5.8) | une ville de 1 000 âmes, ou un temple |
+| **`accounts`** les comptes | le crédit de la ville (l'effet `credit` qu'ont déjà les guildes) et la perception par des agents (§7.2) | `writing` ; un commerce |
+| **`road_building`** l'art des routes | la tenue des liens de terre que lit `routes`, et par elle les bandes | de la pierre (`stone`), un État qui tient deux villes |
+
+**Les exigences des onze anciens sont nouvelles** : elles ne valent qu'en réglage `vivants` (§8.9) ; en `simple`, les onze naissent et durent comme aujourd'hui.
+
+**Pourquoi ces seize et pas vingt.** Un savoir entre dans la liste si, et seulement si, une couche existante lit ce qu'il change. La poudre, l'imprimerie, la vapeur n'y entrent pas : le monde reste celui de D&D.
+
+**Les effets des cinq nouveaux** sont des facteurs du même ordre que les anciens (entre 0,9 et 1,1 sur la grandeur lue), un **choix maison** à régler au banc.
+
+### 8.3 Qui sait
+
+Pour chaque savoir d'une ville, **qui le tient** est un axe fermé, `keeper`, déduit (rien n'est gardé de plus que la trace) :
+
+| `keeper` | Quand (la première ligne vraie) | Ce que cela change |
+|---|---|---|
+| `state` un savoir d'État | le secteur qui en vit est à la couronne (§5.3), ou la forme est `scribal` et le savoir est `writing`, `accounts`, `fortification` ou `road_building` | ne passe pas aux voisines ; se donne par un pacte (§3) |
+| `guild_secret` le secret d'une guilde | le secteur est à la guilde, pour `fine_metal`, `shipwrights`, `new_trades`, `sturdy_building` | ne passe pas aux voisines ; s'apprend en étant reçu·e (§5.11) |
+| `clergy` le clergé | la forme est `temple`, ou une institution `temple_order` et le savoir est `medicine`, `writing`, `called_rain` | passe de temple en temple de la même foi, même loin |
+| `people` un peuple, une espèce | la ville a un peuple minoritaire à quartier (§2.2) arrivé avec ce savoir (la cause de la trace le dit) | part avec lui s'il est chassé |
+| `trade` un métier | le savoir fait vivre un métier de la ville | passe aux voisines, lentement |
+| `everyone` tout le monde | sinon | passe aux voisines comme aujourd'hui |
+
+**Qui tient le savoir tient un pouvoir** : un savoir `guild_secret` ou `state` est un fait qui se vend (V4-275) et un interdit du genre `knowledge` (§6.2) quand on le sort : le livrer est un délit là où il est gardé.
+
+**Qui lit.** `lettres(ville)` est un cran déduit, parmi quatre : `none` (personne : pas de `writing` à portée) ; `few` (le clergé ou les scribes : `writing` tenu par `clergy` ou `state`) ; `trades` (qui commerce et qui a un métier : forme `merchant`, ou `accounts`) ; `many` (une école, `knowledge` haute, et `writing` à tous). **En quelle langue** : celle du peuple, ou une **langue savante** quand le savoir est venu d'ailleurs ou tenu par un clergé (la langue de l'État ou celle de la foi, que `languesDesEtats` connaît). En réglage `langues` « simples », tout le monde lit la même.
+
+Ce que lire change : le contrat et le gage écrits (§5.8), la charte qu'on invoque (un vestige, §2.4), le placard et la supplique (le deuxième degré du §2.9 demande au moins `few`), les livres, et la vitesse des nouvelles (V4-287).
+
+### 8.4 Comment un savoir naît et voyage
+
+Un savoir naît de **deux** façons, jamais d'une troisième :
+- **d'un besoin** : la réponse à une crise, comme aujourd'hui (`reponses.ts`). Les cinq nouveaux reçoivent leur crise : `shipwrights`, un naufrage ou un blocus ; `fine_metal`, une défaite ; `writing`, une succession disputée ou une dette qu'on ne peut prouver ; `accounts`, un défaut ; `road_building`, une famine dans une ville que ses voisines ne pouvaient pas ravitailler ;
+- **d'une rencontre** : il arrive d'ailleurs, par l'un des porteurs ci-dessous.
+
+| Porteur | Ce qui le déclenche (l'existant) | Ce qu'il porte |
+|---|---|---|
+| le voisinage | la règle d'aujourd'hui | les savoirs `everyone` et `trade` |
+| un exil | une migration, une persécution (`sim/migrations.ts`, la trace `diaspora`) | tout savoir que tenaient ceux qui partent, secrets compris |
+| des captifs | une ville prise, la forme `war_captives` | un savoir `trade` ou `guild_secret` de la ville prise |
+| une union entre maisons | un mariage d'alliance (§16.3 des intrigues, §4) | un savoir `guild_secret`, avec la personne |
+| un pacte | un pacte `trade`, une ligue, une tutelle (§3) | un savoir `state`, parce qu'on le donne |
+| une école | l'institution `school` dans une ville : « on vient de loin y apprendre » | tout savoir non secret de la ville, vers les villes à dix jours |
+| une conquête | la trace `conqueror_ways` | les savoirs `state` du vainqueur |
+| un temple | une même foi dans les deux villes | les savoirs `clergy` |
+| un livre | un livre sorti d'une ruine ou volé (§8.6) | un seul savoir |
+
+Chaque passage écrit un événement `knowledge_passed` (le savoir, d'où, vers où, par quel porteur). **Un savoir n'arrive que là où ce qu'il exige est réuni** : l'art des navires n'entre pas dans une ville sans port.
+
+**Ce qui freine** : `novelty` basse (on se méfie de ce qui vient d'ailleurs), `openness` basse (on se méfie de qui l'apporte), un tribunal de la foi. **Ce qui aide** : une école, `knowledge` haute, un commerce. Cela se lit sur les poids qui existent ; Mokyr (cité de mémoire) dit la même chose en d'autres termes, sans fonder un chiffre.
+
+### 8.5 Comment un savoir se perd
+
+- **L'usure** d'aujourd'hui reste : un savoir que rien n'entretient s'efface, moins vite avec une école ou l'écrit.
+- **Il ne sert plus** : ce qu'il exige n'est plus là depuis vingt ans (le filon vide, le port ensablé, la ville tombée sous sa taille). Il s'efface au pas suivant, cause écrite. C'est la cause de perte la mieux établie.
+- **Ceux qui le tenaient sont partis** : un savoir `people`, `guild_secret` ou `clergy` suit ses porteurs quand ils sont chassés, tués ou s'en vont.
+- **La ville meurt** : ses savoirs meurent avec elle, sauf ceux qu'un exil a portés ; la ruine en garde **un**, celui de plus grande force, à retrouver (V4-43).
+
+**Le doublement de l'usure quand la ville a perdu la moitié de ses gens** existe dans le code. Il s'appuie sur une thèse (Henrich, la Tasmanie) que la recherche **conteste** (Read 2006, relu par son résumé : la perte tient plutôt à un changement dans la façon de vivre qu'au nombre). Selon la règle de l'auteur, un effet contesté vaut zéro : en réglage `vivants`, ce doublement disparaît, et la règle « il ne sert plus » le remplace. En réglage `simple`, rien ne change.
+
+**Le garde-fou, mesuré.** Pas d'arbre, pas d'époque : la liste est fermée, aucun savoir n'en « débloque » un autre au sens d'un palier (`apres` ne fait que doubler une chance), et le monde ne monte pas. Critère pour le banc : sur dix graines, **le nombre moyen de savoirs par ville ne croît pas** sur les trois derniers siècles simulés. S'il croît, c'est un défaut à régler, pas un progrès.
+
+### 8.6 Les livres, les ruines, les écoles
+
+- **Un livre** n'est pas un objet nouveau du moteur : c'est un objet du jeu (V4-89) qui porte l'une de trois choses, un **savoir** de la liste, une **recette**, ou un **fait** (V4-275). Il a une langue. Qui ne la lit pas ne peut que le vendre.
+- **Une ruine** garde un savoir (§8.5). Le retrouver et le rapporter dans une ville qui réunit ce qu'il exige le fait renaître là : événement `knowledge_recovered`, cause « un livre sorti de telle ruine ». C'est la seule façon qu'un savoir perdu partout revienne.
+- **Une école** (`school`) est le lieu où l'on apprend sans être du métier, contre paiement ; **une école de magie** (`magic_school`) garde ses règles de V4-42. Une bibliothèque n'est pas une institution de plus : c'est le lieu d'une école ou d'un temple qui a `writing`.
+- **Un livre interdit** est un interdit du genre `knowledge` (§6.2), dans trois cas fermés : il porte un courant condamné, une école de magie que la loi refuse, ou un savoir `state` ou `guild_secret` sorti de chez lui. L'envers s'y applique sans règle de plus.
+
+### 8.7 Ce que la magie courante change
+
+La magie existe déjà comme niveau par ville, comme traces et comme droit (§2.6). Ce qui manquait : ce qu'elle fait à la justice, à la guerre, aux nouvelles. Six usages, liste fermée ; chacun n'existe que si la ville a de la magie, que la loi l'admet, et que quelqu'un paie.
+
+| Usage | Qui y a accès | Ce que cela change | Qui le lit |
+|---|---|---|---|
+| le soin | qui paie (V4-97), ou tous là où un `healing_circle` est tenu | l'existant | les épidémies ; la porte `magic` du soin (§7.7) |
+| le pain créé | la ville, en disette | l'existant (`conjured_bread`) | la faim |
+| la pluie appelée | la ville | l'existant (`called_rain`) | la sécheresse |
+| rappeler un mort | les riches seulement : le prix de V4-97 le dit | la mort d'un grand n'est plus sûre. Trois suites : une succession ne s'ouvre qu'à l'échec ou au refus du rappel ; un meurtre dont la victime est rappelée se juge comme une blessure là où la loi le dit (la pratique `raise_dead` se juge, §1.11) ; l'héritage attend sept jours | la succession (§23 de l'histoire), la loi (V4-47), la parenté (§4) |
+| le message au loin | les États et les grandes maisons | une nouvelle entre deux capitales qui ont un mage arrive le jour même | les nouvelles (V4-287, qui en fixe la règle) |
+| la vérité contrainte | qui juge (§2.5), là où la magie est admise | un témoignage peut être éprouvé : le privilège des riches devant le juge (`privilege` de `loiDeLaVille`) tombe d'un cran ; la pratique `torture_truth` est jugée plus durement, puisqu'on peut s'en passer | la loi (V4-47), les jugements (§1.5) |
+
+- **À la guerre**, rien de neuf ici : la levée `raised` est au §7.5, les puissances sont dans `puissances.ts`, et un cercle de mages ne change pas la force d'un État tant qu'aucune source ne dit de combien.
+- **Dans l'économie**, le pain créé ne nourrit pas une ville à l'année : il vaut pour une disette, comme aujourd'hui. Aucun de ces usages ne fait baisser un prix *par nature* ; le prix des services magiques appartient à V4-288.
+- Tous ces effets sont un **choix maison**, tenus petits : la magie courante corrige une crise, elle ne refait pas la société.
+
+### 8.8 Ce que le personnage voit et peut faire
+
+Tout vaut pour un PNJ.
+
+- **Ce qu'il voit.** Le bloc « Ville » dit déjà les traces en une phrase chacune (« ses remparts sont savants ») ; il dit en plus, pour un savoir secret, seulement **qu'il existe** (« on y forge un acier que personne d'autre ne sait faire »), jamais le secret. Il dit qui lit, et en quelle langue.
+- **Apprendre.** `enseignantsDe(ville, savoir)` rend qui peut enseigner ici, d'après `keeper` : un maître du métier (être pris en apprentissage : du temps, un prix en train de vie) ; la guilde (être reçu·e, §5.11) ; l'école (payer) ; le temple (en être) ; un livre (le lire). Ce qu'apprendre donne **au personnage** se lit sur les règles : une maîtrise d'outil, une langue, une recette de fabrication (V4-89), un fait (V4-275). Le temps et le coût viennent d'une table, jamais d'un modèle. L'apprentissage auprès d'un maître des règles sans classes de l'auteur se branchera sur cette même fonction.
+- **Fabriquer.** Ce qui se fabrique ici dépend des savoirs d'ici : un navire s'achète là où il y a des `shipwrights`, une arme de maître là où il y a `fine_metal`.
+- **Porter un savoir.** Le personnage est un porteur comme un autre : un livre sorti d'une ruine, un secret appris puis vendu à une ville rivale, un maître convaincu de partir. Si la ville d'arrivée réunit ce que le savoir exige, il y naît, avec le personnage pour cause au journal ; la guilde ou l'État lésé s'en souvient (une rancune, un délit).
+- **Lire.** Un personnage qui ne lit pas la langue d'ici paie un scribe là où il y en a (cran `few` et plus).
+
+Les canaux (§31.5) : décision du moteur (qui enseigne, à quel prix, ce qui se fabrique), écran (le bloc « Ville »), événement de la ville (un savoir arrive, se perd), fait pour la plume.
+
+### 8.9 Trois histoires, le réglage, le poids, le code, les sources
+
+**Un secret de guilde qui s'en va.** Brumeval (§5.12) tient `fine_metal` en `guild_secret` : il ne passe à aucune voisine depuis un siècle. Les compagnons qui ne passent jamais maîtres s'en vont (§5.9) ; un tiers s'installe à Marenque, qui a du fer et du bois. Événement `knowledge_passed`, porteur « un exil », cause : le départ des compagnons. Brumeval perd son avantage à la guerre, pas son acier.
+
+**Un savoir perdu et retrouvé.** Port-Cendre s'ensable ; vingt ans sans port, `shipwrights` s'efface, cause « il ne sert plus ». La ville voisine, tombée à la peste, gardait dans sa ruine un traité de charpente. Trois siècles plus tard, un personnage le sort et le porte à une ville de port : le savoir renaît là, cause au journal. S'il ne lit pas la langue du traité, il lui faut un scribe, ou un acheteur.
+
+**Un savoir tenu par un clergé.** Dans une ville de forme `temple`, `writing` et `medicine` sont tenus par `clergy` : le cran de lecture est `few`, la langue savante est celle de la foi. Les deux savoirs passent de temple en temple à cent lieues, et pas au village d'à côté. Le jour où un schisme chasse le clergé, la ville garde ses malades et perd ses médecins.
+
+- **Le MJ garde la main** : une trace écrite au bloc `settlement` l'emporte, comme aujourd'hui ; un champ optionnel dit qui tient un savoir.
+- **Un réglage de monde, `savoirs`** : `simple` (défaut : les onze traces, leur usure et leur voyage d'aujourd'hui) ou `vivants`.
+- **Le poids** : cinq clés de plus dans une liste qui existe ; rien d'autre n'est gardé (`keeper` et `lettres` se déduisent). **Une tension à mesurer** : une ville garde huit traces au plus, tous genres mêlés ; cinq savoirs de plus se disputent ces huit places avec les lois et les souvenirs. Le banc dira si des savoirs chassent des souvenirs ; si oui, la limite passe à dix (deux octets de plus par ville, environ 1,4 ko pour un monde de 680 villes), décision à prendre alors, pas avant.
+- **Aucune couche nouvelle** : `reponses` porte les naissances, les passages et les pertes ; `routes`, `guerres`, `monnaie` lisent les effets des cinq nouveaux.
+- **Le code** : V4-343 (les cinq savoirs, ce qu'ils exigent, qui les tient, qui lit), V4-344 (les porteurs, la perte, les ruines, la magie courante), V4-345 (apprendre, lire, fabriquer et porter un savoir en jeu).
+
+**Les sources.** Relus ce jour (30 décembre 2026) par leurs résumés en ligne : Henrich 2004 sur la Tasmanie (la perte de savoirs liée au nombre de gens) et la critique de Read 2006 (le modèle ne s'accorde ni aux fouilles ni à l'ethnographie) : thèse **contestée**, d'où le §8.5. De mémoire, non relus : Mokyr, Goody sur l'écrit, Diamond et ses critiques, les jeux (Dwarf Fortress pour les savants et les livres ; Caves of Qud pour les secrets et les recettes ; Civilization pour ce qu'il ne faut pas faire : un arbre qui monte). **Choix maison** : la liste des cinq nouveaux, leurs exigences, leurs effets, les tables de `keeper` et de `lettres`, les six usages de la magie.
