@@ -11,7 +11,7 @@ import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
-import { arbitrageDesEglises, ligueDuPacte, uneSeuleCouronne } from "./maisons";
+import { arbitrageDesEglises, droitCommun, ligueDuPacte, uneSeuleCouronne } from "./maisons";
 import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
 import { apresLaPaix } from "./paix";
 import { defenseDe, lies, pacteContre, pacteEntre, paroleEntre, rompre, type PacteSim } from "./pactes";
@@ -797,7 +797,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         if (pacteContre(state, "offence", a, -1, b)) cab *= ATTAQUE_PROMISE;
         if (pacteContre(state, "offence", b, -1, a)) cba *= ATTAQUE_PROMISE;
         if (parole) [cab, cba] = [PARJURE * cab, PARJURE * cba];
-        const arbitre = arbitrageDesEglises(state, a, b);
+        const arbitre = arbitrageDesEglises(state, a, b) * droitCommun(state, a, b);
         [cab, cba] = [arbitre * cab, arbitre * cba];
       }
       if (u >= Math.max(cab, cba)) continue;

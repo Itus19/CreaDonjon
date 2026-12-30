@@ -45,7 +45,7 @@ export interface CorpsSim {
   caisse?: number;
   /** D'une union : le règne sous lequel elle s'est faite. */
   regne?: number;
-  /** D'une ligue marchande : à qui elle ferme ses routes. */
+  /** D'une ligue marchande ou d'un sanctuaire neutre : à qui il ferme ses routes. */
   blocus?: number;
 }
 

@@ -92,10 +92,13 @@ export function routesOuvertes(state: WorldSimState): Uint8Array | null {
   const ouvrent = state.diplomatie?.pactes.filter((p) => ROUTES_OUVERTES.has(p.genre)) ?? [];
   // §3.4 : dans une fédération, les péages sont communs.
   const federations = state.diplomatie?.corps.filter((c) => c.genre === "federation") ?? [];
-  if (ouvrent.length + federations.length === 0) return null;
+  // §3.6 : une trêve des dieux épargne les marchands.
+  const treves = state.diplomatie?.corps.filter((c) => c.genre === "gods_truce") ?? [];
+  if (ouvrent.length + federations.length + treves.length === 0) return null;
   const S = state.states.length;
   const out = new Uint8Array(S * S);
   for (const p of ouvrent) for (const a of p.membres) for (const b of p.membres) if (a !== b) out[a * S + b] = Math.max(out[a * S + b]!, p.genre === "passage" ? 1 : 2);
+  for (const c of treves) for (const a of c.membres!) for (const b of c.membres!) if (a !== b) out[a * S + b] = Math.max(out[a * S + b]!, 1);
   for (const c of federations) for (const a of c.membres!) for (const b of c.membres!) if (a !== b) out[a * S + b] = 2;
   return out;
 }

@@ -1,4 +1,4 @@
-import type { FinDeCorps, GenreDeCorps } from "../../corps";
+import { DROIT_COMMUN, type FinDeCorps, type GenreDeCorps } from "../../corps";
 import type { HistoryEvent } from "../simulate";
 import type { CorpsSim } from "./corps";
 import type { WorldSimState } from "./etat";
@@ -105,3 +105,16 @@ export function blocusDesLigues(state: WorldSimState): Uint8Array | null {
   }
   return out;
 }
+
+/** §3.6 — ce que le droit commun laisse de la chance d'une guerre entre deux États : l'assemblée la plus forte dont ils sont tous les deux. */
+export function droitCommun(state: WorldSimState, a: number, b: number): number {
+  let reste = 1;
+  for (const c of state.diplomatie?.corps ?? []) {
+    const droit = DROIT_COMMUN[c.genre];
+    if (droit && droit.guerre < reste && c.membres!.includes(a) && c.membres!.includes(b)) reste = droit.guerre;
+  }
+  return reste;
+}
+
+/** Une trêve des dieux ou un congrès rend communs les usages de la guerre : on épargne qui se rend. */
+export const usagesCommuns = (state: WorldSimState, a: number, b: number): boolean => state.diplomatie?.corps.some((c) => DROIT_COMMUN[c.genre]?.usages === true && c.membres!.includes(a) && c.membres!.includes(b)) ?? false;

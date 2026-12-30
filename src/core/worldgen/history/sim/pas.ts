@@ -19,6 +19,7 @@ import { regimesInitiaux, stepContestations, travailContestations, type TravailC
 import { stepRegimes } from "./regimes";
 import { stepAccords } from "./accords";
 import { stepCorps } from "./corps";
+import { stepDroit } from "./droit";
 import { stepLigues } from "./ligues";
 import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
@@ -221,6 +222,7 @@ const politique: Step = (state, year, { world, monde, travailPolitique: travail,
   stepAccords(state, year, graine, monde, travail, emit);
   stepCorps(state, year, graine, monde, travail, travailReligions.centres, emit);
   stepLigues(state, year, graine, monde, travail, travailGuerres, emit);
+  stepDroit(state, year, graine, monde, travail, emit);
 };
 
 // V3.2-192 : la convergence passe en dernier dans l'année, avec sa propre graine.
