@@ -312,6 +312,8 @@ Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, 
 - **Les rappels** ne sont pas stockés : ils se lisent sur le journal, borné à ce que le personnage a vécu ou appris. Trois sortes pour commencer : le lieu revu (« plus vide que la veille »), la personne revue après un fait marquant (« Bran boite encore »), le geste répété (« pour la troisième fois »).
 - **Les premières fois** se disent : premier passage dans un lieu, première neige de la partie, premier mort.
 
+- **Le récapitulatif** (V4-322) : quand on rouvre la partie, de trois à six phrases disent ce qui s'est passé de plus lourd, où l'on était, avec qui et ce qui pressait ; chaque journée finie a sa page. Le passé composé n'emploie que l'auxiliaire « avoir », parce que le genre du personnage peut être inconnu. Le texte se recompose à la lecture (`src/core/plume/recapitulatif.ts`).
+
 ## 11. Le texte rendu
 
 ```ts

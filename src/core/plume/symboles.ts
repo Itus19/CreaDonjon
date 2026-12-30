@@ -188,3 +188,39 @@ export const SYMBOLES_DU_PERSONNAGE: Readonly<Record<string, readonly string[]>>
   ...Object.fromEntries(Object.keys(LEXIQUE_DES_GESTES).map((v) => [`pc.${v}`, CASES_DU_GESTE])),
   pc_issue: ["sujet"],
 };
+
+/**
+ * Le récapitulatif (V4-322), aux trois personnes : ce qui s'est passé, au passé composé, et où l'on en était, à
+ * l'imparfait. Un « pc_moment » s'écrit avec « {quand} » (« la veille », « le lendemain ») et sans : le second suit
+ * un autre fait du même jour.
+ */
+export const SYMBOLES_DU_RECAPITULATIF = {
+  // Ce qui s'est passé.
+  pc_moment_acte: ["sujet", "quand", "@victime"],
+  pc_moment_combat: ["sujet", "quand", "@ennemi"],
+  pc_moment_capture: ["sujet", "quand"],
+  pc_moment_mal: ["sujet", "quand", "mal"],
+  pc_moment_quete_prise: ["sujet", "quand", "quete"],
+  pc_moment_quete_etape: ["sujet", "quand", "quete", "etape"],
+  pc_moment_quete_reussie: ["sujet", "quand", "quete"],
+  pc_moment_quete_perdue: ["sujet", "quand", "quete"],
+  pc_moment_quete_laissee: ["sujet", "quand", "quete"],
+  pc_moment_rencontre: ["sujet", "quand", "noms"],
+  pc_moment_lieu: ["sujet", "quand", "@lieu"],
+  pc_moment_gain: ["sujet", "quand", "somme"],
+  pc_moment_perte: ["sujet", "quand", "somme"],
+  // Où l'on en était : le rappel d'ouverture.
+  pc_rappel_lieu: ["sujet", "@lieu"],
+  pc_rappel_route: ["sujet", "@lieu"],
+  pc_rappel_avec: ["sujet", "noms"],
+  pc_rappel_seul: ["sujet"],
+  pc_rappel_combat: ["sujet"],
+  pc_rappel_quete: ["sujet", "quete", "etape"],
+  pc_rappel_quete_finie: ["sujet", "quete"],
+  pc_rappel_calme: ["sujet"],
+  // La journée, dans le carnet.
+  pc_journee_ici: ["sujet", "quand", "@lieu"],
+  pc_journee_ailleurs: ["sujet", "quand", "lieux"],
+  pc_journee_calme: ["sujet"],
+} as const;
+export type SymboleDuRecapitulatif = keyof typeof SYMBOLES_DU_RECAPITULATIF;

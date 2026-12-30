@@ -327,7 +327,7 @@ export default function ColonneMonde({
       {/* V3.2-140 : relu à chaque tour joué (l'heure, le lieu ou les présents changent). */}
       {onglet === "plan" && <OngletPlan campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
-      {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} />}
+      {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} campaignId={campaignId} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} initial={reglages.valeurs} lecture={reglages.lecture} />}
       {/* V3.2-67 : le combat en cours et l'historique, seulement dans le volet de jeu. */}
       {onglet === "combat" && voletDeJeu && <VoletCombat campaignId={campaignId} combatActif={combatActif} repere={repereCombat} />}
