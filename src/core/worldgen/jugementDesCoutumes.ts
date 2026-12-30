@@ -75,7 +75,7 @@ export function jugementDeLaPratique(pratique: Pratique, ville: SettlementBlockD
   return cranDeLaReprobation(reprobation(pratique, ville), ["accepted", "private", "frowned", "shunned"]);
 }
 
-/** Les cinquante jugements d'une ville, pour qui doit tous les lire (un portrait, l'écart entre deux sociétés). */
+/** Tous les jugements d'une ville, pour qui doit tous les lire (un portrait, l'écart entre deux sociétés). */
 export function jugementsDeLaVille(ville: SettlementBlockData, loi?: LoiDeLaVille): Record<Pratique, Cran> {
   const l = loi ?? loiDeLaVille(ville);
   return Object.fromEntries((Object.keys(PRATIQUES) as Pratique[]).map((p) => [p, jugementDeLaPratique(p, ville, l)])) as Record<Pratique, Cran>;

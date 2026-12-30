@@ -59,7 +59,7 @@ const TOUS: readonly Cran[] = CRANS;
 
 const P = <K extends string>(t: Record<K, PratiqueDef>) => t;
 
-/** Les cinquante pratiques, en sept familles (§1.4, validées par l'auteur le 30 décembre). L'ordre est stable : on ajoute à la fin. */
+/** Les cinquante pratiques du §1.4 (validées par l'auteur le 30 décembre) et celle du §4.2, en sept familles. L'ordre est stable : on ajoute à la fin. */
 export const PRATIQUES = P({
   // — Le sang et la force —
   kill_kin: { famille: "sang", base: 0, poids: {}, ailleurs: { loi: "murder" } },
@@ -118,6 +118,8 @@ export const PRATIQUES = P({
   // — Le temps —
   work_on_rest_day: { famille: "temps", base: 0, poids: { piety: 0.4, law: 0.2, labour: -0.3, commerce: -0.3 } },
   skip_feast: { famille: "temps", base: -0.1, poids: { concord: 0.3, merriment: 0.3, freedom: -0.3 } },
+  // — Ajoutée par la parenté (V4-328, §4.2) : s'unir hors de son peuple ou de son espèce —
+  wed_outsider: { famille: "hote", base: 0, poids: { openness: -0.4, purity: 0.3, kinship: 0.3 } },
 });
 export type Pratique = keyof typeof PRATIQUES;
 export const CLES_DE_PRATIQUES = Object.keys(PRATIQUES) as Pratique[];
