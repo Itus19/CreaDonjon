@@ -38,10 +38,10 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
   // V4-277 : le pouvoir écrit à la main ; tout laissé à l'histoire, le champ disparaît du bloc.
   const pouvoir = data.power ?? { axes: {}, laws: [] };
   const majPouvoir = (p: PouvoirEcrit) => {
-    onChange({ ...data, power: Object.keys(p.axes).length === 0 && p.laws.length === 0 ? undefined : p });
+    onChange({ ...data, power: Object.values(p.axes).every((v) => v === undefined) && p.laws.length === 0 ? undefined : p });
   };
   const majAxe = (axe: AxeDuRegime, valeur: string) => {
-    const axes = Object.fromEntries(Object.entries({ ...pouvoir.axes, [axe]: valeur }).filter(([, v]) => v !== "")) as PouvoirEcrit["axes"];
+    const axes = { ...pouvoir.axes, [axe]: valeur === "" ? undefined : valeur } as PouvoirEcrit["axes"];
     majPouvoir({ ...pouvoir, axes });
   };
   const loisLibres = LOIS_A_POSER.filter((k) => !pouvoir.laws.some((l) => l.law === k));
