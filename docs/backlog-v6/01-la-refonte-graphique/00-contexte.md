@@ -25,4 +25,5 @@ Audit : [`docs/audit/2026-12-30-interface-et-esthetique.md`](../../audit/2026-12
 ## Les choix de l'auteur
 
 - **30 décembre 2026** : ce chantier est le backlog V6 (le V5 porte la carte).
+- **30 décembre 2026, après lecture des esquisses** : le grimoire est écarté ; le wiki publié change peu ; « la scène d'abord » lui plaît, à condition de tenir pour le MJ (deux temps, mener et préparer : audit §5).
 - À poser : la direction (audit §5 et §8), le nom affiché, la vitesse et les petits défauts avant le V6.
