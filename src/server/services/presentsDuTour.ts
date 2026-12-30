@@ -27,6 +27,7 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { drawSketchForScene } from "@/src/server/services/sceneSketches";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
+import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
 import { direLaSceneDuTour } from "@/src/server/services/sceneDite";
 import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
@@ -67,6 +68,8 @@ export interface ParamsPresentsDuTour {
   sansRecit: boolean;
   /** V4-228 : ce tour parle à un présent d'un sujet reconnu ; la réponse remplace la parole tirée au sort. */
   echange?: EchangeDuTour;
+  /** V4-319 — le détail du tour joué (le jet, l'échange, le sort) : la scène dite raconte le geste avec son issue. */
+  detail?: Readonly<Record<string, unknown>>;
   /** V4-24 — quelqu'un vient de confier une tâche : c'est la parole de ce tour. */
   seTaisent?: boolean;
 }
@@ -170,7 +173,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
     dite = await direLaSceneDuTour(supabase, p, {
       graine,
       scene: apres,
-      gestes: tires.faits,
+      gestesDesPresents: tires.faits,
+      gestes: (ici) =>
+        gestesDuTour({ phrase: p.text, presents, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, presents), bouge: ici === null ? null : { ou: ici }, detail: p.detail ?? {} }),
       presents,
       // Une bête, un compagnon ou quelqu'un d'inconscient est là aussi : leur compte serait faux, il ne se dit pas.
       presences: appele || ids.length !== autres.length || presents.length !== ids.length + esquissesIci(scene).length ? null : presents.length,

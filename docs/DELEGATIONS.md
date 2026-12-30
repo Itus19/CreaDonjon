@@ -140,3 +140,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-27 | V4-19 (consigne de la conteuse, spec §B5) | Fable (sous-agent) | 98 808 | accepté tel quel | consigne, ordre et plafonds repris mot à mot ; a signalé ses hésitations (cache, place du registre) |
 | 2026-12-30 | V4-307 (champs lexicaux de la touche sensible) | Fable (sous-agent) | 103 916 | accepté tel quel | 38 champs, 1 029 entrées, un seul fichier de données ; les règles et le test écrits par Opus en parallèle |
 | 2026-12-30 | V4-318 (répliques par niveau de langue) | Fable (sous-agent) | 109 798 | accepté tel quel | 140 lots, 548 tournures, un seul fichier de données ; le calcul du rang, le choix du pronom et le test écrits par Opus |
+| 2026-12-30 | V4-319 (tournures du geste du personnage) | Fable (sous-agent) | 144 323 | accepté, un mot corrigé | 173 lots, 933 tournures aux trois personnes, un seul fichier de données ; lexique, lecture et tests écrits par Opus |
