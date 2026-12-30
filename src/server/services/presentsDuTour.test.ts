@@ -29,6 +29,7 @@ let nyctalope: boolean;
 let torche: boolean;
 let connues: Map<string, Set<string>>;
 let surnom: string | null;
+let actes: unknown[];
 let personne: "tu" | "vous" | "il";
 const ecritures = { reglages: [] as unknown[], effets: [] as unknown[], scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
 const echanges: unknown[] = [];
@@ -54,6 +55,7 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: asyn
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => etats }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForEntity: async () => (ecritures.effets.push(1), effets) }));
+vi.mock("@/src/server/repos/pcDeeds", () => ({ listPcDeeds: async () => actes }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => connues }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => void ecritures.facettes.push([p.entityId, ...p.facets]), nameInventoryItems: async (_s: unknown, p: { items: { id: string }[] }) => p.items.map((i) => ({ id: i.id, name: `Objet ${i.id}` })) }));
 vi.mock("@/src/server/services/narratedItems", () => ({ addNarratedItem: async (_s: unknown, p: { name: string }) => (ecritures.objets.push(p.name), { ok: true, itemId: "recit-0", added: true }) }));
@@ -70,6 +72,7 @@ vi.mock("@/src/server/services/blocks", () => ({
 }));
 vi.mock("@/src/server/repos/sessions", () => ({
   listRecentEventsByKind: async () => evenements,
+  listTracesDesTextes: async () => evenements.map((e) => e.payload as { scene?: Record<string, unknown>; conversation?: Record<string, unknown> }).map((x) => ({ ...x.scene, replique: x.conversation?.tournure })).reverse(),
   nextEventSeq: async () => 9,
   insertSessionEvent: async (_s: unknown, p: { payload: Record<string, unknown> }) => (evenements.push(p), { id: "ev" }),
   findEventDuTour: async (_s: unknown, _session: string, _kind: string, id: string) => evenements.find((e) => e.payload.du_tour === id) ?? null,
@@ -97,6 +100,7 @@ beforeEach(() => {
   torche = false;
   connues = new Map();
   surnom = "Le vieux buveur";
+  actes = [];
   personne = "tu";
   evenements = [];
   for (const liste of Object.values(ecritures)) liste.length = 0;
@@ -361,6 +365,23 @@ describe("presentsDuTour", () => {
     expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
     expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
+  });
+
+  it("V4-311 — revenir où l'on a tué le rappelle une fois, et seulement là ; le journal garde où l'on est entré", async () => {
+    const acte = { id: "acte-1", kind: "meurtre", gravity: "marquant", placeEntityId: "taverne", occurredHour: 0, victimEntityId: null, isTrue: true };
+    actes = [acte];
+    const entrer = async (eventId: string) => {
+      await presentsDuTour(supabase, { ...base, text: "J'entre.", entre: true, eventId });
+      return evenements.at(-1)!.payload.scene as { tournures: string[]; passage?: unknown };
+    };
+    scene.time = { day: 3, hour: 19, minute: 0 };
+    const [un, deux] = [await entrer("e-1"), await entrer("e-2")];
+    expect(un.tournures.filter((t) => t.startsWith("rappel-lieu") || t === "rappel:acte-1")).toHaveLength(2);
+    expect(deux.tournures.some((t) => t.startsWith("rappel"))).toBe(false);
+    expect(un.passage).toMatchObject({ lieu: "taverne", piece: null });
+    evenements = [];
+    actes = [{ ...acte, placeEntityId: "ailleurs" }];
+    expect((await entrer("e-3")).tournures.some((t) => t.startsWith("rappel"))).toBe(false);
   });
 
   it("V4-321 — la table voisine se cite dans la scène dite, jamais deux tours de suite ni par-dessus quelqu'un qui parle", async () => {

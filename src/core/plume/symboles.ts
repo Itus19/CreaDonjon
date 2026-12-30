@@ -60,6 +60,13 @@ const SCENE = {
   "revoir.saison": [],
   // Ce que dit la table voisine (V4-321), entre guillemets.
   entendu: ["nom", "dit"],
+  // Le récit se souvient, et les premières fois (V4-311).
+  "rappel.lieu": ["quand"],
+  "rappel.personne": ["nom", "quand"],
+  "rappel.foule": [],
+  "rappel.geste": ["fois", "rang"],
+  "premiere.neige": [],
+  "premiere.mort": [],
 } as const;
 
 const REPLIQUES = {

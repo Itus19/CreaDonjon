@@ -47,7 +47,9 @@ describe("la grammaire de tournures", () => {
   it("une tournure déjà lue laisse sa place, sauf s'il n'en reste pas d'autre", () => {
     expect(cent((i) => dire("arrivee", i, {}, { dejaDites: new Set(["arr:0"]) })?.texte)).toEqual(new Set(["Voici Le Fanal."]));
     expect(cent((i) => dire("geste", i, {}, { dejaDites: new Set(["geste:0", "ouv:1"]) })?.texte)).toEqual(new Set(["Pendant ce temps, Anna attend."]));
-    expect(cent((i) => dire("arrivee", i, {}, { dejaDites: new Set(["arr:0", "arr:1"]) })?.texte).size).toBe(2);
+    expect(cent((i) => dire("arrivee", i, {}, { dejaDites: new Set(["arr:0", "arr:1"]) })?.tournures[0])).toEqual(new Set(["arr:0"]));
+    // Tout a servi : la plus ancienne revient (V4-311).
+    expect(cent((i) => dire("arrivee", i, {}, { dejaDites: new Set(["arr:1", "arr:0"]) })?.tournures[0])).toEqual(new Set(["arr:1"]));
   });
 
   it("ne fait jamais de trou : une case absente écarte la tournure, et sans tournure il n'y a pas de texte", () => {
