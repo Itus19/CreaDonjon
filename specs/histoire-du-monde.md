@@ -1080,6 +1080,8 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 
 - **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.
 - **Les gens** : une personne calculée a sa foi (`foiDeLaPersonne`), la même à chaque visite. Le récit reçoit, réservé au MJ, les courants de la ville et la foi de trois présents au plus, quand elle n'est pas celle de tout le monde ; une foi persécutée ne se dit jamais d'elle-même. Une fiche écrite à la main n'en reçoit pas.
+- **Les lieux** (V4-326, `lieuxOrdinaires.ts`, `lieuxDeCulte.ts`) : un temple pour la foi la plus suivie, une chapelle par foi admise ; une foi pourchassée n'a qu'un lieu caché, que seuls les siens indiquent.
+- **L'accueil** (V4-326) : le clergé d'un lieu fait payer ses sorts un quart de moins aux siens, un quart de plus à une autre foi, et refuse une foi pourchassée ici. La foi du personnage se lit dans l'infobox de sa page (« Foi », « Religion »…).
 - **La frise** : le genre « Religion » (`faith`, signe « ∴ », violet), dans sa propre famille « croyances ».
 
 ### 25.6 Bornes et mesures
@@ -1383,20 +1385,20 @@ Une couche qui ne change rien de perceptible coûte du réglage et du poids sans
 | 13 | `politique` | les États, leur stabilité, le maître de chaque ville, les relations | `worldgen/regime.ts`, `events.ts`, `threats/threats.ts`, `voyage/imprevus.ts`, les intrigues | la fréquence des événements, les menaces, les intrigues ; jamais dit tel quel | se voit, de loin |
 | 14 | `regnes` | le trône (loi de succession, trouble en cours), qui règne | `rules/sceneLife.ts` (récit) ; `worldgen/nouvelles.ts` ; `worldgen/troneEnVille.ts` (V4-325 : la garde, `loi.ts`, et deux événements, `events.ts`) ; « demander les nouvelles » ; la frise | une nouvelle quand le trône change ; « demander les nouvelles » dit qui gouverne, depuis quand et la loi, et l'écrit sur la page de l'État ; un trouble se voit en ville (garde plus zélée, portes closes la nuit, recrutement) | sans modèle depuis V4-325 |
 | 15 | `guerres` | les guerres en cours, les villes au front | `economie/abondance.ts`, `worldgen/violenceEnVille.ts`, `events.ts`, `nouvelles.ts` | les routes fermées, l'étal vide, les réfugiés, les nouvelles | se voit |
-| 16 | `religions` | ce que chaque ville pratique, les pèlerinages | `worldgen/passages.ts` (pèlerins) ; `rules/sceneLife.ts` (la foi des présents, au récit) | des pèlerins de passage ; la foi d'une personne n'est dite qu'au récit | par le récit, sauf les pèlerins |
+| 16 | `religions` | ce que chaque ville pratique, les pèlerinages | `worldgen/passages.ts` (pèlerins) ; `worldgen/lieuxOrdinaires.ts`, `worldgen/lieuxDeCulte.ts`, `services/servicesDuLieu.ts` ; `rules/sceneLife.ts` (la foi des présents, au récit) | des pèlerins de passage ; un lieu par foi pratiquée, le prix des soins selon la foi (V4-326) | se voit |
 | 17 | `moeurs` | les mœurs et les usages de l'intime | `worldgen/loi.ts`, `worldgen/moeurs.ts`, `worldgen/intime.ts`, `intimeEnVille.ts`, `intrigues/notables.ts`, `family/links.ts` | la loi, le premier abord, la réponse à une demande en mariage, « demander les coutumes » | se voit |
 | 18 | `puissances` | la puissance qui tient la ville, la place de la magie, la terre marquée, les prodiges | `threats/threats.ts`, `nature/empreinte.ts`, `worldgen/regime.ts`, `rules/sceneLife.ts` | les menaces, les plantes et les bêtes altérées, une ligne de la page | se voit |
 | 19 | `reponses` | les traces de chaque ville | `worldgen/loi.ts`, `violenceEnVille.ts`, `rules/sceneLife.ts` | la loi et ses peines ; le reste au récit | se voit |
 | 20 | `violences` | les marques de violence d'une ville | `worldgen/violenceEnVille.ts`, `events.ts`, `rules/sceneLife.ts` | des événements violents plus ou moins fréquents ; le passé d'une personne, au récit | se voit |
 | 21 | `servitude` | la loi de servitude de l'État, la part asservie de la ville | `worldgen/servitudeEnVille.ts`, `worldgen/condition.ts`, `violenceEnVille.ts` | la condition des gens rencontrés, le marché, les événements | se voit |
 | 22 | `societe` | les parts des classes, les institutions | `worldgen/societeEnVille.ts`, `worldgen/condition.ts`, `intrigues/appartenances.ts` | les factions qui naissent au wiki, la réputation auprès d'elles, les intrigues | se voit |
-| 23 | `courants` | les courants religieux vivants | `rules/sceneLife.ts` (récit) ; le bloc « Ville » du MJ ; la frise | rien sans récit : aucun lieu, aucun geste, aucune loi ne les lit | par le récit seulement |
+| 23 | `courants` | les courants religieux vivants | `worldgen/lieuxOrdinaires.ts`, `worldgen/lieuxDeCulte.ts` ; `rules/sceneLife.ts` (récit) ; le bloc « Ville » du MJ ; la frise | une chapelle ou un lieu caché par courant pratiqué, l'accueil selon leurs écarts (V4-326) | se voit |
 | 24 | `convergence` | rien : elle plie le passé vers la carte et ne tourne pas après le présent (§8) | aucun | rien, par construction | sans objet (V4-265) |
 
 ### 31.3 Ce que la lecture apprend
 
 - **Aucune couche n'est muette.** Toutes ont un lecteur hors de la simulation. La recommandation est donc de **n'en sortir aucune** du pas d'après le présent : il n'y a pas de carte à poser pour ce choix. Le relevé de V4-262 pourra le contredire : une couche lue par le code mais qui ne produit rien en cent jours de jeu sera rouverte ici.
-- **Trois couches n'arrivent que par le récit** (`regnes` en est sortie avec V4-325) : `terres`, `religions` (hors pèlerins) et `courants`. Elles pèsent sur l'histoire, mais en partie elles dépendent d'un modèle. C'est là qu'est le travail.
+- **Quatre couches n'arrivaient que par le récit** au relevé de V4-263 : `terres` (branchée, V4-327), `regnes` (branchée, V4-325), `religions` (hors pèlerins) et `courants` (branchées, V4-326). Elles pèsent sur l'histoire, mais en partie elles dépendent d'un modèle. C'est là qu'est le travail.
 - **Le bloc « Ville » du MJ et la frise ne comptent pas** comme « se voit » en solo : la personne qui joue n'a pas le bloc du MJ, et la frise dit le passé. Ils comptent à la table d'un MJ humain.
 - **Beaucoup de « se voit » sont indirects** (`politique`, `violences`, `reponses`) : la couche déplace une fréquence ou un seuil, et rien ne dit à la personne qui joue pourquoi. La raison donnée avec un prix (`prix.ts`) est le bon modèle : un effet, et sa cause en une phrase. La plume du moteur (thème 15) généralise ce canal.
 
@@ -1408,7 +1410,7 @@ Un ticket par couche à brancher, à la suite du thème 14 ; chacun branche une 
 |---|---|---|---|
 | `terres` | la terre à bout se voit : la réserve de cueillette et de chasse du pays baisse, la ressource épuisée n'est plus sur l'étal, et la raison est dite | rien de propre : le moteur applique, la ligne de résultat le dit | V4-327 |
 | `regnes` | « demander les nouvelles » dit qui règne et depuis quand ; un trône en trouble se voit en ville : garde plus nerveuse, portes fermées la nuit, un événement de la ville | rien de propre ; une ligne de la page de l'État | V4-325 |
-| `religions`, `courants` | chaque foi pratiquée a son lieu dans la ville (un temple, une chapelle, un lieu caché pour une foi persécutée) ; les soins et les sorts payants (V4-97) dépendent de la foi du lieu ; une foi persécutée se pratique en cachette et se découvre | les lieux se matérialisent comme ceux du vice ; aucun écran nouveau | V4-326 |
+| `religions`, `courants` (fait, V4-326) | chaque foi pratiquée a son lieu dans la ville (un temple, une chapelle, un lieu caché pour une foi persécutée) ; les soins et les sorts payants (V4-97) dépendent de la foi du lieu ; une foi persécutée se pratique en cachette et se découvre | les lieux se matérialisent comme ceux du vice ; aucun écran nouveau | V4-326 |
 
 Les fêtes de la foi (`specs/societes.md` §1.9) donneront aux religions un second canal, avec V4-271.
 

@@ -118,6 +118,10 @@ export interface TradeSpellServiceEntry {
   priceCp: number | null;
   /** Quand `priceCp` est `null` : la taille de lieu qu'il faudrait (« une bourgade »). */
   ailleurs: string | null;
+  /** V4-326 : le lieu de culte ne sert pas ce personnage (`priceCp` est alors `null`), et pourquoi. */
+  refus?: string;
+  /** V4-326 : pourquoi le prix s'écarte de la table, selon la foi du lieu et celle du personnage. */
+  raisonDuPrix?: string;
 }
 
 export interface TradeCatalog {
@@ -216,7 +220,7 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
         priceCp: service.priceCp,
         target: targets.find((t) => t.id === service.casterTargetId) ?? null,
         matched: { verb: verbHit.matchedText, object: sortHit.matchedText, target: targetHit?.matchedText ?? null },
-        detail: service.priceCp === null ? `il faut ${service.ailleurs ?? "un plus grand lieu"} pour un sort de ce niveau` : service.casterLabel,
+        detail: service.refus ? `refusé : ${service.refus}` : service.priceCp === null ? `il faut ${service.ailleurs ?? "un plus grand lieu"} pour un sort de ce niveau` : service.casterLabel,
       };
     }
     if (direction === "spell_service") return null;

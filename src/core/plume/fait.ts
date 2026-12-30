@@ -22,7 +22,9 @@ export type Issue = (typeof ISSUES)[number];
 /** Ce qui pèse sur le fait, et que la plume peut dire. */
 export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre",
   /** Le milieu et les découvertes (V4-303). */
-  "couverture", "avantage", "desavantage", "pluie", "en_preparant", "ailleurs", "secoue"] as const;
+  "couverture", "avantage", "desavantage", "pluie", "en_preparant", "ailleurs", "secoue",
+  /** Le combat (V4-313). `saigne` : une créature de chair ; `a_zero` : elle vient de tomber à 0 point de vie ; `allie` : du camp du personnage. */
+  "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
 
 export type Genre = "f" | "m" | "n" | "inconnu";
@@ -169,6 +171,7 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
   const gardes: string[] = [];
   const f = types.flatMap((t) => {
     const phrase = phraseParDefaut(t);
+    if (phrase === "") return [];
     // Deux phrases identiques gardent chacune son rang.
     const seule = phrases.findIndex((x, i) => x === phrase && !prises.has(i));
     const p = seule >= 0 ? seule : phrases.findIndex((x) => x !== phrase && x.includes(phrase));
@@ -179,7 +182,9 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
     return sansVide({
       s: t.sorte, p, a: personne(t.acteur), c: personne(t.cible), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
       l: t.lien ? ([t.lien.vers, t.lien.sorte] as [string, NonNullable<FaitNarrable["lien"]>["sorte"]]) : undefined,
-      o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, w: t.sauvegarde, q: t.texte,
+      o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, w: t.sauvegarde,
+      // La ligne entière est déjà dans l'événement, au rang `p` : on ne l'écrit pas deux fois (V4-313).
+      q: t.texte === phrases[p] ? undefined : t.texte,
     });
   });
   // Relu, un fait a pour identifiant son rang ici : les liens le suivent, et tombent avec un fait gardé ailleurs.

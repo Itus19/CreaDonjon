@@ -20,6 +20,7 @@ import { bottesALaPose, bottesALaResolution } from "@/src/server/services/soloBo
 import { consultOracle, oracleFact, type OracleLikelihood } from "@/src/core/rules/oracle";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import "server-only";
+import { faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { fait, genreDeLaFiche, rangerLesFaits, ref, type FaitNarrable, type Ref } from "@/src/core/plume/fait";
 import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
@@ -766,6 +767,23 @@ function avecAbri(ac: number | null, bonus: number): number | null {
 }
 
 
+/** V4-313 — le coup du personnage et sa ligne de chiffres : elle revient telle quelle, le fait se range pour la plume. Sur une chose ou sans CA connue, rien à ranger. */
+function direLeCoupDuPj(
+  types: FaitNarrable[],
+  ligne: string,
+  c: { acteur: Ref; cible: { id: string; label: string } | null; ctx: CharacterActionContext | null; itemId: string | null; arme: string; total: number; ca: number | null; touche: boolean | null; critique: boolean; echecCritique: boolean; tir: boolean; pare?: boolean }
+): string {
+  if (!c.cible?.id.startsWith("participant:") || c.touche === null) return ligne;
+  const tenue = c.ctx && c.itemId ? armeDuPersonnage(c.ctx, c.itemId) : null;
+  return fait(types, {
+    sorte: "coup", texte: ligne, acteur: c.acteur, cible: ref(c.cible.id, c.cible.label),
+    moyen: { cle: tenue && !("error" in tenue) ? (tenue.weapon.damageType ?? "").toLowerCase() : "", nom: c.arme },
+    issue: !c.touche ? (c.echecCritique ? "fumble" : "echec") : c.critique ? "critique" : "reussite",
+    mesures: { total: c.total, ...(c.ca !== null ? { dd: c.ca } : {}) },
+    ...(c.tir || c.pare ? { circonstances: [...(c.tir ? (["tir"] as const) : []), ...(c.pare ? (["pare"] as const) : [])] } : {}),
+  });
+}
+
 function advantageLabel(advantage: AdvantageState): string {
   if (advantage === "advantage") return " (avantage)";
   if (advantage === "disadvantage") return " (désavantage)";
@@ -1102,6 +1120,9 @@ async function executeService(
     if (restants === 0) {
       facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : ${lanceur} ne peut plus le lancer aujourd'hui. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "spent" } };
+    } else if (entree.refus) {
+      facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : refusé, ${entree.refus}. Rien n'est payé.`);
+      detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "refused" } };
     } else if (entree.priceCp === null) {
       facts.push(`${who} demande à ${lanceur} de lancer ${entree.label} contre paiement : impossible ici, il faut ${entree.ailleurs ?? "un plus grand lieu"} pour un sort de niveau ${entree.niveau}. Rien n'est payé.`);
       detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, status: "unavailable" } };
@@ -1126,6 +1147,7 @@ async function executeService(
         const m = services.mecaniques.get(cle);
         const inc = services.incantations.get(lanceurId);
         facts.push(`${who} paie ${formatCpFr(entree.priceCp)} à ${lanceur}, qui lui lance ${entree.label}${entree.niveau > 0 ? ` (niveau ${entree.niveau})` : ""}.`);
+        if (entree.raisonDuPrix) facts.push(entree.raisonDuPrix);
         effects = m && inc ? lancerUnSortPaye({ m, niveau: entree.niveau, modIncantation: services.modsIncantation.get(lanceurId) ?? 0, incantation: inc, pjId: params.entityId }) : [];
         sceneAfter = { ...sceneBefore, sortsVendus: { ...(sceneBefore.sortsVendus ?? {}), [lanceurId]: compterUnLancer({ cle: cleUsage, etat: sceneBefore.sortsVendus?.[lanceurId], jour: sceneBefore.time.day }) } };
         detail = { service: { kind: "spell", key: cle, label: entree.label, caster_id: lanceurId, price_cp: entree.priceCp, level: entree.niveau, status: "cast" } };
@@ -1254,7 +1276,7 @@ export async function executeIntent(
   }
 
   if (choice.kind === "cast_spell") {
-    const cast = await castSoloSpell(supabase, {
+    const { cast, types: typesDuSort } = await recueillir(async () => ({ cast: await castSoloSpell(supabase, {
       ctx,
       spells: data.spells ?? [],
       campaignId: params.campaignId,
@@ -1268,11 +1290,11 @@ export async function executeIntent(
       // V4-120 : sur le plan, la zone prend tous les présents qu'elle couvre, nommés ou non.
       presents: data.targetDetails,
       text: params.text,
-    });
+    }), types: faitsRecueillis() }));
     if ("error" in cast) return cast;
     // V4-184 (Détourner l'attaque) : l'allié qui a pris la place devient la cible des dégâts.
     const detourne = cast.detail.redirected_target as { id: string; label: string } | undefined;
-    const payload = { intent: detourne ? { ...intent, target_id: detourne.id, target_label: detourne.label } : intent, facts: cast.facts, ...cast.detail };
+    const payload = { intent: detourne ? { ...intent, target_id: detourne.id, target_label: detourne.label } : intent, facts: cast.facts, types: rangerLesFaits(typesDuSort, cast.facts), ...cast.detail };
     const eventId = await journalTurn(supabase, {
       campaignId: params.campaignId,
       callerId: params.callerId,
@@ -1327,11 +1349,15 @@ export async function executeIntent(
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
+    const types: FaitNarrable[] = [];
     facts.push(
-      `${data.actor.name} attaque ${target ? target.label : chose ? chose.chose.libelle : "sans cible désignée"} avec ${attackRoll.weaponLabel}` +
+      direLeCoupDuPj(types, `${data.actor.name} attaque ${target ? target.label : chose ? chose.chose.libelle : "sans cible désignée"} avec ${attackRoll.weaponLabel}` +
         ` : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
         (ac === null ? "" : ` contre CA ${ac} — ${hit ? "touché" : "raté"}`) +
-        `${crit}.`
+        `${crit}.`, {
+        acteur: lePersonnage(params.entityId, data.actor.name, ctx), cible: target, ctx, itemId: choice.actionId, arme: attackRoll.weaponLabel, total: attack.total, ca: ac, touche: hit,
+        critique: attack.isCritical, echecCritique: attack.isCriticalFail, tir: tir !== null && !("refus" in tir) && tir.estUnTir,
+      })
     );
 
     if (tir && tir.notes.length > 0) facts.push(`Tir : ${tir.notes.join(" ; ")}.`);
@@ -1405,6 +1431,7 @@ export async function executeIntent(
     const payload = {
       intent,
       facts,
+      types: rangerLesFaits(types, facts),
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
@@ -2392,15 +2419,19 @@ async function finishResolution(
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
 
     const crit = isCritical ? " — critique" : isCriticalFail ? " — échec critique" : "";
+    const types: FaitNarrable[] = [];
     const facts = [
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       ...(relance ? [relance] : []),
       ...(sanctuaire ? [sanctuaire.fait] : []),
       ...(detour ? [detour.fait] : []),
-      `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
+      direLeCoupDuPj(types, `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
         (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade || protection ? "touché" : hit ? "touché" : "raté"}`) +
-        `${crit}.`,
+        `${crit}.`, {
+        acteur: lePersonnage(params.entityId, pending.actor_name, ctx), cible: pending.target_id ? { id: pending.target_id, label: pending.target_label ?? "" } : null, ctx, itemId: pending.action_id, arme: pending.what.replace("Attaque — ", ""), total, ca: pending.dc, touche: hit,
+        critique: isCritical, echecCritique: isCriticalFail, tir: pending.ranged_shot === true, pare: Boolean(parade || protection),
+      }),
       ...(parade ? [parade.fait] : []),
       ...(protection ? [protection.fait] : []),
       ...(reflexe ? [reflexe] : []),
@@ -2430,6 +2461,7 @@ async function finishResolution(
     const payload = {
       intent,
       facts,
+      types: rangerLesFaits(types, facts),
       attack: { expression, total, critical: isCritical, critical_fail: isCriticalFail, trace },
       ac: pending.dc,
       verdict: hit === null ? null : hit ? "hit" : "miss",

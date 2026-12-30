@@ -1,7 +1,8 @@
 import { SeededRng } from "../dice/rng";
 import type { InfoboxBlockData } from "../schemas/blocks/infobox";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
-import { direLaFoi } from "./courants";
+import { direLaFoi, type FoiDeVille } from "./courants";
+import { lireLaFoi } from "./lieuxDeCulte";
 import type { OccupantPlaceType } from "./occupants";
 import { deriveSeed } from "./seed";
 
@@ -13,7 +14,8 @@ import { deriveSeed } from "./seed";
  * (`lieuxDeLaVille.ts`, côté serveur), et le wiki passe d'abord : un genre de
  * lieu qu'il porte déjà n'est jamais doublé.
  *
- * Un seul temple par ville : un lieu pour chaque foi est l'affaire de V4-326.
+ * V4-326 : là où il y a un temple, chaque autre foi admise a sa chapelle. Une
+ * foi pourchassée n'a qu'un lieu caché, qui ne naît pas ici (`lieuxDeCulte.ts`).
  *
  * Module PUR.
  */
@@ -24,7 +26,7 @@ export type GenreDeLieuOrdinaire = (typeof GENRES)[number];
 export interface LieuOrdinaire {
   type: GenreDeLieuOrdinaire;
   name: string;
-  /** La foi du temple, quand la ville en suit une au grand jour. */
+  /** La foi du temple ou de la chapelle, quand la ville en suit une au grand jour. */
   foi?: string;
 }
 
@@ -82,31 +84,50 @@ const COULEURS: readonly (readonly [string, string])[] = [
 export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
   const nombres = combien(ville);
   const foi = ville.history_present?.faiths?.find((f) => f.status !== "hidden");
+  const chapelles = (ville.history_present?.faiths ?? []).filter((f) => f.status !== "hidden" && f !== foi);
   return GENRES.flatMap((type) => {
     const rng = new SeededRng(deriveSeed(ville.seed, "lieux-ordinaires", type));
     const { m, f } = NOMS[type];
     const tous = [...m, ...f];
     // Deux lieux d'un même genre n'ont pas le même complément : « l'auberge du Cerf » n'en désigne qu'un.
     const premier = rng.nextInt(tous.length);
-    return Array.from({ length: nombres[type] }, (_, i): LieuOrdinaire => {
+    const lieux = Array.from({ length: nombres[type] }, (_, i): LieuOrdinaire => {
       const rang = (premier + i) % tous.length;
       const couleur = COULEURS[rng.nextInt(COULEURS.length)]![rang < m.length ? 0 : 1];
       return { type, name: `${TYPE_FR[type]} ${tous[rang]} ${couleur}`, ...(type === "temple" && foi ? { foi: direLaFoi(foi) } : {}) };
     });
+    return type === "temple" && lieux.length > 0 ? [...lieux, ...lesChapelles(ville.seed, chapelles, tous, m.length, premier)] : lieux;
+  });
+}
+
+/** Une chapelle par foi admise à côté de la première. Son nom suit la foi et non son rang : il ne change pas quand une autre foi naît ou s'éteint. */
+function lesChapelles(graine: number, fois: readonly FoiDeVille[], complements: readonly string[], masculins: number, duTemple: number): LieuOrdinaire[] {
+  const pris = new Set([duTemple]);
+  return [...fois].sort((a, b) => (a.id < b.id ? -1 : 1)).map((f) => {
+    const rng = new SeededRng(deriveSeed(graine, "chapelle", f.id));
+    let rang = rng.nextInt(complements.length);
+    while (pris.has(rang)) rang = (rang + 1) % complements.length;
+    pris.add(rang);
+    return { type: "temple", name: `Chapelle ${complements[rang]} ${COULEURS[rng.nextInt(COULEURS.length)]![rang < masculins ? 0 : 1]}`, foi: direLaFoi(f) };
   });
 }
 
 /**
  * Ceux qui manquent à une ville née de la carte, d'après le genre des lieux
  * qu'elle a déjà : un genre présent, écrit à la main ou né plus tôt, ne naît
- * plus. Une ville écrite à la main (sans `siteId`) reste telle quelle.
+ * plus. V4-326 : pour les lieux de culte, c'est leur foi qui compte ; un temple
+ * dont la page n'en dit aucune est celui de la foi la plus suivie. Une ville écrite à la main (sans `siteId`) reste telle quelle.
  */
-export function lieuxQuiManquent(ville: SettlementBlockData, dejaLa: readonly (OccupantPlaceType | null)[]): LieuOrdinaire[] {
+export function lieuxQuiManquent(ville: SettlementBlockData, dejaLa: readonly { type: OccupantPlaceType | null; foi?: string }[]): LieuOrdinaire[] {
   if (!ville.siteId) return [];
-  return lieuxOrdinaires(ville).filter((l) => !dejaLa.includes(l.type));
+  const temples = dejaLa.filter((d) => d.type === "temple");
+  const premiere = lieuxOrdinaires(ville).find((l) => l.type === "temple")?.foi;
+  const nom = (foi: string) => lireLaFoi(foi, ville.history_present?.faiths ?? [])?.name;
+  const desservie = (foi: string): boolean => temples.some((t) => t.foi !== undefined && nom(t.foi) === nom(foi)) || (foi === premiere && temples.some((t) => t.foi === undefined));
+  return lieuxOrdinaires(ville).filter((l) => (l.type === "temple" && l.foi !== undefined ? !desservie(l.foi) : !dejaLa.some((d) => d.type === l.type)));
 }
 
 /** L'infobox de la page, lisible par la personne qui joue : le lieu a pignon sur rue. */
 export function infoboxDuLieuOrdinaire(lieu: LieuOrdinaire, ville: string): InfoboxBlockData {
-  return { __v: 1, entries: [{ label: "Type", value: TYPE_FR[lieu.type] }, { label: "Ville", value: ville }, ...(lieu.foi ? [{ label: "Foi", value: lieu.foi }] : [])] };
+  return { __v: 1, entries: [{ label: "Type", value: lieu.name.startsWith("Chapelle") ? "Chapelle" : TYPE_FR[lieu.type] }, { label: "Ville", value: ville }, ...(lieu.foi ? [{ label: "Foi", value: lieu.foi }] : [])] };
 }

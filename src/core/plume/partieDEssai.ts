@@ -19,7 +19,7 @@ import { cleDuTemps, direLaScene } from "../rules/texteDeScene";
  * ni modèle, qui passent par le VRAI tirage des présents et la VRAIE plume. Elle
  * sert à lire et à mesurer, jamais à jouer.
  *
- * Ce n'est pas une vraie partie : ni combat, ni jet, ni voyage tant que la plume
+ * Ce n'est pas une vraie partie : ni combat (`combatDEssai.ts`), ni jet, ni voyage tant que la plume
  * ne les raconte pas, et huit lieux seulement. Les mesures valent donc par
  * comparaison d'un jour à l'autre, pas comme une promesse. Module PUR.
  */
