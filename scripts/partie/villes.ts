@@ -1,50 +1,25 @@
-import { createEntity } from "../../src/server/services/entities";
-import { createBlockWithData } from "../../src/server/services/blocks";
-import { addRelation } from "../../src/server/services/relations";
 import { lireLaCarte } from "../../src/server/services/lieuxAlentour";
+import { lireLaVille } from "../../src/server/services/villeConnue";
+import { listPartOfRelationsForWorld } from "../../src/server/repos/relations";
+import type { OccupantPlaceType } from "../../src/core/worldgen/occupants";
 import { itineraire } from "../../src/core/voyage/itineraire";
 import { clientDuBanc } from "./base";
 import type { Partie } from "./ecran";
 
-/**
- * V4-262 — Une carte importée ne donne à une ville aucun lieu où entrer : ni
- * auberge, ni marché. Dans une vraie partie c'est la personne qui mène (ou
- * l'ancien récit de l'IA) qui les écrit ; le banc écrit donc, dans chaque ville
- * où il arrive, les six pages qu'une journée ordinaire demande. Sans elles, la
- * scène reste vide et aucun PNJ n'apparaît (relevé du 30 décembre 2026).
- */
-const LIEUX = { auberge: "Auberge", taverne: "Taverne", marche: "Marché", temple: "Temple", atelier: "Atelier", caserne: "Caserne" } as const;
-export type LieuDeVille = keyof typeof LIEUX;
+/** Ce que le banc sait d'une ville : les lieux que le moteur y a fait naître (V4-363), rangés par nom. */
 export interface Ville {
   id: string;
   siteId: string;
   nom: string;
-  lieux: Record<LieuDeVille, { id: string; nom: string }>;
+  lieux: readonly { nom: string; type: OccupantPlaceType | null }[];
 }
 
-const villes = new Map<string, Ville>();
-export function oublierLesVilles(): void {
-  villes.clear();
-}
-
-export async function ecrireLaVille(p: Partie, entite: { id: string; nom: string }): Promise<Ville> {
-  const connue = villes.get(entite.id);
-  if (connue) return connue;
-  const carte = await lireLaCarte(clientDuBanc(), p.world.id);
-  const siteId = carte?.map.places.find((l) => l.entity.id === entite.id)?.siteId;
-  if (!siteId) throw new Error(`${entite.nom} n'est pas une ville de la carte.`);
-  const lieux = {} as Ville["lieux"];
-  for (const [cle, mot] of Object.entries(LIEUX) as [LieuDeVille, string][]) {
-    const nom = `${mot} de ${entite.nom}`;
-    const page = await createEntity(clientDuBanc(), { worldId: p.world.id, createdBy: p.userId, name: nom, entityKind: "location", aliases: [] });
-    await addRelation(clientDuBanc(), { worldId: p.world.id, sourceEntityId: page.id, targetEntityId: entite.id, relationType: "part_of", visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.userId });
-    // Un bloc visible : la personne connaît l'endroit, elle peut donc y aller (`resolveMoveTargets`).
-    await createBlockWithData(clientDuBanc(), { entityId: page.id, blockType: "infobox", label: "Repères", visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId, data: { __v: 1, entries: [{ label: "Type", value: mot }] } });
-    lieux[cle] = { id: page.id, nom };
-  }
-  const ville = { id: entite.id, siteId, nom: entite.nom, lieux };
-  villes.set(entite.id, ville);
-  return ville;
+export async function lireLaVilleDuBanc(p: Partie, entite: { id: string; nom: string }): Promise<Ville> {
+  const ville = await lireLaVille(clientDuBanc(), { locationId: entite.id, edges: await listPartOfRelationsForWorld(clientDuBanc(), p.world.id) });
+  const siteId = ville?.settlement.siteId;
+  if (!ville || !siteId) throw new Error(`${entite.nom} n'est pas une ville de la carte.`);
+  if (ville.lieux.length === 0) throw new Error(`${entite.nom} n'a aucun lieu où entrer.`);
+  return { id: entite.id, siteId, nom: entite.nom, lieux: ville.lieux.map((l) => ({ nom: l.name, type: l.type })).sort((a, b) => (a.nom < b.nom ? -1 : 1)) };
 }
 
 /** Les villes où la route mène à pied, de la plus proche à la plus lointaine. */

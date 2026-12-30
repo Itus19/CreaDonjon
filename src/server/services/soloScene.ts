@@ -280,7 +280,7 @@ export async function setScene(
   // Avant la vie du lieu, qui se lit à l'heure d'arrivée.
   if (locationChanged) {
     try {
-      scene = await marcherEnVille(supabase, { scene, avant: existing?.locationId ?? null, edges });
+      scene = await marcherEnVille(supabase, { scene, avant: existing?.locationId ?? null, edges, worldId: params.worldId, userId: params.callerId });
     } catch (e) {
       console.error("Marche dans les rues de la ville interrompue", e);
     }
