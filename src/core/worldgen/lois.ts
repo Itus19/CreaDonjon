@@ -65,6 +65,8 @@ export function loiDeLaCle(cle: string): Loi | null {
   return null;
 }
 export const estUneTraceLoi = (cle: string): cle is CleDeTraceLoi => cle in EFFETS_DES_TRACES_LOIS;
+/** V4-333 (§5.7) : les lois du travail, que les possédants réclament ; aucune crise ne les fait naître. */
+export const LOIS_DU_TRAVAIL: readonly string[] = ["wage_cap", "enclosure"] satisfies readonly CleDeTraceLoi[];
 
 /** Ce qu'une loi change à un groupe, de −2 à 2 : ce qu'il possède, ce qui le protège, l'honneur qu'on lui fait, ce qu'il peut faire. */
 export const ECHELLES_DE_LOI = ["purse", "safety", "rank", "liberty"] as const;

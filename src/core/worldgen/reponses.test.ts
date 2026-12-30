@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { secretDesTraces } from "../rules/sceneLife";
 import type { SceneState } from "../rules/scene";
 import { estUneLoiDeFamille } from "./parente";
+import { LOIS_DU_TRAVAIL } from "./lois";
 import { CLES_DE_TRACES, CRISES, REPONSES, TRACES, usagesDesTraces, type TracePresente } from "./reponses";
 
 const trace = (key: TracePresente["key"]): TracePresente => ({ key, since: 100, crisis: "famine", borrowed: false });
@@ -17,10 +18,10 @@ describe("le catalogue des réponses (V4-36)", () => {
     }
   });
 
-  it("chaque trace naît d'une crise au moins, sauf les lois de famille, qu'on réclame (V4-330), et ne chasse que des traces qui existent", () => {
+  it("chaque trace naît d'une crise au moins, sauf les lois de famille (V4-330) et du travail (V4-333), qu'on réclame, et ne chasse que des traces qui existent", () => {
     const nees = new Set(CRISES.flatMap((c) => REPONSES[c].map((r) => r.trace)));
     for (const k of CLES_DE_TRACES) {
-      expect(nees.has(k), k).toBe(!estUneLoiDeFamille(k));
+      expect(nees.has(k), k).toBe(!estUneLoiDeFamille(k) && !LOIS_DU_TRAVAIL.includes(k));
       for (const autre of TRACES[k].chasse ?? []) expect(CLES_DE_TRACES, `${k} chasse ${autre}`).toContain(autre);
     }
   });
