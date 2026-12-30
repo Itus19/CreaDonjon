@@ -40,6 +40,26 @@ Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
 
 Les conceptions (Fable) peuvent partir tout de suite ; leur code attend le banc.
 
+## Cohérence entre les conceptions (relecture du 30 décembre)
+
+Sept conceptions (V4-265, 267, 269, 273, 276, 278, et 272 qui se code d'après 269) décrivent la même chose sous des angles voisins : ce qu'est un peuple. Pour qu'elles ne posent pas chacune son vocabulaire :
+
+- **Un seul jeu d'axes par peuple.** V4-269 pose les valeurs (elles remplacent ou prolongent les dix axes des mœurs) ; V4-276 n'en invente pas d'autres : la forme de société, le régime, l'appartenance et la légitimité se **lisent** sur ces valeurs et sur le journal. V4-278 lit à son tour le régime et les valeurs. L'ordre de conception est donc 269, puis 276, puis 278 ; 272 se cale sur 269.
+- **Une seule liste de groupes.** Les classes, institutions, cultes, clans, bandes et corps de plusieurs villes sont des groupes au même sens : un intérêt, des membres, un poids. V4-276 pose ce sens ; V4-273 (qui est aimé ou haï de quel groupe), V4-275 (quel groupe cherche quel fait) et V4-278 (corps de plusieurs États) le reprennent.
+- **Les personnes viennent après les structures.** V4-267 (les personnes qui pèsent) se conçoit après 276 : un chef de mouvement, un prince qui convoque des états, un prélat qui arbitre sont des rôles que 276 et 278 auront nommés.
+- **Le présent sans convergence change tout le reste.** Tant que la convergence existe (V4-265 non fait), régimes, pactes et droits de voix du passé sont libres, mais ceux du présent doivent rejoindre la carte. L'auteur a choisi le même jour, pour la V5, qu'Azgaar ne donne plus que la terre (`docs/audit/2026-12-30-generation-de-carte.md`) : les conceptions visent ce monde-là, et disent ce qui tient en attendant.
+- **Le poids.** Le résumé d'histoire pèse déjà 432 Ko pour une cible de 150. Chaque conception chiffre ce qu'elle ajoute à l'instantané et au résumé, et rien ne se code avant V4-262.
+- **Le récit.** Chaque fait nouveau est un fait de plus à donner à un petit modèle. V4-263 dit par quel canal il arrive au jeu ; une conception qui n'a pas de canal le dit.
+- **Les contenus durs** (régimes qui persécutent, purges, misère, prostitution) suivent les réglages de contenu de la partie, comme l'intime : le réglage coupe la mise en scène, jamais les faits.
+
+## Ce qui n'a pas encore de ticket
+
+- Les recommandations 8 et 9 de l'audit : ranger la carte, le résumé et l'instantané séparément (avant la V5) ; rattraper à la saison les villes voisines de celle du personnage.
+- **La justice** : qui juge, selon quelle procédure, quelles peines. V4-276 dit qui fait la loi, pas comment on l'applique.
+- **L'impôt et la dépense** : ce que le pouvoir prélève sur chaque groupe et ce qu'il en fait (armée, greniers, murs, secours, faste).
+- **Le savoir** : écoles, écrit, techniques qui se répandent ; aujourd'hui seulement des traces de crise.
+- **L'armée** : levée, soldats de métier, mercenaires, et qui la commande.
+
 ## Tickets de ce thème
 
 | Ticket | État | Claude | IA du jeu | Titre |
