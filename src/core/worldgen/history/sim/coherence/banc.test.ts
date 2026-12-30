@@ -44,6 +44,14 @@ describe("le banc de cohérence (V4-223)", () => {
     expect(fourchetteDe(v, 2_000)).toEqual({ min: 1 });
   });
 
+  it("V4-279 : juge les alliances sur un monde où elles vivent, et les laisse sans objet sinon", () => {
+    const vivant = passer({ ...MONDE_ESSAI, diplomatie: "alive" }, 1_000);
+    for (const v of VERIFICATIONS.filter((x) => x.alliances).flatMap((x) => x.verifications)) {
+      expect(evaluer(v, [passage]).valeur, v.cle).toBeNull();
+      if (v.invariant) expect(evaluer(v, [vivant]), v.cle).toMatchObject({ valeur: 0, ecart: false });
+    }
+  });
+
   it("laisse sans objet une mesure sans total, et le budget sans chronomètre", () => {
     const budget = toutes.find((v) => v.cle === "temps_total");
     expect(budget && evaluer(budget, [passage]).valeur).toBeNull();

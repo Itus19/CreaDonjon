@@ -72,7 +72,7 @@ export function stepDroit(state: WorldSimState, year: number, graine: number, mo
   if (de("congress").length === 0) {
     const vus = new Set<number>();
     for (let a = 0; a < S; a++) {
-      if (vus.has(a) || !vit(a)) continue;
+      if (vus.has(a) || !g.dernierePaix[a]!.includes(year - 1) || !vit(a)) continue;
       const groupe = [a];
       for (let k = 0; k < groupe.length; k++) for (let b = 0; b < S; b++) if (!groupe.includes(b) && vit(b) && paix(groupe[k]!, b) === year - 1) groupe.push(b);
       for (const e of groupe) vus.add(e);
@@ -136,7 +136,7 @@ export function stepDroit(state: WorldSimState, year: number, graine: number, mo
     fonderUnCorps(state, monde, { genre: "diet", siege: c.siege, maisons: [c.siege], foi: -1, etat: -1, membres: [...c.membres!], ...(c.pacte ? { pacte: c.pacte } : {}) }, year, [c.id], emit);
   }
   for (let e = 0; e < S; e++) {
-    if (!vit(e)) continue;
+    if (!g.suzerain.includes(e) || !vit(e)) continue;
     const tenus = g.suzerain.flatMap((s, x) => (s === e && vit(x) && year - (g.vassalDepuis[x] ?? year) >= ANCIENNE ? [x] : []));
     if (tenus.length >= TUTELLES_D_UN_EMPIRE && !d.corps.some((x) => x.genre === "diet" && x.siege === siege(e))) fonder("diet", siege(e), [e, ...tenus], []);
   }

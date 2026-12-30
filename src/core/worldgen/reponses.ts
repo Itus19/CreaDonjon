@@ -48,6 +48,14 @@ export interface EffetsDeTrace {
   siege?: number;
   /** La chance d'une révolte. */
   revolte?: number;
+  /** V4-343 — le volume des liens de mer de la ville (lu par le commerce, `economie.ts` et `mesures.ts`). */
+  mer?: number;
+  /** V4-343 — le volume des liens de terre de la ville (lu par le commerce, et par lui les routes et les bandes). */
+  chemins?: number;
+  /** V4-343 — le crédit de la ville (lu par la monnaie, `monnaie.ts`, comme celui des guildes). */
+  credit?: number;
+  /** V4-343 — l'usure des autres savoirs de la ville (lue par `reponses.ts`, comme une école). */
+  oubli?: number;
   /** Ajouté à la stabilité vers laquelle tend son État. */
   stabilite?: number;
 }
@@ -140,6 +148,15 @@ export const TRACES = T({
   equal_shares: { famille: "s_organiser", nom: "Partage égal", usage: "la loi y partage tout héritage à parts égales entre les enfants", effets: {}, moeurs: { mutual_aid: 0.2 }, loi: true, chasse: ["entail"] },
   entail: { famille: "s_organiser", nom: "Domaine indivisible", usage: "la loi y donne tout le domaine à une seule personne, et l'on n'en vend rien", effets: {}, loi: true, chasse: ["equal_shares"] },
   no_bride_price: { famille: "s_organiser", nom: "Unions sans prix", usage: "la loi y interdit la dot et le prix de l'union", effets: {}, moeurs: { freedom: 0.2 }, loi: true },
+  // — V4-333 : les deux lois du travail (`specs/societes.md` §5.7) ; qui possède les réclame —
+  wage_cap: { famille: "se_durcir", nom: "Gages plafonnés", usage: "la loi y fixe le plus haut prix d'une journée de travail, et qui paie plus est puni", effets: {}, loi: true },
+  enclosure: { famille: "se_durcir", nom: "Enclosure", usage: "les bois, l'eau et la pâture qui étaient à tous y ont été clos et donnés aux maisons", effets: {}, moeurs: { mutual_aid: -0.2 }, loi: true },
+  // — V4-343 : cinq savoirs de plus (`specs/societes.md` §8.2) ; ils ne naissent qu'au réglage `savoirs` vivant, là où ce qu'ils exigent est réuni —
+  shipwrights: { famille: "inventer", nom: "Charpentiers de marine", usage: "on y bâtit des navires qui tiennent la haute mer, et les marins s'y engagent", effets: { mer: 1.1 }, moeurs: { openness: 0.3 } },
+  fine_metal: { famille: "inventer", nom: "Beau métal", usage: "ses forges tirent du fer un acier que les voisines n'égalent pas", effets: { guerre: 1.1 }, moeurs: { warlike: 0.2 } },
+  writing: { famille: "inventer", nom: "L'écrit", usage: "on y écrit les lois, les contrats et ce qu'on sait, et les livres le gardent", effets: { oubli: 0.9 }, moeurs: { novelty: 0.2 } },
+  accounts: { famille: "inventer", nom: "Les comptes", usage: "on y tient des livres de comptes, et une dette s'y prouve", effets: { credit: 1.1 }, moeurs: { novelty: 0.2 } },
+  road_building: { famille: "inventer", nom: "Art des routes", usage: "ses routes sont pavées, drainées et entretenues, et l'on y passe en toute saison", effets: { chemins: 1.1 }, moeurs: { openness: 0.2 } },
 });
 export type CleDeTrace = keyof typeof TRACES;
 
@@ -189,6 +206,11 @@ export const VALEURS_DES_TRACES: Partial<Record<CleDeTrace, Partial<Record<Nouve
   imposed_unions: { kinship: 0.6 },
   chaste_orders: { modesty: -1 },
   free_unions: { modesty: 0.3 },
+  shipwrights: { craft: 0.3 },
+  fine_metal: { craft: 0.5 },
+  writing: { knowledge: 0.5, law: 0.3 },
+  accounts: { commerce: 0.5 },
+  road_building: { labour: 0.2 },
 };
 export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
 export const traceDe = (cle: CleDeTrace): TraceDef => TRACES[cle];
@@ -241,6 +263,8 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "diaspora", base: 0.7, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.5 },
     { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.5 }, stabilite: -0.6, richesse: -0.4 },
     { trace: "conjured_bread", base: 1.6, moeurs: { mutual_aid: 0.6 }, magie: 6, apres: ["magic_school"] },
+    // V4-343 : une ville que ses voisines n'ont pu ravitailler apprend à bâtir des routes.
+    { trace: "road_building", base: 0.5, moeurs: { mutual_aid: 0.6, novelty: 0.6 }, stabilite: 0.4 },
   ],
   drought: [
     { trace: "irrigation", base: 0.8, moeurs: { novelty: 1.2, mutual_aid: 0.4 }, richesse: 0.6, apres: ["crop_rotation", "water_law"] },
@@ -261,6 +285,7 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "birth_reward", base: 0.4, moeurs: { warlike: 0.6, freedom: -0.5 } },
     { trace: "magic_school", base: 0.7, moeurs: { novelty: 0.8 }, richesse: 0.6, magie: 4 },
     { trace: "imposed_unions", base: 0.35, moeurs: { freedom: -1.2, warlike: 0.4 }, intimes: { union_choice: -1 }, stabilite: 0.4 },
+    { trace: "fine_metal", base: 0.7, moeurs: { warlike: 0.8, novelty: 0.5 }, richesse: 0.5, apres: ["fortification"] },
   ],
   conquest: [
     { trace: "conqueror_ways", base: 1.4, moeurs: { openness: 1.1, novelty: 0.8 } },
@@ -276,6 +301,10 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.6 },
     { trace: "closed_gates", base: 0.6, moeurs: { openness: -1.4 } },
     { trace: "diaspora", base: 0.5, terre: -0.7, moeurs: { openness: 0.8 } },
+    // V4-343 : un blocus, une dette qu'on ne peut prouver, un défaut.
+    { trace: "shipwrights", base: 0.4, moeurs: { novelty: 0.8, openness: 0.6 } },
+    { trace: "writing", base: 0.5, moeurs: { novelty: 0.8 }, stabilite: 0.3 },
+    { trace: "accounts", base: 0.7, moeurs: { novelty: 0.8 }, apres: ["writing"] },
   ],
   schism: [
     { trace: "religious_peace", base: 0.9, moeurs: { openness: 1.3, piety: -0.4 } },
@@ -294,6 +323,8 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "scapegoats", base: 0.5, moeurs: { openness: -1.2, piety: 0.4 } },
     { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.8 }, stabilite: -0.5 },
     { trace: "free_unions", base: 0.35, moeurs: { freedom: 1.2, novelty: 0.8 }, intimes: { union_choice: 0.8, couple: 0.6 } },
+    // V4-343 : une succession disputée, qu'aucun écrit ne tranchait.
+    { trace: "writing", base: 0.4, moeurs: { novelty: 0.8, freedom: 0.4 } },
   ],
   disaster: [
     { trace: "sturdy_building", base: 0.8, moeurs: { novelty: 1.1 }, richesse: 0.7 },
@@ -303,6 +334,8 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "scapegoats", base: 0.4, moeurs: { openness: -1.3 } },
     { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.7 }, richesse: -0.4 },
     { trace: "magic_school", base: 0.6, moeurs: { novelty: 1 }, richesse: 0.6, magie: 4 },
+    // V4-343 : un naufrage.
+    { trace: "shipwrights", base: 0.5, moeurs: { novelty: 1 }, richesse: 0.5, apres: ["sturdy_building"] },
   ],
   land_ruin: [
     { trace: "fallow_law", base: 1, moeurs: { mutual_aid: 1 }, stabilite: 0.6 },

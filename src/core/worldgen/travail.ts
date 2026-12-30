@@ -103,9 +103,17 @@ export interface VilleDuTravail {
   /** Ce que la rente de l'État (tribut, régie, péage, butin) rapporte par tête, en années du pain d'une personne. */
   renteParTete?: number;
   /** Les lois du travail du §5.7 en vigueur (V4-333). */
-  lois?: { wage_cap?: boolean };
+  lois?: { wage_cap?: boolean; enclosure?: boolean };
+  /** V4-333 (§5.6) : les bras manquent (un cinquième des gens perdu en dix ans) ou abondent (la ville est à saturation). */
+  bras?: Bras;
+  /** V4-333 (§5.9) : des morts relevés, ou des constructs, travaillent ici à la place des gens. */
+  mortsAuTravail?: boolean;
+  constructs?: boolean;
   ecrit?: LabourEcrit;
 }
+
+export const BRAS = ["short", "plenty"] as const;
+export type Bras = (typeof BRAS)[number];
 
 /** « Haute » au-dessus, « basse » au-dessous de l'opposé : le seuil de la parenté (§4.3), que la page garde au dixième. */
 const SEUIL = 0.25;
@@ -123,10 +131,32 @@ const EMPRISE_AU_PLUS_HAUT = 0.7;
 const GRANDE_VILLE = 10_000;
 /** Au-delà de ce cinquième, la part asservie fait tourner ce que tient une maison. */
 const PART_QUI_ASSERVIT = 0.2;
+/** Les morts et les constructs comptent comme une part asservie qui ne se révolte ni ne fuit (§5.9, choix maison). */
+export const PART_DES_MORTS = 0.15;
+/** Au-dessous, on sait qui est de la commune (Ostrom, §5.6). */
+export const AMES_D_UNE_COMMUNE = 2_000;
+
+/** La part qui travaille sans être libre : les asservis, et les morts ou les constructs qui ont pris des places. */
+const tenus = (v: VilleDuTravail) => v.asservis + (v.mortsAuTravail === true ? PART_DES_MORTS : 0) + (v.constructs === true ? PART_DES_MORTS : 0);
+
+/**
+ * Les trois conditions qui font tenir un commun (§5.6, d'après Ostrom) : on
+ * sait qui en est, ceux qui en usent en font la règle, l'autorité au-dessus le
+ * reconnaît. Qu'une seule tombe, et le commun passe à une maison.
+ */
+export function communTient(v: Pick<VilleDuTravail, "population" | "forme" | "valeurs" | "lois">): boolean {
+  const onSaitQuiEnEst = v.population < AMES_D_UNE_COMMUNE || v.forme === "bands" || v.forme === "lineages";
+  return onSaitQuiEnEst && !basse(v, "mutual_aid") && v.lois?.enclosure !== true;
+}
 
 // ——— D'où vient chaque axe (§5.3) ————————————————————————————————————————————
 
 function ownerDe(v: VilleDuTravail, s: Secteur): Owner {
+  const o = ownerDeLaTable(v, s);
+  return o === "commons" && !communTient(v) ? "house" : o;
+}
+
+function ownerDeLaTable(v: VilleDuTravail, s: Secteur): Owner {
   const f = v.forme;
   switch (s) {
     case "land":
@@ -159,6 +189,14 @@ function ownerDe(v: VilleDuTravail, s: Secteur): Owner {
 }
 
 function bondDe(v: VilleDuTravail, s: Secteur, owner: Owner): Bond {
+  const b = bondDeLaTable(v, s, owner);
+  // §5.6 : quand les bras manquent, la terre se paie à gages ; quand ils abondent, les gages cèdent au loyer et à la pièce.
+  if (v.bras === "short" && s === "land" && (b === "bonded" || b === "tenancy")) return "wage";
+  if (v.bras === "plenty" && b === "wage" && (s === "land" || s === "workshops")) return s === "land" ? "tenancy" : "putting_out";
+  return b;
+}
+
+function bondDeLaTable(v: VilleDuTravail, s: Secteur, owner: Owner): Bond {
   switch (owner) {
     case "self":
       return haute(v, "kinship") ? "household" : "own_account";
@@ -169,7 +207,7 @@ function bondDe(v: VilleDuTravail, s: Secteur, owner: Owner): Bond {
     case "company":
       return "wage";
     case "house":
-      if (v.asservis > PART_QUI_ASSERVIT || (admise(v, "serfdom") && s === "land")) return "bonded";
+      if (tenus(v) > PART_QUI_ASSERVIT || (admise(v, "serfdom") && s === "land")) return "bonded";
       if (s === "land") return "tenancy";
       if (s === "workshops") return "putting_out";
       return "wage";
@@ -328,4 +366,105 @@ export type MetierImpur = (typeof METIERS_IMPURS)[number];
 /** Les métiers impurs de la ville : les cinq là où le pur compte, aucun ailleurs. */
 export function metiersImpurs(v: Pick<VilleDuTravail, "valeurs">): readonly MetierImpur[] {
   return haute(v, "purity") ? METIERS_IMPURS : [];
+}
+
+// ——— Le prix du travail et le visage du grief (§5.10) ———————————————————————————
+
+/** Le prix du travail bouge d'au plus trois dixièmes (choix maison). */
+export const ECART_DU_PRIX = 0.3;
+/** La guilde paie ses membres au-dessus du marché. */
+const PRIME_DE_LA_GUILDE = 0.1;
+
+/**
+ * Ce que vaut le travail dans ce secteur, rapporté aux gages ordinaires de
+ * V4-97 : les bras qui manquent le font monter, ceux qui abondent le font
+ * baisser ; l'usage ne bouge pas ; la couronne plafonne sous `wage_cap` ; la
+ * guilde paie ses membres plus haut. Borné à ±30 %.
+ */
+export function facteurDuPrixDuTravail(v: VilleDuTravail, s: Secteur): number {
+  const r = regimeDeTravail(v, s);
+  const marche = v.bras === "short" ? 1 + ECART_DU_PRIX : v.bras === "plenty" ? 1 - ECART_DU_PRIX : 1;
+  const f = r.wage_setter === "custom" ? 1 : r.wage_setter === "crown" ? Math.min(1, marche) : r.wage_setter === "guild" ? marche + PRIME_DE_LA_GUILDE : marche;
+  return Math.min(1 + ECART_DU_PRIX, Math.max(1 - ECART_DU_PRIX, f));
+}
+
+/** Le visage que prend le grief de qui travaille, selon le lien (§5.10) ; l'échelle de la contestation ne change pas. */
+export const VISAGES_DU_GRIEF = ["strike", "withheld_dues", "sabotage", "journeymen_leave", "flight"] as const;
+export type VisageDuGrief = (typeof VISAGES_DU_GRIEF)[number];
+const VISAGE: Readonly<Partial<Record<Bond, VisageDuGrief>>> = { wage: "strike", tenancy: "withheld_dues", putting_out: "sabotage", apprenticeship: "journeymen_leave", bonded: "flight" };
+export const visageDuGrief = (b: Bond): VisageDuGrief | null => VISAGE[b] ?? null;
+
+/** Le lien du secteur qui pèse le plus dans la ville : celui de « qui travaille ». `null` : la ville n'a aucun secteur. */
+export function lienDominant(v: VilleDuTravail): Bond | null {
+  let meilleur: Secteur | null = null;
+  for (const s of SECTEURS) if (v.poids[s] > 0 && (meilleur === null || v.poids[s] > v.poids[meilleur])) meilleur = s;
+  return meilleur === null ? null : regimeDeTravail(v, meilleur).bond;
+}
+
+// ——— Ce qui fait changer un régime (§5.6) ———————————————————————————————————————
+
+/** Les causes d'un changement, dans l'ordre où on les essaie. */
+export const CAUSES_DU_TRAVAIL = ["hands_short", "hands_plenty", "enclosure", "wage_cap", "edict", "guild", "captives", "bonded_fade", "abolition", "dead_labour", "constructs", "commons_lost", "values"] as const;
+export type CauseDuTravail = (typeof CAUSES_DU_TRAVAIL)[number];
+
+/** Ce que chaque cause fait passer de la ville d'après dans celle d'avant. */
+const ESSAIS: readonly [CauseDuTravail, (avant: VilleDuTravail, apres: VilleDuTravail) => VilleDuTravail][] = [
+  ["hands_short", (a, b) => ({ ...a, bras: b.bras })],
+  ["enclosure", (a, b) => ({ ...a, lois: { ...a.lois, enclosure: b.lois?.enclosure } })],
+  ["wage_cap", (a, b) => ({ ...a, lois: { ...a.lois, wage_cap: b.lois?.wage_cap } })],
+  ["edict", (a, b) => ({ ...a, politiques: b.politiques })],
+  ["guild", (a, b) => ({ ...a, institutions: b.institutions })],
+  ["captives", (a, b) => ({ ...a, asservis: b.asservis })],
+  ["abolition", (a, b) => ({ ...a, servitude: b.servitude })],
+  ["dead_labour", (a, b) => ({ ...a, mortsAuTravail: b.mortsAuTravail })],
+  ["constructs", (a, b) => ({ ...a, constructs: b.constructs })],
+  ["commons_lost", (a, b) => ({ ...a, population: b.population })],
+];
+
+const memeRegime = (x: RegimeDeTravail, y: RegimeDeTravail) => x.owner === y.owner && x.bond === y.bond && x.wage_setter === y.wage_setter && x.entry === y.entry;
+
+/**
+ * Le premier secteur dont le régime a changé entre deux lectures de la ville,
+ * et la cause : le premier fait qui, changé seul, suffit à le faire changer.
+ * Une part asservie qui monte vient des captifs, une part qui fond de la paix
+ * (`bonded_fade`) ; une loi de servitude qui change, de l'abolition ; ce que rien de cela n'explique tient
+ * aux valeurs (ou à la forme, qui en découle). `seul` : ne regarder que ce
+ * secteur. `null` : rien n'a bougé.
+ */
+export function changementDuTravail(avant: VilleDuTravail, apres: VilleDuTravail, seul?: Secteur): { secteur: Secteur; de: RegimeDeTravail; a: RegimeDeTravail; cause: CauseDuTravail } | null {
+  for (const s of seul === undefined ? SECTEURS : [seul]) {
+    if (apres.poids[s] <= 0 || avant.poids[s] <= 0) continue;
+    const de = regimeDeTravail(avant, s);
+    const a = regimeDeTravail(apres, s);
+    if (memeRegime(de, a)) continue;
+    let cause: CauseDuTravail = "values";
+    for (const [c, essai] of ESSAIS) {
+      if (memeRegime(regimeDeTravail(essai(avant, apres), s), de)) continue;
+      cause = c === "hands_short" ? (apres.bras === "plenty" || (apres.bras === undefined && avant.bras === "short") ? "hands_plenty" : "hands_short") : c === "captives" && apres.asservis < avant.asservis ? "bonded_fade" : c;
+      break;
+    }
+    return { secteur: s, de, a, cause };
+  }
+  return null;
+}
+
+// ——— Ce que la magie change au travail (§5.9) ———————————————————————————————————
+
+/** Des morts relevés travaillent là où les relever est au plus « mal vu » et où quelqu'un sait le faire. */
+export const mortsAuTravail = (relever: "admise" | "mal_vue" | "interdite", savoir: boolean): boolean => relever !== "interdite" && savoir;
+/** Des constructs, dans une ville riche où l'ouvrage et le savoir sont hauts. */
+export const constructsAuTravail = (v: Pick<VilleDuTravail, "valeurs">, richesse: number): boolean => richesse >= 0.3 && haute(v, "craft") && haute(v, "knowledge");
+
+/** Une espèce vit au moins tant pour qu'une maîtrise ne se libère pas ; une autre si peu qu'elle n'y arrivera jamais. */
+export const VIE_DES_MAITRES = 250;
+export const VIE_COURTE = 100;
+/**
+ * Les maîtres à longue vie (§5.9) : la guilde de la ville est tenue par un
+ * peuple qui vit trois siècles, et un autre peuple, de vie courte, fait au
+ * moins un cinquième des gens : ses compagnons ne passeront jamais maîtres.
+ */
+export function maitresALongueVie(v: VilleDuTravail, peuples: readonly { part: number; vie: number; regne: boolean }[]): boolean {
+  if (v.poids.workshops <= 0 || regimeDeTravail(v, "workshops").owner !== "guild") return false;
+  const maitres = peuples.find((p) => p.regne);
+  return maitres !== undefined && maitres.vie >= VIE_DES_MAITRES && peuples.some((p) => !p.regne && p.vie < VIE_COURTE && p.part >= 0.2);
 }

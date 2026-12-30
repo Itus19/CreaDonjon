@@ -227,6 +227,20 @@ export async function trouverLaPageDUneInstitution(supabase: TypedClient, params
   return data[0]?.source_entity_id ?? null;
 }
 
+/** V4-279 — la page d'un corps de plusieurs villes, par la maison qui en est déjà membre où que ce soit dans le monde ; `null` : il n'en a pas encore. */
+export async function trouverLaPageDUnCorps(supabase: TypedClient, params: { worldId: string; corps: string }): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("relations")
+    .select("target_entity_id")
+    .eq("world_id", params.worldId)
+    .eq("relation_type", "member_of")
+    .eq("metadata->>corps", params.corps)
+    .order("created_at")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data[0]?.target_entity_id ?? null;
+}
+
 /** V3.2-158 — les relations d'un type dont la source est l'une de ces fiches (une ville prise change de `part_of`). */
 export async function listRelationsOfTypeFromSources(
   supabase: TypedClient,

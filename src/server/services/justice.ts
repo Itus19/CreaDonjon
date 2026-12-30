@@ -3,7 +3,7 @@ import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
-import { affaireDeContrebande, affaireDuDelit, avancerLAffaire, demandeLaLoi, phraseDeLExigence, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
+import { affaireDeContrebande, affaireDuDelit, avancerLAffaire, fugitifReconnu, demandeLaLoi, phraseDeLExigence, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
 import { totalValueCp } from "@/src/core/rules/currency";
 import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
@@ -19,6 +19,7 @@ import { apprendreLesEdits } from "@/src/server/services/comptoir";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { changeCurrency, readInventorySnapshot } from "@/src/server/services/inventoryActions";
+import { rendLesFugitifs, type DiplomatiePresente } from "@/src/core/worldgen/diplomatieEnVille";
 import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
@@ -37,10 +38,10 @@ interface QuiEtOu {
 }
 
 /** La ville où la scène se tient et sa loi ; `null` en route, ou dans un lieu sans ville à fiche. */
-function villeDeLaLoi(scene: SceneState): { cityId: string; loi: LoiDeLaVille; politiques: readonly PolitiqueDuLieu[]; seed: number } | null {
+function villeDeLaLoi(scene: SceneState): { cityId: string; loi: LoiDeLaVille; politiques: readonly PolitiqueDuLieu[]; seed: number; diplomatie: DiplomatiePresente | undefined } | null {
   const life = scene.life;
   if (!life?.cityId || life.locationId !== scene.locationId) return null;
-  return { cityId: life.cityId, loi: loiDeLaVille(life.settlement, regimeDeLaVie(life)), politiques: politiquesDeLaVille(life.settlement), seed: life.settlement.seed };
+  return { cityId: life.cityId, loi: loiDeLaVille(life.settlement, regimeDeLaVie(life)), politiques: politiquesDeLaVille(life.settlement), seed: life.settlement.seed, diplomatie: life.settlement.history_present?.diplomacy };
 }
 
 async function apprendre(supabase: TypedClient, p: QuiEtOu, cityId: string, delits: readonly Delit[]): Promise<Delit[]> {
@@ -53,6 +54,9 @@ async function apprendre(supabase: TypedClient, p: QuiEtOu, cityId: string, deli
     return [];
   }
 }
+
+/** V4-279 : l'affaire retient de quel État elle est ; sans pactes, rien. */
+const chezLui = (a: Affaire, d: DiplomatiePresente | undefined): Affaire => (d?.state ? { ...a, etat: d.state.id } : a);
 
 const avecJustice = (scene: SceneState, justice: SceneState["justice"]): SceneState => {
   if (justice === scene.justice) return scene;
@@ -80,7 +84,7 @@ export async function jugerLesActes(supabase: TypedClient, p: QuiEtOu & { scene:
   for (const acte of p.actes) {
     const suite = suiteDeLaLoi(ici.loi, { kind: acte.kind, gravite: acte.gravity, temoins: acte.temoins, heure, lieuId: scene.locationId, ...(palier ? { palier } : {}) }, serverRng.nextInt(1_000) / 1_000);
     if (suite.issue === "rien") continue;
-    scene = avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, suite.affaire));
+    scene = avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, chezLui(suite.affaire, ici.diplomatie)));
     await apprendre(supabase, p, ici.cityId, [suite.affaire.delit]);
   }
   return scene;
@@ -133,7 +137,7 @@ export async function risqueDuTrafic(supabase: TypedClient, p: { ou: ScenaDuHaut
   const affaire = affaireDeContrebande(ici.loi, { gravite: lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur", heure: p.ou.hour, lieuId: scene.locationId, surPlace: false, ...(palier ? { palier } : {}) });
   await laisserUneTrace(supabase, { ou: p.ou, cityId: ici.cityId, lots, phrase: TRACE_FR.trafic, poursuivi: affaire !== null });
   if (!affaire) return { scene, faits: [dire({ sorte: "trafic_vu_sans_suite" })] };
-  return { scene: avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, affaire)), faits: [dire({ sorte: "trafic_vu_denonce" })] };
+  return { scene: avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, chezLui(affaire, ici.diplomatie))), faits: [dire({ sorte: "trafic_vu_denonce" })] };
 }
 
 /**
@@ -169,6 +173,11 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
   const ailleurs = Object.entries(scene.justice ?? {}).filter(([id]) => id !== ici.cityId);
   const quittees = ailleurs.map(([id, a]) => [id, quitterLaVille(a, heure)] as const);
   if (quittees.some(([, a], i) => a !== ailleurs[i]![1])) scene = avecJustice(scene, { ...scene.justice, ...Object.fromEntries(quittees) });
+
+  // V4-279 : banni ou recherché dans un pays à qui celui-ci rend ses fugitifs.
+  const { diplomatie } = ici;
+  const rendu = diplomatie ? fugitifReconnu(scene.justice, { cityId: ici.cityId, loi: ici.loi, heure, lieuId: scene.locationId, seed: ici.seed, rend: (etat) => rendLesFugitifs(diplomatie, etat) }) : null;
+  if (rendu) return { scene: avecJustice(scene, rendu.justice), faits: [rendu.fait] };
 
   const affaire = scene.justice?.[ici.cityId];
   if (affaire) {

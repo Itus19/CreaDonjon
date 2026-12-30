@@ -2,7 +2,8 @@ import { ANS_SANS_SOLDE, peutPrendreLeTrone } from "../../depense";
 import { ASSIETTES } from "../../finances";
 import { ANS_DE_REMISE, budgetDe, garnison, impotRessenti, leveeDe, paieLePoste } from "./coffres";
 import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, EMEUTE, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
-import { possedantsDeLHistoire } from "./travail";
+import { brasDe, possedantsDeLHistoire, terreManque, villeDuTravailDeLHistoire } from "./travail";
+import { lienDominant, visageDuGrief, type VisageDuGrief } from "../../travail";
 import { cleDeDemande, demandeDeLaCle, quiReclame, reponseALaDemande, voixQuiLAdmet, type Demande, type SituationDesDemandes } from "../../demandes";
 import { vestigeDonneRaison } from "../../deplacements";
 import { formeDeSociete, groupesDe, type Groupe, type VilleDesGroupes } from "../../groupes";
@@ -15,6 +16,7 @@ import { aVoix, empriseDe, regimeDeDepart, regimeDepuisRangs, regimeEnRangs, typ
 import { CLES_DE_TRACES, CRISES, type CleDeTrace } from "../../reponses";
 import { avecLeRegimeEcrit, type PouvoirEcrit } from "../../politiqueEnVille";
 import { LOIS_DE_SUCCESSION } from "../../succession";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
@@ -69,6 +71,7 @@ const MARQUE_DE_LA_REPRESSION = 0.35;
 const PART_QUI_S_EN_VA = 0.05;
 const LIBERTE = MORES_AXES.indexOf("freedom");
 const PIETE = MORES_AXES.indexOf("piety");
+const RANG = NOUVELLES_VALEURS.indexOf("rank");
 const ENTRAIDE = MORES_AXES.indexOf("mutual_aid");
 
 export const regimesInitiaux = (): RegimesSim => ({ axes: [], vestiges: [], contestations: [], legitimite: [] });
@@ -381,6 +384,7 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
     law,
     degree: DEGRES[pic]!,
     outcome: issue,
+    ...visageDe(state, monde, i, groupe),
   };
   const x = state.edits?.enVigueur[e]?.find((y) => `edict:${y.politique}:${y.famille}` === law);
   emit(event, { kind: "contestation", because: x ? [idDeLEdit(x, event.stateId)] : [] });
@@ -389,6 +393,15 @@ function ecrire(state: WorldSimState, monde: MondeSim, t: TravailContestations, 
 
 /** Un coup de force ébranle tout l'État, et vide les coffres dans les mains des soldats. */
 const CE_QUE_COUTE_UN_COUP = 0.15;
+/** V4-333 (§5.10) : le grief de qui travaille prend le visage du lien qui domine la ville ; rien là où le travail ne se lit pas. */
+function visageDe(state: WorldSimState, monde: MondeSim, i: number, groupe: string): { face?: VisageDuGrief } {
+  if (monde.secteurs === undefined || (groupe !== "class:workers" && groupe !== "trade:workers")) return {};
+  const v = formeLueDansLHistoire(state, monde, i, false);
+  const ville = villeDuTravailDeLHistoire(state, monde, i, v, formeDeSociete(v));
+  const lien = ville && lienDominant(ville);
+  const face = lien ? visageDuGrief(lien) : null;
+  return face ? { face } : {};
+}
 
 const REVOLTE_DANS_LES_CRISES = CRISES.indexOf("revolt");
 
@@ -478,6 +491,7 @@ function reclamer(state: WorldSimState, monde: MondeSim, t: TravailContestations
     editsPleins: (state.edits?.enVigueur[e]?.length ?? EDITS_MAX) >= EDITS_MAX,
     tresor: state.economie.tresor[e]!,
     ...(t.parenteDe ? { parente: t.parenteDe(i, year, tp.enGuerre[e] === 1).parente, libre: (state.moeurs?.villes[i * NB_AXES + LIBERTE] ?? 0) > SEUIL_DE_VALEUR } : {}),
+    ...(monde.secteurs ? { travail: { brasManquent: brasDe(state, monde, i, year) === "short", terreManque: terreManque(state, monde, i), rangHaut: (state.moeurs?.valeurs?.[i * NB_NOUVELLES_VALEURS + RANG] ?? 0) >= SEUIL_DE_VALEUR } } : {}),
   };
   const trouve = quiReclame(groupes, situation);
   if (!trouve) return;

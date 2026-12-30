@@ -1,4 +1,4 @@
-import type { Bond, MetierImpur, Owner, PorteDuSecours, RegimeDeTravail, Secteur } from "@/src/core/worldgen/travail";
+import type { Bond, CauseDuTravail, Entry, MetierImpur, Owner, PorteDuSecours, RegimeDeTravail, Secteur, VisageDuGrief, WageSetter } from "@/src/core/worldgen/travail";
 
 /**
  * V4-332 (`specs/societes.md` §5.11) — comment on travaille dans une ville, dit
@@ -82,4 +82,49 @@ export const METIER_IMPUR_FR: Readonly<Record<MetierImpur, string>> = {
   tanning: "qui tanne les peaux",
   nightsoil: "qui vide les fosses",
   execution: "qui exécute les sentences",
+};
+
+/** Ce qui a fait changer un régime de travail, pour la frise (§5.6). */
+export const CAUSE_DU_TRAVAIL_FR: Readonly<Record<CauseDuTravail, string>> = {
+  hands_short: "Les bras y manquent depuis que tant de gens sont morts ou partis.",
+  hands_plenty: "Les bras y abondent, et le travail ne vaut plus grand-chose.",
+  enclosure: "La loi y a clos ce qui était à tous.",
+  wage_cap: "La loi y plafonne les gages.",
+  edict: "Un édit de l'État y a pris la main.",
+  guild: "Une guilde y est née, ou s'y est éteinte.",
+  captives: "Les captifs des guerres y ont pris le travail des autres.",
+  bonded_fade: "Il n'y vient plus de captifs, et la part asservie fond.",
+  abolition: "La loi de la servitude y a changé.",
+  dead_labour: "Des morts relevés y travaillent à la place des vivants.",
+  constructs: "Des constructs y travaillent à la place des gens.",
+  commons_lost: "La ville a trop grandi pour que chacun sache qui use du commun.",
+  values: "Ce qu'on y tient pour juste a changé.",
+};
+
+const AXE_FR = { owner: OWNER_FR, bond: { own_account: "chacun pour son compte", household: "en famille", bonded: "par la main asservie", tenancy: "à part de fruits", apprenticeship: "en apprentissage", wage: "à gages", putting_out: "à la pièce, pour un marchand", cooperative: "en commun", service_due: "en journées dues à la commune" } satisfies Record<Bond, string>, wage_setter: { custom: "par l'usage", guild: "par la guilde", crown: "par la loi", market: "par le marché" } satisfies Record<WageSetter, string>, entry: { open: "ouvert à tous", guild_closed: "fermé à qui n'est pas reçu", reserved: "réservé à qui y est né" } satisfies Record<Entry, string> } as const;
+
+/** Un changement en une phrase : « La terre y est désormais aux maisons. », « Les mines y travaillent désormais à gages. » */
+export function phraseDeLaBasculeDuTravail(secteur: Secteur, axe: keyof typeof AXE_FR, vers: string): string {
+  const [sujet, pluriel] = SECTEUR_FR[secteur];
+  const Sujet = `${sujet.charAt(0).toUpperCase()}${sujet.slice(1)}`;
+  const dit = (AXE_FR[axe] as Readonly<Record<string, string>>)[vers] ?? vers;
+  switch (axe) {
+    case "owner":
+      return `${Sujet} ${pluriel ? "y sont" : "y est"} désormais ${dit}.`;
+    case "bond":
+      return `${Sujet} ${pluriel ? "se travaillent" : "se travaille"} désormais ${dit}.`;
+    case "wage_setter":
+      return `Le prix du travail, pour ${sujet}, s'y fixe désormais ${dit}.`;
+    case "entry":
+      return `Le métier, pour ${sujet}, y est désormais ${dit}.`;
+  }
+}
+
+/** Le visage du grief de qui travaille (§5.10). */
+export const VISAGE_DU_GRIEF_FR: Readonly<Record<VisageDuGrief, string>> = {
+  strike: "On y pose les outils, et le travail s'arrête.",
+  withheld_dues: "On y refuse de payer la redevance.",
+  sabotage: "L'ouvrage y revient mal fait, et les outils brisés.",
+  journeymen_leave: "Les compagnons s'en vont ensemble, vers une autre ville.",
+  flight: "Les asservis s'enfuient, et d'autres les cachent.",
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoiDeLaVille } from "../worldgen/loi";
-import { affaireDeContrebande, avancerLAffaire, chanceDeLaGarde, demandeLaLoi, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
+import { affaireDeContrebande, avancerLAffaire, chanceDeLaGarde, demandeLaLoi, fugitifReconnu, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
 
 const LOI: LoiDeLaVille = {
   peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", smuggling: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail", forbidden_union: "tolerated", indecency: "tolerated", perjury: "tolerated", forbidden_fare: "tolerated", outrage_to_dead: "tolerated", breach_of_hospitality: "tolerated" },
@@ -174,6 +174,25 @@ describe("la contrebande — V4-88", () => {
     const suite = (r: "payer" | "se_rendre" | "soudoyer" | "refuser") => saisitLaContrebande(a, r, repondreALaGarde({ ...LOI, corruption: 0.9 }, a, r, { bourseCp: 10_000, heure: 101 }).affaire);
     expect([suite("payer"), suite("se_rendre"), suite("soudoyer"), suite("refuser")]).toEqual([true, true, false, false]);
     expect(saisitLaContrebande(affaire({ peine: "fine" }), "payer", null)).toBe(false);
+  });
+});
+
+describe("les fugitifs qu'on se rend entre États (V4-279)", () => {
+  const ici = { cityId: "la", loi: { ...LOI, zele: 1 }, heure: 24 * 40, lieuId: "place", rend: (etat: string) => (etat === "s-a" ? "Remise des fugitifs entre A et B" : null) };
+  const jours = (justice: Record<string, Affaire>) => Array.from({ length: 30 }, (_, k) => fugitifReconnu(justice, { ...ici, heure: 24 * (40 + k), seed: 5 }));
+
+  it("banni là-bas, on y répond ici un jour ou l'autre : l'affaire change de ville", () => {
+    const suites = jours({ autre: affaire({ statut: "bannie", peine: "banishment", etat: "s-a" }) });
+    const pris = suites.find((x) => x !== null)!;
+    expect(suites.some((x) => x === null)).toBe(true);
+    expect(pris.justice).toMatchObject({ la: { statut: "posee", peine: "jail", lieuId: "place" } });
+    expect(pris.justice.autre).toBeUndefined();
+    expect(pris.fait).toContain("Remise des fugitifs entre A et B");
+  });
+
+  it("à l'abri chez qui n'a rien signé, sans affaire en fuite, ou sans État connu", () => {
+    for (const a of [affaire({ statut: "recherchee", etat: "s-b" }), affaire({ statut: "purgee", etat: "s-a" }), affaire({ statut: "recherchee" })]) expect(jours({ autre: a }).every((x) => x === null)).toBe(true);
+    expect(jours({ autre: affaire({ statut: "recherchee", etat: "s-a" }), la: affaire() }).every((x) => x === null)).toBe(true);
   });
 });
 

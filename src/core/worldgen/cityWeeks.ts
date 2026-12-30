@@ -1,6 +1,7 @@
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { applyRegimeEffect, initialRegime, regimeAt, type RegimeAggregate, type RegimeBlockData } from "./regime";
 import type { RepereDeLAnnee } from "./passages";
+import { direLePactePresent, pacteDontOnParle } from "./diplomatieEnVille";
 import { affaireNotoire, direLaCause } from "./politiqueEnVille";
 import { deriveSeed } from "./seed";
 import { delaiConnu, etapesDesHeures, phraseDeLaCorrection, phraseDeLaNouvelle, versionDeLaNouvelle, type DelaisDeNouvelles } from "./nouvelles";
@@ -166,13 +167,17 @@ function cheminDesNouvelles(p: { hereId: string; edges: readonly Arete[]; delais
 const GUERRE_DEFORMEE_SAUTS = 6;
 
 /** La phrase d'une rumeur du présent de l'histoire, ou `null` si elle ne vient pas jusqu'ici. */
-function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone" | "contestation", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
+function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone" | "contestation" | "pacte", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
   const proche = sauts !== null && sauts <= 3;
   if (genre === "guerre") {
     if (proche) return `On dit que ${ville} est en guerre ; les routes de ce côté ne sont plus sûres.`;
     return sauts !== null && sauts <= GUERRE_DEFORMEE_SAUTS ? "Des voyageurs parlent d'une guerre lointaine, sans savoir dire où." : null;
   }
   if (!proche) return null;
+  if (genre === "pacte") {
+    const p = pacteDontOnParle(h.diplomacy);
+    return p ? `On dit qu'à ${ville} un accord vient d'être scellé : ${direLePactePresent(p)[0]!.toLowerCase()}${direLePactePresent(p).slice(1)}.` : null;
+  }
   if (genre === "contestation") {
     const c = affaireNotoire(h.politics);
     const cause = c && direLaCause(c);
@@ -201,7 +206,8 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
     const { sauts, delai } = chemin;
     if (params.toWeek < delai) continue;
     const affaire = affaireNotoire(h.politics);
-    const sujets: Array<["famine" | "epidemie" | "guerre" | "trone" | "contestation", string | null]> = [
+    const pacte = pacteDontOnParle(h.diplomacy);
+    const sujets: Array<["famine" | "epidemie" | "guerre" | "trone" | "contestation" | "pacte", string | null]> = [
       ["famine", h.famine?.source ?? null],
       ["epidemie", h.epidemic?.source ?? null],
       ["guerre", h.war],
@@ -209,6 +215,8 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
       ["trone", h.throne?.trouble?.source ?? null],
       // V4-277 : du refus de l'impôt à la révolte, on en parle au loin.
       ["contestation", affaire ? `contest:${affaire.since}:${src.cityId}:${affaire.group}` : null],
+      // V4-279 : ce que deux pays viennent de signer.
+      ["pacte", pacte ? `pact_signed:${pacte.since}:${pacte.pact}:${pacte.states.map((s) => s.id).join("+")}` : null],
     ];
     for (const [genre, source] of sujets) {
       if (!source) continue;

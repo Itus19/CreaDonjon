@@ -93,6 +93,16 @@ export function ouvertureDuLien(guerreEntre: boolean, guerreAilleurs: boolean, p
 }
 
 /** Le volume d'un lien (modèle gravitaire) : `√(pop_i × pop_j) / (1 + distance / 80 km) × ouverture`. */
+/**
+ * V4-343 (§8.2) — ce que l'art des navires fait aux liens de mer, et l'art des
+ * routes aux liens de terre : le savoir du bout qui le tient porte le lien. Lu
+ * au seul réglage `savoirs` vivant.
+ */
+export function savoirDuLien(state: WorldSimState, i: number, j: number, mer: boolean): number {
+  const f = mer ? "mer" : "chemins";
+  return Math.max(effetDe(state, i, f), effetDe(state, j, f));
+}
+
 export function volumeDuLien(popA: number, popB: number, km: number, ouverture: number): number {
   return (Math.sqrt(popA * popB) / (1 + km / DISTANCE_COMMERCE)) * ouverture;
 }
@@ -242,6 +252,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       t.ouvertureLien[d + v] = o;
       const l = monde.duDemi[d + v];
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
+      if (monde.savoirs === "alive") t.volume[d + v] *= savoirDuLien(state, i, j, monde.voisinsMer[i][v] === 1);
     }
   }
   // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.
@@ -307,7 +318,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i) * facteurDeServitude(state, i) * effetDesInstitutions(state, i, "richesse");
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i) * facteurDeServitude(state, i) * effetDesInstitutions(state, i, "richesse", monde.travail === "alive");
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {

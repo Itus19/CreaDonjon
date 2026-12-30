@@ -329,7 +329,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-276](backlog-v4/14-la-simulation-eprouvee/276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société | — |
 | [V4-277](backlog-v4/14-la-simulation-eprouvee/277-les-lois-et-la-contestation.md) | ☑ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) | V4-276 |
 | [V4-278](backlog-v4/14-la-simulation-eprouvee/278-concevoir-ce-qui-depasse-les-etats.md) | ☑ | Fable | sans | Concevoir ce qui dépasse les États : alliances, ligues, ordres et droit commun | — |
-| [V4-279](backlog-v4/14-la-simulation-eprouvee/279-ce-qui-depasse-les-etats.md) | ☐ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) | V4-278 |
+| [V4-279](backlog-v4/14-la-simulation-eprouvee/279-ce-qui-depasse-les-etats.md) | ☑ | Opus | sans | Les pactes et les corps qui dépassent les États (lignes directrices : Fable) | V4-278 |
 | [V4-280](backlog-v4/14-la-simulation-eprouvee/280-concevoir-la-famille-et-la-parente.md) | ☑ | Fable | sans | Concevoir la famille et la parenté : unions, filiation, héritage, maison | — |
 | [V4-281](backlog-v4/14-la-simulation-eprouvee/281-concevoir-le-travail-et-la-propriete.md) | ☑ | Fable | sans | Concevoir le travail et la propriété : qui possède, qui travaille pour qui, qui reçoit quoi | — |
 | [V4-282](backlog-v4/14-la-simulation-eprouvee/282-concevoir-l-envers-de-la-loi.md) | ☑ | Fable | sans | Concevoir l'envers de la loi : ce qui est interdit existe quand même, et se trouve | — |
@@ -360,7 +360,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-330](backlog-v4/14-la-simulation-eprouvee/330-la-parente-dans-l-histoire.md) | ☑ | Opus | sans | La parenté dans l'histoire : naissances, cadets, partage, lois de famille (lignes directrices : Fable) |
 | [V4-331](backlog-v4/14-la-simulation-eprouvee/331-la-parente-en-jeu.md) | ☑ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
 | [V4-332](backlog-v4/14-la-simulation-eprouvee/332-le-regime-de-travail-deduit.md) | ☑ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
-| [V4-333](backlog-v4/14-la-simulation-eprouvee/333-le-travail-dans-l-histoire.md) | ☐ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
+| [V4-333](backlog-v4/14-la-simulation-eprouvee/333-le-travail-dans-l-histoire.md) | ☑ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](backlog-v4/14-la-simulation-eprouvee/334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
 | [V4-335](backlog-v4/14-la-simulation-eprouvee/335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
 | [V4-336](backlog-v4/14-la-simulation-eprouvee/336-la-regle-de-l-envers.md) | ☑ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
@@ -370,7 +370,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-340](backlog-v4/14-la-simulation-eprouvee/340-le-regime-fiscal-et-les-armes.md) | ☑ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
 | [V4-341](backlog-v4/14-la-simulation-eprouvee/341-la-depense-et-la-levee-dans-l-histoire.md) | ☑ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
 | [V4-342](backlog-v4/14-la-simulation-eprouvee/342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☐ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
-| [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
+| [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☑ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
 | [V4-344](backlog-v4/14-la-simulation-eprouvee/344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](backlog-v4/14-la-simulation-eprouvee/345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
 | [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |

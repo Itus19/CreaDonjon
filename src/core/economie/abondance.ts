@@ -4,6 +4,7 @@ import { ouvertureDuLien } from "../worldgen/history/sim/economie";
 import { enMer, PRESSION_MAX } from "../worldgen/history/sim/territoires";
 import { GENRES_DE_BANDE, type GenreDeBande } from "../worldgen/bandes";
 import { APPORT, PART_QUI_COUPE, type FamilleNegociee } from "../worldgen/approvisionnement";
+import { nomDuCorps } from "../worldgen/corps";
 import { ROUTES_OUVERTES, type FinDePacte } from "../worldgen/pactes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
@@ -84,6 +85,8 @@ export interface PresentDuCommerce {
   /** V4-279 — les paires d'États dont un pacte garde les routes ouvertes malgré les guerres des autres ; celles d'un traité de commerce, dont les taxes ne frappent pas l'autre. */
   routesOuvertes?: ReadonlySet<string>;
   sansTaxe?: ReadonlySet<string>;
+  /** V4-279 : les ligues marchandes, et leurs villes. */
+  ligues?: readonly { nom: string; villes: readonly string[] }[];
   /** V4-279 — les accords d'approvisionnement : la capitale servie ne manque pas de cette denrée tant que chaque lien de la route est ouvert. */
   convois?: readonly Convoi[];
   /** V4-279 — ceux qui ont rompu depuis peu : ils n'apportent plus rien, et disent pourquoi. */
@@ -490,6 +493,8 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
   out.embargos = p.embargoes ?? [];
   const paires = (genres: ReadonlySet<string>) => new Set((p.pacts ?? []).flatMap(([genre, membres]) => (genres.has(genre) ? membres.flatMap((a) => membres.flatMap((b) => (a === b ? [] : [`${a}|${b}`]))) : [])));
   if (p.pacts) [out.routesOuvertes, out.sansTaxe] = [paires(ROUTES_OUVERTES), paires(new Set(["trade"]))];
+  const ligues = (p.bodies ?? []).flatMap(([genre, , villes, , , , siege]) => (genre === "merchant_league" && siege !== undefined ? [{ nom: nomDuCorps(genre, siege), villes }] : []));
+  if (ligues.length > 0) out.ligues = ligues;
   if (p.supplies) out.convois = p.supplies.map(([famille, acheteur, vendeur, route]) => ({ famille, acheteur, vendeur, route }));
   if (p.brokenSupplies) out.convoisRompus = p.brokenSupplies.map(([famille, acheteur, vendeur, route, annee, raison, lien, bande]) => ({ famille, acheteur, vendeur, route, annee, raison, lien, bande }));
   if (p.wars) {

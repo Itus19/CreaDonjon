@@ -40,6 +40,7 @@ export type CleDeTraceLoi = Extract<
   | "public_granaries" | "birth_law" | "birth_reward" | "charter" | "strong_rule" | "standing_army" | "debt_relief" | "religious_peace" | "persecution"
   | "inquisition" | "revenge_oath" | "debt_bondage" | "forest_law" | "magic_ban" | "abolition" | "imposed_unions" | "free_unions"
   | LoiDeFamille
+  | "wage_cap" | "enclosure"
 >;
 
 /** « edict:tax:salt » : ce qui nomme une loi au journal et dans une contestation. */
@@ -75,6 +76,8 @@ export function loiDeLaCle(cle: string): Loi | null {
   return null;
 }
 export const estUneTraceLoi = (cle: string): cle is CleDeTraceLoi => cle in EFFETS_DES_TRACES_LOIS;
+/** V4-333 (§5.7) : les lois du travail, que les possédants réclament ; aucune crise ne les fait naître. */
+export const LOIS_DU_TRAVAIL: readonly string[] = ["wage_cap", "enclosure"] satisfies readonly CleDeTraceLoi[];
 
 /** Ce qu'une loi change à un groupe, de −2 à 2 : ce qu'il possède, ce qui le protège, l'honneur qu'on lui fait, ce qu'il peut faire. */
 export const ECHELLES_DE_LOI = ["purse", "safety", "rank", "liberty"] as const;
@@ -139,6 +142,9 @@ export const EFFETS_DES_TRACES_LOIS: Readonly<Record<CleDeTraceLoi, readonly Lig
   equal_shares: [L("workers", "purse", 1), L("owners", "purse", -1), L("owners", "rank", -1), L("houses", "purse", -1), L("houses", "rank", -1)],
   entail: [L("owners", "safety", 1), L("houses", "rank", 1), L("workers", "purse", -1)],
   no_bride_price: [L("workers", "liberty", 1), L("owners", "purse", -1), L("houses", "purse", -1)],
+  // V4-333 (§5.7) : le plafond ne rend pas les possédants plus riches (effet nul sur leur bourse) ; l'enclosure, si.
+  wage_cap: [L("workers", "purse", -1), L("workers", "liberty", -1)],
+  enclosure: [L("workers", "purse", -2), L("outcasts", "purse", -2), L("owners", "purse", 1)],
 };
 
 /** Une forme de servitude admise : qui est tenu y perd tout, qui le tient y gagne. */
@@ -203,6 +209,8 @@ export const NORME_HEURTEE: Readonly<Partial<Record<Politique | CleDeTraceLoi | 
   equal_shares: "rank",
   entail: "mutual_aid",
   no_bride_price: "kinship",
+  wage_cap: "freedom",
+  enclosure: "mutual_aid",
   bondage: "freedom",
 };
 

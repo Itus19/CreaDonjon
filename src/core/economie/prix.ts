@@ -48,11 +48,13 @@ const FACTEUR_DE_LA_RESERVE: Readonly<Record<NiveauDeReserve, number>> = {
 /** Un écart « net », dont on dit la raison : à partir d'un quart en plus, ou à moitié prix. */
 const NET_CHER = 1.25;
 const NET_BON_MARCHE = 0.5;
+/** V4-279 : en dessous, le prix de la ligue ne se remarque pas (choix maison). */
+const PRIX_DE_LIGUE = 0.15;
 /** Ce qui « vient de loin » : au-delà d'une journée de marche (~39 km), et de quelques villages. */
 const LOIN_KM = 100;
 
 /** Pourquoi un prix s'écarte nettement de l'ordinaire. Les phrases vivent dans `src/i18n/denreesFr.ts`. */
-export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie", "terre", "accord"] as const;
+export const RAISONS_DE_PRIX = ["famine", "guerre", "bande", "embargo", "loin", "manque", "abonde", "monnaie", "prix_fixe", "monopole", "taxe", "interdit", "requisition", "permis", "regie", "terre", "accord", "ligue"] as const;
 export type RaisonDePrix = (typeof RAISONS_DE_PRIX)[number];
 
 /** V4-289 — ce qui coupe la route d'une denrée, nommé : la bande qui la tient, ou les deux États fermés l'un à l'autre. Des noms, jamais des identifiants. */
@@ -62,7 +64,9 @@ export type Coupure =
   /** V4-327 — la terre de la ville a cédé (`present.land`) : ce qu'elle ne donne plus, et depuis quand. */
   | { genre: "terre"; nature: NatureDeRuine; depuis: number }
   /** V4-279 — un accord d'approvisionnement rompu : qui livrait, ce qui l'a coupé, et où. */
-  | { genre: "accord"; vendeur: string; raison: FinDePacte; lieux: readonly [string, string] | null };
+  | { genre: "accord"; vendeur: string; raison: FinDePacte; lieux: readonly [string, string] | null }
+  /** V4-279 — la ligue marchande dont est la ville, et celle de ses villes où la denrée abonde. */
+  | { genre: "ligue"; ligue: string; ville: string };
 
 export interface DenreeAuMarche {
   niveau: NiveauDAbondance;
@@ -252,6 +256,19 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     return { genre: "accord", vendeur: nomDeLEtat(c.vendeur) ?? "un pays voisin", raison: c.raison, lieux: c.lien >= 0 && a !== undefined && b !== undefined ? [nomDuSite(a), nomDuSite(b)] : null };
   };
 
+  /** La ville d'une même ligue où cette denrée est la moins rare, si elle l'est moins qu'ici. */
+  const meilleurDeLaLigue = (siteId: string, famille: FamilleDeDenree, ici: number): { nom: string; ville: string; facteur: number } | null => {
+    let mieux: { nom: string; ville: string; facteur: number } | null = null;
+    for (const l of present.ligues ?? []) {
+      if (!l.villes.includes(siteId)) continue;
+      for (const ville of l.villes) {
+        const facteur = ville === siteId || !sites.has(ville) ? Infinity : FACTEUR_DU_NIVEAU[abondance.niveau(ville, famille)];
+        if (facteur < (mieux?.facteur ?? ici)) mieux = { nom: l.nom, ville, facteur };
+      }
+    }
+    return mieux;
+  };
+
   const coter = (siteId: string, famille: FamilleDeDenree, niveauDe: (a: AbondanceDuMonde) => NiveauDAbondance, cheminDe: (a: AbondanceDuMonde) => readonly string[], km: number | null, politiques: readonly PolitiqueDuLieu[] | undefined): DenreeAuMarche => {
     const niveau = niveauDe(abondance);
     const nourrit = FAMILLES_NOURRICIERES.has(famille) || famille === "drink";
@@ -259,7 +276,10 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     const famine = nourrit ? facteurDeFamine(presentIci) : 1;
     const monnaie = presentIci?.monnaie?.prix ?? 1;
     const affamee = famine > 1;
-    const rarete = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
+    const seule = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
+    // V4-279 (§3.4) : entre villes d'une même ligue, le prix se rapproche à moitié du meilleur ; la famine, elle, ne se négocie pas.
+    const ligue = affamee ? null : meilleurDeLaLigue(siteId, famille, seule);
+    const rarete = ligue ? (seule + ligue.facteur) / 2 : seule;
     const facteur = rarete * monnaie;
     let raison: RaisonDePrix | null = null;
     let coupure: Coupure | undefined;
@@ -282,6 +302,9 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
         raison = c?.raison ?? (km !== null && km >= LOIN_KM ? "loin" : "manque");
         coupure = c?.coupure;
       }
+    } else if (ligue && seule - rarete >= PRIX_DE_LIGUE) {
+      raison = "ligue";
+      coupure = { genre: "ligue", ligue: ligue.nom, ville: nomDuSite(ligue.ville) };
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
     const politique = politiqueDe(avecLaLoiDesDrogues(politiques ?? presentIci?.politiques ?? [], presentIci?.vice?.statuts), famille);
     // V4-279 : sous un traité de commerce, la taxe ne frappe pas ce qui vient de l'autre pays.

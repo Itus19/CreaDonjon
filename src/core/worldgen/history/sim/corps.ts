@@ -39,6 +39,8 @@ export interface CorpsSim {
   etat: number;
   /** §3.4 — les États d'une ligue, par indice ; d'une union, celui qui règne d'abord. */
   membres?: number[];
+  /** §3.10 — le MJ l'a écrit : il ne finit pas de lui-même. */
+  ecrit?: true;
   /** Le pacte de défense qui porte une ligue ou une fédération. */
   pacte?: string;
   /** La caisse commune d'une ligue de défense, en années de recette. */
@@ -79,8 +81,32 @@ const RANG = (cle: string) => (CLES_D_INSTITUTIONS as readonly string[]).indexOf
 const TRACE = (cle: CleDeTrace) => CLES_DE_TRACES.indexOf(cle);
 const aLaTrace = (state: WorldSimState, i: number, cle: CleDeTrace) => state.reponses?.traces[i]?.some((x) => x[0] === TRACE(cle)) ?? false;
 
+/** Les voisinages déjà parcourus : ils ne changent que si une ville naît ou meurt. */
+const VOISINAGES = new WeakMap<MondeSim, { habitees: Uint8Array; vues: Map<number, Map<number, number>> }>();
+
 /** Les villes à `max` étapes au plus de `i`, avec leur distance ; `i` compris. */
 function autour(state: WorldSimState, monde: MondeSim, i: number, max: number): Map<number, number> {
+  const connus = VOISINAGES.get(monde)!.vues;
+  const cle = i * 8 + max;
+  let vues = connus.get(cle);
+  if (!vues) connus.set(cle, (vues = parcourir(state, monde, i, max)));
+  return vues;
+}
+
+/** En tête du pas : les villes habitées ont-elles changé ? */
+function relireLesVoisinages(state: WorldSimState, monde: MondeSim): void {
+  const n = monde.siteIds.length;
+  let v = VOISINAGES.get(monde);
+  if (!v) VOISINAGES.set(monde, (v = { habitees: new Uint8Array(n), vues: new Map() }));
+  for (let i = 0; i < n; i++) {
+    const h = state.sites[i]!.founded ? 1 : 0;
+    if (v.habitees[i] === h) continue;
+    v.habitees[i] = h;
+    v.vues.clear();
+  }
+}
+
+function parcourir(state: WorldSimState, monde: MondeSim, i: number, max: number): Map<number, number> {
   const vues = new Map([[i, 0]]);
   let front = [i];
   for (let pas = 1; pas <= max && front.length > 0; pas++) {
@@ -98,12 +124,15 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
   const d = state.diplomatie;
   if (d === undefined || (year - state.startYear) % PAS !== 0) return;
   const n = monde.siteIds.length;
+  relireLesVoisinages(state, monde);
   const S = state.states.length;
   const maitre = state.politique.maitre;
   const r = state.religions;
   const vivante = (i: number) => state.sites[i]!.founded;
   const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null;
-  const foi = (i: number) => (r ? religionPremiere(r, i) : -1);
+  // La foi première d'une ville ne change pas pendant ce pas : lue une fois.
+  const fois = new Int32Array(n).fill(-2);
+  const foi = (i: number) => (fois[i] !== -2 ? fois[i]! : (fois[i] = r ? religionPremiere(r, i) : -1));
   const institution = (i: number, rang: number) => state.societe?.villes[i]?.find((x) => x[0] === rang);
   const etatsDe = (villes: readonly number[]) => new Set(villes.map((i) => maitre[i]!).filter((e) => e >= 0)).size;
 
@@ -114,7 +143,7 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
 
   // 1. Ceux d'hier : leurs maisons, puis ce qui les finit.
   for (const c of [...d.corps]) {
-    if (LIGUES.has(c.genre)) continue;
+    if (LIGUES.has(c.genre) || c.ecrit) continue;
     if (c.genre === "council_of_faiths") {
       // Un siège peut passer d'une ville à l'autre : il suffit que chaque Église tienne encore la ville où elle s'était assise, et que la paix dure chez l'une.
       const eglises = new Set(c.maisons.map((i) => d.corps.find((x) => x.genre === "church" && x.maisons.includes(i))));
@@ -181,10 +210,12 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
   // 2. La même institution, forte dans trois villes reliées de deux États, se donne une tête ; une ville de plus rejoint celle qui existe.
   const commerce = routesOuvertes(state);
   const p = state.population;
+  const peuples = new Int32Array(n).fill(-1);
   const peuple = (i: number) => {
+    if (peuples[i]! >= 0) return peuples[i]!;
     let best = 0;
     for (let k = 1; k < p.nbParts; k++) if (p.parts[i * p.nbParts + k]! > p.parts[i * p.nbParts + best]!) best = k;
-    return best;
+    return (peuples[i] = best);
   };
   /** Ce qui unit deux villes : un traité de commerce pour les guildes, une foi pour les temples ; sinon l'une ou l'autre des parentés. */
   const seTiennent = (cle: string, i: number, j: number): boolean => {
@@ -192,28 +223,39 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
     const memeFoi = foi(i) >= 0 && foi(i) === foi(j);
     return cle === "temple_order" ? memeFoi : memeFoi || peuple(i) === peuple(j);
   };
+  // Les institutions fortes et anciennes, relevées en un seul passage : par rang, `[ville, année]`.
+  const relevees = new Map<number, [number, number][]>();
+  for (let i = 0; i < n; i++) {
+    if (!vivante(i)) continue;
+    for (const x of state.societe?.villes[i] ?? []) {
+      if (x[1] < FORTE || year - x[2] < ANCIENNE) continue;
+      const liste = relevees.get(x[0]);
+      if (liste) liste.push([i, x[2]]);
+      else relevees.set(x[0], [[i, x[2]]]);
+    }
+  }
   for (const cle of ["temple_order", "military_order", "merchant_guild", "school"] as const) {
     const rang = RANG(cle);
     const genres = GENRES_DE_CORPS.filter((g) => CATALOGUE_DES_CORPS[g].institution === cle);
     const prises = new Set(d.corps.flatMap((c) => (genres.includes(c.genre) ? c.maisons : [])));
-    const fortes: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const x = vivante(i) && !prises.has(i) ? institution(i, rang) : undefined;
-      if (x && x[1] >= FORTE && year - x[2] >= ANCIENNE) fortes.push(i);
-    }
+    const fortes = (relevees.get(rang) ?? []).filter(([i]) => !prises.has(i)).sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([i]) => i);
     if (fortes.length === 0) continue;
-    const libres = new Set(fortes.sort((a, b) => institution(a, rang)![2] - institution(b, rang)![2] || a - b));
+    const libres = new Set(fortes);
+    const rangs = new Map(fortes.map((i, k) => [i, k]));
     for (const i of fortes) {
       if (!libres.has(i)) continue;
       const pres = autour(state, monde, i, ETAPES);
-      const dela = d.corps.find((c) => genres.includes(c.genre) && c.maisons.length < MAISONS_MAX && (c.foi < 0 || c.foi === foi(i)) && c.maisons.some((j) => pres.has(j) && seTiennent(cle, i, j)));
+      const dela = d.corps.find((c) => genres.includes(c.genre) && c.maisons.length < MAISONS_MAX && c.maisons.some((j) => pres.has(j) && seTiennent(cle, i, j)) && (c.foi < 0 || c.foi === foi(i)));
       if (dela) {
         dela.maisons.push(i);
         libres.delete(i);
         continue;
       }
       if (d.corps.length >= CORPS_MAX || d.corps.filter((c) => genres.includes(c.genre)).length >= TETES_MAX) continue;
-      const maisons = fortes.filter((j) => libres.has(j) && pres.has(j) && seTiennent(cle, i, j)).slice(0, MAISONS_MAX);
+      // Les sœurs se cherchent parmi les voisines, la plus ancienne d'abord.
+      const soeurs: number[] = [];
+      for (const j of pres.keys()) if (libres.has(j) && seTiennent(cle, i, j)) soeurs.push(j);
+      const maisons = soeurs.sort((a, b) => rangs.get(a)! - rangs.get(b)!).slice(0, MAISONS_MAX);
       if (maisons.length < MAISONS_POUR_NAITRE || etatsDe(maisons) < ETATS_POUR_NAITRE) continue;
       // Une foi n'a qu'une Église.
       if (cle === "temple_order" && d.corps.some((c) => c.genre === "church" && c.foi === foi(i))) continue;
@@ -258,7 +300,7 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
   }
 }
 
-/** Les corps du présent : `[genre, siège, maisons, depuis, foi, États]`. */
-export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
-  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id)]);
+/** Les corps du présent : `[genre, siège, maisons, depuis, foi, États, le nom du siège]`. */
+export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">, nomDe: (siteId: string) => string): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
+  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id), nomDe(monde.siteIds[c.siege]!)]);
 }

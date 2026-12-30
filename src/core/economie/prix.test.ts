@@ -192,6 +192,19 @@ describe("les prix suivent la rareté", () => {
     expect([taxee({}), taxee(pacte("passage")), taxee(pacte("trade"))]).toEqual(["tax", "tax", undefined]);
   });
 
+  it("V4-279 : dans une ville d'une ligue marchande, le prix se rapproche de celui de la ville de la ligue où la denrée abonde", () => {
+    // Trop loin pour que le fer de la mine arrive de lui-même.
+    const loin = { ...MONDE, links: [route("mine", "plaine", 1_000)] };
+    const fer = (villes: string[], plus: Parameters<typeof histoire>[0] = {}) => marchesDuMonde(loin, histoire({ ...plus, ...(villes.length > 0 ? { bodies: [["merchant_league", "mine", villes, 250, null, [], "mine"]] } : {}) }))("plaine")!.iron;
+    const seule = fer([]);
+    const ligue = fer(["mine", "plaine"]);
+    expect(ligue.facteur).toBeLessThan(seule.facteur);
+    expect(ligue).toMatchObject({ niveau: seule.niveau, raison: "ligue", coupure: { genre: "ligue", ligue: "Ligue marchande de mine", ville: "mine" } });
+    expect(faitDuPrixFr("iron", "ligue", ligue.coupure)).toBe("C'est moins cher ici qu'à côté : les villes de la « Ligue marchande de mine » se font entre elles un meilleur prix, et mine ne manque pas de fer.");
+    // Qui n'en est pas paie comme avant.
+    expect(fer(["mine", "port"])).toEqual(seule);
+  });
+
   it("reste entre 0,5 et 3, famine et guerre comprises", () => {
     const h = histoire({ towns: [["plaine", [299, null, 1, "f"], null, 0], ["mine", [299, null, 0, "f"], null, 0]], states: [["s-a", 0.5, "w"], ["s-b", 0.5, "w"]], wars: [[["s-a"], ["s-b"], ["port"]]] });
     for (const histo of [undefined, h]) {

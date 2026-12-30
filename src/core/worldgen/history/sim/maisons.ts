@@ -74,7 +74,7 @@ export function ceQueLEgliseFaitAuTrone(state: WorldSimState, e: number, capital
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
-export function fonderUnCorps(state: WorldSimState, monde: MondeSim, c: Omit<CorpsSim, "id" | "depuis">, year: number, because: string[], emit: Emit): void {
+export function fonderUnCorps(state: WorldSimState, monde: Pick<MondeSim, "siteIds">, c: Omit<CorpsSim, "id" | "depuis">, year: number, because: string[], emit: Emit): void {
   const siteId = monde.siteIds[c.siege]!;
   emit(
     { kind: "body_founded", year, body: c.genre, siteId, siteIds: c.maisons.map((i) => monde.siteIds[i]!), faithName: c.foi >= 0 ? state.religions!.noms[c.foi]! : null, stateId: c.etat >= 0 ? state.states[c.etat]!.id : null, ...(c.membres ? { stateIds: c.membres.map((e) => state.states[e]!.id) } : {}) },
@@ -83,7 +83,7 @@ export function fonderUnCorps(state: WorldSimState, monde: MondeSim, c: Omit<Cor
   state.diplomatie!.corps.push({ ...c, id: eventId("body_founded", year, `${c.genre}:${siteId}`), depuis: year });
 }
 
-export function finirUnCorps(state: WorldSimState, monde: MondeSim, c: CorpsSim, raison: FinDeCorps, year: number, because: string[], emit: Emit): void {
+export function finirUnCorps(state: WorldSimState, monde: Pick<MondeSim, "siteIds">, c: CorpsSim, raison: FinDeCorps, year: number, because: string[], emit: Emit): void {
   const { corps } = state.diplomatie!;
   corps.splice(corps.indexOf(c), 1);
   emit({ kind: "body_ended", year, body: c.genre, siteId: monde.siteIds[c.siege]!, since: c.depuis, reason: raison }, { kind: "corps", because: [c.id, ...because] });

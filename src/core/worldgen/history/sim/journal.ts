@@ -99,6 +99,7 @@ export type Cause =
   | { kind: "edit"; because: string[] }
   /** V4-328 — un axe de la parenté a basculé : la condition est dans l'événement ; `because` : le fait du journal qui l'a portée, quand il y en a un. */
   | { kind: "parente"; because: string[] }
+  | { kind: "travail"; because: string[] }
   /** V4-277 — une loi contestée : la contestation qui a fait lever ou adoucir un édit, ou l'édit que visait la contestation. */
   | { kind: "contestation"; because: string[] }
   /** V4-279 — un pacte : ce que l'ennemi commun a fait à qui signe ; à sa fin, sa signature et ce qui l'a défait. */
@@ -224,6 +225,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.body}:${event.siteId}`);
     case "kinship_shift":
       return eventId(event.kind, event.year, event.siteId);
+    case "labour_shift":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.sector}`);
     case "crackdown":
     case "coming_to_light":
     case "shadow_feud":
@@ -350,6 +353,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "law_demand":
     case "regime_change":
     case "kinship_shift":
+    case "labour_shift":
     case "crackdown":
     case "coming_to_light":
     case "shadow_feud":
@@ -391,6 +395,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "institution_founded":
     case "institution_ended":
     case "kinship_shift":
+    case "labour_shift":
       return { etats: [], villes: [event.siteId] };
     case "body_founded":
       return { etats: event.stateIds ?? (event.stateId === null ? [] : [event.stateId]), villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
@@ -575,7 +580,7 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-216 — une bande compte par son plus grand effectif et par sa fin : un repris de justice de plus ne vaut pas une guerre, un seigneur né de la route, si.
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
   // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
-  if (event.kind === "kinship_shift") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
+  if (event.kind === "kinship_shift" || event.kind === "labour_shift") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
   // V4-338 : ce que la loi cachait est l'affaire de sa ville ; ce qui sort au jour après des générations se retient mieux.
   if (event.kind === "crackdown" || event.kind === "shadow_feud") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.3;
   if (event.kind === "coming_to_light") return Math.round(((ctx?.estCapitale(event.siteId) ? 1.5 : ctx?.estCite(event.siteId) ? 1 : 0.5) + Math.min(1.5, (event.year - event.since) / 40)) * 100) / 100;

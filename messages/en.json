@@ -4297,7 +4297,20 @@
       "sensLoi": "Imposed or lifted",
       "posee": "Imposed",
       "retiree": "Lifted",
-      "ajouterLoi": "+ law"
+      "ajouterLoi": "+ law",
+      "alliances": "Alliances and bodies",
+      "aideAlliances": "Only in a capital, when the world's alliances are alive. What is written holds, barring war or betrayal; remove the line and history takes over again.",
+      "pacte": "Pact",
+      "avecQui": "With which State",
+      "sensPacte": "Holds or broken",
+      "tient": "Holds",
+      "rompu": "Broken",
+      "corps": "Body",
+      "sensCorps": "Seated here or dissolved",
+      "siegeIci": "Seated here",
+      "dissous": "Dissolved",
+      "ajouterPacte": "+ pact",
+      "ajouterCorps": "+ body"
     },
     "intrigue": {
       "avertissement": "GM only. The engine advances the intrigue every game week; it cannot be edited.",
@@ -4339,6 +4352,8 @@
       "peines": "Penalties",
       "servitude": "Servitude",
       "classes": "Classes",
+      "alliances": "Alliances and leagues",
+      "depuis": "since year {annee}",
       "institutions": "Institutions",
       "commerce": "Trade",
       "commerceLibre": "The State leaves trade free.",
@@ -6345,6 +6360,13 @@
         "simpleAide": "Every state earns the same income, pays the same army and saves the rest.",
         "alive": "Alive",
         "aliveAide": "Who pays taxes, who collects them and who bears arms depend on each state. Power spends for the people it listens to; when its coffers are empty it cuts, and an unpaid army mutinies."
+      },
+      "savoirs": {
+        "titre": "Knowledge",
+        "simple": "Simple",
+        "simpleAide": "Knowledge is born of crises and spreads from town to town, the same everywhere.",
+        "alive": "Living",
+        "aliveAide": "Sixteen kinds of knowledge, including seafaring, metalwork, writing, accounts and roads; each is born or arrives only where what it requires is found."
       },
       "ombre": {
         "titre": "The shadow of the law",

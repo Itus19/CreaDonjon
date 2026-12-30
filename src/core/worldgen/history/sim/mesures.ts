@@ -1,5 +1,5 @@
 import { cranDuTrafic, type CranDuTrafic } from "./crans";
-import { ouvertureDuLien, sousEmbargo, volumeDuLien, BONUS_D_UN_TRAITE, BONUS_D_UNE_ROUTE } from "./economie";
+import { ouvertureDuLien, savoirDuLien, sousEmbargo, volumeDuLien, BONUS_D_UN_TRAITE, BONUS_D_UNE_ROUTE } from "./economie";
 import { routesOuvertes } from "./pactes";
 import { etatsEnGuerre, pairKey, type BandeSim, type WorldSimState } from "./etat";
 import { passagesDuDemiLien } from "./migrations";
@@ -51,15 +51,16 @@ function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, e
   const bloque = blocus !== null && ((eb >= 0 && blocus[i * state.states.length + eb] === 1) || (ea >= 0 && blocus[j * state.states.length + ea] === 1));
   const ouverture = ouvertureDuLien(bloque || lienFerme(state, annee, i, j), traite === 0 && (combat(i) || combat(j)), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), sousEmbargo(state, state.politique.maitre[i], state.politique.maitre[j]));
   const l = monde.duDemi[monde.debutLiens[i] + v];
-  return volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsKm[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
+  const volume = volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsKm[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
+  return monde.savoirs === "alive" ? volume * savoirDuLien(state, i, j, monde.voisinsMer[i][v] === 1) : volume;
 }
 
-/** V4-289 — ce qu'une bande laisse passer, au présent, de chaque lien qu'elle tient : de 0,7 à 1 (V4-216). */
-export function resteDeLaBande(state: WorldSimState, monde: MondeSim, bande: BandeSim): number {
+/** V4-289 — ce qu'une bande laisse passer, au présent, de chaque lien qu'elle tient : de 0,7 à 1 (V4-216). `enCours` : l'année qu'on est en train de simuler et ses États en guerre, déjà lus. */
+export function resteDeLaBande(state: WorldSimState, monde: MondeSim, bande: BandeSim, enCours?: { annee: number; enGuerre: Set<string> }): number {
   if (!pille(bande)) return 1;
-  const annee = state.year - 1;
-  const enGuerre = new Set<string>();
-  etatsEnGuerre(state, annee, enGuerre);
+  const annee = enCours?.annee ?? state.year - 1;
+  const enGuerre = enCours?.enGuerre ?? new Set<string>();
+  if (!enCours) etatsEnGuerre(state, annee, enGuerre);
   const debut = monde.debutLiens[bande.origine];
   return ouvertureSousPression(bande.effectif, bande.liens.reduce((n, x) => n + volumeAuPresent(state, monde, annee, enGuerre, bande.origine, demiLien(monde, bande.origine, x, enMer(bande)) - debut), 0));
 }

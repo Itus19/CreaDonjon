@@ -4299,7 +4299,20 @@
       "sensLoi": "Posée ou retirée",
       "posee": "Posée",
       "retiree": "Retirée",
-      "ajouterLoi": "+ loi"
+      "ajouterLoi": "+ loi",
+      "alliances": "Alliances et corps",
+      "aideAlliances": "Seulement dans une capitale, si les alliances du monde sont vivantes. Ce qui est écrit tient, sauf guerre ou trahison ; ligne retirée, l'histoire reprend la main.",
+      "pacte": "Pacte",
+      "avecQui": "Avec quel État",
+      "sensPacte": "Tient ou rompu",
+      "tient": "Tient",
+      "rompu": "Rompu",
+      "corps": "Corps",
+      "sensCorps": "Siège ici ou dissous",
+      "siegeIci": "Siège ici",
+      "dissous": "Dissous",
+      "ajouterPacte": "+ pacte",
+      "ajouterCorps": "+ corps"
     },
     "intrigue": {
       "avertissement": "Réservé au MJ. Le moteur fait avancer l'intrigue chaque semaine de jeu ; elle ne s'édite pas.",
@@ -4341,6 +4354,8 @@
       "peines": "Peines",
       "servitude": "Servitude",
       "classes": "Classes",
+      "alliances": "Alliances et ligues",
+      "depuis": "depuis l''an {annee}",
       "institutions": "Institutions",
       "commerce": "Commerce",
       "commerceLibre": "L'État laisse le commerce libre.",
@@ -6346,6 +6361,13 @@
         "simpleAide": "Chaque État touche la même recette, paie la même armée et met le reste de côté.",
         "alive": "Vivants",
         "aliveAide": "Qui paie l'impôt, qui le perçoit et qui porte les armes dépendent de chaque État. Le pouvoir dépense pour les gens qu'il écoute ; quand ses coffres sont vides, il coupe, et une armée sans solde se mutine."
+      },
+      "savoirs": {
+        "titre": "Les savoirs",
+        "simple": "Simples",
+        "simpleAide": "Les savoirs naissent des crises et voyagent de ville en ville, partout pareil.",
+        "alive": "Vivants",
+        "aliveAide": "Seize savoirs, dont la marine, le métal, l'écrit, les comptes et les routes ; chacun ne naît et n'arrive que là où ce qu'il exige est réuni."
       },
       "ombre": {
         "titre": "L'ombre des lois",

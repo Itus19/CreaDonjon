@@ -3,6 +3,7 @@ import type { InfoboxBlockData } from "../schemas/blocks/infobox";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { direLaFoi, type FoiDeVille } from "./courants";
 import { lireLaFoi } from "./lieuxDeCulte";
+import { lieuxDesPactes } from "./diplomatieEnVille";
 import type { OccupantPlaceType } from "./occupants";
 import { deriveSeed } from "./seed";
 
@@ -17,17 +18,25 @@ import { deriveSeed } from "./seed";
  * V4-326 : là où il y a un temple, chaque autre foi admise a sa chapelle. Une
  * foi pourchassée n'a qu'un lieu caché, qui ne naît pas ici (`lieuxDeCulte.ts`).
  *
+ * V4-279 : une ambassade par pays lié à celui de la capitale, et la maison d'une
+ * ligue, d'une compagnie, d'un ordre ou d'une confrérie (`diplomatieEnVille.ts`).
+ *
  * Module PUR.
  */
 
 const GENRES = ["inn", "tavern", "market", "temple", "workshop", "barracks"] as const satisfies readonly OccupantPlaceType[];
 export type GenreDeLieuOrdinaire = (typeof GENRES)[number];
+/** Ceux qui se tirent du rang de la ville, et ceux que lui valent ses pactes. */
+type GenreDeLieu = GenreDeLieuOrdinaire | "embassy";
 
 export interface LieuOrdinaire {
-  type: GenreDeLieuOrdinaire;
+  type: GenreDeLieu;
   name: string;
   /** La foi du temple ou de la chapelle, quand la ville en suit une au grand jour. */
   foi?: string;
+  /** V4-279 : le mot de son infobox quand un pacte ou un corps le tient ; il se reconnaît alors à son nom, pas à son genre. */
+  mot?: string;
+  pays?: string;
 }
 
 /** Le mot en tête du nom et à l'entrée « Type » de l'infobox : `placeTypeOf` le relit, et « je vais à l'auberge » le trouve. */
@@ -85,7 +94,7 @@ export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
   const nombres = combien(ville);
   const foi = ville.history_present?.faiths?.find((f) => f.status !== "hidden");
   const chapelles = (ville.history_present?.faiths ?? []).filter((f) => f.status !== "hidden" && f !== foi);
-  return GENRES.flatMap((type) => {
+  const deTous = GENRES.flatMap((type) => {
     const rng = new SeededRng(deriveSeed(ville.seed, "lieux-ordinaires", type));
     const { m, f } = NOMS[type];
     const tous = [...m, ...f];
@@ -98,6 +107,7 @@ export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
     });
     return type === "temple" && lieux.length > 0 ? [...lieux, ...lesChapelles(ville.seed, chapelles, tous, m.length, premier)] : lieux;
   });
+  return [...deTous, ...lieuxDesPactes(ville.history_present?.diplomacy)];
 }
 
 /** Une chapelle par foi admise à côté de la première. Son nom suit la foi et non son rang : il ne change pas quand une autre foi naît ou s'éteint. */
@@ -118,16 +128,16 @@ function lesChapelles(graine: number, fois: readonly FoiDeVille[], complements: 
  * plus. V4-326 : pour les lieux de culte, c'est leur foi qui compte ; un temple
  * dont la page n'en dit aucune est celui de la foi la plus suivie. Une ville écrite à la main (sans `siteId`) reste telle quelle.
  */
-export function lieuxQuiManquent(ville: SettlementBlockData, dejaLa: readonly { type: OccupantPlaceType | null; foi?: string }[]): LieuOrdinaire[] {
+export function lieuxQuiManquent(ville: SettlementBlockData, dejaLa: readonly { type: OccupantPlaceType | null; name?: string; foi?: string }[]): LieuOrdinaire[] {
   if (!ville.siteId) return [];
   const temples = dejaLa.filter((d) => d.type === "temple");
   const premiere = lieuxOrdinaires(ville).find((l) => l.type === "temple")?.foi;
   const nom = (foi: string) => lireLaFoi(foi, ville.history_present?.faiths ?? [])?.name;
   const desservie = (foi: string): boolean => temples.some((t) => t.foi !== undefined && nom(t.foi) === nom(foi)) || (foi === premiere && temples.some((t) => t.foi === undefined));
-  return lieuxOrdinaires(ville).filter((l) => (l.type === "temple" && l.foi !== undefined ? !desservie(l.foi) : !dejaLa.some((d) => d.type === l.type)));
+  return lieuxOrdinaires(ville).filter((l) => (l.mot !== undefined ? !dejaLa.some((d) => d.name === l.name) : l.type === "temple" && l.foi !== undefined ? !desservie(l.foi) : !dejaLa.some((d) => d.type === l.type)));
 }
 
 /** L'infobox de la page, lisible par la personne qui joue : le lieu a pignon sur rue. */
 export function infoboxDuLieuOrdinaire(lieu: LieuOrdinaire, ville: string): InfoboxBlockData {
-  return { __v: 1, entries: [{ label: "Type", value: lieu.name.startsWith("Chapelle") ? "Chapelle" : TYPE_FR[lieu.type] }, { label: "Ville", value: ville }, ...(lieu.foi ? [{ label: "Foi", value: lieu.foi }] : [])] };
+  return { __v: 1, entries: [{ label: "Type", value: lieu.mot ?? (lieu.name.startsWith("Chapelle") ? "Chapelle" : TYPE_FR[lieu.type as GenreDeLieuOrdinaire]) }, { label: "Ville", value: ville }, ...(lieu.foi ? [{ label: "Foi", value: lieu.foi }] : []), ...(lieu.pays ? [{ label: "Pays représenté", value: lieu.pays }] : [])] };
 }
