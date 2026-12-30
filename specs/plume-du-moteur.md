@@ -2,7 +2,7 @@
 
 Comment le moteur raconte lui-même, sans modèle d'IA. Conçu par V4-302 (30 décembre 2026), décidé par l'ADR 0198. Les tickets sont au thème 15 du backlog V4 (`docs/backlog-v4/15-la-plume-du-moteur/`).
 
-**Sommaire** : 0 le but · 1 la chaîne · 2 le fait typé · 3 le contexte du tour · 4 le plan du récit · 5 les déductions sensibles · 6 la grammaire de tournures · 7 l'accord · 8 les registres · 9 les voix · 10 la mémoire · 11 le texte rendu · 12 l'atelier et les cibles · 13 trois tours suivis · 14 écrire une tournure · 15 les dépendances · 16 ce qui reste ouvert
+**Sommaire** : 0 le but · 1 la chaîne · 2 le fait typé · 3 le contexte du tour · 4 le plan du récit · 5 les déductions sensibles · 6 la grammaire de tournures · 7 l'accord · 8 les registres · 9 les voix · 9 bis le niveau de langue · 10 la mémoire · 11 le texte rendu · 12 l'atelier et les cibles · 13 trois tours suivis, le geste du personnage, la première vue, la vie du lieu · 14 écrire une tournure · 15 les dépendances · 16 ce qui reste ouvert
 
 ---
 
@@ -54,8 +54,10 @@ interface FaitNarrable {
   mesures?: Readonly<Record<string, number>>;   // total, dd, marge, degats, part_pv…
   lien?: { vers: string; sorte: "cause" | "opposition" | "suite" | "simultane" };
   chiffres?: string;             // la ligne lisible : « 17 contre CA 15, 8 dégâts tranchants »
-  parDefaut: string;             // la phrase actuelle, au caractère près
 }
+
+// La phrase d'aujourd'hui se recalcule du fait, elle n'est pas stockée :
+function phraseParDefaut(fait: FaitNarrable): string;
 
 interface Ref {
   id: string;                    // l'entité
@@ -72,7 +74,8 @@ Règles.
 - `Ref` est résolu **côté serveur, avec ce que le personnage sait** (règle 5). Une reprise absente ne se déduit pas dans la plume.
 - `lien` n'existe que si le moteur porte ce lien : un coup qui fait tomber, une parole qui répond à un geste. La plume n'en devine aucun.
 - `mesures.marge` (total moins seuil) et `mesures.part_pv` (dégâts sur points de vie maximum) sont calculés par le moteur, pas par la plume.
-- `parDefaut` reste au journal avec le fait : si une tournure manque, le texte retombe dessus, sans trou.
+- `phraseParDefaut(fait)` redonne la phrase d'aujourd'hui : si une tournure manque, le texte retombe dessus, sans trou.
+- **Le poids au journal.** Le fait se range en clés courtes, sans sa phrase. Plafond : deux fois les octets d'un tour d'aujourd'hui, mesurés par V4-303.
 
 Les sortes, par familles (la liste exacte est fixée par V4-303, famille par famille) : la scène (`arrivee`, `moment`, `lumiere`, `meteo`, `decor`, `presences`, `venue`, `depart`, `passage`), les présents (`geste_present`, `air`, `replique`), les jets (`jet`, `jet_oppose`, `reussite_automatique`), le combat (`attaque`, `sort`, `sauvegarde`, `deplacement`, `reaction`, `etat_pose`, `etat_leve`, `chute_a_zero`, `mort`, `fuite`, `reddition`), les ressources (`soin`, `repos`, `depense`), le voyage (`etape`, `rencontre`, `bivouac`), le commerce (`achat`, `vente`, `marchandage`, `fabrication`), le savoir (`decouverte`, `nouvelle`, `quete`).
 
@@ -116,6 +119,8 @@ Le plan choisit ce qui se raconte et dans quel ordre. Il ne produit aucun mot.
 5. **Lier.** Le lien choisit la famille de liaison : `cause` (« si bien que », deux-points), `opposition` (« mais », « pourtant »), `suite` (« puis »), `simultane` (« tandis que »). Sans lien, pas de liaison : un point.
 6. **Reprendre.** La première mention d'une personne est son nom ; la suivante, un pronom si le genre est connu et s'il n'y a pas d'ambiguïté, sinon une reprise de `Ref.reprises`, sinon le nom.
 
+7. **Rythmer.** Deux phrases de suite n'ont pas la même attaque (un nom en tête, un complément de temps, une liaison) : le plan passe à la grammaire l'attaque de la phrase d'avant, qui écarte les tournures de même attaque tant qu'il en reste. Une phrase de plus de vingt mots est suivie d'une courte.
+
 ```ts
 interface PhrasePrevue {
   faits: readonly [FaitNarrable] | readonly [FaitNarrable, FaitNarrable];
@@ -149,6 +154,8 @@ interface Deduction {
 | marée, saumure | odorat | étal de poisson présent, ou lieu de port |
 
 La table complète (vingt champs au moins) est écrite avec V4-307. Un champ offre des noms, des adjectifs, des verbes et des images, rangés par registre, dans `src/i18n/plume/champsFr.ts`.
+
+**Le corps du personnage** est un champ comme les autres : fatigue, faim, soif, froid, chaleur, blessure, ivresse, peur, quand un état ou une jauge du moteur les porte (« tes jambes pèsent », pour un cran d'épuisement).
 
 Par texte, **deux touches au plus**, de deux sens différents, et pas celles du texte précédent (§10). Une touche entre dans une tournure par une case (`{vue.nom}`, `{ouie.phrase}`) ; une tournure sans case sensible n'en reçoit pas.
 
@@ -185,7 +192,7 @@ Le choix, à graine fixe (partie, tour, identifiant du fait) :
 2. écarter celles de l'anneau de mémoire, tant qu'il en reste ;
 3. parmi les restantes, tirer avec un poids de `1 + 2 × nombre de conditions` : la plus précise l'emporte souvent, pas toujours, pour que la tournure générale revienne aussi ;
 4. une tournure à qui il manque une case, ou dont un symbole emboîté n'a rien à dire, laisse sa place à une autre ;
-5. s'il ne reste rien, la phrase `parDefaut` du fait.
+5. s'il ne reste rien, `phraseParDefaut(fait)`.
 
 Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gardée à l'étape 1 que si le genre de `x` est connu. **Chaque symbole doit donc avoir au moins une tournure qui n'accorde personne** : c'est elle qui sert pour un genre inconnu. Le neutre est un genre connu : il a ses formes au lexique.
 
@@ -254,6 +261,24 @@ Les règles d'accent d'un peuple sont du même moule (remplacer un groupe de let
 **La limite de lisibilité** : au plus un mot touché sur trois dans une réplique ; au-delà, les mots les plus longs sont épargnés d'abord. Au réglage `legeres`, un mot sur six. Au réglage `non`, la réplique est intacte et une incise dit la façon (« dit-il en zozotant »), la première fois seulement.
 
 L'ordre des filtres : accent, puis façon, puis volume.
+
+## 9 bis. Le niveau de langue et l'adresse (V4-318)
+
+Deux déductions de plus, pour les répliques seulement. Le récit garde le registre de la partie (§8).
+
+**Le niveau de langue** de qui parle : `populaire`, `courant`, `soigne`, `soutenu`. Il part de la classe de la personne (V4-39), monte d'un cran pour un métier de lettres ou de culte, descend d'un cran sous la colère ou l'ivresse quand le moteur les porte. C'est une condition de tournure et un rang du lexique : « bouffer », « manger », « se restaurer », « souper ».
+
+**L'adresse** envers le personnage :
+
+| Écart de rang (celui qui parle, face au rang qu'il prête au personnage) | Attitude amicale | Attitude neutre | Attitude hostile |
+|---|---|---|---|
+| Parle à plus haut que soi | « messire », vous, déférence | vous, titre | vous, sec, sans titre |
+| Parle à un égal | tu ou vous selon le niveau, « l'ami » | vous | tu, sans égard |
+| Parle à plus bas que soi | tu, bienveillant | tu ou vous distant | tu, « toi là » |
+
+Le rang du personnage est celui qu'on **lui prête** : sa tenue, ses armes, sa réputation, une charge connue. Jamais sa fiche. Les usages d'un peuple peuvent déplacer la table quand ses mœurs le disent.
+
+Le niveau se croise avec la manière de parler (hésitant, bavard, posé, bref, familier, V4-229) et avec la voix (§9) : les trois sont indépendants. Rien n'est stocké.
 
 ## 10. La mémoire (V4-311)
 
@@ -335,6 +360,18 @@ Avec une marge de 1, la tournure tirée aurait été de la famille `de_peu` : «
 Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 
 « De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Aucune partie du corps n'est nommée : rien ne la déduit.
+
+### 13 bis. Le geste du personnage (V4-319)
+
+Le texte d'un tour s'ouvre sur ce que le personnage fait, redit par le moteur d'après ce qu'il a **lu** de la phrase tapée : un verbe reconnu, une cible, un moyen. Aucun mot tapé n'entre dans le récit hors des guillemets d'une parole. Ce qui n'a pas été lu n'est pas raconté.
+
+### 13 ter. La première vue (V4-320)
+
+La première fois qu'un lieu, une personne, une créature ou un objet est perçu, deux ou trois phrases le décrivent d'après sa fiche : les traits les plus rares d'abord, ce qui est porté à découvert, puis une touche sensible. Ensuite, seulement ce qui a changé. Rien de caché n'y entre.
+
+### 13 quater. La vie du lieu (V4-321)
+
+Là où l'on parle et où il y a du monde, un sujet que le moteur porte déjà (nouvelle, rumeur, prix, loi) s'entend de temps en temps, au plus un par texte. Ce qui est entendu est su, avec sa source, par le même chemin que ce qu'un présent dit.
 
 ## 14. Écrire une tournure (V4-314)
 

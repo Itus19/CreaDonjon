@@ -40,6 +40,7 @@ autour : l'atelier et le banc de lecture (V4-312), l'écriture des tournures (V4
 | L'accord | Genre, nombre, élision, contraction, conjugaison | jsRealB, RosaeNLG |
 | Les registres | Ton de la partie et du lieu, longueur selon la situation | Wildermyth |
 | Les voix | Défauts de prononciation et accents dans les répliques | Demande de l'auteur |
+| Le niveau de langue | Populaire, courant, soigné, soutenu selon le rang ; tutoyer ou vouvoyer selon l'écart de rang | Demande de l'auteur |
 | La mémoire | Ne pas se répéter, rappeler ce qui a compté | Dwarf Fortress, Wildermyth |
 
 ## Les outils vérifiés (30 décembre 2026)
@@ -72,6 +73,10 @@ Licences et tailles lues sur le registre npm ; les licences des données sont à
 - **Mesurer avant d'affirmer** : « tient trois cents heures » est un chiffre du banc de lecture (V4-312), pas une impression.
 - **Pas de couche nouvelle** dans le pas annuel (gel de V4-261) : les accents se tirent une fois, de la graine.
 
+## L'audit du 30 décembre
+
+`docs/audit/2026-12-30-recit-sans-ia.md` : le texte de scène actuel se compose en 0,01 ms par tour, mais ne compte que 55 moules de phrase sur cent heures dans un même lieu. Six corrections à la conception (page de lecture dès V4-304, poids au journal, rythme, corps du personnage, conversion des faits plus lourde que prévu) et cinq tickets ajoutés (V4-319 à 323).
+
 ## Ordre
 
 ```
@@ -80,10 +85,15 @@ Le socle    V4-304 (grammaire) ─▶ V4-312 (atelier et banc)
             V4-303 (fait typé, famille par famille)      V4-305 (accord)
 Raconter    V4-306 (plan du récit) ─▶ V4-307 (déductions sensibles) ─▶ V4-308 (registres) ─▶ V4-311 (mémoire)
 Les voix    V4-309 (défauts de prononciation, peut partir tôt) ─▶ V4-310 (accents des peuples)
+            V4-318 (niveau de langue selon le rang, adresse selon l'écart de rang)
 Étendre     V4-313 (combat)   V4-315 (voyage, repos, commerce, temps long)
 Écrire      V4-314 (les tournures, un lot derrière chaque brique)
+Ce qui manquait (audit du 30 décembre)
+            V4-319 (le geste du personnage, tôt)   V4-320 (la première vue)   V4-321 (la vie du lieu)
+            V4-322 (rappel d'ouverture et résumé de séance)
 Régler      V4-316 (écran, esquisses)
 Avec IA     V4-317 (un modèle minuscule reformule le texte de la plume)
+Alléger     V4-323 (retirer l'ancien récit structuré, sur le oui de l'auteur)
 ```
 
 Chaque brique améliore le texte dès qu'elle est fusionnée : après V4-304 et un premier lot de V4-314, la scène est déjà plus variée.

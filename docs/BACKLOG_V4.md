@@ -365,6 +365,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-315](backlog-v4/15-la-plume-du-moteur/315-le-voyage-et-le-temps-long.md) | ☐ | Opus | sans | Le voyage, le repos, le commerce et le temps long racontés (tournures : Fable) | — |
 | [V4-316](backlog-v4/15-la-plume-du-moteur/316-regler-la-plume.md) | ☐ | Sonnet | sans | Régler la plume : richesse du texte, registre, voix écrites (esquisses d'abord) | — |
 | [V4-317](backlog-v4/15-la-plume-du-moteur/317-la-plume-nourrit-le-recit-de-l-ia.md) | ☐ | Opus | **avec** | La plume nourrit le récit de l'IA : un modèle minuscule reformule, un garde vérifie | — |
+| [V4-318](backlog-v4/15-la-plume-du-moteur/318-le-niveau-de-langue.md) | ☐ | Opus | sans | Le niveau de langue : chacun parle selon son rang, et selon la personne à qui il parle (tournures : Fable) | — |
+| [V4-319](backlog-v4/15-la-plume-du-moteur/319-le-geste-du-personnage-se-raconte.md) | ☐ | Opus | sans | Le geste du personnage se raconte : « tu pousses la porte », sans IA (tournures : Fable) | — |
+| [V4-320](backlog-v4/15-la-plume-du-moteur/320-la-premiere-vue.md) | ☐ | Opus | sans | La première vue : un lieu, une personne, une créature, un objet se décrivent d'après leur fiche (tournures : Fable) | — |
+| [V4-321](backlog-v4/15-la-plume-du-moteur/321-la-vie-du-lieu.md) | ☐ | Opus | sans | La vie du lieu : la table voisine parle des nouvelles, du prix du pain et de la loi (tournures : Fable) | — |
+| [V4-322](backlog-v4/15-la-plume-du-moteur/322-le-rappel-d-ouverture-sans-ia.md) | ☐ | Opus | sans | Le rappel d'ouverture et le résumé de séance, composés par le moteur (tournures : Fable) | — |
+| [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 
 ---
 

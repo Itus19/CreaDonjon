@@ -176,9 +176,22 @@ export async function leMondeRepondEnSolo(
       }
       const { poserLePiegeDuSort } = await import("@/src/server/services/pieges");
       const objet = objetNomme(p.text);
-      const pose = await poserLePiegeDuSort(supabase, { campaignId: p.campaignId, locationId: scene.locationId, piece, objet, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice }, userId: p.callerId });
+      // V4-195 (Glyphe à sort) : le sort que la phrase y range, lancé avec le glyphe (son emplacement est dépensé).
+      let range: Awaited<ReturnType<typeof import("@/src/server/services/glypheASort").rangerLeSortDuGlyphe>> | null = null;
+      if (e.stores_spell) {
+        const { rangerLeSortDuGlyphe } = await import("@/src/server/services/glypheASort");
+        range = await rangerLeSortDuGlyphe(supabase, { campaignId: p.campaignId, casterId: p.casterId, callerId: p.callerId, text: p.text, emplacement: e.level ?? 3 });
+        if (!range.ok) {
+          facts.push(`${p.spell.label} : ${range.phrase} ; le glyphe se dissipe.`);
+          continue;
+        }
+      }
+      const rangeOk = range?.ok ? range.range : undefined;
+      const pose = await poserLePiegeDuSort(supabase, { campaignId: p.campaignId, locationId: scene.locationId, piece, objet, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice, ...(rangeOk ? { range: rangeOk } : {}) }, userId: p.callerId });
       facts.push(
-        pose
+        pose && rangeOk
+          ? `${p.casterName} trace ${p.spell.label}${objet ? ` sur ${objet}` : piece ? ` (${piece})` : ""} et y range ${rangeOk.nom} : le sort jouera sur qui le déclenche (remarquer le glyphe : DD ${e.dc}), jusqu'à dissipation.`
+          : pose
           ? `${p.casterName} trace ${p.spell.label}${objet ? ` sur ${objet}` : piece ? ` (${piece})` : ""} : ${e.dice}d8 ${DAMAGE_TYPE_LABELS_FR[e.damage_type] ?? e.damage_type} pour qui le déclenche (sauvegarde de Dextérité DD ${e.dc}, la moitié sur une réussite), jusqu'à dissipation.`
           : `${p.spell.label} : le glyphe n'a pas pu être posé (le lieu a changé entre-temps) ; le sort se dissipe.`,
       );

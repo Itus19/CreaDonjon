@@ -12,6 +12,9 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Format des tournures en données dans `src/i18n/plume/`, validé par Zod au chargement des tests, jamais d'`eval` ni de code dans une tournure (règle 7).
 - Porter `texteDeScene.ts` et `sceneFr.ts` sur la grammaire sans changer un seul texte produit (test doré), puis les répliques (`repliquesFr.ts`).
 
+- **Une page de lecture pour l'auteur** dès ce ticket (audit, §5.1) : cent tours tirés, avant et après, à lire d'un coup. L'auteur juge le ton avant que les briques suivantes partent.
+- Vérifier que les fichiers de tournures ne partent pas au navigateur (aucun import depuis un fichier `'use client'`).
+
 **Sous-tâches Haiku** : porter les listes de `sceneFr.ts` au nouveau format ; compter les tournures par symbole.
 
 **Critères d'acceptation**
@@ -28,3 +31,5 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - **Le contrat** (`symboles.ts`) : trente-neuf symboles, chacun avec les cases qu'il reçoit.
 - **Le vérificateur** (`verifier.ts`, premier morceau de V4-312) : symbole, condition ou case inconnus, doublon, boucle, accolade orpheline, conditions contradictoires, symbole sans tournure ; chaque faute nomme sa tournure.
 - **Le portage** : la scène et les répliques sont passées sur la grammaire. Test doré : 4 000 scènes et 2 880 répliques, texte et tournures identiques à l'ancien code. Les identifiants du journal n'ont pas changé.
+- **La page de lecture** (`npm run plume:lecture -- [fichier.html] [graine] [tours]`) : cent tours d'une partie d'essai (`src/core/plume/partieDEssai.ts`, huit lieux, le vrai tirage des présents). Une seule page vaut pour « avant » et « après » : ce ticket ne change pas un texte. Ce qu'on y lit confirme l'audit : les ouvertures (« De son côté », « Pendant ce temps ») et les listes d'étiquettes fatiguent vite.
+- **Le navigateur** : le graphe des imports partant des 1 387 fichiers atteints depuis un `'use client'` ne touche aucun fichier de `src/i18n/plume/`.
