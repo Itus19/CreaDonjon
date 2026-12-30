@@ -3,6 +3,7 @@ import { simulateHistory } from "../simulate";
 import { MONDE_ESSAI } from "../mondeEssai";
 import { etatDuResume, villeDuResume, zHistorySummary } from "../../../schemas/blocks/historySummary";
 import { zGeneratedWorldBlockData } from "../../../schemas/blocks/generatedWorld";
+import { GENRES_DE_BANDE } from "../../bandes";
 import { worldToExport } from "../../toWorldExport";
 
 describe("le résumé compact de l'histoire (V3.2-193)", () => {
@@ -44,6 +45,22 @@ describe("le résumé compact de l'histoire (V3.2-193)", () => {
     for (const [id] of present.states) expect(vivants.has(id)).toBe(true);
     for (const [, famine] of present.towns) if (famine) expect(famine[1] === null || famine[1] >= resume.presentYear - 2).toBe(true);
     expect(present.regions.length).toBeGreaterThan(0);
+  });
+
+  it("V4-289 : dit ce que prend chaque bande qui pille, et jamais un embargo entre deux États en guerre", () => {
+    // Une graine dont l'histoire laisse trois bandes en route.
+    const present = simulateHistory({ ...MONDE_ESSAI, seed: 12 }, { years: 1_500 }).summary!.present!;
+    const parts = new Map(present.tolls ?? []);
+    for (const [id, genre] of present.bands ?? []) {
+      expect(parts.has(id)).toBe(GENRES_DE_BANDE[genre] !== "mercenaires");
+      if (parts.has(id)) expect(parts.get(id)).toBeLessThanOrEqual(30);
+    }
+    expect(present.bands?.length).toBeGreaterThan(0);
+    const vivants = new Set(present.states.map(([id]) => id));
+    for (const [a, b] of present.embargoes ?? []) {
+      expect(vivants.has(a) && vivants.has(b)).toBe(true);
+      expect((present.wars ?? []).some(([x, y]) => (x.includes(a) && y.includes(b)) || (x.includes(b) && y.includes(a)))).toBe(false);
+    }
   });
 
   it("V4-84 : garde les guerres en cours par camps, deux camps disjoints d'États connus", () => {

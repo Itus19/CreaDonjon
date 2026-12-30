@@ -166,6 +166,38 @@ function manger(segments: readonly Segment[], max: number): string {
   return recoller(tete, rendus);
 }
 
+/** Ce que tout le monde laisse tomber en parlant vite : « ne », et le « il » de « il y a » (V4-318). Rend des segments : l'accent et la façon passent dessus. */
+function relacher(segments: readonly Segment[], max: number): { segments: Segment[]; touches: number } {
+  const { tete, mots } = enMots(segments);
+  const rendus = mots.map((m) => ({ ...m }));
+  let touches = 0;
+  for (let i = 0; i < rendus.length && touches < max; i++) {
+    const [m, avant, apres] = [rendus[i]!, rendus[i - 1], rendus[i + 1]];
+    if (m.protege) continue;
+    const bas = minuscule(m);
+    const colle = m.suite === " " && apres !== undefined && !apres.protege;
+    if (bas === "ne" && colle) {
+      apres.mot = commeAvant(m.mot, apres.mot);
+      Object.assign(m, { mot: "", suite: "" });
+    } else if (/^n['’]\p{L}/iu.test(m.mot) && !/^n['’]importe/iu.test(m.mot)) {
+      // « Je n'ai » → « J'ai », « ce n'est » → « c'est ».
+      if (avant && avant.suite === " " && ["je", "ce"].includes(minuscule(avant))) Object.assign(avant, { mot: `${avant.mot[0]}'`, suite: "" });
+      m.mot = commeAvant(m.mot, m.mot.slice(2));
+    } else if (bas === "il" && colle && (/^(?:y|faut)$/iu.test(apres.mot) || /^n['’]y$/iu.test(apres.mot))) {
+      apres.mot = commeAvant(m.mot, apres.mot.replace(/^n['’]/iu, ""));
+      Object.assign(m, { mot: "", suite: "" });
+    } else if (bas === "tu" && colle && /^(?:as|es|avais|auras|aurais)$/iu.test(apres.mot)) {
+      Object.assign(m, { mot: `${m.mot[0]}'`, suite: "" });
+    } else continue;
+    touches++;
+  }
+  const sortie = rendus.flatMap((m): Segment[] => [
+    ...(m.mot ? [{ texte: m.mot, protege: m.protege }] : []),
+    ...(m.suite ? [{ texte: m.suite, protege: false }] : []),
+  ]);
+  return { segments: tete ? [{ texte: tete, protege: false }, ...sortie] : sortie, touches };
+}
+
 function begayer(segments: readonly Segment[], reglage: Ecrite, max: number, graine: number): string {
   const { tete, mots } = enMots(segments);
   const rng = new SeededRng(graine);
@@ -271,15 +303,19 @@ function inciseDe(facon: FaconDePrononcer | null, accent: Accent | null, reglage
 /**
  * La réplique (sans ses guillemets) telle que cette voix la prononce : l'accent
  * (V4-310, seulement s'il est étranger ici), puis la façon. `premiere` : on
- * entend la personne pour la première fois de la conversation.
+ * entend la personne pour la première fois de la conversation. `populaire` :
+ * son niveau de langue (V4-318) laisse tomber les « ne », dans la même limite.
  */
-export function direAvecSaVoix(p: { texte: string; facon: FaconDePrononcer | null; accent?: Accent | null; noms: readonly string[]; reglage: VoixEcrites; graine: number; premiere: boolean }): RepliqueDite {
+export function direAvecSaVoix(p: { texte: string; facon: FaconDePrononcer | null; accent?: Accent | null; noms: readonly string[]; reglage: VoixEcrites; graine: number; premiere: boolean; populaire?: boolean }): RepliqueDite {
   const accent = p.accent ?? null;
-  if (!p.facon && !accent) return { texte: p.texte, incise: null };
+  if (!p.facon && !accent && !p.populaire) return { texte: p.texte, incise: null };
   const incise = p.premiere ? inciseDe(p.facon, accent, p.reglage) : null;
   if (p.reglage === "non") return { texte: p.texte, incise };
-  const nets = segmenter(p.texte, p.noms);
-  const max = limite(nets, p.reglage);
+  const bruts = segmenter(p.texte, p.noms);
+  const permis = limite(bruts, p.reglage);
+  const relache = p.populaire ? relacher(bruts, permis) : { segments: bruts, touches: 0 };
+  const nets = relache.segments;
+  const max = permis - relache.touches;
   const partage = p.facon !== null && TOUCHE_DES_MOTS.has(p.facon);
   const dits = accent ? accentuer(nets, accent, partage ? Math.floor(max / 2) : max) : { segments: nets, touches: 0 };
   return { texte: p.facon ? filtrer(dits.segments, p.facon, p.reglage, max - dits.touches, p.graine) : dits.segments.map((s) => s.texte).join(""), incise };

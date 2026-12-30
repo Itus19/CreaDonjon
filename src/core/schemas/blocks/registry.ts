@@ -138,7 +138,7 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * G-7b (ADR 0109) : generated_world — « Monde généré », toute la carte d'un
  * monde créé depuis Azgaar, posée sur la frise du monde, réservée au MJ ;
  * ses villes naissent à la découverte. Jamais dans la palette.
- * V4-285 (ADR 0209) : world_pages — « Pages du monde », ce qui a déjà sa page
+ * V4-285 (ADR 0215) : world_pages — « Pages du monde », ce qui a déjà sa page
  * (villes, routes, figures…), et world_season — « Saison du monde », le présent de
  * l'histoire et l'instantané de la simulation : deux parties du monde généré,
  * écrites à leur rythme, posées à côté de lui. Toujours réservées au MJ. Jamais

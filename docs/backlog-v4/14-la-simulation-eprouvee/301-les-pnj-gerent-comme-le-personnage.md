@@ -17,4 +17,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Une décision d'un rival a une cause lisible dans son journal.
 - [ ] Le banc de partie entière (V4-262) couvre une saison avec un commerce tenu.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.9 (un choix calculé, seulement pour qui a un fil ou tient un siège). ADR 0213.
+
 **Dépend de.** V4-293, V4-268 ; V4-262.

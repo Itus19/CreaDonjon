@@ -17,4 +17,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Un détournement a une cause (gages, loyauté, occasion) et laisse des traces trouvables.
 - [ ] Sans délégation, la fonction décline d'elle-même selon une règle écrite.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.8 (trois consignes, quatre conduites, la règle du déclin). ADR 0213.
+
 **Dépend de.** V4-293, V4-296.

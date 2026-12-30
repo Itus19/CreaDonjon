@@ -4,7 +4,7 @@ import { zHistoryPresent } from "./historySummary";
 import { zInstantaneGarde } from "../../worldgen/history/sim/instantane";
 
 /**
- * V4-285 (ADR 0209) — le monde généré rangé par rythme d'écriture, en trois blocs de la fiche de la frise, tous
+ * V4-285 (ADR 0215) — le monde généré rangé par rythme d'écriture, en trois blocs de la fiche de la frise, tous
  * réservés au MJ : `generated_world` garde le monde abstrait et le résumé de l'histoire (écrits à l'import et au
  * passage d'année) ; `world_pages` dit quelles villes, routes, figures… ont déjà leur page (écrit quand une page
  * naît) ; `world_season` garde le présent de l'histoire et l'instantané de la simulation (écrits à chaque saison

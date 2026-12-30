@@ -71,10 +71,21 @@ export function richesseDuPresent(population: number, richesse: number, mediane:
   return RANGS[Math.min(RANGS.length - 1, Math.max(0, rang))];
 }
 
-/** L'ouverture d'un lien : 0 entre deux États en guerre l'un contre l'autre, divisée par deux par une guerre ailleurs, un port abîmé, l'embargo. */
+/**
+ * V4-289 (spec §7) — sous cette relation, deux États ne commercent plus : pas une
+ * marchandise ne passe de l'un à l'autre, même sans guerre. La paix remet la
+ * relation à −0,5 un an après la dernière bataille (`politique.ts`) : la
+ * première année de paix, les portes restent donc fermées.
+ */
+const EMBARGO = -0.5;
+export function sousEmbargo(state: Pick<WorldSimState, "politique">, ea: number, eb: number): boolean {
+  return ea >= 0 && eb >= 0 && ea !== eb && (state.politique.relation[ea]?.[eb] ?? 0) < EMBARGO;
+}
+
+/** L'ouverture d'un lien : 0 entre deux États en guerre l'un contre l'autre ou sous embargo, divisée par deux par une guerre ailleurs ou un port abîmé. */
 export function ouvertureDuLien(guerreEntre: boolean, guerreAilleurs: boolean, portAbime: boolean, hostile: boolean): number {
-  if (guerreEntre) return 0;
-  return (guerreAilleurs ? 0.5 : 1) * (portAbime ? 0.5 : 1) * (hostile ? 0.5 : 1);
+  if (guerreEntre || hostile) return 0;
+  return (guerreAilleurs ? 0.5 : 1) * (portAbime ? 0.5 : 1);
 }
 
 /** Le volume d'un lien (modèle gravitaire) : `√(pop_i × pop_j) / (1 + distance / 80 km) × ouverture`. */
@@ -216,9 +227,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const pi = port[i];
       const pj = port[j];
       const abime = monde.voisinsMer[i][v] === 1 && ((pi !== null && pi >= year) || (pj !== null && pj >= year));
-      // L'embargo (relation sous −0,5) attend les relations de V3.2-191.
       // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
-      const o = ouvertureDuLien(entre, ailleurs, abime, false) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
+      const o = ouvertureDuLien(entre, ailleurs, abime, sousEmbargo(state, ea, eb)) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
       const l = monde.duDemi[d + v];
       t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);

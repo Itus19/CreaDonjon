@@ -1,4 +1,4 @@
-# 0209 — Le monde généré rangé par rythme d'écriture : la carte, ses pages, sa saison
+# 0215 — Le monde généré rangé par rythme d'écriture : la carte, ses pages, sa saison
 
 **Date :** 2026-12-30
 **Statut :** acceptée (V4-285). Prolonge les ADR 0109 (le bloc `generated_world`) et 0133 (la géométrie à part).

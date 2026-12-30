@@ -12,7 +12,7 @@ import { canUserEditEntityById } from "@/src/server/services/permissions";
 type TypedClient = SupabaseClient<Database>;
 
 /**
- * V4-285 (ADR 0209) — le monde généré, rangé en trois blocs de la fiche de la frise, par rythme d'écriture :
+ * V4-285 (ADR 0215) — le monde généré, rangé en trois blocs de la fiche de la frise, par rythme d'écriture :
  * `generated_world` (le monde et l'histoire sans son présent : l'import et le passage d'année), `world_pages` (ce
  * qui a sa page : quand une page naît), `world_season` (le présent et l'instantané : chaque saison rattrapée).
  * Un monde rangé à l'ancienne n'a que le premier, entier : il se lit tel quel et se range à sa première écriture.

@@ -3,7 +3,8 @@ import { DE_LA_FAMILLE, type FamilleDeDenree, type NiveauDAbondance } from "@/sr
 import { DENREES_ALTEREES, denreeAlteree, type DenreeAlteree, type NatureAlteree } from "@/src/core/economie/denreesAlterees";
 import type { CleDAlteration } from "@/src/core/nature/clesDAlteration";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
-import type { RaisonDePrix } from "@/src/core/economie/prix";
+import type { Coupure, RaisonDePrix } from "@/src/core/economie/prix";
+import { nomDeLaBande } from "@/src/i18n/bandesFr";
 
 /** V4-85 — les mots des denrées : les ingrédients qui disent la famille d'un plat, et la raison d'un prix. */
 
@@ -26,14 +27,29 @@ export const LEXIQUE_DES_PLATS_FR: LexiqueDesPlats = {
   ],
 };
 
-/** La raison d'un écart de prix, en une phrase que le récit peut reprendre, sans nommer un lieu que le personnage ne connaît pas (règle 5). */
-export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): string {
+const LA_ROUTE = (c: Extract<Coupure, { genre: "bande" }>): string => {
+  const de = (nom: string) => (/^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
+  const voie = c.bande === "pirates" ? "la mer" : "la route";
+  return c.ici ? `${voie} ${c.bande === "pirates" ? `vers ${c.a}` : de(c.a)}` : `${voie} entre ${c.de} et ${c.a}`;
+};
+
+/**
+ * La raison d'un écart de prix, en une phrase que le récit peut reprendre, sans
+ * nommer un lieu que le personnage ne connaît pas (règle 5). Seule la coupure
+ * d'une route est nommée (V4-289) : c'est ce que tout le marché répète, et ce
+ * qui permet d'aller y voir.
+ */
+export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, coupure?: Coupure): string {
   const [de, avecArticle] = DE_LA_FAMILLE[famille];
   switch (raison) {
     case "famine":
       return `la famine fait monter le prix ${avecArticle}`;
     case "guerre":
       return `la guerre gêne l'arrivée ${avecArticle}`;
+    case "bande":
+      return coupure?.genre === "bande" ? `${LA_ROUTE(coupure)} est tenue par ${nomDeLaBande(coupure.bande, coupure.chef)}, et l'arrivée ${avecArticle} en souffre` : `des pillards gênent l'arrivée ${avecArticle}`;
+    case "embargo":
+      return coupure?.genre === "embargo" ? `« ${coupure.qui} » ne laisse plus rien passer vers « ${coupure.aQui} », et l'arrivée ${avecArticle} en souffre` : `un pays voisin bloque l'arrivée ${avecArticle}`;
     case "loin":
       return `l'essentiel ${avecArticle} vient de loin`;
     case "manque":
@@ -60,14 +76,14 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): 
 }
 
 /** Le fait établi d'un achat dont le prix s'écarte nettement : « C'est cher ici : l'essentiel du fer vient de loin. » */
-export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): string {
+export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix, coupure?: Coupure): string {
   if (raison === "prix_fixe") return `Le prix est officiel : ${raisonDePrixFr(famille, raison)}.`;
-  return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison)}.`;
+  return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison, coupure)}.`;
 }
 
 /** V4-103 — la raison d'un lot : une denrée altérée n'est ni la famille, ni l'affaire de la région. */
-export function raisonDuLotFr(cle: string, famille: FamilleDeDenree, raison: RaisonDePrix): string {
-  return denreeAlteree(cle) && raison !== "monnaie" ? "la magie de la terre l'a changée, et presque aucune ville n'en produit" : raisonDePrixFr(famille, raison);
+export function raisonDuLotFr(cle: string, famille: FamilleDeDenree, raison: RaisonDePrix, coupure?: Coupure): string {
+  return denreeAlteree(cle) && raison !== "monnaie" ? "la magie de la terre l'a changée, et presque aucune ville n'en produit" : raisonDePrixFr(famille, raison, coupure);
 }
 
 /** V4-80 — ce que donne chaque réserve du pays, avec l'article. */
@@ -98,9 +114,9 @@ export function lignesDeLaSaisonFr(nature: { raretes: ReadonlyMap<string, Reserv
 }
 
 /** Une ligne de la carte du lieu pour le récit : pourquoi c'est cher, bon marché, ou absent. */
-export function ligneDuMarcheFr(e: { famille: FamilleDeDenree; raison: RaisonDePrix; absente: boolean }): string {
-  if (!e.absente) return faitDuPrixFr(e.famille, e.raison);
-  return `Il n'y a plus rien à vendre ici du côté ${DE_LA_FAMILLE[e.famille][1]} : ${raisonDePrixFr(e.famille, e.raison)}.`;
+export function ligneDuMarcheFr(e: { famille: FamilleDeDenree; raison: RaisonDePrix; absente: boolean; coupure?: Coupure }): string {
+  if (!e.absente) return faitDuPrixFr(e.famille, e.raison, e.coupure);
+  return `Il n'y a plus rien à vendre ici du côté ${DE_LA_FAMILLE[e.famille][1]} : ${raisonDePrixFr(e.famille, e.raison, e.coupure)}.`;
 }
 
 /** V4-86 — le nom d'un lot de denrée en gros (au singulier, au pluriel), et ce qu'on écrit pour le désigner. */

@@ -134,7 +134,7 @@ describe("rattraperLaVilleDeLaScene (V3.2-201)", () => {
     expect(base.get("gen")!.data).toEqual(carte);
     const saison = octets[ecritures.indexOf("world_season")]!;
     expect(saison).toBe(JSON.stringify([...base.values()].find((b) => b.block_type === "world_season")!.data).length);
-    // Le monde d'essai est petit : sur Anteau, 404 ko au lieu de 1,35 Mo (ADR 0209).
+    // Le monde d'essai est petit : sur Anteau, 404 ko au lieu de 1,35 Mo (ADR 0215).
     expect(saison).toBeLessThan(entier * 0.6);
     expect(await faitJusqua()).toBe(354 * 4 + 3);
     expect(monde().history.towns).toEqual(chronique.summary!.towns);

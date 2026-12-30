@@ -54,6 +54,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
 vi.mock("@/src/server/repos/npcKnowledge", () => ({ insertNpcKnowledge: async (_s: unknown, p: { facts: KnowledgeFact[] }) => { for (const f of p.facts) (presents.find((x) => x.id === f.knowerId)!.sait as KnowledgeFact[]).push(f); } }));
 vi.mock("@/src/server/repos/aiProposals", () => ({ insertAiProposal: async () => ({ id: "prop" }) }));
 vi.mock("@/src/server/services/accents", () => ({ accentEntendu: async () => accent }));
+vi.mock("@/src/server/repos/pcTitles", () => ({ listPcTitles: async () => surnoms }));
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: "notable:ville:3", notableId: "notable:ville:3", label: "garde, d'âge mûr" }] }));
 vi.mock("@/src/server/services/famillesDeLaScene", () => ({ prochesDontParler: async () => ({ proches }) }));
 vi.mock("@/src/server/services/visibility", () => ({ buildViewerForWorld: async () => ({ kind: "gm" }) }));
@@ -82,6 +83,7 @@ vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de20 -
 const { preparerLaConversation, jouerLEchange, suiteDeLaConversation } = await import("./conversation");
 let voix: VoixEcrites = "marquees";
 let accent: Accent | null = null;
+let surnoms: { id: string; cityEntityId: string; title: string; deedId: string }[] = [];
 const supabase = {} as SupabaseClient<Database>;
 const base = { worldId: "w", campaignId: "c", callerId: "u", playerEntityId: PJ };
 const personne = (id: string, name: string, extra: Partial<PresentQuiParle> = {}): PresentQuiParle => ({ id, name, archetype: "personnel_de_lieu", poles: [], motive: null, ressenti: {}, facade: null, objets: [], peutRecevoir: true, parle: null, parlerDejaEntendu: true, aUneFiche: true, confidences: [], sait: [], ...extra });
@@ -127,6 +129,7 @@ beforeEach(() => {
   modele = false;
   voix = "marquees";
   accent = null;
+  surnoms = [];
   de20 = 9;
   lectures = [];
   temoignages = [];
@@ -310,6 +313,29 @@ describe("la phrase tapée", () => {
       expect(dite.split("« ")[0]).toBe(nette.split("« ")[0]);
       expect(dite).not.toBe(nette);
       expect(dite).toContain("Mabelle");
+    });
+
+    it("le même présent change d'adresse selon la mise et le renom du personnage, sans rien écrire de plus dans la scène (V4-318)", async () => {
+      presents = [personne(BRAN, "Bran", { archetype: "noble", parle: { register: "poli", tics: [] } })];
+      const de = async () => {
+        const avant = structuredClone({ scene, presents });
+        const dites: string[] = [];
+        for (let i = 0; i < 6; i++) dites.push((await dire("Je demande à Bran où est Mabelle")).texte);
+        const conversations = scene.conversations!.map((c) => Object.keys(c).sort());
+        ({ scene, presents } = avant);
+        return { dites: dites.join(" "), conversations };
+      };
+      const vous = /(?<!\p{L})(?:vous|votre)(?!\p{L})/iu;
+      const tu = /(?<!\p{L})(?:tu|te|toi|ton|t')(?!\p{L})|(?<!\p{L})t'/iu;
+      scene = { ...scene, trainDeVie: { [PJ]: { jour: 3, jours: 0, dusCp: 0, logementCp: 0, palier: "mendiant", vecu: "mendiant" } } } as unknown as SceneState;
+      const mendiant = await de();
+      expect(mendiant.dites).not.toMatch(vous);
+      surnoms = [{ id: "t", cityEntityId: VILLE, title: "Main-Tendue", deedId: "d" }];
+      blocs.push(bloc(PJ, "inventory", { __v: 1, items: [{ id: "h", ref: { kind: "rule", key: "clothes-fine" }, qty: 1, equipped: true }] }));
+      const connu = await de();
+      expect(connu.dites).not.toMatch(tu);
+      expect(connu.dites).not.toBe(mendiant.dites);
+      expect(connu.conversations).toEqual(mendiant.conversations);
     });
 
     it("ce qui entre au wiki reste net", async () => {

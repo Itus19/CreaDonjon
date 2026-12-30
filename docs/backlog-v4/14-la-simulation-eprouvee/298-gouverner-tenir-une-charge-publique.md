@@ -18,4 +18,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Un prince qui décrète contre trois groupes voit la contestation monter selon l'échelle de V4-277.
 - [ ] Le banc d'histoire reste dans ses fourchettes, ou l'écart est expliqué.
 
+**Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.4 à §12.7, §12.10. **Un seul mécanisme pour un PNJ qui règne** : son choix calculé est la décision qui penche de `specs/histoire-du-monde.md` §33 (V4-268), pas un second tirage. ADR 0213.
+
 **Dépend de.** V4-293, V4-277, V4-262, V4-263.

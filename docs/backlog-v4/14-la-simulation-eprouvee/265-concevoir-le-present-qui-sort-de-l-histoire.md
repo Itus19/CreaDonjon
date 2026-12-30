@@ -13,9 +13,14 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Deux ou trois options chiffrées, une recommandée, posées à l'auteur en une carte.
 
 **Critères d'acceptation**
-- [ ] ADR proposé, spec écrite, « Lignes directrices » dans V4-266.
+- [x] ADR proposé, spec écrite, « Lignes directrices » dans V4-266.
 - [ ] Le choix de l'auteur est noté dans le ticket.
 
 **Dépend de.** V4-264 (un banc qui retient).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a choisi).
+- `specs/histoire-du-monde.md` §34 : ce que la carte garde (la géographie, les emplacements de villes) et ce que l'histoire écrit au présent (maîtres, États, capitales, populations, peuples, fois).
+- Trois options (présent libre à départ inchangé, présent libre parti de rien, convergence allégée) ; la première recommandée.
+- Ce que l'écran redessine, par la fonction qui dessine déjà une année passée ; sept invariants du banc sans convergence et le garde-fou du pire monde ; rien ne change pour une partie commencée ni pour une carte importée.
+- ADR 0214 (proposée). Lignes directrices dans V4-266.
+- **Limites dites.** Aucune option n'est mesurée : les tailles sont celles des tickets, et le nombre d'événements de règlement d'Anteau reste à compter. Les bornes du banc sont des propositions. Le choix de l'auteur est posé sur une carte.

@@ -11,7 +11,9 @@ import type { SorteDeReplique } from "../rules/conversation";
  */
 const SCENE = {
   passage: ["duree"],
-  arrivee: ["ou"],
+  arrivee: ["ou", "fond"],
+  // Une touche sensible (V4-307) : les cases viennent toutes du même champ lexical.
+  touche: ["nom", "adjectif", "verbe", "image"],
   moment: [],
   lumiere: [],
   "temps.percu": [],
@@ -27,8 +29,8 @@ const SCENE = {
   "depart.plusieurs": ["noms"],
   "venue.une": ["noms"],
   "venue.plusieurs": ["noms"],
-  "geste.avec_air": ["nom", "geste", "air"],
-  "geste.sans_air": ["nom", "geste"],
+  "geste.avec_air": ["nom", "geste", "air", "fond"],
+  "geste.sans_air": ["nom", "geste", "fond"],
   "geste.puis_parole": ["nom", "geste", "suite"],
   voix: ["voix"],
 } as const;

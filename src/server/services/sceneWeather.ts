@@ -6,6 +6,7 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getCalendar } from "@/src/server/services/worlds";
 import { climateOf, DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
 import { zRoomsBlockData, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
+import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { seedForGame } from "@/src/core/worldgen/gameSeed";
@@ -75,6 +76,8 @@ export async function loadWeatherContext(
     else console.error("Bloc rooms illisible, ignoré pour la météo", b.id, parsed.error.issues);
   }
 
+  const offres = blocks.flatMap((b) => (b.entity_id === params.locationId && b.block_type === "price_list" ? (zPriceListBlockData.safeParse(b.data).data?.offers ?? []) : []));
+
   const ciel = params.voyage ? cielDeLaRoute(params.voyage) : null;
   if (ciel) {
     const climate = zSettlementClimate.safeParse(ciel.climate ?? {});
@@ -88,6 +91,7 @@ export async function loadWeatherContext(
       buildingHint: params.voyage?.relais?.entityId === params.locationId,
       elevationM: climate.success ? (climate.data.elevation_m ?? null) : null,
       biome: ciel.biome,
+      offres,
     };
   }
 
@@ -99,5 +103,6 @@ export async function loadWeatherContext(
     buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list" && (b.data as { shop?: unknown } | null)?.shop !== "market"),
     elevationM: settlement?.climate?.elevation_m ?? null,
     biome: settlement?.biome ?? null,
+    offres,
   };
 }

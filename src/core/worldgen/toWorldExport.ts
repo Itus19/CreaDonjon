@@ -86,7 +86,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     factions: world.states.map((s) => ({ stateId: s.id, entity: { kind: "entity", id: stateRef(s.id) } })),
     ...(options.chronicle?.summary ? { history: options.chronicle.summary } : {}),
   };
-  // V4-285 (ADR 0209) : rangé par rythme d'écriture, la carte, ses pages et sa saison.
+  // V4-285 (ADR 0215) : rangé par rythme d'écriture, la carte, ses pages et sa saison.
   const range = rangerLeMonde(generated);
   blocks.push(
     { entityRef: timelineRef, blockType: "generated_world", display: defaultBlockDisplay("generated_world", "Monde généré"), data: range.carte, displayOrder: 1, visibilityLevel: "gm" },

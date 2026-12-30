@@ -1,6 +1,8 @@
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import { villeDuResume } from "../schemas/blocks/historySummary";
 import { ouvertureDuLien } from "../worldgen/history/sim/economie";
+import { enMer, PRESSION_MAX } from "../worldgen/history/sim/territoires";
+import { GENRES_DE_BANDE, type GenreDeBande } from "../worldgen/bandes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import {
@@ -31,6 +33,8 @@ import { BESOIN, CRAN_KM, FACTEUR_MER, GRANDE_VILLE, PORTEE_DES_DROGUES, lieuDe,
  *   chaque fois que l'ouverture d'un lien est divisée par deux (la même
  *   ouverture que le commerce de l'histoire, `ouvertureDuLien`) ; un lien
  *   fermé n'apporte rien ;
+ * - une bande qui pille coûte aussi des crans sur les liens qu'elle tient
+ *   (V4-289), d'après la part que l'histoire lui voit prendre (V4-216) ;
  * - la ville garde le meilleur des deux, puis l'arrondi donne le niveau.
  *
  * Le volume d'un lien de l'histoire baisse de moitié à 80 km ; ici la pente
@@ -69,6 +73,8 @@ export interface PresentDuCommerce {
   enGuerre?: ReadonlySet<string>;
   /** Les villes assiégées ou prises cette année : plus rien n'y entre ni n'en sort. */
   assiegees?: ReadonlySet<string>;
+  /** V4-289 — les bandes qui pillent : les routes qu'elles tiennent (deux villes, par mer ou par terre) et la part qu'elles y prennent, de 0 à `PRESSION_MAX`. */
+  bandes?: readonly BandeQuiPille[];
   /** Les paires d'États sous embargo. */
   embargos?: ReadonlyArray<readonly [string, string]>;
   /** Les ports abîmés : leurs routes de mer se resserrent. */
@@ -76,6 +82,24 @@ export interface PresentDuCommerce {
   /** Le maître de chaque ville au présent de l'histoire, quand il n'est plus celui de la carte. */
   maitres?: ReadonlyMap<string, string | null>;
 }
+
+export interface BandeQuiPille {
+  id: string;
+  genre: GenreDeBande;
+  chef: string;
+  effectif: number;
+  mer: boolean;
+  origine: string;
+  vers: readonly string[];
+  part: number;
+}
+
+/**
+ * V4-289 — ce qu'une bande coûte à l'étal : la moitié des charrettes n'osent
+ * plus la route, un cran, comme pour un port abîmé ou un pays en guerre ; et
+ * sur ce qui passe, elle prend la part que l'histoire lui compte.
+ */
+const CRANS_D_UNE_BANDE = 1;
 
 export interface OptionsAbondance {
   /** La graine des tirages (lieux des denrées nommées) ; par défaut celle du monde. Une partie passe `seedForGame`. */
@@ -99,6 +123,9 @@ export interface AbondanceDuMonde {
   valeurNommee(siteId: string, cle: string): number;
   niveauNommee(siteId: string, cle: string): NiveauDAbondance;
   origineNommee(siteId: string, cle: string): OrigineDUneDenree | null;
+  /** V4-289 — les villes que la denrée traverse, de celle-ci à celle d'où elle vient ; une seule quand elle est d'ici. */
+  chemin(siteId: string, famille: FamilleDeDenree): readonly string[];
+  cheminNommee(siteId: string, cle: string): readonly string[];
   /** Les villes tirées pour une denrée nommée (triées), là où elle fait la réputation du lieu. */
   lieuxTires(cle: string): readonly string[];
 }
@@ -131,6 +158,8 @@ interface Arc {
   crans: number;
 }
 
+const cleDeRoute = (a: string, b: string, mer: boolean): string => `${a}|${b}|${mer ? "mer" : "terre"}`;
+
 function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: ReadonlyMap<string, number>, present: PresentDuCommerce | undefined): Arc[][] {
   const arcs: Arc[][] = lieux.map(() => []);
   const etatDe = (i: number): string | null => {
@@ -153,6 +182,10 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
   const embargo = new Set((present?.embargos ?? []).flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
   const assiegees = present?.assiegees;
   const ports = present?.portsAbimes;
+  const pillees = new Map<string, number>();
+  for (const b of present?.bandes ?? []) {
+    for (const j of b.vers) for (const cle of [cleDeRoute(b.origine, j, b.mer), cleDeRoute(j, b.origine, b.mer)]) pillees.set(cle, CRANS_D_UNE_BANDE - Math.log2(1 - Math.min(PRESSION_MAX, b.part)));
+  }
 
   for (const link of world.links) {
     const a = indice.get(link.a);
@@ -168,7 +201,7 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
     const siege = assiegees !== undefined && (assiegees.has(link.a) || assiegees.has(link.b));
     const ouverture = siege ? 0 : ouvertureDuLien(entre, ailleurs, abime, hostile);
     const route = (link.distanceKm * (mer ? FACTEUR_MER : link.kind === "trail" ? FACTEUR_SENTIER : 1)) / CRAN_KM;
-    const crans = ouverture > 0 ? route - Math.log2(ouverture) : Infinity;
+    const crans = ouverture > 0 ? route - Math.log2(ouverture) + (pillees.get(cleDeRoute(link.a, link.b, mer)) ?? 0) : Infinity;
     arcs[a].push({ vers: b, km: link.distanceKm, crans });
     arcs[b].push({ vers: a, km: link.distanceKm, crans });
   }
@@ -180,13 +213,15 @@ function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: Reado
  * Chaque ville garde le meilleur de son solde et de ce que ses voisines lui
  * apportent, de proche en proche (un Dijkstra à sources multiples, où l'on
  * garde le plus grand : les coûts sont positifs, le premier tiré est le bon).
- * Écrit dans `valeur`, `origine` (−1 : la ville même) et `km`.
+ * Écrit dans `valeur`, `origine` (−1 : la ville même), `km` et `avant` (la
+ * ville d'où la denrée arrive en dernier, −1 : elle est d'ici).
  */
-function repandre(solde: Float64Array, arcs: readonly Arc[][], portee: number, valeur: Float64Array, origine: Int32Array, km: Float64Array): void {
+function repandre(solde: Float64Array, arcs: readonly Arc[][], portee: number, valeur: Float64Array, origine: Int32Array, km: Float64Array, avant: Int32Array): void {
   const n = solde.length;
   valeur.set(solde);
   origine.fill(-1);
   km.fill(0);
+  avant.fill(-1);
   const fait = new Uint8Array(n);
   const tas = new TasMax();
   for (let i = 0; i < n; i++) tas.pousser(i, valeur[i]);
@@ -202,6 +237,7 @@ function repandre(solde: Float64Array, arcs: readonly Arc[][], portee: number, v
         valeur[j] = candidat;
         origine[j] = origine[i] < 0 ? i : origine[i];
         km[j] = km[i] + arc.km;
+        avant[j] = i;
         tas.pousser(j, candidat);
       }
     }
@@ -293,11 +329,14 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
   const valeurs = new Map<string, Float64Array>();
   const origines = new Map<string, Int32Array>();
   const kms = new Map<string, Float64Array>();
+  const avants = new Map<string, Int32Array>();
   const calculer = (cle: string, portee: number) => {
     const v = new Float64Array(n);
     const o = new Int32Array(n);
     const k = new Float64Array(n);
-    repandre(solde, arcs, portee, v, o, k);
+    const a = new Int32Array(n);
+    repandre(solde, arcs, portee, v, o, k, a);
+    avants.set(cle, a);
     valeurs.set(cle, v);
     origines.set(cle, o);
     kms.set(cle, k);
@@ -349,7 +388,16 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
     return { siteId: lieux[o[i]].site.id, km: k[i] };
   };
 
+  const cheminDe = (cle: string, siteId: string): string[] => {
+    const avant = avants.get(cle);
+    const out = [siteId];
+    for (let i = indice.get(siteId) ?? -1; avant !== undefined && i >= 0 && avant[i] >= 0; i = avant[i]) out.push(lieux[avant[i]].site.id);
+    return out;
+  };
+
   return {
+    chemin: (siteId, f) => cheminDe(`f:${f}`, siteId),
+    cheminNommee: (siteId, cle) => cheminDe(`n:${cle}`, siteId),
     valeur: (siteId, f) => lire(`f:${f}`, siteId),
     niveau: (siteId, f) => niveauDuSolde(lire(`f:${f}`, siteId)),
     origine: (siteId, f) => origineDe(`f:${f}`, siteId),
@@ -378,6 +426,13 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
     if (dernier) maitres.set(v.siteId, dernier[1]);
   }
   const out: PresentDuCommerce = { famines, maitres };
+  // V4-289 : un résumé d'avant ne dit pas ce que les bandes prennent ; le commerce y garde son calcul d'avant.
+  const parts = new Map(p.tolls ?? []);
+  out.bandes = (p.bands ?? []).flatMap(([id, genre, effectif, origine, , chefs, vers]) => {
+    const part = parts.get(id);
+    return part === undefined ? [] : [{ id, genre: GENRES_DE_BANDE[genre], chef: chefs[0], effectif, mer: enMer({ genre: GENRES_DE_BANDE[genre] }), origine, vers: vers.map(([v]) => v), part: part / 100 }];
+  });
+  out.embargos = p.embargoes ?? [];
   if (p.wars) {
     out.guerres = p.wars.map(([a, d]) => [a, d] as const);
     out.assiegees = new Set(p.wars.flatMap((w) => w[2]));

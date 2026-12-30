@@ -1,4 +1,4 @@
-# ☐ V4-307 — Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule · `M` · sans modèle IA · Modèle conseillé : Opus (tables : Fable)
+# ☑ V4-307 — Les déductions sensibles : la pénombre vient de la bougie, le brouhaha de la foule · `M` · sans modèle IA · Modèle conseillé : Opus (tables : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,8 +18,18 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : compter les entrées par champ et par sens.
 
 **Critères d'acceptation**
-- [ ] De nuit à la bougie, le texte peut dire « pénombre » ; en plein jour ou dans le noir complet, jamais (test).
-- [ ] Aucun détail sensible ne sort sans cause dans l'état du jeu (test sur mille tours tirés).
-- [ ] Vingt champs au moins, chacun avec dix entrées au moins.
+- [x] De nuit à la bougie, le texte peut dire « pénombre » ; en plein jour ou dans le noir complet, jamais (test).
+- [x] Aucun détail sensible ne sort sans cause dans l'état du jeu (test sur mille tours tirés).
+- [x] Vingt champs au moins, chacun avec dix entrées au moins.
 
 **Dépend de.** V4-302, V4-304.
+
+**Ce qui a été fait** (30 décembre 2026, aucune migration).
+- **Les règles** : `src/core/plume/sensible.ts` (pur). Trente-huit champs, chacun permis par des conditions fermées et portant sa cause.
+- **Les mots** : `src/i18n/plume/champsFr.ts`, écrits par Fable, 1 029 entrées (vue 215, ouïe 187, odorat 268, toucher 173, corps 186), sans donnée reprise d'un thésaurus.
+- **Où ça sort** : une phrase à soi (« Un demi-jour incertain laisse le reste à deviner. »), ou un complément glissé dans une arrivée ou un geste (« À la lueur d'une flamme, Mabelle essuie une chope. »).
+- **Corrigé au passage** : la nuit, dans une auberge où l'âtre brûle, le texte disait « on n'y voit rien ».
+- **La cause se lit** dans la page de lecture (`npm run plume:banc -- page`).
+- **Au banc** : les phrases relues au mot près en dix heures passent de 39,9 % à 33,6 % (la partie d'essai a aussi pris le vrai éclairage de l'heure).
+- **Le coût** : en entrant ou quand l'heure change, l'état du personnage ; quand il ne fait pas plein jour, le plan de la pièce et parfois ses effets.
+- **Reste** : l'ivresse n'a pas d'état dans le moteur ; un étal de marché dont l'assortiment se calcule selon la saison ne sent que ce qui est écrit sur sa carte ; une personne robuste peut être blessée sans que cela se dise.

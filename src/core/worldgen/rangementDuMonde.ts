@@ -2,7 +2,7 @@ import type { GeneratedWorldBlockData } from "../schemas/blocks/generatedWorld";
 import type { WorldPagesBlockData, WorldSeasonBlockData } from "../schemas/blocks/mondeRange";
 
 /**
- * V4-285 (ADR 0209) — ranger le monde généré par rythme d'écriture, et le rassembler pour le lire. Pur.
+ * V4-285 (ADR 0215) — ranger le monde généré par rythme d'écriture, et le rassembler pour le lire. Pur.
  *
  * - la carte (`generated_world`) : le monde abstrait et le résumé de l'histoire sans son présent, écrits à l'import
  *   et au passage d'année ;

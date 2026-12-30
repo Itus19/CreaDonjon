@@ -2,6 +2,8 @@ import { SeededRng } from "../dice/rng";
 import type { Exposure, WeatherCue } from "../weather/perceived";
 import type { Weather } from "../weather/weather";
 import { deriveSeed } from "../worldgen/seed";
+import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
+import { sAppuieSur, tirerLesTouches, type Deduction } from "../plume/sensible";
 import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/conditions";
 import { developper } from "../plume/grammaire";
 import type { Symbole } from "../plume/symboles";
@@ -46,6 +48,11 @@ export interface SceneADire {
   gestes: readonly Pick<FaitDePresent, "nom" | "geste" | "air" | "voix">[];
   /** Des phrases déjà faites, dites telles quelles : ce qu'un présent dit, qui répond à un appel. */
   phrases: readonly string[];
+  /**
+   * V4-307 — Ce qu'on peut sentir d'ici, quand le moteur l'a lu ; absent, le
+   * texte n'a pas de touche sensible.
+   */
+  sensible?: Situation | null;
   /** Les tournures du texte précédent (`TexteDeScene.tournures`). */
   dejaDites: readonly string[];
 }
@@ -55,6 +62,8 @@ export interface TexteDeScene {
   tournures: string[];
   /** Phrase par phrase, pour le banc de lecture (V4-312). `moule` : ses tournures, sans les noms ni les cases ; `null` pour une phrase venue d'ailleurs. */
   phrases: { texte: string; moule: string | null }[];
+  /** V4-307 : la cause de chaque touche sensible du texte, pour le banc et la vérification. */
+  causes: { champ: string; cause: string }[];
 }
 
 /** Au-delà, les phrases les moins utiles sortent. */
@@ -92,7 +101,7 @@ function ditDuTemps(meteo: NonNullable<SceneADire["meteo"]>, moment: MomentDuJou
   const [percu] = cues;
   if (exposure !== "outdoor") return percu ? { cle: `percu-${percu}`, symbole: "temps.percu", situation: { percu } } : null;
   if (weather.precipitation !== "none") return { cle: `precipitation-${weather.precipitation}`, symbole: "temps.precipitation", situation: { precipitation: weather.precipitation } };
-  if (weather.fog) return { cle: "brouillard", symbole: "temps.brouillard", situation: {} };
+  if (weather.fog) return { cle: "brouillard", symbole: "temps.brouillard", situation: { brouillard: true } };
   if (weather.wind === "wind" || weather.wind === "gale") return { cle: `vent-${weather.wind}`, symbole: "temps.vent", situation: { vent: weather.wind } };
   return { cle: `ciel-${moment === "nuit" ? "nuit" : "jour"}-${weather.sky}`, symbole: "temps.ciel", situation: { ciel: weather.sky } };
 }
@@ -104,32 +113,73 @@ export function cleDuTemps(meteo: NonNullable<SceneADire["meteo"]>): string {
 }
 
 /** Plus le rang est grand, plus vite la phrase cède sa place. */
-const RANG = { phrase: 0, mouvement: 1, arrivee: 2, geste: 3, passage: 4, temps: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
+const RANG = { phrase: 0, mouvement: 1, arrivee: 2, geste: 3, passage: 4, temps: 5, touche: 5, decor: 6, lumiere: 7, presences: 8, moment: 9 } as const;
+
+/** Comment une touche se retient d'un texte à l'autre, parmi les tournures. */
+const CHAMP = "champ:";
+/** Dans la même pièce, une touche ne vient qu'une fois sur tant. */
+const UNE_TOUCHE_SUR = 3;
+
+/** Les phrases qui peuvent porter une touche en complément. */
+const SE_GLISSE: ReadonlySet<Symbole> = new Set<Symbole>(["arrivee", "geste.avec_air", "geste.sans_air"]);
 
 export function direLaScene(s: SceneADire): TexteDeScene | null {
-  const phrases: { rang: number; texte: string; tournures: string[] }[] = [];
+  const phrases: { rang: number; texte: string; tournures: string[]; detail?: string; touche?: Deduction }[] = [];
   const dejaDites = new Set(s.dejaDites);
   const moment = momentDuJour(s.moment.hour);
   const temps = s.meteo && ditDuTemps(s.meteo, moment);
-  const vraies = conditionsVraies({ moment, lumiere: s.lumiere, ...temps?.situation });
+  const vraies = conditionsVraies({ ...s.sensible, moment, lumiere: s.lumiere, ...temps?.situation });
+  const longtemps = s.ecoulees !== null && s.ecoulees >= MINUTES_QUI_SE_DISENT;
+
+  // V4-307 : ce qui se sent, tiré avant le reste pour qu'une phrase puisse le porter et qu'aucune ne le redise.
+  const rngDesTouches = new SeededRng(deriveSeed(s.graine, "scene", s.tour, "touches"));
+  const touches = s.sensible
+    ? tirerLesTouches({
+        vraies,
+        dejaDits: new Set(s.dejaDites.filter((t) => t.startsWith(CHAMP)).map((t) => t.slice(CHAMP.length))),
+        combien: s.entre || longtemps ? 2 : rngDesTouches.nextInt(UNE_TOUCHE_SUR) === 0 ? 1 : 0,
+        rng: rngDesTouches,
+      })
+    : [];
+  const unMot = (d: Deduction, sorte: keyof (typeof CHAMPS_FR)["penombre"]) => {
+    const mots = CHAMPS_FR[d.champ][sorte];
+    const i = rngDesTouches.nextInt(mots.length);
+    return { texte: mots[i]!, id: `${d.champ}.${sorte}:${i}` };
+  };
+  /** La touche qui cherche une phrase où se glisser ; `null` une fois placée. */
+  const aGlisser = touches.find((d) => CHAMPS_FR[d.champ].fonds.length > 0);
+  let fond: { texte: string; id: string; touche: Deduction } | null = aGlisser ? { ...unMot(aGlisser, "fonds"), touche: aGlisser } : null;
+  /** Ce qu'une touche dit déjà : la lumière, le temps. */
+  const redirait = (situation: Situation) => touches.some((d) => sAppuieSur(d, conditionsVraies(situation)));
+
   /** `sorte` et `repere` font la graine : la même phrase du même tour se tire pareil. */
   const dire = (rang: number, sorte: string, symbole: Symbole, cases: Readonly<Record<string, string>> = {}, repere = "") => {
     const rng = new SeededRng(deriveSeed(s.graine, "scene", s.tour, sorte, repere));
-    const dite = developper(PLUME, { symbole, vraies, cases, dejaDites, rng });
+    const glissee = fond && SE_GLISSE.has(symbole) ? fond : null;
+    const dite = glissee
+      ? developper(PLUME, { symbole, vraies: new Set([...vraies, "fond"]), cases: { ...cases, fond: glissee.texte }, dejaDites, rng })
+      : developper(PLUME, { symbole, vraies, cases, dejaDites, rng });
     if (!dite) return;
+    if (glissee && dite.texte.includes(glissee.texte)) {
+      fond = null;
+      phrases.push({ rang, texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${glissee.touche.champ}`], detail: glissee.id, touche: glissee.touche });
+      for (const t of dite.tournures) dejaDites.add(t);
+      return;
+    }
     // Deux gestes du même tour ne prennent pas la même tournure non plus.
     for (const t of dite.tournures) dejaDites.add(t);
     phrases.push({ rang, texte: majuscule(dite.texte), tournures: dite.tournures });
   };
 
-  const longtemps = s.ecoulees !== null && s.ecoulees >= MINUTES_QUI_SE_DISENT;
   if (longtemps) dire(RANG.passage, "passage", "passage", { duree: dureeDite(s.ecoulees!) });
   if (s.entre) dire(RANG.arrivee, "arrivee", "arrivee", { ou: s.piece ? `${s.piece}, ${s.lieu}` : s.lieu });
   if (s.entre || longtemps) {
     dire(RANG.moment, `moment-${moment}`, "moment");
-    if (s.lumiere !== "bright") dire(RANG.lumiere, `lumiere-${s.lumiere}`, "lumiere");
+    if (s.lumiere !== "bright" && !redirait({ lumiere: s.lumiere })) dire(RANG.lumiere, `lumiere-${s.lumiere}`, "lumiere");
   }
-  if (temps) dire(RANG.temps, temps.cle, temps.symbole);
+  const tempsDejaDit = temps !== null && redirait(temps.situation);
+  if (temps && !tempsDejaDit) dire(RANG.temps, temps.cle, temps.symbole);
+  const placeDesTouches = phrases.length;
   if (s.entre) {
     if (s.reperes.length > 0) dire(RANG.decor, "decor", "decor", { reperes: s.reperes.join(" ; ") });
     if (s.presences === 0) dire(RANG.presences, "personne", "presences.aucune");
@@ -158,13 +208,24 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   }
   for (const p of restantes) phrases.push({ rang: RANG.phrase, texte: p, tournures: [] });
 
-  if (phrases.length === 0) return null;
+  // Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
+  if (phrases.length === 0 && !tempsDejaDit) return null;
+  const seules = touches.filter((d) => !phrases.some((p) => p.touche === d)).map((touche) => {
+    const [nom, adjectif, verbe, image] = [unMot(touche, "noms"), unMot(touche, "adjectifs"), unMot(touche, "verbes"), unMot(touche, "images")];
+    const dite = developper(PLUME, { symbole: "touche", vraies, cases: { nom: nom.texte, adjectif: adjectif.texte, verbe: verbe.texte, image: image.texte }, dejaDites, rng: rngDesTouches })!;
+    for (const t of dite.tournures) dejaDites.add(t);
+    const mots = dite.texte.startsWith(nom.texte) ? [nom, ...(dite.texte.includes(`, ${adjectif.texte}, `) ? [adjectif] : []), verbe] : [image];
+    return { rang: RANG.touche, texte: majuscule(dite.texte), tournures: [...dite.tournures, `${CHAMP}${touche.champ}`], detail: mots.map((m) => m.id).join("+"), touche };
+  });
+  phrases.splice(placeDesTouches, 0, ...seules);
+
   const gardees = new Set([...phrases].sort((a, b) => a.rang - b.rang).slice(0, PHRASES_MAX));
   const dans = phrases.filter((p) => gardees.has(p));
   return {
     texte: dans.map((p) => p.texte).join(" "),
     tournures: dans.flatMap((p) => p.tournures),
-    phrases: dans.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? p.tournures.join("+") : null })),
+    phrases: dans.map((p) => ({ texte: p.texte, moule: p.tournures.length > 0 ? [...p.tournures, ...(p.detail ? [p.detail] : [])].join("+") : null })),
+    causes: dans.flatMap((p) => (p.touche ? [{ champ: p.touche.champ, cause: p.touche.cause }] : [])),
   };
 }
 
