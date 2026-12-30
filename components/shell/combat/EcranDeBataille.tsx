@@ -117,7 +117,7 @@ export default function EcranDeBataille({
   const { zones, conduites } = useZonesEtConduites(campaignId, combat.id, cle);
   // V4-96 (esquisse C) : les pièges posés sur ce plan, l'outil qui peint leurs cases, et le jeton qui entre dessus.
   const pieges = usePiegesDuPlan(campaignId, combat.id, cle);
-  const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
+  const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, combat.created_at, t("journal.erreur"));
   const entrees = entreesDuJournal(items, combat.created_at, []);
   const effets = zonesEtEffets({ zones, participants, porteursDAura, aurasDuPlan });
   // V4-188 : la monture contrôlée sous son cavalier.

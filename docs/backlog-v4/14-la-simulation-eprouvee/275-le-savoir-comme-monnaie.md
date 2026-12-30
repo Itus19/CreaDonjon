@@ -1,4 +1,4 @@
-# ☐ V4-275 — Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-275 — Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,12 +17,16 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Règles : 5 et 11 (ce que cherche un groupe est un secret de MJ jusqu'à ce que le personnage l'apprenne), 9, 16.
 
 **Critères d'acceptation**
-- [ ] Un secret percé se vend au groupe qui le cherche ; le renom ou la bourse change, et le fait est connu du groupe (test du noyau).
-- [ ] Le même fait proposé une seconde fois au même groupe ne rapporte rien.
-- [ ] La personne vendue peut l'apprendre, et une suite naît (un tort ou une intrigue), à graine fixe.
-- [ ] Avec du renom, on obtient une recette d'une personne de renom ; sans renom, non ; le plafond par personne tient.
-- [ ] Annuler le tour défait la vente.
+- [x] Un secret percé se vend au groupe qui le cherche ; le renom ou la bourse change, et le fait est connu du groupe (test du noyau).
+- [x] Le même fait proposé une seconde fois au même groupe ne rapporte rien.
+- [x] La personne vendue peut l'apprendre, et une suite naît (un tort ou une intrigue), à graine fixe.
+- [x] Avec du renom, on obtient une recette d'une personne de renom ; sans renom, non ; le plafond par personne tient.
+- [x] Annuler le tour défait la vente.
 
 **Dépend de.** V4-228 (fait), V4-235 (fait). Le rite d'accueil attend V4-269 ; sans lui, la demande se fait sans rite.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (30 décembre 2026, sans migration). La règle complète est dans `specs/reputation.md` §9.
+- Dans la conversation, « J'ai quelque chose pour toi » liste les faits que le personnage sait ; la réponse dit si la personne achète, en pièces ou en renom. « Demander une faveur » paraît chez qui l'on a du renom : adresse, secret, recette, affaire classée.
+- Une recette est un objet magique commun ou peu commun dont les matières se trouvent alors toujours (choix de la maison).
+- Essai réel par la vraie route, base locale : vente d'un secret à une contrebandière (10 po, confiance +4), revente refusée, annulation qui rend la bourse, le savoir et le registre ; recette accordée pour 3 de renom, refusée quand il n'en reste plus. L'essai a trouvé un défaut que les tests simulés cachaient (la recette n'était jamais trouvée), corrigé et couvert par `recetteADonner.test.ts`. La suite « la personne vendue l'apprend » est couverte par les tests, elle n'est pas sortie pendant l'essai.
+- **Reste, hors de ce ticket** : l'enseignement attend les règles sans classes de l'auteur (la brique est au noyau), le rite d'accueil attend V4-269.

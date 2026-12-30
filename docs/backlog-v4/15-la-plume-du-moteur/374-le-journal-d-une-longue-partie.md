@@ -1,4 +1,4 @@
-# ☐ V4-374 — Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-374 — Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,8 +15,21 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : recenser les appels de `listSessionEvents` et ce que chacun lit du `payload`.
 
 **Critères d'acceptation**
-- [ ] Un journal de 2 500 événements rouvert montre ses derniers tours (test).
-- [ ] « Annuler ce tour » défait le dernier tour d'un tel journal (test).
-- [ ] Aucun tour ordinaire ne relit tout le journal.
+- [x] Un journal de 2 500 événements rouvert montre ses derniers tours (test).
+- [x] « Annuler ce tour » défait le dernier tour d'un tel journal (test).
+- [x] Aucun tour ordinaire ne relit tout le journal.
 
 **Dépend de.** Rien.
+
+**Ce qui a été fait** (30 décembre).
+- **Lire un long journal** : `parPages` (`src/server/repos/sessions.ts`) va jusqu'au bout, mille lignes à la fois ; `listSessionEvents` ne perd plus rien.
+- **Le fil** s'ouvre sur les quarante derniers tours (`buildFilOuverture`). « Tours plus anciens », en tête du fil, ajoute quarante tours sans bouger ce qu'on lit (`buildFilAvant`) ; une page ancienne sait ce que la suite a annulé, et ce qu'elle a répondu à une offre. Page après page, on retrouve exactement le fil entier (test).
+- **Le journal d'un combat** (écran de bataille) part de l'heure où le combat commence ; le déroulé d'un combat fini lit entre son ouverture et celle du suivant.
+- **« Annuler ce tour » et l'attaquant caché** lisent les cinq derniers tours, et remontent s'il le faut (`finDuJournal`).
+- **Les quêtes** : `listJournalDesQuetes`, seulement leurs événements et les annulations.
+- **L'écran de fin et la relève** : tout le journal, sans les états relevés (`listJournalDUneVie`).
+- **Corrigé en passant** : un second geste dans le même tour de combat (V4-64) était pris pour un début de tour par la relecture du fil, et la ligne du tour perdait ses premiers changements jusqu'au rechargement.
+
+**Vérifié** contre un Postgres et un PostgREST locaux, plafond de mille lignes compris, sur 2 500 événements inventés au poids mesuré par le banc de partie (coûts dans `docs/QUOTAS.md` §4). Le banc montre que mille événements arrivent vers le trentième jour de jeu.
+
+**Reste** à voir l'écran dans une vraie longue partie. Le fil du jeu à distance et le journal d'activité ont leurs propres bornes, inchangées.

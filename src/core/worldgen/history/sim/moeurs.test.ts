@@ -10,7 +10,8 @@ import { COUCHES } from "./couches";
 import type { WorldSimState } from "./etat";
 import { depuisInstantane, versInstantane } from "./instantane";
 import { ecartDesMoeurs, facteurDeRevolte, melangerMoeurs, moeursInitiales, RAIDEUR_ANNEES, stepMoeurs, travailMoeurs } from "./moeurs";
-import { avancerDUnAn, runSimulation, type Simulation } from "./pas";
+import { avancerDesAnnees, avancerDUnAn, runSimulation, type Simulation } from "./pas";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS } from "../../valeurs";
 
 const villes = (s: Simulation) => s.state.moeurs!.villes;
 const graine = (seed: number): AbstractWorld => ({ ...MONDE_ESSAI, seed });
@@ -215,5 +216,87 @@ describe("les usages de l'intime (V4-49)", () => {
     expect(present.intimes).toHaveLength(NB_INTIMES);
     expect(presentPourLaVille(present).intimates).toEqual(present.intimes);
     expect(usagesDeLIntime(presentPourLaVille(present))).not.toBeNull();
+  });
+});
+
+describe("les valeurs nouvelles (V4-270, specs/societes.md §1.2)", () => {
+  const valeurs = (s: WorldSimState) => s.moeurs!.valeurs!;
+  const V = NB_NOUVELLES_VALEURS;
+
+  it("à graine fixe, dans les bornes, pour chaque ville et chaque peuple", () => {
+    const a = runSimulation(graine(7), { years: 300 });
+    expect(valeurs(a.state)).toHaveLength(a.monde.siteIds.length * V);
+    expect(a.state.moeurs!.valeursDesPeuples).toHaveLength(a.monde.peupleIds.length * V);
+    expect(valeurs(runSimulation(graine(7), { years: 300 }).state)).toEqual(valeurs(a.state));
+    expect(valeurs(runSimulation(graine(8), { years: 300 }).state)).not.toEqual(valeurs(a.state));
+    for (const v of valeurs(a.state)) expect(Math.abs(v)).toBeLessThanOrEqual(1);
+  });
+
+  it("elles ne touchent ni aux mœurs ni à l'intime : sans elles, les mêmes mœurs et les mêmes axes de l'intime", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 10 });
+    const avec = vivre(sim, MONDE_ESSAI, 200, () => {});
+    const sans = vivre(sim, MONDE_ESSAI, 200, (s) => { delete s.moeurs!.valeurs; });
+    expect(sans.moeurs!.villes).toEqual(avec.moeurs!.villes);
+    expect(sans.moeurs!.intimes).toEqual(avec.moeurs!.intimes);
+    expect(valeurs(avec)).not.toEqual(valeurs(sim.state));
+  });
+
+  it("dix pas d'un an et un pas de dix ans donnent le même état", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 30, instantane: true });
+    const depart = depuisInstantane(versInstantane(sim.instantane!));
+    const dUnCoup = avancerDesAnnees(depart, MONDE_ESSAI, 10).state;
+    let pas = depart;
+    for (let k = 0; k < 10; k++) pas = avancerDUnAn(pas, MONDE_ESSAI, pas.year).state;
+    expect(pas.moeurs!.valeurs).toEqual(dUnCoup.moeurs!.valeurs);
+    expect(pas.moeurs!.villes).toEqual(dUnCoup.moeurs!.villes);
+  });
+
+  it("un instantané écrit avant elles les reçoit au premier passage, sans changer ses mœurs ni son intime", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 50, instantane: true });
+    const ancien = structuredClone(sim.instantane!);
+    delete ancien.moeurs!.valeurs;
+    delete ancien.moeurs!.valeursDesPeuples;
+    const suite = avancerDUnAn(depuisInstantane(versInstantane(ancien)), MONDE_ESSAI, sim.state.year).state;
+    expect(valeurs(suite)).toHaveLength(sim.monde.siteIds.length * V);
+    const temoin = avancerDUnAn(depuisInstantane(versInstantane(sim.instantane!)), MONDE_ESSAI, sim.state.year).state;
+    expect(suite.moeurs!.villes).toEqual(temoin.moeurs!.villes);
+    expect(suite.moeurs!.intimes).toEqual(temoin.moeurs!.intimes);
+  });
+
+  it("les migrants les apportent, au prorata", () => {
+    const s = structuredClone(runSimulation(MONDE_ESSAI, { years: 10 }).state);
+    for (let a = 0; a < V; a++) { valeurs(s)[a] = 1; valeurs(s)[V + a] = 0; }
+    melangerMoeurs(s, 1, 0, 300, 100);
+    for (let a = 0; a < V; a++) expect(valeurs(s)[V + a]).toBeCloseTo(0.25);
+  });
+
+  it("les mœurs les attirent : une ville pieuse finit plus attachée au pur et à l'impur qu'une ville sans foi", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 10 });
+    const purete = NOUVELLES_VALEURS.indexOf("purity");
+    const moyenne = (signe: 1 | -1) => {
+      let somme = 0;
+      for (let g = 1; g <= 6; g++) {
+        const fin = vivre(sim, MONDE_ESSAI, 300, (s) => { s.politique.maitre.fill(-1); poser(s, (_, a) => (a === 3 ? signe : 0)); valeurs(s).fill(0); }, g);
+        for (let i = 0; i < sim.monde.siteIds.length; i++) somme += valeurs(fin)[i * V + purete];
+      }
+      return somme;
+    };
+    expect(moyenne(1)).toBeGreaterThan(moyenne(-1));
+  });
+
+  it("le résumé les garde par peuple, par État et en écarts par ville ; la page de la ville les reçoit", () => {
+    const sim = runSimulation(MONDE_ESSAI, { years: 200 });
+    const resume = simulateHistory(MONDE_ESSAI, { years: 200 }).summary!;
+    const values = resume.present!.values!;
+    expect(values.peoples).toHaveLength(sim.monde.peupleIds.length);
+    expect(values.states.length).toBeGreaterThan(0);
+    for (const [, ecarts] of values.towns) expect(ecarts.length).toBeLessThanOrEqual(V);
+    // Chaque ville qui vit retrouve ses valeurs à un dixième près, sauf les petits écarts à sa capitale, qu'on ne garde pas.
+    const siteId = resume.present!.intimates![0]![0];
+    const present = presentDe(siteId, resume)!;
+    expect(present.valeurs).toHaveLength(V);
+    expect(presentPourLaVille(present).values).toEqual(present.valeurs);
+    const i = sim.monde.siteIds.indexOf(siteId);
+    present.valeurs!.forEach((x, a) => expect(Math.abs(x - 10 * valeurs(sim.state)[i * V + a]!)).toBeLessThan(3.5));
   });
 });

@@ -80,6 +80,18 @@ vi.mock("@/src/server/services/psyche", () => ({ addAttitudeEvent: async (_s: un
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ sheet: { passives: { insight: { value: 13 } } } }) }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de20 - 1 } }));
 
+// V4-275 : ce que le marché du savoir lit et écrit.
+let facettes: { entityId: string; facet: string }[] = [];
+let actes: Record<string, unknown>[] = [];
+let ecrits: { bourse: Record<string, number>[]; hautsFaits: { kind: string; victimId: string | null; phrase?: string }[]; torts: { apprend: string; auteur: string }[] };
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listSecretFacetDiscoveries: async () => facettes }));
+vi.mock("@/src/server/repos/pcDeeds", () => ({ listPcDeeds: async () => actes }));
+vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => ({}) }));
+vi.mock("@/src/server/services/fabrication", () => ({ recetteADonner: async (_s: unknown, p: { connues: string[] }) => (p.connues.includes("potion-of-climbing") ? null : { cle: "potion-of-climbing", nom: "Potion d'escalade" }) }));
+vi.mock("@/src/server/services/hautsFaits", () => ({ ecrireHautsFaits: async (_s: unknown, p: { sessionEventId: string }, faits: typeof ecrits.hautsFaits) => (expect(p.sessionEventId).toBe("tour"), ecrits.hautsFaits.push(...faits), faits.length) }));
+vi.mock("@/src/server/services/intrigues", () => ({ eclairerLesTorts: async (_s: unknown, p: { apprend: string; auteur: string }) => (ecrits.torts.push({ apprend: p.apprend, auteur: p.auteur }), 1) }));
+vi.mock("@/src/server/services/inventoryActions", () => ({ changeCurrency: async (_s: unknown, p: { delta: Record<string, number> }) => (ecrits.bourse.push(p.delta), { block: {} }) }));
+
 const { preparerLaConversation, jouerLEchange, suiteDeLaConversation } = await import("./conversation");
 let voix: VoixEcrites = "marquees";
 let accent: Accent | null = null;
@@ -110,6 +122,9 @@ const sujetsDe = async (npcId: string) => {
 };
 
 beforeEach(() => {
+  facettes = [];
+  actes = [];
+  ecrits = { bourse: [], hautsFaits: [], torts: [] };
   scene = { ...emptyScene(CHAUDRON, { day: 3, hour: 10, minute: 0 }), life: { locationId: CHAUDRON, placeType: "inn", cityId: VILLE, workers: [], agenda: [], regime: null, computed: [], news: [], settlement: { __v: 1, seed: 5, population: 900, zone: "bourg", wealth: "correcte", biome: "temperate_deciduous_forest", peoples: [], trades: [] } } } as unknown as SceneState;
   noms.clear();
   for (const [id, name, kind] of [[PJ, "Aldric", "character"], [BRAN, "L'aubergiste", "character"], [MABELLE, "Mabelle", "character"], [CORVIN, "Corvin", "character"], [ODON, "Odon", "character"], [CHAUDRON, "Le Chaudron", "location"], [VILLE, "Gué", "location"], [LAVOIR, "Le Lavoir", "location"]] as const) noms.set(id, { name, kind });
@@ -478,5 +493,117 @@ describe("ce que l'écran montre ensuite (V4-230)", () => {
     const r = await dire("…", { npcId: BRAN, cle: "job" });
     presents = [];
     expect(await suite(r)).toBeNull();
+  });
+});
+
+describe("le savoir comme monnaie (V4-275)", () => {
+  const cleDuSecret = `fact-secret-${MABELLE}` as CleDeSujet;
+  const cles = async (npcId: string, cle: CleDeSujet | null) => {
+    const r = await preparer("…", { npcId, cle });
+    if (r?.kind !== "sujets") throw new Error("pas de liste");
+    return r.conversation;
+  };
+  const tort = { id: "wrong:0:x:theft", kind: "theft", gravity: "notable", week: 0, siteId: VILLE, victimId: ODON, authorId: MABELLE, knownBy: [], cause: { kind: "deed", id: "d" }, rank: 0, status: "live", answers: [] };
+  const maitreArtisan = () => { presents = [personne(CORVIN, "Corvin", { archetype: "artisan" })]; };
+
+  it("sans rien à vendre ni renom, les deux sujets n'existent pas", async () => {
+    const liste = (await sujetsDe(BRAN)).conversation.sujets.map((s) => s.cle);
+    expect(liste).not.toContain("offer");
+    expect(liste).not.toContain("ask");
+  });
+
+  it("un secret percé se propose à n'importe qui : la liste ne dit pas qui le cherche", async () => {
+    facettes = [{ entityId: MABELLE, facet: "aspiration:a1" }];
+    presents = [personne(CORVIN, "Corvin", { archetype: "malfrat" }), personne(ODON, "Odon", { archetype: "journalier" })];
+    for (const id of [CORVIN, ODON]) {
+      expect((await sujetsDe(id)).conversation.sujets.map((s) => s.cle)).toContain("offer");
+      expect(await cles(id, "offer")).toMatchObject({ sansTour: true, sujets: [{ cle: cleDuSecret, libelle: "Le secret de Mabelle", etat: "neuf" }] });
+    }
+    expect(scene.savoir).toBeUndefined();
+  });
+
+  it("vendu au milieu : la bourse monte, la scène retient la vente, et une seconde offre ne rapporte rien", async () => {
+    facettes = [{ entityId: MABELLE, facet: "line:0" }];
+    presents = [personne(CORVIN, "Corvin", { archetype: "malfrat" })];
+    relations = relations.filter((r) => r.relation_type !== "hates");
+    const r = await dire("…", { npcId: CORVIN, cle: cleDuSecret });
+    expect(r.texte).toContain("Corvin verse 10 po au personnage.");
+    expect(ecrits.bourse).toEqual([{ gp: 10 }]);
+    expect(scene.savoir?.ventes).toEqual([{ fait: cleDuSecret, groupe: `bande:${VILLE}`, heure: 82, renom: 0 }]);
+    expect(presents[0]!.sait.map((k) => k.facet)).toContain(`sold:${cleDuSecret}`);
+    const encore = await dire("…", { npcId: CORVIN, cle: cleDuSecret });
+    expect(encore.pourLeMj).toEqual({ marche: { issue: "deja" } });
+    expect(ecrits.bourse).toHaveLength(1);
+  });
+
+  it("la victime achète, apprend qui lui a fait du tort, et la personne vendue peut l'apprendre : le détail reste au MJ", async () => {
+    facettes = [{ entityId: MABELLE, facet: "nature" }];
+    blocs.push(bloc(VILLE, "wrongs", { __v: 1, live: [tort], past: [] }));
+    presents = [personne(ODON, "Odon", { archetype: "journalier" })];
+    const r = await dire("…", { npcId: ODON, cle: cleDuSecret });
+    expect(ecrits.torts).toEqual([{ apprend: ODON, auteur: MABELLE }]);
+    const apprend = (r.pourLeMj.marche as { apprend?: string }).apprend;
+    expect(ecrits.hautsFaits).toHaveLength(apprend ? 1 : 0);
+    expect(r.texte).not.toMatch(/apprend|trahi/);
+  });
+
+  it("proposé à qui la personne vendue est chère : pas d'achat, et elle le saura", async () => {
+    facettes = [{ entityId: MABELLE, facet: "nature" }];
+    const r = await dire("…", { npcId: BRAN, cle: cleDuSecret });
+    expect(r.pourLeMj).toEqual({ marche: { issue: "protege", apprend: MABELLE } });
+    expect(ecrits.hautsFaits).toMatchObject([{ kind: "trahison", victimId: MABELLE, phrase: "a vendu ce que cachait Mabelle" }]);
+    expect(ecrits.bourse).toEqual([]);
+  });
+
+  it("une clé que le personnage ne tient pas ne vaut rien", async () => {
+    presents = [personne(CORVIN, "Corvin", { archetype: "malfrat" })];
+    expect((await dire("…", { npcId: CORVIN, cle: cleDuSecret })).pourLeMj).toEqual({ marche: { issue: "inconnu" } });
+    expect(scene.savoir).toBeUndefined();
+  });
+
+  it("une personne fermée n'écoute pas l'offre", async () => {
+    facettes = [{ entityId: MABELLE, facet: "nature" }];
+    presents = [personne(CORVIN, "Corvin", { archetype: "malfrat", ressenti: { friendship_hostility: -90, trust_distrust: -90 } })];
+    expect((await dire("…", { npcId: CORVIN, cle: cleDuSecret })).pourLeMj).toEqual({ marche: { issue: "ferme" } });
+    expect(ecrits.bourse).toEqual([]);
+  });
+
+  it("avec du renom, une personne de métier donne une recette ; sans renom, non ; le plafond par personne tient", async () => {
+    maitreArtisan();
+    expect((await dire("…", { npcId: CORVIN, cle: "ask-recette" })).pourLeMj).toEqual({ marche: { issue: "sans_renom" } });
+    scene = { ...scene, savoir: { ventes: [{ fait: "fact-nouvelle-1", groupe: `metiers:${VILLE}`, heure: 1, renom: 9 }], depenses: [], recettes: [] } };
+    expect((await cles(CORVIN, "ask")).note).toContain("les gens de métier, 9");
+    const r = await dire("…", { npcId: CORVIN, cle: "ask-recette" });
+    expect(r.texte).toContain("Potion d'escalade");
+    expect(scene.savoir).toMatchObject({ recettes: ["potion-of-climbing"], depenses: [{ personne: CORVIN, quoi: "recette", cout: 3 }] });
+    expect((await dire("…", { npcId: CORVIN, cle: "ask-recette" })).pourLeMj).toEqual({ marche: { issue: "plafond" } });
+  });
+
+  it("une adresse fait connaître un lieu de la ville ; demander sans que rien n'existe ne coûte rien", async () => {
+    maitreArtisan();
+    scene = { ...scene, savoir: { ventes: [{ fait: "fact-nouvelle-1", groupe: `metiers:${VILLE}`, heure: 1, renom: 2 }], depenses: [], recettes: [] } };
+    const r = await dire("…", { npcId: CORVIN, cle: "ask-adresse" });
+    expect(r.texte).toContain("Le Lavoir");
+    expect(connus.has(LAVOIR)).toBe(true);
+    expect((await dire("…", { npcId: CORVIN, cle: "ask-adresse" })).pourLeMj).toEqual({ marche: { issue: "rien" } });
+    expect(scene.savoir?.depenses).toHaveLength(1);
+  });
+
+  it("la garde classe une affaire contre du renom, jamais un meurtre", async () => {
+    presents = [personne(CORVIN, "Corvin", { archetype: "garde" })];
+    const affaire = (delit: "theft" | "murder") => ({ [VILLE]: { delit, peine: "fine" as const, montantCp: 500, statut: "recherchee" as const, depuis: 1, lieuId: null } });
+    const savoir = { ventes: [{ fait: "fact-affaire-1", groupe: `garde:${VILLE}`, heure: 1, renom: 6 }], depenses: [], recettes: [] };
+    scene = { ...scene, savoir, justice: affaire("murder") };
+    expect((await dire("…", { npcId: CORVIN, cle: "ask-service" })).pourLeMj).toEqual({ marche: { issue: "rien" } });
+    scene = { ...scene, savoir, justice: affaire("theft") };
+    await dire("…", { npcId: CORVIN, cle: "ask-service" });
+    expect(scene.justice).toBeUndefined();
+  });
+
+  it("la phrase tapée ouvre la même liste, et ne change rien au tour quand il n'y a rien à vendre", async () => {
+    presents = [personne(CORVIN, "Corvin", { archetype: "malfrat" })];
+    expect(await preparer("J'ai quelque chose pour toi, Corvin.")).toBeNull();
+    facettes = [{ entityId: MABELLE, facet: "nature" }];
+    expect(await preparer("J'ai quelque chose pour toi, Corvin.")).toMatchObject({ kind: "sujets", conversation: { sujets: [{ cle: cleDuSecret }] } });
   });
 });

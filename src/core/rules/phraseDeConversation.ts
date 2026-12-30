@@ -1,5 +1,5 @@
 import { DEMANDER_UNE_LEGENDE_FR, DONNER_RENDEZ_VOUS_FR } from "@/src/i18n/parolesFr";
-import { MOTS_DES_SUJETS_FR, NOUVELLES_DU_COIN_FR, VERBES_POUR_PARLER_FR, VERBES_POUR_SAVOIR_FR, VEUT_SAVOIR_FR } from "@/src/i18n/conversationFr";
+import { MOTS_DES_SUJETS_FR, OFFRIR_UN_SAVOIR_FR, NOUVELLES_DU_COIN_FR, VERBES_POUR_PARLER_FR, VERBES_POUR_SAVOIR_FR, VEUT_SAVOIR_FR } from "@/src/i18n/conversationFr";
 import type { CleDeSujet } from "./conversation";
 
 /**
@@ -101,7 +101,7 @@ function sujetFixe(texte: string): CleDeSujet | null {
 /** Ce qui, dans la phrase, ouvre une conversation ; `null` : rien. Se lit avant toute lecture de la base. */
 function ouverture(phrase: string, texte: string): { parle: boolean; demande: RegExpExecArray | null; question: boolean } | null {
   if (contientUn(texte, DONNER_RENDEZ_VOUS_FR) || contientUn(texte, DEMANDER_UNE_LEGENDE_FR)) return null;
-  const parle = contientUn(texte, VERBES_POUR_PARLER_FR) || contientUn(texte, VERBES_POUR_SAVOIR_FR);
+  const parle = contientUn(texte, VERBES_POUR_PARLER_FR) || contientUn(texte, VERBES_POUR_SAVOIR_FR) || contientUn(texte, OFFRIR_UN_SAVOIR_FR);
   const demande = /(?<!\p{L})demande(?:r|s)?(?!\p{L})/u.exec(texte);
   const question = phrase.includes("?");
   if (!parle && !demande && !question) return null;

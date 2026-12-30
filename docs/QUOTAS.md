@@ -137,6 +137,19 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **En somme** : un tour joué lit environ **260 requêtes et 2 Mo** en moyenne, écran compris (JSON en clair ; ce qui sort de Supabase est compressé). Cent jours font 1 306 tours. Les règles, qui ne changent pas en cours de partie, font le tiers de ce total : c'est le premier endroit où gagner.
 - **Le banc lui-même** ne coûte rien en ligne : il refuse toute base qui n'est pas locale. Cent jours joués font 338 000 requêtes et 2,7 Go par passage, qui videraient le plan gratuit en une fois.
 
+### Ce que coûte le journal d'une longue partie (V4-374)
+
+*Mesuré le 30 décembre* contre une base locale, sur 2 500 événements inventés (500 tours, une scène de 21 Ko relevée à chaque tour, comme après cent jours au banc). Avant, chacune de ces lectures demandait tout le journal, et n'en recevait que les mille premiers événements (environ 4,4 Mo).
+
+| Lecture | Quand | Requêtes | Ko lus |
+|---|---|---|---|
+| Tout le journal | plus jamais dans un tour | 3 | 11 030 |
+| Ouvrir le fil, ou remonter de quarante tours | à l'ouverture, au bouton | 2 à 3 | 900 |
+| Relire la fin du fil | après chaque geste | 2 | 22 |
+| « Annuler ce tour », ouvrir un combat | au geste | 2 | 110 |
+| Les quêtes | une offre, une réponse, un tour qui parle à quelqu'un | 1 | 10 |
+| L'écran de fin, la relève | une fois | 3 | 1 380 |
+
 ### Ce que consomment les règles jouables (V3.1-129 à 132)
 
 - **Ouvrir une fiche de personnage** : une lecture de plus (`entity_active_effects` du personnage), dans la même vague que la fiche et ses blocs.
@@ -206,6 +219,7 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Les suites d'un jet** (V4-242) : un tour à jet lit et écrit maintenant ce qu'un tour sans dé faisait déjà (`apresTour.ts`), une fois par geste, plus le réglage du récit. Les faits de ces suites coûtent un événement de journal, seulement quand il y en a, et une lecture de plus quand un récit est demandé après coup. Depuis V4-303, le même événement garde aussi ce que le monde a fait du tour (route, faim, poison, vol, repos) : un tour où le monde bouge écrit donc un événement de quelques centaines d'octets, un tour calme n'écrit toujours rien.
 - **La scène dite par le moteur** (V4-226) : aucune lecture pour un tour ordinaire. En entrant quelque part, le nom du lieu ; en entrant ou quand l'heure de jeu a changé, la météo (quatre lectures) ; le nom des personnes parties, s'il y en a. Le texte voyage dans l'événement des présents, déjà écrit ; un tour calme n'en écrit pas, sauf une fois quand la météo perçue change.
 - **La conversation par sujets** (V4-228) : rien pour une phrase qui ne parle à personne. Sinon, quatre lectures pour reconnaître le sujet, puis une douzaine, groupées, sur ce que la personne sait (relations, pages, intrigues, réputation) ; la famille, les légendes et les proches seulement pour leur sujet. Les mêmes lectures se refont au moment de jouer, dans le même tour. En échange, aucune parole n'est tirée ce tour-là. S'écrivent : une ligne de mémoire, un témoignage, les noms appris, une attitude, la scène. La liste seule n'écrit rien. V4-230 : après un échange, la liste se relit dans la même réponse (une douzaine de lectures groupées de plus) ; l'écran n'envoie rien pour l'obtenir, et relit la page seulement si le wiki a gagné quelque chose.
+- **Le savoir comme monnaie** (V4-275) : trois lectures groupées de plus quand la personne à qui l'on parle est reconnue, aucune sinon. Ouvrir une sous-liste n'écrit rien. Une vente écrit la bourse, le savoir de l'acheteur, et, si la personne vendue l'apprend, un haut fait et un tort. Une recette accordée lit la liste des objets magiques, puis quarante fiches d'un coup.
 - **Les quêtes du tour** (V4-24) : à chaque tour, la campagne, la scène et les quêtes du monde (trois lectures). Une étape à vérifier ajoute une lecture par sorte de fait (le sac, les morts, les affaires de la ville). Parler à quelqu'un ajoute les noms, les surnoms, le réglage et les attitudes, puis les affaires si cette personne peut demander de l'aide, et le journal pour savoir ce qu'elle a déjà offert. Tirer une petite quête lit les gens et les lieux autour (une dizaine de lectures), seulement quand elle tombe. Une case cochée : une requête, qui fait relire la fiche et le fil, pas la page. En échange, le récit n'écrit plus de quête après coup.
 - **Les faits qui pèsent** (V4-220) : rien à un tour ordinaire. Un tour qui déplace de l'argent, brûle des réserves ou passe la nuit avec une contagion ajoute une lecture (le calendrier), deux pour la contagion ; la scène s'écrivait déjà. Une fois par année de jeu, trois lectures de plus, sept au pire (le personnage a tué quelqu'un), et une écriture par ville dont le régime change. Une saison où une famine ou une épidémie commence ou finit dans la ville du personnage : une lecture et deux écritures.
 - **Le trafic des routes** (V4-214) : aucune lecture de plus en voyage. L'instantané de l'histoire est dans la carte que chaque tour de route lit déjà ; il n'est décompressé qu'au départ (ou à un changement de cap). La page d'une route naît avec un bloc de plus. La première halte à un relais écrit sa page (deux insertions), relit la carte et la réécrit une fois ; ensuite, une relecture de la carte par halte. L'instantané grossit de trois nombres par lien de terre.

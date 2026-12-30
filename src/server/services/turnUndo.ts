@@ -11,7 +11,8 @@ import { zSceneState } from "@/src/core/rules/scene";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
-import { getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq } from "@/src/server/repos/sessions";
+import { getOpenSessionForCampaign, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { finDuJournal, versJournal } from "@/src/server/services/finDuJournal";
 import { listAiProposalsBySessionEventIds, updateAiProposalStatus } from "@/src/server/repos/aiProposals";
 import { softDeleteEntity } from "@/src/server/repos/entities";
 import { deleteDiscoveriesBySourceEvents } from "@/src/server/repos/entityDiscoveries";
@@ -69,7 +70,7 @@ export type UndoTurnResult =
  * Un second appel remonte d'un tour.
  *
  * Droit : le MJ de la campagne solo (la joueuse elle-même), vérifié ici.
- * Coût (QUOTAS) : la campagne, la séance et son journal, les propositions du
+ * Coût (QUOTAS) : la campagne, la séance et la fin de son journal (V4-374), les propositions du
  * tour ; une écriture par chose défaite (deux suppressions de plus depuis
  * V3.2-83, indices et savoir des PNJ) ; un événement de journal.
  */
@@ -86,8 +87,8 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   const session = await getOpenSessionForCampaign(supabase, params.campaignId);
   if (!session) return { ok: false, reason: "nothing_to_undo" };
 
-  const lignes = await listSessionEvents(supabase, session.id);
-  const journal: JournalEvent[] = lignes.map((l) => ({ id: l.id, seq: l.seq, kind: l.kind, actor: l.actor, payload: (l.payload as Record<string, unknown> | null) ?? {} }));
+  const lignes = await finDuJournal(supabase, session.id, (j) => lastUndoableTurn(j) !== null);
+  const journal: JournalEvent[] = lignes.map(versJournal);
   const tour = lastUndoableTurn(journal);
   if (!tour) return { ok: false, reason: "nothing_to_undo" };
   const debut = lignes.find((l) => l.id === tour.startId)!.created_at;

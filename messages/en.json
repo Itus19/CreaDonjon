@@ -2614,6 +2614,11 @@
     "rappel": {
       "titre": "Last time"
     },
+    "filPlusAncien": {
+      "bouton": "Older turns",
+      "chargement": "Loading…",
+      "erreur": "The older turns cannot be shown."
+    },
     "carnet": {
       "titre": "Days",
       "chargement": "Loading…",

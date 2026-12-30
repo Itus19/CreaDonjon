@@ -1,6 +1,7 @@
 import { INTIMATE_AXES, NB_INTIMES } from "../../intime";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
-import { CLES_DE_TRACES, CRISES, POIDS_DE_SUBIR, REPONSES, TRACES, TRACES_MAX, type CleDeTrace, type Crise, type EffetsDeTrace, type ReponsePossible, type TracePresente } from "../../reponses";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS } from "../../valeurs";
+import { CLES_DE_TRACES, CRISES, POIDS_DE_SUBIR, REPONSES, TRACES, TRACES_MAX, VALEURS_DES_TRACES, type CleDeTrace, type Crise, type EffetsDeTrace, type ReponsePossible, type TracePresente } from "../../reponses";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
@@ -91,6 +92,8 @@ const MOEURS = CLES_DE_TRACES.map((k) => MORES_AXES.map((axe) => TRACES[k].moeur
 const POUSSEES = MOEURS.map((m) => m.flatMap((v, a) => (v === 0 ? [] : [[a, PAS_DES_TRACES * POUSSEE * v] as const])));
 /** V4-49 — la même chose pour les usages de l'intime. */
 const POUSSEES_INTIMES = CLES_DE_TRACES.map((k) => INTIMATE_AXES.flatMap((axe, a) => (TRACES[k].intimes?.[axe] === undefined ? [] : [[a, PAS_DES_TRACES * POUSSEE * TRACES[k].intimes[axe]] as const])));
+/** V4-270 — et pour les valeurs nouvelles. */
+const POUSSEES_VALEURS = CLES_DE_TRACES.map((k) => NOUVELLES_VALEURS.flatMap((v, a) => (VALEURS_DES_TRACES[k]?.[v] === undefined ? [] : [[a, PAS_DES_TRACES * POUSSEE * VALEURS_DES_TRACES[k]![v]!] as const])));
 const LOI = CLES_DE_TRACES.map((k) => TRACES[k].loi === true);
 /** Ce qu'on apprend et qui se perd : le reste est une loi, une coutume ou une foi. */
 const SAVOIR = CLES_DE_TRACES.map((k) => TRACES[k].famille === "inventer");
@@ -482,6 +485,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
   const p = state.population;
   const m = state.moeurs?.villes;
   const intimes = state.moeurs?.intimes;
+  const valeurs = state.moeurs?.valeurs;
   for (let i = 0; i < n; i++) {
     const liste = r.traces[i];
     if (liste.length === 0) continue;
@@ -494,6 +498,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
       if (x[1] < OUBLI) oublie = true;
       if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
       if (intimes) for (const [a, v] of POUSSEES_INTIMES[x[0]]) intimes[i * NB_INTIMES + a] = borner(intimes[i * NB_INTIMES + a] + v * x[1], -1, 1);
+      if (valeurs) for (const [a, v] of POUSSEES_VALEURS[x[0]]) valeurs[i * NB_NOUVELLES_VALEURS + a] = borner(valeurs[i * NB_NOUVELLES_VALEURS + a] + v * x[1], -1, 1);
     }
     if (oublie) r.traces[i] = liste.filter((x) => x[1] >= OUBLI);
     relireFacteurs(r, i);

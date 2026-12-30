@@ -8,7 +8,8 @@ import { releaseClaimedCharacter, upsertCampaignCharacter } from "@/src/server/r
 import { getEntityById } from "@/src/server/repos/entities";
 import { deleteDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { deleteFacetDiscoveriesForUser } from "@/src/server/repos/entityFacetDiscoveries";
-import { endSession, getOpenSessionForCampaign, insertSessionEvent, listSessionEvents, nextEventSeq } from "@/src/server/repos/sessions";
+import { endSession, getOpenSessionForCampaign, insertSessionEvent, listJournalDUneVie, nextEventSeq } from "@/src/server/repos/sessions";
+import { versJournal } from "@/src/server/services/finDuJournal";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
 import { listerHeritiers } from "@/src/server/services/soloHeritage";
@@ -96,7 +97,7 @@ export async function passerLaMain(
   if (!monde) return { refus: "introuvable" };
 
   const journal = session
-    ? (await listSessionEvents(supabase, session.id)).map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} }))
+    ? (await listJournalDUneVie(supabase, session.id)).map(versJournal)
     : [];
   const chronique = chroniqueDuJournal(journal, { pjId: qui.entityId, maintenant: scene });
   const lieu = scene ? await getEntityById(supabase, scene.locationId) : null;
