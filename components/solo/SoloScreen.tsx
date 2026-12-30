@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
@@ -217,6 +217,12 @@ export default function SoloScreen({
   const lastSeqRef = useRef<number | null>(null);
   /** V3.2-244 : le fil montré, lu sans attendre un rendu, pour demander seulement la suite. */
   const filRef = useRef<FilItem[] | null>(null);
+  /** V4-374 : le début du plus ancien tour montré ; 0 : rien avant. */
+  const [debutDuFil, setDebutDuFil] = useState(0);
+  const debutRef = useRef(0);
+  const [remonte, setRemonte] = useState<"non" | "encours" | "echec">("non");
+  /** V4-374 : la hauteur du fil avant d'ajouter des tours au-dessus, pour garder sous les yeux ce qu'on lisait. */
+  const hauteurAvantRef = useRef<{ hauteur: number; haut: number } | null>(null);
   /** V4-322 : où s'arrêtait le fil à l'ouverture de l'écran ; le rappel s'efface dès qu'il s'allonge. */
   const [finALOuverture, setFinALOuverture] = useState<number | null>(null);
 
@@ -224,7 +230,7 @@ export default function SoloScreen({
    * V3.2-244 : lit le fil ; avec `complet` faux et un fil déjà affiché, seulement
    * sa fin (`?apres=` le dernier `seq` connu), recollée à ce qu'on montre : le
    * serveur rend les éléments de `seq >= depuis` (début du dernier tour), ils
-   * remplacent les nôtres de même plage. `complet` vrai : tout le fil, pour les
+   * remplacent les nôtres de même plage. `complet` vrai : tout ce qu'on montre, pour les
    * gestes qui changent un élément plus ancien (annuler un tour, répondre à une
    * offre de quête, raconter l'ouverture, revenir de la mort). Rend le fil lu,
    * ou `null` si la lecture échoue.
@@ -233,13 +239,17 @@ export default function SoloScreen({
     const connus = filRef.current;
     const apres = !complet && connus && connus.length > 0 ? connus[connus.length - 1]!.seq : null;
     // V4-64 : `pj` — en combat, le fil rend aussi le compte du tour du personnage (le bandeau du tour).
-    const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres === null ? "" : `&apres=${apres}`}`);
+    const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres !== null ? `&apres=${apres}` : connus && debutRef.current > 0 ? `&depuis=${debutRef.current}` : ""}`);
     if (!res.ok) return null;
     const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; reactionDuPjDepensee?: boolean; conduiteDuPj?: ConduiteDuPjVue | null };
     setTourDuPj(body.tourDuPj ?? null);
     setReactionDuPjDepensee(body.reactionDuPjDepensee);
     setConduiteDuPj(body.conduiteDuPj ?? null);
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
+    if (apres === null) {
+      debutRef.current = body.depuis ?? 0;
+      setDebutDuFil(debutRef.current);
+    }
     filRef.current = items;
     setFilItems(items);
     if (connus === null) setFinALOuverture(items.at(-1)?.seq ?? null);
@@ -248,6 +258,30 @@ export default function SoloScreen({
     definirCombat(body.combatId ?? null, items.at(-1)?.seq ?? null);
     definirRepereFil(items.at(-1)?.seq ?? null);
     return items;
+  }
+
+  /** V4-374 : les tours d'avant, au-dessus de ceux qu'on montre ; un geste, jamais un sondage. */
+  async function remonterLeFil() {
+    const avant = debutRef.current;
+    if (avant === 0) return;
+    setRemonte("encours");
+    try {
+      const res = await fetch(`/api/campaigns/${campaignId}/fil?avant=${avant}`);
+      if (!res.ok) throw new Error(`Réponse ${res.status}`);
+      const body = (await res.json()) as { items: FilItem[]; depuis: number };
+      // Une autre partie, ou une autre lecture, est passée entre-temps : cette page n'est plus la suivante.
+      if (!filRef.current || debutRef.current !== avant) return setRemonte("non");
+      const el = scrollRef.current;
+      hauteurAvantRef.current = el ? { hauteur: el.scrollHeight, haut: el.scrollTop } : null;
+      debutRef.current = body.depuis;
+      setDebutDuFil(body.depuis);
+      filRef.current = [...body.items, ...filRef.current];
+      setFilItems(filRef.current);
+      setRemonte("non");
+    } catch (e) {
+      console.error("Tours plus anciens illisibles", e);
+      setRemonte("echec");
+    }
   }
 
   async function reloadCenter(complet = false) {
@@ -506,6 +540,14 @@ export default function SoloScreen({
   const suivreLeBas = useCallback(() => {
     if (autoScrollRef.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, []);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const avant = hauteurAvantRef.current;
+    hauteurAvantRef.current = null;
+    if (!el || !avant) return;
+    autoScrollRef.current = false;
+    el.scrollTop = avant.haut + el.scrollHeight - avant.hauteur;
+  }, [filItems]);
   useEffect(suivreLeBas, [filItems, sceneView, suivreLeBas]);
 
   function onScroll() {
@@ -550,6 +592,23 @@ export default function SoloScreen({
         {sansRecit && scene && <div className="mb-3"><LieuSansRecit scene={scene} /></div>}
         {sceneView === null && <ScenePanel campaignId={campaignId} scene={null} locations={locations} candidates={candidates} onChanged={apresChangementDeScene} />}
         <div className={sceneView === null ? "mt-4" : ""}>
+          {debutDuFil > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-edge px-3 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50 md:min-h-0 md:py-1"
+                disabled={remonte === "encours"}
+                onClick={() => void remonterLeFil()}
+              >
+                {remonte === "encours" ? t("filPlusAncien.chargement") : t("filPlusAncien.bouton")}
+              </button>
+              {remonte === "echec" && (
+                <span role="status" className="text-xs text-ink-muted">
+                  {t("filPlusAncien.erreur")}
+                </span>
+              )}
+            </div>
+          )}
           <Fil
             items={filItems}
             montrerIssue={montrerIssue}

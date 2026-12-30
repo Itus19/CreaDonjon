@@ -11,12 +11,14 @@ import { conditionsVraies, type MomentDuJour, type Situation } from "../plume/co
 import { accordable, nomme, type Accordable } from "../plume/accord";
 import { developper, enMemoire, laPlusAncienne, retenir } from "../plume/grammaire";
 import type { Genre } from "../plume/fait";
-import { attaqueDe, INDISPENSABLE, LONGUEURS, planifier, sEnchaine, suivreLesMentions, type ElementDuRecit } from "../plume/plan";
+import { attaqueDe, INDISPENSABLE, longueurVisee, planifier, sEnchaine, suivreLesMentions, type ElementDuRecit } from "../plume/plan";
 import type { Symbole } from "../plume/symboles";
 import { dureeDite, majuscule } from "../plume/duree";
 import type { FaitDePresent } from "./presentsDuTour";
 import type { GameTime, Lighting } from "./scene";
 import { PLUME } from "@/src/i18n/plume";
+import type { RegistreDuRecit } from "../campaigns/recit";
+import { MOTS_EN_SITUATION } from "@/src/i18n/plume/motsEnSituationFr";
 import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/plume/sceneFr";
 
 /**
@@ -35,6 +37,8 @@ import { BEAUCOUP, NOMBRES, TICS, TROP_DE_NOMS, UNE_DIZAINE } from "@/src/i18n/p
  * Module PUR.
  */
 export interface SceneADire {
+  /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
+  registre?: RegistreDuRecit;
   graine: number;
   /** L'identifiant du tour. */
   tour: string;
@@ -198,7 +202,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
   const dejaDites = enMemoire(s.dejaDites);
   const moment = momentDuJour(s.moment.hour);
   const temps = s.meteo && ditDuTemps(s.meteo, moment);
-  const vraies = conditionsVraies({ ...s.sensible, moment, lumiere: s.lumiere, ...temps?.situation });
+  const vraies = conditionsVraies({ ...s.sensible, registre: s.registre ?? null, moment, lumiere: s.lumiere, ...temps?.situation });
   const longtemps = s.ecoulees !== null && s.ecoulees >= MINUTES_QUI_SE_DISENT;
 
   // V4-307 : ce qui se sent, tiré avant le reste pour qu'une phrase puisse le porter et qu'aucune ne le redise.
@@ -212,9 +216,11 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
       })
     : [];
   const unMot = (d: Deduction, sorte: keyof (typeof CHAMPS_FR)["penombre"]) => {
-    const mots = CHAMPS_FR[d.champ][sorte];
-    const tous = mots.map((texte, i) => ({ texte, id: `${d.champ}.${sorte}:${i}` }));
-    const neufs = tous.filter((m) => !dejaDites.has(m.id));
+    const tous = CHAMPS_FR[d.champ][sorte].map((texte, i) => ({ texte, id: `${d.champ}.${sorte}:${i}` }));
+    // V4-308 : les mots de ce lieu et de ce registre d'abord, tant qu'il en reste de neufs.
+    const dIci = MOTS_EN_SITUATION.filter((m) => m.champ === d.champ && m.si.every((c) => vraies.has(c))).flatMap((m) => (m[sorte] ?? []).map((texte, i) => ({ texte, id: `${d.champ}.${sorte}.${m.cle}:${i}` })));
+    const neufsDIci = dIci.filter((m) => !dejaDites.has(m.id));
+    const neufs = neufsDIci.length > 0 ? neufsDIci : tous.filter((m) => !dejaDites.has(m.id));
     return neufs.length > 0 ? neufs[rngDesTouches.nextInt(neufs.length)]! : laPlusAncienne(tous, (m) => m.id, dejaDites);
   };
   /** Ce qu'une touche dit déjà : la lumière, le temps. */
@@ -276,7 +282,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
 
   // 2. Le plan. Un tour où rien ne bouge n'a pas de texte : une touche ne suffit pas à en faire un.
   if (elements.length === 0 && !tempsDejaDit && !s.geste?.gestes.length && !s.tempsLong?.length) return null;
-  const longueur = (s.entre ? LONGUEURS.arrivee : longtemps ? LONGUEURS.temps_passe : LONGUEURS.calme) + elements.filter((e) => e.vue).length;
+  const longueur = longueurVisee(s.entre ? "arrivee" : longtemps ? "temps_passe" : "calme", s.registre) + elements.filter((e) => e.vue).length;
   const seules = touches.map((touche, i): Element => ({ id: `touche-${i}`, sorte: "touche", ...PLACE.touche, touche, ...(touche.champ.startsWith("corps_") ? { poids: CE_QUE_SENT_LE_CORPS } : {}) }));
   const prevoir = (dites: readonly Element[]) => planifier([...elements, ...dites], { longueur, seFondent: (a, b) => seFondent(a, b) && !(aGlisser && b.sorte === "moment") }).phrases;
   /** La touche qui cherche une phrase où se glisser. */
@@ -343,7 +349,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     return ecrire("geste.ensemble", a.acteur!, { ...commun, cases: { geste: gesteEtAir(a.geste!), suite: gesteEtAir(g) }, noms: { qui: accordable(un), autre: accordable(autre) } });
   };
 
-  for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, dejaDites }) : []) poser(g);
+  for (const g of s.geste ? direLesGestes(s.geste, { graine: s.graine, tour: s.tour, registre: s.registre, dejaDites }) : []) poser(g);
   for (const phrase of s.tempsLong ?? []) poser(phrase);
   const decrits: TexteDeScene["decrits"] = [];
   /** Le nom entier dans chaque phrase : ses tournures le mettent où un pronom n'irait pas (« devant Bran »). */
@@ -352,7 +358,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     for (const p of vue.phrases) {
       const dite = developper(PLUME, {
         symbole: p.symbole,
-        vraies: conditionsVraies(p.situation),
+        vraies: conditionsVraies({ ...p.situation, registre: s.registre ?? null }),
         cases: p.cases,
         dejaDites,
         rng: new SeededRng(deriveSeed(s.graine, "scene", s.tour, p.symbole, vue.id)),

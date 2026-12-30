@@ -63,6 +63,8 @@ export interface RepliqueADire {
   tics: readonly string[];
   /** Ce qu'elle dit, en phrases entières. */
   dit?: string | null;
+  /** V4-275 : `dit` est déjà toute la réplique (le marché du savoir) : aucune entrée en matière ne l'annonce. */
+  nue?: boolean;
   vers?: string | null;
   /** La tournure de sa réplique précédente. */
   derniere?: string | null;
@@ -85,6 +87,7 @@ const phrase = (s: string) => {
 };
 
 export function composerLaReplique(r: RepliqueADire): Replique {
+  if (r.nue && r.dit) return { texte: phrase(r.dit), tournure: "marche" };
   const rng = new SeededRng(deriveSeed(r.graine, "replique", r.pnj, r.cle ?? "", String(r.echange), r.sorte));
   const vraies = conditionsVraies({ maniere: r.maniere, ton: r.ton, niveau: r.langue?.niveau ?? null });
   const dire = (symbole: Symbole, plus: { cases?: Record<string, string>; dejaDites?: ReadonlySet<string>; garder?: (t: Tournure) => boolean } = {}) => {

@@ -1,12 +1,12 @@
 import { deriveSeed } from "../worldgen/seed";
 import { SeededRng } from "../dice/rng";
-import type { RecitPersonne } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
 import { accordableDe, pluriel, pronom, type Accordable } from "./accord";
 import { conditionsVraies, estUneCondition, type EtatDuCombat, type Situation, type TypeDeDegats } from "./conditions";
 import { situationDuFait, type Circonstance, type FaitNarrable, type Ref } from "./fait";
 import { grammairesParPersonne } from "./gesteDuPersonnage";
 import { developper, enMemoire, retenir, type Demande, type Developpee } from "./grammaire";
-import { INDISPENSABLE, LONGUEURS, planifier, sEnchaine, attaqueDe, type ElementDuRecit } from "./plan";
+import { INDISPENSABLE, longueurVisee, planifier, sEnchaine, attaqueDe, type ElementDuRecit } from "./plan";
 import type { SymboleDuCombat } from "./symboles";
 import { TOURNURES_DU_COMBAT } from "@/src/i18n/plume";
 import { ARMES_DU_COMBAT, CREATURES_DU_COMBAT } from "@/src/i18n/plume/lexiqueDuCombatFr";
@@ -27,6 +27,8 @@ export interface CombatADire {
   personne: RecitPersonne;
   /** `table_settings.recit.violence_crue` : le sang ne se montre qu'à ce réglage. */
   crue: boolean;
+  /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
+  registre?: RegistreDuRecit;
   /** Dans l'ordre où ils sont arrivés. */
   faits: readonly FaitNarrable[];
   dejaDites?: readonly string[];
@@ -252,7 +254,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
   const elements = lireLesFaits(c);
   // « Le combat est fini » seul ne raconte rien.
   if (elements.length === 0) return null;
-  const longueur = LONGUEURS.combat + (elements.some((e) => e.sorte === "fin") ? 1 : 0);
+  const longueur = longueurVisee("combat", c.registre) + (elements.some((e) => e.sorte === "fin") ? 1 : 0);
   const plan = planifier(elements, { longueur, seFondent: (x, y) => x.lien?.vers === y.id || y.lien?.vers === x.id });
 
   const grammaire = GRAMMAIRES[c.personne];
@@ -278,7 +280,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
     const attendues = Object.values(noms).map((x) => x.texte);
     const demande: Demande<SymboleDuCombat> = {
       symbole: d.symbole,
-      vraies: conditionsVraies({ ...d.situation, repris }),
+      vraies: conditionsVraies({ ...d.situation, repris, registre: c.registre ?? null }),
       cases: { ...(sujet ? { sujet } : {}), ...(d.nombre ? { nombre: NOMBRES[d.nombre] ?? String(d.nombre) } : {}) },
       noms,
       dejaDites,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SCENE, TROP_DE_NOMS } from "@/src/i18n/plume/sceneFr";
 import { PRECIPITATIONS, SKIES, WINDS, type Weather } from "../weather/weather";
-import { LONGUEURS } from "../plume/plan";
+import { longueurVisee } from "../plume/plan";
 import { cleDuTemps, direLaScene, momentDuJour, type SceneADire } from "./texteDeScene";
 import { dureeDite } from "../plume/duree";
 
@@ -68,7 +68,7 @@ describe("direLaScene", () => {
   it("se tait quand rien ne bouge, et compte de deux à cinq phrases en entrant", () => {
     expect(direLaScene(calme)).toBeNull();
     const chargee = direLaScene({ ...arrivee, ecoulees: 200, gestes: [geste("Anna", { voix: "sec" }), geste("Hugo")], phrases: ["Alix refuse le rendez-vous."], mouvements: [{ nom: "Élie", change: "leave" }] })!;
-    expect(chargee.phrases.length).toBeLessThanOrEqual(LONGUEURS.arrivee + 1);
+    expect(chargee.phrases.length).toBeLessThanOrEqual(longueurVisee("arrivee") + 1);
     // Ce qui se dit et qui part passe avant l'heure et le compte des gens.
     expect(chargee.texte).toContain("Alix refuse le rendez-vous.");
     expect(chargee.texte).toContain("Élie");

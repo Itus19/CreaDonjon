@@ -19,6 +19,8 @@ export const SUJETS_FIXES_FR: Readonly<Record<SujetFixe, string>> = {
   quest: "Du travail",
   me: "Ce qu'on dit de moi",
   family: "Ta famille",
+  offer: "J'ai quelque chose pour toi",
+  ask: "Demander une faveur",
 };
 
 /** « … répond au personnage … » : de quoi l'on parle, avec son mot de liaison. */
@@ -31,6 +33,8 @@ export const AU_SUJET_FR: Readonly<Record<SujetFixe, string>> = {
   quest: "au sujet du travail",
   me: "au sujet de ce qu'on raconte du personnage",
   family: "au sujet de sa famille",
+  offer: "au sujet de ce que le personnage sait",
+  ask: "au sujet d'une faveur",
 };
 
 /** Les verbes par lesquels on ouvre une conversation, « à » ou « avec » quelqu'un. */
@@ -42,11 +46,16 @@ export const VERBES_POUR_SAVOIR_FR: readonly string[] = ["interroge", "interroge
 /** Après « je demande (à Bran) », ce qui montre qu'on veut savoir, et pas obtenir. */
 export const VEUT_SAVOIR_FR: readonly string[] = ["ou", "qui", "quand", "comment", "pourquoi", "combien", "quel", "quelle", "quels", "quelles", "quoi", "ce que", "ce qu", "ce qui", "des nouvelles", "s il", "s ils", "si"];
 
+/** V4-275 : proposer ce qu'on sait, sans verbe de question. */
+export const OFFRIR_UN_SAVOIR_FR: readonly string[] = ["j ai quelque chose pour toi", "j ai quelque chose pour vous", "j ai une information", "j ai des informations", "j ai un secret", "vends un secret", "vendre un secret", "vends ce que je sais", "vendre ce que je sais", "vends une information", "vendre une information", "ce que je sais"];
+
 /**
  * Les mots-clés de chaque sujet fixe, du plus précis au plus vague. L'ordre des
  * sujets compte : « du travail » se lit avant « son travail ».
  */
 export const MOTS_DES_SUJETS_FR: readonly { cle: SujetFixe; mots: readonly string[] }[] = [
+  { cle: "offer", mots: OFFRIR_UN_SAVOIR_FR },
+  { cle: "ask", mots: ["une faveur", "demander un service", "demande un service", "mon renom"] },
   { cle: "me", mots: ["dit de moi", "dit sur moi", "dit on de moi", "dit on sur moi", "raconte t on de moi", "raconte t on sur moi", "pense t on de moi", "disent de moi", "disent sur moi", "racontent sur moi", "raconte de moi", "raconte sur moi", "parle de moi", "pense de moi", "entendu parler de moi", "ma reputation", "bruits sur moi", "rumeurs sur moi", "sait de moi"] },
   { cle: "family", mots: ["sa famille", "ta famille", "votre famille", "de famille", "ses proches", "tes proches", "vos proches", "ses parents", "tes parents", "vos parents", "ses enfants", "tes enfants", "vos enfants"] },
   { cle: "quest", mots: ["du travail", "un travail", "de l ouvrage", "une mission", "une quete", "une tache", "besoin d aide", "besoin de bras", "besoin d un coup de main", "un coup de main"] },

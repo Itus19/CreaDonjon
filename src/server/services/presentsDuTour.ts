@@ -29,7 +29,7 @@ import { jouerJetDePnj } from "@/src/server/services/npcChecks";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { drawSketchForScene } from "@/src/server/services/sceneSketches";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readReglagesDuRecit } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import type { Locale } from "@/src/i18n/request";
 import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
@@ -120,7 +120,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
   const ids = quiPeutParler(scene, p.playerEntityId);
-  const [graine, piece, derniers, traces] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId), listTracesDesTextes(supabase, p.sessionId, PRESENTS_SOURCE, TOURS_RELUS)]);
+  const [{ graine, recit }, piece, derniers, traces] = await Promise.all([readReglagesDuRecit(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId), listTracesDesTextes(supabase, p.sessionId, PRESENTS_SOURCE, TOURS_RELUS)]);
   const memoire = memoireDe(traces.map(lireLaTrace));
   const { presents } = piece;
 
@@ -195,6 +195,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   try {
     dite = await direLaSceneDuTour(supabase, p, {
       graine,
+      recit,
       scene: apres,
       gestesDesPresents: tires.faits.map((f) => ({ ...f, genre: presents.find((x) => x.id === f.id)?.su?.genre ?? "inconnu", reprises: reprises.get(f.id) ?? [] })),
       // V4-313 : le coup qui a fini le combat est déjà raconté, avec son issue.
@@ -258,8 +259,8 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 async function raconterLaRouteCoupee(supabase: TypedClient, p: ParamsPresentsDuTour, scene: SceneState): Promise<void> {
   if (!p.tempsLong?.some(seRaconte)) return;
   try {
-    const [graine, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), derniersGestes(supabase, p.sessionId)]);
-    const dites = await direLeTempsDuTour(supabase, p, { graine, faits: p.tempsLong, dejaDites: derniers.tempsLong });
+    const [{ graine, recit }, derniers] = await Promise.all([readReglagesDuRecit(supabase, p.campaignId), derniersGestes(supabase, p.sessionId)]);
+    const dites = await direLeTempsDuTour(supabase, p, { graine, recit, faits: p.tempsLong, dejaDites: derniers.tempsLong });
     if (dites.length === 0) return;
     const dite: SceneAuJournal = { texte: dites.map((d) => d.texte).join(" "), tournures: dites.flatMap((d) => d.tournures), moment: scene.time, meteo: null, nouvelles: derniers.scene?.nouvelles ?? [] };
     await insertSessionEvent(supabase, {

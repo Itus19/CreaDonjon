@@ -60,7 +60,7 @@ export default function CarnetDesJournees({ campaignId }: { campaignId: string }
   return (
     <details open className="mb-4 rounded-xl border border-edge bg-panel p-3">
       <summary className="cursor-pointer text-sm font-semibold text-ink">{t("titre")}</summary>
-      <div className="mt-3 flex max-h-80 flex-col gap-3 overflow-y-auto">
+      <div className="mt-3 zone-defilante flex max-h-80 flex-col gap-3 overflow-y-auto">
         {!page && !erreur && <p className="text-sm text-ink-muted">{t("chargement")}</p>}
         {page && page.journees.length === 0 && page.avant === null && <p className="text-sm text-ink-muted">{t("vide")}</p>}
         {page?.journees.map((j) => (

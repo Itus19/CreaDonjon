@@ -3,6 +3,7 @@ import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
+import { CRANS_DE_GUILDE } from "./guilde";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
@@ -151,6 +152,8 @@ export const zAbstractWorld = z
     sites: z.array(zWorldSite).min(1).max(5_000),
     links: z.array(zWorldLink).max(20_000),
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
+    /** V4-352 — ce que l'histoire peut faire de la guilde d'aventure ; absent : aucune. */
+    guilde: z.enum(CRANS_DE_GUILDE).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),

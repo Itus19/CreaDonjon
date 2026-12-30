@@ -18,8 +18,8 @@ export const SENS = ["vue", "ouie", "odorat", "toucher", "corps"] as const;
 export type Sens = (typeof SENS)[number];
 
 export const CHAMPS = {
-  penombre: "vue", noir: "vue", contre_jour: "vue", plein_soleil: "vue", ciel_bas: "vue", etoiles: "vue", brume: "vue", neige: "vue",
-  tambourinement: "ouie", hurlement_du_vent: "ouie", ruissellement: "ouie", tonnerre: "ouie", brouhaha: "ouie", silence: "ouie", grillons: "ouie",
+  penombre: "vue", noir: "vue", contre_jour: "vue", plein_soleil: "vue", denuement: "vue", apparat: "vue", ciel_bas: "vue", etoiles: "vue", brume: "vue", neige: "vue",
+  tambourinement: "ouie", hurlement_du_vent: "ouie", ruissellement: "ouie", tonnerre: "ouie", brouhaha: "ouie", silence: "ouie", recueillement: "ouie", grillons: "ouie",
   poisson: "odorat", viande: "odorat", epices: "odorat", betail: "odorat", cuisine: "odorat", fumee: "odorat", terre_mouillee: "odorat", resine: "odorat", marais: "odorat", embruns: "odorat",
   froid: "toucher", chaleur: "toucher", vent_sur_la_peau: "toucher", averse: "toucher", moiteur: "toucher", cohue: "toucher",
   corps_fatigue: "corps", corps_faim: "corps", corps_soif: "corps", corps_transi: "corps", corps_brulant: "corps", corps_blesse: "corps", corps_peur: "corps",
@@ -42,6 +42,8 @@ export interface Deduction {
 const PLUIE = ["precipitation:rain", "precipitation:downpour"] as const;
 const DEHORS = "exposition:outdoor";
 const DEDANS = "exposition:indoor";
+/** Là où la richesse d'un lieu se voit d'un coup d'œil. */
+const TENU = ["lieu:inn", "lieu:tavern", "lieu:temple", "lieu:workshop", "lieu:gambling_house", "lieu:brothel"] as const;
 
 export const DEDUCTIONS: readonly Deduction[] = [
   { champ: "penombre", si: ["lumiere:dim", "flamme"], cause: "peu de lumière, et une flamme allumée" },
@@ -49,6 +51,8 @@ export const DEDUCTIONS: readonly Deduction[] = [
   { champ: "noir", si: ["lumiere:dark", DEHORS, "ciel:overcast"], cause: "la nuit, dehors, sous un ciel couvert" },
   { champ: "contre_jour", si: ["soleil_bas", DEDANS, "ciel:clear"], sauf: ["brouillard"], cause: "le soleil bas, par temps clair" },
   { champ: "plein_soleil", si: ["lumiere:bright", DEHORS, "ciel:clear"], sauf: ["brouillard"], cause: "dehors, en plein jour, sans nuage" },
+  { champ: "denuement", si: ["rang:modeste", TENU, DEDANS], sauf: ["lumiere:dark"], cause: "un lieu pauvre" },
+  { champ: "apparat", si: ["rang:repute", TENU, DEDANS], sauf: ["lumiere:dark"], cause: "un lieu riche" },
   { champ: "ciel_bas", si: ["lumiere:bright", DEHORS, "ciel:overcast", "precipitation:none"], sauf: ["brouillard"], cause: "un ciel couvert" },
   { champ: "etoiles", si: ["lumiere:dark", DEHORS, "ciel:clear"], sauf: ["brouillard"], cause: "la nuit, par temps clair" },
   { champ: "brume", si: ["brouillard", DEHORS], sauf: ["lumiere:dark"], cause: "le brouillard" },
@@ -61,6 +65,7 @@ export const DEDUCTIONS: readonly Deduction[] = [
   { champ: "tonnerre", si: ["precipitation:thunderstorm", DEHORS], cause: "l'orage" },
   { champ: "brouhaha", si: ["foule:plein", ["lieu:inn", "lieu:tavern", "lieu:market", "lieu:gambling_house"]], cause: "la foule d'un lieu où l'on parle" },
   { champ: "silence", si: ["moment:nuit", DEDANS, ["foule:vide", "foule:seul"]], sauf: ["percu"], cause: "la nuit, et presque personne" },
+  { champ: "recueillement", si: ["lieu:temple", DEDANS, ["foule:seul", "foule:peu", "foule:du_monde"]], sauf: ["percu"], cause: "des gens dans un temple" },
   { champ: "grillons", si: ["moment:nuit", DEHORS, "saison:summer", "ciel:clear", ["biome:grassland", "biome:savanna", "biome:temperate_deciduous_forest"]], sauf: ["vent:wind", "vent:gale"], cause: "une nuit d'été claire" },
 
   { champ: "poisson", si: ["etal_poisson"], cause: "du poisson à l'étal" },

@@ -136,3 +136,20 @@ export async function listReputationFacetDiscoveries(supabase: TypedClient, para
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => ({ entityId: r.entity_id, facet: r.facet }));
 }
+
+/**
+ * V4-275 — Les secrets que le personnage a percés, sur toutes les pages : une
+ * nature cachée, une aspiration, une ligne, une limite, un signe ou un indice
+ * dissimulé. Une requête.
+ */
+export async function listSecretFacetDiscoveries(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<{ entityId: string; facet: string }[]> {
+  if (!UUID.test(params.userId)) throw new Error("Identifiant de personne invalide");
+  const { data, error } = await supabase
+    .from("entity_facet_discoveries")
+    .select("entity_id, facet")
+    .eq("campaign_id", params.campaignId)
+    .filter("facet", "match", "^(nature$|(aspiration|line|limit|mark):)")
+    .or(`user_id.is.null,user_id.eq.${params.userId}`);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({ entityId: r.entity_id, facet: r.facet }));
+}

@@ -153,7 +153,7 @@ export default function EcranDeCombatJoueuse({
   const cleZones = `${combat.round}:${combat.turnIndex}:${participants.length}:${pas}:${combat.updatedAt}`;
   const zones = useZonesDurables(campaignId, combat.id, cleZones);
   const ongletActif = ongletValide(onglet, ongletsDeLaZone({ mode: "joueuse", avecCombat: voletEnOnglet, distance }));
-  const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
+  const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, combat.createdAt ?? null, t("historiqueErreur"));
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
   // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.

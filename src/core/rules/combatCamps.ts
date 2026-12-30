@@ -133,6 +133,13 @@ export function surprisDuCombat(params: {
   });
 }
 
+/** Le dernier geste vivant du personnage ; ce que le moteur et le récit écrivent ensuite (la ligne du tour) ne le défait pas. */
+export function dernierGeste(journal: readonly JournalEvent[]): JournalEvent | null {
+  const defaits = undoneEventIds(journal);
+  const vivants = [...journal].sort((a, b) => a.seq - b.seq).filter((e) => !defaits.has(e.id) && !(e.kind === "system" && typeof e.payload.undo_turn === "object"));
+  return vivants.findLast((e) => e.actor === "player") ?? null;
+}
+
 /**
  * Reste de V3.2-66 (ADR 0121, point 4) — l'agresseur est-il caché au moment
  * d'attaquer ? Oui s'il porte l'état Caché ou Invisible (écrit par le moteur
@@ -142,12 +149,7 @@ export function surprisDuCombat(params: {
  */
 export function agresseurCache(p: { conditions: readonly string[]; journal: readonly JournalEvent[] }): boolean {
   if (perceptionConditions(p.conditions).some((c) => c === "hidden" || c === "invisible")) return true;
-  const defaits = undoneEventIds(p.journal);
-  const vivants = [...p.journal]
-    .sort((a, b) => a.seq - b.seq)
-    .filter((e) => !defaits.has(e.id) && !(e.kind === "system" && typeof e.payload.undo_turn === "object"));
-  // Le dernier geste du personnage ; ce que le moteur et le récit écrivent ensuite (la ligne du tour) ne le défait pas.
-  const dernier = vivants.findLast((e) => e.actor === "player");
+  const dernier = dernierGeste(p.journal);
   if (!dernier || dernier.kind !== "roll") return false;
   const intent = dernier.payload.intent as { kind?: unknown; action_id?: unknown } | undefined;
   const check = dernier.payload.check as { verdict?: unknown } | undefined;

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Situation } from "@/src/core/plume/conditions";
+import { RANG } from "@/src/core/plume/premiereVue";
 import { corpsDuPersonnage, etalDe, fouleDe, serieusementBlesse, soleilBas } from "@/src/core/plume/sensible";
 import { zStoredEffectPayload } from "@/src/core/rules/durableEffects";
 import { EFFET_LUMIERE } from "@/src/core/rules/lumieres";
@@ -59,6 +60,7 @@ export async function ceQuiSeSent(
     percu: cues[0] ?? null,
     biome: BIOMES.find((b) => b === contexte.biome) ?? null,
     lieu: ici?.placeType ?? null,
+    rang: ici ? RANG[ici.settlement.wealth] : null,
     foule: t.presences === null ? null : fouleDe(t.presences, plan ? plan.width * plan.depth : null),
     flamme,
     soleil_bas: soleilBas(scene.time.hour),

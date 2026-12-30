@@ -54,7 +54,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({}) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => [{ source_entity_id: MIRA, axes: { friendship_hostility: amitie } }] }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => [] }));
-vi.mock("@/src/server/repos/sessions", () => ({ listSessionEvents: async () => (lectures.push("journal"), evenements) }));
+vi.mock("@/src/server/repos/sessions", () => ({ listJournalDesQuetes: async () => (lectures.push("journal"), evenements) }));
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: GARIN, label: "Garin" }] }));
 vi.mock("@/src/server/services/inventoryActions", () => ({ readInventorySnapshot: async () => (lectures.push("sac"), { __v: 1, items: [], containers: [], currency: {} }) }));
 vi.mock("@/src/server/services/intrigues", () => ({

@@ -1,5 +1,6 @@
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
+import { maisonPermise, primesPourUneMaison } from "../../guilde";
 import { classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente } from "../../societe";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
@@ -7,6 +8,7 @@ import type { WorldSimState } from "./etat";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { misere } from "./garde";
 import type { MondeSim } from "./monde";
+import { evenementDeBande, pille } from "./territoires";
 
 /** Copié ici, comme dans `servitude.ts` : lu des centaines de milliers de fois par histoire. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -26,6 +28,8 @@ const NB_AXES = NOMBRE_D_AXES;
 export type InstitutionSim = [number, number, number, number];
 export interface SocieteSim {
   villes: InstitutionSim[][];
+  /** V4-352 — par ville, l'année de la dernière bande chassée de ses routes (`null` : jamais) ; absent là où le monde n'a pas de maison d'aventure. */
+  primes?: (number | null)[];
 }
 
 /** Tout ce qui est lent passe tous les cinq ans, d'un coup. */
@@ -80,6 +84,18 @@ const TENSION = 0.8;
 const DE_CRISE = ORIGINES_D_INSTITUTION.indexOf("crisis");
 const DE_RICHESSE = ORIGINES_D_INSTITUTION.indexOf("wealth");
 const DE_COUTUME = ORIGINES_D_INSTITUTION.indexOf("custom");
+const DES_PRIMES = ORIGINES_D_INSTITUTION.indexOf("bounty");
+
+/** V4-352 (specs/societes.md §11.2) — la maison d'aventure : ce que la ville garde d'une bande chassée, ou d'une bande qui dure. */
+const MAISON = RANG.adventurers_hall;
+const MEMOIRE_DES_PRIMES = 20;
+const BANDE_QUI_DURE = 10;
+/** La chance que le panneau reste, une fois la condition réunie ; deux fois moindre là où un ordre militaire tient déjà les routes. */
+const LE_PANNEAU_RESTE = 0.5;
+const ORDRE_FORT = 0.5;
+const PAR_PRIME = 0.1;
+/** Sans menace, elle perd un vingtième par décennie : deux générations de paix la ferment. */
+const S_USE_EN_PAIX = 0.005;
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
@@ -163,6 +179,43 @@ function porte(state: WorldSimState, monde: MondeSim, i: number, r: number, marg
   return d.commerce === undefined || commerceDe(state, monde, i) >= d.commerce * marge;
 }
 
+/**
+ * V4-352 — Les maisons d'aventure de l'année. Une bande chassée est une prime
+ * payée : la seconde en vingt ans laisse un panneau, les suivantes le
+ * renforcent. Une bande installée depuis dix ans le fait naître aussi.
+ */
+function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
+  const primes = (s.primes ??= monde.siteIds.map(() => null));
+  const naitre = (i: number, because: string) => {
+    const chance = LE_PANNEAU_RESTE * (forceDe(state, i, "military_order") >= ORDRE_FORT ? 0.5 : 1);
+    if (tirage(graine, i, 60) < chance) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit);
+  };
+  const fin = journal.length;
+  for (let q = t.debutDuJournal; q < fin; q++) {
+    const e = journal[q];
+    if (e.kind !== "band" || e.end !== "detruite") continue;
+    for (const id of [e.siteId, ...e.linkedSiteIds]) {
+      const i = t.indiceDe.get(id) ?? -1;
+      if (i < 0 || !state.sites[i].founded) continue;
+      const avant = primes[i];
+      primes[i] = year;
+      const deja = s.villes[i].find((x) => x[0] === MAISON);
+      if (deja) deja[1] = Math.min(1, deja[1] + PAR_PRIME);
+      else if (primesPourUneMaison(monde.guilde) === 1 || (avant !== null && year - avant <= MEMOIRE_DES_PRIMES)) naitre(i, idOf(e));
+    }
+  }
+  if ((year - state.startYear) % PAS_LENT !== 0) return;
+  for (const b of state.bandes ?? []) {
+    if (!pille(b) || year - b.naissance < BANDE_QUI_DURE) continue;
+    // Sa ville d'origine seulement : c'est elle que la bande n'a pas quittée ; ses voisines attendent d'en avoir chassé deux.
+    const i = b.origine;
+    if (state.sites[i].founded && !s.villes[i].some((x) => x[0] === MAISON)) naitre(i, idOf(evenementDeBande(b, monde, null, null)));
+  }
+}
+
+/** Une bande vit encore sur les routes de la ville `i` : sa maison a de quoi faire. */
+const menacee = (state: WorldSimState, i: number): boolean => (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)));
+
 export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
   const s = state.societe;
   if (s === undefined) return;
@@ -203,6 +256,9 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
     }
   }
 
+  const maisons = maisonPermise(monde.guilde);
+  if (maisons) stepMaisons(state, s, year, graine, monde, t, journal, emit);
+
   // 3. Tous les cinq ans : elles grandissent, s'usent, finissent, et d'autres naissent d'un terreau.
   if ((year - state.startYear) % PAS_LENT !== 0) return;
   for (let i = 0; i < n; i++) {
@@ -213,6 +269,13 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
     for (let q = liste.length - 1; q >= 0; q--) {
       const x = liste[q];
       const r = x[0];
+      if (r === MAISON) {
+        // V4-352 : baissé, le réglage ne supprime rien ; la maison attend, et personne ne la voit.
+        if (!maisons) continue;
+        if (miserable || !menacee(state, i)) x[1] -= PAS_LENT * (miserable ? 3 * S_USE : S_USE_EN_PAIX);
+        if (x[1] < OUBLI) finir(i, x, miserable ? "misery" : "neglect", []);
+        continue;
+      }
       let vive = false;
       /** La loi du royaume qui s'y oppose, s'il y en a une. */
       let contre = -1;
@@ -246,7 +309,8 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
 export function societeDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): SocietePresente {
   return {
     classes: enCentiemes(classesDeLaVille(state, monde, i, enGuerre)),
-    institutions: [...(state.societe?.villes[i] ?? [])]
+    institutions: (state.societe?.villes[i] ?? [])
+      .filter((x) => x[0] !== MAISON || maisonPermise(monde.guilde))
       .sort((a, b) => b[1] - a[1] || a[0] - b[0])
       .map(([r, force, since, origine]) => ({ key: CLES_D_INSTITUTIONS[r], since, force: Math.max(1, Math.round(10 * force)), origin: ORIGINES_D_INSTITUTION[origine] })),
   };

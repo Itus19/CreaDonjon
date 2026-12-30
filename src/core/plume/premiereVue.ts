@@ -151,7 +151,8 @@ export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; en
 
 // --- un lieu ---------------------------------------------------------------------
 
-const RANG: Readonly<Record<SettlementWealth, Axes["rang"]>> = { modeste: "modeste", correcte: "correct", reputee: "repute" };
+/** Le rang d'un lieu, de la richesse que le moteur lui prête : déduit, jamais stocké. */
+export const RANG: Readonly<Record<SettlementWealth, Axes["rang"]>> = { modeste: "modeste", correcte: "correct", reputee: "repute" };
 
 export interface LieuVu {
   id: string;

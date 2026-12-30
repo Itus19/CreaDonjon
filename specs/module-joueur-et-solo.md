@@ -215,6 +215,8 @@ Un échange est un tour court : il s'annule comme un tour.
 | Le commerce | `trade` | le lieu a une carte ou le PNJ vend quelque chose |
 | Du travail | `quest` | le PNJ n'est pas fermé au personnage ; ce qu'il a vraiment à offrir ne se lit pas dans la liste |
 | Ce qu'on dit de moi | `me` | le PNJ a entendu au moins une rumeur sur le personnage (ADR 0136) |
+| J'ai quelque chose pour toi | `offer`, puis `fact-<sorte>-<id>` | le personnage sait au moins un fait qui peut valoir (V4-275, `specs/reputation.md` §9) ; la sous-liste ne passe aucun tour |
+| Demander une faveur | `ask`, puis `ask-<demande>` | le personnage a du renom auprès d'un groupe de cette personne |
 | Une entité | `ent-<id>` | le personnage la connaît de nom (`entity_discoveries`) **et** elle entre dans les cercles du PNJ |
 
 - Une entité est un sujet quel que soit son type (personne, lieu, faction, objet) : pas de famille par type.
