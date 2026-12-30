@@ -1,3 +1,4 @@
+import { laPlusAncienne } from "./grammaire";
 import type { Rng } from "../dice/rng";
 import { XP_LEVEL_THRESHOLDS } from "../rules/experience";
 import type { FamilleDeDenree } from "../economie/familles";
@@ -106,7 +107,14 @@ export const TOUCHES_MAX = 2;
 
 /** Au plus `combien` touches : jamais deux du même sens ni de la même cause, ni celles de la fois d'avant. */
 export function tirerLesTouches(p: { vraies: ReadonlySet<string>; dejaDits: ReadonlySet<string>; combien: number; rng: Rng }): Deduction[] {
-  let reste = deduire(p.vraies).filter((d) => !p.dejaDits.has(d.champ));
+  const possibles = deduire(p.vraies);
+  let reste = possibles.filter((d) => !p.dejaDits.has(d.champ));
+  if (reste.length === 0) {
+    // Tout a déjà été senti : le plus ancien revient, jamais ce qu'on vient de lire.
+    const derniers = new Set([...p.dejaDits].slice(-TOUCHES_MAX));
+    const anciens = possibles.filter((d) => !derniers.has(d.champ));
+    if (anciens.length > 0) reste = [laPlusAncienne(anciens, (d) => d.champ, p.dejaDits)];
+  }
   const prises: Deduction[] = [];
   while (reste.length > 0 && prises.length < Math.min(p.combien, TOUCHES_MAX)) {
     const d = reste[p.rng.nextInt(reste.length)]!;

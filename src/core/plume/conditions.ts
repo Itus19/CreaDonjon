@@ -1,4 +1,5 @@
 import type { Maniere, Ton } from "../rules/repliques";
+import type { DeedKind } from "../reputation/natures";
 import type { Lighting } from "../rules/scene";
 import type { Taille } from "../rules/tailles";
 import type { WeatherCue } from "../weather/perceived";
@@ -70,6 +71,9 @@ export interface Axes {
   /** Le type des dégâts d'un coup, et l'état qu'il laisse (V4-313) : les clés des règles. */
   degats: TypeDeDegats;
   etat: EtatDuCombat;
+  /** Ce que le récit se rappelle (V4-311) : l'acte du personnage, et le monde qu'il y a depuis la dernière visite. */
+  acte: DeedKind;
+  flot: "plus" | "moins";
   /** La route (V4-315) : ce qu'on traverse, qui y passe, et le temps qu'il a fait sur tout le voyage. */
   terrain: TravelTerrain;
   trafic: CranDuTrafic;
@@ -148,6 +152,11 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   grandeur: { petit: true, moyen: true, grand: true },
   vise: { aucune: true, personne: true, chose: true, lieu: true, objet: true },
   epreuve: { corps: true, mains: true, parole: true, bete: true, spectacle: true, soin: true, savoir: true, echange: true },
+  acte: {
+    meurtre: true, agression: true, vol: true, escroquerie: true, menace: true, trahison: true, profanation: true, sauvetage: true, guerison: true, charite: true,
+    protection: true, service_rendu: true, complot_dejoue: true, clemence: true, liberation: true, monstre_vaincu: true, victoire: true, prodige: true, humiliation: true,
+  },
+  flot: { plus: true, moins: true },
   degats: {
     acid: true, bludgeoning: true, cold: true, fire: true, force: true, lightning: true, necrotic: true, piercing: true, poison: true, psychic: true, radiant: true,
     slashing: true, thunder: true,

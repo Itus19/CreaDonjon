@@ -5,7 +5,7 @@ import { accordableDe, pluriel, pronom, type Accordable } from "./accord";
 import { conditionsVraies, estUneCondition, type EtatDuCombat, type Situation, type TypeDeDegats } from "./conditions";
 import { situationDuFait, type Circonstance, type FaitNarrable, type Ref } from "./fait";
 import { grammairesParPersonne } from "./gesteDuPersonnage";
-import { developper, type Demande, type Developpee } from "./grammaire";
+import { developper, enMemoire, retenir, type Demande, type Developpee } from "./grammaire";
 import { INDISPENSABLE, LONGUEURS, planifier, sEnchaine, attaqueDe, type ElementDuRecit } from "./plan";
 import type { SymboleDuCombat } from "./symboles";
 import { TOURNURES_DU_COMBAT } from "@/src/i18n/plume";
@@ -256,7 +256,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
   const plan = planifier(elements, { longueur, seFondent: (x, y) => x.lien?.vers === y.id || y.lien?.vers === x.id });
 
   const grammaire = GRAMMAIRES[c.personne];
-  const dejaDites = new Set(c.dejaDites ?? []);
+  const dejaDites = enMemoire(c.dejaDites ?? []);
   const nommees = new Map<string, string>();
   let personnageDit = false;
   const phrases: string[] = [];
@@ -288,7 +288,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
     };
     const dit = developper(grammaire, demande);
     if (!dit) return null;
-    for (const x of dit.tournures) dejaDites.add(x);
+    for (const x of dit.tournures) retenir(dejaDites, x);
     tournures.push(...dit.tournures);
     for (const r of [d.qui, d.cible]) if (r) nommees.set(r.id, base(r.nom));
     if (sujet && dit.texte.includes(sujet)) personnageDit = true;
