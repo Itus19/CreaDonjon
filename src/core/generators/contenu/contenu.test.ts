@@ -81,6 +81,17 @@ describe("contenu fourni des générateurs (V4-259)", () => {
     }
   });
 
+  it("donne à chaque espèce des règles un onglet, et des sons à elle (V4-318)", () => {
+    const species = (srd as unknown as { Species: { index: string }[] }).Species;
+    const cultures = GENERATOR_TOOLS.find((t) => t.key === "noms")!.sections.map((s) => s.key.replace("noms-", ""));
+    expect(cultures).toHaveLength(species.length);
+    const debuts = cultures.flatMap((c) => tableFournie(`debuts-${c}`)!.entries.map((e) => e.text));
+    const familles = cultures.flatMap((c) => tableFournie(`familles-${c}`)!.entries.map((e) => e.text));
+    expect(familles.filter((f, i) => familles.indexOf(f) !== i)).toEqual([]);
+    // Un début partagé reste une exception entre deux peuples voisins (Gar, Nor, Cor…), jamais une habitude.
+    expect(debuts.filter((d, i) => debuts.indexOf(d) !== i).length).toBeLessThanOrEqual(5);
+  });
+
   it("ne cite au butin que des fiches du SRD, à leur rareté", () => {
     const paliers: Record<string, string> = { Common: "commun", Uncommon: "peu-commun", Rare: "rare", "Very Rare": "tres-rare", Legendary: "legendaire" };
     const { "Magic-Items": magiques, Equipment: equipement } = srd as unknown as Record<string, { index: string; rarity: { name: string } }[]>;

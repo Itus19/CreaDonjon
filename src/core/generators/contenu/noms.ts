@@ -5,10 +5,11 @@ import { table, tableParPalier } from "./ecrire";
  * V4-259 — Le contenu fourni de l'outil « Noms ». Un prénom se compose d'un
  * début, parfois d'un milieu, et d'une fin qui porte le genre : les débuts et
  * les milieux finissent par une consonne, les milieux et les fins commencent
- * par une voyelle, pour que tout se recolle sans lettre de liaison.
+ * par une voyelle, pour que tout se recolle sans lettre de liaison. V4-318 :
+ * les neuf espèces des règles 2024, chacune avec ses sons.
  */
 
-const CULTURES = ["humain", "elfe", "nain", "halfelin"] as const;
+const CULTURES = ["humain", "elfe", "nain", "halfelin", "gnome", "drakeide", "goliath", "orc", "tieffelin"] as const;
 
 export const SECTIONS_NOMS: readonly GeneratorData[] = CULTURES.map((c) => ({
   key: `noms-${c}`,
@@ -179,5 +180,195 @@ export const TABLES_NOMS = [
       Rit-sous-Cape
       Tarte-au-Bord
       Point-Pressé`,
+  ),
+  // Des sons qui claquent et qui pétillent.
+  table("debuts-gnome", mots("Bimb Bizz Clic Dabb Fizz Fnip Gimbl Glimm Jebb Kipp Nackl Nodd Orbl Picc Quibb Rizz Snick Tock Wizz Zapp")),
+  table("milieux-gnome", mots("ib er ol ick")),
+  tableParPalier("fins-gnome", {
+    masculin: mots("o in us elin oc ander ibus"),
+    feminin: mots("a ette ina ille enne ola ouille"),
+    neutre: mots("i el ou et iz ey"),
+  }),
+  table(
+    "familles-gnome",
+    `
+      Trois-Rouages
+      Ressort-Caché
+      Bout-de-Ficelle
+      Fume-Alambic
+      Presque-Fini
+      Vis-de-Travers
+      Lunette-Fêlée
+      Terrier-Profond
+      Souffle-Bougie
+      Mille-Tiroirs
+      Petit-Tonnerre
+      Poche-Percée
+      Boussole-Folle
+      Recolle-Tout
+      Lanterne-Verte
+      Tinte-Clochette
+      Doigts-Brûlés
+      Sept-Brevets
+      Blaireau-Savant
+      Clef-Perdue
+      Écureuil-Pensif
+      Une-Dernière-Fois
+      Grain-de-Poivre
+      Horloge-en-Avance
+      Gratte-Racine
+      Plan-B`,
+  ),
+  // Des sons rauques, qui sifflent et raclent.
+  table("debuts-drakeide", mots("Akr Azh Bharr Drax Essk Ghar Ixh Jarx Khorr Medr Nazh Orth Phrax Rhaz Skarr Sorr Tazh Vrak Xarr Zeth")),
+  table("milieux-drakeide", mots("az or ix ash ur")),
+  tableParPalier("fins-drakeide", {
+    masculin: mots("ax osh ak or azur ekk ithar"),
+    feminin: mots("assa ixa iri ysha ara esh inna"),
+    neutre: mots("ir az ul exis ahn oth"),
+  }),
+  table(
+    "familles-drakeide",
+    `
+      Écaille-Ternie
+      Premier-Souffle
+      Braise-Ancienne
+      Griffe-Patiente
+      Serment-d'Airain
+      Crête-Haute
+      Mue-d'Automne
+      Garde-Couvée
+      Cendre-Bleue
+      Croc-de-Bronze
+      Aile-Absente
+      Longue-Lignée
+      Gorge-de-Givre
+      Éclair-Contenu
+      Coquille-d'Or
+      Venin-Doux
+      Parole-Pesée
+      Sang-de-Wyrm
+      Tient-la-Porte
+      Œil-de-Cuivre
+      Neuf-Aïeules
+      Sans-Trésor
+      Fumée-Basse
+      Échine-Droite
+      Roche-Tiède
+      Dernier-Œuf`,
+  ),
+  // Des voyelles larges, faites pour porter d'une crête à l'autre.
+  table("debuts-goliath", mots("Aum Baug Dour Gaunt Haur Ikul Kaoth Keol Kuon Laum Mauk Naol Orov Paoth Rauk Taum Thaun Uthal Vaom Wauk")),
+  table("milieux-goliath", mots("ak ul om ath")),
+  tableParPalier("fins-goliath", {
+    masculin: mots("an oth or akan uk om"),
+    feminin: mots("ia ala une oa aya eth"),
+    neutre: mots("al ai ion u el"),
+  }),
+  table(
+    "familles-goliath",
+    `
+      Porte-Neige
+      Tombe-Deux-Fois
+      Voit-l'Orage
+      Épaule-du-Mont
+      Marche-Pieds-Nus
+      Lance-Rocher
+      Compte-les-Cimes
+      Dort-Debout
+      Mangeur-de-Vent
+      Pas-d'Avalanche
+      Rit-au-Vide
+      Main-de-Pierre
+      Cherche-Sentier
+      Chasse-le-Bouc
+      Haut-Campement
+      Souffle-Blanc
+      Ne-Recule-Pas
+      Dernière-Corde
+      Ombre-Longue
+      Troisième-Essai
+      Cœur-de-Glacier
+      Répare-les-Ponts
+      Garde-Chèvres
+      Plus-Haut-Encore
+      Ciel-Fendu
+      Heurte-Linteau`,
+  ),
+  // Des sons courts et sourds, qui finissent net.
+  table("debuts-orc", mots("Brug Drokh Durg Ghaz Gorz Grukh Hruk Karg Krub Lurg Murg Nagr Orkh Rukh Skug Thokk Urz Vorg Yazg Zurg")),
+  table("milieux-orc", mots("ag ur oz um")),
+  tableParPalier("fins-orc", {
+    masculin: mots("ash ok ar uk og umm"),
+    feminin: mots("a aka ura ekka ishka ola"),
+    neutre: mots("i ush ez o am"),
+  }),
+  table(
+    "familles-orc",
+    `
+      Crâne-Dur
+      Hache-Double
+      Défense-Cassée
+      Loup-Gris
+      Tambour-de-Guerre
+      Marche-Sans-Fin
+      Poing-Fermé
+      Mange-Cendre
+      Sang-Vif
+      Hurle-Tempête
+      Tranche-Joug
+      Peau-de-Fer
+      Feu-de-Camp
+      Longue-Rancune
+      Grande-Gueule
+      Brise-Bouclier
+      Os-Recollé
+      Veille-la-Horde
+      Mâche-Clou
+      Dix-Cicatrices
+      Ventre-Creux
+      Herbe-Rouge
+      Frappe-d'Abord
+      Parle-Ensuite
+      Tente-Noire
+      Presque-Calme`,
+  ),
+  // Des sons d'un vieux latin d'enfer, qui sifflent en fin de mot.
+  table("debuts-tieffelin", mots("Akh Baz Cim Dess Ekr Ker Lev Merr Mord Nem Oss Phel Raz Sam Skam Tar Ther Vel Xer Zar")),
+  table("milieux-tieffelin", mots("ar em is al er")),
+  tableParPalier("fins-tieffelin", {
+    masculin: mots("os ius ion as eth iel"),
+    feminin: mots("ia ora ista elis aia ith"),
+    neutre: mots("is ei yx an or"),
+  }),
+  table(
+    "familles-tieffelin",
+    `
+      Vaine-Promesse
+      Clause-Finale
+      Corne-Brisée
+      Neuvième-Porte
+      Belle-Excuse
+      Encens-Froid
+      Dette-Ancienne
+      Sourire-en-Coin
+      Minuit-Passé
+      Queue-de-Velours
+      Mal-Nommé
+      Cierge-Noir
+      Signe-Ici
+      Rose-de-Soufre
+      Quitte-ou-Double
+      Bonne-Conduite
+      Petit-Scandale
+      Ombre-Polie
+      Sans-Repentir
+      Vin-de-Braise
+      Ni-Ange-ni-Bête
+      Tout-Compte-Fait
+      Miroir-Voilé
+      Haute-Flamme
+      Rature
+      Autre-Chance`,
   ),
 ];

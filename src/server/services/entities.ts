@@ -29,7 +29,7 @@ import { zGeneratorBlockData } from "@/src/core/schemas/blocks/generator";
 import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
 import { getWorldEntityKindOrder } from "@/src/server/repos/worlds";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
-import { insertBlock, insertGeneratorSectionBlockIfMissing, listBlockVisibilityForEntities, listBlocksForEntity, maxDisplayOrder } from "@/src/server/repos/blocks";
+import { type BlockRow, insertBlock, insertGeneratorSectionBlockIfMissing, listBlockVisibilityForEntities, listBlocksForEntity, maxDisplayOrder } from "@/src/server/repos/blocks";
 import { defaultBlockData, defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { Json } from "@/src/types/database";
 import { listEntityGrantsForUser } from "@/src/server/repos/entityGrants";
@@ -415,8 +415,13 @@ export async function deleteEntity(
  * dupliques pour la meme section) restent possibles cote lecture — l'index
  * unique `blocks_generator_section_key_uniq` (migration 20260904150000)
  * et `insertGeneratorSectionBlockIfMissing` sont le vrai garde-fou.
+ *
+ * Rend les blocs de l'entite, ceux qu'on vient d'ajouter compris (V4-318) : les
+ * relire dans la meme page rendrait la reponse d'AVANT l'ajout, Next gardant en
+ * memoire les lectures identiques d'un meme rendu. Un monde neuf ouvrait donc un
+ * outil vide jusqu'au rechargement.
  */
-export async function ensureGeneratorToolsEntity(supabase: TypedClient, worldId: string, createdBy: string): Promise<string> {
+export async function ensureGeneratorToolsEntity(supabase: TypedClient, worldId: string, createdBy: string): Promise<{ entityId: string; blocks: BlockRow[] }> {
   const existing = await findEntityByKind(supabase, worldId, "generateur");
   const entityId = existing
     ? existing.id
@@ -443,8 +448,9 @@ export async function ensureGeneratorToolsEntity(supabase: TypedClient, worldId:
   for (const tool of GENERATOR_TOOLS) {
     for (const section of tool.sections) {
       if (existingKeys.has(section.key)) continue;
-      await insertGeneratorSectionBlockIfMissing(supabase, {
+      const ajoute = await insertGeneratorSectionBlockIfMissing(supabase, {
         entityId,
+        sectionKey: section.key,
         display: defaultBlockDisplay("generator", section.label),
         data: { ...(defaultBlockData("generator") as Record<string, unknown>), key: section.key } as Json,
         displayOrder,
@@ -452,11 +458,12 @@ export async function ensureGeneratorToolsEntity(supabase: TypedClient, worldId:
         visibilityScopeId: null,
         createdBy,
       });
+      if (ajoute) blocks.push(ajoute);
       displayOrder += 1000;
     }
   }
 
-  return entityId;
+  return { entityId, blocks };
 }
 
 /** Une fiche supprimée, avec le nom de qui l'a supprimée (V3.1-143) — `null` si inconnu. */

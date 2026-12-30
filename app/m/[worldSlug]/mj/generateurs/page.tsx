@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { ensureGeneratorToolsEntity } from "@/src/server/services/entities";
-import { resolveGeneratorToolsForEntity } from "@/src/server/services/generators";
+import { resolveGeneratorTools } from "@/src/server/services/generators";
 import GeneratorToolPanel from "@/components/shell/GeneratorToolPanel";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 
@@ -24,8 +24,8 @@ export default async function MjGenerateursPage({ params }: { params: Promise<{ 
   } = await supabase.auth.getUser();
   if (!user) notFound();
 
-  const entityId = await ensureGeneratorToolsEntity(supabase, world.id, user.id);
-  const tools = await resolveGeneratorToolsForEntity(supabase, entityId);
+  const { blocks } = await ensureGeneratorToolsEntity(supabase, world.id, user.id);
+  const tools = resolveGeneratorTools(blocks);
 
   return (
     <div className="flex flex-col gap-4">
