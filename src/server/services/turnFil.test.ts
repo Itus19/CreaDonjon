@@ -396,6 +396,12 @@ describe("V4-226 — la scène dite par le moteur", () => {
     expect(JSON.stringify(withTurnSummaries([geste, dite("a", 2)], null))).not.toMatch(/tournures|arrivee:0/);
     expect(scenes([geste, row({ id: "s", seq: 2, kind: "rule_application", actor: "system", payload: { du_tour: "a", scene: { texte: 3 } } })])).toEqual([null]);
   });
+
+  it("V4-316 — porte les causes d'un détail quand le journal les a gardées, et rien sinon", () => {
+    const avecCauses = row({ id: "s", seq: 2, kind: "rule_application", actor: "system", payload: { source: "presents", du_tour: "a", scene: { texte: "Il fait noir.", tournures: [], moment: { day: 1, hour: 23, minute: 0 }, meteo: null, nouvelles: [], causes: ["la nuit, dedans, sans lumière"] }, changes_text: [] } });
+    expect(withTurnSummaries([geste, avecCauses], null).find((i) => i.kind === "player_action")).toMatchObject({ scene: "Il fait noir.", causes: ["la nuit, dedans, sans lumière"] });
+    expect(withTurnSummaries([geste, dite("a", 2)], null).find((i) => i.kind === "player_action")).not.toHaveProperty("causes");
+  });
 });
 
 describe("V4-313 — le combat raconté", () => {

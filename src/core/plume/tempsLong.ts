@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
 import { dureeDite, majuscule } from "./duree";
 import { momentDuJour } from "../rules/texteDeScene";
 import { TEMPS_DU_VOYAGE } from "../voyage/etat";
@@ -31,6 +31,8 @@ export interface TempsLongADire {
   faits: readonly FaitNarrable[];
   /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
   registre?: RegistreDuRecit;
+  /** V4-316 : `breve`, une phrase de moins. */
+  richesse?: RichesseDeLaPlume;
   dejaDites: readonly string[];
 }
 
@@ -155,7 +157,7 @@ const situationDe = (faits: readonly FaitNarrable[]): SituationDuRecit =>
 /** Une entrée par phrase. Vide : rien de ce tour ne se raconte. */
 export function direLeTempsLong(t: TempsLongADire): GesteDit[] {
   const elements = t.faits.flatMap((f, i) => (LECTURES[f.sorte]?.(f, t.faits) ?? []).map((lu, j): Element => ({ id: `${i}.${j}`, sorte: f.sorte, ...lu })));
-  const { phrases } = planifier(elements, { longueur: longueurVisee(situationDe(t.faits), t.registre), seFondent: () => false });
+  const { phrases } = planifier(elements, { longueur: longueurVisee(situationDe(t.faits), t.registre, t.richesse), seFondent: () => false });
   const dejaDites = new Set(t.dejaDites);
   const pj = accordable(t.nom);
   const dites: GesteDit[] = [];

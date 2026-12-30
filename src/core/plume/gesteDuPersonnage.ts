@@ -1,5 +1,5 @@
 import { aNom, deNom } from "./accord";
-import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
 import { SeededRng } from "../dice/rng";
 import { npcNomme } from "../ai/npcAddressed";
 import { alternative, aPlat, AUTRE_SUJET, CLITIQUES, ENTREPRENDRE, JE, PAS_ENCORE, sansParoles, vide } from "../psyche/gestesDuTour";
@@ -248,7 +248,7 @@ export interface GesteDit {
 }
 
 /** Une entrée par geste, son issue à la suite. */
-export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; registre?: RegistreDuRecit | undefined; dejaDites: ReadonlySet<string> }): GesteDit[] {
+export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; registre?: RegistreDuRecit | undefined; richesse?: RichesseDeLaPlume | undefined; dejaDites: ReadonlySet<string> }): GesteDit[] {
   const dejaDites = enMemoire(p.dejaDites);
   const grammaire = GRAMMAIRES[g.personne];
   const sujet = g.personne === "il" ? g.nom : g.personne;
@@ -280,8 +280,8 @@ export function direLesGestes(g: GesteADire, p: { graine: number; tour: string; 
     const dits = suite ? [geste, suite] : [geste];
     const tournures = dits.flatMap((d) => d.tournures);
     for (const x of tournures) retenir(dejaDites, x);
-    // Un jet sobre tient en une phrase (V4-308) : « Tu forces la porte : l'effort paie. » Un nom propre garde sa majuscule.
-    if (suite && longueurVisee("jet", p.registre) === 1 && !cite && !/[.!?:] /.test(geste.texte) && !suite.texte.includes(" : ")) {
+    // Un jet sobre, ou bref (V4-316), tient en une phrase (V4-308) : « Tu forces la porte : l'effort paie. » Un nom propre garde sa majuscule.
+    if (suite && longueurVisee("jet", p.registre, p.richesse) === 1 && !cite && !/[.!?:] /.test(geste.texte) && !suite.texte.includes(" : ")) {
       const fin = suite.texte.startsWith(sujet) ? suite.texte : suite.texte[0]!.toLocaleLowerCase("fr") + suite.texte.slice(1);
       return [{ texte: `${majuscule(geste.texte).replace(/\.$/, "")} : ${fin}`, tournures }];
     }

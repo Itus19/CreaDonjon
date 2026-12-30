@@ -257,6 +257,8 @@ Un tour où rien ne bouge n'a toujours pas de texte.
 
 En place depuis V4-308 : le réglage est `recit.registre_plume` (âpre par défaut), à part du champ libre `registre`, la consigne du modèle. `sobre` n'a pas de condition : c'est le repli de tout symbole sans tournure du ton. Un voyage demande une phrase de plus que prévu, parce que son résumé en a trois (V4-315). Le récapitulatif, les paroles entendues et les répliques gardent un seul ton.
 
+**Les réglages** (V4-316) : la longueur « courte » (`recit.richesse_plume: breve`) retire une phrase à chaque ligne du tableau, une au moins, et tait les touches sensibles (§5). `recit.causes_plume` montre leur cause sous la scène. Le tour d'exemple de l'écran (`apercu.ts`) passe par la vraie plume, dans le navigateur.
+
 ## 9. Les voix (V4-309, V4-310)
 
 Une réplique passe par `segmenter`, qui la découpe en **segments** `{ texte, protege }` avant tout filtre. Sont protégés, et sortent tels quels : les noms que le moteur connaît (la personne, les entités, les sujets de conversation, l'endroit où elle renvoie), les nombres en chiffres ou en lettres avec leur pièce (« 4 pc »), et tout mot à majuscule au milieu d'une phrase ou suivi d'un autre. Limite connue : un nom d'un seul mot, en tête de phrase et absent du wiki, n'est pas reconnu.

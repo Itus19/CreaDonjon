@@ -1,6 +1,6 @@
 import { deriveSeed } from "../worldgen/seed";
 import { SeededRng } from "../dice/rng";
-import type { RecitPersonne, RegistreDuRecit } from "../campaigns/recit";
+import type { RecitPersonne, RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
 import { accordableDe, pluriel, pronom, type Accordable } from "./accord";
 import { conditionsVraies, estUneCondition, type EtatDuCombat, type Situation, type TypeDeDegats } from "./conditions";
 import { situationDuFait, type Circonstance, type FaitNarrable, type Ref } from "./fait";
@@ -29,6 +29,8 @@ export interface CombatADire {
   crue: boolean;
   /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
   registre?: RegistreDuRecit;
+  /** V4-316 : `breve`, une phrase de moins. */
+  richesse?: RichesseDeLaPlume;
   /** Dans l'ordre où ils sont arrivés. */
   faits: readonly FaitNarrable[];
   dejaDites?: readonly string[];
@@ -254,7 +256,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
   const elements = lireLesFaits(c);
   // « Le combat est fini » seul ne raconte rien.
   if (elements.length === 0) return null;
-  const longueur = longueurVisee("combat", c.registre) + (elements.some((e) => e.sorte === "fin") ? 1 : 0);
+  const longueur = longueurVisee("combat", c.registre, c.richesse) + (elements.some((e) => e.sorte === "fin") ? 1 : 0);
   const plan = planifier(elements, { longueur, seFondent: (x, y) => x.lien?.vers === y.id || y.lien?.vers === x.id });
 
   const grammaire = GRAMMAIRES[c.personne];

@@ -8,7 +8,7 @@ import { VOIX_ECRITES, type VoixEcrites } from "../plume/voix";
  * thèmes durs, coupés par défaut comme elles. Il vit dans
  * `campaigns.table_settings.recit` (jsonb, aucune migration) et ne voyage
  * que jusqu'à la consigne du modèle : le moteur n'en lit rien, sauf ce que
- * la plume lit pour écrire : `personne`, `voix` (V4-309), `registre_plume` (V4-308) et `violence_crue`.
+ * la plume lit pour écrire : `personne`, `voix` (V4-309), `registre_plume` (V4-308), `richesse_plume` et `causes_plume` (V4-316), et `violence_crue`.
  *
  * V3.2-174 — Chaque contenu mature a un ton préréglé (`MATURE_TONES` :
  * pudique, romancé, cru) qui choisit une consigne écrite d'avance
@@ -41,6 +41,10 @@ export type RecitPersonne = (typeof RECIT_PERSONNES)[number];
 /** V4-308 — Le ton du texte que le moteur écrit lui-même (`specs/plume-du-moteur.md` §8). Le champ libre `registre` reste la consigne du modèle. */
 export const REGISTRES_DU_RECIT = ["sobre", "apre", "soutenu"] as const;
 export type RegistreDuRecit = (typeof REGISTRES_DU_RECIT)[number];
+
+/** V4-316 — Combien la plume en dit : `breve` retire une phrase à chaque longueur visée et tait ce qui se sent ; les faits restent. */
+export const RICHESSES_DE_LA_PLUME = ["breve", "detaillee"] as const;
+export type RichesseDeLaPlume = (typeof RICHESSES_DE_LA_PLUME)[number];
 
 /** Bornes de colonne : de quoi écrire une page de consignes, pas un roman. */
 export const REGISTRE_MAX = 2000;
@@ -78,6 +82,10 @@ export interface RecitSettings {
   voix: VoixEcrites;
   /** V4-308 — le ton de la plume du moteur. Vaut à tous les crans. */
   registre_plume: RegistreDuRecit;
+  /** V4-316 — la longueur de la plume du moteur. */
+  richesse_plume: RichesseDeLaPlume;
+  /** V4-316 — sous la scène, pourquoi elle a le droit de dire un détail sensible (« la nuit, dedans, sans lumière »). Coupé par défaut. */
+  causes_plume: boolean;
   /** Le ton général, en texte libre : la consigne du modèle. */
   registre: string;
   /** Coupé par défaut. Allumé, `style_intime` rejoint la consigne. */
@@ -110,6 +118,8 @@ export const DEFAULT_RECIT: RecitSettings = {
   voix: "marquees",
   // Celui du réglage « Récit » de l'auteur, `REGISTRE_PAR_DEFAUT`.
   registre_plume: "apre",
+  richesse_plume: "detaillee",
+  causes_plume: false,
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
   ton_intime: DEFAULT_MATURE_TONE,
@@ -130,6 +140,8 @@ export const zRecitPatch = z
     personne: z.enum(RECIT_PERSONNES).optional(),
     voix: z.enum(VOIX_ECRITES).optional(),
     registre_plume: z.enum(REGISTRES_DU_RECIT).optional(),
+    richesse_plume: z.enum(RICHESSES_DE_LA_PLUME).optional(),
+    causes_plume: z.boolean().optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
     ton_intime: zMatureTone.optional(),
@@ -164,6 +176,8 @@ export function parseRecit(raw: unknown): RecitSettings {
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
     voix: z.enum(VOIX_ECRITES).safeParse(source.voix).data ?? DEFAULT_RECIT.voix,
     registre_plume: z.enum(REGISTRES_DU_RECIT).safeParse(source.registre_plume).data ?? DEFAULT_RECIT.registre_plume,
+    richesse_plume: z.enum(RICHESSES_DE_LA_PLUME).safeParse(source.richesse_plume).data ?? DEFAULT_RECIT.richesse_plume,
+    causes_plume: source.causes_plume === true,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
     ton_intime: lireTon(source.ton_intime),
@@ -185,6 +199,8 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     personne: patch.personne ?? current.personne,
     voix: patch.voix ?? current.voix,
     registre_plume: patch.registre_plume ?? current.registre_plume,
+    richesse_plume: patch.richesse_plume ?? current.richesse_plume,
+    causes_plume: patch.causes_plume ?? current.causes_plume,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
     ton_intime: patch.ton_intime ?? current.ton_intime,

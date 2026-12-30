@@ -8,6 +8,7 @@ import type { FilItem, SceneView } from "@/lib/solo/types";
 import { factSansIssue } from "@/src/core/rules/rollFactDisplay";
 import AnnulerTour from "@/components/solo/AnnulerTour";
 import CarteQuete, { type ContexteReponseQuete } from "@/components/solo/CarteQuete";
+import CausesDuDetail from "@/components/solo/CausesDuDetail";
 import OffreDuFil from "@/components/solo/OffreDuFil";
 import { lierRecit, type FicheConnue } from "@/src/core/linker/recit";
 
@@ -226,11 +227,14 @@ function FaitDuMoteur({ fait }: { fait: string }) {
 }
 
 /** V4-226 — la scène dite par le moteur : le liseré de la narration, dont elle tient la place, au corps des faits. */
-function SceneDite({ texte }: { texte: string }) {
+function SceneDite({ texte, causes }: { texte: string; causes?: string[] | undefined }) {
   return (
-    <p className="max-w-[110ch] border-l-2 border-accent pl-3 text-sm leading-relaxed text-ink">
-      <TexteLie texte={texte} />
-    </p>
+    <div className="flex max-w-[110ch] flex-col gap-0.5 border-l-2 border-accent pl-3">
+      <p className="text-sm leading-relaxed text-ink">
+        <TexteLie texte={texte} />
+      </p>
+      {causes && <CausesDuDetail causes={causes} />}
+    </div>
   );
 }
 
@@ -238,7 +242,7 @@ function PlayerActionRow({ item, sansRecit, montrerScene }: { item: Extract<FilI
   return (
     <>
       <p className={`${BULLE_JOUEUR} text-sm text-ink`}>{item.text}</p>
-      {montrerScene && item.scene && <SceneDite texte={item.scene} />}
+      {montrerScene && item.scene && <SceneDite texte={item.scene} causes={item.causes} />}
       {/* V4-225 : sans récit, ce sont les faits du moteur, dans l'ordre où il les a écrits, qui disent le tour. */}
       {sansRecit && item.facts.map((fait, i) => <FaitDuMoteur key={i} fait={fait} />)}
     </>
@@ -273,7 +277,7 @@ function RollRow({ item, montrerIssue, montrerScene }: { item: Extract<FilItem, 
           </ul>
         )}
       </div>
-      {montrerScene && item.scene && <SceneDite texte={item.scene} />}
+      {montrerScene && item.scene && <SceneDite texte={item.scene} causes={item.causes} />}
     </>
   );
 }

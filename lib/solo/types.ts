@@ -404,7 +404,7 @@ export type FilItem =
       /** V4-18 : le récit s'est arrêté en route ; `tourId` sert à le redemander. Absent pour un récit entier. */
       coupe?: { raison: "delai" | "echec"; tourId: string | null };
     }
-  | { id: string; seq: number; createdAt: string; kind: "player_action"; text: string; facts: string[]; /** V4-226 : la scène dite par le moteur, quand aucun récit n'a raconté ce tour. */ scene?: string }
+  | { id: string; seq: number; createdAt: string; kind: "player_action"; text: string; facts: string[]; /** V4-226 : la scène dite par le moteur, quand aucun récit n'a raconté ce tour. */ scene?: string; /** V4-316 : pourquoi elle dit ce qui se sent, si le réglage le montre. */ causes?: string[] }
   | {
       id: string;
       seq: number;
@@ -413,6 +413,8 @@ export type FilItem =
       facts: string[];
       /** V4-226 : la scène dite par le moteur, quand aucun récit n'a raconté ce tour. */
       scene?: string;
+      /** V4-316 : pourquoi elle dit ce qui se sent, si le réglage le montre. */
+      causes?: string[];
       total: number | null;
       verdict: "success" | "fail" | null;
       trace: TraceStep[];

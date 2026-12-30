@@ -56,17 +56,20 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
 }
 
 /** V4-226 — la scène que le moteur a dite de chaque tour, tant qu'aucun récit ne l'a raconté : le récit la remplace. */
-function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, string> {
-  const out = new Map<string, string>();
+function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, { scene: string; causes?: string[] }> {
+  const out = new Map<string, { scene: string; causes?: string[] }>();
   for (const e of events) {
     const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; combat_de?: unknown; avant_le_combat?: unknown; scene?: unknown } | null) : null;
     // V4-313 : le combat raconté d'un geste, puis la scène du même tour quand le combat vient de finir.
     const geste = payload?.du_tour ?? payload?.combat_de;
     if (typeof geste !== "string" || racontes.has(geste)) continue;
-    const texte = payload?.combat_de ? texteDuCombat(payload) : lireLaSceneDite(payload?.scene)?.texte;
+    const dite = payload?.combat_de ? null : lireLaSceneDite(payload?.scene);
+    const texte = payload?.combat_de ? texteDuCombat(payload) : dite?.texte;
+    const deja = out.get(geste);
     // V4-315 : la route coupée par une embuscade se lit avant les coups.
-    const suite = payload?.avant_le_combat ? [texte, out.get(geste)] : [out.get(geste), texte];
-    if (texte) out.set(geste, suite.filter(Boolean).join(" "));
+    const suite = payload?.avant_le_combat ? [texte, deja?.scene] : [deja?.scene, texte];
+    const causes = [...new Set([...(deja?.causes ?? []), ...(dite?.causes ?? [])])];
+    if (texte) out.set(geste, { scene: suite.filter(Boolean).join(" "), ...(causes.length > 0 ? { causes } : {}) });
   }
   return out;
 }
@@ -439,7 +442,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     } else if (!replie) {
       const item = mapSessionEventToFilItem(e);
       const scene = scenes.get(e.id);
-      items.push(scene && (item.kind === "player_action" || item.kind === "roll") ? { ...item, scene } : item);
+      items.push(scene && (item.kind === "player_action" || item.kind === "roll") ? { ...item, ...scene } : item);
     }
     // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
     const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
