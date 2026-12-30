@@ -1104,6 +1104,8 @@ create table affliction_secrets (
 Droits : lecture et écriture par qui mène la partie seulement (`app.is_world_admin` du monde de la partie, ou rôle `gm` de la partie) ; un secret ne se pose que sur un effet de sa partie. Le serveur rejoint le secret aux effets lus (`afflictionsSecretes.ts`, une lecture de plus seulement s'il y a un déguisement) ; un geste lancé par une joueuse ne voit que le déguisement, et le mal avance au prochain geste du MJ.
 
 
+**Le savoir vendu (V4-275, sans migration).** Champ optionnel de la scène (`scene_states.state.savoir`, `zRegistreDuSavoir`) : `ventes` (80 au plus), `depenses` (60) et `recettes` (40, clés de règle). Le renom n'y est jamais écrit. L'acheteur retient le fait par `npc_knowledge`, facette `sold:<clé>`.
+
 **Les bêtes et la viande (V4-78, sans migration).** Champs optionnels de la scène (`scene_states.state`) : `betes` (les créatures du combat qui sont des bêtes, leur espèce et leur contrée), `carcasses` (douze au plus : espèce, lieu, jour, kilos restants, peau), et `proie` sur l'esprit d'un combattant qui ne cherche qu'à fuir. Dans le bloc `inventory`, `wild.fresh_until` est le dernier jour où une viande ou un poisson se mange, et l'usage `hide` marque une peau.
 
 **Objets inconnus (V4-95, « Compléter d'abord » de l'auteur, migration `20261217200000_secrets_des_objets_inconnus`).** Une ligne du bloc `inventory` peut porter `identified: false` (objet magique pas encore identifié) et `curse_known: true` (sa malédiction est connue). La ligne ne garde alors que ce qu'on voit de l'objet (son objet de base, ou une apparence : « Fiole au contenu inconnu ») ; sa vraie identité est rangée à part :

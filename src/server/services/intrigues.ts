@@ -1969,6 +1969,35 @@ export async function consignerLesTortsDuPersonnage(
 }
 
 /**
+ * V4-275 — Quelqu'un vient d'apprendre du personnage ce que cache `auteur` :
+ * si cette personne porte un tort dont il est l'auteur sans le savoir, elle le
+ * sait désormais, et sa réponse en naîtra au prochain passage de la ville. Rend
+ * le nombre de torts éclairés. Relevé comme un tort : « Annuler ce tour » le défait.
+ *
+ * Coût, seulement quand un secret se vend à une victime : l'arbre des lieux et
+ * les blocs de la ville ; une écriture et un relevé si un tort s'éclaire.
+ */
+export async function eclairerLesTorts(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; sessionId: string; callerId: string; placeId: string; week: number; victimes: readonly string[]; apprend: string; auteur: string }
+): Promise<number> {
+  const city = await findCity(supabase, p.placeId, await listPartOfRelationsForWorld(supabase, p.worldId));
+  const avant = city ? lireLesTorts(city.wrongs) : null;
+  if (!city || !avant) return 0;
+  let eclaires = 0;
+  const live = avant.live.map((t) => {
+    if (t.authorId !== p.auteur || !p.victimes.includes(t.victimId) || t.knownBy.includes(p.apprend) || t.knownBy.length >= 12) return t;
+    eclaires += 1;
+    return { ...t, knownBy: [...t.knownBy, p.apprend] };
+  });
+  if (eclaires > 0) {
+    const releve = releveDuTour(supabase, { campaignId: p.campaignId, sessionId: p.sessionId, callerId: p.callerId });
+    await ecrireTorts(supabase, { callerId: p.callerId, city, bloc: { ...avant, live }, week: p.week, pages: new Map(), intrigues: [], releve });
+  }
+  return eclaires;
+}
+
+/**
  * V4-237 (specs/intrigues.md §15.4) — Le personnage vu du rattrapage de la
  * ville : revenu d'ailleurs (les suites qui le visent l'ont attendu), sa
  * Perception passive, sa renommée ici et ce que la rumeur apporte à la
