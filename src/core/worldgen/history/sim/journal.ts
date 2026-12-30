@@ -69,7 +69,7 @@ export type Cause =
   /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
   | { kind: "ruine"; because: string[] }
   /** V4-216 — ce qui jette des gens sur les routes : la paix qui licencie, une route riche et mal gardée ; et la bande qui fonde un État. */
-  | { kind: "licenciement" | "route_mal_gardee" | "bande" | "mode_de_vie"; because: string[] }
+  | { kind: "licenciement" | "route_mal_gardee" | "bande" | "mode_de_vie" | "fuite"; because: string[] }
   /**
    * V4-231 — un État qui vacille (une sécession, un soulèvement, un
    * effondrement) : le terme qui pesait le plus sur sa stabilité et, s'il était
@@ -105,6 +105,8 @@ export type Cause =
   | { kind: "pacte"; because: string[] }
   /** V4-279 — un corps : ce dont il est né (une institution, un édit, deux Églises) ; à sa fin, sa fondation et ce qui l'a défait. */
   | { kind: "corps"; because: string[] }
+  /** V4-338 — l'envers d'une loi : ce qui l'a fait tomber, quand un fait de l'année le dit. */
+  | { kind: "interdit"; because: string[] }
   /** V4-277 — un régime déplacé par un fait de l'année ; une loi qu'un groupe a obtenue ; ce que vise une demande. */
   | { kind: "regime" | "demande"; because: string[] }
   /**
@@ -217,6 +219,10 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.body}:${event.siteId}`);
     case "kinship_shift":
       return eventId(event.kind, event.year, event.siteId);
+    case "crackdown":
+    case "coming_to_light":
+    case "shadow_feud":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.ban}`);
     case "contest":
       return eventId(event.kind, event.year, `${event.siteId}:${event.group}:${event.law}`);
     case "law_demand":
@@ -336,6 +342,9 @@ export function familleOf(event: HistoryEvent): Famille {
     case "law_demand":
     case "regime_change":
     case "kinship_shift":
+    case "crackdown":
+    case "coming_to_light":
+    case "shadow_feud":
       return "societe";
   }
 }
@@ -379,6 +388,10 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
     case "body_ended":
       return { etats: [], villes: [event.siteId] };
+    case "crackdown":
+    case "coming_to_light":
+    case "shadow_feud":
+      return { etats: [event.stateId], villes: [event.siteId] };
     case "contest":
     case "law_demand":
       return { etats: [event.stateId], villes: [event.siteId] };
@@ -552,6 +565,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
   // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
   if (event.kind === "kinship_shift") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
+  // V4-338 : ce que la loi cachait est l'affaire de sa ville ; ce qui sort au jour après des générations se retient mieux.
+  if (event.kind === "crackdown" || event.kind === "shadow_feud") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.3;
+  if (event.kind === "coming_to_light") return Math.round(((ctx?.estCapitale(event.siteId) ? 1.5 : ctx?.estCite(event.siteId) ? 1 : 0.5) + Math.min(1.5, (event.year - event.since) / 40)) * 100) / 100;
   const { etats, villes } = sujetsDe(event);
   const morts = Math.log10(1 + Math.max(0, mortsDe(event, ctx)));
   const touchees = Math.min(2, villesTouchees(event) / 5);

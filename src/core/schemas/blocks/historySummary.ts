@@ -219,6 +219,8 @@ export const zHistoryPresent = z.object({
    */
   /** V4-337 : la règle de l'envers vaut dans ce monde ; absent : les morceaux d'avant. */
   shadow: z.literal(1).optional(),
+  /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
+  shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))

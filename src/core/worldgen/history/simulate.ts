@@ -1,3 +1,4 @@
+import type { DegreDeLOmbre, TenantDeLOmbre } from "../envers";
 import type { FamilleDeDenree } from "../../economie/familles";
 import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
@@ -164,7 +165,13 @@ export type HistoryEvent =
    * V4-50 — une ville prise mise à sac, le massacre d'une minorité, la purge d'une capitale : l'État qui l'a fait (`null` : la foule), le peuple visé,
    * les morts, les gens partis (personnes) et la ville où ils vont.
    */
-  | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null }
+  | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null; /** V4-338 — l'interdit que vise une purge ou un massacre (`cleDeLInterdit`), là où la règle de l'envers vaut. */ ban?: string }
+  /** V4-338 — une rafle ou un procès : l'interdit visé (`cleDeLInterdit`), son nom si c'est une foi ou un peuple, et ce qui l'a déclenché. */
+  | { kind: "crackdown"; year: number; siteId: string; stateId: string; ban: string; banName: string | null; form: "raid" | "trial"; trigger: "denunciation" | "new_master" | "edict" }
+  /** V4-338 — ce qui était caché sort au jour : la loi est tombée, la ville a changé de maître, ou la garde a lâché. `since` : l'année de l'interdit ; `degree` : d'où il remonte. */
+  | { kind: "coming_to_light"; year: number; since: number; siteId: string; stateId: string; ban: string; banName: string | null; degree: DegreDeLOmbre; reason: "law" | "new_master" | "grip" }
+  /** V4-338 — des règlements de comptes : personne ne juge un litige de l'ombre. */
+  | { kind: "shadow_feud"; year: number; siteId: string; stateId: string; ban: string; tenant: TenantDeLOmbre; deaths: number }
   /** V4-42 — une puissance s'installe près d'une ville et tient sa région (`siteIds`, les vingt premières villes). */
   | { kind: "power_rise"; year: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; siteIds: string[] }
   /** V4-42 — elle finit : tuée (par l'État `stateId` s'il y en a un), endormie ou partie. */
@@ -394,6 +401,9 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   law_demand: 57,
   regime_change: 58,
   kinship_shift: 59,
+  crackdown: 62,
+  coming_to_light: 63,
+  shadow_feud: 64,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

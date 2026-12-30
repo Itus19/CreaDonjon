@@ -1,3 +1,4 @@
+import type { ReglageDeLOmbre } from "../../envers";
 import type { CranDeDiplomatie } from "../../pactes";
 import type { CranDeGuilde } from "../../guilde";
 import type { ReglageDeParente } from "../../parente";
@@ -62,6 +63,8 @@ export interface MondeSim {
   politique?: CranDePolitique;
   /** V4-279 — le réglage du monde ; absent : simple. */
   diplomatie?: CranDeDiplomatie;
+  /** V4-338 — le réglage de l'envers des lois ; absent : simple. */
+  ombre?: ReglageDeLOmbre;
   /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
   parente?: ReglageDeParente;
   /** V4-332 — le réglage du monde ; absent : simple, le travail ne se lit pas. */
@@ -372,6 +375,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
+    ...(world.ombre ? { ombre: world.ombre } : {}),
     ...(world.parente ? { parente: world.parente } : {}),
     ...(world.travail ? { travail: world.travail } : {}),
     ...(world.travail === "alive" ? { secteurs: secteursDuMonde(world, siteIds) } : {}),

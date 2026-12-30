@@ -1,3 +1,5 @@
+import { enversDuResume } from "./envers";
+import { onSeTait } from "./silence";
 import { convoisDuPresent, pactesDuPresent } from "./pactes";
 import { faitsDeLaParente, travailParente } from "./parente";
 import { possedantsDeLHistoire } from "./travail";
@@ -294,6 +296,9 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return Object.keys(f).length === 0 ? [] : [ligne];
   });
 
+  // V4-338 : ce que les trafics versent à la garde, par État, et ce qu'une rafle vient de faire descendre, par ville.
+  const shadows: NonNullable<HistorySummary["present"]>["shadows"] = state.envers && enversDuResume(state, monde);
+
   // V4-44 : qui monte sur chaque trône, et ce qui s'y passe.
   const thrones: NonNullable<HistorySummary["present"]>["thrones"] = state.successions && state.states.flatMap((s, e) => {
     const trone = state.successions!.trones[e];
@@ -308,7 +313,8 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
   const regimes: NonNullable<HistorySummary["present"]>["regimes"] = reg && state.states.flatMap((s, e) => {
     const axes = reg.axes[e];
     if (!s.founded || s.mort !== null || !axes) return [];
-    const contests = reg.contestations[e]!.flatMap(([i, groupe, loi, degre, depuis]) => (degre < 0 || state.politique.maitre[i] !== e ? [] : [[monde.siteIds[i]!, groupe, nomDuGroupe(state, nomsDesPeuples, groupe), loi, degre, depuis] as [string, string, string | null, string, number, number]]));
+    // V4-338 : là où s'opposer est interdit, il ne se montre qu'un murmure, si haut que la colère soit montée.
+    const contests = reg.contestations[e]!.flatMap(([i, groupe, loi, degre, depuis]) => (degre < 0 || state.politique.maitre[i] !== e ? [] : [[monde.siteIds[i]!, groupe, nomDuGroupe(state, nomsDesPeuples, groupe), loi, onSeTait(state, i, e) ? 0 : degre, depuis] as [string, string, string | null, string, number, number]]));
     return [[s.id, [...axes], reg.vestiges[e]!.map((v) => [...v]), contests] as NonNullable<NonNullable<HistorySummary["present"]>["regimes"]>[number]];
   });
 
@@ -399,7 +405,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(shadows && shadows.length > 0 ? { shadows } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

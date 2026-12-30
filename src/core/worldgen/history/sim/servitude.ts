@@ -373,11 +373,14 @@ function assurerLesEtats(state: WorldSimState, s: ServitudeSim, seed: number, t:
   while (s.formes.length < state.states.length) {
     const e = s.formes.length;
     let mere = -1;
+    let fugitifs = false;
     for (let q = t.debutDuJournal; q < journal.length; q++) {
       const ne = journal[q];
       if (ne.kind === "state_birth" && ne.stateId === state.states[e].id && ne.fromStateId !== null) mere = state.states.findIndex((x) => x.id === ne.fromStateId);
+      // V4-338 : l'État que fondent des fugitifs ne tient personne.
+      if (ne.kind === "state_birth" && ne.stateId === state.states[e].id) fugitifs = journal.slice(t.debutDuJournal).some((x) => x.kind === "band" && x.band === "fugitifs" && x.end === "seigneur" && ne.cause !== undefined && "because" in ne.cause && ne.cause.because.includes(idOf(x)));
     }
-    s.formes.push(mere >= 0 && mere < e ? [...s.formes[mere]] : loiDeLEtat(state, seed, t.indiceDe, e));
+    s.formes.push(fugitifs ? FORMES_DE_SERVITUDE.map(() => INTERDITE) : mere >= 0 && mere < e ? [...s.formes[mere]] : loiDeLEtat(state, seed, t.indiceDe, e));
   }
 }
 
@@ -480,8 +483,8 @@ function forceDuPillage(state: WorldSimState, i: number): number {
 function enlever(state: WorldSimState, s: ServitudeSim, year: number, monde: MondeSim): void {
   const pop = state.population.pop;
   for (const b of state.bandes ?? []) {
-    // Les contrebandiers font passer des marchandises : ils n'enlèvent personne.
-    if (!pille(b) || b.genre === "contrebandiers") continue;
+    // Les contrebandiers font passer des marchandises, les fugitifs sortent des fers : ils n'enlèvent personne.
+    if (!pille(b) || b.genre === "contrebandiers" || b.genre === "fugitifs") continue;
     const villes = [b.origine, ...b.liens].filter((i) => state.sites[i].founded);
     let marche = -1;
     for (const i of villes) if ((acheteuse(state, s, i) || marcheDe(state, monde, i) !== "none") && (marche < 0 || pop[i] > pop[marche])) marche = i;

@@ -2,7 +2,7 @@ import type { FamilleDeDenree } from "../economie/familles";
 import { politiquesDeLaVille, type SettlementBlockData } from "../schemas/blocks/settlement";
 import { cransPerdus, DEGRES, tortDe } from "./contestation";
 import { cranDeLaReprobation, jugeDeLaVille, jugementPropre, ORDINAIRES, porteSesValeurs, PRATIQUES, reprobationLegere, type Pratique, type PratiqueDef } from "./coutumes";
-import { cleDeLInterdit, degreDeLOmbre, enversDe, interditsDe, pressionDe, rangDuDegre, type DegreDeLOmbre, type Envers, type GenreDInterdit, type LienDeLEnvers, type VilleDeLEnvers } from "./envers";
+import { cleDeLInterdit, degreDeLOmbre, enversDe, interditsDe, plusBas, pressionDe, rangDuDegre, type DegreDeLOmbre, type Envers, type GenreDInterdit, type LienDeLEnvers, type VilleDeLEnvers } from "./envers";
 import { groupesDe, villeDuPresent, type Groupe } from "./groupes";
 import { usagesDeLIntime } from "./intime";
 import { loiDeLaVille } from "./loi";
@@ -96,6 +96,7 @@ export function villeDeLEnversDeLaPage(s: SettlementBlockData, autour: AutourDeL
     asservis: present.asservis,
     grief: griefDeLaPage(s, groupes, present.valeurs),
     contrebandiers: (h?.bands ?? []).some((b) => b.genre === "contrebandiers"),
+    fugitifs: (h?.bands ?? []).some((b) => b.genre === "fugitifs"),
     port: s.townFeatures?.port === true,
     liens: autour.liens ?? [],
   };
@@ -114,7 +115,12 @@ export function enversDeLaPage(s: SettlementBlockData): ReadonlyMap<string, Enve
   const lus = DEJA_LUS.get(s);
   if (lus) return lus;
   const v = villeDeLEnversDeLaPage(s);
-  const tous = new Map(interditsDe(v).map((i) => [cleDeLInterdit(i), enversDe(v, i)]));
+  const raflees = new Set(s.history_present.shadow.raided ?? []);
+  const tous = new Map(interditsDe(v).map((i) => {
+    const [cle, e] = [cleDeLInterdit(i), enversDe(v, i)];
+    // V4-338 : une rafle fait descendre d'un degré pour dix ans.
+    return [cle, raflees.has(cle) ? { ...e, degre: plusBas(e.degre, v.population) } : e] as const;
+  }));
   DEJA_LUS.set(s, tous);
   return tous;
 }

@@ -89,6 +89,8 @@ export interface VilleDeLEnvers {
   grief: number;
   /** Une bande de contrebandiers tient un de ses chemins. */
   contrebandiers: boolean;
+  /** V4-338 : un village de fugitifs vit sur un de ses chemins. */
+  fugitifs?: boolean;
   port: boolean;
   liens: readonly LienDeLEnvers[];
 }
@@ -319,6 +321,12 @@ export function degreDeLOmbre(pression: number, population: number): DegreDeLOmb
   return degre === "district" && population <= AMES_D_UN_QUARTIER ? "front" : degre;
 }
 
+/** Un degré plus bas dans l'ombre : ce que fait une rafle, ou une loi qui se serre. Une petite ville n'a toujours pas de quartier. */
+export function plusBas(d: DegreDeLOmbre, population: number): DegreDeLOmbre {
+  const suivant = DEGRES_DE_L_OMBRE[Math.min(DEGRES_DE_L_OMBRE.length - 1, rangDuDegre(d) + 1)]!;
+  return suivant === "district" && population <= AMES_D_UN_QUARTIER ? "front" : suivant;
+}
+
 /** Le DD d'une recherche à chaque degré (§6.7) ; `null` : ce qu'on tait ne se trouve pas, cela se confie. */
 export const DD_DU_DEGRE: Readonly<Record<DegreDeLOmbre, number | null>> = { open_secret: 10, district: 12, front: 15, network: 18, inward: null };
 
@@ -407,7 +415,10 @@ const PIETE_BASSE = -0.3;
 /** Le temple n'abrite pas de lui-même ce qu'il condamne. */
 const CONTRE_LE_TEMPLE: ReadonlySet<GenreDInterdit> = new Set(["faith", "current"]);
 
-/** Où aller quand la loi d'ici vous vise : les six refuges qui se déduisent, dans l'ordre de `GENRES_DE_REFUGE`. */
+/** Qui l'on accueille dans un village de fugitifs : qui fuit, et ceux qu'on chasse pour ce qu'ils sont. */
+const AU_VILLAGE: ReadonlySet<GenreDInterdit> = new Set(["flight", "people"]);
+
+/** Où aller quand la loi d'ici vous vise : les six refuges qui se déduisent, et le village de fugitifs que l'histoire a fait naître, dans l'ordre de `GENRES_DE_REFUGE`. */
 export function refugesDe(v: VilleDeLEnvers, i: Pick<Interdit, "genre" | "cle">): Refuge[] {
   const out: Refuge[] = [];
   const plusProche = (voulu: (l: LienDeLEnvers) => boolean) => v.liens.filter(voulu).sort((a, b) => a.jours - b.jours || (a.ville < b.ville ? -1 : 1))[0];
@@ -424,5 +435,6 @@ export function refugesDe(v: VilleDeLEnvers, i: Pick<Interdit, "genre" | "cle">)
   vers("neighbour", plusProche((l) => !l.interdits.has(cleDeLInterdit(i))));
   vers("wilds", plusProche((l) => l.malGarde));
   if (v.port) out.push({ genre: "ship" });
+  if (v.fugitifs && AU_VILLAGE.has(i.genre)) out.push({ genre: "maroon" });
   return out;
 }

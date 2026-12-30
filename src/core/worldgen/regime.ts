@@ -276,6 +276,8 @@ function ajouterLHeritage(eq: RegimeValues, h: SettlementHistoryPresent, populat
     }
     add("corruption", 10 * Math.min(1, Math.max(0, h.vice.weight - PART_ORDINAIRE.vice) / VICE_AU_PLUS));
   }
+  // V4-338 : un trafic qui dure malgré l'interdit paie la garde ; au plus autant que le vice lui-même.
+  if (h.shadow?.graft) add("corruption", h.shadow.graft);
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
 }
 
