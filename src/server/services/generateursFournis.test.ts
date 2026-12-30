@@ -31,7 +31,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   },
 }));
 
-const { drawGeneratorSection, drawTableSlotsFromGeneratorBlock, listGeneratorSectionTables, resolveGeneratorToolsForEntity } = await import("./generators");
+const { drawGeneratorSection, drawTableSlotsFromGeneratorBlock, listGeneratorSectionTables, resolveGeneratorTools } = await import("./generators");
 const supabase = {} as SupabaseClient<Database>;
 
 beforeEach(() => {
@@ -70,8 +70,8 @@ describe("générateurs sans aucune table en base (V4-259)", () => {
     }
   });
 
-  it("montre à l'écran la section remplie, pas la section vierge", async () => {
-    const taverne = (await resolveGeneratorToolsForEntity(supabase, "gen")).find((t) => t.key === "taverne")!;
+  it("montre à l'écran la section remplie, pas la section vierge", () => {
+    const taverne = resolveGeneratorTools(blocs).find((t) => t.key === "taverne")!;
     expect(taverne.sections[0]!.data.slots.map((s) => s.key)).toEqual(["mot", "adjectif"]);
   });
 
