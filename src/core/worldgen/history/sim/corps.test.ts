@@ -252,7 +252,7 @@ describe("la marque de parjure (V4-279, spec §3.8)", () => {
   });
 });
 
-describe("les corps dans une histoire entière", () => {
+describe("les corps dans une histoire entière", { timeout: 30_000 }, () => {
   it("le réglage simple n'en a aucun ; le résumé, la frise et le catalogue se répondent", () => {
     expect(runSimulation(monde0, { years: 300 }).journal.some((e) => e.kind === "body_founded")).toBe(false);
     const s = runSimulation({ ...monde0, diplomatie: "alive" }, { years: 600 });

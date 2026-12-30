@@ -127,6 +127,12 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
     return false;
   };
 
+  const voisinsDe = (a: number) => {
+    const out: number[] = [];
+    for (let b = 0; b < S; b++) if (tp.voisin[a * S + b] === 1) out.push(b);
+    return out;
+  };
+
   const naissance = (a: number, b: number): Naissance | null => {
     const r = relation(a, b);
     // Une rancune commune : on attaque ensemble.
@@ -168,7 +174,7 @@ export function stepAccords(state: WorldSimState, year: number, graine: number, 
     if (Co.tirage(graine, 8_000_000 + a, 0) >= CHANCE_DE_SIGNER) continue;
     if (d.pactes.length >= PACTES_MAX) return;
     // Le voisin le mieux disposé d'abord.
-    const autres = Array.from({ length: S }, (_, b) => b).filter((b) => b !== a && vit(b) && voisins(a, b) && !enGuerre(a, b) && !protege(state, b) && tientParole(state, b, year, graine)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
+    const autres = voisinsDe(a).filter((b) => b !== a && vit(b) && !enGuerre(a, b) && !protege(state, b) && tientParole(state, b, year, graine)).sort((x, y) => relation(a, y) - relation(a, x) || x - y);
     for (const b of autres) {
       const n = naissance(a, b);
       if (!n) continue;

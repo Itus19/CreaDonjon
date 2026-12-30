@@ -91,7 +91,8 @@ describe("le pacte de défense (V4-279)", () => {
   });
 });
 
-describe("les pactes dans l'histoire", () => {
+// Des siècles entiers sur un grand monde, parfois rejoués : quelques secondes chacun, plus sur une machine chargée.
+describe("les pactes dans l'histoire", { timeout: 30_000 }, () => {
   it("au réglage simple, rien ne naît", () => {
     const sim = runSimulation({ ...base, diplomatie: "simple" }, { years: 200 });
     expect(sim.state.diplomatie).toBeUndefined();

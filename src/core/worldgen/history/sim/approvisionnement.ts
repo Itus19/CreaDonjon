@@ -2,7 +2,7 @@ import { cransDuLien, CREDIT_MIN, DE_RESTE, FAMILLES_NEGOCIEES, MANQUE, offreDe,
 import { PACTES_MAX, type FinDePacte } from "../../pactes";
 import type { HistoryEvent } from "../simulate";
 import { sousEmbargo } from "./economie";
-import type { BandeSim, WorldSimState } from "./etat";
+import { etatsEnGuerre, type BandeSim, type WorldSimState } from "./etat";
 import { forceDe } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
@@ -50,7 +50,6 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
   const d = state.diplomatie;
   if (d === undefined) return;
   const S = state.states.length;
-  const n = monde.siteIds.length;
   const maitre = state.politique.maitre;
   const tresor = state.economie.tresor;
   const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null && tp.capitale[e]! >= 0;
@@ -60,17 +59,22 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
   // Ce que la ville a de reste cette année : sa terre, moins ce que la faim et les coupes lui ont pris.
   const solde = (f: number, i: number) => monde.soldes[f]![i]! - (f === GRAIN && affamee(i) ? 1 + state.recoltes.famineForce[i]! : 0) - (f === BOIS ? 2 * monde.boisPerdus[i]! : 0);
 
-  let tenus: Map<number, BandeSim> | null = null;
-  const bandeSur = (i: number, j: number, mer: boolean) => {
-    if (tenus === null) {
-      tenus = new Map();
-      for (const b of state.bandes ?? []) {
-        if (!pille(b) || 1 - resteDeLaBande(state, monde, b) < PART_QUI_COUPE) continue;
-        const m = enMer(b) ? 1 : 0;
-        for (const x of b.liens) tenus.set((b.origine * n + x) * 2 + m, b).set((x * n + b.origine) * 2 + m, b);
+  // Ce que prend une bande se mesure au premier convoi qui croise sa route, une fois l'an.
+  const pillardes = new Map<number, BandeSim[]>();
+  for (const b of state.bandes ?? []) if (pille(b)) pillardes.set(b.origine, [...(pillardes.get(b.origine) ?? []), b]);
+  const coupe = new Map<BandeSim, boolean>();
+  let enCours: { annee: number; enGuerre: Set<string> } | null = null;
+  const bandeSur = (i: number, j: number, mer: boolean): BandeSim | undefined => {
+    for (const [ici, la] of [[i, j], [j, i]] as const) for (const b of pillardes.get(ici) ?? []) {
+      if (enMer(b) !== mer || !b.liens.includes(la)) continue;
+      let c = coupe.get(b);
+      if (c === undefined) {
+        if (!enCours) etatsEnGuerre(state, year, (enCours = { annee: year, enGuerre: new Set() }).enGuerre);
+        coupe.set(b, (c = 1 - resteDeLaBande(state, monde, b, enCours) >= PART_QUI_COUPE));
       }
+      if (c) return b;
     }
-    return tenus.get((i * n + j) * 2 + (mer ? 1 : 0));
+    return undefined;
   };
   /** Ce qui ferme un lien à un convoi, ou `null`. */
   const fermeture = (i: number, j: number, mer: boolean, arme: boolean): Coupure | null => {
@@ -154,15 +158,21 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
     const cherche = FAMILLES_NEGOCIEES.map((_, f) => f).filter((f) => solde(f, ici) < MANQUE && !d.pactes.some((p) => p.convoi?.famille === FAMILLES_NEGOCIEES[f] && p.membres[0] === e));
     if (cherche.length === 0) continue;
     const arme = convoisArmes(state, e);
+    // Avant de suivre les routes : une voisine qui sert déjà, ou personne au monde pour vendre, et la recherche est inutile.
+    const voisines = monde.voisins[ici]!;
+    const servie = (f: number) => voisines.some((j, v) => solde(f, j) - cransDuLien(monde.voisinsKm[ici]![v]!, monde.voisinsMer[ici]![v] === 1) >= MANQUE && fermeture(ici, j, monde.voisinsMer[ici]![v] === 1, arme) === null);
+    const vendable = (f: number, i: number) => maitre[i]! >= 0 && maitre[i] !== e && vit(maitre[i]!) && solde(f, i) >= DE_RESTE && tientParole(state, maitre[i]!, year, graine) && !(f === GRAIN && affamee(i));
+    const aChercher = cherche.filter((f) => !servie(f) && aPortee(monde, ici).some((i) => vendable(f, i)));
+    if (aChercher.length === 0) continue;
     const { atteintes, cout, avant } = aLaRonde(monde, ici, (i, j, mer) => fermeture(i, j, mer, arme));
-    for (const f of cherche) {
+    for (const f of aChercher) {
       const famille = FAMILLES_NEGOCIEES[f]!;
       // Ce que les marchands apportent d'eux-mêmes suffit parfois.
       if (atteintes.some((i) => solde(f, i) - cout[i]! >= MANQUE)) continue;
       const affame = f === GRAIN && affamee(ici);
       const relation = (s: number) => state.politique.relation[e]![s]!;
       const note = (i: number) => (lies(state, e, maitre[i]!) ? 1 : 0) + relation(maitre[i]!) - cout[i]! / PORTEE_D_UN_ACCORD;
-      const sources = atteintes.filter((i) => maitre[i]! >= 0 && maitre[i] !== e && vit(maitre[i]!) && solde(f, i) >= DE_RESTE && tientParole(state, maitre[i]!, year, graine) && !(f === GRAIN && affamee(i))).sort((a, b) => note(b) - note(a) || a - b);
+      const sources = atteintes.filter((i) => vendable(f, i)).sort((a, b) => note(b) - note(a) || a - b);
       for (const source of sources) {
         const s = maitre[source]!;
         if (refuseDeVendre({ affame, gout: gouteLaForce(state, tp.capitale[s]!), forceVendeur: force(s), forceAcheteur: force(e) })) continue;
@@ -194,15 +204,31 @@ export function stepApprovisionnement(state: WorldSimState, year: number, graine
   }
 }
 
-/** Les villes que des convois peuvent atteindre depuis `depart`, par des liens ouverts, et ce que la route coûte en crans. */
+/** Les villes à portée de convoi de `depart`, toutes routes ouvertes : la carte ne bouge pas, on ne les cherche qu'une fois. */
+const PORTEES = new WeakMap<MondeSim, Map<number, number[]>>();
+function aPortee(monde: MondeSim, depart: number): number[] {
+  let deja = PORTEES.get(monde);
+  if (!deja) PORTEES.set(monde, (deja = new Map()));
+  let villes = deja.get(depart);
+  if (!villes) deja.set(depart, (villes = aLaRonde(monde, depart, () => null).atteintes));
+  return villes;
+}
+
+/** Les tableaux d'une recherche, remis à neuf ville par ville : chaque recherche efface la précédente. */
+const TABLES = new WeakMap<MondeSim, { cout: Float64Array; avant: Int32Array; fait: Uint8Array; vues: number[] }>();
+
+/** Les villes que des convois peuvent atteindre depuis `depart`, par des liens ouverts, et ce que la route coûte en crans ; `cout` et `avant` ne valent que jusqu'à la recherche suivante. */
 function aLaRonde(monde: MondeSim, depart: number, fermeture: (i: number, j: number, mer: boolean) => unknown): { atteintes: number[]; cout: Float64Array; avant: Int32Array } {
   const n = monde.siteIds.length;
-  const cout = new Float64Array(n).fill(Infinity);
-  const avant = new Int32Array(n).fill(-1);
-  const fait = new Uint8Array(n);
+  let t = TABLES.get(monde);
+  if (!t) TABLES.set(monde, (t = { cout: new Float64Array(n).fill(Infinity), avant: new Int32Array(n).fill(-1), fait: new Uint8Array(n), vues: [] }));
+  const { cout, avant, fait, vues } = t;
+  for (const i of vues) [cout[i], avant[i], fait[i]] = [Infinity, -1, 0];
+  vues.length = 0;
   const atteintes: number[] = [];
   const bord = [depart];
   cout[depart] = 0;
+  vues.push(depart);
   while (bord.length > 0) {
     let k = 0;
     for (let x = 1; x < bord.length; x++) if (cout[bord[x]!]! < cout[bord[k]!]! || (cout[bord[x]!] === cout[bord[k]!] && bord[x]! < bord[k]!)) k = x;
@@ -221,6 +247,7 @@ function aLaRonde(monde: MondeSim, depart: number, fermeture: (i: number, j: num
       cout[j] = c;
       avant[j] = i;
       bord.push(j);
+      vues.push(j);
     }
   }
   return { atteintes, cout, avant };
