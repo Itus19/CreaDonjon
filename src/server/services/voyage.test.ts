@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { rangerLesFaits } from "@/src/core/plume/fait";
+import { direLeTempsLong } from "@/src/core/plume/tempsLong";
+import { zVoyage } from "@/src/core/voyage/etat";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 import { compresserInstantane, versInstantane } from "@/src/core/worldgen/history/sim/instantane";
@@ -88,6 +91,7 @@ vi.mock("@/src/core/voyage/imprevus", async (importOriginal) => {
 });
 
 const { preparerLaRoute } = await import("./voyage");
+const { faitsRecueillis, recueillir } = await import("./recueilDesFaits");
 const supabase = {} as SupabaseClient<Database>;
 
 function aHornver(): SceneState {
@@ -215,6 +219,39 @@ describe("preparerLaRoute (V3.2-225)", () => {
     expect(tour?.voyage).toBeUndefined();
     expect(tour?.lieu).toBe("page-Ostral");
     expect(tour?.faits).toContain("Arrivée à Ostral.");
+  });
+
+  it("V4-315 : tout un voyage se raconte à l'arrivée en trois phrases, et son détail reste dessous, un jour par ligne", async () => {
+    base.imprevuA = null;
+    let scene = aHornver();
+    let phrase = "je pars pour Gué-Salé";
+    let nuits = 0;
+    for (;;) {
+      if (nuits === 2) base.imprevuA = { hour: 12, key: "pont_emporte", genre: "obstacle", retardHeures: 2 };
+      const { tour, types } = await recueillir(async () => ({ tour: await preparerLaRoute(supabase, p(scene, phrase)), types: faitsRecueillis() }));
+      base.imprevuA = null;
+      const dites = direLeTempsLong({ graine: 7, tour: `t${nuits}`, personne: "tu", nom: "", faits: types, dejaDites: [] });
+      expect(dites.length).toBeGreaterThan(0);
+      expect(dites.map((d) => d.texte).join(" ")).not.toMatch(/\d/);
+      if (tour!.voyage) {
+        // Une nuit au bord du chemin, et l'on repart.
+        nuits++;
+        expect(zVoyage.parse(tour!.voyage).carnet).toHaveLength(nuits);
+        scene = { ...scene, time: { day: scene.time.day + 1, hour: 8, minute: 0 }, voyage: tour!.voyage };
+        phrase = "je reprends la route";
+        continue;
+      }
+      const detail = tour!.faits.filter((f) => /^Jour \d+ : /.test(f));
+      expect(detail).toHaveLength(nuits + 1);
+      expect(detail[2]).toContain("un pont emporté");
+      expect(dites).toHaveLength(3);
+      expect(dites[0]!.texte).toMatch(/jours/i);
+      expect(dites[2]!.texte).toMatch(/troisième jour/i);
+      // Le journal du tour les garde : ses lignes se déplient sous le récit.
+      expect(rangerLesFaits(types, tour!.faits)).not.toBeNull();
+      break;
+    }
+    expect(nuits).toBeGreaterThan(5);
   });
 
   it("une réplique ne fait partir personne, ni un lieu absent de la carte", async () => {

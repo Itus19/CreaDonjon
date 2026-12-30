@@ -24,7 +24,9 @@ export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre",
   /** Le milieu et les découvertes (V4-303). */
   "couverture", "avantage", "desavantage", "pluie", "en_preparant", "ailleurs", "secoue",
   /** Le combat (V4-313). `saigne` : une créature de chair ; `a_zero` : elle vient de tomber à 0 point de vie ; `allie` : du camp du personnage. */
-  "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu"] as const;
+  "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu",
+  /** La route (V4-315). */
+  "en_mer"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
 
 export type Genre = "f" | "m" | "n" | "inconnu";

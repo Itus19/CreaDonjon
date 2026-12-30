@@ -1,6 +1,6 @@
 import "server-only";
 import { reprisesConnues } from "@/src/core/plume/plan";
-import { rangerLesFaits, ref } from "@/src/core/plume/fait";
+import { rangerLesFaits, ref, type FaitNarrable } from "@/src/core/plume/fait";
 import { dire, faitsRecueillis, recevoir } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -32,7 +32,8 @@ import { readGameSeed } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import type { Locale } from "@/src/i18n/request";
 import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
-import { direLaSceneDuTour } from "@/src/server/services/sceneDite";
+import { estDuTempsLong } from "@/src/core/plume/tempsLong";
+import { direLaSceneDuTour, direLeTempsDuTour } from "@/src/server/services/sceneDite";
 import { lireLaPiece, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
 import { ecouterLeLieu } from "@/src/server/services/vieDuLieu";
@@ -72,6 +73,8 @@ export interface ParamsPresentsDuTour {
   echange?: EchangeDuTour;
   /** V4-319 — le détail du tour joué (le jet, l'échange, le sort) : la scène dite raconte le geste avec son issue. */
   detail?: Readonly<Record<string, unknown>>;
+  /** V4-315 — ce que le monde a fait de ce tour : la scène dite raconte la route et ce qui a pris des heures. */
+  tempsLong?: readonly FaitNarrable[];
   /** V4-320 — pour nommer, dans la langue de la partie, ce que quelqu'un porte. Absent : ces objets se taisent. */
   monde?: { slug: string; locale: Locale };
   /** V4-24 — quelqu'un vient de confier une tâche : c'est la parole de ce tour. */
@@ -108,7 +111,11 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   const rien: PresentsDuTour = { faits: [], sceneARelire: false };
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return rien;
   const scene = await getSceneState(supabase, p.campaignId);
-  if (!scene || scene.activeCombatId) return rien;
+  if (!scene) return rien;
+  if (scene.activeCombatId) {
+    await raconterLaRouteCoupee(supabase, p, scene);
+    return rien;
+  }
 
   const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
   const ids = quiPeutParler(scene, p.playerEntityId);
@@ -200,6 +207,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       phrases,
       ...(surpris ? { surpris: surpris.vue } : {}),
       avant: derniers.scene,
+      tempsLong: { faits: p.tempsLong ?? [], dejaDites: derniers.tempsLong },
     });
   } catch (erreur) {
     // Le tour et ses faits sont acquis : il manque seulement ce texte.
@@ -239,6 +247,28 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   return { faits: issue ? [...faits, issue] : faits, sceneARelire, ...(echange ? { conversation: echange.pourLaListe } : {}) };
 }
 
+/**
+ * V4-315 — Une embuscade a coupé la route : les présents appartiennent au combat, mais le chemin fait se raconte.
+ * L'heure du texte d'avant reste la bonne pour la suite. Coût : rien sans fait de route ; sinon une lecture bornée du
+ * journal, une ou deux de plus et un événement.
+ */
+async function raconterLaRouteCoupee(supabase: TypedClient, p: ParamsPresentsDuTour, scene: SceneState): Promise<void> {
+  if (!p.tempsLong?.some((f) => f.sorte.startsWith("route_"))) return;
+  try {
+    const [graine, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), derniersGestes(supabase, p.sessionId)]);
+    const dites = await direLeTempsDuTour(supabase, p, { graine, faits: p.tempsLong, dejaDites: derniers.tempsLong });
+    if (dites.length === 0) return;
+    const dite: SceneAuJournal = { texte: dites.map((d) => d.texte).join(" "), tournures: dites.flatMap((d) => d.tournures), moment: scene.time, meteo: null, nouvelles: derniers.scene?.nouvelles ?? [] };
+    await insertSessionEvent(supabase, {
+      sessionId: p.sessionId, seq: await nextEventSeq(supabase, p.sessionId), kind: "rule_application", actor: "system", actorUserId: null,
+      // `avant_le_combat` : le fil le met devant les coups déjà racontés.
+      payload: { __v: 1, source: PRESENTS_SOURCE, du_tour: p.eventId, avant_le_combat: true, faits: [], scene: dite, changes_text: [], hints_text: [], ignored_text: [] } as unknown as Json,
+    });
+  } catch (erreur) {
+    console.error("Route impossible à raconter", erreur);
+  }
+}
+
 async function repondre(supabase: TypedClient, p: ParamsPresentsDuTour, echange: EchangeDuTour, scene: SceneState, presents: readonly PresentQuiParle[]): Promise<EchangeJoue | null> {
   try {
     return await jouerLEchange(supabase, p, { scene, presents, echange });
@@ -272,23 +302,26 @@ function combatRaconte(detail: Record<string, unknown> | undefined): boolean {
 
 const phrases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
 
-/** Ce que les derniers tours ont montré : les gestes de chacun, les rendez-vous annoncés, la dernière scène dite, et si une table voisine a déjà parlé. */
-async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string>; scene: SceneAuJournal | null; entendu: boolean }> {
+/** Ce que les derniers tours ont montré : les gestes de chacun, les rendez-vous annoncés, la dernière scène dite, si une table voisine a déjà parlé, et les tournures du temps long. */
+async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string>; scene: SceneAuJournal | null; entendu: boolean; tempsLong: string[] }> {
   const vus: Record<string, string[]> = {};
   const annonces = new Set<string>();
   let scene: SceneAuJournal | null = null;
   let entendu = false;
+  const tempsLong: string[] = [];
   for (const e of await listRecentEventsByKind(supabase, sessionId, "rule_application", EVENEMENTS_RELUS)) {
     const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown; scene?: unknown; entendu?: unknown } | null;
     if (payload?.source !== PRESENTS_SOURCE) continue;
     // Du plus récent au plus ancien : la première lue est la dernière dite.
-    scene ??= lireLaSceneDite(payload.scene);
+    const dite = lireLaSceneDite(payload.scene);
+    scene ??= dite;
+    tempsLong.push(...(dite?.tournures ?? []).filter(estDuTempsLong));
     if (payload.entendu === true) entendu = true;
     if (typeof payload.annonce === "string") annonces.add(payload.annonce);
     if (typeof payload.gestes !== "object" || payload.gestes === null) continue;
     for (const [id, geste] of Object.entries(payload.gestes)) if (typeof geste === "string") (vus[id] ??= []).push(geste);
   }
-  return { gestes: vus, annonces, scene, entendu };
+  return { gestes: vus, annonces, scene, entendu, tempsLong };
 }
 
 /** Ce que le personnage voit et entend entre au wiki : l'objet montré, la façon de parler. Un échec n'ôte rien au tour. */
