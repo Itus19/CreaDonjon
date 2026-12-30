@@ -5,6 +5,7 @@ import type { WeatherCue } from "../weather/perceived";
 import type { Exposure } from "../weather/perceived";
 import type { Season } from "../weather/season";
 import type { Feel, Precipitation, Sky, Wind } from "../weather/weather";
+import type { Visee } from "../nature/lexique";
 import type { TempsDuVoyage } from "../voyage/etat";
 import type { TravelTerrain } from "../voyage/terrain";
 import type { CranDuTrafic } from "../worldgen/history/sim/crans";
@@ -73,6 +74,8 @@ export interface Axes {
   terrain: TravelTerrain;
   trafic: CranDuTrafic;
   temps_du_voyage: TempsDuVoyage;
+  /** Ce que la cueillette cherchait (V4-315). */
+  visee: Visee;
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -100,6 +103,8 @@ export const DRAPEAUX = [
   "repris",
   // La route (V4-315) : en mer ; un trajet de deux jours ou plus.
   "mer", "longue",
+  // Le repos (V4-315) : pris en chemin, à la belle étoile.
+  "dehors",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -150,6 +155,7 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   etat: { prone: true, poisoned: true, grappled: true, restrained: true, frightened: true, charmed: true, stunned: true, paralyzed: true, blinded: true, unconscious: true },
   terrain: { arctic: true, coastal: true, desert: true, forest: true, grassland: true, hill: true, mountain: true, swamp: true },
   trafic: { desert: true, peu_frequente: true, ordinaire: true, frequente: true, grand_axe: true },
+  visee: { nourriture: true, eau: true, fruits: true, roots: true, mushrooms: true, herbs: true, wood: true, fish: true, small_game: true, big_game: true, predators: true },
   temps_du_voyage: { beau: true, gris: true, pluie: true, neige: true },
 };
 
