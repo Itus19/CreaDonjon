@@ -1,5 +1,7 @@
 import type { Ability, Skill } from "./abilities";
 import type { ObjetFait } from "../butin/recette";
+import { COMPETENCES_D_ETUDE } from "./etudier";
+import { FACETTE_DEFENSES } from "./facets";
 import { bonusDeCachette } from "../butin/objetAssemble";
 
 /**
@@ -23,6 +25,8 @@ import { bonusDeCachette } from "../butin/objetAssemble";
  *   genre de créature (le moteur a déjà choisi la compétence de son type,
  *   `etudier.ts`) : ses traits ; à 5, ses façons de se battre (actions) ; à
  *   10, sa robustesse (CA, PV).
+ *   V5-46 : sans classes, qui a poussé ce savoir au palier 5 (`reconnait`) sait
+ *   aussi ce qui la blesse et ce qui ne la blesse pas.
  *
  * Ce qui est déjà connu n'est jamais révélé deux fois ; un objet porté à la
  * vue de tous n'est pas un indice (il est découvert d'un coup d'œil).
@@ -67,11 +71,14 @@ const BY_ABILITY: Record<Ability, readonly (readonly Facet[])[]> = {
   cha: [["ability:cha"]],
 };
 
+/** Les savoirs qui disent quelque chose d'une créature : ceux de l'action Étude. */
+export const estUnSavoirDeCreature = (c: RevealCheck): boolean => c.kind === "skill" && COMPETENCES_D_ETUDE.includes(c.key);
+
 const TIERS = [0, 5, 10] as const;
 /** L'effort par défaut pour cacher un objet, quand le tirage n'en a pas fixé. */
 export const DEFAULT_CONCEAL_DC = 15;
 
-export function facetsRevealedByCheck(params: { check: RevealCheck; total: number; dc: number; npc: RevealNpc; known: ReadonlySet<string> }): string[] {
+export function facetsRevealedByCheck(params: { check: RevealCheck; total: number; dc: number; npc: RevealNpc; known: ReadonlySet<string>; /** V5-46 : ce savoir est assez poussé pour dire ce qui la blesse. */ reconnait?: boolean }): string[] {
   const margin = params.total - params.dc;
   if (margin < 0) return [];
   const table = params.check.kind === "skill" ? BY_SKILL[params.check.key] : BY_ABILITY[params.check.key];
@@ -90,5 +97,6 @@ export function facetsRevealedByCheck(params: { check: RevealCheck; total: numbe
     if (facet === "traits") return sheet ? Array.from({ length: sheet.traits }, (_, i) => `trait:${i}`) : [];
     return sheet ? [facet] : [];
   });
-  return [...new Set(keys)].filter((k) => !params.known.has(k));
+  const defenses = params.reconnait && params.npc.sheet && estUnSavoirDeCreature(params.check) ? [FACETTE_DEFENSES] : [];
+  return [...new Set([...keys, ...defenses])].filter((k) => !params.known.has(k));
 }

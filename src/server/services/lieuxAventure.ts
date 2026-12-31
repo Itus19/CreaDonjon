@@ -1,4 +1,5 @@
 import "server-only";
+import { terreDuSite } from "@/src/core/nature/terreDuSite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -257,6 +258,8 @@ export async function entrerDansLeLieu(
     danger: "normal",
     seed: deriveSeed(carte.map.world.seed, "occupants", lieu.id),
     attaque: true,
+    // V5-46 : un lieu tenu depuis des siècles a ses anciens.
+    naissance: { terre: { ...terreDuSite(carte.map, lieu.anchorSiteId), depuis: Math.max(0, carte.map.world.presentYear - lieu.year) } },
   });
   // V4-390 : ce qui tient le lieu y a parfois laissé un mort.
   try {

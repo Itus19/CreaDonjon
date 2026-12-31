@@ -35,7 +35,7 @@ export function etudeDeLaCreature(p: { demandee: Skill; typeDeCreature: string |
  * (`facetsRevealedByCheck` : `trait:i`, `action:i`, `ac`, `hp`) lues sur son
  * bloc de stats. `null` : rien d'appris.
  */
-export function ceQuOnApprend(facettes: readonly string[], monstre: { traits: readonly string[]; actions: readonly string[]; ac: number | null; hp: number | null }): string | null {
+export function ceQuOnApprend(facettes: readonly string[], monstre: { traits: readonly string[]; actions: readonly string[]; ac: number | null; hp: number | null; /** V5-46 : ses défenses en mots (`defensesEnMots`). */ defenses?: readonly string[] }): string | null {
   const indices = (prefixe: string, noms: readonly string[]) =>
     facettes.filter((f) => f.startsWith(`${prefixe}:`)).flatMap((f) => {
       const nom = noms[Number(f.slice(prefixe.length + 1))];
@@ -48,6 +48,7 @@ export function ceQuOnApprend(facettes: readonly string[], monstre: { traits: re
     ...(actions.length > 0 ? [`actions : ${actions.join(", ")}`] : []),
     ...(facettes.includes("ac") && monstre.ac !== null ? [`CA ${monstre.ac}`] : []),
     ...(facettes.includes("hp") && monstre.hp !== null ? [`${monstre.hp} PV`] : []),
+    ...(facettes.includes("defenses") && monstre.defenses ? (monstre.defenses.length > 0 ? monstre.defenses : ["ni immunité, ni résistance, ni vulnérabilité"]) : []),
   ];
   return morceaux.length > 0 ? morceaux.join(" ; ") : null;
 }

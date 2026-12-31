@@ -32,6 +32,13 @@ export async function fichesSansClasses(supabase: TypedClient, chaine: readonly 
 /** Pour les tests : tout oublier. */
 export const oublierLesJeuxSansClasses = (): void => parRuleset.clear();
 
+/** V5-46 — les clés des gabarits et des traits d'élite qu'un ruleset ajoute. Coût : ses surcharges ; l'appelant garde la réponse. */
+export async function piecesDeCreature(supabase: TypedClient, chaine: readonly Maillon[]): Promise<string[]> {
+  const surcharges = await listOverridesForRulesets(supabase, chaine.filter((l) => !l.isOfficialBase).map((l) => l.rulesetId));
+  const retirees = new Set(surcharges.filter((o) => o.action === "disable_entry").map((o) => o.entry_key));
+  return [...new Set(surcharges.flatMap((o) => (o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === "creature_template" && !retirees.has(o.entry_key) ? [o.entry_key] : [])))];
+}
+
 async function lire(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const surcharges = await listOverridesForRulesets(supabase, chaine.filter((l) => !l.isOfficialBase).map((l) => l.rulesetId));
   const ajoutees = (type: string) => surcharges.flatMap((o) => (o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === type ? [o.entry_key] : []));

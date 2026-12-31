@@ -51,6 +51,12 @@ export default function PublicNpcView({ view }: { view: NpcDisplayView }) {
               <span className="font-medium text-ink">{entry.name}.</span> {entry.text}
             </p>
           ))}
+          {/* V5-46 : ce qui la blesse, reconnu par un savoir assez poussé. */}
+          {view.defenses && (
+            <p className="mt-2 text-sm text-ink-soft">
+              <span className="font-medium text-ink">Défenses.</span> {view.defenses.length > 0 ? `${view.defenses.join(" ; ")}.` : "Rien de particulier."}
+            </p>
+          )}
           {/* V3.2-147 : vu lancer un sort, il « sait lancer des sorts » ; un jet d'Arcanes nomme chaque sort. */}
           {view.castsSpells && (
             <p className="mt-2 text-sm text-ink-soft">

@@ -11,6 +11,7 @@ import type { Point } from "@/src/core/rules/geometry";
 import { enterScene, type SceneState } from "@/src/core/rules/scene";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
+import type { TextBlockData } from "@/src/core/schemas/blocks/text";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import type { RoadDanger } from "@/src/core/voyage/imprevus";
@@ -29,6 +30,7 @@ import { getEncounterBudgetTableForRuleset } from "@/src/server/services/encount
 import { createImportedEntities } from "@/src/server/services/entities";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
+import { faireNaitre, type Naissance } from "@/src/server/services/naissanceDesCreatures";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 
@@ -97,13 +99,18 @@ export async function faireSurgirLaRencontre(
     lieu?: readonly Creature[];
     /** V4-359 : les créatures sont déjà choisies (un groupe d'un niveau de donjon) : aucun tirage ici. */
     composees?: readonly CreatureTiree[];
+    /** V5-46 : la terre où elles naissent ; un ruleset qui a des gabarits y assemble parfois celle qui mène. */
+    naissance?: Naissance;
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
   const budget = p.composees ? null : await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = p.composees ?? compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
+  const ordinaire = p.composees ?? compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
+  // V5-46 : des brigands sont des gens ; leurs forces sont dans leur métier, pas dans un gabarit.
+  const nee = p.naissance && p.genre !== "brigands" && ordinaire.length > 0 ? await faireNaitre(supabase, { worldId: p.worldId, rulesetId: campaign.rulesetId, tirage: ordinaire, graine: p.seed, naissance: { parmi: p.pays?.betes ?? p.menace?.creatures ?? p.lieu, ...p.naissance } }) : null;
+  const tirage = nee?.tirage ?? ordinaire;
   // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
   if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 
@@ -126,10 +133,13 @@ export async function faireSurgirLaRencontre(
   const chefConnu = dejaVu && dejaVu.nom === p.bande!.chef ? dejaVu.entityId : null;
   // Dans une salle, on se voit de près.
   const metres = p.composees ? PRES_M : distanceDeRencontre(p.terrain, p.seed);
+  // V5-46 : ce qu'on voit de celle qui mène, dit au récit et gardé sur sa page.
+  const vue = nee && presentes[0]?.key === tirage[0]!.key ? nee.pieces.flatMap((x) => x.vue ?? []).slice(0, 2).join(" ") : "";
   const pages = await prendreCorps(supabase, {
     ...p,
     creatures: presentes,
     fiches,
+    ...(vue ? { vues: new Map([[tirage[0]!.key, vue]]) } : {}),
     ...(chefConnu ? { connus: new Map([[rangDuChef, chefConnu]]) } : {}),
     zone: metres > LOIN_M ? "far" : "near",
     changer: (scene, ids) => ({
@@ -143,7 +153,7 @@ export async function faireSurgirLaRencontre(
 
   const noms = presentes.map((c) => c.label);
   const alteree = presentes.find((c) => c.alteree)?.alteree;
-  const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.${alteree ? ` ${phraseDuSigne(alteree, presentes.length)}` : ""}`];
+  const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.${alteree ? ` ${phraseDuSigne(alteree, presentes.length)}` : ""}${vue ? ` ${presentes[0]!.label} : ${vue}` : ""}`];
   if (!p.attaque) return { faits, creatures: pages, noms, combat: false };
 
   // La surprise : la meilleure Discrétion du groupe contre la Perception passive du personnage.
@@ -168,6 +178,17 @@ function laBandeEnScene(bande: BandeEnRoute, scene: SceneState, creatures: strin
   };
 }
 
+/** V5-46 — la première impression, en texte que chacun peut lire. */
+const ceQuOnEnVoit = (entityId: string, vue: string, createdBy: string) => ({
+  entityId,
+  blockType: "text",
+  display: defaultBlockDisplay("text", "Ce qu'on en voit") as unknown as Json,
+  data: { __v: 1, dropCap: false, segments: [{ id: "vue-1", blockType: "paragraph", visibility: { level: "public", scopeId: null }, align: "left", content: [{ t: "text", v: vue }] }] } satisfies TextBlockData as unknown as Json,
+  displayOrder: 1,
+  visibilityLevel: "public" as const,
+  createdBy,
+});
+
 /**
  * Des créatures deviennent des pages du wiki avec leur fiche (réservée au MJ),
  * entrent dans la scène et sont connues du personnage. `changer` : ce que la
@@ -175,13 +196,13 @@ function laBandeEnScene(bande: BandeEnRoute, scene: SceneState, creatures: strin
  */
 export async function prendreCorps(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; callerId: string; creatures: readonly CreatureTiree[]; fiches: ReadonlyMap<string, StatblockBlockData>; connus?: ReadonlyMap<number, string>; zone: "near" | "far"; changer: (scene: SceneState, ids: string[]) => SceneState }
+  p: { worldId: string; campaignId: string; callerId: string; creatures: readonly CreatureTiree[]; fiches: ReadonlyMap<string, StatblockBlockData>; connus?: ReadonlyMap<number, string>; /** V5-46 : ce qu'on voit d'une espèce, écrit sur sa page. */ vues?: ReadonlyMap<string, string>; zone: "near" | "far"; changer: (scene: SceneState, ids: string[]) => SceneState }
 ): Promise<string[] | null> {
   const nouvelles = p.creatures.filter((_, k) => !p.connus?.has(k));
   const pages = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: nouvelles.map((c) => ({ entityKind: "character", name: c.label, aliases: [] })), freshWorld: false });
   await insertImportedBlocks(
     supabase,
-    nouvelles.map((c, k) => ({
+    [...nouvelles.map((c, k) => ({
       entityId: pages[k]!.id,
       blockType: "statblock",
       display: defaultBlockDisplay("statblock", "Fiche") as unknown as Json,
@@ -189,7 +210,7 @@ export async function prendreCorps(
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: p.callerId,
-    }))
+    })), ...nouvelles.flatMap((c, k) => (p.vues?.get(c.key) ? [ceQuOnEnVoit(pages[k]!.id, p.vues.get(c.key)!, p.callerId)] : []))]
   );
   let rang = 0;
   const ids = p.creatures.map((_, k) => p.connus?.get(k) ?? pages[rang++]!.id);

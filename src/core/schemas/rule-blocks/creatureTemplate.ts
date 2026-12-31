@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TEINTES } from "../../nature/teintes";
 import { zEffect } from "../../rules/triggers";
 import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFormulaNode } from "./primitives";
@@ -20,6 +21,15 @@ const zNom = z.string().regex(/^[a-z][a-z0-9_]{0,30}$/);
 
 export const BESOINS_D_UN_TRAIT = ["attack", "melee", "ranged", "fly", "no_fly"] as const;
 
+/**
+ * V5-46 — ce qu'une terre dit d'elle pour ce qui y naît : la teinte de la magie
+ * qui l'a marquée (et `magic`, quelle qu'elle soit), une terre maudite ou
+ * sacrée, son climat, les profondeurs d'un donjon, et la menace qui y rôde.
+ */
+export const LIEUX_DE_NAISSANCE = [...TEINTES, "magic", "cursed", "sacred", "hot", "frozen", "wet", "wooded", "deep", "risen_dead", "lair", "spreading_cult", "cursed_place", "blight"] as const;
+export type LieuDeNaissance = (typeof LIEUX_DE_NAISSANCE)[number];
+const zLieux = z.array(z.enum(LIEUX_DE_NAISSANCE)).min(1).max(LIEUX_DE_NAISSANCE.length);
+
 export const zCreatureTemplateBlockData = z
   .object({
     kind: z.enum(["template", "elite"]),
@@ -33,6 +43,8 @@ export const zCreatureTemplateBlockData = z
       .object({ types: zMots.optional(), not_types: zMots.optional(), needs: z.array(z.enum(BESOINS_D_UN_TRAIT)).max(4).optional(), min_challenge: z.number().min(0).max(30).optional() })
       .strict()
       .optional(),
+    /** Où elle naît : bien plus souvent en `often`, seulement en `only`, jamais en `never` (V5-46). */
+    born: z.object({ often: zLieux.optional(), only: zLieux.optional(), never: zLieux.optional() }).strict().optional(),
     /** Deux fiches qui partagent un groupe ne se posent pas sur la même créature (le feu et le froid). */
     groups: z.array(zNom).max(4).optional(),
     /** Des nombres nommés, repris par les textes et les effets de la fiche : `{ref: "burn"}`, « {burn} ». */
@@ -43,6 +55,8 @@ export const zCreatureTemplateBlockData = z
     attack: z.number().int().min(-10).max(10).optional(),
     damage: z.number().int().min(-10).max(20).optional(),
     save_dc: z.number().int().min(-10).max(10).optional(),
+    /** Ce que multiplient les dés d'un souffle ou d'une zone : les dégâts d'une action à sauvegarde, sans jet d'attaque. */
+    save_damage: z.number().positive().max(4).optional(),
     /** Des dégâts de plus à chaque touche. */
     extra_damage: z.array(z.object({ dice: zFormulaNode, type: z.string().min(1).max(40) }).strict()).max(3).optional(),
     /** Ce que chaque touche fait de plus (une sauvegarde, un état). */
