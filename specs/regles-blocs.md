@@ -113,7 +113,7 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 | Bloc | Layout | Contenu |
 |---|---|---|
 | `description` | `prose` | segments narratifs, visibilité par segment |
-| `spell_casting` | `key_values` | v2 (V4-55) : niveau, école, classes, temps (`unit`, `amount`, `trigger`), portée (`kind`, mètres), zone (`EffectArea`, mètres), composantes, matériau (`text`, `cost_gp`, `consumed`), durée (`unit`, `amount`), concentration, rituel |
+| `spell_casting` | `key_values` | v2 (V4-55) : niveau, école, classes, temps (`unit`, `amount`, `trigger`), portée (`kind`, mètres), zone (`EffectArea`, mètres), composantes, matériau (`text`, `cost_gp`, `consumed`), durée (`unit`, `amount`), concentration, rituel, recette (V5-32 : `cost`, `skills`, `found_by`) |
 | `effects` | `formula_list` | v2 (V4-55) : la charge d'effets commune (ADR 0152) — cibles, effets, effets qui durent, variantes |
 | `scaling` | `progression_table` | montée en puissance (§6) |
 | `class_progression` | `progression_table` | table de niveaux (§7) |

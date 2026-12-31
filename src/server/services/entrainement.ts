@@ -1,16 +1,24 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { avantLEcheance, competenceDite, JOURS_MAX_AVEC_LA_FAIM, JOURS_MAX_D_ENTRAINEMENT, langueRequise, NIVEAU_D_UN_TRAITE, niveauDeLaVille, niveauLisible, paroleDEntrainement, sEntrainer, type CommentSEntrainer } from "@/src/core/rules/entrainement";
+import { avantLEcheance, competenceDite, JOURS_MAX_AVEC_LA_FAIM, JOURS_MAX_D_ENTRAINEMENT, langueRequise, NIVEAU_D_UN_TRAITE, niveauDeLaVille, niveauLisible, paroleDEntrainement, sEntrainer, sortNomme, type CommentSEntrainer, type ParoleDEntrainement } from "@/src/core/rules/entrainement";
 import { prixDeLaLecon } from "@/src/core/rules/etudes";
 import { SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
 import { langueNommee, niveauDansLaLangue, pageDesLangues } from "@/src/core/rules/langues";
 import { languesDuPresent } from "@/src/core/rules/languesDUnePersonne";
-import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, type SourceDHeures } from "@/src/core/rules/pratique";
+import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, type PratiqueGardee, type SourceDHeures } from "@/src/core/rules/pratique";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
 import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
+import { etudierUnSort, heuresDesRecettes, heuresPourApprendre, recetteDuSort, type SourceDEtude } from "@/src/core/rules/recettes";
+import { SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
+import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { RECETTES_FR } from "@/src/i18n/recettesFr";
+import { sortsDesObjets } from "@/src/server/services/objetsQuiLancent";
+import { savoirLeSort } from "@/src/server/services/recettes";
+import { resolveRuleNames } from "@/src/server/services/referenceChips";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { villeDuPresent } from "@/src/core/worldgen/groupes";
 import { languePublique, parlersDIci } from "@/src/core/worldgen/parlers";
@@ -56,19 +64,25 @@ const PRIX_D_UNE_LECON = prixDeLaLecon("master", SERVICES_SRD.trainDeVieCp.modes
 
 /** Une personne présente : son niveau est celui de ses heures, et son attitude dit si elle veut bien. */
 async function aupresDe(supabase: TypedClient, p: Params, qui: { id: string; nom: string }, key: string, quoi: string): Promise<Source | string> {
-  const [etat, attitudes] = await Promise.all([
-    getRuntimeState(supabase, qui.id, p.campaignId),
-    listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [qui.id], targetEntityId: p.ctx.entityId }),
-  ]);
+  const [accord, heures] = await Promise.all([accordDe(supabase, p, qui), heuresDe(supabase, p, qui.id)]);
   const parlee = languesDuPresent(p.scene, { id: qui.id }).find((l) => cleDeLangue(l.parler.key) === key);
-  const level = parlee ? NIVEAU_DE_QUI_PARLE[parlee.force] : niveauDe(zRuntimeState.safeParse(etat?.state).data?.practice?.hours[key] ?? 0);
+  const level = parlee ? NIVEAU_DE_QUI_PARLE[parlee.force] : niveauDe(heures[key] ?? 0);
   if (level === 0) return ENTRAINEMENT_FR.rienDElle(qui.nom, quoi);
+  return typeof accord === "string" ? accord : { source: { kind: "teacher", level }, avec: { sorte: "personne", nom: qui.nom }, prixCp: accord.prixCp };
+}
+
+/** Les heures de pratique de quelqu'un d'autre. */
+const heuresDe = async (supabase: TypedClient, p: Params, id: string): Promise<Readonly<Record<string, number>>> => zRuntimeState.safeParse((await getRuntimeState(supabase, id, p.campaignId))?.state).data?.practice?.hours ?? {};
+
+/** Cette personne veut-elle bien enseigner, et à quel prix par jour ? Un texte : elle refuse. */
+async function accordDe(supabase: TypedClient, p: Params, qui: { id: string; nom: string }): Promise<{ prixCp: number } | string> {
+  const attitudes = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [qui.id], targetEntityId: p.ctx.entityId });
   const axe = (attitudes[0]?.axes as Record<string, unknown> | null | undefined)?.friendship_hostility;
   const amitie = typeof axe === "number" ? axe : 0;
   // V4-275 : le renom dépensé pour une leçon ouvre la porte de cette personne, et la leçon ne se paie plus.
   const promise = p.scene.savoir?.depenses.some((d) => d.personne === qui.id && d.quoi === "lecon") ?? false;
   if (!promise && amitie <= SEUIL_D_HOSTILITE) return ENTRAINEMENT_FR.refuse(qui.nom);
-  return { source: { kind: "teacher", level }, avec: { sorte: "personne", nom: qui.nom }, prixCp: promise || amitie >= SEUIL_D_AMITIE ? 0 : PRIX_D_UNE_LECON };
+  return { prixCp: promise || amitie >= SEUIL_D_AMITIE ? 0 : PRIX_D_UNE_LECON };
 }
 
 /** Un livre du sac qui en traite, sinon ceux de la ville. */
@@ -111,6 +125,79 @@ const armesDuSac = (ctx: CharacterActionContext): { nom: string; key: string }[]
     return key ? [{ nom, key }, { nom: nom.split(" ")[0]!, key }] : [];
   });
 
+/** Combien de journées tiennent dans la phrase, la bourse et ce qui presse, et ce qui l'a arrêté avant. */
+async function bornesDuTemps(supabase: TypedClient, p: Params & { faim: boolean }, demandes: number | null, prixCp: number): Promise<{ permis: number; arret: (jours: number) => string | null }> {
+  const voulus = Math.min(demandes ?? 1, p.faim ? JOURS_MAX_AVEC_LA_FAIM : JOURS_MAX_D_ENTRAINEMENT);
+  const echeance = avantLEcheance(p.scene, p.ctx.entityId);
+  const payables = prixCp > 0 ? Math.floor((await lireLaBourse(supabase, { pcEntityId: p.ctx.entityId, campaignId: p.campaignId })) / prixCp) : Infinity;
+  return {
+    permis: Math.min(voulus, echeance?.jours ?? Infinity, payables),
+    arret: (jours) => (jours >= voulus ? null : payables <= jours ? ENTRAINEMENT_FR.arret.bourse : echeance ? ENTRAINEMENT_FR.arret.echeance(echeance.quoi) : null),
+  };
+}
+
+/** Payer les leçons puis garder les heures ; faux : la bourse ne suit plus, rien n'est gardé. */
+async function retenir(supabase: TypedClient, p: Params, practice: PratiqueGardee, cp: number): Promise<boolean> {
+  if (cp > 0 && !(await bouger(supabase, { pcEntityId: p.ctx.entityId, campaignId: p.campaignId, callerId: p.callerId }, -cp))) return false;
+  await applyRuntimeStateChange(supabase, { entityId: p.ctx.entityId, campaignId: p.campaignId, patch: { practice }, note: "", actor: "system" });
+  return true;
+}
+
+/**
+ * V5-32 (§7.5) — étudier un sort par son nom : auprès d'une personne présente
+ * qui le sait, dans un parchemin du sac, ou seul·e pour affiner un sort qu'on
+ * connaît. `null` : la phrase ne nomme aucun sort à portée.
+ */
+async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: boolean }, parole: ParoleDEntrainement): Promise<TourDeFabrication | null> {
+  const { ctx } = p;
+  if (!ctx.competences?.magie) return null;
+  const connus = (ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : []));
+  const parchemins = sortsDesObjets(ctx).flatMap((o) => (o.lancer.consomme && o.spellKey !== SORT_INSCRIT ? [o.spellKey] : []));
+  const personne = await presentNomme(supabase, { campaignId: p.campaignId, worldId: ctx.worldId, pcEntityId: ctx.entityId, pcName: ctx.entityName, callerId: p.callerId, sessionEventId: null, scene: p.scene, texte: p.texte });
+  const siennes = personne ? heuresDesRecettes(await heuresDe(supabase, p, personne.id)) : {};
+  const cles = [...new Set([...connus, ...parchemins, ...Object.keys(siennes)])];
+  if (cles.length === 0) return null;
+  const noms = await resolveRuleNames(supabase, ctx.rulesetId, "fr", cles);
+  const key = sortNomme(p.texte, [...noms].map(([cle, nom]) => ({ cle, nom })));
+  if (!key) return null;
+  const quoi = noms.get(key) ?? key;
+  if (dejaPris(p.scene, ctx.entityId)) return rien(ENTRAINEMENT_FR.pris);
+  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, key))?.blocksByType.get("spell_casting"));
+  if (!casting.success) return null;
+  const { cost, skills } = recetteDuSort(ctx.competences.catalogue, casting.data);
+
+  const connu = connus.includes(key);
+  let source: SourceDEtude;
+  let prixCp = 0;
+  if (personne) {
+    const heures = siennes[key] ?? 0;
+    if (heures < heuresPourApprendre(cost)) return rien(RECETTES_FR.pasDePersonne(personne.nom, quoi));
+    const accord = await accordDe(supabase, p, personne);
+    if (typeof accord === "string") return rien(accord);
+    source = { kind: "teacher", heures };
+    prixCp = accord.prixCp;
+  } else if (connu) source = { kind: "alone" };
+  else if (parchemins.includes(key)) source = { kind: "scroll" };
+  else return rien(RECETTES_FR.source(quoi));
+
+  const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
+  const b = await bornesDuTemps(supabase, p, parole.jours, prixCp);
+  if (b.permis === 0) return rien(ENTRAINEMENT_FR.bourse(prixCp));
+  // Les dons de l'intention valent pour les sorts qu'elle fait.
+  const dons = (skills[0] ? await apprentissageDe(supabase, ctx, state.practice, skills[0]) : null) ?? {};
+  const e = etudierUnSort({ pratique: state.practice, sort: key, cout: cost, source, jours: b.permis, depuis: p.scene.time.day, dons, connu });
+  if (e.heures <= 0) return rien(e.epuise ? RECETTES_FR.rien(quoi) : ENTRAINEMENT_FR.journeePleine);
+  const cp = prixCp * e.jours;
+  if (!(await retenir(supabase, p, e.pratique, cp))) return rien(ENTRAINEMENT_FR.bourse(prixCp));
+  if (e.appris) await savoirLeSort(supabase, ctx, key, p.callerId);
+  const arret = e.epuise ? null : b.arret(e.jours);
+  return {
+    minutes: (e.jours - 1) * 24 * 60 + HEURES_PAR_JOUR * 60,
+    jours: e.jours,
+    faits: [note([RECETTES_FR.etude({ sort: quoi, jours: e.jours, heures: e.heures, appris: e.appris, affine: e.apres, change: e.apres > e.avant, cp }), ...(arret ? [arret] : [])].join(" "))],
+  };
+}
+
 /**
  * Un tour solo qui s'entraîne. `null` : la phrase n'en parle pas, ou les
  * règles ont des classes. `minutesEcrites` : une séance plus courte qu'une
@@ -123,6 +210,9 @@ export async function tourDEntrainement(supabase: TypedClient, p: Params & { min
   if (scene.activeCombatId) return rien(ENTRAINEMENT_FR.combat);
   if (scene.voyage) return rien(ENTRAINEMENT_FR.route);
   const { catalogue } = ctx.competences;
+  // V5-32 : un sort nommé s'étudie, avant toute compétence dont son nom porterait le mot.
+  const sort = await tourDEtudeDUnSort(supabase, p, parole);
+  if (sort) return sort;
   const page = pageDesLangues(scene);
   // V5-48 : la langue nommée passe devant une compétence du même nom ; elle s'apprend là où on l'entend.
   const langue = page ? langueNommee(parlersDIci(page), p.texte) : null;
@@ -136,23 +226,18 @@ export async function tourDEntrainement(supabase: TypedClient, p: Params & { min
   if (typeof source === "string") return rien(source);
 
   const courte = parole.jours === null && p.minutesEcrites !== null && p.minutesEcrites < HEURES_PAR_JOUR * 60 ? Math.max(1, Math.round(p.minutesEcrites / 60)) : null;
-  const voulus = Math.min(parole.jours ?? 1, p.faim ? JOURS_MAX_AVEC_LA_FAIM : JOURS_MAX_D_ENTRAINEMENT);
-  const echeance = avantLEcheance(scene, ctx.entityId);
-  const payables = source.prixCp > 0 ? Math.floor((await lireLaBourse(supabase, { pcEntityId: ctx.entityId, campaignId: p.campaignId })) / source.prixCp) : Infinity;
-  if (payables === 0) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
-  const permis = Math.min(voulus, echeance?.jours ?? Infinity, payables);
+  const b = await bornesDuTemps(supabase, p, parole.jours, source.prixCp);
+  if (b.permis === 0) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
 
   const e = sEntrainer({
-    catalogue, pratique: state.practice, key, source: source.source, jours: permis, depuis: scene.time.day,
+    catalogue, pratique: state.practice, key, source: source.source, jours: b.permis, depuis: scene.time.day,
     ...(courte !== null ? { heures: courte } : {}),
     dons: (await apprentissageDe(supabase, ctx, state.practice, key)) ?? {},
   });
   if (e.heures <= 0) return rien(e.epuise ? ENTRAINEMENT_FR.epuise(quoi, source.avec) : ENTRAINEMENT_FR.journeePleine);
   const cp = source.prixCp * e.jours;
-  if (cp > 0 && !(await bouger(supabase, { pcEntityId: ctx.entityId, campaignId: p.campaignId, callerId: p.callerId }, -cp))) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
-  await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { practice: e.pratique }, note: "", actor: "system" });
-
-  const arret = e.epuise ? ENTRAINEMENT_FR.arret.epuise : e.jours >= voulus ? null : payables <= e.jours ? ENTRAINEMENT_FR.arret.bourse : echeance ? ENTRAINEMENT_FR.arret.echeance(echeance.quoi) : null;
+  if (!(await retenir(supabase, p, e.pratique, cp))) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
+  const arret = e.epuise ? ENTRAINEMENT_FR.arret.epuise : b.arret(e.jours);
   return {
     minutes: courte !== null ? courte * 60 : (e.jours - 1) * 24 * 60 + HEURES_PAR_JOUR * 60,
     jours: e.jours,

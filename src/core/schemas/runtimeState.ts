@@ -258,6 +258,8 @@ export const zRuntimeState = z.object({
     .object({
       hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)),
       day: z.object({ key: z.string().min(1).max(60), hours: z.number().min(0).max(24) }).optional(),
+      /** V5-32 : les mélanges d'éléments déjà essayés, réussis ou non : l'atelier ne les cache plus. */
+      mixes: z.array(z.string().min(1).max(60)).max(200).optional(),
       /** V5-28 : l'âge et le jour où ses années ont été comptées pour la dernière fois ; `hours`, ses heures ce jour-là (tare qui rouille). */
       aged: z.object({ age: z.number().int().min(0).max(100_000), day: z.number().finite(), hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)).optional() }).optional(),
     })

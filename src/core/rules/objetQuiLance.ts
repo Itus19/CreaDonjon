@@ -143,7 +143,8 @@ export type RefusDuLancerDObjet =
 export function refusDuLancerDObjet(p: {
   lancer: LancerDObjet;
   objet: { requiresAttunement: boolean; attuned: boolean; attunementBy?: AttunementBy };
-  perso: { classes: readonly string[]; lanceur: boolean; listes: readonly string[] };
+  /** `sansClasse` (V5-32) : ces règles n'ont ni classes ni listes ; qui lit un parchemin trop fort le tente par un jet. */
+  perso: { classes: readonly string[]; lanceur: boolean; listes: readonly string[]; sansClasse?: boolean };
   /** Les listes de sorts (clés de classe) où figure le sort. */
   listesDuSort: readonly string[];
   /** Ce qui reste de chaque ressource de l'objet, par sa clé dans la fiche (`charges`). */
@@ -153,7 +154,7 @@ export function refusDuLancerDObjet(p: {
   if (p.objet.requiresAttunement && !p.objet.attuned) return "attunement_required";
   if (p.objet.requiresAttunement && !harmonisationPermise(p.objet.attunementBy, p.perso)) return "attunement_not_allowed";
   if (p.lancer.spell === SORT_INSCRIT) return "no_spell_inscribed";
-  if (p.lancer.surLaListe && !p.listesDuSort.some((l) => p.perso.listes.includes(l))) return "not_on_class_list";
+  if (p.lancer.surLaListe && !p.perso.sansClasse && !p.listesDuSort.some((l) => p.perso.listes.includes(l))) return "not_on_class_list";
   for (const c of chargesDuLancer(p.lancer, p.amount)) if ((p.restantes[c.key] ?? 0) < c.amount) return "no_charges";
   return null;
 }

@@ -68,12 +68,15 @@ import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
-import { castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CastSpellOutcome, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { avecLesNombresDuSort, castSpell, itemLabel, readSpellMechanics, rollSpellAttack, type ActionErrorReason, type CastSpellOutcome, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { composanteCouteuse, estFocalisation, mainsOccupees, refusComposantes, tenuEnMain, trouverComposante, type ObjetTenu } from "@/src/core/rules/composantes";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, sortsDesObjets, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
+import { payerEnPoints, prixPour, refusDePayer, ressourceDeMagie, type RefusDePayer } from "@/src/server/services/magieDuMonde";
+import type { PrixDUnSort } from "@/src/core/rules/recettes";
+import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
@@ -218,6 +221,7 @@ export async function loadSpellBook(
       school: casting.data.school,
       listes: casting.data.classes,
       ...freeCastOf(params.ctx, key, level, params.state?.resources ?? {}),
+      ...pointsDuSort(params.ctx, key, casting.data, params.state?.resources ?? {}),
       ...(intervention && interventionPermise({ ...intervention, cle: key, niveauDuSort: level, listes: casting.data.classes, reaction: casting.data.casting_time.unit === "reaction" }).ok && level > 0 ? { intervention: { prepare: true } } : {}),
     });
   }
@@ -246,6 +250,15 @@ export async function loadSpellBook(
   }
   // Les sorts mineurs d'abord, puis par niveau et par nom : l'ordre où le menu les montre.
   return out.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label, params.locale));
+}
+
+/** V5-32 — ce qu'un sort connu demande de points à cette personne ; un sort accordé par une aptitude n'en demande pas. */
+function pointsDuSort(ctx: CharacterActionContext, key: string, casting: SpellCastingBlockData, resources: Readonly<Record<string, number>>): Pick<SpellOption, "points"> {
+  const prix = ctx.sheet.grantedSpells.some((g) => g.key === key) ? null : prixPour(ctx, key, casting);
+  if (!prix) return {};
+  const r = ressourceDeMagie(ctx);
+  const { effort } = prix;
+  return { points: { cout: prix.points, reste: r ? Math.max(0, r.max - (resources[r.key] ?? 0)) : 0, ...(effort.geste === "forcer" ? { force: effort.dd } : effort.geste === "refus" ? { hors: effort.de } : {}) } };
 }
 
 /** V4-129 — le lancer gratuit d'un sort accordé (Maîtrise des sorts, Sorts de prédilection), s'il en reste un. */
@@ -288,6 +301,8 @@ export type SpellRefusal =
   | "metamagic_refused"
   /** V4-192 (Arme magique) : un effet « avec cette arme » et aucune arme en main. */
   | "weapon_not_held"
+  /** V5-32 : la réserve ne suffit pas ; le sort dépasse de trop loin ce que la personne maîtrise. */
+  | RefusDePayer
   | ItemCastRefusal;
 
 
@@ -529,6 +544,13 @@ async function issuesImposeesEnSolo(
  * concentration (`castSpell`). Les effets sur la cible (dégâts, soins, états)
  * partent dans la boucle du tour, comme ceux d'une arme.
  */
+/** V5-32 — le prix de ce sort pour cette personne, et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
+async function lirePrix(supabase: TypedClient, ctx: CharacterActionContext, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort } | null> {
+  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType.get("spell_casting"));
+  const prix = casting.success ? prixPour(ctx, cle, casting.data) : null;
+  return casting.success && prix ? { ctx: avecLesNombresDuSort(ctx, casting.data), prix } : null;
+}
+
 export async function castSoloSpell(
   supabase: TypedClient,
   params: {
@@ -553,9 +575,12 @@ export async function castSoloSpell(
     dejaPaye?: boolean;
   }
 ): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
-  const { ctx, choice } = params;
-  const who = ctx.entityName;
+  const { choice } = params;
   const option = params.spells.find((s) => s.key === choice.actionId);
+  // V5-32 : quand la magie vient du monde, un sort connu se paie en points et porte ses propres nombres.
+  const enPoints = option?.points && params.campaignId ? await lirePrix(supabase, params.ctx, option.key) : null;
+  const ctx = enPoints?.ctx ?? params.ctx;
+  const who = ctx.entityName;
   // V4-59 (ADR 0157) : un sort lancé depuis un objet se joue sous la clé de sa fiche ; l'objet paie à la place de l'emplacement.
   const spell = option?.objet ? { ...option, key: option.objet.spellKey } : option;
   let objet: LancerDObjetPrepare | null = null;
@@ -571,7 +596,7 @@ export async function castSoloSpell(
   // V3.2-219 : préparé pour un emplacement, ou lancé en rituel (demandé par la phrase) — sans emplacement, dix minutes de plus.
   // V4-171 : « intervention divine » dans la phrase — le sort part à son niveau sans emplacement ; `castSpell` vérifie le droit.
   const intervention = interventionDemandee(params.text ?? "") && ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && objet === null && params.dejaPaye !== true;
-  const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null || intervention;
+  const granted0 = enPoints !== null || ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null || intervention;
   // V4-197 (Orateur animal) : un sort accordé seulement en rituel part toujours en rituel, sans emplacement.
   const enRituelSeulement = ctx.sheet.grantedSpells.some((g) => g.key === spell.key && g.ritualOnly) && objet === null && params.dejaPaye !== true;
   const mode = enRituelSeulement
@@ -600,12 +625,16 @@ export async function castSoloSpell(
   const utilisesPsi = offrePsi && params.campaignId ? (zRuntimeState.safeParse((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state).data?.resources[offrePsi.ressource] ?? 0) : 0;
   const maxPsi = offrePsi ? (ctx.sheet.resources.find((r) => r.key === offrePsi.ressource)?.max ?? 0) : 0;
   const psionique = offrePsi && maxPsi - utilisesPsi >= prixPsi ? offrePsi : null;
-  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention || psionique ? spell.level : choice.slotLevel;
+  const slotLevel = objet ? objet.niveau : spell.level === 0 ? 0 : rituel || intervention || psionique || enPoints ? spell.level : choice.slotLevel;
   // V4-129 : un lancer gratuit à son niveau (Maîtrise des sorts, Sorts de prédilection) ne demande aucun emplacement ;
   // `castSpell` tranche (usage restant, « avec un emplacement » dans la phrase).
   const veutEmplacement = emplacementDemande(params.text ?? "");
   const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
-  if (!rituel && !intervention && !psionique && params.dejaPaye !== true && objet === null && !gratuitPossible) {
+  if (enPoints && params.dejaPaye !== true) {
+    const refus = ctx.sheet.armureSansFormation ? "armor_untrained" : await refusDePayer(supabase, ctx, enPoints.prix);
+    if (refus) return { error: refus };
+  }
+  if (!rituel && !intervention && !psionique && enPoints === null && params.dejaPaye !== true && objet === null && !gratuitPossible) {
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
@@ -805,6 +834,21 @@ export async function castSoloSpell(
   const ac = acBase === null ? null : acBase + bonusAbri;
   const abriLu = bonusAbri > 0 ? ` (abri : +${bonusAbri})` : "";
 
+  // V5-32 : les points partent quand le sort part vraiment ; un sort forcé peut encore se briser et se retourner.
+  if (enPoints && params.campaignId && params.dejaPaye !== true) {
+    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix });
+    if ("refus" in paye) return { error: paye.refus };
+    facts.push(...paye.faits);
+    if (!paye.part) {
+      return {
+        facts,
+        detail: { spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost }, fizzled: true, ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}) },
+        effects: [],
+        runtimeBefore,
+      };
+    }
+  }
+
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.
   // V4-129 : la Surcharge et le lancer gratuit se demandent par la phrase (« je surcharge », « avec un emplacement »).
   const sansConcentration = spell.concentration === true && sansConcentrationDemandee(params.text ?? "") && sansConcentrationPermise({ spellKey: spell.key, aptitudes: ctx.sheet.features.map((f) => f.key), modifiers: ctx.sheet.features.flatMap((f) => f.modifiers ?? []) });
@@ -815,7 +859,7 @@ export async function castSoloSpell(
     slotLevel,
     actorUserId: params.callerId,
     locale: params.locale,
-    ...(rituel || params.dejaPaye || objet || psionique ? { free: true } : {}),
+    ...(rituel || params.dejaPaye || objet || psionique || enPoints ? { free: true } : {}),
     ...(veutEmplacement ? { freeCastMode: "never" as const } : {}),
     ...(surchargeDemandee(params.text ?? "") ? { overchannel: true } : {}),
     // V4-197 (Sorts psychiques) : « en dégâts psychiques » dans la phrase, si une aptitude le permet pour ce sort (castSpell revérifie).

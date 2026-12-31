@@ -19,7 +19,7 @@ export interface ProfilDuRuleset {
 
 /** Héritées du SRD, ces familles y sont toujours : les lire coûterait un millier de lignes pour un oui. */
 const DU_SRD: readonly EntryType[] = [...FAMILLES_D_OBJETS, "spell"];
-const A_VERIFIER: readonly EntryType[] = ["class", "species"];
+const A_VERIFIER: readonly EntryType[] = ["class", "species", "skill"];
 
 /**
  * V4-416 (`specs/debut-de-partie.md` §3) — ce qu'un ruleset apporte et le

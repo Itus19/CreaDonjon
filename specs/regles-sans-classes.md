@@ -272,9 +272,11 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - Une **recette** est une composition réussie une fois. Elle se lance ensuite sans jet.
 - **Première fois** : jet de découverte, `d20 + Arcanes` contre `10 + coût`. Échec : points perdus et contrecoup.
 - Une recette réussie devient **une page du wiki de la partie** (une fiche de sort du ruleset de la partie), au nom de qui l'a découverte. Elle s'enseigne, se vend, se lit dans un livre.
-- **Affiner** : des heures d'étude font baisser le coût de 1, puis de 2.
+- **Apprendre et affiner** : 4 heures d'étude par point de coût pour savoir la lancer, 12 pour la payer un point de moins, 36 pour deux *(chiffres maison)*. Une personne qui la sait enseigne deux fois plus vite, jusqu'où elle l'a elle-même étudiée ; un parchemin, une fois et demie, jusqu'à savoir la lancer ; seul·e, on affine ce qu'on sait déjà.
 - **Enchanter** un objet est une recette à durée permanente : voir `specs/butin-procedural.md` et V4-412.
 - **Parchemin** : une recette et ses points, usage unique ; lire sa langue ; si le coût dépasse l'Arcanes de qui lit, un jet décide.
+
+**Dans le code** (V5-32, `src/core/rules/recettes.ts`) : la fiche du sort porte `recipe` (coût, compétences engagées, qui l'a trouvée) dans son bloc `spell_casting` ; sans `recipe`, un sort coûte son niveau et n'engage que la Canalisation. Les heures d'étude vivent dans la pratique de chacun·e, sous `recipe:<clé du sort>`, et les mélanges déjà essayés dans `practice.mixes`. Un état que laisse le contrecoup tient une minute au plus et se combat à chaque tour (Volonté contre 10 + le dépassement).
 
 ### 7.6 Ce qui rend un sort possible
 

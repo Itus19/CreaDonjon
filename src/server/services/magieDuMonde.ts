@@ -1,0 +1,169 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
+import { resolveCheckRoll } from "@/src/core/rules/action";
+import { consequenceVide } from "@/src/core/rules/afflictions";
+import { HEURES_D_UN_JET, type NiveauLu } from "@/src/core/rules/competences";
+import { contrecoup } from "@/src/core/rules/composer";
+import { runEffectList } from "@/src/core/rules/effectList";
+import { prixDuSort, type PrixDUnSort } from "@/src/core/rules/recettes";
+import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import { zSpellCastingBlockData, type SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { RECETTES_FR } from "@/src/i18n/recettesFr";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
+import { recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { apprendre } from "@/src/server/services/pratique";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { serverRng } from "@/src/server/services/rng";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V5-32 (`specs/regles-sans-classes.md` §7.4 et §7.5) — payer un sort en
+ * points quand la magie vient du monde : la réserve, le jet de Volonté de qui
+ * force, le contrecoup. Le sort lui-même se joue ensuite par le chemin
+ * ordinaire, sans emplacement.
+ *
+ * Coût (docs/QUOTAS.md) : l'état de jeu lu puis écrit ; forcé, un jet au
+ * journal ; brisé, les porteurs de la campagne et les dégâts.
+ */
+
+/** Ce que ce sort coûte à cette personne ; `null` : la magie ne vient pas du monde. */
+export function prixPour(ctx: Pick<CharacterActionContext, "competences">, cle: string, casting: Pick<SpellCastingBlockData, "level" | "recipe">): PrixDUnSort | null {
+  const c = ctx.competences;
+  return c?.magie ? prixDuSort(c.catalogue, c.lecteur, casting, c.magie.recettes[cle] ?? 0) : null;
+}
+
+/** La ressource de sa fiche qui tient ses points de magie, sans rien lire. */
+export function ressourceDeMagie(ctx: Pick<CharacterActionContext, "competences" | "sheet">): { key: string; max: number } | null {
+  const cles = new Set((ctx.competences?.catalogue ?? []).filter((c) => c.roles?.includes("channeling")).flatMap((c) => (c.resources ?? []).map((r) => r.key)));
+  return ctx.sheet.resources.find((x) => cles.has(x.key)) ?? null;
+}
+
+/** La réserve de points de cette personne : sa ressource et ce qu'il en reste ; `null` : elle n'a jamais canalisé. */
+export async function reserveDeMagie(supabase: TypedClient, ctx: CharacterActionContext): Promise<{ key: string; max: number; reste: number; depenses: number } | null> {
+  const r = ressourceDeMagie(ctx);
+  if (!r) return null;
+  const depenses = (await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId)).resources[r.key] ?? 0;
+  return { key: r.key, max: r.max, reste: Math.max(0, r.max - depenses), depenses };
+}
+
+/** Un d20 de la magie, lancé par le serveur et gardé au journal. */
+export async function jetDeMagie(supabase: TypedClient, ctx: CharacterActionContext, lu: NiveauLu, dd: number, quoi: string): Promise<{ total: number; reussi: boolean }> {
+  const jet = resolveCheckRoll({ modifier: lu.level, advantage: "normal" }, serverRng);
+  await recordRoll(supabase, ctx.campaignId, {
+    expression: jet.expression,
+    ast: jet.ast,
+    context: { mod: lu.level },
+    result: jet.total,
+    attribution: { entityId: ctx.entityId, kind: "check", naturalD20: naturalD20FromTrace(jet.trace) },
+    detail: { who: ctx.entityName, what: `${quoi} (DD ${dd})`, trace: jet.trace },
+  });
+  return { total: jet.total, reussi: jet.total >= dd };
+}
+
+/** La magie se retourne : la table du ruleset, ses dégâts et ses états, sur qui a lancé le sort. */
+export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; de: number }): Promise<string[]> {
+  const { ctx } = p;
+  const table = contrecoup(ctx.competences?.catalogue ?? [], p.de);
+  if (!table) return [];
+  const joue = runEffectList({
+    effects: table.effects,
+    durableEffects: table.durable,
+    actorId: ctx.entityId,
+    targetIds: [ctx.entityId],
+    ctx: { actors: { [ctx.entityId]: { conditions: [], features: [], numbers: { ...table.refs } } } },
+    originId: "contrecoup",
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+    sharedDice: true,
+  });
+  if (!joue.ok) {
+    console.error("Contrecoup injouable", ctx.rulesetId, joue.detail);
+    return [];
+  }
+  const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
+  const porteur = porteurs.find((x) => x.entityId === ctx.entityId) ?? { cle: ctx.entityId, nom: ctx.entityName, entityId: ctx.entityId, participant: null, estPj: true };
+  const degats = joue.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 ? [{ porteur: porteur.cle, montant: e.amount, type: e.damage_type ?? "" }] : []));
+  await jouerLaConsequence(supabase, {
+    campaignId: p.campaignId,
+    callerId: p.callerId,
+    combatId,
+    porteurs: [porteur],
+    consequence: { ...consequenceVide(), degats, poser: joue.applied.map((e) => ({ ...e, bearer: porteur.cle, ruleKey: "contrecoup" })) },
+    avant: [],
+    note: "Contrecoup",
+    moteur: MOTEUR_DES_AFFLICTIONS,
+  });
+  // À terre n'a pas de durée : posé tel quel, comme un geste.
+  const simples = joue.effects.flatMap((e): ResolvedEffect[] => (e.action === "apply_condition" ? [{ ...e, who: porteur.participant ? `participant:${porteur.participant.id}` : ctx.entityId }] : []));
+  if (simples.length > 0) {
+    await MOTEUR_DES_AFFLICTIONS.appliquer(supabase, {
+      campaignId: p.campaignId,
+      callerId: p.callerId,
+      actor: porteur.participant ? null : { entityId: ctx.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
+      scene: null,
+      spend: null,
+      effects: simples,
+      note: "Contrecoup",
+      fromEventId: null,
+      combatId: porteur.participant ? combatId : null,
+    });
+  }
+  const tiree = joue.effects.find((e) => e.action === "roll_table");
+  return [RECETTES_FR.contrecoup((tiree?.action === "roll_table" ? tiree.entry : null) ?? "un choc", degats.reduce((n, d) => n + d.montant, 0))];
+}
+
+export type RefusDePayer = "no_magic_points" | "beyond_mastery";
+
+/** Avant tout dé : ce sort est-il à sa portée ? */
+export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionContext, prix: PrixDUnSort): Promise<RefusDePayer | null> {
+  if (prix.effort.geste === "refus") return "beyond_mastery";
+  // Même un sort devenu gratuit demande de savoir canaliser.
+  const reserve = await reserveDeMagie(supabase, ctx);
+  return reserve && reserve.reste >= prix.points ? null : "no_magic_points";
+}
+
+/** Une heure de magie, partagée entre ce que le sort engage et la compétence qui canalise. */
+export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActionContext, skills: readonly string[]): Promise<void> {
+  const cles = [...new Set([...skills, ...(ctx.competences?.catalogue ?? []).filter((c) => c.roles?.includes("channeling")).map((c) => c.key)])];
+  try {
+    // L'une après l'autre : chaque heure se lit et s'écrit dans le même état.
+    for (const key of cles) await apprendre(supabase, ctx, { key, heures: HEURES_D_UN_JET / cles.length, sources: [{ kind: "stake" }] });
+  } catch (err) {
+    console.error("Heures de magie non créditées", ctx.entityId, err);
+  }
+}
+
+/** Payer un sort connu. `part` : faux quand le forcer l'a brisé ; ses points sont alors perdus et le contrecoup subi. */
+export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
+  const { ctx, prix } = p;
+  const reserve = await reserveDeMagie(supabase, ctx);
+  if (prix.effort.geste === "refus") return { refus: "beyond_mastery" };
+  if (!reserve || reserve.reste < prix.points) return { refus: "no_magic_points" };
+  if (prix.points > 0) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { resources: { [reserve.key]: reserve.depenses + prix.points } }, note: `${p.nom} : ${prix.points} point(s) de magie`, actor: "player", actorUserId: p.callerId });
+  }
+  const faits = [RECETTES_FR.paye(ctx.entityName, p.nom, prix.points, reserve.reste - prix.points)];
+  let part = true;
+  if (prix.effort.geste === "forcer") {
+    const jet = await jetDeMagie(supabase, ctx, ctx.competences!.lecteur.fond("will"), prix.effort.dd, `Volonté pour forcer ${p.nom}`);
+    faits.push(RECETTES_FR.force(ctx.entityName, jet.total, prix.effort.dd, jet.reussi));
+    part = jet.reussi;
+    if (!part) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.de })));
+  }
+  await pratiquerLaMagie(supabase, ctx, prix.skills);
+  return { part, faits };
+}
+
+/** Payer un sort de la fiche dont on n'a que la clé (Se tenir prêt). Un refus se dit comme un sort qui ne part pas. */
+export async function payerLeSortConnu(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; cle: string; nom: string }): Promise<{ part: boolean; faits: string[] }> {
+  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle))?.blocksByType.get("spell_casting"));
+  const prix = casting.success ? prixPour(p.ctx, p.cle, casting.data) : null;
+  const paye = prix ? await payerEnPoints(supabase, { ...p, prix }) : ({ refus: "no_magic_points" } as const);
+  return "refus" in paye ? { part: false, faits: [RECETTES_FR.horsDePortee(p.ctx.entityName, p.nom)] } : paye;
+}
