@@ -4,7 +4,7 @@ import { direLInterdit } from "@/src/i18n/enversFr";
 import { OU_CELA_VIT } from "@/src/i18n/milieuxFr";
 import { secretDeLEnvers } from "@/src/core/rules/secretDeLEnvers";
 import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, secretDuPouvoir, secretDeLaDiplomatie, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime, secretDesCoutumes } from "@/src/core/rules/sceneLife";
-import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { type BlockRow, listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
@@ -28,6 +28,8 @@ import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
 import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { bandTierFor, relationshipAxisLabel } from "@/src/core/psyche/bands";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
+import { ecouteDe, saisitSesParoles } from "@/src/core/rules/barriereDeLaLangue";
+import { pageDesLangues } from "@/src/core/rules/langues";
 import { esquissesAilleurs, esquissesIci, pieceCourante, presentsAilleurs, presentsIci } from "@/src/core/rules/scenePresence";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -44,6 +46,7 @@ import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
 import { type SceneState } from "@/src/core/rules/scene";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
@@ -284,6 +287,18 @@ function motDeLAttitude(value: number | null, connue: boolean): string | null {
   return relationshipAxisLabel(GENERAL_ATTITUDE_AXIS, value);
 }
 
+/** V4-378 — les présents dont le personnage ne comprend aucune langue ; une bête n'en est pas une. */
+function lesIncompris(scene: SceneState | null, pc: string, blocs: readonly BlockRow[], ids: readonly string[]): Set<string> {
+  if (!pageDesLangues(scene)) return new Set();
+  return new Set(
+    ids.filter((id) => {
+      const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.entity_id === id && b.block_type === "statblock")?.data).data;
+      if (fiche && !/^human/i.test(fiche.creature_type.trim())) return false;
+      return !saisitSesParoles(ecouteDe(scene, pc, { id, langues: fiche?.languages }));
+    })
+  );
+}
+
 async function resolvePresentNpcs(
   supabase: TypedClient,
   params: {
@@ -299,9 +314,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[]; blocsIntimes: { entity_id: string; block_type: string; data: unknown }[] }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; incompris: ReadonlySet<string>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[]; blocsIntimes: { entity_id: string; block_type: string; data: unknown }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), blocsDeCondition: [], blocsIntimes: [] };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), incompris: new Set(), blocsDeCondition: [], blocsIntimes: [] };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -321,7 +336,7 @@ async function resolvePresentNpcs(
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text", "inventory", ...BLOCS_DE_CONDITION]
+      ["text", "inventory", ...BLOCS_DE_CONDITION, ...(pageDesLangues(params.scene) ? ["statblock"] : [])]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
     listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
@@ -405,7 +420,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames, ages: ageById, blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
+  return { npcs, secrets, trueNames, ages: ageById, incompris: lesIncompris(params.scene, params.playerEntityId, textBlocks, others.map((p) => p.entityId)), blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
 }
 
 /**
@@ -972,7 +987,7 @@ export async function buildSoloTurnContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), blocsDeCondition: [], blocsIntimes: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), incompris: new Set<string>(), blocsDeCondition: [], blocsIntimes: [] }),
     listQuestsForWorld(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -1051,7 +1066,9 @@ export async function buildSoloTurnContext(
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
-  const addressedIsQuestion = estQuestionDirecte(params.playerAction);
+  // V4-378 : personne ne répond en clair dans une langue que le personnage ne comprend pas.
+  const incompris = scene ? npcs.filter((n) => presents.incompris.has(n.id) || (!realNpcs.some((r) => r.id === n.id) && !saisitSesParoles(ecouteDe(scene, params.playerEntityId, { id: n.id })))) : [];
+  const addressedIsQuestion = estQuestionDirecte(params.playerAction) && !incompris.some((n) => n.id === addressedNpcId);
   const quests: TurnContextQuest[] = allQuests.filter((q) => q.data.state === "in_progress").map((q) => ({ title: q.label, openObjectives: q.data.objectives.filter((o) => !o.done).map((o) => o.text) }));
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => (await recit()).violence_crue }) : [];
 
@@ -1103,6 +1120,7 @@ export async function buildSoloTurnContext(
     ...(scene?.voyage ? { road: ligneDeRoute(scene.voyage) } : {}),
     recentPlayerActions: history.playerActions,
     addressedIsQuestion,
+    ...(incompris.length > 0 ? { incompris: incompris.map((n) => n.name) } : {}),
     moveTargets,
     rooms,
     currentRoom,

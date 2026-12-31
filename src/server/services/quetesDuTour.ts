@@ -11,6 +11,8 @@ import type { Destiny } from "@/src/core/intrigues/settings";
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { dispositionEnvers, type Disposition } from "@/src/core/psyche/disposition";
 import { aQuiParle, aUnPanneau, chercheSousLeManteau, confierait, demandeDuTravail, litUnPanneau, offreDuTour, seLitSousLeManteau, tirerQueteLibre, afficheNommee, veutSInscrire, type MondeDeLaQuete } from "@/src/core/rules/quetesDuTour";
+import { ecouteDe, peutLuiParler, saisitSesParoles, type Ecoute } from "@/src/core/rules/barriereDeLaLangue";
+import { pageDesLangues } from "@/src/core/rules/langues";
 import type { SceneState } from "@/src/core/rules/scene";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { auRegistre, type ChangementDePlaque } from "@/src/core/rules/registreDeGuilde";
@@ -211,7 +213,9 @@ async function faitsDuTour(
   const cible = cibleDuTour(p.detail);
   // Un don vise la personne nommée, sinon la seule présente.
   const aQui = donQuiCompte ? (presents.find((x) => x.id === cible)?.id ?? aQuiParle(p.text, presents) ?? (presents.length === 1 ? presents[0]!.id : null)) : null;
-  const interlocuteur = parle ? aQuiParle(p.text, presents, cible) : null;
+  const vise = parle ? presents.find((x) => x.id === aQuiParle(p.text, presents, cible)) : undefined;
+  // V4-378 : sans langue commune, on ne lui a pas parlé.
+  const interlocuteur = vise && peutLuiParler((await ecoutesDe(supabase, p, t.scene, [vise])).get(vise.id) ?? null) ? vise.id : null;
 
   const [affaires, objets] = await Promise.all([
     de("intrigue_foiled").length > 0 || de("threat_destroyed").length > 0 ? t.affaires() : { intrigues: [], menaces: [] },
@@ -266,12 +270,22 @@ async function offrirCeTour(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tab
   const adresseId = parole ? aQuiParle(p.text, presents, cibleDuTour(p.detail)) : null;
   if (presents.length > 0) {
     const [reglages, dispositionDe] = await Promise.all([lireLesReglages(supabase, p), lireLesDispositions(supabase, p, scene, presents)]);
-    const adresse = presents.find((x) => x.id === adresseId);
+    const vise = presents.find((x) => x.id === adresseId);
+    // V4-378 : sans langue commune, personne ne confie de tâche ; `direLaParole` dit ce qu'il en reste.
+    const adresse = vise && peutLuiParler((await ecoutesDe(supabase, p, scene, [vise])).get(vise.id) ?? null) ? vise : undefined;
     const dit = adresse ? await laPersonneOffre(supabase, p, t, { presents, dispositionDe, adresse, destiny: reglages.solo_destiny }) : null;
     if (dit) return dit;
   }
   // En arrivant là où l'on affiche, la prime de la ville saute aux yeux ; où la guilde tient le tableau, elle passe par lui.
   return p.entre && (await panneauIci(supabase, scene)) && !(await laMaisonIci(supabase, scene, p.worldId)) ? prime(supabase, p, t) : null;
+}
+
+/** Ce qui passe avec chacun. Une lecture de fiches, dans un monde qui a plusieurs langues seulement. */
+async function ecoutesDe(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState, qui: readonly Personne[]): Promise<Map<string, Ecoute | null>> {
+  if (!pageDesLangues(scene)) return new Map();
+  const ids = qui.map((x) => x.id).filter((id) => UUID.test(id));
+  const fiches = ids.length > 0 ? await listBlocksByTypesForEntities(supabase, ids, ["statblock"]) : [];
+  return new Map(qui.map((x) => [x.id, ecouteDe(scene, p.playerEntityId, { id: x.id, langues: zStatblockBlockData.safeParse(fiches.find((b) => b.entity_id === x.id)?.data).data?.languages })]));
 }
 
 const lireLesReglages = (supabase: TypedClient, p: ParamsQuetesDuTour) => getCampaignTableSettingsRaw(supabase, p.campaignId).then(parseTableSettings);
@@ -367,7 +381,8 @@ async function laisserVenirUnFil(supabase: TypedClient, p: ParamsQuetesDuTour, t
     const gens = await t.gens();
     const dispositionDe = await lireLesDispositions(supabase, p, scene, gens);
     // Qui se méfie du personnage ne vient pas à lui ; l'affaire attend un meilleur jour, un autre fil peut passer.
-    const venus = new Set(gens.filter((x) => confierait(dispositionDe(x.id), false)).map((x) => x.id));
+    const ecoutes = await ecoutesDe(supabase, p, scene, gens);
+    const venus = new Set(gens.filter((x) => confierait(dispositionDe(x.id), false) && saisitSesParoles(ecoutes.get(x.id) ?? null)).map((x) => x.id));
     [fil] = choisirLesFils(proches, { ...c, presents: venus }, fils.montres);
     const qui = gens.find((x) => x.id === fil?.par);
     if (fil && qui) {
