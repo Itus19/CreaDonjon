@@ -3254,6 +3254,8 @@
     "ficheACreerIntro": "Your GM gave you this character. It still needs its character sheet.",
     "creerFiche": "Create {prenom}'s sheet",
     "introSolo": "{monde} · create your own, or play one of the characters drawn for this game, one per class.",
+    "introSoloOrigines": "{monde} · create your own, or play one of the characters drawn for this game, one per origin.",
+    "tireAge": "{age, plural, one {# year old} other {# years old}}",
     "tireNiveau": "{classe} 1",
     "tireFoi": "Faith: {foi}",
     "tireBadge": "drawn",

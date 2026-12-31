@@ -15,7 +15,7 @@ import type { Locale } from "@/src/i18n/request";
  * V3.2-206 — Les gestes des personnages tirés au sort : « Retirer au sort »
  * (lecture seule) et « Jouer » (crée la fiche). Seule une partie solo en
  * propose ; le serveur refait le tirage, le navigateur ne fournit que la
- * classe et le compteur (règle 4 : validés ici).
+ * classe (ou l'origine, V5-52) et le compteur (règle 4 : validés ici).
  */
 const zTirage = z.object({
   classKey: z.string().trim().min(1).max(100),
@@ -48,7 +48,7 @@ export async function retirerPersonnageAction(worldSlug: string, input: unknown)
   const partie = await partieSoloSansPersonnage(worldSlug);
   if (!partie.ok) return { error: partie.error };
   const carte = await retirerPersonnage(await createClient(), partie.ctx, parsed.data.classKey, parsed.data.compteur);
-  return carte ? { carte } : { error: "Cette classe n'existe pas dans les règles de la partie." };
+  return carte ? { carte } : { error: "Les règles de la partie ne connaissent pas ce personnage." };
 }
 
 export async function jouerPersonnageTireAction(worldSlug: string, input: unknown): Promise<{ error: string } | void> {
@@ -58,7 +58,7 @@ export async function jouerPersonnageTireAction(worldSlug: string, input: unknow
   if (!partie.ok) return { error: partie.error };
   const cree = await creerPersonnageTire(await createClient(), partie.ctx, parsed.data.classKey, parsed.data.compteur);
   if (!cree.ok) {
-    return { error: cree.reason === "sans_ruleset" ? "Ce monde n'a pas de règles actives." : "Cette classe n'existe pas dans les règles de la partie." };
+    return { error: cree.reason === "sans_ruleset" ? "Ce monde n'a pas de règles actives." : "Les règles de la partie ne connaissent pas ce personnage." };
   }
   revalidatePath(`/m/${worldSlug}`, "layout");
   // Comme un personnage de l'assistant (V3.2-133, V3.2-93) : le questionnaire de psyché, puis l'ouverture de la partie.
