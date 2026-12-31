@@ -2,13 +2,16 @@ import { enversDuResume } from "./envers";
 import { onSeTait } from "./silence";
 import { convoisDuPresent, pactesDuPresent } from "./pactes";
 import { faitsDeLaParente, travailParente } from "./parente";
+import { prixDuTravailDuPresent } from "./prixDuTravail";
 import { possedantsDeLHistoire } from "./travail";
 import { formeDeSociete } from "../../groupes";
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
 import { formeLueDansLHistoire, nomDuGroupe } from "./contestations";
+import { maisonPermise } from "../../guilde";
+import { guildeDeLAnnee } from "./guilde";
 import { societeDeLaVille } from "./societe";
-import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE } from "../../societe";
 import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
@@ -356,13 +359,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
 
   const foi = state.religions && croyancesAuPresent(state, monde);
 
-  // V4-39 : les classes et les institutions de chaque ville qui vit.
+  // V4-39 : les classes et les institutions de chaque ville qui vit ; V4-352 : et ce que son État fait de la guilde.
+  const guilde = maisonPermise(monde.guilde) ? guildeDeLAnnee(state, monde, state.year) : undefined;
   const societies: NonNullable<HistorySummary["present"]>["societies"] =
     state.societe &&
     monde.siteIds.flatMap((siteId, i) => {
       if (!state.sites[i].founded) return [];
-      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""));
-      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin)] as [number, number, number, number]);
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""), guilde?.statut(state.politique.maitre[i]));
+      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin), ...(x.status ? [STATUTS_DE_GUILDE.indexOf(x.status)] : [])] as [number, number, number, number, number?]);
       return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
     });
 
@@ -405,7 +409,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(shadows && shadows.length > 0 ? { shadows } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(world.services === "alive" ? { services: prixDuTravailDuPresent(state, monde) } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(shadows && shadows.length > 0 ? { shadows } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

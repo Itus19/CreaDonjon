@@ -1,4 +1,4 @@
-# ☐ V4-352 — La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-352 — La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,13 +15,13 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : une couche nouvelle ; poser une guilde sans cause au journal.
 
 **Critères d'acceptation**
-- [ ] En réglage `none`, l'histoire est identique à celle d'aujourd'hui, à l'octet près.
-- [ ] Chaque naissance et chaque chute a sa cause au journal.
-- [ ] Dix pas d'un an donnent le même monde que dix ans d'un coup.
+- [x] En réglage `none`, l'histoire est identique à celle d'aujourd'hui, à l'octet près.
+- [x] Chaque naissance et chaque chute a sa cause au journal.
+- [x] Dix pas d'un an donnent le même monde que dix ans d'un coup.
 
 **Dépend de.** La maison : V4-262 (fait). La guilde de plusieurs villes : V4-279 (les corps), qui attend V4-277. Le statut par État : V4-277 (le régime). *Corrigé le 30 décembre : le ticket nommait V4-326 pour les corps, un ancien numéro.*
 
-**Ce qui a été fait.** Le ticket avance en lots ; il reste ☐ jusqu'au second.
+**Ce qui a été fait.** Deux lots, le 30 décembre, sans migration.
 
 *Lot 1 (30 décembre, la maison d'aventure, sans migration).* Lignes 1, 4 et 5, et l'effet sur la prime.
 - **Le réglage** `guilde` du monde (`worldgen/guilde.ts`, champ facultatif de `zAbstractWorld`), cinq crans. Absent, `none` ou `mercenary` : aucune maison. `regional` se comporte comme `small` tant que les corps n'existent pas ; `everywhere` demande une seule prime au lieu de deux. L'écran du réglage est dans V4-355 : rien ne l'allume d'ici là.
@@ -32,4 +32,16 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Mesures sur Anteau** (2 000 ans, une graine) : sans réglage, journal et état identiques à master à l'octet près. En `small`, 73 villes sur 681 ont leur maison au présent, 446 sont nées dans l'histoire ; en `everywhere`, 80. L'histoire diverge alors un peu (une ville tient quatre institutions au plus).
 - **Coût** : aucune requête de plus ; un nombre par ville dans l'instantané, seulement si le réglage est allumé.
 
-*Lot 2, à faire.* Le corps `adventurers_guild` et ses comptoirs (V4-279), `statutDeLaGuilde` et la charte retirée, la faillite et le scandale (V4-277).
+*Lot 2 (30 décembre, la guilde de plusieurs villes, sans migration).* Lignes 2, 3 et 6 ; `history/sim/guilde.ts`.
+- **Le statut** (`statutDeLaGuilde`) : une table ordonnée, lue sur la capitale de l'État, déduite et jamais gardée. Le résumé de l'histoire en garde le rang au présent, et le MJ le lit sur la page de la ville. Seule chose gardée : l'année où une contestation brisée a fermé un pays à la guilde, pour trente ans.
+- **Le corps** `adventurers_guild` naît comme les autres (trois maisons fortes et anciennes, deux États), prend les maisons voisines, et ouvre un comptoir tous les dix ans dans les bourgs à une étape, tant qu'une de ses villes sur quatre est menacée. En `regional`, seulement là où le pouvoir la reconnaît ; en `everywhere`, partout où elle n'est pas interdite. Il demande des alliances vivantes ; l'écran le dit.
+- **Les chutes** : la charte retirée, la faillite (trois primes dues), la paix. Chacune porte sa cause.
+- **Une correction du lot 1** : une maison menacée gagne désormais en force, un dixième en dix ans. Avant, elle restait au même point pour toujours, et presque aucune n'atteignait la force qu'il faut à un corps.
+- **L'écran** montre les cinq crans du réglage.
+- **Mesures sur Anteau** (2 000 ans, deux graines, pouvoir et alliances vivants) : en `regional`, 2 et 4 guildes dans l'histoire, brèves (115 et 150 ans en tout), aucune au présent ; en `everywhere`, 7 et 7, de 30 maisons en moyenne, 2 et 3 au présent. Au présent, 1 à 3 États sur 9 l'interdisent. Aucun surcoût de temps mesuré par rapport au même monde sans guilde. Le réglage simple rend le même journal, à l'octet près.
+
+*Écarts, dits ici.*
+- Le trésor qui paie les primes depuis dix ans ne fait pas une guilde d'État : l'histoire n'a pas de prime.
+- Le scandale attend les compagnies (V4-354).
+- Une maison interdite ferme ; le panneau sous le manteau se lira en jeu (V4-355).
+- `mercenary` rend la même histoire que `none` : la différence est en jeu (V4-355).

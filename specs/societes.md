@@ -57,7 +57,7 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **facteur des services** | Ce qui multiplie le prix d'un service des règles dans une ville, de 0,6 à 2 (§10.2). Calculé à la lecture. | à créer ; le facteur des denrées existe |
 | **gage du jour** | Le prix d'une journée de travail dans une ville : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ (§10.3). | les gages des règles existent |
 | **rapport de vie** | Le gage non qualifié d'ici divisé par le coût d'une journée de vie pauvre ici (§10.3). | à créer |
-| **toit** | L'une des sept façons d'être logé (§10.4). | à créer |
+| **toit** | L'une des sept façons d'être logé (§10.4). | `economie/logement.ts` (V4-350) |
 | **maison d'aventure** | L'institution de ville `adventurers_hall` : un panneau, un comptoir ou une salle (§11.2, §11.4). | à créer |
 | **guilde d'aventure** | Le corps `adventurers_guild` né de trois maisons fortes (§11.2). Gardé, comme tout corps. | à créer |
 | **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
@@ -2267,6 +2267,8 @@ Ce même chiffre sert à trois endroits, et à eux seuls :
 
 C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages atteint les gens : aucun autre effet sur la condition n'est ajouté. Les seuils sont un choix maison.
 
+*Fait (V4-349) :* `economie/services.ts` ; la ville garde au présent (`history_present.services`) sa richesse, ses vivres et le prix du travail, rapportés à l'ordinaire du monde ; tout prix s'en déduit à la lecture. Le prix du travail se rapporte à celui de la ville du milieu : *mesuré* sur Anteau, neuf villes sur dix d'un vieux monde sont pleines, et sans cela presque toutes auraient payé moins que la table. L'aisance d'une personne qui vit de ses bras suit ce rapport **à la place** de la richesse de la ville et de la disette, pour qu'aucune ne compte deux fois ; au-dessus de 1,3 elle monte d'un cran, jusqu'à « juste assez ». L'embauche et la condition lisent le gage d'ici ; le travail du personnage le lira avec V4-334, les cartes de prix et le train de vie avec V4-351.
+
 ### 10.4 Le logement
 
 **À qui sont les murs** : un axe fermé par ville, `landlord`, déduit comme les axes du §5.
@@ -2305,6 +2307,8 @@ C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages att
 `toitDe(personne)` se **déduit** pour un PNJ (son aisance, sa parenté, son métier, le `landlord` de la ville) ; seul le toit **du personnage** est gardé, avec sa partie (où il loge, ce qu'il doit).
 
 **Acheter.** Une maison vaut **quinze ans de son loyer** (choix maison), au facteur du quartier. Il faut le droit de posséder ici (§2.6), et un vendeur : on n'achète rien là où `landlord` vaut `kin`, `commons`, `crown` ou `temple`. Tenir un bien, le louer à son tour, l'entretenir : V4-292.
+
+*Fait (V4-350) :* `economie/logement.ts` ; le toit d'un PNJ se lit dans sa condition, celui du personnage se garde dans la scène (`logis`). Une place forte est une citadelle dans un bourg de moins de mille âmes (choix maison). La ville ne garde qu'une chose, et seulement quand la page ne sait pas la déduire : la terre à la commune, ou un trône au plus haut de son emprise (`history_present.services.walls`). *Mesuré* sur Anteau : un journalier sur douze dort dehors. Choisir son toit, en acheter un et rendre son arriéré viennent avec V4-351.
 
 ### 10.5 Les récompenses
 
@@ -2387,6 +2391,8 @@ Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au ca
 
 **La guilde** est un corps au sens du §3.5, de genre `adventurers_guild`, ajouté à la fin de la liste des corps. La règle du §3.5 s'applique telle quelle : la même institution forte (0,5 ou plus) dans trois villes de deux États, reliées, depuis vingt ans, se donne un siège. Avant cela, chaque maison est seule, et son rang ne vaut que chez elle.
 
+*Fait (V4-352, lot 2) :* des maisons à trois étapes de route les unes des autres. Une guilde demande, en plus du réglage, des alliances vivantes (V4-279) ; sans elles, chaque maison reste seule.
+
 **Sa place dans chaque État** se déduit, première ligne vraie :
 
 | Statut | Quand | Ce que cela change |
@@ -2398,7 +2404,11 @@ Tout ce qui suit **reprend** ces pièces. La guilde ajoute une institution au ca
 
 Elle est un **groupe** (§2.2) : une loi peut la léser (un plafond des gages, le désarmement), elle peut contester, réclamer sa charte, être chassée. Ses rivales sont les compagnies de mercenaires (elles prennent les mêmes bras), la garde (une prime est un aveu) et l'ordre militaire (il tient déjà les routes : là où un ordre militaire est fort, la maison naît deux fois moins vite, choix maison).
 
+*Fait (V4-352, lot 2) :* le statut se lit sur la capitale. La levée payée se reconnaît à l'armée de métier, la caste à la forme de la société ou à un rang et une guerre tenus haut. « Le trésor paie les primes depuis dix ans » n'est pas simulé : l'histoire n'a pas de prime. Une contestation brisée ferme le pays à la guilde pendant trente ans (choix maison). La charte rapporte au trône un vingtième d'année de recette tous les cinq ans.
+
 **Elle peut tomber** : sa charte retirée ; une faillite (trois primes dues et non payées par ses commanditaires, §10.5) ; un scandale (une compagnie de haut rang convaincue d'un crime, connu dans trois villes) ; la paix, par usure.
+
+*Fait (V4-352, lot 2) :* la charte retirée, la faillite et la paix. Une prime est due quand une bande est défaite chez un trésor vide ; une prime payée en efface une. Une guilde qui a de l'ouvrage dans une ville sur quatre tient ouvertes ses maisons tranquilles. Le scandale attend les compagnies (V4-354).
 
 ### 11.3 Le réglage du monde
 

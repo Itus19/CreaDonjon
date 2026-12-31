@@ -8,7 +8,8 @@ import { incantationDuPnj, type IncantationPnj } from "@/src/core/rules/npcSpell
 import { offreDeSortPaye, tailleDuLieu, vendSesSorts, TAILLE_LIBELLE_FR } from "@/src/core/rules/sortsPayants";
 import { engager, ficheDeGages, tacheDuMetier, TACHE_LIBELLE_FR, type Engagement } from "@/src/core/rules/gages";
 import type { TradeHireEntry, TradeSpellServiceEntry } from "@/src/core/rules/tradeIntent";
-import { SERVICES_SRD, type TailleDeLieu } from "@/src/core/rules/servicesSrd";
+import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
+import { gageDuJour, villeDesServices, type VilleDesServices } from "@/src/core/economie/services";
 import { accueilDuLieu, direLAccueil, foiEcrite, lireLaFoi, PRIX_SELON_L_ACCUEIL } from "@/src/core/worldgen/lieuxDeCulte";
 import { metierDesEntrees, archetypeDeVie } from "@/src/core/worldgen/lifeArchetype";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -37,6 +38,8 @@ export interface ServicesDuLieu {
   modsIncantation: Map<string, number>;
   mecaniques: Map<string, MecaniqueSort>;
   taille: TailleDeLieu;
+  /** V4-349 : ce qui fixe ici le gage du jour ; `null` au réglage simple, ou hors d'une ville. */
+  ville: VilleDesServices | null;
 }
 
 /** Un sort qui frappe ou blesse ne se vend pas comme un service : on paie pour un soin, une protection, un rituel. */
@@ -45,7 +48,7 @@ export function sortVendable(m: MecaniqueSort): boolean {
   return !(m.genre === "save" && m.typeDegats);
 }
 
-const VIDE = (taille: TailleDeLieu): ServicesDuLieu => ({ hires: [], engages: [], spellServices: [], archetypes: new Map(), fiches: new Map(), incantations: new Map(), modsIncantation: new Map(), mecaniques: new Map(), taille });
+const VIDE = (taille: TailleDeLieu): ServicesDuLieu => ({ hires: [], engages: [], spellServices: [], archetypes: new Map(), fiches: new Map(), incantations: new Map(), modsIncantation: new Map(), mecaniques: new Map(), taille, ville: null });
 
 /**
  * V4-97 — Les personnes à gages et les sorts payants de la scène, construits
@@ -71,6 +74,7 @@ export async function servicesDuLieu(
   const scene = params.scene;
   const settlement = scene?.life && scene.life.locationId === scene.locationId ? scene.life.settlement : null;
   const taille: TailleDeLieu = settlement ? tailleDuLieu({ population: settlement.population, zone: settlement.zone }) : "village";
+  const ville = settlement ? villeDesServices(settlement) : null;
   if (!scene || !params.campaignId || scene.activeCombatId) return VIDE(taille);
   const ids = [...new Set(presentsIci(scene).map((p) => p.entityId).filter((id) => id !== params.pcEntityId))];
   if (ids.length === 0) return VIDE(taille);
@@ -113,7 +117,7 @@ export async function servicesDuLieu(
   const hires: TradeHireEntry[] = ids.flatMap((id) => {
     const metier = tacheDuMetier(archetypes.get(id) ?? null);
     if (!metier || dejaEngages.some((e) => e.entityId === id)) return [];
-    const parJourCp = metier.qualifiee ? SERVICES_SRD.gagesCp.qualifie : SERVICES_SRD.gagesCp.sansFormation;
+    const parJourCp = gageDuJour(ville, metier.qualifiee);
     return [entree(id, noms.get(id) ?? "", TACHE_LIBELLE_FR[metier.tache], parJourCp)];
   });
 
@@ -151,7 +155,7 @@ export async function servicesDuLieu(
       ];
     })
   );
-  return { hires, engages, spellServices, archetypes, fiches, incantations, modsIncantation, mecaniques, taille };
+  return { hires, engages, spellServices, archetypes, fiches, incantations, modsIncantation, mecaniques, taille, ville };
 }
 
 function entree(id: string, nom: string, tache: string, parJourCp: number): TradeHireEntry {
@@ -160,5 +164,5 @@ function entree(id: string, nom: string, tache: string, parJourCp: number): Trad
 
 /** Engager pour de bon : la règle du noyau, avec l'attitude que le moteur connaît. */
 export function engagerIci(p: { services: ServicesDuLieu; entityId: string; nom: string; amitie: number | null; jour: number; engages: readonly Engagement[] }) {
-  return engager({ entityId: p.entityId, nom: p.nom, archetype: p.services.archetypes.get(p.entityId) ?? null, amitie: p.amitie, jour: p.jour, engages: p.engages, fiche: p.services.fiches.get(p.entityId) ?? null });
+  return engager({ entityId: p.entityId, nom: p.nom, archetype: p.services.archetypes.get(p.entityId) ?? null, amitie: p.amitie, jour: p.jour, engages: p.engages, fiche: p.services.fiches.get(p.entityId) ?? null, ville: p.services.ville });
 }

@@ -2,7 +2,7 @@ import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
 import { CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX } from "../../worldgen/corps";
 import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
-import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
+import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE } from "../../worldgen/societe";
 import { DEGRES } from "../../worldgen/contestation";
 import { zVestige } from "../../worldgen/politiqueEnVille";
 import { VESTIGES_MAX, zRegimeGarde } from "../../worldgen/regimeAxes";
@@ -107,6 +107,7 @@ export const zResumeRancune = z.tuple([zId, zId, zId.nullable(), z.number().nonn
  */
 const zFleauPresent = z.tuple([zAnnee, zAnnee.nullable(), z.number().min(0).max(1), z.string().max(200)]);
 const zEpidemiePresente = z.tuple([zAnnee, zAnnee.nullable(), z.string().max(200)]);
+const zCentiemes = z.number().int().min(0).max(1_000);
 export const zPresentVille = z.tuple([zId, zFleauPresent.nullable(), zEpidemiePresente.nullable(), z.number().int().nonnegative()]);
 
 /** V3.2-195 — un État vivant au présent : `[État, stabilité de 0 à 1, la guerre qu'il mène (événement) ou null]`. */
@@ -221,6 +222,12 @@ export const zHistoryPresent = z.object({
   shadow: z.literal(1).optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
   shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
+  /**
+   * V4-349 (`specs/societes.md` §10) — ce que chaque ville a pour fixer le prix d'un service, en centièmes : `[ville, sa richesse rapportée à
+   * la moyenne du monde, ce que valent les vivres, le prix du travail à la journée, celui du travail qualifié]`, et V4-350 : 1 là où la terre
+   * est à la commune, 2 là où l'emprise du trône est à son plus haut. Absent au réglage « simple ».
+   */
+  services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes, z.union([z.literal(1), z.literal(2)]).optional()])).max(5_000).optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))
@@ -276,14 +283,14 @@ export const zHistoryPresent = z.object({
     .optional(),
   /**
    * V4-39 (spec §27) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
-   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
+   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`, et d'une maison d'aventure le rang de son statut (V4-352). Absent d'un résumé plus ancien.
    */
   societies: z
     .array(
       z.tuple([
         zId,
         z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
-        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1)])).max(INSTITUTIONS_MAX),
+        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1), z.number().int().min(0).max(STATUTS_DE_GUILDE.length - 1).optional()])).max(INSTITUTIONS_MAX),
       ])
     )
     .max(5_000)

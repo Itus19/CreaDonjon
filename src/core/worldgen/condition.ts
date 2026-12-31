@@ -1,5 +1,7 @@
 import { nomDeLaBande } from "@/src/i18n/bandesFr";
 import { SeededRng } from "../dice/rng";
+import { cranDuRapport, rapportDeVie, villeDesServices } from "../economie/services";
+import { toitDansLaVille, type GenreDeToit } from "../economie/logement";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { PalierDeVie } from "../rules/servicesSrd";
 import type { PersonalityBlockData } from "../schemas/blocks/personality";
@@ -37,6 +39,8 @@ export interface Condition {
   travail: "steady" | "precarious" | "none";
   /** La substance qui lui manque (V4-218) ; `null` : aucune, ou aucune qui se fasse sentir. */
   dependance: { enManque: boolean } | null;
+  /** V4-350 — où elle dort ; absent dans un monde où les services sont restés simples. */
+  toit?: GenreDeToit;
   /** Son statut servile (V4-219) ; `null` : libre, sans rien de plus à dire. */
   statut: StatutDUnePersonne | null;
 }
@@ -69,11 +73,16 @@ const VILLE_PAUVRE = 0.3;
 /** Une part de gens échappe au malheur de sa ville comme à sa chance. */
 const PART_EPARGNEE = 0.4;
 
+/** V4-349 — qui vit de ses bras : le rapport entre le gage et le prix de la vie d'ici décide de son aisance. */
+const VIT_DE_SES_BRAS: ReadonlySet<string> = new Set(["journalier", "personnel_de_lieu", "artisan", "pilier_de_bar"]);
+
 /** Les gens qui vivent de l'embauche du jour. */
 const A_LA_JOURNEE: ReadonlySet<string> = new Set(["journalier", "pilier_de_bar", "joueur", "malfrat"]);
 const SANS_TRAVAIL: Record<Aisance, number> = { destitute: 0.6, poor: 0.3, enough: 0.1, comfortable: 0, wealthy: 0 };
 
 const cran = (a: Aisance): number => AISANCES.indexOf(a);
+/** Un bon gage fait vivre modestement et mettre de côté, jamais mieux. */
+const MODESTE = AISANCES.indexOf("enough");
 const famineEnCours = (ville: SettlementBlockData): boolean => ville.history_present?.famine != null && ville.history_present.famine.end === null;
 
 /** La graine d'une personne écrite au wiki ou d'un notable, qui n'en a pas de sienne. */
@@ -121,9 +130,16 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   let rang = 0;
   let cumul = parts[0];
   while (rang < 4 && uAisance * 100 >= cumul) cumul += parts[++rang]!;
-  if (MISERE_DE[ville.wealth] + (famine ? MISERE_DE_LA_FAMINE : 0) > VILLE_PAUVRE && uVille >= PART_EPARGNEE) rang -= 1;
-  if (famine && uFamine >= PART_EPARGNEE) rang -= 1;
-  if (ville.wealth === "reputee" && uVille >= PART_EPARGNEE) rang += 1;
+  const services = p.archetype !== null && VIT_DE_SES_BRAS.has(p.archetype) ? villeDesServices(ville) : null;
+  if (services) {
+    // V4-349 (§10.3) : la ville n'atteint qui vit de ses bras que par ce rapport ; les vivres d'une disette y sont déjà.
+    const pas = cranDuRapport(rapportDeVie(services));
+    if (pas < 0 || rang < MODESTE) rang += pas;
+  } else {
+    if (MISERE_DE[ville.wealth] + (famine ? MISERE_DE_LA_FAMINE : 0) > VILLE_PAUVRE && uVille >= PART_EPARGNEE) rang -= 1;
+    if (famine && uFamine >= PART_EPARGNEE) rang -= 1;
+    if (ville.wealth === "reputee" && uVille >= PART_EPARGNEE) rang += 1;
+  }
   // V4-39 : une institution ne laisse pas un des siens dans la misère, sauf si une intrigue l'y a mis.
   if (rang < 1 && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null) rang = 1;
   if (p.ruinee || p.demunie || statut === "enslaved") rang = 0;
@@ -135,8 +151,10 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   const guilde = ville.history_present?.society?.institutions.some((x) => x.key === "merchant_guild" || x.key === "craft_guilds") ?? true;
   const envers: Creancier = uEnvers < 0.5 || (uEnvers < 0.75 && !guilde) ? "person" : uEnvers < 0.75 ? "guild" : uEnvers < 0.9 ? "temple" : "state";
   const travail = tenue || p.chef || !p.archetype || !A_LA_JOURNEE.has(p.archetype) ? "steady" : uTravail < SANS_TRAVAIL[aisance] ? "none" : "precarious";
+  const toit = toitDansLaVille({ seed: p.seed, archetype: p.archetype, adulte, rang: cran(aisance), institution: ville.history_present?.services !== undefined && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null, tenue: statut === "enslaved", ruinee: p.ruinee === true }, ville);
   return {
     aisance,
+    ...(toit ? { toit } : {}),
     dette: endettee ? { poids: p.ruinee || uPoids < 0.4 ? "heavy" : "light", envers } : null,
     faim: famine && cran(aisance) < cran("enough"),
     travail,
@@ -152,7 +170,7 @@ const PRESSION_D_AISANCE: Record<Aisance, number> = { destitute: 60, poor: 30, e
 /** Le manque en un nombre, de 0 à 100, jamais montré. */
 export function pression(c: Condition): number {
   const dette = c.dette === null ? 0 : c.dette.poids === "heavy" ? 20 : 10;
-  return Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0));
+  return Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.toit === "street" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0));
 }
 
 /** À partir de là, une personne est « dans le besoin » : la condition `in_need` des intrigues, et ce que le récit remarque. */
@@ -322,7 +340,7 @@ const liste = (mots: readonly string[], lien: string): string => (mots.length < 
 
 /** Ce qui se voit de quelqu'un : à ses habits, à ses joues, à ses mains vides. */
 export function conditionVisible(c: Condition): string {
-  return `${liste([DE_L_AISANCE[c.aisance], ...(c.faim ? ["a faim"] : []), ...(c.travail === "none" ? ["cherche du travail"] : [])], "et")}`;
+  return `${liste([DE_L_AISANCE[c.aisance], ...(c.faim ? ["a faim"] : []), ...(c.travail === "none" ? ["cherche du travail"] : []), ...(c.toit === "street" ? ["dort dehors"] : [])], "et")}`;
 }
 
 /**

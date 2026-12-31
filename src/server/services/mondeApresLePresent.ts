@@ -13,6 +13,7 @@ import { blockLabel } from "@/src/core/ai/npcPortrait";
 import { regnesDeLaFrise, successionsApres, type Succession, type TroneApres } from "@/src/core/worldgen/history/apres";
 import { languesDesEtats } from "@/src/core/worldgen/langue";
 import { viesDesEtats } from "@/src/core/worldgen/longevite";
+import { avecLesVivres } from "@/src/core/economie/vivres";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
 import type { PouvoirEcrit } from "@/src/core/worldgen/politiqueEnVille";
@@ -109,7 +110,7 @@ export async function faireVivreLesAnnees(
   // 1. Le monde généré d'abord : c'est lui qui dit qu'une année est passée (version lue, sinon refus). V4-285 : la
   // saison d'abord, car son instantané porte l'année vécue (un second onglet est refusé là) ; puis la carte.
   if (absence) {
-    const resume = g.history ? resumeApres(g.history, absence) : undefined;
+    const resume = g.history ? avecLesVivres(absence.world, resumeApres(g.history, absence)) : undefined;
     const world: AbstractWorld = { ...absence.world, sites: absence.world.sites.map((s) => climatDuSite(s, resume)) };
     const data: GeneratedWorldBlockData = { ...g, world, simulation: await compresserInstantane(absence.instantane), ...(resume ? { history: resume } : {}) };
     const ecrit = await ecrireLeMonde(supabase, { carte, suivant: data, parties: ["saison", "carte"], userId: p.userId });

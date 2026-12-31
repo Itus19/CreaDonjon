@@ -13,7 +13,7 @@ import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Intimates } from "../intime";
 import type { Mores } from "../moeurs";
-import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE, type SocietePresente } from "../societe";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE, type BandeDeVille } from "../bandes";
 import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
@@ -97,6 +97,8 @@ export interface PresentDeVille {
   diplomatie: DiplomatiePresente | null;
   /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
   parente: FaitsDeParente | null;
+  /** V4-349 — ce qui fixe ici le prix des services ; `null` au réglage « simple ». */
+  services: NonNullable<SettlementHistoryPresent["services"]> | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
@@ -132,7 +134,7 @@ export function servitudeDuResume(resume: HistorySummary | undefined, siteId: st
 /** V4-39 — la société d'une ville relue du résumé. */
 export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
   const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
-  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine, statut]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]!, ...(statut !== undefined ? { status: STATUTS_DE_GUILDE[statut]! } : {}) })) } : null;
 }
 
 /** V4-52 — ce que pratique une ville, relu du résumé. */
@@ -284,9 +286,16 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
     parente: parenteDuResume(present.kinship, siteId),
+    services: servicesDuResume(present.services, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
+}
+
+function servicesDuResume(villes: NonNullable<HistorySummary["present"]>["services"], siteId: string): PresentDeVille["services"] {
+  if (!villes) return null;
+  const [, wealth, food, labour, skilled, murs] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
+  return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100, ...(murs ? { walls: murs === 1 ? ("commons" as const) : ("crown" as const) } : {}) };
 }
 
 /** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
@@ -391,6 +400,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.magie ? { magic: present.magie } : {}),
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
     ...(present.parente ? { kinship: present.parente } : {}),
+    ...(present.services ? { services: present.services } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };

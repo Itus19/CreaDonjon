@@ -6369,14 +6369,26 @@
         "alive": "Vivante",
         "aliveAide": "Ce qu'une loi interdit ne disparaît pas : selon la garde et les gens qui y tiennent, cela se tolère, se cache dans une arrière-salle, ou ne vit plus que chez des personnes."
       },
+      "services": {
+        "titre": "Le prix des services",
+        "simple": "Simple",
+        "simpleAide": "Une nuit, un repas et une journée de gages coûtent partout le prix des règles.",
+        "alive": "Vivant",
+        "aliveAide": "Les gages et les services suivent la richesse, les vivres et les bras de chaque ville ; là où une journée de travail ne paie plus une journée de vie, les gens vivent plus mal."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",
         "noneAide": "Les villes paient des primes, sans maison pour les tenir.",
+        "mercenary": "Mercenariat",
+        "mercenaryAide": "On se loue à qui paie : les primes vont aux bandes et aux gens de passage, sans maison ni rang.",
         "small": "Quelques maisons",
         "smallAide": "Une ville qui paie souvent des primes finit par ouvrir une maison d'aventure.",
+        "regional": "Régionale",
+        "regionalAide": "Des maisons de plusieurs villes se donnent un siège, dans les pays qui reconnaissent la guilde ; ailleurs, on ne la connaît pas, ou on l'interdit.",
         "everywhere": "Partout",
-        "everywhereAide": "Une seule prime suffit à faire naître une maison."
+        "everywhereAide": "Une seule prime suffit à faire naître une maison, et la guilde ouvre des comptoirs dans presque tous les pays.",
+        "sansAlliances": "Chaque maison reste seule dans sa ville : une guilde de plusieurs villes demande des alliances vivantes."
       }
     }
   },

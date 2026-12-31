@@ -9,6 +9,7 @@ import { languesDuMonde } from "../langue";
 import { especesDuMonde } from "../longevite";
 import { oubliDeLaVille } from "./sim/longevite";
 import { renommagesDesVilles } from "./renommages";
+import { avecLesVivres } from "../../economie/vivres";
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
@@ -487,7 +488,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
   const rangDe = new Map(sim.monde.siteIds.map((id, i) => [id, i]));
   const mages = magesDeLHistoire(world.seed, figures, pastStates, (id) => sim.state.puissances?.magie[rangDe.get(id) ?? -1]);
   const artefacts = artefactsOf(figures, pastStates, { annees: presentYear - sim.startYear, villes: world.sites.length }, new Set(mages));
-  const resume = resumeDeLHistoire(sim, world, climate);
+  const resume = avecLesVivres(world, resumeDeLHistoire(sim, world, climate));
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
   const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
   // V4-45 — les faits que deux camps se racontent autrement (ceux de la frise, et ceux dont une légende est née), et les noms effacés.
