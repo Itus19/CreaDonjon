@@ -331,12 +331,12 @@ function contreeDIci(scene: SceneState, carte: Carte, calendrier: CalendarConfig
 /** Les PX d'une fiche au facteur de puissance de sa tranche (SRD) : il ne sert qu'à lire un rang. */
 const FP_DES_PX = [[100, 0.5], [450, 2], [1_800, 5]] as const;
 
-/** Une bête d'ici, quand les prédateurs abondent : la peau, qui se vend ou non, prouve qu'on l'a eue. */
+/** Une bête d'ici, quand les prédateurs ne manquent pas : la peau, qui se vend ou non, prouve qu'on l'a eue. */
 function laBete(scene: SceneState, carte: Carte | null, calendrier: CalendarConfig, graine: number, rng: SeededRng): FaitsDuTableau["bete"] {
   if (!carte) return null;
   const { contree, date } = contreeDIci(scene, carte, calendrier, graine);
   const niveau = niveauxDeLaContree(contree, date, pressionDeLaContree(scene.prelevements ?? [], contree.id, date)).predators;
-  if (niveau !== "abondant" && niveau !== "foisonnant") return null;
+  if (niveau === "rien" || niveau === "rare") return null;
   const parmi = ANIMALS.filter((a) => a.role === "predator" && a.hide !== undefined && a.xp !== undefined && (a.srd ?? a.modelSrd) !== undefined && vitIci(a, contree));
   if (parmi.length === 0) return null;
   const bete = parmi[rng.nextInt(parmi.length)]!;

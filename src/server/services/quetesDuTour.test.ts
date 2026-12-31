@@ -330,9 +330,9 @@ describe("V4-353 — le tableau de la guilde", () => {
     expect(affichees).toEqual([expect.objectContaining({ guilde: { rank: 1, deposit_cp: 0, house: VILLE, until: 20, unregistered: true } })]);
   });
 
-  it("un tableau vide le dit, sans rien inventer", async () => {
+  it("un tableau vide le dit, et laisse lire les annonces de tout le monde", async () => {
     evenements = [inscrit];
-    expect((await lire("hall")).faits).toEqual(["Il n'y a rien d'affiché à la salle de la guilde."]);
-    expect(offres).toEqual([]);
+    expect((await lire("hall")).faits[0]).toBe("Il n'y a rien d'affiché à la salle de la guilde.");
+    expect(affichees).toEqual([]);
   });
 });

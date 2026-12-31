@@ -450,8 +450,8 @@ async function lireLePanneau(supabase: TypedClient, p: ParamsQuetesDuTour, t: Ta
   const ici = await laMaisonIci(supabase, scene);
   if (ici) {
     const dit = await lireLeTableauDeLaGuilde(supabase, p, t, ici);
-    // Sans plaque, il reste les annonces que chacun peut prendre.
-    return dit.posee || dit.inscrit ? dit : lireUneAnnonce(supabase, p, t, [...(dit.avant ?? []), dit.fait]);
+    // Sans plaque, ou sans rien à prendre au tableau, il reste les annonces que chacun peut lire.
+    return dit.posee || dit.repond ? dit : lireUneAnnonce(supabase, p, t, [...(dit.avant ?? []), dit.fait]);
   }
   const affiche = await prime(supabase, p, t);
   return affiche ?? lireUneAnnonce(supabase, p, t);
@@ -502,7 +502,7 @@ const AFFICHES_LUES = 8;
  * comptoir, il faut une plaque, et le rang ; à un panneau, personne ne refuse
  * et rien ne s'inscrit.
  */
-async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, ici: MaisonIci): Promise<Dit & { inscrit: boolean }> {
+async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, ici: MaisonIci): Promise<Dit & { /** L'affiche que l'on nomme a sa réponse : rien d'autre à chercher. */ repond: boolean }> {
   const { maison } = ici;
   const [affiches, events] = await Promise.all([
     t.affaires().then((affaires) => lireLeTableau(supabase, { worldId: p.worldId, campaignId: p.campaignId, callerId: p.callerId, playerEntityId: p.playerEntityId, scene: t.scene, quetes: t.quetes, affaires }, ici)),
@@ -521,7 +521,7 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
   const liste = guilde(GUILDE_FR.tableau(maison.forme, lues.map((a) => GUILDE_FR.ligne({ rang: rangEnMots(a.rang), titre: a.quete.title, prime: primeEnMots(a), reste: a.echeance - jour }))));
   // Qui nomme une affiche a déjà lu les autres.
   const avant = visee ? [] : [liste];
-  const rien = (fait: string): Dit & { inscrit: boolean } => ({ fait, posee: false, inscrit, ...(avant.length > 0 && fait !== liste ? { avant } : {}) });
+  const rien = (fait: string) => ({ fait, posee: false, repond: visee !== null, ...(avant.length > 0 && fait !== liste ? { avant } : {}) });
   if (!inscrit) return rien(guilde(GUILDE_FR.sansPlaque(formatCpFr(INSCRIPTION_CP))));
 
   const enAttente = new Set(offresEnAttente(events).map((o) => o.title));
@@ -549,7 +549,7 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
     await (choisie.affaire.genre === "menace" ? lierLaMenace(supabase, lien) : lierLIntrigue(supabase, lien));
   }
   if (avis !== "ok") avant.push(guilde(avisEnMots(avis)));
-  return { fait: faitDAnnonce(res), posee: true, inscrit, avant: [...avant, guilde(choisie.fait)] };
+  return { fait: faitDAnnonce(res), posee: true, repond: true, avant: [...avant, guilde(choisie.fait)] };
 }
 
 // ——— À la main ———

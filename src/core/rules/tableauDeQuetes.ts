@@ -44,7 +44,7 @@ export interface FaitsDuTableau {
   bandes: readonly BandeDeVille[];
   convois: readonly (Portee & { vers: Personne; denree: FamilleNegociee; nomDeLaDenree: string; bande: boolean })[];
   lieux: readonly (Portee & { id: string; nom: string; fp: number })[];
-  /** Une bête d'ici dont les prédateurs sont nombreux ; `peau` : l'objet que donne son dépeçage. */
+  /** Une bête d'ici là où les prédateurs ne manquent pas ; `peau` : l'objet que donne son dépeçage. */
   bete: { cle: string; nom: string; peau: string; fp: number } | null;
   plante: { cle: string; nom: string; rare: boolean; pour: Personne } | null;
   disparus: readonly Personne[];
@@ -141,7 +141,7 @@ export function tableauDe(m: MaisonAuTableau, f: FaitsDuTableau): Affiche[] {
   }
   for (const b of f.bandes) {
     const chef = b.chefs[0]!;
-    out.push(afficher({ genre: "bounty_band", source: b.id, danger: { fp: b.effectif >= BANDE_NOMBREUSE ? 3 : 2 }, titre: T.bounty_band.titre(b.genre, chef), fait: T.bounty_band.fait(b.genre, chef, b.vers), etapes: [{ text: T.bounty_band.briser(chef), check: { kind: "band_broken", band: b.id, strength: b.effectif } }], payeur: "town", echeance: reclouee + 60 }));
+    out.push(afficher({ genre: "bounty_band", source: b.id, danger: { fp: b.effectif >= BANDE_NOMBREUSE ? 3 : 2 }, titre: T.bounty_band.titre(b.genre, chef), fait: T.bounty_band.fait(b.genre, chef, b.vers.filter((v) => v !== m.nom)), etapes: [{ text: T.bounty_band.briser(chef), check: { kind: "band_broken", band: b.id, strength: b.effectif } }], payeur: "town", echeance: reclouee + 60 }));
   }
   for (const c of f.convois.filter(aPortee)) {
     out.push(afficher({ genre: "escort", source: `accord:${c.denree}:${c.vers.id}`, danger: c.bande ? { fp: 2 } : { fp: 0.5 }, titre: T.escort.titre(c.vers.nom), fait: T.escort.fait(c.nomDeLaDenree, c.vers.nom, c.bande), etapes: [{ text: T.escort.arriver(c.vers.nom), check: { kind: "convoy_arrived", entity_id: c.vers.id } }], payeur: "house", echeance: reclouee + 2 * c.jours + 7 }));
