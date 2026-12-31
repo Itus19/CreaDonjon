@@ -89,7 +89,7 @@ Le même fonds sert aux traits d'élite des monstres du générateur de créatur
 
 ## 6. La rareté et la capacité
 
-- **Rareté** = la somme des poids bruts des propriétés magiques (sans défauts, sans accord), lue sur l'échelle : 0 ordinaire ; 1-2 commun ; 3-5 peu commun ; 6-9 rare ; 10-14 très rare ; 15 et plus légendaire. `artifact` est réservé aux objets de l'histoire (§12). Ce sont les raretés que lisent déjà `connaisseurs.ts`, `fabricationSrd.ts` et `identification.ts`.
+- **Rareté** = la somme des poids bruts des propriétés magiques (sans défauts, sans accord), lue sur l'échelle : 0 ordinaire ; 1-2 commun ; 3-5 peu commun ; 6-9 rare ; 10-14 très rare ; 15 et plus légendaire. `artifact` est réservé aux objets de l'histoire (§12). Légendaire et artefact ne sont pas deux crans d'une même échelle (précision de l'auteur, 31 décembre) : un objet légendaire est un sommet de facture et d'enchantement, qu'on pourrait refaire ; un artefact est unique, né d'un événement, et peut être faible. À l'écran, chacun a sa couleur : or pour le légendaire, turquoise pour l'artefact, jamais le rouge des défauts. Ce sont les raretés que lisent déjà `connaisseurs.ts`, `fabricationSrd.ts` et `identification.ts`.
 - **Capacité** = celle de la matière + celle de la facture. La somme des poids, accord et défauts déduits, ne la dépasse pas. Seuls un éveil (§11) et un artefact passent au-dessus.
 - **Le banc de calibrage** (V4-402) réécrit les objets magiques du SRD dans le fonds et mesure la part dont la rareté calculée retombe sur la rareté écrite ; cible : 80 % au moins, les écarts listés.
 - **Harmonisation** : demandée à partir de 6 points. Sous D&D 2024, la limite de trois reste.
