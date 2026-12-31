@@ -63,7 +63,7 @@ function melange<T>(rng: SeededRng, l: readonly T[]): T[] {
   return r;
 }
 
-function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): Foyer {
+export function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): Foyer {
   // Qui n'a eu personne : c'est toute cette origine.
   if (eleve.includes("none")) return "none";
   const parmi = eleve.includes("institution") ? [...FOYERS_COURANTS, ["institution", 3] as const] : FOYERS_COURANTS;
@@ -73,7 +73,7 @@ function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): 
 }
 
 /** Un don ou deux que le budget permet, avec parfois la tare qui les paie ; jamais un don de lignée, que rien ici ne prouve. */
-function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[]): DonPorte[] {
+export function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[]): DonPorte[] {
   const nomme = (key: string): DonPorte => {
     const choix = jeu.dons.find((d) => d.key === key)?.choose;
     const permises = choix ? jeu.competences.filter((c) => choix.among?.includes(c.family) ?? true) : [];

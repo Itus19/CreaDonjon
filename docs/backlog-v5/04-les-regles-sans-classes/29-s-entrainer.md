@@ -26,7 +26,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - Avec un ruleset à classes, la phrase suit son cours d'avant et les études de V4-345 ne changent pas.
 
 **Limites**
-- Un PNJ n'enseigne que s'il a des heures : V5-47 en donnera à tout le monde. D'ici là, une ville a ses maîtres sans nom.
+- Un PNJ n'enseigne que s'il a des heures : depuis V5-47, sa fiche les lui donne.
 - Aucun livre qui enseigne n'est encore en vente ni dans un butin ; les écoles des villes en tiennent lieu.
 - Pas de tirage d'incident pendant ces journées : seules les échéances connues interrompent. Les intrigues, elles, se rattrapent à la fin.
 - Les magies s'apprennent en ville comme le reste jusqu'à V5-39, qui dira où la magie s'enseigne.

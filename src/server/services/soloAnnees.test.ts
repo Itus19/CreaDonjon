@@ -22,6 +22,8 @@ const an = (year: number) => ({ year, month: null, day: null, precision: "year",
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => DEFAULT_CALENDAR }));
 vi.mock("./competencesDuRuleset", () => ({ jeuDeNaissance: async () => jeu.sansClasses }));
+const auMetier = vi.hoisted(() => ({ vecus: new Map<string, { age: number; mort: number | null }>() }));
+vi.mock("@/src/server/services/viesDesPnj", () => ({ vivreLeursAnnees: async () => auMetier.vecus }));
 vi.mock("./memoireDesRegles", () => ({ rulesetDeLaCampagne: async () => "r" }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => monde.graine }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listPcEntityIdsForWorld: async () => ["defunt", "autre-pj"] }));
@@ -120,6 +122,14 @@ describe("laisserPasserLesAnnees (V3.2-158)", () => {
     expect(ecrits).toContain("mort:c:vieux");
     expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"t-vigueur":480');
     expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"age":30');
+  });
+  it("V5-47 : un PNJ à la fiche allégée meurt quand ses jets de vieillesse le disent", async () => {
+    jeu.sansClasses = { competences: [], dons: [], origines: [], donsDesEspeces: {} };
+    jeu.etats = [];
+    auMetier.vecus = new Map([["fille", { age: 88, mort: 93 }]]);
+    await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 120, scene, epargnes: [] });
+    expect(ecrits).toContain("mort:c:fille");
+    auMetier.vecus = new Map();
   });
   it("fait mourir les très vieux dans la partie, épargne le défunt, les PJ et l'héritier, puis avance la scène", async () => {
     const apres = await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 300, scene, epargnes: ["fille"] });

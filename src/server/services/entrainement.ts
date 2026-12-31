@@ -25,6 +25,7 @@ import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
 import { apprentissageDe } from "@/src/server/services/pratique";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
+import { heuresDuPnj } from "@/src/server/services/viesDesPnj";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -56,12 +57,14 @@ const PRIX_D_UNE_LECON = prixDeLaLecon("master", SERVICES_SRD.trainDeVieCp.modes
 
 /** Une personne présente : son niveau est celui de ses heures, et son attitude dit si elle veut bien. */
 async function aupresDe(supabase: TypedClient, p: Params, qui: { id: string; nom: string }, key: string, quoi: string): Promise<Source | string> {
-  const [etat, attitudes] = await Promise.all([
+  const [etat, attitudes, siennes] = await Promise.all([
     getRuntimeState(supabase, qui.id, p.campaignId),
     listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [qui.id], targetEntityId: p.ctx.entityId }),
+    // V5-47 : un PNJ garde ses heures dans sa fiche ; un personnage, dans son état de jeu.
+    heuresDuPnj(supabase, qui.id, key),
   ]);
   const parlee = languesDuPresent(p.scene, { id: qui.id }).find((l) => cleDeLangue(l.parler.key) === key);
-  const level = parlee ? NIVEAU_DE_QUI_PARLE[parlee.force] : niveauDe(zRuntimeState.safeParse(etat?.state).data?.practice?.hours[key] ?? 0);
+  const level = parlee ? NIVEAU_DE_QUI_PARLE[parlee.force] : niveauDe(Math.max(siennes, zRuntimeState.safeParse(etat?.state).data?.practice?.hours[key] ?? 0));
   if (level === 0) return ENTRAINEMENT_FR.rienDElle(qui.nom, quoi);
   const axe = (attitudes[0]?.axes as Record<string, unknown> | null | undefined)?.friendship_hostility;
   const amitie = typeof axe === "number" ? axe : 0;

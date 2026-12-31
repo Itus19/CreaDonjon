@@ -20,6 +20,8 @@ vi.mock("./pratique", () => ({ apprentissageDe: async () => ({}) }));
 vi.mock("./biens", () => ({ presentNomme: async () => present }));
 vi.mock("./etudes", () => ({ dejaPris: () => false }));
 vi.mock("./maisonDuPersonnage", () => ({ lireLaBourse: async () => bourse, bouger: async (_s: unknown, _p: unknown, cp: number) => ((bourse += cp), true) }));
+let desSaFiche = 0;
+vi.mock("./viesDesPnj", () => ({ heuresDuPnj: async () => desSaFiche }));
 vi.mock("./recueilDesFaits", () => ({ dire: (f: { texte: string }) => f.texte }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: maitresse }) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => (amitie === null ? [] : [{ axes: { friendship_hostility: amitie } }]) }));
@@ -72,6 +74,11 @@ describe("s'entraîner auprès de quelqu'un", () => {
     expect(r?.faits[0]).toContain("La bourse ne paie pas une leçon de plus.");
     maitresse = defaultRuntimeState();
     expect((await jouer(PHRASE))?.faits[0]).toContain("Odile n'a rien à apprendre");
+    // V5-47 : un PNJ enseigne ce que disent les heures de sa fiche.
+    desSaFiche = 1_700;
+    bourse = 100_000;
+    expect((await jouer(PHRASE))?.jours).toBe(30);
+    desSaFiche = 0;
   });
   it("l'appel aux armes qui approche l'interrompt", async () => {
     const devoirs = { pj: { jour: 10, habite: null, guerres: [], appel: { cityId: "v", limite: 20 } } };

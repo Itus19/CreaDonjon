@@ -18,12 +18,13 @@ import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas
 import { seenAtAGlance } from "@/src/core/rules/facets";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { insertFacetDiscoveries, listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
-import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { SceneState } from "@/src/core/rules/scene";
 import { archetypeCalcule } from "@/src/core/rules/sceneLife";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
+import { avecSaVie, donnerSaVie, jeuDuMonde, vecuDeLaScene, vivreLeursAnnees, type VecuDUnPnj } from "@/src/server/services/viesDesPnj";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 
@@ -39,12 +40,15 @@ export type GiveNpcSheetOutcome =
  * ajustée à graine fixe (`npcSheetFrom`), dans un bloc `statblock` réservé au
  * MJ. La personne qui joue la découvrira par indices (V3.2-49, 50).
  *
+ * V5-47 (ADR 0226) : dans un monde sans classes, la même fiche porte sa vie
+ * (ses heures, ses dons), et ses nombres en viennent (`viesDesPnj.ts`).
+ *
  * Coût : une lecture de la fiche de règle (et de sa chaîne de rulesets), une
  * création de bloc. Seulement à l'ancrage d'un PNJ, jamais à chaque tour.
  */
 export async function giveNpcSheet(
   supabase: TypedClient,
-  params: { worldId: string; entityId: string; archetype?: string; /** V4-354 : la fiche de départ, quand le rang la dit mieux que le métier. */ fiche?: string; seed: number; callerId: string }
+  params: { worldId: string; entityId: string; archetype?: string; /** V4-354 : la fiche de départ, quand le rang la dit mieux que le métier. */ fiche?: string; seed: number; callerId: string; /** V5-47 : ce qu'on sait de sa vie, pour des règles sans classes. */ vecu?: VecuDUnPnj }
 ): Promise<GiveNpcSheetOutcome> {
   const voulue = NPC_SHEET_KEYS.find((k) => k === params.fiche);
   const { key, fallback } = voulue ? { key: voulue, fallback: false } : npcSheetKey(params.archetype);
@@ -59,7 +63,9 @@ export async function giveNpcSheet(
     actions: entry.blocks.find((b) => b.blockType === "actions")?.data as ActionsBlockData | undefined,
     legendaryActions: entry.blocks.find((b) => b.blockType === "legendary_actions")?.data as LegendaryActionsBlockData | undefined,
   });
-  const sheet = npcSheetFrom(base, { templateKey: key, ...(params.archetype !== undefined ? { archetype: params.archetype } : {}), seed: params.seed });
+  const allegee = npcSheetFrom(base, { templateKey: key, ...(params.archetype !== undefined ? { archetype: params.archetype } : {}), seed: params.seed });
+  // V5-47 : dans des règles sans classes, elle naît de ses heures ; sinon, rien ne change.
+  const sheet = await avecSaVie(supabase, params, allegee);
 
   const created = await createBlockWithData(supabase, {
     entityId: params.entityId,
@@ -187,7 +193,7 @@ export async function ensureNpcSheetsForPresents(
     const who = { entityId: m.id, ...(archetype !== undefined ? { archetype } : {}), seed: seed ?? deriveSeed(gameSeed, m.id), callerId: params.callerId };
     let ok = true;
     if (m.sheet) {
-      const outcome = await giveNpcSheet(supabase, { worldId: params.worldId, ...who });
+      const outcome = await giveNpcSheet(supabase, { worldId: params.worldId, ...who, ...(seed !== undefined ? vecuDeLaScene(scene, seed) : {}) });
       if (!outcome.ok) {
         ok = false;
         console.warn(`Pas de fiche allégée rattrapée pour ${m.id} (${outcome.reason})`);
@@ -204,8 +210,29 @@ export async function ensureNpcSheetsForPresents(
     if (ok) given.push(m.id);
   }
 
+  await faireVivreLesPresents(supabase, { ...params, scene, fiches: blocks.filter((b) => b.block_type === "statblock" && !has(b.entity_id, "character")) });
   await revealWhatIsWorn(supabase, { campaignId: params.campaignId, scene, gearById, actorEntityId: params.actorEntityId });
   return { given };
+}
+
+/**
+ * V5-47 — Dans des règles sans classes, un présent dont la fiche date d'avant
+ * elles reçoit sa vie, et chacun vit les années passées depuis la dernière
+ * rencontre. La vieillesse n'emporte personne sous les yeux du personnage :
+ * une mort se décide pendant l'absence (`soloAnnees.ts`).
+ *
+ * Coût : rien dans un monde à classes, ni un jour ordinaire ; une écriture par
+ * fiche complétée, et une par PNJ et par année passée.
+ */
+async function faireVivreLesPresents(supabase: TypedClient, p: { campaignId: string; worldId: string; callerId: string; scene: SceneState; fiches: readonly BlockRow[] }): Promise<void> {
+  if (p.fiches.length === 0 || !(await jeuDuMonde(supabase, p.worldId))) return;
+  const gameSeed = await readGameSeed(supabase, p.campaignId);
+  for (const b of p.fiches.filter((f) => !(f.data as { life?: unknown } | null)?.life).slice(0, CATCH_UP_PER_TURN)) {
+    const seed = p.scene.life?.workers.find((w) => w.entityId === b.entity_id)?.seed;
+    const archetype = seed !== undefined ? (archetypeCalcule(p.scene, seed) ?? undefined) : undefined;
+    await donnerSaVie(supabase, { worldId: p.worldId, callerId: p.callerId, seed: seed ?? deriveSeed(gameSeed, b.entity_id), archetype, ...(seed !== undefined ? vecuDeLaScene(p.scene, seed) : {}) }, b);
+  }
+  await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.callerId, graine: gameSeed, jour: p.scene.time.day, fiches: p.fiches });
 }
 
 /**
