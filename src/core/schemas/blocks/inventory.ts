@@ -13,6 +13,8 @@ const zItemCommon = z.object({
   qty: z.number().nonnegative(),
   equipped: z.boolean().optional(),
   attuned: z.boolean().optional(),
+  /** V5-51 : le lien est voulu, il se nouera au prochain repos (réglage `harmonisation`). Compte déjà dans la limite. */
+  bonding: z.literal(true).optional(),
   slot: z.string().optional(),
   weight: z.object({ value: z.number(), unit: z.string() }).optional(),
   notes: z.string().optional(),

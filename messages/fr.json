@@ -7634,5 +7634,54 @@
     },
     "points": "{n, plural, one {# point} other {# points}}",
     "rend": "{n, plural, one {rend # point} other {rend # points}}"
+  },
+  "liens": {
+    "etats": {
+      "libre": "Non lié",
+      "attente": "Au prochain repos",
+      "attenteLong": "Au prochain repos long",
+      "lie": "Lié"
+    },
+    "aide": {
+      "attente": "Le lien se nouera pendant ce repos ; d'ici là, les effets de l'objet dorment. Cliquer pour renoncer",
+      "lie": "Lié : ses effets comptent s'il est équipé. Cliquer pour délier"
+    },
+    "aideLibre": {
+      "instant": "Cet objet demande un lien : cliquer pour se lier aussitôt",
+      "short_rest": "Cet objet demande un lien : cliquer pour se lier au prochain repos, court ou long",
+      "long_rest": "Cet objet demande un lien : cliquer pour se lier au prochain repos long"
+    },
+    "compte": "Liens : {pris} sur {limite}",
+    "trop": "{pris} liens pour {limite} possibles : choisis {trop, plural, one {le lien} other {les # liens}} à rompre. D'ici là, rien ne se perd, et rien de nouveau ne se lie.",
+    "reglage": {
+      "titre": "L'harmonisation",
+      "aide": "Certains objets demandent un lien avant de donner leurs effets. Se change à tout moment : baisser la limite ne rompt aucun lien, on choisit ceux qu'on garde.",
+      "limite": "Combien d'objets liés",
+      "limites": {
+        "rules": "Comme les règles",
+        "none": "Sans limite",
+        "fixed": "Un nombre fixe",
+        "grows": "Selon la Volonté"
+      },
+      "limitesAide": {
+        "rules": "Trois objets et un repos court en D&D 2024 ; sans classes, la Volonté ajoute un quatrième lien au niveau 8 et un cinquième au niveau 14.",
+        "none": "Aucun objet ne demande de lien : le porter suffit. Porter un objet maudit suffit aussi à réveiller sa malédiction.",
+        "fixed": "Le même nombre pour tout le monde ; ce que donnent les règles d'un personnage s'y ajoute.",
+        "grows": "Trois liens, quatre à Volonté 8, cinq à Volonté 14. Des règles à classes n'ont pas de Volonté : le nombre fixe y joue."
+      },
+      "nombre": "Objets liés au plus",
+      "nombreAide": "Trois dans les règles de 2024. Un objet lourd à l'âme en compte deux.",
+      "temps": "Ce que demande un lien",
+      "tempsNoms": {
+        "instant": "Rien, il est immédiat",
+        "short_rest": "Un repos court",
+        "long_rest": "Un repos long"
+      },
+      "tempsAide": {
+        "instant": "L'objet se lie au geste.",
+        "short_rest": "Le lien se noue pendant le prochain repos, court ou long.",
+        "long_rest": "Le lien se noue pendant le prochain repos long."
+      }
+    }
   }
 }

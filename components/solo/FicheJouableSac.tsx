@@ -1,5 +1,6 @@
 "use client";
 
+import { CompteDesLiens, PastilleDuLien, type ReglesDesLiens } from "@/components/blocks/LiensDuSac";
 import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
@@ -117,6 +118,7 @@ export default function FicheJouableSac({
   onPhrase,
   donnees,
   force,
+  liens,
 }: {
   worldSlug: string;
   /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort » ; V4-196 : ses modificateurs (contenance). */
@@ -138,6 +140,8 @@ export default function FicheJouableSac({
   /** V4-406 : ce que la fiche a chargé du ruleset, pour la carte de butin d'un objet assemblé ; la Force, pour ses prérequis. */
   donnees: DonneesDuSac;
   force: number;
+  /** V5-51 : les objets qui demandent un lien, la limite et le temps d'un lien ; le geste passe par le serveur (limite, repos, malédictions) et rend le fait ou le refus. */
+  liens?: ReglesDesLiens & { objets: ReadonlySet<string>; occupe: boolean; onGeste: (itemId: string, geste: { attuned: boolean } | { equipped: boolean }) => Promise<string | null> };
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
@@ -145,6 +149,7 @@ export default function FicheJouableSac({
   const pieces = piecesAffichees(inventory?.currency ?? { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, currencySystem, useLocale());
 
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
+  const [faitDeLien, setFaitDeLien] = useState<string | null>(null);
   const [refusDeLumiere, setRefusDeLumiere] = useState<string | null>(null);
   const [faitDIdentification, setFaitDIdentification] = useState<{ itemId: string; texte: string } | null>(null);
   // V4-196 : les contenants (Sac sans fond) du sac, ce qu'ils contiennent, lesquels sont dépliés, et le geste à confirmer.
@@ -191,8 +196,14 @@ export default function FicheJouableSac({
     });
   }
 
+  async function changerLeLien(itemId: string, geste: { attuned: boolean } | { equipped: boolean }) {
+    if (liens) setFaitDeLien(await liens.onGeste(itemId, geste));
+  }
+
   function toggleEquipped(itemId: string) {
     const item = items.find((it) => it.id === itemId);
+    // Sans lien à nouer, c'est le port qui réveille une malédiction : le serveur doit le voir.
+    if (liens?.limite === null && liens.objets.has(itemId)) return void changerLeLien(itemId, { equipped: !item?.equipped });
     patchItem(itemId, { equipped: !item?.equipped });
   }
 
@@ -244,6 +255,8 @@ export default function FicheJouableSac({
         />
       </div>
 
+      {liens && <CompteDesLiens items={items} limite={liens.limite} />}
+      {faitDeLien && <p role="status" className="text-xs text-ink-soft">{faitDeLien}</p>}
       {items.length === 0 && <p className="text-sm text-ink-muted">Le sac est vide.</p>}
       {items.filter((item) => !rangesDansUnSac.has(item.id)).map((item) => {
         const recu = recuDeLaLigne(item, objetsMagiques);
@@ -312,6 +325,9 @@ export default function FicheJouableSac({
                   <button type="button" disabled={rangement.occupe} onClick={() => void ranger(item.id, sacs[0]!)} title={`Ranger dans ${displayName(items.find((i) => i.id === sacs[0])!, itemChips)}`} className="rounded-full border border-accent/60 px-2 py-0.5 text-xs text-accent disabled:opacity-40">
                     Ranger
                   </button>
+                )}
+                {liens && liens.limite !== null && liens.objets.has(item.id) && (
+                  <PastilleDuLien item={item} temps={liens.temps} occupe={liens.occupe} onBasculer={() => void changerLeLien(item.id, { attuned: !(item.attuned || item.bonding) })} />
                 )}
                 {recu && <PuceChoixRecu recoit={recu} ouvert={choixOuvert === item.id} onBasculer={() => setChoixOuvert((o) => (o === item.id ? null : item.id))} />}
                 <Checkbox aria-label={`Équiper ${displayName(item, itemChips)}`} checked={item.equipped ?? false} onChange={() => toggleEquipped(item.id)} />

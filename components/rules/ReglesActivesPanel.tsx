@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Interrupteur from "@/components/rules/Interrupteur";
+import ReglageHarmonisation from "@/components/rules/ReglageHarmonisation";
 import RulesetSelector from "@/components/rules/RulesetSelector";
 import MiseAJourRuleset from "@/components/rules/MiseAJourRuleset";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
@@ -34,6 +35,7 @@ export default function ReglesActivesPanel({
   ficheAvecPage?: Promise<FicheAvecPage> | null;
 }) {
   const t = useTranslations("regles");
+  const tl = useTranslations("liens.reglage");
   const { campaign, apercu } = data;
 
   const [reglages, setReglages] = useState<CampaignTableSettings | null>(campaign?.tableSettings ?? null);
@@ -134,6 +136,14 @@ export default function ReglesActivesPanel({
                       +
                     </button>
                   </span>
+                </div>
+                {/* V5-51 : l'harmonisation, le même réglage qu'en solo. */}
+                <div className="flex flex-col gap-3 border-t border-edge/60 pt-3">
+                  <span className="flex flex-col text-sm text-ink">
+                    {tl("titre")}
+                    <small className="text-xs text-ink-muted">{tl("aide")}</small>
+                  </span>
+                  <ReglageHarmonisation valeur={reglages.harmonisation} onChange={(harmonisation) => void appliquer({ harmonisation })} />
                 </div>
                 {erreur && (
                   <p role="alert" className="text-xs text-danger">

@@ -203,6 +203,7 @@ Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDes
 - **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
+- **Les prérequis d'un objet** (facture, arme lourde, charges, classe réservée) se lisent sur les compétences : `butin-procedural.md` §13.
 
 **Les monstres du SRD servent tels quels.** Leurs sauvegardes se rabattent à la lecture : Force sur Puissance, Dextérité sur Réflexes, Constitution sur Vigueur, la meilleure d'Intelligence, Sagesse, Charisme sur Volonté.
 

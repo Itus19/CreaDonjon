@@ -108,7 +108,7 @@ export function settleTrade(
   for (const line of trade.receive) {
     if (line.kind !== "item") continue;
     assertPositive(line.qty, "objet reçu");
-    const pile = items.find((i) => sameItem(i, line.item) && !i.equipped && !i.attuned);
+    const pile = items.find((i) => sameItem(i, line.item) && !i.equipped && !i.attuned && !i.bonding);
     if (pile) {
       items = items.map((i) => (i === pile ? { ...i, qty: i.qty + line.qty } : i));
     } else {
