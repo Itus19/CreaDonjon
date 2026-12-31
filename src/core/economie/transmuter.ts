@@ -1,5 +1,5 @@
 import { priceCp } from "../rules/priceList";
-import { denreeEnGros, REPRISE_EN_GROS, type DenreeEnGros } from "./negoce";
+import { DENREES_EN_GROS, denreeEnGros, REPRISE_EN_GROS, type DenreeEnGros } from "./negoce";
 import { DENREES_ALTEREES } from "./denreesAlterees";
 
 /**
@@ -17,6 +17,9 @@ const changeable = (cle: string): DenreeEnGros | null => {
 
 /** Ces deux matières se laissent-elles changer l'une en l'autre ? Ni drogue, ni denrée altérée, ni la même. */
 export const seTransmute = (m: { de: string; vers: string }): boolean => m.de !== m.vers && changeable(m.de) !== null && changeable(m.vers) !== null;
+
+/** Les matières que l'atelier propose. */
+export const MATIERES: readonly string[] = DENREES_EN_GROS.flatMap((d) => (changeable(d.cle) ? [d.cle] : []));
 
 /** Ce que le sort prend du sac et y met ; `null` : pas de quoi faire un seul lot. `enSac` : les lots de départ qu'on porte. */
 export function transmuter(p: { de: string; vers: string; livres: number; enSac: number }): { pris: number; faits: number } | null {

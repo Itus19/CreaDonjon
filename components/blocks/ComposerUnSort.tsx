@@ -8,6 +8,9 @@ import { chercherLeSort, type RechercheDeSort } from "@/lib/ui/atelierDeMagieApi
 import { avecLeMelangeSuppose, composerDApresLaPhrase, compositionDeDepart, etatsPossibles, MELANGE_INCONNU, natureDe, pouvoirsDe, regler } from "@/src/core/rules/atelierDeMagie";
 import { composer, DUREES, effortDuSort, plafondDuSort, PORTEES, type Composition } from "@/src/core/rules/composer";
 import { ORDRES_MAGIQUES, pouvoirDe, type CleDePouvoir } from "@/src/core/rules/pouvoirsMagiques";
+import { MATIERES } from "@/src/core/economie/transmuter";
+import { TAILLE_DE_ZONE_MAX } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { nomDeLaDenreeFr } from "@/src/i18n/denreesFr";
 import { ddDuCout } from "@/src/core/rules/recettes";
 import { CIELS } from "@/src/core/weather/cielAppele";
 import { CIEL_FR, DUREE_FR, etatFr, JET_FR, ORDRE_DONNE_FR, PORTEE_FR, POSTE_FR, POUVOIR_FR, typeDeDegatsFr, VITESSE_FR, ZONE_FR } from "@/src/i18n/atelierMagieFr";
@@ -217,13 +220,21 @@ export default function ComposerUnSort({ entityId, campaignId, vu, apres }: { en
             {besoins.includes("niveau") && <Nombre nom={t("niveau")} valeur={c.niveau ?? 1} min={1} max={9} changer={(niveau) => changer({ niveau })} />}
             {besoins.includes("ordre") && c.ordre && <Liste nom={t("ordre")} valeur={c.ordre} cles={ORDRES_MAGIQUES} dire={(o) => ORDRE_DONNE_FR[o]} changer={(ordre) => changer({ ordre })} />}
             {besoins.includes("ciel") && c.ciel && <Liste nom={t("ciel")} valeur={c.ciel} cles={CIELS} dire={(x) => CIEL_FR[x]} changer={(ciel) => changer({ ciel })} />}
+            {besoins.includes("annees") && <Nombre nom={t("annees")} valeur={c.annees ?? 1} min={1} max={1000} pas={(c.annees ?? 1) >= 100 ? 50 : (c.annees ?? 1) >= 10 ? 10 : 1} changer={(annees) => changer({ annees })} />}
+            {besoins.includes("matiere") && c.matiere && (
+              <>
+                <Liste nom={t("matiereDe")} valeur={c.matiere.de} cles={MATIERES.filter((m) => m !== c.matiere!.vers)} dire={nomDeLaDenreeFr} changer={(de) => changer({ matiere: { ...c.matiere!, de } })} />
+                <Liste nom={t("matiereVers")} valeur={c.matiere.vers} cles={MATIERES.filter((m) => m !== c.matiere!.de)} dire={nomDeLaDenreeFr} changer={(vers) => changer({ matiere: { ...c.matiere!, vers } })} />
+              </>
+            )}
+            {besoins.includes("livres") && <Nombre nom={t("livres")} valeur={c.livres ?? 250} min={250} max={10_000} pas={250} unite=" lb" changer={(livres) => changer({ livres })} />}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {(sur === "oppose" || sur === "consent") && (
               <Liste nom={t("qui")} valeur={quiDe(c)} cles={QUI.filter((q) => q !== "self" || sur === "consent")} dire={(q) => (q === "cone" || q === "line" || q === "sphere" ? ZONE_FR[q] : t(`qui_${q}`))} changer={(q) => changer(visant(q))} />
             )}
             {typeof c.cible === "number" && c.cible > 1 && <Nombre nom={t("creatures")} valeur={c.cible} min={2} max={64} changer={(cible) => changer({ cible })} />}
-            {c.zone && <Nombre nom={t("taille")} valeur={c.zone.taille} min={c.zone.forme === "sphere" ? 3 : 5} max={300} pas={c.zone.forme === "sphere" ? 3 : 5} unite=" m" changer={(taille) => changer({ zone: { ...c.zone!, taille } })} />}
+            {c.zone && <Nombre nom={t("taille")} valeur={c.zone.taille} min={c.zone.forme === "sphere" ? 3 : 5} max={TAILLE_DE_ZONE_MAX} pas={c.zone.taille >= 300 ? 150 : c.zone.taille >= 60 ? 30 : c.zone.forme === "sphere" ? 3 : 5} unite=" m" changer={(taille) => changer({ zone: { ...c.zone!, taille } })} />}
             {(sur === "oppose" || sur === "consent") && typeof c.cible === "number" && <Liste nom={t("portee")} valeur={c.portee} cles={PORTEES} dire={(x) => PORTEE_FR[x]} changer={(portee) => changer({ portee })} />}
             {c.duree !== "instant" && <Liste nom={t("duree")} valeur={c.duree} cles={DUREES.filter((d) => d !== "instant")} dire={(x) => DUREE_FR[x]} changer={(duree) => changer({ duree })} />}
             {sur === "oppose" && <Liste nom={t("jet")} valeur={c.jet} cles={(["save", "attack", "sure"] as const).filter((j) => j !== "attack" || !c.zone)} dire={(x) => JET_FR[x]} changer={(jet) => changer({ jet })} />}
