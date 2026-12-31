@@ -1,3 +1,4 @@
+import { zSortsDeVille } from "../../worldgen/sortsDeLaVille";
 import { zSocietePresente } from "../../worldgen/societe";
 import { zLabourEcrit, zSecteurPresent } from "../../worldgen/travail";
 import { zCoutumesEcrites } from "../../worldgen/coutumesEcrites";
@@ -163,6 +164,8 @@ export const zSettlementHistoryPresent = z.object({
   services: z.object({ wealth: z.number().min(0).max(10), food: z.number().min(0).max(10), labour: z.number().min(0).max(10), skilled: z.number().min(0).max(10), /** V4-350 : à qui sont les murs, quand la page ne peut pas le déduire seule : la commune, ou un trône qui tient tout. */ walls: z.enum(["commons", "crown"]).optional() }).optional(),
   /** V4-344 : le réglage `savoirs` vit dans ce monde ; la magie courante y change la loi (`societes.md` §8.7). Absent au réglage « simple ». */
   knowledge: z.literal(1).optional(),
+  /** V5-38 : les sorts qu'on y tient et ceux qu'on y a trouvés. Absent d'un monde sans catalogue de sorts, et d'une ville qui n'en sait aucun. */
+  spells: zSortsDeVille.optional(),
   /** V4-346 : le réglage `parole` vit dans ce monde (`societes.md` §9.3). Absent au réglage « simple ». */
   speech: z.literal(1).optional(),
   /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */

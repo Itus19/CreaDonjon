@@ -1,3 +1,6 @@
+import { HEURES_PAR_JOUR } from "@/src/core/rules/pratique";
+import { heuresPourApprendre, RENDEMENT } from "@/src/core/rules/recettes";
+import type { SortDuMonde } from "@/src/core/worldgen/sortsDeLaVille";
 import type { Enseignant, SuiteDeLaLecon } from "@/src/core/rules/etudes";
 import type { Etudes, LangueEcrite, Lecon, Livre, QuiEnseigne } from "@/src/core/rules/etudesEtat";
 import type { Exigence, Keeper, Savoir } from "@/src/core/worldgen/savoirs";
@@ -77,9 +80,10 @@ const MANQUE: Readonly<Record<Exclude<keyof Exigence, "ouTemple">, string>> = {
   deuxVilles: "il y faudrait un État qui tienne plus d'une ville",
 };
 
-const LU: Readonly<Record<NonNullable<Livre["read"]>["kind"], string>> = { knowledge: "un savoir perdu", recipe: "une recette", fact: "le récit d'un lieu" };
+const LU: Readonly<Record<NonNullable<Livre["read"]>["kind"], string>> = { knowledge: "un savoir perdu", spell: "un sort perdu", recipe: "une recette", fact: "le récit d'un lieu" };
 /** Le nom du livre, une fois lu. */
 export function nomDuLivreLu(r: NonNullable<Livre["read"]>, recette?: string): string {
+  if (r.kind === "spell") return `Grimoire ancien${recette ? ` (${recette})` : ""}`;
   if (r.kind === "knowledge") return `Traité ancien ${deSavoir(r.knowledge)}`;
   return r.kind === "recipe" ? `Livre de recettes ancien${recette ? ` (${recette})` : ""}` : "Chronique ancienne";
 }
@@ -115,6 +119,7 @@ export const ETUDES_FR = {
   scribePaye: (cp: number) => `Un scribe d'ici rend le livre page à page, pour ${formatCpFr(cp)}.`,
   luUnSavoir: (s: Savoir) => `C'est un traité ${deSavoir(s)}. Une ville qui réunirait ce qu'il demande pourrait le faire renaître.`,
   luUneRecette: (nom: string | null) => (nom ? `C'est un livre de recettes : le personnage sait désormais où trouver les matières pour fabriquer ${nom}.` : "C'est un livre de recettes, mais le personnage les connaît toutes."),
+  luUnSort: (nom: string, qui: string, annee: number) => `C'est un grimoire : ${nom}, un sort que ${qui} trouva en l'an ${annee}, et que plus aucune ville ne connaît. Le personnage peut l'étudier dans ces pages.`,
   luUnFait: (phrase: string | null) => (phrase ? `C'est une chronique. ${phrase}` : "C'est une chronique d'un pays dont il ne reste rien à voir."),
   rienAPorter: "Le personnage n'a aucun savoir à apporter ici.",
   dejaIci: (s: Savoir) => `On sait déjà ici ${SAVOIR_FR[s]} : personne n'en donnera rien.`,
@@ -139,7 +144,7 @@ export function phraseDeLaLecon(s: SuiteDeLaLecon, outil: NomDOutil): string {
 
 // ——— La carte « Ton savoir » ———————————————————————————————————————————————————
 
-export type CleDeGesteDuSavoir = "apprendre" | "ecole" | "arreter" | "lire" | "scribe" | "langue" | "porter" | "remettre" | "vendre";
+export type CleDeGesteDuSavoir = "apprendre" | "ecole" | "arreter" | "lire" | "scribe" | "langue" | "porter" | "remettre" | "vendre" | "sort";
 export interface LigneDuSavoir {
   ville?: string;
   texte: string;
@@ -198,4 +203,28 @@ export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: stri
   if (ici.savoirs.length > 0 || livres.length > 0) lignes.push({ ...(ici.savoirs.length === 0 ? { ville: ici.nom } : {}), texte: phraseDesLettres(ici.lettres), gestes: [] });
   if (libre) for (const x of ici.langues) lignes.push({ texte: `On t'apprendrait ici ${laLangue(x)} : ${dixSemaines(ici.jours, ici.prixLangueCp)}.`, gestes: [{ cle: "langue", phrase: demanderLaLangue(x) }] });
   return lignes;
+}
+
+/** Combien de sorts la carte propose d'étudier d'un geste : les plus simples de ceux qu'il ne sait pas. */
+const SORTS_PROPOSES = 4;
+const joursDEtude = (cout: number, source: "teacher" | "scroll"): number => Math.max(1, Math.ceil(heuresPourApprendre(cout) / (HEURES_PAR_JOUR * RENDEMENT[source])));
+/**
+ * V5-38 — les sorts à portée : ceux qu'on enseigne dans cette ville, et ceux
+ * d'un grimoire du sac. `connus` : ce qu'il sait déjà lancer.
+ */
+export function lignesDesSorts(p: { ville: string; ici: { sorts: readonly SortDuMonde[]; banni: boolean }; grimoires: readonly SortDuMonde[]; connus: ReadonlySet<string>; jourCp: number }): LigneDuSavoir[] {
+  const lignes: LigneDuSavoir[] = p.grimoires
+    .filter(([cle]) => !p.connus.has(cle))
+    .map(([, nom, cout]) => ({ texte: `Ton grimoire garde un sort perdu : ${nom}.`, gestes: [{ cle: "sort", phrase: `J'étudie le sort ${nom} dans mon grimoire pendant ${pluriel(joursDEtude(cout, "scroll"), "jour")}.` }] }));
+  if (p.ici.sorts.length === 0) return lignes;
+  if (p.ici.banni) return [...lignes, { ville: p.ville, texte: "Des gens d'ici connaissent des sorts, mais la magie est au ban : personne n'ose les enseigner.", gestes: [] }];
+  const neufs = p.ici.sorts.filter(([cle]) => !p.connus.has(cle));
+  return [
+    ...lignes,
+    {
+      ville: p.ville,
+      texte: neufs.length === 0 ? "Tu sais déjà tous les sorts qu'on enseigne ici." : `On enseigne ici ${neufs.length === 1 ? "ce sort" : "ces sorts"}, à ${formatCpFr(p.jourCp)} la journée : ${neufs.map(([, nom, cout]) => `${nom} (${pluriel(cout, "point")})`).join(", ")}.`,
+      gestes: neufs.slice(0, SORTS_PROPOSES).map(([, nom, cout]) => ({ cle: "sort", phrase: `J'étudie le sort ${nom} avec un maître pendant ${pluriel(joursDEtude(cout, "teacher"), "jour")}.` })),
+    },
+  ];
 }

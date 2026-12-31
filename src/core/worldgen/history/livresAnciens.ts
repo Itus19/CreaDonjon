@@ -8,8 +8,8 @@ import { deNom, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
 
 /**
  * V4-345 (`specs/societes.md` §8.6) — le livre qu'un lieu d'aventure a gardé.
- * Il porte l'une de trois choses : le savoir de la ville morte, une recette, ou
- * un fait. Rien n'en est écrit avant d'être lu : l'objet dit d'où il vient et
+ * Il porte l'une de quatre choses : un sort perdu (V5-38), le savoir de la ville
+ * morte, une recette, ou un fait. Rien n'en est écrit avant d'être lu : l'objet dit d'où il vient et
  * dans quelle langue, et le reste se relit de l'histoire (règle 5). Module PUR.
  */
 
@@ -37,15 +37,28 @@ export function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: 
   return peuple ? { key: peuple.id, name: peuple.name } : null;
 }
 
-/** Le livre du lieu, tel qu'on le trouve ; `null` : aucun, ou un monde où le savoir est resté simple. */
+/** Le livre du lieu, tel qu'on le trouve ; `null` : aucun. */
 export function livreDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): Livre | null {
   const porte = ceQuePorte(lieu, world, resume);
   const language = porte && langueDuLieu(lieu, world, resume);
   return language ? { from: lieu.id, language } : null;
 }
 
+/** Un sort perdu que garde cette ruine ; `null` : elle n'en a pas, ou une ville le sait encore. */
+function sortPerduDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): string | null {
+  const s = resume.present?.spells;
+  const gardes = lieu.ruinSiteId === null ? undefined : s?.ruins.find(([id]) => id === lieu.ruinSiteId)?.[1];
+  if (!s || !gardes) return null;
+  const tenus = new Set(s.towns.flatMap(([, siens]) => siens));
+  const perdus = gardes.filter((n) => !tenus.has(n) && s.found[n]);
+  return perdus.length === 0 ? null : s.found[perdus[deriveSeed(world.seed, "history:livre:sort", lieu.id) % perdus.length]!]![0];
+}
+
 /** Ce que porte le livre de ce lieu : le même à chaque lecture. */
 export function ceQuePorte(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): NonNullable<Livre["read"]> | null {
+  // V5-38 : un sort que plus aucune ville ne sait passe devant tout le reste.
+  const sort = sortPerduDuLieu(lieu, world, resume);
+  if (sort) return { kind: "spell", spell: sort };
   if (resume.present?.knowledge !== 1) return null;
   const savoir = lieu.ruinSiteId === null ? undefined : resume.ruinLore?.find(([id]) => id === lieu.ruinSiteId)?.[1];
   if (savoir) return { kind: "knowledge", knowledge: savoir };

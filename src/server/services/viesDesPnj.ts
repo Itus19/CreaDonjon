@@ -5,10 +5,12 @@ import type { Database } from "@/src/types/database";
 import { yearLength } from "@/src/core/calendar/sortKey";
 import { ficheDUnPnj, naitrePnj, passerLesAnnees, traitsDesDons } from "@/src/core/rules/pnjSansClasse";
 import { accorder, niveauDe, type Octroi } from "@/src/core/rules/pratique";
+import { recettesDuPraticien } from "@/src/core/rules/recettesDuPraticien";
 import type { SceneState } from "@/src/core/rules/scene";
 import { vecuDeLaPersonne } from "@/src/core/rules/sceneLife";
 import { zStatblockBlockData, type StatblockBlockData, type VieDUnPnj } from "@/src/core/schemas/blocks/statblock";
 import type { CranDeCanalisation } from "@/src/core/worldgen/canalisation";
+import { sortsEnseignes, type SortDuMonde } from "@/src/core/worldgen/sortsDeLaVille";
 import { especesDuMonde, zEspeceDePeuple } from "@/src/core/worldgen/longevite";
 import { donEnTraitFr, LIBELLES_DE_FICHE_FR } from "@/src/i18n/pnjSansClasseFr";
 import { direLesAnnees } from "@/src/i18n/vieillirFr";
@@ -60,11 +62,14 @@ export interface VecuDUnPnj {
   vie?: number;
   /** Son peuple dans ce monde : il dit son espèce. */
   peuple?: string | null;
+  /** V5-38 : les sorts que tient sa ville ; un mage en sait quelques-uns. */
+  sorts?: readonly SortDuMonde[];
 }
 /** Ce que le lieu de la scène sait d'une personne calculée. */
 export const vecuDeLaScene = (scene: SceneState, seed: number): { vecu?: VecuDUnPnj } => {
   const vecu = vecuDeLaPersonne(scene, seed);
-  return vecu ? { vecu } : {};
+  const { sorts } = sortsEnseignes(scene.life?.settlement);
+  return vecu ? { vecu: { ...vecu, ...(sorts.length > 0 ? { sorts } : {}) } } : {};
 };
 
 async function especeDuPeuple(supabase: TypedClient, worldId: string, peuple: string | null | undefined): Promise<z.infer<typeof zEspeceDePeuple> | undefined> {
@@ -81,6 +86,7 @@ export async function avecSaVie(supabase: TypedClient, p: { worldId: string; see
   const espece = await especeDuPeuple(supabase, p.worldId, peuple);
   const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation }, jeu);
   if (!life) return fiche;
+  life.practice = { ...life.practice, hours: { ...life.practice.hours, ...recettesDuPraticien(p.seed, life.practice.hours, jeu.competences, p.vecu?.sorts ?? []) } };
   return ficheDUnPnj({ ...fiche, traits: [...fiche.traits, ...traitsDesDons(jeu, life.gifts, donEnTraitFr)] }, life, jeu, LIBELLES_DE_FICHE_FR);
 }
 

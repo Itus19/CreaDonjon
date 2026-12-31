@@ -2938,7 +2938,7 @@
     },
     "savoir": {
       "titre": "Your knowledge",
-      "gestes": { "apprendre": "Learn it", "ecole": "Attend the school", "arreter": "Give up", "lire": "Read it", "scribe": "Pay a scribe", "langue": "Learn the language", "porter": "Teach it here", "remettre": "Hand over the treatise", "vendre": "Sell it" }
+      "gestes": { "apprendre": "Learn it", "ecole": "Attend the school", "arreter": "Give up", "lire": "Read it", "scribe": "Pay a scribe", "langue": "Learn the language", "porter": "Teach it here", "remettre": "Hand over the treatise", "vendre": "Sell it", "sort": "Study" }
     },
     "metier": {
       "titre": "Your work",
@@ -4765,6 +4765,7 @@
       "puissance": "Power",
       "puissanceIci": "its lair is here",
       "magie": "Magic",
+      "sorts": "Spells",
       "marqueDeLaTerre": "Marked land",
       "doctrine": "What it implies",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
