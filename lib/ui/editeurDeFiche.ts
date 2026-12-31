@@ -31,6 +31,7 @@ export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   item: ["item_properties", "activation", "modifiers", "description"],
   magic_item: ["item_properties", "activation", "modifiers", "description"],
   mount: ["item_properties", "description"],
+  language: ["language", "description"],
   // V4-63, PR 6 : les créatures. Les réactions sont des actions au coût « réaction » (ADR 0160).
   monster: ["stat_block", "traits", "actions", "legendary_actions", "description"],
   // V4-63, PR 7 : la classe entière. Ses ressources (rages, focus) vivent sur les fiches de ses aptitudes.
@@ -117,6 +118,7 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
     case "armor":
       return { category: "light", base_ac: 11, dex_bonus: true };
     case "item_properties":
+    case "language":
       return {};
     case "stat_block":
       return {

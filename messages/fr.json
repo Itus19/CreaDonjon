@@ -284,6 +284,9 @@
         "eldritch-invocation": "Manifestation occulte",
         "maneuver": "Manœuvre"
       },
+      "langueRare": "Langue rare",
+      "langueCourante": "Langue courante",
+      "langueEspece": "L'espèce qui la parle",
       "repetable": "Répétable",
       "inclut": "Inclut",
       "harmonisation": "Harmonisation",
@@ -548,6 +551,17 @@
         "recoitDe": { "weapon": "Une arme de base", "armor": "Une armure de base", "spell": "Un sort" }
       },
       "ceQueFaitLaRegle": "Ce que la règle fait",
+      "langue": {
+        "usage": "Usage",
+        "usages": {
+          "standard": "Courante",
+          "rare": "Rare"
+        },
+        "espece": "L'espèce qui la parle",
+        "aucune": "Aucune",
+        "aide": "Dans un monde né avec ces règles, cette espèce la parle entre soi. Un personnage peut la choisir à sa création.",
+        "aideRare": "Personne ne la parle entre soi. Un personnage peut la choisir à sa création."
+      },
       "don": {
         "categorie": "Catégorie",
         "repetable": "Se reprend (le don peut se prendre plusieurs fois)",
@@ -1765,6 +1779,7 @@
     "sousClasseSansEmplacement": "Sous-classe créée. Sa classe n'a pas d'emplacement de sous-classe : elle ne sera pas proposée à la création de personnage tant que la classe n'en a pas un.",
     "voirLaSousClasse": "Voir la sous-classe",
     "creerSortMaison": "Créer un sort",
+    "creerLangueMaison": "Créer une langue",
     "creerEtatMaison": "Créer un état",
     "creerObjetMaison": "Créer un objet",
     "creerCreatureMaison": "Créer une créature",
@@ -1859,6 +1874,7 @@
       "background": "Historique",
       "species": "Espèce",
       "magic_item": "Objet magique",
+      "language": "Langue",
       "mount": "Monture"
     },
     "bacASableDeclencheurs": "Bac à sable de déclencheurs",

@@ -76,6 +76,8 @@ export const BLOCK_TYPES = [
   // V4-218 : une dose et ce qu'elle fait ; la table des degrés de dépendance.
   "substance",
   "dependence",
+  // V4-420 : une langue du jeu de règles.
+  "language",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -683,6 +685,11 @@ export const zForcedSaveFailuresBlockData = z.object({
 });
 export type ForcedSaveFailuresBlockData = z.infer<typeof zForcedSaveFailuresBlockData>;
 
+// --- language (layout: chips, V4-420) -----------------------------------
+/** Une langue du jeu de règles : `species`, l'espèce qui la parle entre soi ; `rare`, personne ne la parle entre soi, elle s'apprend. */
+export const zLanguageBlockData = z.object({ rare: z.boolean().optional(), species: z.string().min(1).max(120).optional() });
+export type LanguageBlockData = z.infer<typeof zLanguageBlockData>;
+
 // --- species_traits (layout: key_values, V1-D7) --------------------------
 // Traits d'une espece, ou d'une sous-espece (ascendance/lignee/heritage
 // choisis au sein d'une espece, ex. "Ascendance draconique (Noir)") : la
@@ -835,6 +842,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   feat: zFeatBlockData,
   substance: zSubstanceBlockData,
   dependence: zDependenceBlockData,
+  language: zLanguageBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */

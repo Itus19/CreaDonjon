@@ -3,10 +3,12 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { zSpeciesTraitsBlockData, type SpeciesTraitsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { langueAjoutee } from "@/src/core/rules/languesDesRegles";
 import { zAddEntryPayload } from "@/src/core/schemas/rule-blocks/homebrew";
 import { ageAdulte, anneesDeVie, facteurDeVie, VIE_DE_REFERENCE, zEspeceDePeuple, type EspeceDePeuple } from "@/src/core/worldgen/longevite";
 import { getCulturesForWorld } from "@/src/server/repos/blocks";
 import { getOfficialBaseRulesetId, listEntryLevelOverridesForRuleset, listEntryTranslationsWithBlocks } from "@/src/server/repos/rules";
+import { languesDuRuleset } from "./languesDuRuleset";
 import { entryNameFrom, listChainEntries, listRuleEntryBlocksByKeys, resolveEntryBlocksInRulesetBatch, speciesParentKey, walkRulesetChain } from "./rules";
 
 type TypedClient = SupabaseClient<Database>;
@@ -47,9 +49,11 @@ export async function especesDuRuleset(supabase: TypedClient, ruleset?: string):
   const ajoutees = surcharges.filter((o) => o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === "species").map((o) => o.entry_key);
   const parCle = new Map(fiches.map((f) => [f.entry_key, f]));
   const cles = [...new Set([...parCle.keys(), ...ajoutees])].filter((k) => !retirees.has(k) && speciesParentKey(parCle.get(k)?.source_raw) === undefined);
-  const [resolues, traductions] = await Promise.all([
+  const [resolues, traductions, langues] = await Promise.all([
     resolveEntryBlocksInRulesetBatch(supabase, rulesetId, cles),
     listEntryTranslationsWithBlocks(supabase, cles.flatMap((k) => parCle.get(k)?.id ?? []), "fr"),
+    // V4-420 : la langue que ce jeu de règles ajoute à une espèce entre dans le monde avec elle.
+    languesDuRuleset(supabase, rulesetId),
   ]);
   const traductionDe = new Map(traductions.map((t) => [t.entry_id, t]));
   const lues = cles.flatMap((key) => {
@@ -71,7 +75,8 @@ export async function especesDuRuleset(supabase: TypedClient, ruleset?: string):
     .map(({ key, name, vie, adulte, births }) => {
       const repli = vie === null ? ailleurs.get(key) : undefined;
       const lifespan = vie ?? repli?.lifespan ?? VIE_DE_REFERENCE;
-      return { key, name, lifespan, adult: repli ? repli.adult : ageAdulte(lifespan, adulte), ...(births ? { births } : {}) };
+      const language = langueAjoutee(langues, key);
+      return { key, name, lifespan, adult: repli ? repli.adult : ageAdulte(lifespan, adulte), ...(births ? { births } : {}), ...(language ? { language } : {}) };
     })
     .sort((x, y) => x.name.localeCompare(y.name, "fr"));
 }
