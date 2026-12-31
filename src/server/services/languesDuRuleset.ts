@@ -23,12 +23,22 @@ type TypedClient = SupabaseClient<Database>;
  */
 const parRuleset = new Map<string, EnMemoire<LangueDuJeu[]>>();
 
-export const languesDuRuleset = (supabase: TypedClient, rulesetId: string): Promise<LangueDuJeu[]> => retenir(parRuleset, rulesetId, () => lireLesLangues(supabase, rulesetId));
+const gardees = (supabase: TypedClient, rulesetId: string): Promise<LangueDuJeu[]> => retenir(parRuleset, rulesetId, () => lireLesLangues(supabase, rulesetId));
+
+/**
+ * La chaîne se lit d'abord sous la RLS de l'appelant : qui ne peut pas lire ce
+ * ruleset n'atteint pas la mémoire partagée, ni pour la lire, ni pour y laisser
+ * sa réponse vide.
+ */
+export async function languesDuRuleset(supabase: TypedClient, rulesetId: string): Promise<LangueDuJeu[]> {
+  return (await walkRulesetChain(supabase, rulesetId)).length === 0 ? languesDuJeu([], true) : gardees(supabase, rulesetId);
+}
 
 /** Les langues du ruleset d'une campagne ; celles du SRD si elle est introuvable. */
 export async function languesDeLaCampagne(supabase: TypedClient, campaignId: string): Promise<LangueDuJeu[]> {
   const rulesetId = await rulesetDeLaCampagne(supabase, campaignId);
-  if (rulesetId) return languesDuRuleset(supabase, rulesetId);
+  // Lire la campagne suffit : son ruleset est celui de toute la table.
+  if (rulesetId) return gardees(supabase, rulesetId);
   console.warn(`[V4-420] campagne ${campaignId} sans ruleset lisible : les langues suivent le SRD`);
   return languesDuJeu([], true);
 }

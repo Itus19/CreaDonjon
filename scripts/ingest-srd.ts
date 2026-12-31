@@ -11,6 +11,7 @@
 // fait jamais de set_config lui-meme, il appelle des RPC qui l'encapsulent.
 
 import { readFileSync } from "node:fs";
+import { valeurDeClasseDArmure } from "../lib/import/classeDArmure";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -1835,7 +1836,7 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
     proficiency_bonus: typeof entry.proficiency_bonus === "number" ? entry.proficiency_bonus : 2,
   };
   validateBlockData("stat_block", data);
-  return { block_type: "stat_block", display: { label: "Caracteristiques", layout: "key_values" }, data, display_order: 150 };
+  return { block_type: "stat_block", display: { label: "Caractéristiques", layout: "key_values" }, data, display_order: 150 };
 }
 
 /**
@@ -2553,7 +2554,7 @@ function transformEntry(
     blocks.push(
       descriptionBlock(
         `${String(entry.name)} — ${String(size)} ${String(type)}, ${String(alignment)}. ` +
-          `CA ${JSON.stringify(ac)}, PV ${String(hp)} (${String(hitDice)}). FP ${String(cr)}.`
+          `CA ${valeurDeClasseDArmure(ac)}, PV ${String(hp)} (${String(hitDice)}). FP ${String(cr)}.`
       )
     );
   } else {

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { BIOMES } from "../biomes";
 import { CELL_WATER, COORD_SCALE, type MapGeometryBlockData } from "../../schemas/blocks/mapGeometry";
 import type { AbstractWorld } from "../world";
-import { kmParUniteDeCarte } from "./import";
+import { pluieDAzgaar, temperatureDAzgaar, ventsDAzgaar } from "../climatDeLaCarte";
+import { exposantDeHauteur, kmParUniteDeCarte } from "./import";
 
 /**
  * V3.2-141 (ADR 0133) — la géométrie d'une carte Azgaar, pour la dessiner
@@ -18,7 +19,10 @@ const zPoint = z.tuple([z.number(), z.number()]);
 
 const zGeometryInput = z.object({
   info: z.object({ width: z.number().positive(), height: z.number().positive() }),
-  settings: z.object({ distanceScale: z.number().positive(), distanceUnit: z.string().optional() }),
+  settings: z.object({ distanceScale: z.number().positive(), distanceUnit: z.string().optional(), heightExponent: z.unknown().optional(), options: z.unknown().optional() }),
+  // V5-9 : le climat de la carte. Une forme inconnue se lit comme absente, la carte se dessine quand même.
+  mapCoordinates: z.object({ latN: z.number().min(-90).max(90), latT: z.number().min(0).max(180) }).optional().catch(undefined),
+  grid: z.object({ cells: z.array(z.object({ temp: z.number(), prec: z.number().min(0) })) }).optional().catch(undefined),
   pack: z.object({
     cells: z
       .array(
@@ -29,6 +33,7 @@ const zGeometryInput = z.object({
           biome: z.number().int().min(0),
           state: z.number().int().min(0),
           f: z.number().int().min(0),
+          g: z.number().int().min(0).optional().catch(undefined),
         })
       )
       .min(1),
@@ -47,6 +52,25 @@ const q = (n: number) => Math.round(n * COORD_SCALE);
 /** La largeur d'une rivière, en unités de la carte : un filet à la source, quelques unités pour un fleuve. */
 function riverWidth(discharge: number): number {
   return Math.round(Math.min(3, 0.3 + Math.sqrt(discharge) / 12) * 10) / 10;
+}
+
+const zVents = z.object({ map: z.object({ climate: z.object({ winds: z.unknown() }) }) });
+
+/**
+ * V5-9 — la température et la pluie de chaque cellule, prises à la cellule de
+ * grille dont elle vient. Tout ou rien : une carte à trous garderait des
+ * colonnes de longueurs différentes.
+ */
+function climatDesCellules(input: z.infer<typeof zGeometryInput>): { temp: number[]; prec: number[] } | null {
+  const temp: number[] = [];
+  const prec: number[] = [];
+  for (const c of input.pack.cells) {
+    const g = c.g === undefined ? undefined : input.grid?.cells[c.g];
+    if (!g) return null;
+    temp.push(Math.round(temperatureDAzgaar(g.temp)));
+    prec.push(pluieDAzgaar(g.prec));
+  }
+  return { temp, prec };
 }
 
 /** `villes` : celles à placer, quand l'histoire en a fondé que la carte ne connaît pas (V4-266, `h-<cellule>`) ; les cellules gardent les États de `world`. */
@@ -101,13 +125,17 @@ export function azgaarToMapGeometry(json: unknown, world: AbstractWorld, villes:
     return b ? [{ id: s.id, x: q(b.x), y: q(b.y) }] : [];
   });
 
+  const climat = climatDesCellules(parsed.data);
+  const vents = ventsDAzgaar(zVents.safeParse(settings.options).data?.map.climate.winds);
+
   return {
     __v: 1,
     width: info.width,
     height: info.height,
     kmPerUnit: kmParUniteDeCarte(settings),
     vertices: pack.vertices.flatMap((v) => [q(v.p[0]), q(v.p[1])]),
-    cells,
+    cells: { ...cells, ...climat },
+    ...(climat ? { climate: { ...parsed.data.mapCoordinates, heightExponent: exposantDeHauteur(settings.heightExponent), ...(vents ? { winds: vents } : {}) } } : {}),
     rivers,
     routes,
     coasts,

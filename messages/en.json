@@ -6656,6 +6656,13 @@
         "alive": "Living",
         "aliveAide": "Wages and services follow each town's wealth, food and hands; where a day's work no longer pays for a day's living, people live worse."
       },
+      "denrees": {
+        "titre": "The price of goods",
+        "rules": "The rulebook price",
+        "rulesAide": "Everything costs the book price everywhere; only a law, a tax or a ban changes that.",
+        "scarcity": "By scarcity",
+        "scarcityAide": "Each town pays dearly for what it lacks and little for what it has plenty of; a war or a cut road shows on the stalls."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",

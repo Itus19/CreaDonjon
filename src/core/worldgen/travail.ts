@@ -239,10 +239,13 @@ function entryDe(v: VilleDuTravail, s: Secteur, owner: Owner): Entry {
   return "open";
 }
 
+/** Le seul propriétaire d'un secteur, sans le reste de son régime (V4-233 : l'histoire ne demande souvent que lui). */
+export const proprietaireDuSecteur = (v: VilleDuTravail, s: Secteur): Owner => v.ecrit?.[s]?.owner ?? ownerDe(v, s);
+
 /** Le régime d'un secteur. Un axe écrit par le MJ l'emporte, et les axes suivants se déduisent d'après lui. */
 export function regimeDeTravail(v: VilleDuTravail, s: Secteur): RegimeDeTravail {
   const e = v.ecrit?.[s];
-  const owner = e?.owner ?? ownerDe(v, s);
+  const owner = proprietaireDuSecteur(v, s);
   const bond = e?.bond ?? bondDe(v, s, owner);
   return { owner, bond, wage_setter: e?.wage_setter ?? wageSetterDe(v, bond), entry: e?.entry ?? entryDe(v, s, owner) };
 }

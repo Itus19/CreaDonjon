@@ -125,7 +125,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `choix-personnage` | Choix du personnage | app/m/[worldSlug]/joueur/ChooseCharacterScreen.tsx | 6 |
 | `administration` | Administration | components/shell/PageAdministration.tsx | 29 |
 | `probabilites` | Probabilités | components/shell/PartyProbabilityTable.tsx | 9 |
-| `calendrier` | Calendrier ingame | components/shell/CalendarSettingsPanel.tsx · components/shell/calendrier/ | 9 |
+| `calendrier` | Calendrier du monde | components/shell/CalendarSettingsPanel.tsx · components/shell/calendrier/ | 9 |
 | `generateurs` | Générateurs | components/shell/GeneratorToolPanel.tsx · components/shell/generateurs/ | 4 |
 | `livre` | Livre de sessions | components/shell/sessionJournal/ · lib/ui/livreDeSessions.ts | 7 |
 | `cahier` | Cahier (bloc-notes) | components/shell/notebook/ · lib/ui/cahier.ts | 4 |

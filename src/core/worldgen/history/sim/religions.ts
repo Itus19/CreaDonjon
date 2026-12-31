@@ -213,6 +213,9 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
 
 const sommes = new Float64Array(1_000);
 const touchees = new Int32Array(1_000);
+/** Les cases non vides de la dernière ville lue par `famillePremiere`, dans l'ordre, et leur nombre : `religionPremiere` ne relit qu'elles (V4-233). */
+const suivies = new Int32Array(1_000);
+let nbSuivies = 0;
 
 /** La famille première d'une ville (l'indice de sa religion mère), −1 si elle n'a aucune foi connue. */
 export function famillePremiere(r: ReligionsSim, i: number): number {
@@ -221,9 +224,11 @@ export function famillePremiere(r: ReligionsSim, i: number): number {
   const L = r.ids.length;
   // Une ville ne suit que quelques courants : on ne remet à zéro et on ne compare que leurs familles (V4-233).
   let nb = 0;
+  let vues = 0;
   for (let k = 0; k < L; k++) {
     const v = parts[base + k];
     if (v <= 0) continue;
+    suivies[vues++] = k;
     const f = racine[k];
     if (sommes[f] === 0) touchees[nb++] = f;
     sommes[f] += v;
@@ -238,6 +243,7 @@ export function famillePremiere(r: ReligionsSim, i: number): number {
     }
     sommes[f] = 0;
   }
+  nbSuivies = vues;
   return best >= 0 && max > parts[base + r.capacite - 1] ? best : -1;
 }
 
@@ -247,10 +253,16 @@ export function religionPremiere(r: ReligionsSim, i: number): number {
   if (famille < 0) return -1;
   const { parts, racine } = r;
   const base = i * r.capacite;
-  const L = r.ids.length;
   let best = famille;
-  // Seules les religions nées comptent : les cases des courants à venir sont vides.
-  for (let k = 0; k < L; k++) if (parts[base + k] > parts[base + best] && racine[k] === famille) best = k;
+  let max = parts[base + famille];
+  // Une case vide ne dépasse jamais la meilleure : les seules cases suivies suffisent.
+  for (let q = 0; q < nbSuivies; q++) {
+    const k = suivies[q];
+    if (parts[base + k] > max && racine[k] === famille) {
+      best = k;
+      max = parts[base + k];
+    }
+  }
   return best;
 }
 

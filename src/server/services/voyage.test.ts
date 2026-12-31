@@ -23,6 +23,9 @@ const base = {
   simulation: undefined as GeneratedWorldBlockData["simulation"],
   blocs: [] as { entityId: string; blockType: string; data: unknown }[],
   carte: true,
+  /** V5-9 — la géométrie de la carte, et combien de fois elle a été lue. */
+  geometrie: null as object | null,
+  lecturesDeGeometrie: 0,
   /** V4-43 — les lieux d'aventure de l'histoire, et ceux dont le personnage a entendu parler. */
   lieux: {} as Partial<Pick<GeneratedWorldBlockData, "history" | "placePages">>,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
@@ -51,8 +54,10 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksOfTypeForWorld: async () => [],
   listBlocksByTypeForEntities: async (_s: unknown, _ids: string[], type: string) => (type === "settlement" ? (base.ville ? [{ id: "ville", data: base.ville }] : []) : []),
   // V4-285 : le monde rangé en trois blocs ; une page née n'écrit que le bloc des pages.
-  listBlocksByTypesForEntities: async () => {
+  listBlocksByTypesForEntities: async (_s: unknown, _ids: string[], types: string[]) => {
+    if (types.includes("map_geometry")) base.lecturesDeGeometrie++;
     const ligne = (id: string, block_type: string, data: unknown) => ({ id, block_type, created_at: "2026-12-30", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
+    if (types.includes("map_geometry")) return base.geometrie ? [ligne("geometrie", "map_geometry", base.geometrie)] : [];
     return [
       ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : { ...MONDE_ESSAI, ...(base.langues ? { langues: base.langues } : {}) }, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
       ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [], roads: base.roads, ...(base.lieux.placePages ? { placePages: base.lieux.placePages } : {}) }),
@@ -114,6 +119,8 @@ beforeEach(() => {
   base.simulation = undefined;
   base.blocs = [];
   base.carte = true;
+  base.geometrie = null;
+  base.lecturesDeGeometrie = 0;
   base.lieux = {};
   base.imprevuA = null;
   base.langues = undefined;
@@ -123,6 +130,40 @@ beforeEach(() => {
   base.ville = null;
   base.sac = [];
   base.tirage = 0;
+});
+
+describe("V5-9 — les pays traversés", () => {
+  /** Deux cellules : une plaine douce autour de Hornver, un haut pays froid autour de Berton. */
+  const geometrie = {
+    __v: 1,
+    width: 100,
+    height: 100,
+    kmPerUnit: 1,
+    vertices: [0, 0, 300, 0, 300, 300, 0, 300, 600, 0, 600, 300],
+    cells: { center: [150, 150, 450, 150], vertices: [[0, 1, 2, 3], [1, 4, 5, 2]], height: [22, 60], biome: [4, 9], state: [null, null], water: [0, 0], temp: [12, -3], prec: [40, 60] },
+    climate: { latN: 50, latT: 10, heightExponent: 2 },
+    rivers: [],
+    routes: [],
+    coasts: [],
+    sites: [{ id: "v-hornver", x: 0, y: 150 }, { id: "v-berton", x: 600, y: 150 }],
+  };
+
+  it("un départ lit la géométrie une fois et fige les étapes ; la reprise ne la relit pas", async () => {
+    base.geometrie = geometrie;
+    const depart = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Berton."));
+    expect(depart?.voyage?.troncons[0].etapes?.map((e) => e.climate.mean_temp_c)).toEqual([12, -3]);
+    expect(base.lecturesDeGeometrie).toBe(1);
+    const reprise = await preparerLaRoute(supabase, p({ ...aHornver(), time: { day: 3, hour: 8, minute: 0 }, voyage: depart!.voyage }, "Je reprends la route."));
+    expect(reprise).not.toBeNull();
+    expect(base.lecturesDeGeometrie).toBe(1);
+  });
+
+  it("un monde sans géométrie part comme avant, et la route n'y revient pas", async () => {
+    const depart = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Berton."));
+    expect(depart?.voyage?.troncons[0].etapes).toBeUndefined();
+    await preparerLaRoute(supabase, p({ ...aHornver(), time: { day: 3, hour: 8, minute: 0 }, voyage: depart!.voyage }, "Je reprends la route."));
+    expect(base.lecturesDeGeometrie).toBe(1);
+  });
 });
 
 describe("V4-43 — aller à un lieu d'aventure et en revenir", () => {

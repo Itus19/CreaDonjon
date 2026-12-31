@@ -120,6 +120,23 @@ Une version d'Azgaar antérieure à 1.100 est refusée. Les cartes de 1.164 se l
 
 **Sans fichier (V4-244, ADR 0191).** `genererLaCarte({ graine })` (`lib/monde/genererLaCarte.ts`) rend le même export depuis une copie du générateur servie par l'app, dans un cadre isolé et sans réseau. Après une montée de version : `npm run verifier:azgaar`. À l'écran (V4-245), c'est « Un monde neuf » de la nouvelle partie : la carte suit la graine de la partie, n'est écrite qu'au lancement, et son aperçu ne montre que les terres. Étendue, forme des terres et nombre d'États se règlent (V4-246, `lib/monde/reglagesDeCarte.ts`) ; le reste suit la graine.
 
+### 8.0 bis Le climat de chaque cellule (V5-9)
+
+Le bloc `map_geometry` garde la température (°C entiers) et la pluie (0 à 100) de chaque cellule, et une seule fois pour la carte ce qui donne le reste : la latitude du bord nord et son étendue, l'exposant des hauteurs, les vents dominants. `climatDe(géométrie, point)` (`src/core/worldgen/climatDeLaCarte.ts`) rend la température, la pluie, l'altitude, la côte, la latitude et le vent d'un point ; `climatsDuLien` rend les climats traversés le long d'une route. Une carte importée avant n'a pas ces champs : elle se lit comme avant.
+
+**Comment Azgaar calcule vents et pluie** (MIT ; relu dans la copie 1.164 servie par l'app, dont la source est `src/model/physical/climate/` de son dépôt public) :
+
+1. Les vents dominants sont un **réglage de la carte**, pas un calcul : jusqu'à 1.162, six directions, une par bande de 30° de latitude, du nord au sud ; depuis 1.163, une liste de couples latitude et direction (le changement de format est dans sa migration 1.163).
+2. **La direction dit où va le vent**, pas d'où il vient : 90 souffle vers l'est. À 15° N, 225 est un alizé qui vient du nord-est.
+3. Jusqu'à 1.162, des vents d'ouest, d'est, du nord et du sud balaient la grille rangée par rangée avec une réserve d'eau : ils la rechargent sur la mer, la perdent sur les pentes, et laissent sec derrière une montagne.
+4. Depuis 1.163, le vent entre deux latitudes est interpolé, puis dévié par les moussons (l'écart de pression entre terre et mer), ralenti par la terre, freiné et détourné par le relief.
+5. Il est résolu deux fois, en janvier et en juillet ; un jour quelconque est entre les deux.
+6. L'air se charge sur la mer selon la température de l'eau, est porté par le vent, et rend sa pluie quand il monte une pente, quand deux vents se rencontrent, quand il est moite, ou sous les tempêtes des latitudes moyennes. Il sèche en redescendant (le foehn).
+7. La température suit la latitude, les courants et la mer proche, puis baisse avec l'altitude.
+8. L'export donne le résultat **annuel** par cellule de grille (`temp`, `prec` en centaines de mm). Celui de 1.164 donne aussi les douze mois (`monthTemp`, `monthPrec`), que nous ne lisons pas.
+9. Le vent n'est **pas exporté par cellule** : on garde les vents dominants, et `climatDe` rend celui de la latitude la plus proche. C'est assez pour dire d'où vient l'orage (V5-15).
+10. La pluie d'une cellule tient donc déjà compte du relief et du vent : rien n'est à recalculer chez nous.
+
 ### 8.1 Ce que contient un export réel
 
 Lu sur l'export « Complet » de la carte *Anteau* de l'auteur (Azgaar 1.159.0, 26 novembre 2026, 7 Mo ; copie dans les fichiers du projet, `azgaar/`) :

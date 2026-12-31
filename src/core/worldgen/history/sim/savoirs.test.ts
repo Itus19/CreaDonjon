@@ -7,12 +7,13 @@ import { depuisInstantane, versInstantane } from "./instantane";
 import { avancerDesAnnees, rappelerLeSouverain, runSimulation } from "./pas";
 import { villeDuSavoirDe } from "./savoirs";
 import { indexerMonde } from "./monde";
-import { CLES_D_INSTITUTIONS } from "../../societe";
+import { CLES_D_INSTITUTIONS, type CleDInstitution } from "../../societe";
 import { graineDeLAnnee } from "./couches";
 import { keeperDansLHistoire } from "./detenteurs";
 import type { WorldSimState } from "./etat";
 import type { SimEvent } from "./journal";
-import { poser, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { poser, savoirsQuiPartent, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { stepSociete, travailSociete } from "./societe";
 
 const base = grandMonde();
 const vivant = { ...base, savoirs: "alive" as const };
@@ -137,6 +138,23 @@ describe("les savoirs voyagent et se perdent (V4-344)", () => {
     const passe = out.find((x): x is Extract<SimEvent, { kind: "knowledge_passed" }> => x.kind === "knowledge_passed" && x.carrier === "marriage");
     expect(passe).toMatchObject({ fromSiteId: m.siteIds[i], siteId: m.siteIds[cap] });
     expect(state.reponses!.traces[cap]!.some((x) => CLES_DE_TRACES[x[0]] === passe!.knowledge)).toBe(true);
+  });
+
+  it("une guilde qu'on chasse emporte son secret ; celle qui s'éteint le laisse à la ville", () => {
+    const { state, t, i } = poserLeSecret(true);
+    const id = m.siteIds[i];
+    expect(savoirsQuiPartent(state, m, t, i, "temple_order")).toBeNull();
+    const out: SimEvent[] = [];
+    // Son grand âge n'y fait rien : la ville est prise, et le vainqueur n'en veut pas.
+    state.societe!.villes[i] = [[GUILDE, 0.01, state.year - 50, 0]];
+    const prise = { kind: "town_taken", year: state.year, siteId: id, fromStateId: null, toStateId: state.states[etatDe(state, i)]!.id, importance: 1 } as unknown as SimEvent;
+    const ts = { ...travailSociete(m), savoirsQuiPartent: (st: WorldSimState, k: number, x: CleDInstitution) => savoirsQuiPartent(st, m, t, k, x) };
+    stepSociete(state, state.year, graineDeLAnnee(base.seed, "societe", state.year), m, ts, [prise], (e, cause) => void out.push({ ...e, cause } as SimEvent));
+    expect(out).toContainEqual(expect.objectContaining({ kind: "institution_ended", siteId: id, reason: "conquest" }));
+    expect(out).toContainEqual(expect.objectContaining({ kind: "knowledge_lost", siteId: id, knowledge: "sturdy_building", reason: "holders_left", cause: { kind: "savoir", because: [expect.stringContaining("institution_ended")] } }));
+    expect(sait(state, i)).toBe(false);
+    const passe = out.find((x) => x.kind === "knowledge_passed");
+    if (passe) expect(passe).toMatchObject({ carrier: "exile", fromSiteId: id });
   });
 
   it("un savoir qui ne sert plus depuis vingt ans s'efface, cause écrite ; la ruine garde le plus vif", () => {

@@ -1,5 +1,6 @@
 import type { AbstractWorld } from "../worldgen/world";
 import { itineraire, type OptionsDeVoyage } from "./itineraire";
+import { etapesInverses } from "./etapes";
 import { ouvrirVoyage, type TronconDeVoyage, type Voyage } from "./route";
 import type { Pace } from "./terrain";
 import { HEURES_DE_MARCHE, rythmeTenu, vitesseDuMoyen, type Moyen } from "./vitesse";
@@ -19,9 +20,9 @@ type Ciels = ReadonlyMap<string, { biome: string; climate?: Record<string, unkno
 /** Le voyage qui reprend après un changement : rien d'arrêté, ni imprévu ni racket en attente. */
 const reparti = (v: Voyage): Voyage => ({ ...v, arret: null, imprevu: undefined, racket: undefined });
 
-/** Le tronçon pris dans l'autre sens : mêmes km, même page de route, ciel inversé. */
+/** Le tronçon pris dans l'autre sens : mêmes km, même page de route, ciel et pays traversés inversés. */
 function inverse(t: TronconDeVoyage, names: ReadonlyMap<string, string>): TronconDeVoyage {
-  return { ...t, from: t.to, to: t.from, toName: names.get(t.from) ?? t.from, ...(t.ciel ? { ciel: { from: t.ciel.to, to: t.ciel.from } } : {}) };
+  return { ...t, from: t.to, to: t.from, toName: names.get(t.from) ?? t.from, ...(t.ciel ? { ciel: { from: t.ciel.to, to: t.ciel.from } } : {}), ...etapesInverses(t) };
 }
 
 /** La vitesse d'un tronçon de terre pour ce moyen et ce rythme (borné par le terrain et la route). */
