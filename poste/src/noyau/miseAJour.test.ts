@@ -21,7 +21,7 @@ describe("mettre à jour avant d'ouvrir (V4-6, ADR 0217)", () => {
   it("cherche, télécharge en montrant l'avancement, puis installe sans rien demander", async () => {
     const { o, ecrans } = outils({ telecharger: async (avancer) => avancer({ pourcent: 50, recus: 70e6, total: 140e6 }) });
     expect(await mettreAJour(o)).toEqual({ suite: "installe" });
-    expect(ecrans.map((e) => e.part)).toEqual([null, null, 0.5, 1]);
+    expect(ecrans.map((e) => e.part)).toEqual([null, null, 0.5, null]);
     expect(ecrans[2]).toMatchObject({ detail: "70 Mo sur 140", passer: true });
     expect(o.retenir).toHaveBeenCalledWith("0.3.0");
     expect(o.installer).toHaveBeenCalledOnce();

@@ -57,4 +57,6 @@ data/personnel/
 /poste/app-construite
 /poste/sortie
 /poste/sortie-suivante
+/poste/aide/*.exe
+/poste/photos
 /poste/reglages-du-paquet.json

@@ -3,9 +3,10 @@ import { possedantsDeLHistoire } from "./travail";
 import { usageDuCouple } from "../../intime";
 import { VIE_DE_REFERENCE } from "../../longevite";
 import {
-  ANS_POUR_L_USAGE, CLES_DE_PARENTE, deduireLaParente, estUneLoiDeFamille, LOIS_DE_FAMILLE, morcelerUneGeneration, naissancesDe, partSansAttaches, premiereBascule,
+  ANS_POUR_L_USAGE, CLES_DE_PARENTE, deduireLaParente, estUneLoiDeFamille, LOIS_DE_FAMILLE, morcelerUneGeneration, naissancesDe, partSansAttaches, premiereBascule, SANS_ATTACHES_MAX,
   type Bascule, type FaitsDeParente, type Parente, type ParenteDeduite, type VilleDeParente,
 } from "../../parente";
+import { FILLES_MANQUANTES, PART_DES_ABANDONS, partTenue } from "../../politiquesDesNaissances";
 import { CLES_DE_TRACES } from "../../reponses";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -14,6 +15,7 @@ import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import { intimeDe, PAS_DES_VALEURS } from "./moeurs";
 import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
+import { aLaTrace, empriseIci } from "./silence";
 import { USURE_MAX } from "./terres";
 
 /**
@@ -136,8 +138,12 @@ export function lireLaParente(state: WorldSimState, monde: MondeSim, t: TravailP
 function peserSurLaVille(state: WorldSimState, i: number, v: VilleDeParente, parente: Parente): void {
   const f = state.foyers;
   if (f === undefined) return;
-  f.naissances[i] = naissancesDe(parente);
-  f.sansAttaches[i] = partSansAttaches(v, parente);
+  // V4-387 : une limite des naissances se paie une génération plus tard, et tout de suite en enfants laissés.
+  const tenue = aLaTrace(state, i, "birth_law") ? partTenue(empriseIci(state, i, state.politique.maitre[i]!)) : 0;
+  f.filles ??= f.naissances.map(() => 0);
+  f.naissances[i] = naissancesDe(parente) * (1 - f.filles[i]!);
+  f.filles[i] = parente.descent === "father" ? FILLES_MANQUANTES * tenue : 0;
+  f.sansAttaches[i] = Math.min(SANS_ATTACHES_MAX, partSansAttaches(v, parente) + PART_DES_ABANDONS * tenue);
   f.morcele[i] = morcelerUneGeneration(f.morcele[i]!, v, parente);
 }
 

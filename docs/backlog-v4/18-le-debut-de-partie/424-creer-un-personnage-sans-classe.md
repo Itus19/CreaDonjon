@@ -15,6 +15,6 @@ Thème : [18-le-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Avec un ruleset sans classe, l'assistant se termine sans classe (test).
 - [ ] Avec le SRD, rien ne change (test).
 
-**Dépend de.** V4-416 ; les tickets des règles sans classes (pas encore écrits).
+**Dépend de.** V4-416 ; V4-437 (thème 19, les règles sans classes).
 
 **Ce qui a été fait** (à remplir à la clôture).

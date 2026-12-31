@@ -1,0 +1,279 @@
+# Les règles sans classes (« Règles CreaDonjon »)
+
+**État** : conception validée par l'auteur entre le 21 et le 31 décembre 2026 (fil « Concevoir mes règles sans classes »). **Décision** : ADR 0221. **Tickets** : `docs/backlog-v4/19-les-regles-sans-classes/`. **Voisins** : `specs/debut-de-partie.md` (profil `sans_classes`, domaines, registre), `specs/butin-procedural.md` (objets), `specs/histoire-du-monde.md` §25 à §26 (fois, puissances, magie des villes), `specs/societes.md` §8 (savoirs).
+
+Ce document dit **les mécaniques**. Les listes (compétences, paliers, dons, tares, origines, mélanges, prières) sont **des données du ruleset** de l'auteur, jamais des tables du code ni des fichiers suivis par Git : le moteur lit le ruleset de la partie (ADR 0219). Leur premier jet, validé dans ses grandes lignes, est dans le document de conception du fil ; V4-435 les saisit.
+
+Tous les chiffres marqués *(à régler)* sont un point de départ accepté par l'auteur, à ajuster par les bancs (V4-436 pour le combat, le banc de cohérence pour l'histoire).
+
+---
+
+## 1. Ce qui reste de D&D 2024, et ce qui change
+
+| Reste tel quel | Change |
+|---|---|
+| Les dés (d20, dés de dégâts), avantage et désavantage | Plus de classe, de sous-classe ni de niveau de personnage |
+| Les actions, le budget du tour, les réactions | Plus de caractéristiques (Force, Dextérité…) ni de bonus de maîtrise |
+| Les états, les dégâts typés, les défenses | Plus de liste de sorts fermée ni d'emplacements, quand la magie vient du monde |
+| Les blocs de monstres et les objets du SRD | Les historiques deviennent des origines ; les dons deviennent des dons de naissance ou des paliers |
+| Le vocabulaire d'effets (ADR 0152) et ses briques | La progression vient des heures de pratique |
+
+Le ruleset reste une **variante héritée** (règle 18) : `personal_reference`, sans aucune fiche de classe, ce qui lui donne le profil `sans_classes`.
+
+## 2. La compétence
+
+### 2.1 Une seule sorte de valeur
+
+Tout ce qu'une personne sait faire est une **compétence** avec un niveau entier, sans plafond dans la règle. Un jet est `d20 + niveau`. Une compétence de niveau 7 donne +7.
+
+**Règle 16** : on garde **les heures** par compétence (un fait), jamais le niveau. Niveau, bonus, points de vie, CA, réserves : recalculés par `characterSheet()`.
+
+### 2.2 Le coût
+
+Le niveau `n` coûte `10 × 1,5ⁿ` heures. Cumul pour atteindre le niveau `N` : `30 × (1,5ᴺ − 1)` heures.
+
+| Niveau | 1 | 3 | 5 | 7 | 10 | 12 | 15 | 18 | 20 | 25 | 27 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Heures cumulées | 15 | 70 | 200 | 480 | 1 700 | 3 900 | 13 000 | 44 000 | 100 000 | 760 000 | 1 700 000 |
+
+Conséquence voulue : aucun plafond écrit, mais une vie humaine s'arrête vers le niveau 20 dans un seul art. Les espèces à longue vie montent plus haut, **sans correction**. Les dieux ont des niveaux fixés à la main (40 et plus).
+
+L'échelle des DD se prolonge : 10, 15, 20, 25, 30, puis 35 (exploit de légende) et 40 et plus (ce que seuls les dieux réussissent).
+
+### 2.3 Les familles et la compétence voisine
+
+Les compétences sont rangées en familles (donnée du ruleset). Sans la compétence demandée, on lance avec **la moitié** de la meilleure compétence de la même famille, arrondie en dessous.
+
+Familles du premier jet : Fond (4), Armes de mêlée (9, par groupe d'armes), Armes à distance (4), Corps (9), Sens et terrain (6), Parole (7), Langues (une par langue du monde), Savoirs (7), Métiers (12), Magie (Canalisation, 10 éléments, 12 intentions), Liens (une Ferveur par foi, un Pacte par puissance).
+
+Les armes vont **par groupe** (Lames longues, Haches…), pas une par une : décision de l'auteur.
+
+### 2.4 Les quatre compétences de fond
+
+Elles remplacent les caractéristiques et les sauvegardes.
+
+| Fond | Couvre | Remplace |
+|---|---|---|
+| Vigueur | points de vie, poison, maladie, fatigue | Constitution |
+| Réflexes | initiative, esquiver une zone | Dextérité (sauvegarde) |
+| Volonté | peur, charme, concentration | Sagesse, Intelligence, Charisme (sauvegardes) |
+| Puissance | soulever, pousser, lutter, porter | Force |
+
+Une action crédite ses heures à sa compétence principale, et **un quart** à la compétence de fond que la fiche de la compétence désigne.
+
+### 2.5 Les langues
+
+Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se débrouiller, 4 lire et écrire, 6 couramment, 9 comme quelqu'un du pays, 12 textes anciens. La langue maternelle commence à 9. **Parler une langue étrangère plafonne la parole** : une compétence de Parole ne compte pas plus haut que le niveau de la langue employée. Langues de même souche : moitié du meilleur niveau dans la souche. À accorder avec ce que V4-377 et V4-383 gardent déjà pour chaque personne.
+
+### 2.6 Les paliers de techniques
+
+À certains niveaux, une compétence débloque une **technique** : une aptitude du ruleset rattachée à `(compétence, niveau)` au lieu de `(classe, niveau)`. Les aptitudes de classe déjà jouables se redistribuent ainsi (bottes d'armes au niveau 3 de l'arme, deuxième attaque au niveau 7, attaque sournoise sur Discrétion, second souffle sur Vigueur…).
+
+- Une technique ne sert qu'avec sa compétence : l'attaque supplémentaire des Haches ne vaut pas à l'arc.
+- Niveau 10 de toute compétence : **Talent fiable** (le dé ne compte jamais moins de 10 sur une tâche courante).
+
+## 3. La pratique
+
+### 3.1 Les sources d'heures
+
+| Source | Crédit par heure passée | Limite |
+|---|---|---|
+| Leçon auprès d'un maître ou d'une maîtresse | 2 | jusqu'au niveau de qui enseigne |
+| Étude dans un livre | 1,5 | jusqu'au niveau du livre ; lire sa langue (niveau 4, 6 pour un traité) ; pas au-delà du niveau 3 pour les armes et le corps |
+| Usage réel, avec un enjeu | 1 ; 2 quand le jet se joue à 2 points près | aucune |
+| Entraînement en solitaire | 0,5 | jusqu'au niveau 5 |
+
+Les multiplicateurs **ne se cumulent pas** : le plus fort l'emporte. Ceux des dons s'appliquent ensuite, une seule fois.
+
+**8 heures de pratique comptent par jour** *(à régler)*. Pas de rouille : une compétence délaissée ne baisse pas (sauf la tare Mémoire courte).
+
+L'apprentissage par un rite auprès d'une personne de renom (V4-275) est une cinquième source, décrite dans son ticket.
+
+### 3.2 Deux entrées au journal de pratique
+
+| Style de jeu | Qui écrit |
+|---|---|
+| Solo | le moteur, à chaque jet et à chaque activité |
+| Table avec MJ humain, jeu à distance | l'app pour les jets faits dans ses écrans ; le MJ accorde le reste à la fin de la séance |
+
+Une seule fiche pour tous les styles. Le MJ peut toujours accorder des heures, un niveau ou une recette, comme il corrige déjà un jet.
+
+### 3.3 S'entraîner comme activité longue
+
+Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur avance le calendrier, crédite, prélève le train de vie (V4-97) et les gages, et rattrape le monde comme après un voyage. Un événement proche peut interrompre. À fondre avec les études de V4-345 (`rules/etudes.ts`), qui comptent aujourd'hui en jours fixes.
+
+## 4. Le temps et la vieillesse
+
+Les âges sont des **parts de la longévité de l'espèce** (réglée au début de partie, domaine `longevite`, V4-419).
+
+| Âge | Part de la vie | Effet |
+|---|---|---|
+| Enfance | 0 à 15 % | langues et corps ×1,5 ; pas de palier de combat |
+| Force de l'âge | 15 à 45 % | aucun |
+| Maturité | 45 à 70 % | un jet de vieillesse tous les cinq ans |
+| Vieillesse | 70 à 100 % | un jet par an ; le corps s'apprend ×0,5 |
+| Grand âge | au-delà | un jet par an, DD +2 par année ; à Vigueur 0, la mort |
+
+**Jet de vieillesse** : `d20 + Vigueur` contre DD 10, +1 par tranche d'âge franchie. Échec : **un niveau perdu** dans une compétence du corps tirée au sort (fond hors Volonté, armes, Corps). On retire des heures, on ne garde pas un malus. Savoirs, parole, magie et Volonté ne baissent jamais.
+
+**Espèce « sans âge »** (demande de l'auteur, monde à la Frieren) : aucun jet, aucune mort naturelle. La courbe suffit à la borner : mille ans de pratique à plein temps donnent le niveau 28, dix mille ans le niveau 34.
+
+## 5. Naître : dons, tares, origine, foyer
+
+### 5.1 Dons et tares
+
+Un **budget** de points (3 par défaut, réglage de 0 à 6) : un don coûte, une tare rend. Cinq dons au plus, quatre tares au plus, les tares ne rendent jamais plus de 6 points.
+
+- Un don ou une tare **ne donne jamais de niveau** : il change un multiplicateur d'apprentissage ou une règle précise (un avantage, un plafond, une réserve).
+- Les **espèces** sont des lots tout faits de dons et de tares, hors budget.
+- Certains dons sont **de lignée** (hérités par le sang) : ils s'accordent avec l'hérédité des traits (thème 06).
+- **Prodige** (×2 sur une seule compétence) ne s'achète pas : tiré pour une personne sur dix mille environ, PNJ compris.
+- Les dons de D&D se répartissent : ceux de naissance deviennent des dons, ceux qui s'apprennent des paliers.
+
+Premier jet : 41 dons et 39 tares (apprendre, corps, esprit et présence, liens et passé, magie).
+
+### 5.2 L'origine et le foyer
+
+L'**origine** remplace l'historique : le milieu et le métier de **qui vous a élevé**. Elle fixe environ un tiers des heures de départ, la langue maternelle, lire ou non, un train de vie, des biens, des liens.
+
+Le **foyer** dit qui a élevé : deux parents, un seul, grands-parents, oncle ou tante, famille d'adoption sans lien de sang, maître d'apprentissage, institution, personne. **L'origine s'hérite du foyer, pas du sang** ; le sang ne transmet que l'espèce et les dons de lignée. Deux foyers successifs : moitié des heures de chacun.
+
+La création va en trois temps : l'enfance (origine), la jeunesse (un apprentissage choisi, un deuxième tiers), puis les heures libres. Les heures de départ viennent de l'âge choisi.
+
+**Ce que le monde fournit** (le catalogue est une donnée du ruleset, le monde décide de ce qui est offert) : en choisissant un lieu et une année de naissance, la création lit les métiers réellement présents dans la ville, la langue du peuple, la foi première et ses rites, le régime et la servitude, la place de la magie, les guerres et épidémies de ces années (la cause d'un orphelinat), les familles (des parents qui sont de vraies pages).
+
+Les PNJ suivent la même règle : âge × métier × origine donnent leurs heures, tirées une fois à la création de leur page.
+
+## 6. Le combat
+
+- **Attaque** : `d20 + compétence de l'arme`. **DD d'un sort** : `8 + niveau de l'élément` (ou du Lien). **Attaque de sort** : `d20 + niveau de l'intention` (ou du Lien).
+- **Classe d'armure** : `10 + bonus d'armure et de bouclier + moitié de la meilleure compétence parmi Réflexes, Bouclier, arme en main`. Décision de l'auteur : la CA de D&D, qui suit l'entraînement.
+- **Points de vie** : `10 + 6 × Vigueur` *(à régler par V4-436)*.
+- **Sauvegardes** : `d20 + compétence de fond`.
+- **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
+
+**Les monstres du SRD servent tels quels.** Leurs sauvegardes se rabattent à la lecture : Force sur Puissance, Dextérité sur Réflexes, Constitution sur Vigueur, la meilleure d'Intelligence, Sagesse, Charisme sur Volonté.
+
+## 7. La magie composée
+
+Vaut quand le domaine `magie` a la source `monde`. Avec la source `regles`, la partie joue les sorts et les emplacements du ruleset, sans rien de ce chapitre.
+
+### 7.1 Deux puits
+
+| | Puits intérieur | Puits extérieur |
+|---|---|---|
+| D'où | de soi | d'un protecteur : un dieu, une puissance, un esprit |
+| Compétence | Canalisation | un Lien par protecteur : Ferveur (foi), Pacte (puissance) |
+| Réserve | 6 points par niveau *(à régler)*, refaite au repos long ; au repos court, autant de points que le niveau | la Faveur, 4 points par niveau du Lien *(à régler)*, une par protecteur |
+| Plafond d'un sort | la plus faible compétence engagée (élément, intention) | le niveau du Lien |
+| Ce qu'on lance | tout ce qu'on sait composer | les prières du protecteur, recettes fixes de ses domaines |
+| Prix | des années d'étude | des obligations ; les rompre ferme le puits |
+
+### 7.2 Composer
+
+Un sort = une **intention** × un **élément** × des **réglages**. Le moteur en tire une charge d'effets du vocabulaire commun et la joue par l'exécuteur unique : l'IA ne décide de rien (règle 8).
+
+- **Dix éléments** (compétences) : Feu, Eau, Air, Terre, Lumière, Ombre, Vie, Esprit, Espace, Temps. Chacun donne un type de dégâts et la sauvegarde demandée.
+- **Douze intentions** (compétences) : Blesser, Soigner, Protéger, Entraver, Déplacer, Percevoir, Tromper, Contraindre, Transformer, Créer, Défaire, Renforcer. Chacune correspond à des briques du catalogue.
+- **Mélanges** : deux éléments donnent un mélange (vapeur, foudre, lave, plantes, illusion…), au niveau du plus faible des deux. Table fermée, donnée du ruleset, **cachée** tant que la personne n'a pas essayé.
+
+### 7.3 Le coût
+
+Somme des réglages, minimum 1. Échelle calée sur les points de sort du Guide du maître (niveaux 1 à 9 : 2, 3, 5, 6, 7, 9, 10, 11, 13).
+
+| Réglage | Coût |
+|---|---|
+| Force : dégâts ou soins | 1 par tranche de 2d6 |
+| Force : état léger, lourd, extrême | 1, 3, 7 |
+| Cible : soi ou contact ; une créature à vue ; chaque doublement du nombre | −1 ; 0 ; +1 |
+| Zone : cône ou ligne de 5 m ; rayon de 6 m ; chaque doublement du rayon | 0 ; +1 ; +2 |
+| Portée : 500 m ; l'horizon ; un lieu connu hors de vue | +1 ; +2 ; +4 |
+| Durée : instantané ; 1 minute avec concentration ; 1 heure ; 1 jour ; permanent | 0 ; +1 ; +2 ; +3 ; +6 |
+| Garantie (touche sans jet, pas de sauvegarde) ; vitesse (action bonus, réaction) | +1 ; +1 |
+| Téléportation : 10 m ; 150 m ; lieu connu ; autre plan | 2 ; 5 ; 9 ; 10 |
+
+Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
+
+### 7.4 Le plafond, forcer, le rituel
+
+- **Plafond** : le coût ne dépasse pas le niveau de la plus faible compétence engagée.
+- **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4).
+- **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures.
+
+### 7.5 Les recettes
+
+- Une **recette** est une composition réussie une fois. Elle se lance ensuite sans jet.
+- **Première fois** : jet de découverte, `d20 + Arcanes` contre `10 + coût`. Échec : points perdus et contrecoup.
+- Une recette réussie devient **une page du wiki de la partie** (une fiche de sort du ruleset de la partie), au nom de qui l'a découverte. Elle s'enseigne, se vend, se lit dans un livre.
+- **Affiner** : des heures d'étude font baisser le coût de 1, puis de 2.
+- **Enchanter** un objet est une recette à durée permanente : voir `specs/butin-procedural.md` et V4-412.
+- **Parchemin** : une recette et ses points, usage unique ; lire sa langue ; si le coût dépasse l'Arcanes de qui lit, un jet décide.
+
+### 7.6 Ce qui rend un sort possible
+
+**Un sort ne peut changer que ce que le moteur suit.** Aucun effet libre, aucun « le MJ improvise ». Chaque système simulé peut recevoir une poignée magique ; celles qui manquent sont des briques à créer, une par ticket.
+
+| Système suivi | Sorts ouverts | État |
+|---|---|---|
+| Points de vie, états, positions, zones | le combat | existe |
+| Objets, portes, serrures | réparer, ouvrir, verrouiller, briser | existe |
+| Lieux, voyages, plans | téléportation, portails | existe |
+| Ce qu'une personne porte, passages dissimulés | voir à travers, trouver ce qui est caché | à brancher sur Révéler |
+| Attitude, psyché, secrets des PNJ | charmer, apaiser existent ; lire les pensées | à créer |
+| Ce que chaque PNJ sait du personnage | effacer un souvenir | à créer |
+| Météo | pluie, brouillard, foudre | à créer |
+| Horloge et calendrier | figer, vieillir, remonter d'un round ; au-delà, des points de retour du monde | à créer, lourd |
+| Prix et denrées | transmuter, faire pousser | à créer |
+| Population et lieux d'une région | catastrophe | à créer |
+
+### 7.7 La foi, le pacte, les lieux
+
+**La foi** s'appuie sur la doctrine de V4-384 (dieux, domaines, valeurs, ce que la foi condamne et admet, heure de la prière, offrande).
+
+- La **Ferveur** monte au rythme **des jours** : une heure de rite comptée par jour, quatre pour qui vit dans un lieu de culte. Elle ne prend pas sur les 8 heures de pratique.
+- La **Faveur** se recharge **par la prière** à l'heure de la foi : autant de points que la Ferveur par prière ; le plein en un jour dans un lieu de culte.
+- On ne lance que les **prières** de la foi : des recettes fixes, tirées des domaines de ses dieux (chaque domaine ouvre des éléments et des intentions, donnée du ruleset). Ni composition libre ni découverte.
+- **Le prix** : les interdits de la doctrine, une offrande d'un dixième des gains, et la **faute** (un geste que la foi condamne) qui ferme la Faveur jusqu'à une pénitence.
+- Une foi qui tient la magie pour une faute interdit la Canalisation à ses fidèles. Une foi sans dieu qui réponde ne prête rien ; sa Ferveur vaut Volonté contre la peur et le charme.
+
+Équilibre voulu par l'auteur : qui canalise a un outil large et quotidien ; qui croit a une réserve lente, étroite et tenue par la doctrine, ouverte même sans canaliser. Qui n'a pas de foi garde son temps, son argent et sa liberté.
+
+**Le pacte** suit les mêmes règles avec une puissance du monde (§26 de l'histoire) : le Lien relève le plafond dans la nature de la puissance ; le prix est une **dette**, que le générateur d'intrigues réclame comme un service. Refuser rompt le pacte.
+
+**Les lieux** : une source naturelle refait la réserve au repos court et donne +2 au plafond sur place ; une terre sacrée refait la Faveur ; une terre maudite donne +2 à l'Ombre et aggrave les contrecoups.
+
+## 8. Les réglages au début de partie
+
+Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de-partie.md`. Aucun écran à part.
+
+| Réglage | Domaine | Valeurs | Fixé à la création |
+|---|---|---|---|
+| Longévité de chaque espèce | `longevite` | des années, ou sans âge (V4-419) | oui |
+| Qui canalise | `magie` | `aucune`, `reservee` (don Étincelle, une personne sur mille), `savante` (2 % au plus, le monde d'aujourd'hui), `courante` (20 % au plus) | oui |
+| Les dieux | `fois` | `repondent`, `lointains` (seulement en terre sacrée ou lieu de culte), `muets` | non |
+| Budget de dons et de tares | `progression` | 0 à 6, défaut 3 | oui |
+| Heures de départ | `progression` | d'après l'âge, ou un total fixé | oui |
+
+**Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort ».
+
+### 8.1 Les recettes naissent de l'histoire
+
+- Chaque année simulée, une ville peut voir naître une recette, avec une chance proportionnelle au nombre de gens qui y pratiquent la magie (`state.puissances.magie` et le réglage « qui canalise »).
+- Les recettes simples d'abord : une découverte demande une personne dont le niveau atteint le coût.
+- Les sorts du ruleset servent de **catalogue** où l'histoire puise ; chacun reçoit le nom de qui l'a trouvé, dans la langue du peuple.
+- Une recette est un **savoir** : elle passe, se perd et dort dans des ruines par la couche de V4-344.
+- Attendu *(à régler au banc de cohérence)* : après 100 ans, une poignée de recettes simples ; après 500 ans, les sorts courants jusqu'à 5 ou 6 points ; après 2 500 ans, presque tout le catalogue et beaucoup de recettes perdues.
+
+## 9. Les créatures
+
+- Les blocs du SRD servent tels quels (§6). Le **danger** d'un bloc se calcule de ses nombres et s'affiche en comparaison du personnage, jamais en niveau.
+- **Les créatures apprennent aussi** : l'âge d'une créature lui donne des heures par la même règle.
+- **L'assembleur** fabrique une créature à graine fixe, tous ses nombres venant de tables de règles : une base (bloc du ruleset) × un gabarit (ancien, jeune, mort-vivant, géant, corrompu, sacré) × un à trois traits d'élite (effets déjà connus du moteur) × l'histoire du lieu (faune, menaces, terres marquées).
+- **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom ; c'est la pièce la plus lourde.
+
+## 10. Ce que la spec ne tranche pas
+
+- Le nom définitif des règles (« Règles CreaDonjon » en attendant).
+- Tous les chiffres *(à régler)*.
+- Les écrans : la fiche sans classe, la création, l'atelier de sorts, le grimoire, la fin de séance du MJ. Chacun passe par des esquisses avant tout code.
+- Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

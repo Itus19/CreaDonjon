@@ -147,7 +147,7 @@ function relireLeBudget(state: WorldSimState, monde: MondeSim, tp: TravailPoliti
     percepteur: rang(COLLECTORS, impot.collector),
     levee: rang(LEVIES, regimeDesArmes(f).levy),
     rente,
-    ordre: ordreDesPostes(groupesDe(v, f.forme), { regime: f.regime, epidemie, rente, entretient: ceQuElleTient(v) }).map((p) => rang(POSTES, p)),
+    ordre: ordreDesPostes(groupesDe(v, f.forme), { regime: f.regime, epidemie, rente, entretient: ceQuElleTient(v), foyers: state.foyers !== undefined }).map((p) => rang(POSTES, p)),
     payes: avant?.payes ?? 0,
     coupes: avant?.coupes ?? 0,
     sans: avant?.sans ?? POSTES.map(() => -1),

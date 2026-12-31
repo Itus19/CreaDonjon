@@ -103,6 +103,13 @@ writeFileSync(join(POSTE, "reglages-du-paquet.json"), JSON.stringify({ base: { u
 if (essai) {
   console.log("\nPrêt pour un essai : npx electron . (dans poste/)");
 } else {
+  if (process.platform === "win32") {
+    etape("L'écran d'installation");
+    // Le compilateur C# livré avec Windows ; sans lui (construction sous Linux), l'app installe sans rien montrer.
+    const csc = join(process.env.SystemRoot, "Microsoft.NET/Framework64/v4.0.30319/csc.exe");
+    execFileSync(csc, ["/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", `/out:${join(POSTE, "aide", "ecran-installation.exe")}`, join(POSTE, "aide", "EcranInstallation.cs")], { stdio: "inherit" });
+  }
+
   etape("L'installateur");
   rmSync(join(POSTE, "sortie"), { recursive: true, force: true });
   lancer(join(POSTE, "node_modules/electron-builder/cli.js"), ["--win", "--x64", "--publish", "never"], POSTE);

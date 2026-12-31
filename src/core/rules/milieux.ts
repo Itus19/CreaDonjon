@@ -217,6 +217,7 @@ const MOTS: readonly { ban: RegExp; mot: RegExp; discret?: true }[] = [
   { ban: /^(?:faith|current):/, mot: /\b(cultes?|fois?|fideles|croyants?|rites?)\b/, discret: true },
   { ban: /^people:/, mot: /\b(peuples?|minorite|communaute)\b/, discret: true },
   { ban: /^custom:(?:prevent_birth|end_pregnancy)$/, mot: /\b(guerisseu(?:r|se)s?|sages?-femmes?|herboristes?|remedes?|faiseuses? d'anges?)\b/, discret: true },
+  { ban: /^custom:extra_child$/, mot: /\b(enfants? caches?|enfants? de trop|berceaux? caches?)\b/, discret: true },
   { ban: /^custom:(?:entrust|abandon)_child$/, mot: /\b(nourrices?|enfants? (?:trouve|abandonne|confie|laisse)s?|orphelin\w*)\b/, discret: true },
   { ban: /^goods:|^custom:trade_/, mot: /\b(contreband\w*|marche (?:noir|clandestin)|sous le manteau)\b/ },
 ];
