@@ -106,8 +106,14 @@ export const zResumeRuine = z.tuple([
   zId.nullable(),
 ]);
 
+/**
+ * L'identifiant d'un fait de la frise (`idOf`). Celui d'une guerre nomme tous
+ * ses camps : à douze États, il passe déjà 200 caractères.
+ */
+export const zIdDeFait = z.string().min(1).max(2_000);
+
 /** Une rancune d'État au présent (V3.2-191) : `[qui la garde, contre qui, la ville en cause ou null, poids, l'événement qui l'a fait naître]`. */
-export const zResumeRancune = z.tuple([zId, zId, zId.nullable(), z.number().nonnegative(), z.string().max(200)]);
+export const zResumeRancune = z.tuple([zId, zId, zId.nullable(), z.number().nonnegative(), z.string().max(2_000)]);
 
 /**
  * V3.2-195 (spec §7.5) — le présent d'une ville que l'histoire a frappée
@@ -121,7 +127,7 @@ const zCentiemes = z.number().int().min(0).max(1_000);
 export const zPresentVille = z.tuple([zId, zFleauPresent.nullable(), zEpidemiePresente.nullable(), z.number().int().nonnegative()]);
 
 /** V3.2-195 — un État vivant au présent : `[État, stabilité de 0 à 1, la guerre qu'il mène (événement) ou null]`. */
-export const zPresentEtat = z.tuple([zId, z.number().min(0).max(1), z.string().max(400).nullable()]);
+export const zPresentEtat = z.tuple([zId, z.number().min(0).max(1), z.string().max(2_000).nullable()]);
 
 /** V3.2-195 — une région au présent : `[région, écart de température de l'année en °C, sécheresse en cours (0 ou 1)]`. */
 export const zPresentRegion = z.tuple([zId, z.number(), z.union([z.literal(0), z.literal(1)])]);
@@ -413,7 +419,7 @@ export const zResumeFigure = z.tuple([
   zId.nullable(),
   zAnnee,
   zAnnee.nullable(),
-  z.array(z.string().min(1).max(200)).min(1).max(2),
+  z.array(zIdDeFait).min(1).max(2),
   z.number().nonnegative(),
 ]);
 export type ResumeFigure = z.infer<typeof zResumeFigure>;
@@ -425,11 +431,11 @@ export type ResumeFigure = z.infer<typeof zResumeFigure>;
  * décalage des années. Jamais de prose : le récit la raconte.
  */
 export const zResumeLegende = z.tuple([
-  z.string().min(1).max(200),
+  zIdDeFait,
   z.number().min(1).max(10),
   z.number().int().min(0).max(2),
   zId.nullable(),
-  z.string().min(1).max(220).nullable(),
+  zIdDeFait.nullable(),
   z.number().int(),
 ]);
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
@@ -445,7 +451,7 @@ export const zResumeArtefact = z.tuple([
   z.string().min(1).max(300),
   zId,
   zAnnee,
-  z.string().min(1).max(220).nullable(),
+  zIdDeFait.nullable(),
   zId.nullable(),
 ]);
 export type ResumeArtefact = z.infer<typeof zResumeArtefact>;
@@ -461,7 +467,7 @@ export const zResumeLieu = z.tuple([
   z.string().min(1).max(200),
   zId,
   z.number().nonnegative(),
-  z.string().min(1).max(200),
+  zIdDeFait,
   zId.nullable(),
   zId.nullable(),
 ]);
@@ -475,7 +481,7 @@ export type ResumeLieu = z.infer<typeof zResumeLieu>;
  * La version de chaque peuple ne se garde pas : elle se redéduit (`recits.ts`).
  */
 export const zResumeRecit = z.tuple([
-  z.string().min(1).max(400),
+  zIdDeFait,
   z.array(zId).min(1).max(200),
   z.array(zId).min(1).max(200),
   z.number().int().min(0).max(2),
