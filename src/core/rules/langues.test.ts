@@ -17,10 +17,10 @@ const scene = (page: ParlersDeVille | undefined, l: object = {}): SceneState => 
 const pc = "pj";
 
 describe("ce qu'on comprend d'une langue", () => {
-  it("tout de la sienne, la moitié de la mère ou de la fille, rien d'une sœur ni d'une autre", () => {
+  it("tout de la sienne, la moitié de la mère, de la fille ou d'une sœur, rien d'une autre", () => {
     expect([granois, fille, soeur, vrien].map((x) => comprend(x, [granois]))).toEqual(["fluent", "half", "half", "none"]);
     expect(comprend(granois, [fille])).toBe("half");
-    expect(comprend(soeur, [fille])).toBe("none");
+    expect(comprend(soeur, [fille])).toBe("half");
   });
   it("une ville dit chaque langue une fois, celle des gens d'abord", () => {
     expect(parlersDIci({ people: vrien, trade: granois, court: vrien, others: [granois, elfe] }).map((x) => x.key)).toEqual(["c-vrie", "c-grane", "c-elfe"]);

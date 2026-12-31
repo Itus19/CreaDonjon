@@ -21,7 +21,7 @@ import { villeDeLaScene } from "./sceneLife";
  * qui se dit entre soi. Module PUR.
  */
 
-/** Une langue sœur de celles qu'il parle s'apprend deux fois plus vite (choix maison : le SRD n'en dit rien). */
+/** Une langue parente de celles qu'il parle (sa mère, sa fille ou sa sœur) s'apprend deux fois plus vite (choix maison : le SRD n'en dit rien). */
 export const JOURS_D_UNE_LANGUE_PARENTE = JOURS_D_UNE_LANGUE / 2;
 /** On ne trouve d'interprète que dans une ville d'au moins tant d'âmes. */
 export const AMES_D_UN_INTERPRETE = 1_000;
@@ -29,7 +29,7 @@ export const JOURS_D_INTERPRETE_MAX = 30;
 const VILLES_DITES = 80;
 
 /** Les langues de la ville où la scène se tient ; `null` en route, et là où tout le monde se comprend. */
-const pageDe = (scene: SceneState | null | undefined): ParlersDeVille | null => (scene && villeDeLaScene(scene) ? (scene.life?.settlement.history_present?.languages ?? null) : null);
+export const pageDesLangues = (scene: SceneState | null | undefined): ParlersDeVille | null => (scene && villeDeLaScene(scene) ? (scene.life?.settlement.history_present?.languages ?? null) : null);
 
 // ——— Ce qu'il parle ——————————————————————————————————————————————————————————
 
@@ -49,7 +49,7 @@ export const languesTenues = (l: LanguesDuPersonnage | undefined, page: ParlersD
 
 /** Toutes les langues qu'il parle ; `null` là où tout le monde se comprend. En route, sans ville autour, celles qu'on lui sait. */
 export function languesConnues(scene: SceneState | null | undefined, pc: string): Parler[] | null {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   const gardees = scene?.langues?.[pc];
   const l = page ? (languesTenues(gardees, page) ?? languesDeDepart(scene!.life!.settlement, null)) : gardees;
   if (!scene || !l || (!page && villeDeLaScene(scene))) return null;
@@ -65,10 +65,22 @@ export function languesAChoisir(l: LanguesDuPersonnage, page: ParlersDeVille): n
   return Math.max(0, l.regles.filter((r) => !savantes.has(r)).length - l.choisies.length);
 }
 
-const aUnInterprete = (scene: SceneState, pc: string): boolean => {
+export const aUnInterprete = (scene: SceneState, pc: string): boolean => {
   const i = scene.langues?.[pc]?.interprete;
   return i !== undefined && i.cityId === villeDeLaScene(scene) && i.jusqua >= scene.time.day;
 };
+
+/** À mi-chemin de ses leçons, il comprend la langue à demi (V4-377, choix maison). */
+const etudieeAMoitie = (scene: SceneState, pc: string, langue: Parler): boolean => {
+  const l = scene.etudes?.[pc]?.lecon;
+  return l?.quoi.genre === "langue" && l.quoi.langue.key === langue.key && 2 * l.faits >= l.jours;
+};
+
+/** Ce qu'il comprend de cette langue : par celles qu'il parle, ou par celle qu'il apprend. */
+export function ceQuIlComprend(scene: SceneState, pc: string, langue: Parler): Comprehension {
+  const c = comprend(langue, languesConnues(scene, pc) ?? []);
+  return c === "none" && etudieeAMoitie(scene, pc, langue) ? "half" : c;
+}
 
 // ——— Ce qu'il comprend ici ————————————————————————————————————————————————————
 
@@ -79,17 +91,17 @@ const aUnInterprete = (scene: SceneState, pc: string): boolean => {
  * sauf dans un hameau sans route. `null` : la question ne se pose pas.
  */
 export function comprisIci(scene: SceneState | null | undefined, pc: string): Comprehension | null {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   const connues = languesConnues(scene, pc);
   if (!scene || !page || !connues || scene.voyage) return null;
-  if (scene.langues?.[pc]?.sort === "speaks" || comprend(page.people, connues) === "fluent" || (page.rules && !page.isolated)) return "fluent";
+  if (scene.langues?.[pc]?.sort === "speaks" || ceQuIlComprend(scene, pc, page.people) === "fluent" || (page.rules && !page.isolated)) return "fluent";
   const autres = [page.trade, ...(page.others ?? [])].filter((x) => x !== undefined);
-  return comprend(page.people, connues) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || aUnInterprete(scene, pc) ? "half" : "none";
+  return ceQuIlComprend(scene, pc, page.people) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || aUnInterprete(scene, pc) ? "half" : "none";
 }
 
 /** V4-376 — au cran des règles, la langue que les gens d'ici parlent entre eux quand ce n'est pas le commun, et s'il la parle. */
 export function langueEntreSoi(scene: SceneState | null | undefined, pc: string): { langue: Parler; parlee: boolean } | null {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   if (!scene || scene.voyage || !page?.rules || page.people.key === LE_COMMUN.key) return null;
   return { langue: page.people, parlee: scene.langues?.[pc]?.sort === "speaks" || comprend(page.people, languesConnues(scene, pc) ?? []) === "fluent" };
 }
@@ -103,25 +115,25 @@ const saisie = (id: string): boolean => deriveSeed(0, "langue", id) % 2 === 0;
  * une fois sur deux quand on ne comprend rien. Ce qu'on voit n'a pas de langue.
  */
 export function parvientIci(scene: SceneState, pc: string | null, voix: readonly { voix: Voix; langue: string | null }[], fait: { id: string; voix?: Voix | undefined; ailleurs?: boolean | undefined }): boolean {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   const connues = pc === null ? null : languesConnues(scene, pc);
   if (!page || !connues || pc === null || scene.langues?.[pc]?.sort || aUnInterprete(scene, pc)) return true;
   if (fait.voix === undefined) return !fait.ailleurs || comprisIci(scene, pc) !== "none" || saisie(fait.id);
   const cle = voix.find((v) => v.voix === fait.voix)?.langue;
   const langue = parlersDIci(page).find((x) => x.key === cle);
-  return langue === undefined || comprend(langue, connues) !== "none";
+  return langue === undefined || ceQuIlComprend(scene, pc, langue) !== "none";
 }
 
 /** Les langues qu'on peut lui apprendre ici : celles qu'on y entend et qu'il ne parle pas. */
 export function languesDIciAApprendre(scene: SceneState, pc: string): Parler[] {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   const connues = languesConnues(scene, pc);
   return page && connues ? parlersDIci(page).filter((x) => comprend(x, connues) !== "fluent") : [];
 }
 
 /** Les journées que demande une langue : moins quand il en parle une parente. `langue` peut venir d'un livre, sans sa parenté : celle d'ici la donne. */
 export function joursDeLaLangue(scene: SceneState, pc: string, langue: Pick<Parler, "key" | "name">): number {
-  const page = pageDe(scene);
+  const page = pageDesLangues(scene);
   const entiere = (page && parlersDIci(page).find((x) => x.key === langue.key)) ?? langue;
   return (languesConnues(scene, pc) ?? []).some((c) => parentes(c, entiere)) ? JOURS_D_UNE_LANGUE_PARENTE : JOURS_D_UNE_LANGUE;
 }

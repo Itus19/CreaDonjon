@@ -128,6 +128,7 @@ export async function lireLaPiece(supabase: TypedClient, p: { campaignId: string
         confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: lisible(lire("personality")[0]!) } }) : [],
         sait: savoirs.filter((k) => k.knowerId === id),
         metier: metierDesEntrees(infobox),
+        langues: fiche?.languages ?? null,
         // Connu sous un surnom, il n'a pas encore livré qui il est : ni métier ni genre ne sortent de sa page (règle 5).
         ...(surnoms.has(id) ? {} : { su: ceQueSaPageMontre(lire("character").filter(lisible)[0]?.data, lire("infobox").filter(lisible)) }),
       },

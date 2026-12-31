@@ -94,6 +94,7 @@ import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
 import { comprisIci } from "@/src/core/rules/langues";
+import { comprisDe } from "@/src/core/rules/languesDUnePersonne";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
@@ -1828,9 +1829,12 @@ export async function proposeIntentRequest(
   // V4-375 : convaincre des gens dont on ne parle pas la langue se fait avec un désavantage.
   if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId)) {
     const scene = await getSceneState(supabase, params.campaignId);
-    if (scene && !scene.activeCombatId && comprisIci(scene, params.entityId) === "none") {
+    // V4-377 : face à une personne nommée, c'est elle qui comprend, ou non ; face à la foule, la ville.
+    const visee = target?.source === "scene" && target.id.startsWith("entity:") ? target.id.slice("entity:".length) : null;
+    const compris = visee ? comprisDe(scene, params.entityId, { id: visee, langues: influence?.kind === "test" ? influence.langues : null }) : comprisIci(scene, params.entityId);
+    if (scene && !scene.activeCombatId && compris === "none") {
       basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "disadvantage");
-      basis.what = `${basis.what} (on parle ici une langue que ${ctx.entityName} ne comprend pas : désavantage)`;
+      basis.what = `${basis.what} (${visee ? `aucune langue commune avec ${target!.label}` : `on parle ici une langue que ${ctx.entityName} ne comprend pas`} : désavantage)`;
     }
   }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
