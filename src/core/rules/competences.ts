@@ -2,7 +2,7 @@ import type { SkillBlockData, SkillCore } from "../schemas/rule-blocks/blocks";
 import type { EquipmentCondition } from "../schemas/rule-blocks/primitives";
 import type { Ability, Skill } from "./abilities";
 import { modsDeLaFiche, weaponAttackAbility } from "./action";
-import { crediter, niveauDe, type CompetenceApprise, type PratiqueGardee, type SourceDHeures } from "./pratique";
+import { crediter, niveauDe, type CompetenceApprise, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "./pratique";
 
 /**
  * V5-20 à V5-22 (`specs/regles-sans-classes.md` §2 et §6, ADR 0221) — les
@@ -43,15 +43,28 @@ export interface LecteurDeCompetences {
 
 const RIEN: NiveauLu = { key: null, name: "Aucune compétence", level: 0, borrowed: false };
 
-export function lecteurDeCompetences(catalogue: CatalogueDeCompetences, heures: Readonly<Record<string, number>>): LecteurDeCompetences {
-  const propres = Object.fromEntries(catalogue.flatMap((c) => (niveauDe(heures[c.key] ?? 0) > 0 ? [[c.key, niveauDe(heures[c.key]!)]] : [])));
+/** Ce que des dons ou des tares changent à la lecture (V5-25) : le niveau qu'une compétence ne dépasse pas, ce que vaut une voisine. */
+export interface LectureSousDons {
+  plafonds?: Readonly<Record<string, number>>;
+  partDUneVoisine?: number;
+}
+const PART_D_UNE_VOISINE = 0.5;
+
+export function lecteurDeCompetences(catalogue: CatalogueDeCompetences, heures: Readonly<Record<string, number>>, dons: LectureSousDons = {}): LecteurDeCompetences {
+  const auPlus = (key: string, n: number) => Math.min(n, dons.plafonds?.[key] ?? Infinity);
+  const propres = Object.fromEntries(
+    catalogue.flatMap((c) => {
+      const n = auPlus(c.key, niveauDe(heures[c.key] ?? 0));
+      return n > 0 ? [[c.key, n]] : [];
+    }),
+  );
   const niveau = (c: CompetenceDuJeu) => propres[c.key] ?? 0;
   const lue = (c: CompetenceDuJeu): NiveauLu => {
     const propre: NiveauLu = { key: c.key, name: c.name, level: niveau(c), borrowed: false };
     // Une compétence de fond ne s'emprunte pas : chacune se travaille par ce qui la désigne.
     if (propre.level > 0 || c.core) return propre;
     const voisine = catalogue.filter((v) => v.family === c.family && v.key !== c.key && niveau(v) > 0).sort((a, b) => niveau(b) - niveau(a))[0];
-    return voisine ? { key: c.key, name: voisine.name, level: Math.floor(niveau(voisine) / 2), borrowed: true } : propre;
+    return voisine ? { key: c.key, name: voisine.name, level: auPlus(c.key, Math.floor(niveau(voisine) * (dons.partDUneVoisine ?? PART_D_UNE_VOISINE))), borrowed: true } : propre;
   };
   /** La meilleure ; à égalité, celle qu'on a vraiment pratiquée, puis la première du ruleset. */
   const meilleure = (parmi: CatalogueDeCompetences): NiveauLu => parmi.map(lue).reduce<NiveauLu | null>((m, l) => (m === null || l.level > m.level || (l.level === m.level && m.borrowed && !l.borrowed) ? l : m), null) ?? RIEN;
@@ -78,10 +91,10 @@ export function competenceApprise(catalogue: CatalogueDeCompetences, key: string
 export const HEURES_D_UN_JET = 1;
 
 /** Les heures que gagne qui pratique, dans une partie sans classes ; `null` : rien ne change (un ruleset à classes, une compétence inconnue, une journée pleine). */
-export function pratiquer(catalogue: CatalogueDeCompetences | undefined, pratique: PratiqueGardee | undefined, geste: { key: string | null; heures: number; jour: string; sources: readonly SourceDHeures[] }): PratiqueGardee | null {
+export function pratiquer(catalogue: CatalogueDeCompetences | undefined, pratique: PratiqueGardee | undefined, geste: { key: string | null; heures: number; jour: string; sources: readonly SourceDHeures[]; dons?: PratiqueSousDons }): PratiqueGardee | null {
   const competence = catalogue && geste.key ? competenceApprise(catalogue, geste.key) : null;
   if (!competence) return null;
-  const r = crediter(pratique ?? { hours: {} }, { competence, heures: geste.heures, jour: geste.jour, sources: geste.sources });
+  const r = crediter(pratique ?? { hours: {} }, { competence, heures: geste.heures, jour: geste.jour, sources: geste.sources, ...(geste.dons ? { dons: geste.dons } : {}) });
   return r.credite > 0 ? r.pratique : null;
 }
 

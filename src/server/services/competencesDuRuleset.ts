@@ -1,45 +1,54 @@
 import "server-only";
+import type { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CatalogueDeCompetences } from "@/src/core/rules/competences";
+import type { JeuDeNaissance } from "@/src/core/rules/naitre";
+import { zGiftBlockData, zOriginBlockData } from "@/src/core/schemas/rule-blocks/birthBlocks";
 import { zSkillBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { competencesAjoutees } from "@/src/server/services/jeuSansClasses";
+import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
 import { resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
 
 /**
- * V5-20 (`specs/regles-sans-classes.md` §2, ADR 0221) — les compétences d'un
- * ruleset au profil `sans_classes`, lues sur ses fiches ; `null` pour tout
+ * V5-20 et V5-25 (`specs/regles-sans-classes.md` §2 et §5, ADR 0221) — ce qui
+ * fait une personne dans un ruleset au profil `sans_classes` : ses
+ * compétences, ses dons et ses origines, lus sur ses fiches ; `null` pour tout
  * ruleset à classes, dont rien ne change.
  *
  * Coût (docs/QUOTAS.md) : la chaîne du ruleset ; pour une variante, ses
  * surcharges, ses classes et ses fiches (trois à cinq lectures), puis rien pendant cinq minutes.
  */
-const parRuleset = new Map<string, EnMemoire<CatalogueDeCompetences | null>>();
+const parRuleset = new Map<string, EnMemoire<JeuDeNaissance | null>>();
 
 /** La chaîne se lit d'abord sous la RLS de l'appelant : qui ne peut pas lire ce ruleset n'atteint pas la mémoire partagée. */
-export async function competencesDuRuleset(supabase: TypedClient, rulesetId: string): Promise<CatalogueDeCompetences | null> {
+export async function jeuDeNaissance(supabase: TypedClient, rulesetId: string): Promise<JeuDeNaissance | null> {
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || chaine[0].isOfficialBase) return null;
-  return retenir(parRuleset, rulesetId, () => lireLesCompetences(supabase, rulesetId, chaine));
+  return retenir(parRuleset, rulesetId, () => lire(supabase, rulesetId, chaine));
 }
+export const competencesDuRuleset = async (supabase: TypedClient, rulesetId: string): Promise<CatalogueDeCompetences | null> => (await jeuDeNaissance(supabase, rulesetId))?.competences ?? null;
 
 /** Pour les tests : tout oublier. */
 export const oublierLesCompetences = (): void => parRuleset.clear();
 
-async function lireLesCompetences(supabase: TypedClient, rulesetId: string, chaine: Awaited<ReturnType<typeof walkRulesetChain>>): Promise<CatalogueDeCompetences | null> {
-  const cles = await competencesAjoutees(supabase, chaine);
+async function lire(supabase: TypedClient, rulesetId: string, chaine: Awaited<ReturnType<typeof walkRulesetChain>>): Promise<JeuDeNaissance | null> {
+  const cles = await fichesSansClasses(supabase, chaine);
   if (!cles) return null;
-  const resolues = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, cles);
+  const resolues = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, Object.values(cles).flat());
   // Une fiche retirée par la variante ne se résout plus.
-  const fiches = cles.flatMap((key) => {
-    const r = resolues.get(key);
-    if (!r) return [];
-    const bloc = zSkillBlockData.safeParse(r.blocksByType.get("skill"));
-    if (!bloc.success) console.error("Compétence mal formée, ignorée", key, bloc.error.issues[0]?.message);
-    return bloc.success ? [{ ...bloc.data, key, name: r.name ?? key }] : [];
-  });
-  return fiches.length > 0 ? fiches.sort((a, b) => a.name.localeCompare(b.name, "fr")) : null;
+  const fiches = <S extends z.ZodTypeAny>(type: keyof typeof cles, schema: S): (z.infer<S> & { key: string; name: string })[] =>
+    cles[type]
+      .flatMap((key) => {
+        const r = resolues.get(key);
+        if (!r) return [];
+        const bloc = schema.safeParse(r.blocksByType.get(type));
+        if (!bloc.success) console.error("Fiche mal formée, ignorée", type, key, bloc.error.issues[0]?.message);
+        return bloc.success ? [{ ...(bloc.data as z.infer<S> & object), key, name: r.name ?? key }] : [];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const competences = fiches("skill", zSkillBlockData);
+  return competences.length > 0 ? { competences, dons: fiches("gift", zGiftBlockData), origines: fiches("origin", zOriginBlockData) } : null;
 }

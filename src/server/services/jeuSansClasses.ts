@@ -12,16 +12,17 @@ type Maillon = { rulesetId: string; isOfficialBase: boolean };
  * V5-20 et V5-43 (ADR 0221) — un ruleset ajoute des compétences et ne garde
  * aucune classe : il progresse par la pratique. Le critère du profil
  * `sans_classes` (`rules/profil.ts`), lu sans passer par `rules.ts`, qui en a
- * besoin pour lire un bloc de créature. Rend les clés des compétences ajoutées,
- * ou `null`.
+ * besoin pour lire un bloc de créature. Rend les clés des fiches ajoutées
+ * (compétences, et depuis V5-25 dons et origines), ou `null`.
  *
  * `chaine` : celle du ruleset, déjà lue sous la RLS de l'appelant ; vide pour
  * qui ne peut pas le lire, qui n'atteint alors pas la mémoire partagée.
  * Coût (docs/QUOTAS.md) : rien pour une base officielle ; pour une variante,
  * ses surcharges et ses classes, une fois toutes les cinq minutes.
  */
-const parRuleset = new Map<string, EnMemoire<string[] | null>>();
-export async function competencesAjoutees(supabase: TypedClient, chaine: readonly Maillon[]): Promise<string[] | null> {
+export type FichesSansClasses = Record<"skill" | "gift" | "origin", string[]>;
+const parRuleset = new Map<string, EnMemoire<FichesSansClasses | null>>();
+export async function fichesSansClasses(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const [feuille] = chaine;
   if (!feuille || feuille.isOfficialBase) return null;
   return retenir(parRuleset, feuille.rulesetId, () => lire(supabase, chaine));
@@ -30,12 +31,12 @@ export async function competencesAjoutees(supabase: TypedClient, chaine: readonl
 /** Pour les tests : tout oublier. */
 export const oublierLesJeuxSansClasses = (): void => parRuleset.clear();
 
-async function lire(supabase: TypedClient, chaine: readonly Maillon[]): Promise<string[] | null> {
+async function lire(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const surcharges = await listOverridesForRulesets(supabase, chaine.filter((l) => !l.isOfficialBase).map((l) => l.rulesetId));
   const ajoutees = (type: string) => surcharges.flatMap((o) => (o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === type ? [o.entry_key] : []));
-  const competences = [...new Set(ajoutees("skill"))];
-  if (competences.length === 0) return null;
+  const fiches: FichesSansClasses = { skill: [...new Set(ajoutees("skill"))], gift: [...new Set(ajoutees("gift"))], origin: [...new Set(ajoutees("origin"))] };
+  if (fiches.skill.length === 0) return null;
   const retirees = new Set(surcharges.filter((o) => o.action === "disable_entry").map((o) => o.entry_key));
   const heritees = (await Promise.all(chaine.map((l) => listRulesetEntries(supabase, l.rulesetId, { entryTypes: ["class"] })))).flat();
-  return [...ajoutees("class"), ...heritees.map((e) => e.entry_key)].some((cle) => !retirees.has(cle)) ? null : competences;
+  return [...ajoutees("class"), ...heritees.map((e) => e.entry_key)].some((cle) => !retirees.has(cle)) ? null : fiches;
 }

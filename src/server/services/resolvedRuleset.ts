@@ -81,7 +81,8 @@ import {
 import { LE_COMMUN, type LangueDuJeu, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import { lecteurDeCompetences, sourceDeTechnique, techniquesAtteintes, type TechniqueAtteinte } from "@/src/core/rules/competences";
 import { techniqueEnAptitudes } from "@/src/core/rules/techniques";
-import { competencesDuRuleset } from "@/src/server/services/competencesDuRuleset";
+import { donsPortes, lectureSousDons, type DonPorte } from "@/src/core/rules/dons";
+import { jeuDeNaissance } from "@/src/server/services/competencesDuRuleset";
 import { languesDuRuleset } from "@/src/server/services/languesDuRuleset";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
@@ -117,6 +118,8 @@ export interface CreationSelection {
   choices?: Record<string, unknown>;
   /** V5-22 : les heures de pratique, d'où viennent les techniques d'une entité sans classe. */
   heures?: Readonly<Record<string, number>>;
+  /** V5-25 : les dons et les tares de cette entité ; ceux de son espèce s'y ajoutent ici. */
+  dons?: readonly DonPorte[];
 }
 
 export interface RemainingChoice {
@@ -866,18 +869,12 @@ export async function assembleResolvedRuleset(
   ];
   // V3.1-115 (ADR 0046) : les regles de personnage du ruleset, surcharges de la
   // variante comprises. Lues en parallele du lot : aucune vague de plus.
-  const [batch, characterRules, competences] = await Promise.all([
+  const [batch, characterRules, naissance] = await Promise.all([
     fetchEntriesBatch(supabase, rulesetId, topKeys, locale),
     readCharacterRules(supabase, rulesetId),
-    competencesDuRuleset(supabase, rulesetId),
+    jeuDeNaissance(supabase, rulesetId),
   ]);
-  // V5-22 : sans classe, les techniques que ses compétences ont atteintes ; la plus haute d'abord, elle porte la règle.
-  const techniques = new Map<string, TechniqueAtteinte[]>();
-  if (competences && selection.heures) {
-    for (const t of techniquesAtteintes(competences, lecteurDeCompetences(competences, selection.heures))) techniques.set(t.feature, [...(techniques.get(t.feature) ?? []), t].sort((a, b) => b.classLevel - a.classLevel));
-    for (const [cle, donnees] of techniques) extraFeatureKeys.set(cle, sourceDeTechnique(donnees[0]!));
-  }
-
+  const competences = naissance?.competences;
   // Le catalogue d'armes n'est charge que si une classe choisie accorde
   // REELLEMENT une maitrise d'armes DANS CE RULESET — jamais seulement parce
   // que sa cle correspond a l'une des cinq classes concernees (V2-G1,
@@ -910,6 +907,16 @@ export async function assembleResolvedRuleset(
   const parentSpeciesKey = lineageOf?.kind === "rule" && lineageOf.key !== selection.species ? lineageOf.key : undefined;
   const parentSpecies = parentSpeciesKey ? (await fetchEntriesBatch(supabase, rulesetId, [parentSpeciesKey], locale)).get(parentSpeciesKey) : undefined;
   const speciesTraitKeysAll = [...new Set([...(parentSpecies?.traitKeys ?? []), ...(speciesEntry?.traitKeys ?? [])])];
+  // V5-22 : sans classe, les techniques que ses compétences ont atteintes ; la plus haute d'abord, elle porte la règle.
+  const techniques = new Map<string, TechniqueAtteinte[]>();
+  // V5-25 : un don est une aptitude de plus. Ceux de l'espèce ne se paient pas, et se lisent sur sa fiche.
+  const dons = naissance ? donsPortes(naissance.dons, [...[parentSpecies, speciesEntry].flatMap((e) => e?.speciesTraits?.gifts ?? []).map((key) => ({ key })), ...(selection.dons ?? [])]) : [];
+  for (const { don } of dons) extraFeatureKeys.set(don.key, `gift:${don.key}`);
+  if (competences && selection.heures) {
+    for (const t of techniquesAtteintes(competences, lecteurDeCompetences(competences, selection.heures, lectureSousDons(dons)))) techniques.set(t.feature, [...(techniques.get(t.feature) ?? []), t].sort((a, b) => b.classLevel - a.classLevel));
+    for (const [cle, donnees] of techniques) extraFeatureKeys.set(cle, sourceDeTechnique(donnees[0]!));
+  }
+
   const traitBatchPromise =
     speciesEntry && speciesTraitKeysAll.length > 0 ? fetchEntriesBatch(supabase, rulesetId, speciesTraitKeysAll, locale) : Promise.resolve(null);
   /** Choix de maitrise d'armes en attente du catalogue : leur place dans `remainingChoices` est retenue. */
@@ -1334,7 +1341,7 @@ export async function assembleResolvedRuleset(
   const featCatalog = featCategories.size > 0 ? await fetchFeatCatalog(supabase, rulesetId, featCategories, locale) : {};
 
   return {
-    ruleset: { classes, features, ...(characterRules ? { characterRules } : {}), ...(competences ? { competences } : {}) },
+    ruleset: { classes, features, ...(characterRules ? { characterRules } : {}), ...(competences ? { competences, dons } : {}) },
     remainingChoices,
     proficiencies,
     languages,

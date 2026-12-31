@@ -66,7 +66,7 @@ describe("les sources (§3.1)", () => {
   });
 
   it("le multiplicateur d'un don s'applique une fois, après la source", () => {
-    expect(crediter(RIEN, { competence: EPEE, heures: 2, jour: "1", sources: [{ kind: "teacher", level: 10 }], don: 1.5 }).credite).toBe(6);
+    expect(crediter(RIEN, { competence: EPEE, heures: 2, jour: "1", sources: [{ kind: "teacher", level: 10 }], dons: { facteur: 1.5 } }).credite).toBe(6);
   });
 });
 

@@ -4,6 +4,7 @@ import { ASCENDANCES_MAX } from "../../worldgen/especes";
 import { zBlockReference } from "./reference";
 import { zAbilityScores } from "./abilities";
 import { zGameDate } from "../calendar";
+import { FOYERS } from "../../rules/foyers";
 import { convertirLignage } from "../../rules/lignages";
 
 const zClassLevel = z.object({
@@ -82,6 +83,15 @@ export const zCharacterBlockData = z.preprocess(
       birth: zGameDate.optional(),
       /** Mort au calendrier du monde (V3.1-74, ADR 0063) : « défunt » = `death` renseigné, jamais un booléen à part (règle 16). */
       death: zGameDate.optional(),
+      /** V5-25 (`specs/regles-sans-classes.md` §5) : sans classe, ce qu'on est de naissance. Les dons et les tares portés, ceux du sang et du sort compris ; `of`, ce qu'il a fallu nommer. */
+      gifts: z.array(z.object({ key: z.string().min(1).max(120), of: z.string().min(1).max(120).optional() })).max(30).optional(),
+      /** V5-25 : qui l'a élevée, et de quelle origine ; un foyer, ou deux à la suite. `by` : leurs pages. Ses heures, elles, sont dans l'état de jeu. */
+      upbringing: z
+        .object({
+          homes: z.array(z.object({ home: z.enum(FOYERS), origin: z.string().min(1).max(120), by: z.array(zBlockReference).max(4).optional() })).min(1).max(2),
+          literate: z.boolean(),
+        })
+        .optional(),
     })
     .strict(),
 );

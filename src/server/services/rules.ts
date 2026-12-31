@@ -1,5 +1,5 @@
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
-import { competencesAjoutees } from "@/src/server/services/jeuSansClasses";
+import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
 import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 import "server-only";
@@ -1234,7 +1234,7 @@ export async function getRuleEntryForWorld(
   // La fiche du SRD n'est pas touchée (règle 18). Coût : rien dans un ruleset officiel ; pour une variante,
   // ses surcharges et ses classes, gardées cinq minutes.
   const profil = blocks.find((b) => b.blockType === "stat_block");
-  if (profil && (await competencesAjoutees(supabase, chain))) {
+  if (profil && (await fichesSansClasses(supabase, chain))) {
     const bloc = <T>(type: BlockType) => blocks.find((b) => b.blockType === type)?.data as T | undefined;
     profil.data = blocSansClasse(profil.data as StatBlockBlockData, bloc<ActionsBlockData>("actions"), bloc<LegendaryActionsBlockData>("legendary_actions"));
   }

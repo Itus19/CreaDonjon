@@ -57,7 +57,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-22](backlog-v5/04-les-regles-sans-classes/22-les-paliers-de-techniques.md) | ☑ | Opus | sans | Les paliers : une compétence débloque des techniques | V4-434 |
 | [V5-23](backlog-v5/04-les-regles-sans-classes/23-le-ruleset-de-l-auteur.md) | ☐ | Opus | sans | Saisir le ruleset des règles sans classes | V4-435 |
 | [V5-24](backlog-v5/04-les-regles-sans-classes/24-le-banc-de-combats.md) | ☑ | Opus | sans | Le banc de combats : régler la classe d'armure et les points de vie | V4-436 |
-| [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☐ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
+| [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☑ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
 | [V5-26](backlog-v5/04-les-regles-sans-classes/26-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | V4-438 |
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
 | [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☐ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
