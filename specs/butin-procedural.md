@@ -1,12 +1,12 @@
 # Le butin assemblé
 
-**Version :** 0.1 — 31 décembre 2026 (proposition ; les chiffres sont un premier jet que le banc de V4-402 règle). **Tickets :** V4-400 à V4-413, `docs/backlog-v4/17-le-butin-assemble/`. **Décision :** ADR 0218 (proposée). **Document de conception pour l'auteur :** https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md, qui prolonge « Mes règles sans classes » (https://claude.ai/artifact/FU4QYYV2JuHg4xzMBng21G).
+**Version :** 0.2 — 31 décembre 2026 (l'auteur a répondu aux décisions le jour même : §16 ; les chiffres sont un premier jet que le banc de V4-402 règle). **Tickets :** V4-400 à V4-413, `docs/backlog-v4/17-le-butin-assemble/`. **Décision :** ADR 0218 (acceptée). **Document de conception pour l'auteur :** https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md, qui prolonge « Mes règles sans classes » (https://claude.ai/artifact/FU4QYYV2JuHg4xzMBng21G).
 
 Demande de l'auteur (31 décembre 2026) : « une création procédurale, émergente, d'objets, d'armes, d'artefacts, avec des niveaux de rareté un peu à la Diablo, ou à la Path of Exile, quelque chose qui soit hyper riche », pour le solo et pour ses règles personnelles.
 
 ## 0. Sommaire
 
-1. Les principes · 2. La recette d'un objet · 3. Les matières · 4. La facture · 5. Les propriétés · 6. La rareté et la capacité · 7. La provenance · 8. Les sources et le tirage · 9. Reconnaître · 10. Fabriquer, commander, enchanter · 11. L'objet gagne une histoire · 12. Artefacts et panoplies · 13. Les deux rulesets · 14. Où vit le code · 15. Ce qui est écarté
+1. Les principes · 2. La recette d'un objet · 3. Les matières · 4. La facture · 5. Les propriétés · 6. La rareté et la capacité · 7. La provenance · 8. Les sources et le tirage · 9. Reconnaître · 10. Fabriquer, commander, enchanter · 11. L'objet gagne une histoire · 12. Artefacts et panoplies · 13. Les deux rulesets · 14. Où vit le code · 15. Ce qui est écarté · 16. Les décisions de l'auteur · 17. Les gemmes
 
 ## 1. Les principes
 
@@ -117,11 +117,11 @@ Une source rend une valeur à dépenser et une provenance :
 | un monstre qui amasse | ce que l'histoire dit qu'il a pris ; chaque pièce garde la provenance de sa victime |
 | un lieu d'aventure | par niveau et par salle (V4-356), d'après ses occupants successifs |
 | un étal, un atelier | ce que ses artisans savent faire (§10) |
-| une récompense | plafonnée par V4-351 |
+| une récompense | elle suit le **rang de la quête** (`rangDeLaQuete`, V4-353) : la valeur à dépenser et le niveau de facture montent avec le rang ; plafonnée par V4-351 |
 
 Le tirage `tirerUnObjet(source, graine)` : base → matière → facture (un niveau d'artisan tiré, puis `factureDuJet`) → enchantements (y en a-t-il, niveau de qui enchante, propriétés pesées par les étiquettes et les éléments favoris, sous la capacité) → défauts → nom. Paresseux : à la découverte, comme tout ce qui émerge d'agrégats. Même graine, même objet.
 
-Un **réglage de partie** `butin` : `manual` (les fiches du ruleset, comme aujourd'hui) ou `assembled`. Modifiable en cours de partie ; les objets déjà tirés ne changent pas.
+Un **réglage du monde** `butin` : `manual` (les fiches du ruleset, comme aujourd'hui) ou `assembled`. Il rejoint les réglages existants (`REGLAGES_DU_MONDE` dans `src/server/repos/blocks.ts`, V4-277 : guilde, langues, coutumes…) et leur écran ; aucun autre thème n'avait de réglage pour les objets (vérifié le 31 décembre). Modifiable en cours de partie ; les objets déjà tirés ne changent pas.
 
 ## 9. Reconnaître
 
@@ -145,7 +145,7 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 
 ## 12. Artefacts et panoplies
 
-Avec le réglage `assembled`, `natureDesArtefacts.ts` (V4-51) compose les pouvoirs d'un artefact dans le fonds, d'après qui l'a fait et pourquoi, au lieu de choisir des fiches par rareté ; les deux valeurs séparées (ce qu'il est, ce qu'on en dit) ne changent pas. Une **panoplie** réunit les objets d'une même figure ou d'un même ordre : deux pièces, puis toutes, éveillent une propriété de plus.
+Avec le réglage `assembled`, `natureDesArtefacts.ts` (V4-51) compose les pouvoirs d'un artefact dans le fonds, d'après qui l'a fait et pourquoi, au lieu de choisir des fiches par rareté ; les deux valeurs séparées (ce qu'il est, ce qu'on en dit) ne changent pas. Une **panoplie** réunit les objets d'une même figure ou d'un même ordre. Son effet d'ensemble **grandit avec le nombre de pièces portées** (demande de l'auteur) : un premier bonus à deux pièces, plus fort à chaque pièce de plus, entier quand elle est complète ; il s'écrit comme une propriété du fonds dont le réglage lit le nombre de pièces.
 
 ## 13. Les deux rulesets
 
@@ -170,3 +170,19 @@ Tout le calcul est PUR, dans `src/core/butin/` (recette, matières, facture, fon
 - Les mots runiques et les orbes : les gestes du §10 les remplacent.
 - Le butin calé sur le niveau du personnage, et la « chance magique ».
 - Toute propriété décrite par l'IA.
+
+## 16. Les décisions de l'auteur (31 décembre 2026)
+
+1. Le réglage `butin` est un réglage du monde (§8). 2. Le bonus de facture sans magie : oui, non cumulé. 3. Les raretés gardent les noms de D&D ; l'artefact a sa couleur. 4. Jamais le niveau du personnage ; la récompense suit le rang de la quête (§8). 5. Pas d'usure pour commencer. 6. L'éveil : oui, rare. 8. Les gemmes : oui, avec toute leur filière (§17). 9. Les panoplies : oui, avec un effet qui grandit (§12). 10. La fiche : B au sac, A sur la page.
+
+Restent ouverts : le nombre d'objets harmonisés (7), que l'auteur a demandé de lui expliquer ; le calibrage par le banc (11), tenu pour la méthode sauf objection.
+
+## 17. Les gemmes
+
+Une gemme est un petit objet assemblé : une pierre (la matière), une taille (la facture), au plus une propriété. `data/butin/gemmes.json` : huit à douze sortes, avec la valeur de base du SRD (10 à 5 000 po), une capacité et un élément accordé.
+
+- **Le gisement** : les pierres brutes sortent des régions qui produisent la famille de denrées `precious` (`economie/familles.ts`) ; chaque sorte a ses terres, tirées à graine fixe de la géologie de la contrée.
+- **La taille** : `factureDuJet` avec Joaillerie (ou les outils de joaillier) : brute, taillée, fine, parfaite ; une taille ratée fêle la pierre et divise sa valeur.
+- **Le commerce** : les joailliers achètent et vendent ; le prix suit l'abondance (V4-85) ; une gemme est une fortune légère, donc volée (V4-336), taxée aux portes, et acceptée en paiement par les connaisseurs.
+- **Le sertissage** : dans un objet au trait « à chaton » ; la gemme se retire sans perte. Sa propriété compte dans la rareté et la capacité de l'objet qui la porte.
+- **L'enchantement** d'une gemme attend V4-412 ; d'ici là, une gemme trouvée peut déjà porter une propriété tirée.
