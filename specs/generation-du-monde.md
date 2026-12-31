@@ -333,6 +333,8 @@ Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du ha
 
 `jour` est le jour de jeu de la retouche : c'est lui qui date une ruine ou une fondation. La liste s'applique dans l'ordre, après le tirage ; retirer une ligne rend le tirage d'origine. L'écriture passe par `canEditEntity` et un schéma Zod. La personne qui joue ne reçoit jamais le bloc : elle reçoit la carte retouchée, filtrée par ce qu'elle connaît.
 
+**Dans le code** (V5-14). Le Monde se range sur la page de la **frise**, qui porte déjà la carte, et non sur une fiche du monde. Les opérations ont leur nom français dans `src/core/schemas/blocks/mapEdits.ts` (`ville-ajouter`, `sol-peindre`, `lieu-epingler`…) ; les règles pures sont dans `src/core/worldgen/retouches/`. L'écran n'envoie qu'une intention, le serveur calcule les valeurs d'après la carte. **La simulation et les écritures lisent la carte tirée (`carte.tire`) ; tout le reste lit la carte retouchée (`carte.map`)** : une retouche ne se mélange donc jamais au tirage. Un bâtiment rasé laisse une parcelle vide, les autres ne bougent pas.
+
 **La version de tirage.** Une constante par palier dans le code. Quand elle monte, une retouche qui ne trouve plus son ancre (un bâtiment à moins de 15 m du point, une case qui existe encore) est rendue comme **orpheline** : la liste des retouches la montre au MJ, qui la repose ou la retire. Elle n'est jamais effacée par le moteur.
 
 **Deux points à l'auteur** (ADR 0222, point 9), avec le défaut pris en attendant : la retouche vaut à partir d'aujourd'hui (une ville retirée devient une ruine datée) ; une carte réimportée garde le monde, ses pages et ses retouches.

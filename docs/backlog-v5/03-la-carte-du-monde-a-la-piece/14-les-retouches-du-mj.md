@@ -1,4 +1,4 @@
-# ☐ V5-14 — Le MJ retouche la carte : le monde, la contrée et la ville · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
+# ☑ V5-14 — Le MJ retouche la carte : le monde, la contrée et la ville · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -22,11 +22,23 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - **Changement de schéma à valider** : un type de bloc nouveau. S'il demande une migration, son SQL entier est montré à l'auteur avant la fusion.
 
 **Critères d'acceptation**
-- [ ] Une ville ajoutée par le MJ se voit sur la carte, se visite, et entre dans le voyage.
-- [ ] Une retouche annulée rend le tirage d'origine.
-- [ ] Une personne qui joue ne reçoit rien d'une retouche qu'elle ne connaît pas.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une ville ajoutée par le MJ se voit sur la carte, se visite, et entre dans le voyage.
+- [x] Une retouche annulée rend le tirage d'origine.
+- [x] Une personne qui joue ne reçoit rien d'une retouche qu'elle ne connaît pas.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-10, V5-11.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+
+- **Le bloc `map_edits`** (`src/core/schemas/blocks/mapEdits.ts`), réservé au MJ, hors palette, écarté des liens publics. Aucune migration. Le Monde se range sur la page de la frise, la contrée et le plan sur la page de la ville du pays, qui naît s'il le faut.
+- **Les règles pures** (`src/core/worldgen/retouches/`), une par palier : le tirage n'est jamais modifié, tout retirer le rend, et ce qui ne trouve plus sa place est rendu orphelin.
+- **Le Monde** : villes, routes et lieux d'aventure s'ajoutent, se retirent, se déplacent, se renomment ; le biome et la hauteur se repeignent, sur la terre seule. Une ville ajoutée entre dans le voyage, et ses pages naissent quand on approche.
+- **La contrée** : villages, hameaux, chemins, ponts, gués, sol, lieux épinglés. **La ville** : lieux épinglés sur un bâtiment, bâtiments, murs, portes.
+- **L'écriture** (`retouchesDeLaCarte.ts`, route `/api/worlds/:slug/retouches`) : l'écran n'envoie qu'une intention, le serveur calcule le reste.
+- **Le passage d'année** : la simulation lit toujours la carte tirée. Une ville retirée tombe en ruine tout de suite (`tomberEnRuine`) ; sans cela, des migrants la repeuplaient dans l'année.
+- **L'écran** : la pastille « Carte » sur la carte du MJ, essayée dans un navigateur sur un monde d'essai, à 1100 et 390 px.
+
+**Écarts avec les lignes directrices.** L'outil est sur la carte du MJ (page de la frise), et non dans la `BarreDuPlan` : celle-ci ne sert que le combat. La réimportation d'une carte sur un monde existant n'existe pas dans l'app : il n'y a rien à rejouer.
+
+**Limites connues.** Une ville ajoutée n'est pas simulée : l'histoire l'ignore, sa page garde ce que le MJ y écrit. Une année passée, une ruine reste dans l'histoire même si la retouche est annulée. Annuler l'ajout d'une ville laisse sa page au wiki. Une route ajoutée peut déplacer, près d'elle, des villages que personne n'a encore vus. Les intrigues et les menaces lisent encore les noms tirés. Pas essayé sur la vraie base.
