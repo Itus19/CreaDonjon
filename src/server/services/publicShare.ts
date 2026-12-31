@@ -583,7 +583,7 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // V4-196 : et pour la magie du lieu, qui dit quelles illusions sont des illusions.
   // V4-235 : et pour la mémoire des torts, qui dit qui a tué qui.
   // V4-240 : et pour une menace, qui dit où est sa source.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat", "species", "place_finds", "language"]);
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat", "species", "place_finds", "language", "dungeon"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,

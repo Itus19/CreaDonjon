@@ -1711,6 +1711,8 @@ Une énigme n'a pas d'écran à elle : ses éléments sont sur le plan (leviers,
 
 **La main du MJ.** Le bloc des pièces d'un lieu existe : des pièces écrites par le MJ l'emportent sur les salles tirées, niveau par niveau. Un champ optionnel de la page du lieu fixe sa profondeur, son fond, et l'énigme d'une porte avec sa solution.
 
+**Dans le code** (V4-359) : l'esquisse A, dans l'onglet Plan (`PanneauDuDonjon.tsx`). Un niveau est une page de lieu reliée à celle du dessus, qui naît à la première descente ; ses salles n'y entrent qu'une fois vues. Les éléments d'une énigme se touchent sous la réglette, pas sur le dessin du plan ; un essai entier s'écrit en une phrase, donc en un tour. Le champ du MJ est le bloc « Donjon ». Se perdre sans lumière et la porte bloquée qui protège le sommeil (§32.8) ne sont pas codés : ce seraient des règles nouvelles.
+
 ### 32.12 Un exemple, de bout en bout
 
 La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux siècles et demi d'exploitation. Réglages « classiques ». Table du §32.2 : cinq niveaux, plafonnés à trois.

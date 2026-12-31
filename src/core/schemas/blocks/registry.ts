@@ -39,6 +39,7 @@ import { zWorldPagesBlockData, DEFAULT_WORLD_PAGES_BLOCK_DATA, zWorldSeasonBlock
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { zTrapsBlockData, DEFAULT_TRAPS_BLOCK_DATA } from "./traps";
 import { zPlaceTraitsBlockData, DEFAULT_PLACE_TRAITS_BLOCK_DATA } from "./placeTraits";
+import { zDungeonBlockData, DEFAULT_DUNGEON_BLOCK_DATA } from "./dungeon";
 import { zWorldMagicBlockData, DEFAULT_WORLD_MAGIC_BLOCK_DATA } from "./worldMagic";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
@@ -153,6 +154,8 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V4-96 : traps — « Pièges » d'un lieu, les pièges posés d'après les fiches
  * du SRD, leur pièce, leur objet et leur état. Toujours réservé au MJ ;
  * ce que la personne qui joue en sait vit dans ses facettes (`trap:`).
+ * V4-359 : dungeon — « Donjon », ce que le MJ fixe d'un lieu d'aventure : sa
+ * profondeur, son fond, l'énigme d'une porte. Toujours réservé au MJ.
  * V4-196 : place_traits — « Particularités du lieu » (autre plan, cercle de
  * téléportation), posé par les pastilles de l'en-tête d'une page de lieu,
  * jamais dans la palette ni dans la liste des blocs.
@@ -215,6 +218,7 @@ export const BLOCK_TYPES = [
   "species",
   "place_finds",
   "language",
+  "dungeon",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -223,7 +227,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
  * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
  */
-export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat"];
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat", "dungeon"];
 
 /** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
 export function imposedVisibility(
@@ -272,6 +276,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   intrigue: "key_values",
   space_plan: "key_values",
   traps: "key_values",
+  dungeon: "key_values",
   place_traits: "key_values",
   world_magic: "key_values",
   wrongs: "key_values",
@@ -318,6 +323,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   intrigue: zIntrigueBlockData,
   space_plan: zSpacePlanBlockData,
   traps: zTrapsBlockData,
+  dungeon: zDungeonBlockData,
   place_traits: zPlaceTraitsBlockData,
   world_magic: zWorldMagicBlockData,
   wrongs: zWrongsBlockData,
@@ -433,6 +439,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   intrigue: DEFAULT_INTRIGUE_BLOCK_DATA,
   space_plan: DEFAULT_SPACE_PLAN_BLOCK_DATA,
   traps: DEFAULT_TRAPS_BLOCK_DATA,
+  dungeon: DEFAULT_DUNGEON_BLOCK_DATA,
   place_traits: DEFAULT_PLACE_TRAITS_BLOCK_DATA,
   world_magic: DEFAULT_WORLD_MAGIC_BLOCK_DATA,
   wrongs: DEFAULT_WRONGS_BLOCK_DATA,

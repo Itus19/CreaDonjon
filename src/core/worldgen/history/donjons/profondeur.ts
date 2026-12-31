@@ -64,6 +64,8 @@ export function niveauxDeLHistoire(lieu: LieuDAventure, resume: HistorySummary):
 
 /** Combien de niveaux a ce lieu dans ce monde. */
 export function profondeurDe(lieu: LieuDAventure, world: Pick<AbstractWorld, "seed" | "profondeur" | "lieuxProfonds">, resume: HistorySummary): number {
+  // V4-359 : ce que le MJ a écrit l'emporte, même quand les lieux du monde sont plats.
+  if (lieu.main?.depth) return lieu.main.depth;
   const plafond = PLAFOND[world.profondeur ?? "plats"];
   if (plafond === 1 || deriveSeed(world.seed, "donjon:profond", lieu.id) % UN_SUR[world.lieuxProfonds ?? "ordinaires"] !== 0) return 1;
   return Math.min(plafond, niveauxDeLHistoire(lieu, resume));

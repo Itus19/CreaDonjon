@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOSES_LAISSEES_MAX, ecartsDe, garderLEcart, noterLEntree, reprendreLaChose, zDonjons, type Donjons, type Ecart } from "./donjonsEtat";
+import { apresUnCombat, CHOSES_LAISSEES_MAX, ecartsDe, garderLEcart, niveauIci, noterLaRencontre, noterLaSalle, noterLEntree, rencontresDe, reprendreLaChose, sallesVisitees, zDonjons, type Donjons, type Ecart } from "./donjonsEtat";
 
 /** V4-356 — ce que la partie garde d'un lieu d'aventure : l'entrée, et ce qu'on y a changé. */
 
@@ -43,5 +43,32 @@ describe("le niveau du personnage à sa première entrée (V4-357)", () => {
     const d = garderLEcart(noterLEntree(noterLEntree(undefined, LIEU, 2, 3, 4), LIEU, 2, 9, 7), LIEU, 2, porte)!;
     expect(d[LIEU]![2]).toEqual({ seen: 9, level: 4, changes: [porte] });
     expect(zDonjons.parse(d)).toEqual(d);
+  });
+});
+
+describe("ce qu'on a vu et rencontré (V4-359)", () => {
+  const met = noterLaRencontre(noterLaSalle(noterLaSalle(undefined, LIEU, 1, "n1-s0"), LIEU, 1, "n1-s0"), LIEU, 1, "n1-g0", { room: "n1-s1", creatures: ["a", "b"], truce: true });
+  const combat = (morts: string[], gagne: boolean, presents = ["a", "b"]) => apresUnCombat(met, LIEU, 1, { morts: new Set(morts), presents: new Set(presents), gagne, jour: 7 });
+
+  it("une salle ne se note qu'une fois, et revenir au niveau n'oublie rien", () => {
+    expect([...sallesVisitees(met, LIEU, 1)]).toEqual(["n1-s0"]);
+    expect(rencontresDe(noterLEntree(met, LIEU, 1, 30), LIEU, 1)).toEqual(rencontresDe(met, LIEU, 1));
+    expect(zDonjons.parse(met)).toEqual(met);
+  });
+  it("tous morts, le groupe n'est plus là ; des survivants vaincus ont fui, et la trêve est rompue", () => {
+    expect(rencontresDe(combat(["a", "b"], true), LIEU, 1)).toEqual({});
+    expect(ecartsDe(combat(["a", "b"], true), LIEU, 1)).toEqual([{ kind: "occupant", room: "n1-s1", how: "killed", day: 7 }]);
+    expect(rencontresDe(combat(["a"], true), LIEU, 1)).toEqual({ "n1-g0": { room: "n1-s1", creatures: ["b"] } });
+    expect(ecartsDe(combat(["a"], true), LIEU, 1)).toEqual([{ kind: "alerted", room: "n1-s1", day: 7 }]);
+    expect(ecartsDe(combat([], false), LIEU, 1)).toEqual([]);
+  });
+  it("un combat contre d'autres ne change rien", () => {
+    expect(combat(["z"], true, ["z"])).toBe(met);
+  });
+  it("le niveau ne vaut que là où est la scène", () => {
+    const niveau = { locationId: "p", lieuId: LIEU, rang: 2 };
+    expect(niveauIci({ locationId: "p", niveau })).toBe(niveau);
+    expect(niveauIci({ locationId: "auberge", niveau })).toBeNull();
+    expect(niveauIci({ locationId: "p" })).toBeNull();
   });
 });

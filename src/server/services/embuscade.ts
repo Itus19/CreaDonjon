@@ -36,6 +36,8 @@ type TypedClient = SupabaseClient<Database>;
 
 /** Au-delà de cette distance (en mètres), les créatures sont loin ; en deçà, à portée de course. */
 const LOIN_M = 18;
+/** V4-359 : dans une salle, tout le monde est à portée de course. */
+const PRES_M = 6;
 
 export interface RencontreSurgie {
   faits: string[];
@@ -93,13 +95,15 @@ export async function faireSurgirLaRencontre(
     bande?: BandeEnRoute;
     /** V4-43 : les créatures qui occupent un lieu d'aventure (genre `menace`, sans menace à faire reculer). */
     lieu?: readonly Creature[];
+    /** V4-359 : les créatures sont déjà choisies (un groupe d'un niveau de donjon) : aucun tirage ici. */
+    composees?: readonly CreatureTiree[];
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
-  const budget = await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
+  const budget = p.composees ? null : await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
+  const tirage = p.composees ?? compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
   // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
   if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 
@@ -120,7 +124,8 @@ export async function faireSurgirLaRencontre(
   // V4-216 : un chef déjà croisé, et toujours en vie, garde sa page.
   const dejaVu = p.bande && rangDuChef >= 0 ? (await getSceneState(supabase, p.campaignId))?.chefsDeBande?.[p.bande.id] : undefined;
   const chefConnu = dejaVu && dejaVu.nom === p.bande!.chef ? dejaVu.entityId : null;
-  const metres = distanceDeRencontre(p.terrain, p.seed);
+  // Dans une salle, on se voit de près.
+  const metres = p.composees ? PRES_M : distanceDeRencontre(p.terrain, p.seed);
   const pages = await prendreCorps(supabase, {
     ...p,
     creatures: presentes,
