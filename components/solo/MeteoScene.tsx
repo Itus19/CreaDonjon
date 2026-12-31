@@ -17,7 +17,7 @@ export default function MeteoScene({ weather, lumiere, className }: { weather: S
   const t = useTranslations("solo.meteo");
   const principale =
     weather.precipitation !== "none" ? t(`precipitation.${weather.precipitation}`) : weather.fog ? t("brouillard") : t(`ciel.${weather.sky}`);
-  const vent = weather.wind === "wind" || weather.wind === "gale" ? t(`vent.${weather.wind}`) : null;
+  const vent = weather.wind === "wind" || weather.wind === "gale" ? [t(`vent.${weather.wind}`), weather.windFrom ? t(`venu.${weather.windFrom}`) : null].filter(Boolean).join(" ") : null;
   const condition = [principale, vent].filter((p): p is string => p !== null).join(", ");
   const enMinuscule = condition.charAt(0).toLocaleLowerCase("fr") + condition.slice(1);
   const texte =

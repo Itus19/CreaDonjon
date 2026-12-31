@@ -55,11 +55,11 @@ const ecoule = (t: TronconDeVoyage, km: number) => (km / t.kmh) * (t.kind === "s
  */
 export function nouveauCap(
   v: Voyage,
-  p: { world: AbstractWorld; destinationSiteId: string; destinationName: string; options: OptionsDeVoyage; names: ReadonlyMap<string, string>; ciels?: Ciels }
+  p: { world: AbstractWorld; destinationSiteId: string; destinationName: string; options: OptionsDeVoyage; names: ReadonlyMap<string, string>; ciels?: Ciels; /** V5-15 : le passage devant est fermé ; on ne finit pas ce tronçon, et la même destination peut se viser par ailleurs. */ devantFerme?: boolean }
 ): { voyage: Voyage } | { refus: RefusDeDetour } {
   const t = v.troncons[v.index];
   if (!t) return { refus: "lieu_inconnu" };
-  if (p.destinationSiteId === v.destinationSiteId) return { refus: "meme_cap" };
+  if (p.destinationSiteId === v.destinationSiteId && !p.devantFerme) return { refus: "meme_cap" };
   if (t.kind === "sea" && v.kmFaits > 0) return { refus: "en_mer" };
 
   const ouvrir = (depuis: string) => {
@@ -80,7 +80,7 @@ export function nouveauCap(
   } else {
     const arriere = ouvrir(t.from);
     if (typeof arriere !== "string") candidats.push({ troncons: [inverse(t, p.names), ...arriere.troncons], kmFaits: t.km - v.kmFaits, heures: ecoule(t, v.kmFaits) + arriere.heures });
-    const avant = ouvrir(t.to);
+    const avant = p.devantFerme ? "hors_reseau" : ouvrir(t.to);
     if (typeof avant !== "string") candidats.push({ troncons: [t, ...avant.troncons], kmFaits: v.kmFaits, heures: ecoule(t, t.km - v.kmFaits) + avant.heures });
     if (candidats.length === 0) return { refus: typeof arriere === "string" ? arriere : "hors_reseau" };
   }

@@ -1,3 +1,4 @@
+import { GREGORIAN_CALENDAR } from "@/src/core/calendar/defaultCalendar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -172,6 +173,40 @@ describe("V5-9 — les pays traversés", () => {
     expect(depart?.voyage?.troncons[0].etapes).toBeUndefined();
     await preparerLaRoute(supabase, p({ ...aHornver(), time: { day: 3, hour: 8, minute: 0 }, voyage: depart!.voyage }, "Je reprends la route."));
     expect(base.lecturesDeGeometrie).toBe(1);
+  });
+});
+
+describe("V5-15 — le col sous la neige", () => {
+  /** Un mont entre Hornver et Berton. */
+  const mont = {
+    __v: 1, width: 100, height: 100, kmPerUnit: 1,
+    vertices: [0, 0, 200, 0, 200, 300, 0, 300, 400, 0, 400, 300, 600, 0, 600, 300],
+    cells: { center: [100, 150, 300, 150, 500, 150], vertices: [[0, 1, 2, 3], [1, 4, 5, 2], [4, 6, 7, 5]], height: [22, 60, 22], biome: [4, 9, 4], state: [null, null, null], water: [0, 0, 0], temp: [12, -3, 12], prec: [40, 60, 40] },
+    climate: { latN: 50, latT: 10, heightExponent: 2 },
+    rivers: [], routes: [], coasts: [],
+    sites: [{ id: "v-hornver", x: 0, y: 150 }, { id: "v-berton", x: 600, y: 150 }],
+  };
+  const calendrier = { ...GREGORIAN_CALENDAR, currentDate: { year: 1200, month: 1, day: 1, precision: "day" as const, end: null, label: null } };
+  const tourDe = (scene: SceneState, texte: string) => preparerLaRoute(supabase, { ...p(scene, texte), calendrier });
+  const dit = (r: Awaited<ReturnType<typeof tourDe>>) => JSON.stringify(r!.faits);
+
+  it("se dit au départ, arrête le personnage devant, et se force", async () => {
+    base.geometrie = mont;
+    let tour = await tourDe(aHornver(), "Je pars pour Berton.");
+    expect(dit(tour)).toContain("le col est sous la neige");
+    for (let day = 3; tour!.voyage!.arret !== "ferme" && day < 10; day++) tour = await tourDe({ ...aHornver(), time: { day, hour: 8, minute: 0 }, voyage: tour!.voyage }, "Je reprends la route.");
+    expect(tour!.voyage!.arret).toBe("ferme");
+    const devant = { ...aHornver(), time: { day: 11, hour: 8, minute: 0 }, voyage: tour!.voyage };
+    const encore = await tourDe(devant, "Je reprends la route.");
+    expect(encore!.minutes).toBeNull();
+    expect(dit(encore)).toContain("La neige ferme le col");
+    const force = await tourDe(devant, "Je force le passage.");
+    expect(force!.voyage!.kmFaits).toBeGreaterThan(tour!.voyage!.kmFaits + 0.3);
+  });
+
+  it("l'été, le col est ouvert", async () => {
+    base.geometrie = mont;
+    expect(dit(await tourDe({ ...aHornver(), time: { day: 190, hour: 8, minute: 0 } }, "Je pars pour Berton."))).not.toContain("neige");
   });
 });
 

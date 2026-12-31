@@ -409,6 +409,9 @@ export const SCENE: readonly Lot[] = [
     "Un vent franc traverse les lieux.",
     "L'air file, poussé par le vent.",
   ] },
+  // V5-15 : d'où il vient.
+  { lot: "vent-wind-venu", symbole: "temps.vent", si: ["vent:wind", "vent_situe"], textes: ["Le vent souffle {venu}.", "Un vent {venu} passe, soutenu.", "Le vent est {venu}.", "Un bon vent {venu} pousse les nuages.", "On sent un vent {venu}.", "Il vente ; c'est un vent {venu}."] },
+  { lot: "vent-gale-venu", symbole: "temps.vent", si: ["vent:gale", "vent_situe"], textes: ["Une tempête {venu} balaie tout.", "Un vent {venu} souffle en tempête.", "Des rafales {venu} cognent.", "Un vent {venu} arrache le souffle."] },
   { lot: "vent-gale", symbole: "temps.vent", si: ["vent:gale"], textes: ["Le vent souffle en tempête.", "Il faut lutter contre le vent.", "Une tempête de vent balaie les alentours.",
     // V4-314, lot 1 :
     "Le vent hurle.",

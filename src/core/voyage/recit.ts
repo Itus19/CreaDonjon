@@ -27,6 +27,7 @@ export function ligneDeRoute(voyage: Voyage): string {
   if (jour !== undefined) lignes.push(...phrasesDesPassages(t, jour, voyage.annee));
   if (voyage.arret === "soir") lignes.push("Le jour de marche est fini : halte pour la nuit.");
   if (voyage.arret === "nuit") lignes.push("La nuit est tombée : halte au bord du chemin.");
+  if (voyage.arret === "ferme") lignes.push("Le chemin est fermé devant le personnage (neige au col, ou gué en crue) : il est arrêté devant, il ne passe pas.");
   if (voyage.arret === "imprevu" && voyage.imprevu) {
     const type = typeImprevu(voyage.imprevu.key);
     if (type) lignes.push(`La route s'est arrêtée sur un imprévu : ${type.phrase}`);

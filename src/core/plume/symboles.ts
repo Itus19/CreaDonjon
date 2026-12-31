@@ -24,7 +24,7 @@ const SCENE = {
   "temps.percu": [],
   "temps.precipitation": [],
   "temps.brouillard": [],
-  "temps.vent": [],
+  "temps.vent": ["venu"],
   "temps.ciel": [],
   decor: ["reperes"],
   "presences.aucune": [],

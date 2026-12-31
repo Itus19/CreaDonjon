@@ -128,6 +128,8 @@ export interface SceneWeatherView {
   sky: "clear" | "hazy" | "cloudy" | "overcast";
   precipitation: "none" | "drizzle" | "rain" | "downpour" | "thunderstorm" | "snow" | "sleet" | "hail";
   wind: "calm" | "breeze" | "wind" | "gale";
+  /** V5-15 : d'où il vient, quand la carte le dit. */
+  windFrom?: "north" | "northeast" | "east" | "southeast" | "south" | "southwest" | "west" | "northwest";
   fog: boolean;
   temperatureC: number;
   season: "winter" | "spring" | "summer" | "autumn" | null;

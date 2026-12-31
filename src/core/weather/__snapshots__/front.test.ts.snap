@@ -1,0 +1,51 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`les fronts (V5-15) > sans repère, une ville garde le ciel qu'elle avait, au degré près 1`] = `
+[
+  {
+    "feel": "cold",
+    "fog": false,
+    "precipitation": "none",
+    "season": "winter",
+    "sky": "cloudy",
+    "temperatureC": 0,
+    "wind": "breeze",
+  },
+  {
+    "feel": "cold",
+    "fog": false,
+    "precipitation": "none",
+    "season": "spring",
+    "sky": "hazy",
+    "temperatureC": 2,
+    "wind": "breeze",
+  },
+  {
+    "feel": "warm",
+    "fog": false,
+    "precipitation": "none",
+    "season": "spring",
+    "sky": "hazy",
+    "temperatureC": 24,
+    "wind": "calm",
+  },
+  {
+    "feel": "warm",
+    "fog": false,
+    "precipitation": "rain",
+    "season": "summer",
+    "sky": "overcast",
+    "temperatureC": 23,
+    "wind": "wind",
+  },
+  {
+    "feel": "cold",
+    "fog": false,
+    "precipitation": "none",
+    "season": "winter",
+    "sky": "hazy",
+    "temperatureC": 3,
+    "wind": "breeze",
+  },
+]
+`;
