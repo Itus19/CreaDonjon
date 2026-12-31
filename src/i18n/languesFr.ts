@@ -1,4 +1,5 @@
-import type { Comprehension, Parler } from "@/src/core/worldgen/parlers";
+import { estUneLangueNee, type Comprehension, type ForceDeLangue, type Parler } from "@/src/core/worldgen/parlers";
+import type { DangerMarque } from "@/src/core/rules/languesSecretes";
 import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
 import type { RaisonDeLangue } from "@/src/core/worldgen/history/sim/langues";
@@ -6,9 +7,11 @@ import { formatCpFr } from "@/src/i18n/fr";
 
 /** V4-375 — les langues en jeu, en phrases. */
 
-/** Celle d'un peuple du monde, ou d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
-export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : `la langue du peuple ${deNom(l.name)}`);
+/** Celle d'un peuple du monde, une langue née dans l'histoire (V4-381 : « la langue Vorane »), ou celle d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
+export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : estUneLangueNee(l.key) ? `la langue ${l.name}` : `la langue du peuple ${deNom(l.name)}`);
 /** Le pronom qui la reprend. */
+/** « en nain », « dans la langue du peuple d'Ostral ». */
+export const dansSaLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? `en ${l.name.toLowerCase()}` : `dans ${laLangue(l)}`);
 const la = (l: Pick<Parler, "key" | "name">): string => (laLangue(l).startsWith("la ") ? "la" : "le");
 /** Demander à l'apprendre ; le mot « langue » y est toujours : c'est lui que le moteur cherche. */
 export const demanderLaLangue = (l: Pick<Parler, "key" | "name">): string => `Je prends des leçons${laLangue(l).startsWith("la langue") ? "" : " de langue"} : je veux apprendre ${laLangue(l)}.`;
@@ -26,10 +29,15 @@ export const LANGUES_FR = {
   entreSoi: (l: Parler) => `Ici, le commun suffit pour tout ; entre eux, les gens parlent ${laLangue(l)}, que le personnage ne comprend pas : ce qui se dit au marché lui échappe.`,
   entreSoiParlee: (l: Parler) => `Ici, le commun suffit pour tout ; entre eux, les gens parlent ${laLangue(l)}, que le personnage parle aussi : on se confie à lui plus volontiers.`,
   usage: (phrase: string) => `Une langue d'ailleurs ne passe pas inaperçue. ${phrase}`,
-  interprete: (jours: number, cp: number) => `Le personnage engage un interprète pour ${jours === 1 ? "la journée" : `${jours} jours`}, contre ${formatCpFr(cp)} : ici, il se fait comprendre.`,
+  interprete: (nom: string, parJourCp: number) => `${nom} parle les deux langues et accepte de traduire pour le personnage, à ${formatCpFr(parJourCp)} par jour, payés chaque soir. On ne se confie pas devant quelqu'un qu'on paie.`,
+  interpreteDeja: (nom: string) => `${nom} traduit déjà pour le personnage.`,
+  neParlePasLesDeux: (nom: string) => `${nom} ne parle pas à la fois une langue du personnage et celle des gens d'ici.`,
+  refuseDeTraduire: (nom: string) => `${nom} ne veut pas servir le personnage.`,
+  troupeComplete: "Le personnage a déjà assez de monde à ses gages.",
+  remercie: (noms: readonly string[]) => (noms.length > 0 ? `Le personnage remercie ${enumere(noms)} : plus personne ne traduit pour lui.` : "Le personnage se passe de son interprète."),
+  pasDInterprete: "Personne ne traduit pour le personnage.",
   interpreteInutile: "On comprend le personnage ici : un interprète ne lui servirait à rien.",
-  interpreteAbsent: "L'endroit est trop petit : personne ici ne fait métier d'interprète.",
-  bourse: (cp: number) => `Il faudrait ${formatCpFr(cp)} pour l'interprète, et la bourse du personnage ne les a pas.`,
+  interpreteAbsent: "Personne ici ne parle à la fois une langue du personnage et celle des gens d'ici.",
   connait: (l: Parler) => `Le personnage parle ${laLangue(l)} de longue date.`,
   dejaParlee: (l: Parler) => `Le personnage parle déjà ${laLangue(l)}.`,
   inconnue: "Personne ici ne parle cette langue-là : c'est en l'entendant que le personnage la reconnaîtra.",
@@ -51,9 +59,61 @@ const RAISON_FR: Readonly<Record<RaisonDeLangue, string>> = {
 
 export const phraseDuChangementDeLangue = (e: { from: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name">; reason: RaisonDeLangue }): string => `On y parlait surtout ${laLangue(e.from)} ; on y parle désormais surtout ${laLangue(e.to)}. ${RAISON_FR[e.reason]}`;
 
+/** V4-381 — une langue naît : d'où elle vient, et pourquoi. */
+export const phraseDeLaNaissance = (e: { language: Pick<Parler, "key" | "name">; mothers: readonly Pick<Parler, "key" | "name">[]; reason: "apart" | "market" }): string =>
+  e.reason === "apart"
+    ? `Sans route depuis des générations vers les villes qui parlent ${enumere(e.mothers.map(laLangue))}, on ne s'y comprend plus qu'à demi. Ce qu'on parle ici a son nom : ${laLangue(e.language)}.`
+    : `Au marché, à force de se côtoyer, ${enumere(e.mothers.map(laLangue))} se sont mêlées. Ce qu'on y parle a son nom : ${laLangue(e.language)}.`;
+/** V4-381 — une langue meurt : personne ne la parle plus à la maison. */
+export const phraseDeLaMort = (e: { language: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name"> | null }, ville: string): string =>
+  `Plus aucune ville ne parle ${laLangue(e.language)}. ${e.to ? `Elle vivait encore à ${ville}, où l'on parle désormais surtout ${laLangue(e.to)}.` : `Elle s'est éteinte avec ${ville}.`} Il en reste ce que les livres en gardent.`;
+
+/** L'inverse : la frise garde la phrase, pas les clés. `null` : ce n'est pas elle, ou l'une des langues n'est plus au monde. */
+export function lireLeChangementDeLangue(phrase: string, langues: readonly Parler[]): { from: Parler; to: Parler; reason: RaisonDeLangue } | null {
+  const m = /^On y parlait surtout (.+) ; on y parle désormais surtout (.+?)\. (.+)$/.exec(phrase);
+  if (!m) return null;
+  const from = langues.find((l) => laLangue(l) === m[1]);
+  const to = langues.find((l) => laLangue(l) === m[2]);
+  const reason = (Object.keys(RAISON_FR) as RaisonDeLangue[]).find((r) => RAISON_FR[r] === m[3]);
+  return from && to && reason ? { from, to, reason } : null;
+}
+
+// ——— Au wiki (V4-382) ————————————————————————————————————————————————————————
+
+/** Le titre de sa page : « Langue des Vriens », « Nain (langue) ». */
+export const titreDeLaLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? (/langue|argot/i.test(l.name) ? l.name : `${l.name} (langue)`) : estUneLangueNee(l.key) ? `Langue ${l.name}` : `Langue du peuple ${deNom(l.name)}`);
+
+export const FORCE_FR: Readonly<Record<ForceDeLangue, string>> = {
+  dominant: "Elle gagne du terrain",
+  established: "Elle tient sa place",
+  receding: "Elle recule",
+  dead: "Langue morte : plus aucune ville ne la parle",
+};
+const NOMBRES = ["", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"];
+/** Une part en dixièmes, en mots ; `null` : on ne sait pas. */
+export const partFr = (part: number | null): string | null => (part === null ? null : part >= 10 ? "presque tout le monde" : part <= 0 ? "quelques familles" : `${NOMBRES[part]} personne${part > 1 ? "s" : ""} sur dix`);
+const ROLE_FR = { trade: "langue du commerce", court: "langue du trône", cult: "langue du culte" } as const;
+/** « première langue, sept personnes sur dix, langue du commerce ». */
+export function langueIciFr(ici: { part: number | null; premiere: boolean; roles: readonly (keyof typeof ROLE_FR)[] } | null): string {
+  if (!ici) return "on ne l'y entend plus";
+  return [ici.premiere ? "première langue" : null, partFr(ici.part), ...ici.roles.map((r) => ROLE_FR[r])].filter((x) => x !== null).join(", ") || "parlée chez elle par quelques familles";
+}
+const ESPECE_FR: Readonly<Record<string, string>> = { dwarf: "des nains", elf: "des elfes", goliath: "des goliaths", gnome: "des gnomes", goblin: "des gobelins", halfling: "des halfelins", orc: "des orques", dragonborn: "des drakéides", tiefling: "des tieffelins" };
+/** D'où vient une langue des règles ; `null` : d'aucune espèce en particulier. */
+export const origineFr = (espece: string | null): string | null => (espece === null ? null : `Langue ${ESPECE_FR[espece] ?? "d'une espèce"}`);
+/** Une ligne de son histoire. */
+export type LigneDeVie = { annee: number } & ({ genre: "nait" } | { genre: "meurt" } | { genre: "gagne" | "perd"; ville: string; autre: Parler | null; raison: RaisonDeLangue });
+export function ligneDeVieFr(v: LigneDeVie): string {
+  if (v.genre === "nait") return "On lui donne un nom : elle est née.";
+  if (v.genre === "meurt") return "Plus aucune ville ne la parle.";
+  const autre = v.autre ? laLangue(v.autre) : "une autre langue";
+  return `${v.genre === "gagne" ? `On se met à la parler à ${v.ville}, à la place ${de(autre)}` : `On la quitte à ${v.ville}, pour ${autre}`}. ${RAISON_FR[v.raison]}`;
+}
+const de = (x: string): string => (x.startsWith("le ") ? `du ${x.slice(3)}` : `${/^[aeiouyéèêh]/i.test(x) ? "d'" : "de "}${x}`);
+
 // ——— La carte « Tes langues » ——————————————————————————————————————————————————
 
-export type GesteDeLangue = "interprete" | "connait" | "apprendre";
+export type GesteDeLangue = "interprete" | "remercier" | "connait" | "apprendre";
 export interface LigneDeLangue {
   ville?: string;
   texte: string;
@@ -71,17 +131,24 @@ const ENTRE_SOI = (l: Parler, parlee: boolean): string =>
 export function lignesDesLangues(p: {
   connues: readonly Parler[];
   aChoisir: number;
-  ici: { nom: string; langue: Parler; compris: Comprehension; entreSoi: { langue: Parler; parlee: boolean } | null; inconnues: readonly { langue: Parler; jours: number }[]; interprete: { cp: number } | { jours: number } | null; libre: boolean };
+  ici: { nom: string; langue: Parler; compris: Comprehension; entreSoi: { langue: Parler; parlee: boolean } | null; inconnues: readonly { langue: Parler; jours: number }[]; interprete: { cp: number } | { jours: number } | { nom: string; cp: number; traduit: boolean } | { ami: string } | null; libre: boolean };
 }): LigneDeLangue[] {
   const { ici } = p;
   const uniques = p.connues.filter((x, i) => p.connues.findIndex((y) => y.key === x.key) === i);
-  const loue = ici.interprete && "jours" in ici.interprete ? ` Ton interprète reste encore ${ici.interprete.jours === 0 ? "aujourd'hui" : `${ici.interprete.jours} ${ici.interprete.jours === 1 ? "jour" : "jours"}`}.` : "";
+  const i = ici.interprete;
+  const qui =
+    i === null ? ""
+    : "ami" in i ? ` ${i.ami} te traduit tout, sans gages : on peut même se confier.`
+    : "jours" in i ? ` Ton interprète reste encore ${i.jours === 0 ? "aujourd'hui" : `${i.jours} ${i.jours === 1 ? "jour" : "jours"}`}.`
+    : "nom" in i ? ` ${i.nom} ${i.traduit ? "traduit pour toi" : "est à tes gages, mais ne peut pas traduire ici"}, à ${formatCpFr(i.cp)} par jour.${i.traduit ? " On ne se confie pas devant quelqu'un que tu paies." : ""}`
+    : ` Quelqu'un qui parle les deux langues demande ${formatCpFr(i.cp)} par jour.`;
+  const gestesDInterprete: LigneDeLangue["gestes"] = i === null || "ami" in i ? [] : "cp" in i && !("nom" in i) ? [{ cle: "interprete", phrase: "J'engage un interprète." }] : [{ cle: "remercier", phrase: "Je remercie mon interprète." }];
   return [
     { texte: `Tu parles ${enumere(uniques.map(laLangue))}.${p.aChoisir > 0 ? ` Tu en as appris ${p.aChoisir === 1 ? "une autre" : `${p.aChoisir} autres`} autrefois : tu ${p.aChoisir === 1 ? "la" : "les"} reconnaîtras en l'entendant.` : ""}`, gestes: [] },
     {
       ville: ici.nom,
-      texte: `${ici.entreSoi && ici.compris === "fluent" ? ENTRE_SOI(ici.entreSoi.langue, ici.entreSoi.parlee) : `On parle ici ${laLangue(ici.langue)}. ${TU_COMPRENDS[ici.compris](ici.langue)}`}${loue}${ici.interprete && "cp" in ici.interprete ? ` Un interprète demande ${formatCpFr(ici.interprete.cp)} par jour.` : ""}`,
-      gestes: ici.interprete && "cp" in ici.interprete ? [{ cle: "interprete", phrase: "J'engage un interprète pour 1 jour." }] : [],
+      texte: `${ici.entreSoi && ici.compris === "fluent" ? ENTRE_SOI(ici.entreSoi.langue, ici.entreSoi.parlee) : `On parle ici ${laLangue(ici.langue)}. ${TU_COMPRENDS[ici.compris](ici.langue)}`}${qui}`,
+      gestes: gestesDInterprete,
     },
     ...ici.inconnues.map(({ langue, jours }): LigneDeLangue => ({
       texte: `On entend ici ${laLangue(langue)}, que tu ne parles pas. ${la(langue) === "la" ? "Elle" : "Il"} s'apprend en ${jours} journées de leçon.`,
@@ -92,3 +159,19 @@ export function lignesDesLangues(p: {
     })),
   ];
 }
+
+// ——— Les langues secrètes (V4-383) ———————————————————————————————————————————
+
+/** Ce qu'on lit de druidique au bord du chemin. */
+export const MARQUES_DRUIDIQUES_FR: Readonly<Record<DangerMarque | "source", string>> = {
+  bete: "Une marque druidique, griffée dans l'écorce, signale la tanière d'une bête : le personnage passe au large.",
+  eboulement: "Une marque druidique, sur une pierre dressée, annonce un éboulement : le personnage prend l'autre versant, sans rien perdre.",
+  gue_en_crue: "Une marque druidique, au bord de l'eau, dit le gué noyé et montre le passage sûr.",
+  egarement: "Là où le sentier se perd, une marque druidique donne la direction.",
+  source: "Une marque druidique, au pied d'un arbre, indique une source d'eau claire à quelques pas.",
+};
+
+export const SIGNES_FR = {
+  aCouvert: "Tout s'est dit avec les mains : personne d'autre n'a rien entendu.",
+  incompris: "Personne ici ne connaît la langue des signes : le message n'est pas passé.",
+};

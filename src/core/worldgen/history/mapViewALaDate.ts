@@ -1,3 +1,4 @@
+import { maitresDesCellules } from "../frontieres";
 import type { MapView } from "../mapView";
 import type { MondeADate } from "./carteADate";
 
@@ -15,26 +16,13 @@ export function mapViewALaDate(view: MapView, monde: MondeADate): MapView {
   const vivantes = view.sites.filter((s) => parSite.get(s.id)?.etat === "vivante");
   const ruines = view.sites.filter((s) => parSite.get(s.id)?.etat === "ruine").map(({ name, x, y }) => ({ name, x, y }));
   const sites = vivantes.map((s) => ({ ...s, zone: capitales.has(s.id) ? ("capitale" as const) : s.zone === "capitale" ? ("ville" as const) : s.zone }));
-  const maitres = vivantes.map((s) => parSite.get(s.id)?.maitre ?? null);
   const vivants = new Set(monde.etats.map((e) => e.stateId));
-
-  const state = view.cells.state.map((present, c) => {
-    // Hors des États du présent (mer, terres sans maître), rien ne change.
-    if (present === null || vivantes.length === 0) return null;
-    const x = view.cells.center[2 * c]!;
-    const y = view.cells.center[2 * c + 1]!;
-    let plusProche = 0;
-    let d = Infinity;
-    for (let k = 0; k < vivantes.length; k++) {
-      const dd = (vivantes[k]!.x - x) ** 2 + (vivantes[k]!.y - y) ** 2;
-      if (dd < d) {
-        d = dd;
-        plusProche = k;
-      }
-    }
-    const maitre = maitres[plusProche] ?? null;
+  const maitres = vivantes.map((s) => {
+    const maitre = parSite.get(s.id)?.maitre ?? null;
     return maitre !== null && vivants.has(maitre) ? maitre : null;
   });
+
+  const state = maitresDesCellules(view.cells, vivantes.map(({ x, y }, k) => ({ x, y, maitre: maitres[k]! })));
 
   return {
     ...view,

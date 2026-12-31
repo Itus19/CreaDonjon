@@ -6,3 +6,6 @@
  */
 export const WORLD_AGE_MIN = 300;
 export const WORLD_AGE_MAX = 2000;
+
+/** V4-266 — un présent libre qui sort des bornes se rejoue avec la graine suivante, au plus tant de fois en tout ; ensuite, le présent de la carte. */
+export const ESSAIS_DU_PRESENT = 3;

@@ -39,12 +39,14 @@ export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapG
   const anneeDessinee = useDeferredValue(annee);
 
   const base = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))), [geometry, generated]);
+  // V4-266 : au présent libre, une année passée se dessine sur la carte d'origine, où toutes les villes ont leur place.
+  const fond = useMemo(() => (generated.world.presentLibre ? mapViewOf(geometry, { ...generated.world, presentLibre: undefined }, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))) : base), [base, geometry, generated]);
   const monde = useMemo(() => (histoire ? etatDuMondeEn(histoire, anneeDessinee) : null), [histoire, anneeDessinee]);
   const view = useMemo(() => {
     if (!histoire || !monde) return base;
     // Au présent, les vraies frontières de la carte, teintées comme les autres années.
-    return anneeDessinee >= present ? { ...base, teintes: true } : mapViewALaDate(base, monde);
-  }, [base, histoire, monde, anneeDessinee, present]);
+    return anneeDessinee >= present ? { ...base, teintes: true } : mapViewALaDate(fond, monde);
+  }, [base, fond, histoire, monde, anneeDessinee, present]);
 
   useEffect(() => {
     if (!lecture) return;

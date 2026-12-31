@@ -42,6 +42,8 @@ import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
 import { ecouteDe, peutLuiParler, saisitLesNuances } from "@/src/core/rules/barriereDeLaLangue";
+import { versionTraduite } from "@/src/core/rules/traduction";
+import { direQuIlArrange, direSelonLInterprete } from "@/src/i18n/barriereFr";
 import { parleLaLangueDesSiens } from "@/src/core/rules/languesDUnePersonne";
 import type { SceneState } from "@/src/core/rules/scene";
 import { graineCalculee, paroleDeLaScene, villeDeLaScene, type SceneLife } from "@/src/core/rules/sceneLife";
@@ -234,7 +236,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
     },
     fixes: {
       lieu: { description: firstParagraphByEntity(textes.filter((b) => b.entity_id === scene.locationId), lecteurs.joueur).get(scene.locationId) ?? null, secret: secrets.get(scene.locationId) ?? null },
-      nouvelles: [...contestationsDites(life?.settlement.history_present?.politics), ...(life?.news ?? []).flatMap((n) => (n.change === "event" && n.name ? [{ id: n.id, phrase: n.name }] : []))],
+      nouvelles: [...contestationsDites(life?.settlement.history_present?.politics), ...(life?.news ?? []).flatMap((n) => (n.change === "event" && n.name ? [{ id: n.id, phrase: n.name, ...(n.genre ? { genre: n.genre } : {}) }] : []))],
       ...confidencesDIci(scene),
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
@@ -525,7 +527,12 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   const entite = entiteDuSujet(cle);
   const sujet = entite ? (entites.get(entite)?.name ?? "") : "";
   // Ce qui s'écrit à la troisième personne sur sa fiche se rapporte, et ne se met pas dans sa bouche.
-  const contenu = contenuDeLaReponse(decision, savoir);
+  const brut = contenuDeLaReponse(decision, savoir);
+  // V4-379 : qui l'on paie pour traduire arrange ce qui touche les siens ; la vérité reste au moteur, et au MJ.
+  const par = ecouteDe(scene, p.playerEntityId, present)?.par ?? null;
+  const nouvelle = etape ?? savoir.etapes.find((e) => e.dit === brut);
+  const traduite = brut !== null && decision.issue !== "ment" && par?.sorte === "interprete" ? versionTraduite(par.groupe, nouvelle?.genre) : null;
+  const contenu = traduite && brut !== null ? direSelonLInterprete(brut, traduite) : brut;
   const rapporte = decision.issue === "dit" && etape?.brut ? contenu : null;
   const replique = await repliqueLue(supabase, p, { present, scene, cle, sorte: decision.sorte, entites, dit: rapporte ? null : contenu, vers: savoir.renvoi?.vers ?? null, ...(t.dejaDites ? { dejaDites: t.dejaDites } : {}) });
   const texte = faitDeLaReplique({ nom: present.name, sorte: decision.sorte, ...replique, rapporte });
@@ -550,6 +557,8 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
 
   let decele: { tromperie: number; intuition: number } | null = null;
   if (decision.issue === "ment") decele = await jugerLeMensonge(supabase, p, present.id);
+  const arrange = traduite && par?.id ? await jugerLeMensonge(supabase, p, par.id) : null;
+  const vuClair = arrange !== null && mensongeDecele({ tromperie: arrange.tromperie, intuitionPassive: arrange.intuition });
   const sonneFaux = decele !== null && mensongeDecele({ tromperie: decele.tromperie, intuitionPassive: decele.intuition });
 
   // Les effets ci-dessus ont pu écrire la scène (un nom révélé) : elle se relit juste avant d'y ranger la conversation.
@@ -561,9 +570,9 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   }
 
   return {
-    texte: sonneFaux ? `${texte} Quelque chose sonne faux.` : texte,
+    texte: [texte, sonneFaux ? "Quelque chose sonne faux." : "", vuClair ? direQuIlArrange(par!.nom!) : ""].filter(Boolean).join(" "),
     auJournal: { npc: present.id, cle, sorte: decision.sorte, texte, tournure: replique.tournure },
-    pourLeMj: { issue: decision.issue, couche: etape?.couche ?? null, etape: etape?.rang ?? null, ...(t.echange.influence ? { influence: t.echange.influence } : {}), ...(decele ? { mensonge: { ...decele, decele: sonneFaux } } : {}) },
+    pourLeMj: { issue: decision.issue, couche: etape?.couche ?? null, etape: etape?.rang ?? null, ...(t.echange.influence ? { influence: t.echange.influence } : {}), ...(traduite ? { traduction: { par: par!.id, ...traduite, vrai: brut, ...(arrange ?? {}), decele: vuClair } } : {}), ...(decele ? { mensonge: { ...decele, decele: sonneFaux } } : {}) },
     pourLaListe: { npcId: present.id, conge, appris: [...new Set(appris)] },
     // Le wiki de la colonne se relit avec la scène (docs/CABLAGE.md C5).
     sceneARelire: seNomme || cle === "self" || appris.length > 0,

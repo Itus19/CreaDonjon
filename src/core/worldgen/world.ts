@@ -166,10 +166,18 @@ export const zAbstractWorld = z
     /** L'année où la chronique s'arrête et où la partie commence. */
     presentYear: z.number().int(),
     cultures: z.array(zWorldCulture).max(200),
-    states: z.array(zWorldState).max(200),
+    // Un présent libre (V4-266) garde ses cités-États : bien plus d'États qu'une carte n'en dessine.
+    states: z.array(zWorldState).max(2_000),
     sites: z.array(zWorldSite).min(1).max(5_000),
     links: z.array(zWorldLink).max(20_000),
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
+    /**
+     * V4-266 (ADR 0214) — le présent sort de l'histoire : ses villes, ses États
+     * et ses fois sont ceux que la simulation a produits. Écrit à la création
+     * d'un monde généré, jamais changé ensuite. Absent (carte importée, monde
+     * d'avant) : l'histoire aboutit au présent de la carte.
+     */
+    presentLibre: z.literal(true).optional(),
     /** V4-352 — ce que l'histoire peut faire de la guilde d'aventure ; absent : aucune. */
     guilde: z.enum(CRANS_DE_GUILDE).optional(),
     /** V4-277 — des régimes qui bougent et des lois contestées ; absent : simple. */

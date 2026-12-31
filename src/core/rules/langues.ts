@@ -4,10 +4,12 @@ import { deriveSeed } from "../worldgen/seed";
 import { comprend, parentes, parlersDIci, type Comprehension, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import type { Voix } from "../worldgen/voixListe";
 import { JOURS_D_UNE_LANGUE } from "./etudes";
-import type { LanguesDuPersonnage } from "./languesEtat";
+import { enRoute } from "./compagnie";
+import type { GroupeQuiTraduit, LanguesDuPersonnage } from "./languesEtat";
 import { LE_COMMUN, parlerDesRegles } from "./languesDesRegles";
 import type { SceneState } from "./scene";
 import { villeDeLaScene } from "./sceneLife";
+import { presentsIci } from "./scenePresence";
 
 /**
  * V4-375 (`specs/societes.md` §1.10) — ce qu'un personnage comprend de la ville
@@ -23,9 +25,6 @@ import { villeDeLaScene } from "./sceneLife";
 
 /** Une langue parente de celles qu'il parle (sa mère, sa fille ou sa sœur) s'apprend deux fois plus vite (choix maison : le SRD n'en dit rien). */
 export const JOURS_D_UNE_LANGUE_PARENTE = JOURS_D_UNE_LANGUE / 2;
-/** On ne trouve d'interprète que dans une ville d'au moins tant d'âmes. */
-export const AMES_D_UN_INTERPRETE = 1_000;
-export const JOURS_D_INTERPRETE_MAX = 30;
 const VILLES_DITES = 80;
 
 /** Les langues de la ville où la scène se tient ; `null` en route, et là où tout le monde se comprend. */
@@ -55,7 +54,9 @@ export function languesConnues(scene: SceneState | null | undefined, pc: string)
   if (!scene || !l || (!page && villeDeLaScene(scene))) return null;
   if (selonLesRegles(l)) return [LE_COMMUN, ...l.regles.flatMap((r) => parlerDesRegles(r) ?? []), ...(scene.etudes?.[pc]?.langues ?? [])];
   const savantes = new Set((page?.scholarly ?? []).flatMap((s) => (l.regles.includes(s.rule) ? [s.key] : [])));
-  return [l.origine, ...(l.commerce ? [l.commerce] : []), ...l.choisies, ...(scene.etudes?.[pc]?.langues ?? []), ...(page ? parlersDIci(page).filter((x) => savantes.has(x.key)) : [])];
+  // V4-381 : une langue savante morte ne s'entend nulle part ; il la sait quand même.
+  const mortes = (page?.scholarly ?? []).flatMap((s): Parler[] => (s.dead !== undefined && s.name !== undefined && savantes.has(s.key) ? [{ key: s.key, name: s.name, dead: s.dead }] : []));
+  return [l.origine, ...(l.commerce ? [l.commerce] : []), ...l.choisies, ...(scene.etudes?.[pc]?.langues ?? []), ...(page ? parlersDIci(page).filter((x) => savantes.has(x.key)) : []), ...mortes];
 }
 
 /** Combien de langues de sa fiche ne nomment encore aucun peuple du monde. */
@@ -65,10 +66,50 @@ export function languesAChoisir(l: LanguesDuPersonnage, page: ParlersDeVille): n
   return Math.max(0, l.regles.filter((r) => !savantes.has(r)).length - l.choisies.length);
 }
 
-export const aUnInterprete = (scene: SceneState, pc: string): boolean => {
+const forfaitEnCours = (scene: SceneState, pc: string): boolean => {
   const i = scene.langues?.[pc]?.interprete;
   return i !== undefined && i.cityId === villeDeLaScene(scene) && i.jusqua >= scene.time.day;
 };
+
+/** Qui se tient entre lui et les autres. `forfait` : un interprète sans nom, loué avant V4-379. */
+export interface Traducteur {
+  sorte: "compagnon" | "interprete" | "forfait";
+  id: string | null;
+  nom: string | null;
+  groupe: GroupeQuiTraduit | null;
+}
+
+/** Ce qui passe par cette personne : tout par qui le suit de bon gré, la moitié par qui l'on paie. */
+export const passePar = (t: Traducteur): Comprehension => (t.sorte === "compagnon" ? "fluent" : "half");
+
+/**
+ * V4-379 — qui, à côté du personnage, traduit une de ces langues : quelqu'un de
+ * sa compagnie d'abord, sinon l'interprète à ses gages, sinon un forfait encore
+ * payé. La personne parle la langue demandée et une que le personnage parle.
+ */
+export function traducteurDe(scene: SceneState, pc: string, langues: readonly string[]): Traducteur | null {
+  const suite = scene.langues?.[pc]?.suite ?? {};
+  const ici = new Set(presentsIci(scene).map((x) => x.entityId));
+  const connues = new Set((languesConnues(scene, pc) ?? []).map((l) => l.key));
+  const traduit = (id: string) => ici.has(id) && (suite[id]?.langues ?? []).some((l) => langues.includes(l.key)) && suite[id]!.langues.some((l) => connues.has(l.key));
+  const ami = enRoute(scene.compagnies?.[pc]).find((m) => traduit(m.entityId));
+  if (ami) return { sorte: "compagnon", id: ami.entityId, nom: ami.nom, groupe: null };
+  const paye = (scene.gages?.[pc] ?? []).find((e) => e.tache === "traduire" && traduit(e.entityId));
+  if (paye) return { sorte: "interprete", id: paye.entityId, nom: paye.nom, groupe: suite[paye.entityId]?.groupe ?? null };
+  return forfaitEnCours(scene, pc) ? { sorte: "forfait", id: null, nom: null, groupe: null } : null;
+}
+
+/** La langue par laquelle quelqu'un d'ici pourrait lui traduire celle des gens : une qu'il parle, et qu'on entend dans la ville. `null` : personne ne parle les deux. */
+export function langueDUnInterprete(scene: SceneState, pc: string): Parler | null {
+  const page = pageDesLangues(scene);
+  const connues = new Set((languesConnues(scene, pc) ?? []).map((l) => l.key));
+  return page ? (parlersDIci(page).find((x) => x.key !== page.people.key && connues.has(x.key)) ?? null) : null;
+}
+
+/** De quel côté penche qui a appris cette langue ici : le commerce, la cour ou le rite (choix maison). */
+export function groupeDeLaLangue(page: ParlersDeVille, cle: string): GroupeQuiTraduit | null {
+  return page.trade?.key === cle ? "merchants" : page.court?.key === cle ? "power" : page.cult?.key === cle ? "faith" : null;
+}
 
 /** À mi-chemin de ses leçons, il comprend la langue à demi (V4-377, choix maison). */
 const etudieeAMoitie = (scene: SceneState, pc: string, langue: Parler): boolean => {
@@ -95,8 +136,10 @@ export function comprisIci(scene: SceneState | null | undefined, pc: string): Co
   const connues = languesConnues(scene, pc);
   if (!scene || !page || !connues || scene.voyage) return null;
   if (scene.langues?.[pc]?.sort === "speaks" || ceQuIlComprend(scene, pc, page.people) === "fluent" || (page.rules && !page.isolated)) return "fluent";
+  const par = traducteurDe(scene, pc, [page.people.key]);
+  if (par?.sorte === "compagnon") return "fluent";
   const autres = [page.trade, ...(page.others ?? [])].filter((x) => x !== undefined);
-  return ceQuIlComprend(scene, pc, page.people) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || aUnInterprete(scene, pc) ? "half" : "none";
+  return ceQuIlComprend(scene, pc, page.people) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || par !== null ? "half" : "none";
 }
 
 /** V4-376 — au cran des règles, la langue que les gens d'ici parlent entre eux quand ce n'est pas le commun, et s'il la parle. */
@@ -117,11 +160,11 @@ const saisie = (id: string): boolean => deriveSeed(0, "langue", id) % 2 === 0;
 export function parvientIci(scene: SceneState, pc: string | null, voix: readonly { voix: Voix; langue: string | null }[], fait: { id: string; voix?: Voix | undefined; ailleurs?: boolean | undefined }): boolean {
   const page = pageDesLangues(scene);
   const connues = pc === null ? null : languesConnues(scene, pc);
-  if (!page || !connues || pc === null || scene.langues?.[pc]?.sort || aUnInterprete(scene, pc)) return true;
+  if (!page || !connues || pc === null || scene.langues?.[pc]?.sort || forfaitEnCours(scene, pc)) return true;
   if (fait.voix === undefined) return !fait.ailleurs || comprisIci(scene, pc) !== "none" || saisie(fait.id);
   const cle = voix.find((v) => v.voix === fait.voix)?.langue;
   const langue = parlersDIci(page).find((x) => x.key === cle);
-  return langue === undefined || ceQuIlComprend(scene, pc, langue) !== "none";
+  return langue === undefined || ceQuIlComprend(scene, pc, langue) !== "none" || traducteurDe(scene, pc, [langue.key]) !== null;
 }
 
 /** Les langues qu'on peut lui apprendre ici : celles qu'on y entend et qu'il ne parle pas. */
@@ -142,17 +185,15 @@ export const villeDite = (l: LanguesDuPersonnage, cityId: string): LanguesDuPers
 
 // ——— Ce que dit la personne qui joue ——————————————————————————————————————————
 
-export type ParoleDesLangues = { quoi: "interprete"; jours: number } | { quoi: "connait"; nom: string };
+export type ParoleDesLangues = { quoi: "interprete" } | { quoi: "remercie" } | { quoi: "connait"; nom: string };
 
 const mots = (t: string): string => normalizeForMatching(t).replace(/['’]/g, " ");
 
-/** Il engage un interprète, ou dit parler une langue de longue date ; `null` : rien de tel. */
+/** Il engage ou remercie un interprète, ou dit parler une langue de longue date ; `null` : rien de tel. */
 export function paroleDesLangues(texte: string): ParoleDesLangues | null {
   const t = mots(texte);
-  if (/\b(?:engage|paie|paye|prends|embauche|loue|recrute) (?:un |une |l )?\s*interprete\b/.test(t)) {
-    const n = Number(/\b(\d{1,3}) (?:jours?|journees?)\b/.exec(t)?.[1] ?? 1);
-    return { quoi: "interprete", jours: Math.min(JOURS_D_INTERPRETE_MAX, Math.max(1, n)) };
-  }
+  if (/\b(?:remercie|congedie|renvoie|me passe de|me separe de) (?:mon |de mon |l |de l |notre )?\s*interprete\b/.test(t)) return { quoi: "remercie" };
+  if (/\b(?:engage|paie|paye|prends|embauche|loue|recrute) (?:un |une |l )?\s*interprete\b|\b(?:engage|embauche|prends|recrute) .{2,120}? comme interprete\b/.test(t)) return { quoi: "interprete" };
   const nom = /\b(?:parle|connais|sais) (?:deja |aussi )*la langue (?:du peuple |des |du |de |d )?\s*(.{2,120}?) (?:depuis|de longue date)\b/.exec(t)?.[1];
   return nom ? { quoi: "connait", nom } : null;
 }

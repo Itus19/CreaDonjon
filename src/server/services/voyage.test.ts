@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { rangerLesFaits } from "@/src/core/plume/fait";
 import { direLeTempsLong } from "@/src/core/plume/tempsLong";
+import { dangerAnnonce } from "@/src/core/rules/languesSecretes";
 import { zVoyage } from "@/src/core/voyage/etat";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
@@ -25,6 +26,7 @@ const base = {
   /** V4-43 — les lieux d'aventure de l'histoire, et ceux dont le personnage a entendu parler. */
   lieux: {} as Partial<Pick<GeneratedWorldBlockData, "history" | "placePages">>,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
+  langues: undefined as "rules" | undefined,
   /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
   mer: false,
   bourse: 0,
@@ -52,7 +54,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async () => {
     const ligne = (id: string, block_type: string, data: unknown) => ({ id, block_type, created_at: "2026-12-30", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
     return [
-      ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
+      ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : { ...MONDE_ESSAI, ...(base.langues ? { langues: base.langues } : {}) }, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
       ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [], roads: base.roads, ...(base.lieux.placePages ? { placePages: base.lieux.placePages } : {}) }),
       ligne("saison", "world_season", { __v: 1, ...(base.simulation ? { simulation: base.simulation } : {}), ...(base.lieux.history?.present ? { present: base.lieux.history.present } : {}) }),
     ];
@@ -114,6 +116,7 @@ beforeEach(() => {
   base.carte = true;
   base.lieux = {};
   base.imprevuA = null;
+  base.langues = undefined;
   base.mer = false;
   base.bourse = 0;
   base.paye = [];
@@ -272,6 +275,20 @@ describe("preparerLaRoute (V3.2-225)", () => {
     const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral et je force la marche.", 5));
     expect(tour?.epuisement).toBeGreaterThan(0);
     expect(tour?.faits.some((f) => f.startsWith("Marche forcée, 9e heure : JS de Constitution 5 contre DD 11, raté"))).toBe(true);
+  });
+
+  it("qui lit le druidique évite un danger marqué ; les autres, et le réglage simple, le subissent (V4-383)", async () => {
+    const marque = (["eboulement", "gue_en_crue"] as const).find((key) => dangerAnnonce({ key, seed: 42 }));
+    const druide = (s: SceneState): SceneState => ({ ...s, langues: { pj: { origine: { key: "common", name: "Commun" }, choisies: [], regles: ["druidic"], dites: [] } } });
+    base.imprevuA = { hour: 10, key: marque ?? "eboulement", genre: "obstacle", retardHeures: 2 };
+    const lire = async (s: SceneState) => (await preparerLaRoute(supabase, p(s, "Je pars pour Berton")))!.faits.join(" ");
+    expect(await lire(druide(aHornver()))).not.toContain("marque druidique");
+    base.langues = "rules";
+    expect(await lire(aHornver())).not.toContain("marque druidique");
+    expect(marque).toBeDefined();
+    const lu = await lire(druide(aHornver()));
+    expect(lu).toContain("marque druidique");
+    expect(lu).not.toContain("de retard");
   });
 
   it("une rencontre arrête la route à son heure et reste dans le voyage le temps qu'on la joue", async () => {

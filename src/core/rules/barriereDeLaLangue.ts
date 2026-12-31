@@ -1,7 +1,8 @@
 import { GESTES_SANS_MOTS_FR } from "@/src/i18n/barriereFr";
 import { normalizeForMatching } from "../linker/normalize";
 import type { Comprehension, Parler } from "../worldgen/parlers";
-import { comprisDe, languesDuPresent, type VisDansLaScene } from "./languesDUnePersonne";
+import { comprisDe, languesDuPresent, traducteurEntre, type VisDansLaScene } from "./languesDUnePersonne";
+import type { Traducteur } from "./langues";
 import type { SceneState } from "./scene";
 
 /**
@@ -22,6 +23,8 @@ export interface Ecoute {
   entend: Comprehension;
   /** La langue où elle répond ; `null` : elle n'en parle aucune. */
   langue: Parler | null;
+  /** V4-379 : qui traduit entre eux ; `null` : personne, ou ce n'est pas la peine. */
+  par: Traducteur | null;
 }
 
 /** `null` : la question ne se pose pas, tout le monde se comprend. */
@@ -29,7 +32,7 @@ export function ecouteDe(scene: SceneState | null | undefined, pc: string, v: Vi
   const parle = comprisDe(scene, pc, v);
   if (!scene || parle === null) return null;
   const langue = languesDuPresent(scene, v)[0]?.parler ?? null;
-  return { parle, entend: scene.langues?.[pc]?.sort && langue ? "fluent" : parle, langue };
+  return { parle, entend: scene.langues?.[pc]?.sort && langue ? "fluent" : parle, langue, par: traducteurEntre(scene, pc, v) };
 }
 
 export const peutLuiParler = (e: Ecoute | null): boolean => e?.parle !== "none";

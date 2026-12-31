@@ -125,6 +125,40 @@ Trois moteurs d'exécution sont à départager dans V4-367 :
 - **OpenVINO GenAI lancé par l'app**, la bibliothèque essayée ici, embarquée dans l'app installée. Rien d'autre à installer, mais un module natif de plus dans l'installateur.
 - **stable-diffusion.cpp** (`sd-server`, licence MIT), un seul exécutable qui ouvre aussi les modèles récents. Trop lent sur processeur dans cet essai ; à réessayer avec la puce graphique. Sur Iris Xe, un défaut connu demande l'option `--diffusion-fa`.
 
+## 7. Les espèces : ce qui rend un portrait fidèle (essai du 31 décembre)
+
+Demande de l'auteur : des portraits fidèles aux espèces de Donjons et Dragons. Onze espèces essayées (humain, elfe, drow, nain, halfelin, gnome, orc, drakéide, tieffelin, aasimar, goliath), deux genres, deux graines, trois modèles, environ 130 portraits de 512×512 en 6 secondes chacun. Planches dans les fichiers du projet, `generateur-d-images/especes-*.jpg` ; les consignes exactes sont dans `especes.py` et `affine.py` du même dossier.
+
+**Trois façons d'écrire la consigne, sur SDXL Turbo.**
+
+| Façon | Exemple | Résultat |
+|---|---|---|
+| Le nom seul | « dwarf blacksmith » | L'espèce est là, mais le modèle prend son cliché : toujours un homme, le gnome de jardin, la barbe blanche |
+| La description sans le nom | « a very short stocky woman with a wide square face… » | L'espèce disparaît : on obtient des humains, sauf les cornes |
+| **Le nom, le genre, puis les traits** | « female dwarf blacksmith, short and stocky, wide square face, big nose, thick braided red hair… » | La meilleure : l'espèce, le genre et la plupart des traits |
+
+**Par espèce, avec la troisième façon.**
+
+| Espèce | Tenue | Ce qu'il faut écrire, ce qui résiste |
+|---|---|---|
+| Humain, elfe, drow, tieffelin | Bonne | Elfe : « long pointed ears clearly visible », cheveux « behind the ears ». Tieffelin : « skin entirely deep crimson red », sinon la peau reste humaine |
+| Nain | Bonne | « short and stocky, wide square face, big nose, broad shoulders, half-body shot ». La petite taille ne se voit pas dans un buste |
+| Orc | Bonne après réglage | Écrire « hornless », sinon des cornes poussent une fois sur deux. Pour une femme, « woman, feminine face ». Les défenses restent discrètes |
+| Gnome | Moyenne | Écrire « bare head without hat » pour sortir du gnome de jardin. La couleur de la barbe est souvent ignorée |
+| Halfelin | Moyenne | Ne jamais écrire « the size of a child » : le modèle peint un enfant. Écrire l'âge et « mature adult face, hobbit ». Le résultat se lit comme une personne humaine joviale |
+| Drakéide | Bonne sans genre, mauvaise avec | « dragonborn, humanoid dragon head, scales, reptile snout, no hair ». Avec « female », le modèle peint un visage humain sous des écailles : ne pas écrire le genre |
+| Aasimar | Moyenne | « glowing golden halo ring floating above the head » donne le halo. Le mot « angel » ajoute des ailes. Les yeux lumineux ne viennent pas |
+| Goliath | Faible | Le crâne nu et les marques viennent, la peau grise jamais |
+
+**Les deux autres modèles sont moins bons ici.** SDXL Lightning peint des nains et des halfelins enfants et ajoute des cornes partout. SD 1.5 LCM donne des visages lisses et jeunes à tout le monde, un bambin pour le halfelin, et rate le drakéide.
+
+**Ce que cela change pour la consigne du moteur (V4-368).**
+
+- Une **fiche de mots par espèce** : le nom anglais, les mots qui la font venir, les mots à ne pas écrire. Elle se règle à l'essai, espèce par espèce, et les lignages (elfe des bois, drow) ont la leur.
+- L'ordre : espèce et genre d'abord, métier, puis les traits tirés par le moteur, du plus distinctif au moins distinctif.
+- La même consigne avec une autre graine change beaucoup le résultat. Tirer deux à quatre essais et garder le premier par défaut, avec un bouton « Refaire », rattrape la plupart des ratés.
+- Une espèce maison, sans nom connu du modèle, ne viendra que par ses traits : elle sera moins fidèle. Un complément de style (LoRA) par espèce serait la suite, plus tard.
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu

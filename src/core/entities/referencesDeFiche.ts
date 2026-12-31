@@ -1,5 +1,6 @@
 import { zCharacterBlockData } from "../schemas/blocks/character";
 import { zInventoryBlockData } from "../schemas/blocks/inventory";
+import { zLanguageBlockData } from "../schemas/blocks/language";
 import { zPlaceFindsBlockData, zSpeciesBlockData } from "../schemas/blocks/nature";
 import { zSpellcastingBlockData } from "../schemas/blocks/spellcasting";
 import type { BlockReference } from "../schemas/blocks/reference";
@@ -37,6 +38,9 @@ export function referencesDeFiche(blockType: string, data: unknown): { ruleKeys:
   } else if (blockType === "species") {
     const parsed = zSpeciesBlockData.safeParse(data);
     if (parsed.success) for (const f of parsed.data.finds) refs.push(f.place);
+  } else if (blockType === "language") {
+    const parsed = zLanguageBlockData.safeParse(data);
+    if (parsed.success) for (const h of parsed.data.heard) refs.push(h.place);
   } else if (blockType === "place_finds") {
     const parsed = zPlaceFindsBlockData.safeParse(data);
     if (parsed.success) for (const e of parsed.data.entries) if (e.page) refs.push(e.page);

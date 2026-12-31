@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comprisIci, joursDeLaLangue, langueEntreSoi, languesTenues, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci } from "./langues";
+import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesTenues, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci, traducteurDe } from "./langues";
 import type { SceneState } from "./scene";
 import { comprend, parlersDIci, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -13,7 +13,7 @@ const soeur: Parler = { key: "c-soeur", name: "Haut-Granois", from: "c-grane" };
 const elfe: Parler = { key: "c-elfe", name: "Ael'or" };
 
 const ville = (languages?: ParlersDeVille): SettlementBlockData => ({ population: 5_000, history_present: { ...(languages ? { languages } : {}), ancestry: { seed: 1, peoples: [{ key: "c-vrie", share: 80, climate: null }, { key: "c-elfe", share: 20, climate: null, species: "elf" }] } } }) as unknown as SettlementBlockData;
-const scene = (page: ParlersDeVille | undefined, l: object = {}): SceneState => ({ locationId: "m", time: { day: 10, hour: 9, minute: 0 }, life: { locationId: "m", cityId: "v", settlement: ville(page) }, langues: { pj: { origine: granois, choisies: [], regles: [], dites: [], ...l } } }) as unknown as SceneState;
+const scene = (page: ParlersDeVille | undefined, l: object = {}): SceneState => ({ locationId: "m", present: [], sketches: [], time: { day: 10, hour: 9, minute: 0 }, life: { locationId: "m", cityId: "v", settlement: ville(page) }, langues: { pj: { origine: granois, choisies: [], regles: [], dites: [], ...l } } }) as unknown as SceneState;
 const pc = "pj";
 
 describe("ce qu'on comprend d'une langue", () => {
@@ -24,6 +24,14 @@ describe("ce qu'on comprend d'une langue", () => {
   });
   it("une ville dit chaque langue une fois, celle des gens d'abord", () => {
     expect(parlersDIci({ people: vrien, trade: granois, court: vrien, others: [granois, elfe] }).map((x) => x.key)).toEqual(["c-vrie", "c-grane", "c-elfe"]);
+  });
+});
+
+describe("une langue née de deux autres (V4-381)", () => {
+  it("se comprend à demi depuis chacune de ses mères, et inversement", () => {
+    const parler: Parler = { key: "langue:7", name: "Vorane", from: "c-grane", mix: "c-vrie" };
+    for (const mere of [granois, vrien]) expect([comprend(parler, [mere]), comprend(mere, [parler])]).toEqual(["half", "half"]);
+    expect(comprend(parler, [elfe])).toBe("none");
   });
 });
 
@@ -51,6 +59,13 @@ describe("ce qu'il parle", () => {
     expect(languesAChoisir(s.langues![pc]!, page)).toBe(2);
     expect(languesAChoisir({ ...s.langues![pc]!, choisies: [vrien] }, page)).toBe(1);
   });
+  it("une langue savante morte ne s'entend nulle part : il la sait quand même, et ne l'a pas à choisir (V4-381)", () => {
+    const page: ParlersDeVille = { people: vrien, scholarly: [{ rule: "elvish", key: "c-elfe", name: "Ael'or", dead: 640 }] };
+    const s = scene(page, { regles: ["elvish"] });
+    expect(languesConnues(s, pc)).toEqual([granois, { ...elfe, dead: 640 }]);
+    expect(languesAChoisir(s.langues![pc]!, page)).toBe(0);
+    expect(languesConnues(scene(page, { regles: ["orc"] }), pc)).toEqual([granois]);
+  });
   it("en route, on lui sait encore ses langues", () => {
     const s = { ...scene({ people: vrien }), life: undefined } as unknown as SceneState;
     expect(languesConnues(s, pc)).toEqual([granois]);
@@ -71,6 +86,39 @@ describe("ce qu'il comprend ici", () => {
     expect(comprisIci({ ...loue(10), life: { ...loue(10).life!, cityId: "ailleurs" } }, pc)).toBe("none");
     expect(comprisIci(scene({ people: vrien }, { sort: "speaks" }), pc)).toBe("fluent");
     expect(comprisIci(scene({ people: vrien }, { sort: "understands" }), pc)).toBe("none");
+  });
+});
+
+describe("qui traduit (V4-379)", () => {
+  const lesDeux = { langues: [vrien, granois] };
+  const avec = (x: { gages?: boolean; ami?: boolean; ici?: boolean; suite?: object; page?: ParlersDeVille }): SceneState =>
+    ({
+      ...scene(x.page ?? { people: vrien }, { suite: x.suite ?? { odo: { ...lesDeux, groupe: "merchants" }, lia: lesDeux } }),
+      sketches: [],
+      present: x.ici === false ? [] : [{ entityId: "odo" }, { entityId: "lia" }],
+      ...(x.gages ? { gages: { pj: [{ entityId: "odo", nom: "Odo", tache: "traduire", parJourCp: 200, depuis: 9, payeJusqua: 9 }] } } : {}),
+      ...(x.ami ? { compagnies: { pj: { membres: [{ entityId: "lia", nom: "Lia" }] } } } : {}),
+    }) as unknown as SceneState;
+  it("l'interprète à ses gages ouvre la moitié, tant qu'il est là", () => {
+    expect(traducteurDe(avec({ gages: true }), pc, ["c-vrie"])).toEqual({ sorte: "interprete", id: "odo", nom: "Odo", groupe: "merchants" });
+    expect(comprisIci(avec({ gages: true }), pc)).toBe("half");
+    expect(comprisIci(avec({ gages: true, ici: false }), pc)).toBe("none");
+    expect(comprisIci(avec({}), pc)).toBe("none");
+  });
+  it("il faut parler les deux langues", () => {
+    expect(traducteurDe(avec({ gages: true }), pc, ["c-elfe"])).toBeNull();
+    expect(comprisIci(avec({ gages: true, suite: { odo: { langues: [vrien, elfe] } } }), pc)).toBe("none");
+  });
+  it("on n'engage que quelqu'un dont une langue s'entend ici, et son groupe vient d'elle", () => {
+    const page: ParlersDeVille = { people: vrien, trade: granois, court: elfe };
+    expect(langueDUnInterprete(scene(page), pc)).toEqual(granois);
+    expect(langueDUnInterprete(scene({ people: vrien, others: [elfe] }), pc)).toBeNull();
+    expect([groupeDeLaLangue(page, "c-grane"), groupeDeLaLangue(page, "c-elfe"), groupeDeLaLangue(page, "c-fille")]).toEqual(["merchants", "power", null]);
+  });
+  it("une nouvelle portée dans la langue d'ici lui parvient par qui traduit", () => {
+    const nouvelle = [[{ voix: "market", langue: "c-vrie" }], { id: "n", voix: "market" }] as const;
+    expect(parvientIci(avec({ gages: true }), pc, ...nouvelle)).toBe(true);
+    expect(parvientIci(avec({}), pc, ...nouvelle)).toBe(false);
   });
 });
 
@@ -137,8 +185,10 @@ describe("apprendre et dire", () => {
     expect([joursDeLaLangue(s, pc, { key: "c-fille", name: "Bas-Granois" }), joursDeLaLangue(s, pc, vrien)]).toEqual([25, 50]);
   });
   it("lit l'interprète qu'il engage et la langue qu'il connaît", () => {
-    expect(paroleDesLangues("J'engage un interprète pour 3 jours.")).toEqual({ quoi: "interprete", jours: 3 });
-    expect(paroleDesLangues("Je paie l'interprète")).toEqual({ quoi: "interprete", jours: 1 });
+    expect(paroleDesLangues("J'engage un interprète pour 3 jours.")).toEqual({ quoi: "interprete" });
+    expect(paroleDesLangues("Je paie l'interprète")).toEqual({ quoi: "interprete" });
+    expect(paroleDesLangues("J'engage Mabelle comme interprète.")).toEqual({ quoi: "interprete" });
+    for (const x of ["Je remercie mon interprète.", "Je congédie l'interprète.", "Je me passe de mon interprète."]) expect(paroleDesLangues(x), x).toEqual({ quoi: "remercie" });
     const p = paroleDesLangues("Je connais la langue du peuple d'Ael'or depuis l'enfance.");
     expect(p?.quoi === "connait" && langueNommee([vrien, elfe], p.nom)).toEqual(elfe);
     for (const x of ["Je parle à l'interprète.", "Je parle de la langue des Vriens.", "Je prends une chambre pour 3 jours."]) expect(paroleDesLangues(x), x).toBeNull();

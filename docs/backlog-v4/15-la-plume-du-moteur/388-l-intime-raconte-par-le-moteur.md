@@ -15,11 +15,13 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **À faire.**
 - Reconnaître, par le lexique fermé, une échelle de gestes : regard et compliment appuyé, cour, contact, baiser, déclaration, invitation, nuit ensemble. Rien de ce qui est tapé n'est recopié.
 - Décider la réponse dans le noyau, sans dé caché de plus que ceux de V4-49 : attirance, relation, orientation, engagement en cours, pudeur, usages du lieu, témoins présents, attitude. Quatre issues fermées : accueille, tempère (« pas ici », « pas encore »), refuse, s'offense. Un refus est toujours respecté par le récit ; insister est un geste hostile, avec ses conséquences (réputation, loi de la ville).
+- **Une scène est une suite de demandes et de réponses** (référence de ton donnée par l'auteur le 31 décembre 2026). Chaque étape (approche, se dévêtir, caresses, actes, jouissance, après) se propose et s'accorde à voix haute : le moteur décide la réponse à chaque étape, pas une fois pour toutes. La personne en face peut accepter, ralentir, refuser, ou proposer autre chose ; la scène s'arrête où elle s'arrête, sans conséquence hostile. Cela donne de la parole à écrire, donc moins de redite.
+- Prévoir les cases d'une scène à plus de deux personnes, et celles d'un accessoire tiré de l'inventaire ou du lieu.
 - Les PNJ aussi peuvent prendre l'initiative envers le personnage, selon les mêmes règles (symétrie PJ et PNJ).
 - Donner à la plume des faits typés : qui, quel geste, quelle issue, où, devant qui, et pour la nuit les étapes (approche, dévêtir, étreinte, acte, après). Les corps se disent d'après la fiche (traits, espèce, ce qui est porté) ; l'anatomie d'une personne vient de sa fiche, jamais d'un tirage au moment d'écrire.
 - Brancher `ton_intime` sur la plume : `modest` s'arrête au seuil et reprend au matin ; `romantic` dit la scène par le sentiment et le geste ; `raw` dit les actes et les corps par leur nom. `scenes_intimes` éteint : le geste est reconnu, l'issue est dite en une phrase, rien de plus.
 - Les suites : ressentis, lien, rumeur selon les témoins et les usages, jalousie d'un conjoint (V4-238), grossesse possible si V4-387 le prévoit.
-- Les tournures du ton `raw` les plus explicites se chargent aussi depuis `data/personnel/` (hors Git), pour que l'auteur écrive ou complète lui-même ce niveau (voir V4-389).
+- Le ton `raw` a deux niveaux de tournures : le direct, et le plus explicite, que l'auteur fournit (voir V4-389). Le second a son fichier et son réglage, et se replie sur le premier quand il manque une tournure.
 
 **Garde-fous, non négociables.** Adultes seulement, par la règle de V4-49, vérifiée dans le noyau et par un test. Consentement décidé par le moteur avant toute phrase ; aucune tournure ne raconte un acte que l'issue n'a pas accordé. Rien n'est envoyé à qui n'a pas le réglage (règle 5).
 

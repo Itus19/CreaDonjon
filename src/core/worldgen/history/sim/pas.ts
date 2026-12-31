@@ -345,6 +345,8 @@ export interface AvancementDuCalcul {
   debut: number;
   fin: number;
   parGenre: Record<string, number>;
+  /** V4-266 — l'essai en cours, quand un présent libre a dû être rejoué (à partir de 2 ; un de plus que les essais permis : le présent de la carte). */
+  essai?: number;
 }
 
 /** Les années entre deux avancements. */
@@ -363,12 +365,15 @@ export function runSimulation(world: AbstractWorld, options: SimulationOptions):
 }
 
 /** La même simulation, rendue siècle par siècle (V3.2-197) : même résultat que `runSimulation`. */
-export function* runSimulationParSiecles(world: AbstractWorld, options: SimulationOptions): Generator<AvancementDuCalcul, Simulation> {
+export function* runSimulationParSiecles(carte: AbstractWorld, options: SimulationOptions): Generator<AvancementDuCalcul, Simulation> {
+  // V4-266 : au présent libre, rien n'impose une guerre datée entre deux États qui ont pu tomber.
+  const world: AbstractWorld = carte.presentLibre ? { ...carte, anchors: [] } : carte;
   const { years } = options;
   if (!Number.isInteger(years) || years < 10 || years > 2_000) {
     throw new RangeError("La durée simulée doit être un entier de 10 à 2 000 ans");
   }
   const actives = new Set(options.couches ?? COUCHES);
+  if (world.presentLibre) actives.delete("convergence");
   const monde = indexerMonde(world);
   // V4-40 : dans le passé, la terre dit ce que chaque ville nourrit ; les villes du départ le savent déjà.
   const planTerres = actives.has("terres") ? planDesTerres(world, monde, years, debutDeLaConvergence(world.presentYear, years)) : null;
@@ -414,6 +419,9 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
     ctx.travailPopulation.refonder = true;
     ctx.travailReligions.convergence = tc.debut;
     ctx.travailPuissances.convergence = tc.debut;
+  } else if (world.presentLibre) {
+    sansConvergence(ctx);
+    ctx.travailPolitique.libre = true;
   }
 
   const startYear = state.startYear;
@@ -463,7 +471,8 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     population: (id) => state.population.pop[indiceDe.get(id) ?? -1] ?? 0,
     estCapitale: (id) => state.states.some((s) => s.founded && s.capitalSiteId === id),
     estCite: (id) => cites.has(id),
-    etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
+    // V4-266 : au présent libre, nul État n'est promis au présent ; tous pèsent autant.
+    etatDeLaCarte: (id) => world.presentLibre === true || etatsDeLaCarte.has(id),
   };
   const tReligions = travailReligions(world, monde, state);
   const tMoeurs = travailMoeurs(monde, state);
@@ -529,6 +538,7 @@ function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCaus
 function sansConvergence(ctx: Context): void {
   ctx.travailPolitique.convergence = Infinity;
   ctx.travailPolitique.stricte = Infinity;
+  ctx.travailPolitique.libre = false;
   ctx.travailPopulation.convergence = Infinity;
   ctx.travailPopulation.stricte = Infinity;
   ctx.travailPopulation.reglement = Infinity;

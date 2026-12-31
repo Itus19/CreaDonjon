@@ -74,6 +74,8 @@ export const seTrouve = (degre: DegreDeLOmbre): boolean => DD_DU_DEGRE[degre] !=
 /** Ce que le mauvais nom ouvre, et ce que le bon ouvre : on ne se fie pas aux mêmes gens pour un trafic et pour une foi. */
 const AFFAIRES: ReadonlySet<GenreDInterdit> = new Set(["goods", "substance", "vice"]);
 export const genreDuBan = (ban: string): GenreDInterdit => ban.slice(0, ban.indexOf(":")) as GenreDInterdit;
+/** Un trafic, un vice : ce dont vivent ceux qui parlent argot (V4-383). */
+export const estUneAffaire = (ban: string): boolean => AFFAIRES.has(genreDuBan(ban));
 const cleDuBan = (ban: string): string => ban.slice(ban.indexOf(":") + 1);
 
 /** Une personne sur trois se fie à qui elle ne connaît pas : toujours la même (V4-326). */

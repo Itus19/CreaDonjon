@@ -9,7 +9,7 @@ import type { Cause } from "./journal";
 import { finirUnCorps, fonderUnCorps } from "./maisons";
 import type { MondeSim } from "./monde";
 import { rompre } from "./pactes";
-import { changerDeMaitre, type TravailPolitique } from "./politique";
+import { changerDeMaitre, type TravailPolitique, peutDisparaitre } from "./politique";
 import { religionPremiere } from "./religions";
 import { pille } from "./territoires";
 import { troubleDeLEtat } from "./trones";
@@ -77,7 +77,7 @@ export function stepLigues(state: WorldSimState, year: number, graine: number, m
     }
     if (state.states[garde]!.reignOrdinal - c.regne! < REGNES_POUR_SE_FONDRE || year >= tp.convergence) continue;
     // Un État de la carte doit vivre encore au présent : c'est l'autre qui se fond en lui ; deux États de la carte restent deux pays.
-    const [reste, fondu] = state.states[autre]!.passe ? [garde, autre] : state.states[garde]!.passe ? [autre, garde] : [garde, -1];
+    const [reste, fondu] = peutDisparaitre(state, autre, tp) ? [garde, autre] : peutDisparaitre(state, garde, tp) ? [autre, garde] : [garde, -1];
     if (fondu < 0) continue;
     for (let i = 0; i < maitre.length; i++) if (maitre[i] === fondu && state.sites[i]!.founded) changerDeMaitre(state, i, reste, year, tp);
     if (g.suzerain[reste] === fondu) g.suzerain[reste] = -1;

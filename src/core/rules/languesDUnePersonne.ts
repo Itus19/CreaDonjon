@@ -4,7 +4,7 @@ import { AMES_D_UNE_VILLE_DE_NEGOCE, METIERS_DE_CHARGE, METIERS_DE_LA_FOI, METIE
 import { deriveSeed } from "../worldgen/seed";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { nomsDesLangues, languesNommees } from "./influence";
-import { aUnInterprete, ceQuIlComprend, languesConnues, nommeLaLangue, pageDesLangues } from "./langues";
+import { ceQuIlComprend, languesConnues, nommeLaLangue, pageDesLangues, passePar, traducteurDe, type Traducteur } from "./langues";
 import { LE_COMMUN, langueDesRegles, parlerDeLEspece, parlerDesRegles, SRD_LANGUAGES } from "./languesDesRegles";
 import type { SceneState } from "./scene";
 import { gensDevantLui, gensDuLieu, graineCalculee } from "./sceneLife";
@@ -125,12 +125,26 @@ function laPersonne(scene: SceneState, v: VisDansLaScene): PersonneQuiParle {
 
 /** Les langues d'une personne de la scène ; vide là où tout le monde se comprend, et en route. */
 export function languesDuPresent(scene: SceneState, v: VisDansLaScene): LangueParlee[] {
-  return pageDesLangues(scene) && !scene.voyage ? languesDeLaPersonne(laPersonne(scene, v), scene.life!.settlement) : [];
+  if (!pageDesLangues(scene) || scene.voyage) return [];
+  // V4-379 : qui suit le personnage garde ses langues d'une ville à l'autre.
+  const suite = Object.values(scene.langues ?? {}).find((l) => l.suite?.[v.id])?.suite?.[v.id];
+  return suite ? suite.langues.map((parler) => ({ parler, force: "fluent" })) : languesDeLaPersonne(laPersonne(scene, v), scene.life!.settlement);
 }
 
 function entre(scene: SceneState, pc: string, siennes: readonly LangueParlee[]): Comprehension {
   if (scene.langues?.[pc]?.sort === "speaks" && siennes.length > 0) return "fluent";
-  return meilleure([...siennes.map((l) => pire(l.force, ceQuIlComprend(scene, pc, l.parler))), ...(aUnInterprete(scene, pc) && siennes.length > 0 ? (["half"] as const) : [])]);
+  const direct = enDirect(scene, pc, siennes);
+  const par = direct === "fluent" ? null : traducteurDe(scene, pc, siennes.map((l) => l.parler.key));
+  return par && siennes.length > 0 ? meilleure([direct, passePar(par)]) : direct;
+}
+
+const enDirect = (scene: SceneState, pc: string, siennes: readonly LangueParlee[]): Comprehension => meilleure(siennes.map((l) => pire(l.force, ceQuIlComprend(scene, pc, l.parler))));
+
+/** V4-379 — qui traduit entre lui et cette personne ; `null` : ils se comprennent sans personne, ou pas du tout. */
+export function traducteurEntre(scene: SceneState, pc: string, v: VisDansLaScene): Traducteur | null {
+  const siennes = languesDuPresent(scene, v);
+  if (siennes.length === 0 || scene.langues?.[pc]?.sort || enDirect(scene, pc, siennes) !== "none") return null;
+  return traducteurDe(scene, pc, siennes.map((l) => l.parler.key));
 }
 
 /**

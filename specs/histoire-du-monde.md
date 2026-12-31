@@ -1948,7 +1948,7 @@ Rien d'autre ne change : les couches, leurs taux et leurs causes restent ceux d'
 
 ### 34.3 Trois options
 
-Aucune n'est mesurée : les tailles sont celles des tickets, et le nombre d'événements de règlement d'Anteau reste à compter (première mesure de V4-266).
+Aucune n'est mesurée : les tailles sont celles des tickets. Ce que l'on retire est compté : sur Anteau, 90 événements de règlement dans les dix dernières années d'une histoire de 300 ans (67 traités, 19 chutes d'États, 4 capitales déplacées), 11 au bout de 2 000 ans.
 
 | | **A. Le présent libre, départ inchangé** (recommandée) | **B. Le présent libre, départ de rien** | **C. La convergence allégée** |
 |---|---|---|---|
@@ -1961,41 +1961,45 @@ Aucune n'est mesurée : les tailles sont celles des tickets, et le nombre d'év�
 
 **L'auteur a retenu A le 31 décembre.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
 
-### 34.4 Ce que l'écran doit redessiner
+### 34.4 Ce que l'écran redessine
 
-- **Les frontières** : au présent libre, l'État d'une cellule n'est plus celui que la carte générée a écrit. La carte du présent se dessine **par la fonction qui dessine déjà une année passée** (`carteADate`), appelée à l'année du présent. Aucun dessin nouveau.
+- **Les frontières** : au présent libre, la géométrie gardée reste celle de la carte générée ; la vue du présent (`mapViewOf`) donne chaque cellule au maître de la ville vivante la plus proche, par la fonction qui dessine déjà une année passée (`frontieres.ts`). Le dessin suit donc aussi l'histoire d'après le présent. Aucun dessin nouveau.
 - **Les noms et les capitales** : ceux de l'histoire. Un État né en chemin porte le nom que l'histoire lui a donné.
-- **Les villes** : un site vide au présent est une ruine, dessinée comme les ruines d'aujourd'hui.
-- **Le wiki** : les pages des États, des villes et des fois naissent du présent de l'histoire, pas de la carte générée. La page d'un État de la carte qui est tombé est une page d'État disparu.
-- **La carte générée d'origine** n'est pas perdue : c'est la carte de l'an zéro, que l'écran des dates sait déjà montrer.
+- **Les villes** : une ville vide au présent est une ruine, dessinée comme les ruines d'aujourd'hui ; un emplacement libre où l'on vit est une ville de plus, reliée par son sentier (le sentier compte pour le voyage, il ne se dessine pas).
+- **Le wiki** : les pages des États et des villes naissent du présent de l'histoire, pas de la carte générée. La page d'un État de la carte qui est tombé est une page d'État disparu. Ont leur page dès la création : les capitales, et autant d'autres grandes villes que la carte en montrait.
+- **Le peuple d'une ville** reste, dans le monde abstrait, celui qui l'a nommée (la langue des noms en vient) ; qui y vit aujourd'hui se lit dans le résumé, et de là dans les parts de sa page. Sa foi est la religion de la carte dont descend celle que la ville suit.
+- **La carte générée d'origine** n'est montrée nulle part : l'histoire ne part pas d'elle, mais de quelques villes et de leurs premiers États, et l'écran des dates montre ces années-là. Seules ses terres sont gardées.
 
 ### 34.5 Les fourchettes du banc, sans convergence
 
-Un monde ne doit **ni se vider ni se figer**. Sept invariants, joués dans les deux modes (carte importée : convergence ; carte générée : présent libre). Les bornes sont des propositions, à régler sur dix graines.
+Un monde ne doit **ni se vider ni se figer**. Sept invariants, joués dans les deux modes (carte importée : convergence ; carte générée : présent libre) : thèmes « présent » et « présent libre » du banc, `sim/coherence/present.ts`. Les bornes, proposées en décembre, sont **réglées le 31 décembre** sur dix cartes tirées par le générateur de l'app (300 et 1 000 ans) et dix graines d'Anteau (300 ans), réglages simples ; les trente mondes les tiennent.
 
-| Invariant | Borne proposée |
-|---|---|
-| la population totale au présent | entre 0,4 et 2,5 fois celle de l'an zéro |
-| les États vivants | deux au moins ; entre la moitié et le double de ceux de l'an zéro |
-| le plus grand État | pas plus de sept villes sur dix |
-| les villes qui ont changé de maître dans les deux derniers siècles | entre une sur dix et sept sur dix |
-| les sites en ruine | pas plus d'un sur trois |
-| les événements de règlement dans les dix dernières années | **aucun** |
-| les faits des deux derniers siècles qui ont une cause au journal | tous |
+| Invariant | Borne proposée | Borne retenue | Mesuré |
+|---|---|---|---|
+| la population totale au présent, sur celle de la carte | 0,4 à 2,5 | **un tiers** à 2,5 | 0,40 à 0,81 |
+| les États vivants | deux au moins ; de la moitié au double de ceux de la carte | deux au moins, la moitié au moins de ceux de la carte ; **au plus un pour cinq villes vivantes** | un pour 7 à un pour 30 |
+| le plus grand État | sept villes sur dix au plus | la même | 11 à 46 % |
+| les villes qui ont changé de maître en deux siècles | 10 à 70 % | 10 à **85 %** | 31 à 79 % |
+| les sites en ruine, sur ceux qui ont vécu | un sur trois au plus | la même | 5 % au plus |
+| les événements de règlement des dix dernières années | aucun | aucun (sans objet quand la carte dit le présent) | aucun |
+| les faits des deux derniers siècles sans cause au journal | aucun | aucun | aucun |
 
-**Le garde-fou du pire monde.** Sur dix graines, la plus mauvaise doit encore tenir les deux premiers invariants. Et à la création d'une partie, un monde qui sort des bornes n'est pas livré tel quel : l'histoire est rejouée avec la graine suivante (trois essais au plus, de façon déterministe), et l'écran dit ce qui a été fait. Au troisième échec, le monde est livré avec la convergence, et le dit.
+**Pourquoi le double des États ne tient pas.** L'histoire part de vingt-cinq à cinquante États (trente et un sur Anteau, dont la carte en montre neuf), et la convergence faisait tomber les surnuméraires à la fin. Sans elle, il en reste de trente à cent vingt-cinq, dont une bonne part de cités d'une ou deux villes. C'est le monde que la simulation a toujours raconté dans son passé ; on juge donc son morcellement, pas le nombre qu'un générateur avait dessiné. Aucun taux n'a bougé.
+
+**Le garde-fou du pire monde.** À la création d'une partie, un monde qui sort des bornes n'est pas livré tel quel : l'histoire est rejouée avec la graine suivante (trois essais au plus, de façon déterministe ; la graine retenue devient celle du monde), et l'écran dit ce qui a été fait, pendant le calcul et avant d'entrer dans la partie. Au troisième échec, le monde est livré avec la convergence, et le dit. Avec tous les réglages vivants, plus remuants, deux cartes sur dix demandent un second essai.
 
 ### 34.6 Les parties déjà commencées, et le réglage
 
 - **Rien ne change pour une partie existante.** Le drapeau `presentLibre` est écrit dans le monde abstrait à sa création ; absent, la convergence tourne comme aujourd'hui, et le journal est le même à l'octet près.
-- **Une carte importée garde toujours la convergence** (choix H1) : son présent a été dessiné.
-- **Une carte générée** reçoit un réglage à l'écran « Nouvelle partie », `present` : `carte` (le comportement d'aujourd'hui) ou `histoire`. On recommande `histoire` comme valeur proposée pour une carte générée, une fois V4-266 passé au banc ; d'ici là, `carte`.
+- **Une carte importée garde toujours la convergence** (choix H1) : son présent a été dessiné. Le drapeau ne se lit jamais dans un fichier.
+- **Une carte générée** reçoit un réglage à l'écran « Nouvelle partie », « Le monde d'aujourd'hui » : « Né de l'histoire » (d'office, le banc tient) ou « Celui de la carte ».
 - Ce réglage ne se change pas en cours de partie : il décide de l'histoire entière.
+- **Trois choses de plus que prévu ne regardent plus la carte**, parce qu'elles supposaient son présent : les guerres datées de la carte (elles nomment des États qui ont pu tomber), le glissement des terres vers les tailles de la carte, et l'immortalité des États de la carte avant le présent. Après le présent, les États du monde ne disparaissent pas, comme dans toute partie.
 
 ### 34.7 Le poids, le code, les sources
 
-- **Le poids** : rien de plus. Un drapeau dans le monde abstrait ; l'instantané et le résumé gardent leur taille.
-- **Le temps** : une couche de moins à passer dans la fenêtre ; non mesuré.
+- **Le poids** : un drapeau dans le monde abstrait, mais plus d'États et de villes, donc plus de pages à la création : de 68 à 138 et de 120 à 278 fiches sur deux cartes essayées, et 12 à 23 % d'octets en plus à l'import (une seule fois).
+- **Le temps** : une histoire de 300 ans se calcule un quart à un tiers plus vite (4 à 6 s au lieu de 5 à 9, machine de Claude) ; un essai de plus la double.
 - **Aucune couche nouvelle** : une couche est sautée.
 - **Le code** : V4-266, d'après les lignes directrices écrites dans ce ticket. Il attend le oui de l'auteur et un banc qui retient (V4-264).
 - **Les sources** : aucune. Les bornes du §34.5 sont des **choix maison**, à régler.

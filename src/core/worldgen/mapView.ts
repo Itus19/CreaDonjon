@@ -1,5 +1,6 @@
 import { COORD_SCALE, type MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
 import type { SettlementZone } from "../schemas/blocks/settlement";
+import { maitresDesCellules } from "./frontieres";
 import type { AbstractWorld } from "./world";
 
 /**
@@ -55,7 +56,7 @@ export interface MapView {
   coasts: { kind: "land" | "lake"; closed: boolean; vertices: number[] }[];
   sites: MapViewSite[];
   states: { id: string; name: string }[];
-  /** V3.2-198 — la carte à une date (MJ) : les villes de la carte en ruine cette année-là, dessinées en croix. */
+  /** V3.2-198 — la carte à une date (MJ) : les villes de la carte en ruine cette année-là, dessinées en croix ; V4-266 : celles du présent, au présent libre. */
   ruines?: { name: string; x: number; y: number }[];
   /** V3.2-198 — teinter les terres de chaque État (la carte à une date). */
   teintes?: boolean;
@@ -81,9 +82,24 @@ function runs<T>(items: readonly T[], keep: (item: T) => boolean, closed: boolea
   return out;
 }
 
+/**
+ * V4-266 — la carte d'un présent libre : la géométrie garde les frontières de
+ * la carte générée ; celles du présent se lisent dans le monde, et une ville
+ * vide devient une ruine.
+ */
+function auPresentDeLHistoire(geo: MapGeometryBlockData, world: AbstractWorld): { geo: MapGeometryBlockData; ruines: MapGeometryBlockData["sites"] } {
+  const villes = new Map(world.sites.map((s) => [s.id, s]));
+  const vide = (id: string) => villes.get(id)?.settlement.population === 0;
+  const sites = geo.sites.filter((s) => !vide(s.id));
+  const state = maitresDesCellules(geo.cells, sites.map((s) => ({ x: s.x, y: s.y, maitre: villes.get(s.id)?.stateId ?? null })));
+  return { geo: { ...geo, cells: { ...geo.cells, state }, sites }, ruines: geo.sites.filter((s) => vide(s.id)) };
+}
+
 /** `pages` : la page de chaque ville qui en a une (`generated_world.places`), par identifiant de ville. */
-export function mapViewOf(geo: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge, pages: ReadonlyMap<string, string> = new Map()): MapView {
+export function mapViewOf(geometrie: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge, pages: ReadonlyMap<string, string> = new Map()): MapView {
+  const { geo, ruines: vides } = world.presentLibre ? auPresentDeLHistoire(geometrie, world) : { geo: geometrie, ruines: [] };
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
+  const enRuine = (sites: typeof vides) => (sites.length === 0 ? {} : { ruines: sites.map((s) => ({ name: siteById.get(s.id)?.name ?? s.id, x: s.x, y: s.y })) });
   const toSite = (p: MapGeometryBlockData["sites"][number]): MapViewSite[] => {
     const site = siteById.get(p.id);
     return site ? [{ id: p.id, entityId: pages.get(p.id) ?? null, name: site.name, x: p.x, y: p.y, zone: site.settlement.zone }] : [];
@@ -101,6 +117,7 @@ export function mapViewOf(geo: MapGeometryBlockData, world: AbstractWorld, knowl
       coasts: geo.coasts.map((c) => ({ ...c, closed: true })),
       sites: geo.sites.flatMap(toSite),
       states: world.states.map((s) => ({ id: s.id, name: s.name })),
+      ...enRuine(vides),
     };
   }
 
@@ -166,6 +183,7 @@ export function mapViewOf(geo: MapGeometryBlockData, world: AbstractWorld, knowl
     coasts,
     sites: known.flatMap(toSite),
     states: world.states.filter((s) => knowledge.stateIds.has(s.id)).map((s) => ({ id: s.id, name: s.name })),
+    ...enRuine(vides.filter((s) => knowledge.siteIds.has(s.id))),
   };
 }
 

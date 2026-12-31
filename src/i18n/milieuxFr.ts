@@ -57,6 +57,8 @@ export const direLEpreuve = (e: { acte: Epreuve; montantCp: number }): string =>
 export const MILIEU_FR = {
   trouve: (ban: string, nom: string | null, degre: DegreDeLOmbre, lieu: string | null) =>
     lieu ? `${LE_PERSONNAGE} finit par trouver « ${lieu} » : ${nomDuMilieu(ban, nom)}. Personne n'y répond encore de lui.` : `${LE_PERSONNAGE} finit par trouver ${nomDuMilieu(ban, nom)} : cela vit ${OU_CELA_VIT[degre]}. Personne n'y répond encore de lui.`,
+  trouveParLesMarques: (ban: string, nom: string | null, degre: DegreDeLOmbre, lieu: string | null) =>
+    `Des marques à la craie, en argot des voleurs, mènent ${LE_PERSONNAGE.toLowerCase()} ${lieu ? `à « ${lieu} »` : "à la bonne porte"} : ${nomDuMilieu(ban, nom)}${lieu ? "" : `, ${OU_CELA_VIT[degre]}`}. Deux mots d'argot, et on le tient pour quelqu'un du métier.`,
   presente: (ban: string, nom: string | null, par: string, desSiens: boolean) => `${par} mène ${LE_PERSONNAGE.toLowerCase()} et le présente : ${nomDuMilieu(ban, nom)}.${desSiens ? " On a reconnu quelqu'un des siens." : ` ${par} répond de lui.`}`,
   epreuve: (e: { acte: Epreuve; montantCp: number }) => `Avant de se fier au personnage, on lui demande un acte : ${direLEpreuve(e)}.`,
   epreuveEncore: (e: { acte: Epreuve; montantCp: number }) => `On attend toujours du personnage la même chose : ${direLEpreuve(e)}.`,

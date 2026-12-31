@@ -42,6 +42,8 @@ import IntrigueView from "@/components/blocks/IntrigueView";
 import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import KnownPricesView from "@/components/blocks/KnownPricesView";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
+import { LanguageView } from "@/components/blocks/LanguageView";
+import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
 import { PlaceFindsView, SpeciesView } from "@/components/blocks/NatureViews";
 import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
@@ -670,6 +672,8 @@ export default function PublicBlockView({
       {/* V4-76 : ce que le personnage a trouvé dans la nature ; jamais sur un lien de partage. */}
       {block.blockType === "species" && <SpeciesView data={block.data as unknown as SpeciesBlockData} adresses={adresses} />}
       {block.blockType === "place_finds" && <PlaceFindsView data={block.data as unknown as PlaceFindsBlockData} adresses={adresses} />}
+      {/* V4-382 : une langue entendue ; jamais sur un lien de partage. */}
+      {block.blockType === "language" && <LanguageView data={block.data as unknown as LanguageBlockData} adresses={adresses} hrefBase={hrefBase} vue={block.languageView ?? null} />}
       {block.blockType === "settlement" && <SettlementView data={block.data as unknown as SettlementBlockData} />}
       {/* V3.2-33 : réservé au MJ, la RLS ne l'envoie jamais à un joueur ni à un lien public. */}
       {block.blockType === "regime" && <RegimeView data={block.data as unknown as RegimeBlockData} />}
