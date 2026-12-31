@@ -2994,6 +2994,16 @@
         "wind": "strong wind",
         "gale": "gale"
       },
+      "venu": {
+        "north": "from the north",
+        "northeast": "from the northeast",
+        "east": "from the east",
+        "southeast": "from the southeast",
+        "south": "from the south",
+        "southwest": "from the southwest",
+        "west": "from the west",
+        "northwest": "from the northwest"
+      },
       "saison": {
         "winter": "winter",
         "spring": "spring",

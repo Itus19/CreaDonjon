@@ -71,10 +71,11 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) =>
     types.includes("settlement") ? ids.filter((id) => id === "ville" || id === "ailleurs").map((id) => ({ entity_id: id, block_type: "settlement", data: { population: 5000 } })) : [],
 }));
-vi.mock("@/src/core/schemas/blocks/settlement", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/src/core/schemas/blocks/settlement")>()),
-  zSettlementBlockData: { safeParse: (d: unknown) => ({ success: true, data: d }) },
-}));
+vi.mock("@/src/core/schemas/blocks/settlement", async (importOriginal) => {
+  const vrai = await importOriginal<typeof import("@/src/core/schemas/blocks/settlement")>();
+  // Le monde lit la forme du schéma à son chargement : seule la lecture est imitée.
+  return { ...vrai, zSettlementBlockData: { shape: vrai.zSettlementBlockData.shape, safeParse: (d: unknown) => ({ success: true, data: d }) } };
+});
 vi.mock("@/src/core/worldgen/gameSeed", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/src/core/worldgen/gameSeed")>()),
   settlementForGame: (d: { population: number }) => d,

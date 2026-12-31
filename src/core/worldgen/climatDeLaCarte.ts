@@ -164,6 +164,8 @@ export function traceSurUneRoute(geo: Pick<GeometrieDesRoutes, "kmPerUnit" | "ro
 
 /** Le pays traversé à partir de `km` (compté depuis `from`), jusqu'à l'étape suivante. */
 export interface EtapeDeClimat {
+  /** V5-15 : l'endroit de la carte où ce pays commence. */
+  point: PointDeCarte;
   km: number;
   biome: Biome;
   climate: ClimatDuPoint["climat"];
@@ -180,23 +182,16 @@ function semblables(a: EtapeDeClimat, b: EtapeDeClimat): boolean {
   return a.biome === b.biome && x.coastal === y.coastal && Math.abs(x.mean_temp_c - y.mean_temp_c) < 1 && Math.abs(x.precipitation - y.precipitation) < 5 && Math.abs(x.elevation_m - y.elevation_m) < 100;
 }
 
-/**
- * Les climats traversés le long d'un lien, du départ à l'arrivée. Sur terre,
- * une cellule d'eau (le tracé longe une baie) laisse le pays d'avant.
- * `null` : la carte n'a pas de climat par cellule, ou ne place pas les villes.
- */
-export function climatsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): EtapeDeClimat[] | null {
-  if (!geo.cells.temp || !geo.cells.prec || !geo.climate) return null;
+/** Un point tous les `PAS_KM` du tracé d'un lien, avec sa distance du départ ; `null` si la carte ne place pas les villes. */
+function pointsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): { point: PointDeCarte; km: number }[] | null {
   const trace = traceDuLien(geo, lien);
   if (!trace) return null;
   const totale = longueur(trace);
   if (totale === 0) return null;
-  const etapes: EtapeDeClimat[] = [];
   const pas = Math.max(1, Math.ceil(lien.km / PAS_KM));
-  let derniere = -1;
   let segment = 1;
   let avant = 0;
-  for (let k = 0; k <= pas; k++) {
+  return Array.from({ length: pas + 1 }, (_, k) => {
     const visee = (totale * k) / pas;
     let l = Math.hypot(trace[segment].x - trace[segment - 1].x, trace[segment].y - trace[segment - 1].y);
     while (segment < trace.length - 1 && avant + l < visee) {
@@ -205,13 +200,49 @@ export function climatsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): Et
       l = Math.hypot(trace[segment].x - trace[segment - 1].x, trace[segment].y - trace[segment - 1].y);
     }
     const part = l === 0 ? 0 : Math.min(1, (visee - avant) / l);
-    const point = { x: trace[segment - 1].x + (trace[segment].x - trace[segment - 1].x) * part, y: trace[segment - 1].y + (trace[segment].y - trace[segment - 1].y) * part };
+    return { point: { x: trace[segment - 1].x + (trace[segment].x - trace[segment - 1].x) * part, y: trace[segment - 1].y + (trace[segment].y - trace[segment - 1].y) * part }, km: Math.round(((lien.km * k) / pas) * 10) / 10 };
+  });
+}
+
+/** Au plus tant de gués par tronçon. */
+const GUES_MAX = 8;
+
+/**
+ * V5-15 — où un lien passe une rivière : là où son tracé entre dans les
+ * cellules d'un cours d'eau et en ressort, une fois par rivière. Une ville au
+ * bord de l'eau ne compte pas : on n'en part pas à gué.
+ */
+export function guesDuLien(geo: GeometrieDesRoutes & Pick<MapGeometryBlockData, "rivers">, lien: LienSurLaCarte): number[] {
+  const points = pointsDuLien(geo, lien);
+  if (!points) return [];
+  const rivieres = new Map<number, number[]>();
+  geo.rivers.forEach((r, k) => r.cells.forEach((c) => rivieres.set(c, [...(rivieres.get(c) ?? []), k])));
+  const ici = points.map(({ point }) => rivieres.get(celluleDe(geo, point)) ?? []);
+  const gues = new Map<number, number>();
+  points.forEach(({ km }, k) => {
+    for (const r of ici[k]!) if (!gues.has(r) && !ici[0]!.includes(r) && !ici[ici.length - 1]!.includes(r)) gues.set(r, km);
+  });
+  return [...new Set(gues.values())].sort((a, b) => a - b).slice(0, GUES_MAX);
+}
+
+/**
+ * Les climats traversés le long d'un lien, du départ à l'arrivée. Sur terre,
+ * une cellule d'eau (le tracé longe une baie) laisse le pays d'avant.
+ * `null` : la carte n'a pas de climat par cellule, ou ne place pas les villes.
+ */
+export function climatsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): EtapeDeClimat[] | null {
+  if (!geo.cells.temp || !geo.cells.prec || !geo.climate) return null;
+  const points = pointsDuLien(geo, lien);
+  if (!points) return null;
+  const etapes: EtapeDeClimat[] = [];
+  let derniere = -1;
+  for (const { point, km } of points) {
     const c = celluleDe(geo, point);
     if (c === derniere || (lien.kind !== "sea" && geo.cells.water[c] !== CELL_WATER.land)) continue;
     derniere = c;
     const ici = climatDeLaCellule(geo, c, point.y);
     if (!ici) return null;
-    const etape: EtapeDeClimat = { km: etapes.length === 0 ? 0 : Math.round(((lien.km * k) / pas) * 10) / 10, biome: ici.biome, climate: ici.climat };
+    const etape: EtapeDeClimat = { point, km: etapes.length === 0 ? 0 : km, biome: ici.biome, climate: ici.climat };
     if (etapes.length === 0 || !semblables(etapes[etapes.length - 1], etape)) etapes.push(etape);
   }
   if (etapes.length === 0) return null;

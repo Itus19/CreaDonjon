@@ -9,6 +9,7 @@ import { parlersDeLaVilleSelonLesRegles, routeVers } from "./parlersDesRegles";
 import { sitesDesVilles } from "./contree/siteDeLaVille";
 import type { SiteDeVille } from "./ville/site";
 import type { AbstractWorld } from "./world";
+import { frontsDesVilles } from "./frontsDeLaCarte";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
@@ -41,6 +42,8 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
   // V3.2-190 : la richesse du présent de chaque ville est celle que l'histoire a faite, pas celle de sa seule taille.
   const wealth = options.chronicle?.wealth ?? {};
   const resume = options.chronicle?.summary;
+  // V5-15 : où chaque ville se tient sous les fronts du monde.
+  const fronts = options.geometry ? frontsDesVilles(options.geometry, source.seed) : null;
   const world: AbstractWorld = {
     ...source,
     sites: source.sites.map((s) => {
@@ -49,7 +52,9 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
       const present = presentDe(s.id, resume, s.regionId);
       const peuples = s.settlement.peoples.length === 0 ? partsDePeuples(present?.peuples ?? []) : [];
       // V3.2-195 : le climat du présent (siècle froid ou doux, sécheresse) part dans le climat de la ville, que la météo lit sans relire l'histoire.
-      const climat = present && (present.ecartClimatC !== 0 || present.secheresse) ? { ...s.settlement.climate, anomaly_c: present.ecartClimatC, ...(present.secheresse ? { drought: true } : {}) } : null;
+      const front = fronts?.get(s.id);
+      const ecart = present && (present.ecartClimatC !== 0 || present.secheresse);
+      const climat = ecart || front ? { ...s.settlement.climate, ...(ecart ? { anomaly_c: present.ecartClimatC } : {}), ...(ecart && present.secheresse ? { drought: true } : {}), ...(front ? { front } : {}) } : null;
       if (!riche && peuples.length === 0 && !climat) return s;
       return {
         ...s,

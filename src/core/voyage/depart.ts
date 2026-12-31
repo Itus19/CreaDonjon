@@ -59,6 +59,11 @@ export function marcheForcee(texte: string): boolean {
   return /\b(force|forcer|forcons) la marche\b|\bmarche forcee\b|\b(marche|marcher|avance|avancer|continue|continuer|chevauche|chevaucher) (toute la nuit|de nuit|sans (m'|nous |s')arreter)\b|\bsans faire halte\b/.test(t);
 }
 
+/** V5-15 — « je force le passage », « je traverse quand même » : passer un col sous la neige, ou un gué en crue. */
+export function passageForce(texte: string): boolean {
+  return /\b(force|forcer|forcons) le (passage|col|gue)\b|\b(passe|passons|traverse|traversons|franchis|franchissons)\b[^.!?]{0,40}\bquand meme\b|\bmalgre la (neige|crue)\b/.test(normaliser(texte));
+}
+
 /** Le rythme écrit, ou `null` (le rythme normal, ou celui du voyage en cours). */
 export function rythmeEcrit(texte: string): Pace | null {
   const t = normaliser(texte);
