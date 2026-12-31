@@ -10,6 +10,7 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 - Dans `src/core/`, tests d'abord : une fonction pure qui reçoit des faits déjà filtrés (traits physiques de V4-31, espèce, âge, métier ; ou biome, sorte de lieu, saison, météo, heure), la charte d'image du monde et une graine, et rend la consigne, les mots écartés, la taille et la graine de l'image.
 - Une table du vocabulaire fermé du moteur vers l'anglais. Un trait sans entrée fait échouer un test, pas la partie.
 - Une fiche de mots par espèce et par lignage (nom anglais, mots qui la font venir, mots à ne pas écrire), d'après l'essai de l'étude §7 : nommer l'espèce et le genre d'abord, puis les traits ; pas de genre pour un drakéide ; « hornless » pour un orc ; jamais « size of a child » pour un halfelin.
+- L'âge s'écrit en chiffres avec un mot de visage (étude §9) ; deux cadrages de personne, buste 512×512 et en pied 512×768, avec la tenue écrite en entier et sans le mot « tail ».
 - La consigne tient dans la limite du modèle (77 jetons) : les traits les plus distinctifs d'abord.
 - Le filtrage par audience se fait **avant**, côté serveur (règle 11) : la fonction ne reçoit jamais un trait caché.
 
