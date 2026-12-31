@@ -1,3 +1,4 @@
+import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "@/src/i18n/financesFr";
 import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
 import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
@@ -40,6 +41,8 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const terre = data.history_present?.land;
   const trone = data.history_present?.throne;
   const servitude = data.history_present?.bondage;
+  // V4-342 : ce qu'on paie et à qui, qui porte les armes, ce que la ville rend.
+  const finances = data.history_present?.finances;
   const { power: puissance, magic: magie, hallow: marqueDeLaTerre } = data.history_present ?? {};
   const societe = data.history_present?.society;
   const diplomatie = data.history_present?.diplomacy;
@@ -54,6 +57,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
     ...(data.resources && data.resources.length > 0 ? [{ libelle: t("ressources"), valeur: data.resources.map((r) => NOM_DE_RESSOURCE[r]).join(", ") }] : []),
     ...(terre ? [{ libelle: t("terre"), valeur: `${RUINES_DE_TERRE[terre.nature].etat}, depuis l'an ${terre.since}` }] : []),
     ...(trone ? [{ libelle: t("trone"), valeur: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter(Boolean).join(" ") }] : []),
+    ...(finances ? [{ libelle: t("impot"), valeur: phraseDeLImpot(finances) }, { libelle: t("armes"), valeur: phraseDesArmesIci(finances) }, { libelle: t("depense"), valeur: phraseDeLaDepense(finances) }] : []),
     ...(servitude ? [{ libelle: t("servitude"), valeur: servitudeEnMots(servitude) }] : []),
     ...(puissance ? [{ libelle: t("puissance"), valeur: `${direLaPuissance(puissance)}${puissance.seat ? ` (${t("puissanceIci")})` : ""}` }] : []),
     ...(magie ? [{ libelle: t("magie"), valeur: PHRASE_DE_LA_MAGIE[magie] }] : []),

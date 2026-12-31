@@ -18,6 +18,7 @@ import type { LigneAgenda } from "@/src/core/worldgen/agenda";
 import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
 import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
 import { getCalendar } from "@/src/server/services/worlds";
+import { avecLesFinancesDuMJ } from "@/src/core/worldgen/financesEnVille";
 import { regimeAt, zRegimeBlockData, type RegimeValues } from "@/src/core/worldgen/regime";
 
 type TypedClient = SupabaseClient<Database>;
@@ -79,7 +80,6 @@ export async function lireLaVieDuLieu(
   const placeType = placeTypeOf(name, facts[0]?.entries ?? []);
   const found = settlementOf(facts);
   if (!placeType || !found) return null;
-  const settlement = settlementForGame(found, params.gameSeed);
   // V3.2-45 : une personne calculée ancrée garde sa graine dans la relation, pour reprendre sa place.
   const workers = workerIds.map((w) => {
     const seed = zWorksAtMetadata.safeParse(w.metadata);
@@ -92,6 +92,8 @@ export async function lireLaVieDuLieu(
   const regimeBlock = chain.map((id) => sorted.find((b) => b.entity_id === id && b.block_type === "regime")).find((b) => b !== undefined);
   const parsedRegime = regimeBlock ? zRegimeBlockData.safeParse(regimeBlock.data) : null;
   const regime = parsedRegime?.success ? regimeAt(parsedRegime.data, week) : null;
+  // V4-342 : l'impôt et les armes écrits par le MJ l'emportent sur ce que l'histoire a déduit.
+  const settlement = avecLesFinancesDuMJ(settlementForGame(found, params.gameSeed), parsedRegime?.success ? parsedRegime.data : null);
   // V3.2-38 : la page de la ville au bloc `settlement`, d'où se tirent ses notables.
   const cityId = facts.find((f) => f.settlement)?.id ?? null;
   // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu seulement dans une ville qui a des passages.

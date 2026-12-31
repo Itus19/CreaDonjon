@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { lireTesDevoirs } from "@/src/server/services/devoirs";
 import { lireTaMaison } from "@/src/server/services/maisonDuPersonnage";
 import { lireTesMilieux } from "@/src/server/services/milieux";
 import { lireTaReputation } from "@/src/server/services/reputation";
@@ -26,6 +27,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-331 : sa maison, dans la même rubrique (ses dettes, ses toits, ce qu'on lui propose).
   // V4-339 : les milieux de l'ombre qu'il a rencontrés, et jamais ceux qu'il ignore (règle 5).
   const qui = { campaignId: adresse.data.campaignId, userId: user.id };
-  const [maison, milieux] = await Promise.all([lireTaMaison(supabase, qui), lireTesMilieux(supabase, qui)]);
-  return NextResponse.json({ ...lu, maison, milieux }, { status: 200 });
+  // V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis.
+  const [maison, milieux, devoirs] = await Promise.all([lireTaMaison(supabase, qui), lireTesMilieux(supabase, qui), lireTesDevoirs(supabase, qui)]);
+  return NextResponse.json({ ...lu, maison, milieux, devoirs }, { status: 200 });
 }

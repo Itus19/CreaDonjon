@@ -2641,6 +2641,10 @@
         "contester": "Contest"
       }
     },
+    "devoirs": {
+      "titre": "Your duties",
+      "gestes": { "payer": "Pay", "travailler": "Do the days", "servir": "Report for duty", "remplacant": "Pay someone in your place", "quitter": "Leave", "engager": "Enlist" }
+    },
     "milieux": {
       "titre": "Your circles",
       "gestes": {
@@ -4292,6 +4296,9 @@
         "term": "Length of office",
         "legitimacy_source": "What it claims to rest on"
       },
+      "finances": "Tax and arms",
+      "aideFinances": "If tax and army are alive in this world: what is written here wins in play, in this town.",
+      "axesDesFinances": { "base": "What is taxed", "form": "How it is paid", "collector": "Who collects it", "levy": "Who bears arms", "command": "Who commands" },
       "lois": "Laws imposed or lifted",
       "loi": "Law",
       "sensLoi": "Imposed or lifted",
@@ -4342,6 +4349,9 @@
       "traces": "Laws and customs",
       "ressources": "Resources",
       "terre": "Land",
+      "impot": "Tax",
+      "armes": "Arms",
+      "depense": "What the power gives back",
       "trone": "Throne",
       "foi": "Faith",
       "puissance": "Power",

@@ -26,6 +26,7 @@ import { zSurvieEtat, type SurvieEtat } from "./survival";
 import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "./milieu";
 import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
+import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { zLogis, type Logis } from "../economie/logement";
@@ -591,6 +592,8 @@ export interface SceneState {
   logis?: Record<string, Logis>;
   /** V4-339 (`specs/societes.md` §6.7) : par personnage, les milieux de l'ombre rencontrés, la confiance qu'ils lui font, et ses trahisons. */
   milieux?: Record<string, Milieux>;
+  /** V4-342 (`specs/societes.md` §7.8) : par personnage, son impôt, l'appel aux armes, son engagement. */
+  devoirs?: Record<string, Devoirs>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
@@ -1020,6 +1023,7 @@ export const zSceneState = z.object({
   maisons: z.record(z.string(), zMaisonDuPersonnage).optional(),
   logis: z.record(z.string(), zLogis).optional(),
   milieux: z.record(z.string(), zMilieux).optional(),
+  devoirs: z.record(z.string(), zDevoirs).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-93 : les munitions tirées pendant le combat en cours. */

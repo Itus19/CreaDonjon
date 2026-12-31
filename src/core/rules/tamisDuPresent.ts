@@ -102,6 +102,11 @@ const POIDS_D_UN_EVENEMENT: Record<string, { gravite: number; trace?: true }> = 
   supplique: { gravite: 0.35, trace: true },
   refus_de_l_impot: { gravite: 0.5, trace: true },
   assemblee: { gravite: 0.3, trace: true },
+  // V4-342 : ce que l'État décide de ses armes et de ses coffres.
+  levee: { gravite: 0.5, trace: true },
+  mutinerie: { gravite: 0.7, trace: true },
+  garde_sans_solde: { gravite: 0.35, trace: true },
+  grenier_vide: { gravite: 0.4, trace: true },
   contestation: { gravite: 0.6 },
   // Le présent de l'histoire, venu d'ailleurs (`rumeursDeLHistoire`).
   famine: { gravite: 0.9 },

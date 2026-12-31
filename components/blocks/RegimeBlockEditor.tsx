@@ -11,6 +11,7 @@ import { CATALOGUE_DES_PACTES } from "@/src/core/worldgen/pactes";
 import { LOIS_A_POSER, type PouvoirEcrit } from "@/src/core/worldgen/politiqueEnVille";
 import { AXES_DU_REGIME, CLES_D_AXES, type AxeDuRegime } from "@/src/core/worldgen/regimeAxes";
 import { TRACES } from "@/src/core/worldgen/reponses";
+import { AXES_DES_FINANCES, type AxeDesFinances } from "@/src/i18n/financesFr";
 import { INTEREST_KEYS, INTEREST_LABELS_FR, type InterestKey } from "@/src/core/psyche/interests";
 
 const CHAMP = "w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
@@ -46,6 +47,15 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
   const majAxe = (axe: AxeDuRegime, valeur: string) => {
     const axes = { ...pouvoir.axes, [axe]: valeur === "" ? undefined : valeur } as PouvoirEcrit["axes"];
     majPouvoir({ ...pouvoir, axes });
+  };
+  // V4-342 : l'impôt et les armes écrits à la main ; rien d'écrit, les champs disparaissent du bloc.
+  const ecrites: Partial<Record<AxeDesFinances, string>> = { ...data.fiscal, ...data.arms };
+  const majFinances = (axe: AxeDesFinances, valeur: string) => {
+    const champ = axe === "levy" || axe === "command" ? "arms" : "fiscal";
+    const { [axe]: _avant, ...autres } = { ...data[champ] } as Record<string, string>;
+    void _avant;
+    const reste = valeur === "" ? autres : { ...autres, [axe]: valeur };
+    onChange({ ...data, [champ]: Object.keys(reste).length === 0 ? undefined : reste });
   };
   // V4-279 : les pactes de cet État et les corps qui siègent ici.
   const pactes = pouvoir.pacts ?? [];
@@ -169,6 +179,24 @@ export default function RegimeBlockEditor({ data, onChange }: { data: RegimeBloc
                 {AXES_DU_REGIME[axe].map((v) => (
                   <option key={v} value={v}>
                     {motDeLAxe(axe, v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <span className="text-xs text-ink-soft">
+          {t("finances")} · {t("aideFinances")}
+        </span>
+        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+          {(Object.keys(AXES_DES_FINANCES) as AxeDesFinances[]).map((axe) => (
+            <label key={axe} className="flex min-w-0 flex-col gap-1 text-xs text-ink-soft">
+              {t(`axesDesFinances.${axe}`)}
+              <select value={ecrites[axe] ?? ""} onChange={(e) => majFinances(axe, e.target.value)} className={CHAMP}>
+                <option value="">{t("calcule")}</option>
+                {Object.entries(AXES_DES_FINANCES[axe]).map(([v, mot]) => (
+                  <option key={v} value={v}>
+                    {mot}
                   </option>
                 ))}
               </select>

@@ -17,6 +17,9 @@ import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../world
 import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
 import { zIntimates } from "../../worldgen/intime";
+import { ASSIETTES, COLLECTORS, TAX_FORMS } from "../../worldgen/finances";
+import { COMMANDS, LEVIES } from "../../worldgen/armes";
+import { POSTES } from "../../worldgen/depense";
 import { zMores } from "../../worldgen/moeurs";
 import { NB_NOUVELLES_VALEURS, zValues } from "../../worldgen/valeurs";
 import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
@@ -36,6 +39,7 @@ import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 const zId = z.string().min(1).max(120);
 const zStatutLegal = z.number().int().min(0).max(4);
 const zAnnee = z.number().int();
+const zRang = (liste: readonly unknown[]) => z.number().int().min(0).max(liste.length - 1);
 
 /** `[année, État]` : un maître successif ; `null` : la ville est libre. */
 const zMaitre = z.tuple([zAnnee, zId.nullable()]);
@@ -228,6 +232,16 @@ export const zHistoryPresent = z.object({
    * est à la commune, 2 là où l'emprise du trône est à son plus haut. Absent au réglage « simple ».
    */
   services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes, z.union([z.literal(1), z.literal(2)]).optional()])).max(5_000).optional(),
+  /**
+   * V4-342 (`specs/societes.md` §7.8) — ce que chaque État prend et ce qu'il en fait, en rangs : `[État, assiette, forme, percepteur, levée,
+   * commandement, les postes payés, les postes coupés, 1 si l'armée attend sa solde]` ; et les villes qu'une garnison tient. Jamais un trésor.
+   */
+  finances: z
+    .object({
+      states: z.array(z.tuple([zId, zRang(ASSIETTES), zRang(TAX_FORMS), zRang(COLLECTORS), zRang(LEVIES), zRang(COMMANDS), z.array(zRang(POSTES)).max(POSTES.length), z.array(zRang(POSTES)).max(POSTES.length), z.union([z.literal(0), z.literal(1)])])).max(2_000),
+      garrisons: z.array(zId).max(5_000),
+    })
+    .optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import TaMaison from "@/components/solo/TaMaison";
-import TesMilieux from "@/components/solo/TesMilieux";
+import CarteAGestes from "@/components/solo/CarteAGestes";
 import type { LigneDeMaison } from "@/src/i18n/maisonFr";
+import type { LigneDeDevoir } from "@/src/i18n/devoirsFr";
 import type { LigneDeMilieu } from "@/src/i18n/milieuxFr";
 
 /**
@@ -18,6 +18,8 @@ type TaReputation = {
   maison: LigneDeMaison[];
   /** V4-339 : vide tant qu'il n'a rencontré aucun milieu de l'ombre. */
   milieux: LigneDeMilieu[];
+  /** V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis ; vide dans un monde simple. */
+  devoirs: LigneDeDevoir[];
 };
 
 type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
@@ -32,6 +34,9 @@ type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; 
  */
 export default function VoletReputation({ campaignId }: { campaignId: string }) {
   const t = useTranslations("solo.reputation");
+  const tMaison = useTranslations("solo.maison");
+  const tMilieux = useTranslations("solo.milieux");
+  const tDevoirs = useTranslations("solo.devoirs");
   const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
 
   useEffect(() => {
@@ -53,13 +58,14 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, maison, milieux } = etat.donnees;
-  if (villes.length === 0 && maison.length === 0 && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
+  const { villes, maison, milieux, devoirs } = etat.donnees;
+  if (villes.length === 0 && maison.length === 0 && milieux.length === 0 && devoirs.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
 
   return (
     <div className="flex flex-col gap-4">
-      <TaMaison lignes={maison} />
-      <TesMilieux lignes={milieux} />
+      <CarteAGestes titre={tDevoirs("titre")} lignes={devoirs} geste={(c) => tDevoirs(`gestes.${c}`)} />
+      <CarteAGestes titre={tMaison("titre")} lignes={maison} geste={(c) => tMaison(`gestes.${c}`)} />
+      <CarteAGestes titre={tMilieux("titre")} lignes={milieux} geste={(c) => tMilieux(`gestes.${c}`)} />
       {villes.length === 0 && <p className="text-sm text-ink-muted">{t("vide")}</p>}
       {villes.map((v) => (
         <section key={v.cityId} className="flex flex-col gap-2 rounded-xl border border-edge bg-panel p-3" aria-label={t("rumeursAria", { ville: v.nom })}>
