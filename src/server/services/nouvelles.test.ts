@@ -31,7 +31,10 @@ vi.mock("@/src/server/services/lieuxAlentour", () => ({
 }));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => startCalendar("gregorian", { mode: "exact", month: 1, day: 1 }, 1200, 1) }));
 vi.mock("@/src/server/services/effetsDIntrigue", () => ({ weekOfDay: (d: number) => Math.floor(d / 7) }));
+let langues = "Commun";
+const FICHE = { __v: 1, size: "M", creature_type: "humanoïde", ac: { value: 10 }, hp: { value: 4 }, speed: "9 m", abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, traits: [], actions: [], reactions: [], legendary_actions: [] };
 vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async () => [{ entity_id: "bram", data: { ...FICHE, languages: langues } }],
   listBlocksOfTypeForWorld: async () => [
     { entity_id: "page-ici", data: { ...ville, siteId: ici } },
     { entity_id: "page-ailleurs", data: { ...ville, siteId: ailleurs } },
@@ -140,6 +143,18 @@ describe("dire ce que le pouvoir tait — V4-347", () => {
     confiance.length = 0;
     de = 999;
     expect(await annoncerLaNouvelle(supabase, p)).toBeNull();
+    expect(denonciations).toHaveLength(1);
+  });
+
+  it("dit avec les mains à qui les lit, personne ne l'entend ; il faut connaître les signes, et qu'on les connaisse (V4-383)", async () => {
+    const signes = (regles: string[]) => ({ ...p, texte: "Je raconte en signes que le pain manque à Clairval.", scene: { ...muette, langues: { [PJ]: { origine: { key: "common", name: "Commun" }, choisies: [], regles, dites: [] } }, life: { ...muette.life!, settlement: { ...surveillee, history_present: { ...surveillee.history_present, languages: { rules: 1, people: { key: "common", name: "Commun" } } } } } } as unknown as SceneState });
+    langues = "Commun, Langue des signes commune";
+    await annoncerLaNouvelle(supabase, signes(["common-sign"]));
+    expect(denonciations).toEqual([]);
+    await annoncerLaNouvelle(supabase, signes([]));
+    expect(denonciations).toHaveLength(1);
+    langues = "Commun";
+    expect((await annoncerLaNouvelle(supabase, signes(["common-sign"])))!.fait).toContain("Personne ici ne connaît la langue des signes");
     expect(denonciations).toHaveLength(1);
   });
 

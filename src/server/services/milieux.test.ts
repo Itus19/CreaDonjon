@@ -91,6 +91,19 @@ describe("une substance interdite : la cendre-bleue à Kharsel (§6.11)", () => 
     base.scene = advanceSceneTime(base.scene!, 24 * 60);
     await milieuCherche(client, { worldId: "w", campaignId: "c", callerId: "u", entityId: "pj", ban, issue: "reussie" });
     expect(milieu(ban)!.confiance).toBe("outsider");
+    // V4-383 : qui parle l'argot lit les marques : un cran de confiance et un DD plus bas ; rien là où tout le monde se comprend.
+    const [cherchee, trouvee] = [base.scene!, { ...base.scene!, milieux: undefined }];
+    const parlant = (langues: object | undefined): SceneState => ({ ...trouvee, langues: { pj: { origine: { key: "common", name: "Commun" }, choisies: [], regles: ["thieves-cant"], dites: [] } }, life: { ...trouvee.life!, settlement: { ...trouvee.life!.settlement, history_present: { ...trouvee.life!.settlement.history_present, languages: langues } } } }) as unknown as SceneState;
+    const chercherEncore = async (langues: object | undefined) => {
+      base.scene = parlant(langues);
+      const dc = (await ddPourUnMilieu(client, { campaignId: "c", entityId: "pj", phrase: "Je cherche qui vend de la drogue" }))!.dc;
+      const dit = (await milieuCherche(client, { worldId: "w", campaignId: "c", callerId: "u", entityId: "pj", ban, issue: "reussie" })).join();
+      return { dc, argot: dit.includes("argot"), confiance: milieu(ban)!.confiance };
+    };
+    const sans = await chercherEncore(undefined);
+    expect(sans).toMatchObject({ argot: false, confiance: "outsider" });
+    expect(await chercherEncore({ rules: 1, people: { key: "common", name: "Commun" } })).toEqual({ dc: Math.max(8, sans.dc - 4), argot: true, confiance: "introduced" });
+    base.scene = cherchee;
     // Sans personne qui réponde de lui, on ne lui demande rien.
     expect(await jouer("Je demande comment gagner leur confiance")).toContain("présenté par personne");
 

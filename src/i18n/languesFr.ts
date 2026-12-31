@@ -1,4 +1,5 @@
 import { estUneLangueNee, type Comprehension, type Parler } from "@/src/core/worldgen/parlers";
+import type { DangerMarque } from "@/src/core/rules/languesSecretes";
 import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
 import type { RaisonDeLangue } from "@/src/core/worldgen/history/sim/langues";
@@ -9,6 +10,8 @@ import { formatCpFr } from "@/src/i18n/fr";
 /** Celle d'un peuple du monde, une langue née dans l'histoire (V4-381 : « la langue Vorane »), ou celle d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
 export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : estUneLangueNee(l.key) ? `la langue ${l.name}` : `la langue du peuple ${deNom(l.name)}`);
 /** Le pronom qui la reprend. */
+/** « en nain », « dans la langue du peuple d'Ostral ». */
+export const dansSaLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? `en ${l.name.toLowerCase()}` : `dans ${laLangue(l)}`);
 const la = (l: Pick<Parler, "key" | "name">): string => (laLangue(l).startsWith("la ") ? "la" : "le");
 /** Demander à l'apprendre ; le mot « langue » y est toujours : c'est lui que le moteur cherche. */
 export const demanderLaLangue = (l: Pick<Parler, "key" | "name">): string => `Je prends des leçons${laLangue(l).startsWith("la langue") ? "" : " de langue"} : je veux apprendre ${laLangue(l)}.`;
@@ -113,3 +116,19 @@ export function lignesDesLangues(p: {
     })),
   ];
 }
+
+// ——— Les langues secrètes (V4-383) ———————————————————————————————————————————
+
+/** Ce qu'on lit de druidique au bord du chemin. */
+export const MARQUES_DRUIDIQUES_FR: Readonly<Record<DangerMarque | "source", string>> = {
+  bete: "Une marque druidique, griffée dans l'écorce, signale la tanière d'une bête : le personnage passe au large.",
+  eboulement: "Une marque druidique, sur une pierre dressée, annonce un éboulement : le personnage prend l'autre versant, sans rien perdre.",
+  gue_en_crue: "Une marque druidique, au bord de l'eau, dit le gué noyé et montre le passage sûr.",
+  egarement: "Là où le sentier se perd, une marque druidique donne la direction.",
+  source: "Une marque druidique, au pied d'un arbre, indique une source d'eau claire à quelques pas.",
+};
+
+export const SIGNES_FR = {
+  aCouvert: "Tout s'est dit avec les mains : personne d'autre n'a rien entendu.",
+  incompris: "Personne ici ne connaît la langue des signes : le message n'est pas passé.",
+};

@@ -13,6 +13,10 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { BIOME_TERRAIN } from "@/src/core/voyage/terrain";
 import { blocHistoire, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import { lireLInscription } from "@/src/core/rules/inscriptions";
+import type { LangueEcrite } from "@/src/core/rules/etudesEtat";
+import { lesLanguesComptent } from "@/src/core/worldgen/parlers";
+import { ETUDES_FR } from "@/src/i18n/etudesFr";
 import type { Artefact } from "@/src/core/worldgen/history/artefacts";
 import type { LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
 import {
@@ -66,7 +70,7 @@ const bloc = (p: { entityId: string; type: string; label: string; data: unknown;
   createdBy: p.userId,
 });
 
-const pageConnue = (map: GeneratedWorldBlockData, lieu: LieuDAventure): string | null => map.placePages?.find((x) => x.placeId === lieu.id)?.entity.id ?? null;
+export const pageConnue = (map: GeneratedWorldBlockData, lieu: LieuDAventure): string | null => map.placePages?.find((x) => x.placeId === lieu.id)?.entity.id ?? null;
 
 /** La carte retient la page du lieu (et, pour une ville morte, sa page de ruine). */
 function retenirLaPage(supabase: TypedClient, p: { carte: Carte; lieu: LieuDAventure; entityId: string; userId: string }): Promise<boolean> {
@@ -207,7 +211,7 @@ function estUnLieu(blocs: readonly { block_type: string; data: unknown }[]): boo
  */
 export async function entrerDansLeLieu(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; callerId: string; pcEntityId: string; locale: Locale; pcLevel: number; perceptionPassive: number; locationId: string }
+  p: { worldId: string; campaignId: string; callerId: string; pcEntityId: string; locale: Locale; pcLevel: number; perceptionPassive: number; locationId: string; /** V4-383 : lit-il cette langue ? */ saitLire: (l: LangueEcrite) => boolean }
 ): Promise<RencontreSurgie> {
   const blocs = await listBlocksByTypesForEntities(supabase, [p.locationId], ["infobox", "rooms"]);
   if (!estUnLieu(blocs) || blocs.some((b) => b.block_type === "rooms")) return RIEN;
@@ -228,7 +232,9 @@ export async function entrerDansLeLieu(
     ...(piege ? [bloc({ ...commun, type: "traps", label: "Pièges", data: piege, ordre: 8, visibilite: "gm" })] : []),
   ]);
   // V4-45 — ce qui reste sur place tranche entre les versions du fait qui a vidé le lieu.
-  const preuve = await preuveDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte, lieu });
+  // V4-383 : elles sont écrites ; qui n'en lit pas la langue n'apprend qu'elle.
+  const vue = lireLInscription({ langue: lesLanguesComptent(carte.map.world) ? contenu.inscriptions : null, dit: lieu }, p.saitLire);
+  const preuve = vue.lue ? await preuveDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte, lieu }) : [ETUDES_FR.inscriptionIllisible(vue.langue)];
   const vide: RencontreSurgie = { ...RIEN, faits: preuve };
   if (contenu.occupant === "personne") return vide;
 

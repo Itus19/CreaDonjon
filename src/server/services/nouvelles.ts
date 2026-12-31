@@ -1,4 +1,8 @@
 import "server-only";
+import { pageDesLangues } from "@/src/core/rules/langues";
+import { comprendLesSignes, connaitLaSecrete, enSignes } from "@/src/core/rules/languesSecretes";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { SIGNES_FR } from "@/src/i18n/languesFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { eventTypeOf } from "@/src/core/worldgen/events";
@@ -18,7 +22,7 @@ import { anneeDesNouvelles, sceneCalendarDate, type SceneState } from "@/src/cor
 import { capitaleDuMaitre } from "@/src/core/worldgen/history/present";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import { listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { weekOfDay } from "@/src/server/services/effetsDIntrigue";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
@@ -114,12 +118,16 @@ export async function annoncerLaNouvelle(
   const confiees = (scene.nouvellesSues ?? []).filter((n) => sujetTuIci(parole, n) !== null && nommeLaVille(p.texte, n.ville) && !enAvance.some((e) => e.nouvelle.id === n.id)).map((nouvelle) => ({ nouvelle, dans: 0 }));
   const dite = nouvelleAnnoncee(p.texte, [...enAvance, ...confiees]);
   if (!dite) return null;
-  const presents = presentsIci(scene).map((x) => x.entityId).filter((id) => id !== p.pcEntityId);
-  const figurants = esquissesIci(scene).length;
-  if (presents.length + figurants === 0) return null;
+  const autour = presentsIci(scene).map((x) => x.entityId).filter((id) => id !== p.pcEntityId);
+  // V4-383 : avec les mains, la nouvelle ne va qu'à qui les lit, et personne d'autre ne l'entend.
+  const signes = enSignes(p.texte) && pageDesLangues(scene) !== null && connaitLaSecrete(scene.langues?.[p.pcEntityId], "common-sign");
+  const lignes = signes && autour.length > 0 ? new Map((await listBlocksByTypeForEntities(supabase, autour, "statblock")).map((b) => [b.entity_id, zStatblockBlockData.safeParse(b.data).data?.languages])) : null;
+  const presents = signes ? autour.filter((id) => comprendLesSignes({ id, langues: lignes?.get(id) })) : autour;
+  const figurants = signes ? 0 : esquissesIci(scene).length;
+  if (presents.length + figurants === 0) return signes && autour.length > 0 ? { scene, fait: dire({ sorte: "note", texte: SIGNES_FR.incompris }) } : null;
 
   const { nouvelle } = dite;
-  const denonce = await etreDenonce(supabase, { ...p, parole, sujet: sujetTuIci(parole, nouvelle), presents, figurants });
+  const denonce = signes ? null : await etreDenonce(supabase, { ...p, parole, sujet: sujetTuIci(parole, nouvelle), presents, figurants });
   // Ce qu'on sait déjà ici : aucun service rendu, seulement le risque.
   if (dite.dans === 0) return denonce ? { scene: denonce.scene, fait: denonce.fait } : null;
   const quoi = (eventTypeOf(nouvelle.key)?.label ?? "un événement").toLowerCase();
@@ -141,7 +149,7 @@ export async function annoncerLaNouvelle(
     });
     if (!r.ok) console.error("Souvenir d'une nouvelle annoncée non écrit", npcId, r.reason);
   }
-  return { ...(denonce ? { suite: denonce.fait } : {}), scene: { ...(denonce?.scene ?? scene), nouvellesSues: marquerLAnnonce(scene.nouvellesSues ?? [], nouvelle.id, cityId) }, fait: dire({ sorte: "nouvelle_annoncee", moyen: { cle: nouvelle.key, nom: nouvelle.ville }, texte: phraseDeLAnnonce(nouvelle) }) };
+  return { ...(denonce ? { suite: denonce.fait } : signes ? { suite: dire({ sorte: "note", texte: SIGNES_FR.aCouvert }) } : {}), scene: { ...(denonce?.scene ?? scene), nouvellesSues: marquerLAnnonce(scene.nouvellesSues ?? [], nouvelle.id, cityId) }, fait: dire({ sorte: "nouvelle_annoncee", moyen: { cle: nouvelle.key, nom: nouvelle.ville }, texte: phraseDeLAnnonce(nouvelle) }) };
 }
 
 /** Le lien de confiance à partir duquel on ne dénonce pas. */

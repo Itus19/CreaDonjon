@@ -13,6 +13,8 @@ import {
   saitLire, savoirsNommes, type QuiApprend,
 } from "@/src/core/rules/etudes";
 import type { Etudes, LangueEcrite, Livre } from "@/src/core/rules/etudesEtat";
+import { lireLInscription, paroleDesInscriptions, type ParoleDesInscriptions } from "@/src/core/rules/inscriptions";
+import { lesLanguesComptent } from "@/src/core/worldgen/parlers";
 import { nomDOutil } from "@/src/core/rules/fabrication";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -21,7 +23,7 @@ import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { usesProficiency } from "@/src/core/rules/sheet";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import { ceQuePorte } from "@/src/core/worldgen/history/livresAnciens";
+import { ceQuePorte, langueDuLieu } from "@/src/core/worldgen/history/livresAnciens";
 import { lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { ceQuiManque, issueDuPassage, type Savoir } from "@/src/core/worldgen/savoirs";
@@ -39,7 +41,8 @@ import { recetteADonner } from "@/src/server/services/fabrication";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
 import { prisDansLOmbre } from "@/src/server/services/justice";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
-import { lieuDUneChronique } from "@/src/server/services/lieuxAventure";
+import { lieuDUneChronique, pageConnue } from "@/src/server/services/lieuxAventure";
+import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
 import { bouger, lireLaBourse, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
@@ -101,6 +104,8 @@ const ceQuiSEnseigne = (ici: Ici, qui: QuiApprend): SavoirIci[] =>
   ici.lu.savoirs.map(({ savoir, keeper }) => ({ savoir, keeper, enseignants: enseignantsDe({ keeper, ecole: ici.lu.ecole }, savoir, qui).map((e) => ({ ...e, prixCp: prixDeLaLecon(e.par, modeste) })) }));
 
 const prixDuScribe = (scene: SceneState): number => gageDuJour(servicesDeLaScene(scene), true) * JOURS_DU_SCRIBE;
+/** Une copie de quelques lignes : la journée d'un scribe. */
+const prixDeLaCopie = (scene: SceneState): number => gageDuJour(servicesDeLaScene(scene), true);
 const prixDUnLivre = (scene: SceneState): number => gageDuJour(servicesDeLaScene(scene), true) * JOURS_D_UN_LIVRE;
 const comprendTout = (fiche: Fiche): boolean => canCastSpell(fiche.spellcastingData?.known, fiche.sheet.grantedSpells, "comprehend-languages");
 const livresDe = (sac: InventoryBlockData | undefined) => (sac?.items ?? []).flatMap((i) => (i.book && i.qty > 0 ? [{ item: i, livre: i.book }] : []));
@@ -137,6 +142,8 @@ type Qui = QuiJoue & { fiche: Fiche };
 export async function repondreSurLeSavoir(supabase: TypedClient, p: Qui & { scene: SceneState; texte: string }): Promise<Reponse> {
   const { scene, pcEntityId: pc } = p;
   const rien = { scene, faits: [] };
+  const inscriptions = scene.activeCombatId || scene.voyage ? null : paroleDesInscriptions(p.texte);
+  if (inscriptions) return lireDesInscriptions(supabase, p, inscriptions);
   const parole = scene.activeCombatId || scene.voyage ? null : paroleDuSavoir(p.texte);
   if (!parole) return rien;
   const e = scene.etudes?.[pc] ?? nouvellesEtudes(scene.time.day);
@@ -164,6 +171,8 @@ function litLaLangue(p: { scene: SceneState; pc: string; ici: Ici | null; compre
 }
 
 const lisibleIci = (ici: Ici, langue: LangueEcrite): boolean => seLitIci(ici.lu, ici.ville.history_present?.languages, langue);
+/** V4-383 — lit-il cette langue, là où il est ? Pour les inscriptions d'un lieu où il entre. */
+export const litIci = (scene: SceneState, pc: string, fiche: Fiche) => (langue: LangueEcrite): boolean => litLaLangue({ scene, pc, ici: savoirsIci(scene), comprend: comprendTout(fiche) }, langue);
 
 /** Les langues que ses livres demandent, et qu'on lit ici. */
 function languesAApprendre(p: { scene: SceneState; pc: string; comprend: boolean }, ici: Ici, livres: readonly { livre: Livre }[]): LangueEcrite[] {
@@ -243,6 +252,49 @@ async function lireUnLivre(supabase: TypedClient, p: Qui & { scene: SceneState; 
   const ecrit = await writeInventory(supabase, frais, { ...frais.data, items }, p.callerId);
   if ("error" in ecrit) console.error("Livre lu, mais non retenu dans le sac", pc, ecrit.error);
   return { scene: suite, faits: [...(prix > 0 ? [note(ETUDES_FR.scribePaye(prix))] : []), note(apprend)] };
+}
+
+/**
+ * V4-383 — les inscriptions d'un lieu d'aventure : les lire sur place, les
+ * recopier sans les comprendre, et faire lire sa copie là où l'on trouve un
+ * scribe. Ce qu'elles disent n'est lu de l'histoire qu'une fois compris
+ * (règle 5). Coût : la carte du monde, à la demande.
+ */
+async function lireDesInscriptions(supabase: TypedClient, p: Qui & { scene: SceneState }, geste: ParoleDesInscriptions): Promise<Reponse> {
+  const { scene, pcEntityId: pc } = p;
+  const dit = (texte: string): Reponse => ({ scene, faits: [note(texte)] });
+  const e = scene.etudes?.[pc] ?? nouvellesEtudes(scene.time.day);
+  const copies = e.copies ?? [];
+  const carte = await lireLaCarte(supabase, p.worldId);
+  const lieux = carte && lesLanguesComptent(carte.map.world) ? lieuxDuResume(carte.map.history) : [];
+  // Là où tout le monde se comprend, le récit les lit comme avant.
+  if (!carte || lieux.length === 0) return { scene, faits: [] };
+  const lit = litIci(scene, pc, p.fiche);
+  const devant = lieux.find((l) => pageConnue(carte.map, l) === scene.locationId);
+  const langue = devant ? langueDuLieu(devant, carte.map.world, carte.map.history!) : null;
+  const reveler = async (id: string): Promise<string[]> => {
+    const lieu = lieux.find((l) => l.id === id);
+    const preuve = lieu ? await preuveDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte, lieu }) : [];
+    return preuve.length > 0 ? preuve : [note(ETUDES_FR.inscriptionBanale)];
+  };
+  if (devant && langue && geste !== "scribe") {
+    const vue = lireLInscription({ langue, dit: devant.id }, lit);
+    if (vue.lue) return { scene, faits: await reveler(vue.dit) };
+    if (geste === "lire") return dit(ETUDES_FR.inscriptionIllisible(langue));
+    const suite = [...copies.filter((c) => c.from !== devant.id), { from: devant.id, nom: devant.name.slice(0, 200), language: langue }].slice(-12);
+    return { scene: poser(scene, pc, { ...e, copies: suite }), faits: [note(ETUDES_FR.inscriptionCopiee(devant.name, langue))] };
+  }
+  if (copies.length === 0) return geste === "scribe" ? dit(ETUDES_FR.pasDeCopie) : { scene, faits: [] };
+  const ici = savoirsIci(scene);
+  const lisible = copies.find((c) => lit(c.language));
+  // V4-381 : une langue morte ne se rend que là où l'on prie, ou enseigne, dans cette langue.
+  const rendue = ici ? copies.find((c) => lisibleIci(ici, c.language)) : undefined;
+  const copie = lisible ?? rendue ?? copies[0]!;
+  if (!lisible && (geste !== "scribe" || !rendue)) return dit(geste === "scribe" ? (ici && seTraduitIci(ici.lu) ? ETUDES_FR.copieMorte(copie.language) : ETUDES_FR.scribeInconnu) : ETUDES_FR.inscriptionIllisible(copie.language));
+  const prix = lisible ? 0 : prixDeLaCopie(scene);
+  if (prix > 0 && (await lireLaBourse(supabase, p)) < prix) return dit(ETUDES_FR.bourseDuScribe(prix));
+  if (prix > 0 && !(await bouger(supabase, p, -prix))) return { scene, faits: [] };
+  return { scene: poser(scene, pc, { ...e, copies: copies.filter((c) => c !== copie) }), faits: [...(prix > 0 ? [note(ETUDES_FR.copieRendue(prix))] : []), ...(await reveler(copie.from))] };
 }
 
 /** Ce qu'on peut donner à cette ville : le savoir que la phrase nomme, sinon le premier qu'elle n'a pas. */
@@ -358,6 +410,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   return lignesDuSavoir({
     etudes,
     livres,
+    copies: (etudes?.copies ?? []).map((c) => ({ nom: c.nom, langue: c.language, lisible: litLaLangue({ scene, pc, ici, comprend }, c.language), scribeCp: ici && lisibleIci(ici, c.language) ? prixDeLaCopie(scene) : null })),
     villeDe,
     ici: ici && {
       nom: villeDe(ici.cityId),

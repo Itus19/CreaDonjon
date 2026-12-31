@@ -36,6 +36,8 @@ export const zEtudes = z.object({
   /** Les savoirs qu'il tient ; `garde` : là où il l'a appris, on le garde, et le livrer se paie. `cityId` absent : lu dans un livre. */
   savoirs: z.array(z.object({ savoir: zSavoir, jour: zJour, cityId: zId.optional(), garde: z.boolean() })).max(40),
   langues: z.array(zLangueEcrite).max(40),
+  /** V4-383 : les inscriptions recopiées sans savoir les lire : de quel lieu, dans quelle langue. Ce qu'elles disent reste au serveur. */
+  copies: z.array(z.object({ from: z.string().min(1).max(240), nom: z.string().min(1).max(200), language: zLangueEcrite })).max(12).optional(),
   /** Les clés d'outils du SRD dont on lui a appris la maîtrise. */
   outils: z.array(z.string().min(1).max(80)).max(40),
   /** Les savoirs qu'il a fait naître, et où. `an` : l'année du monde. */

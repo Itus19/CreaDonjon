@@ -475,6 +475,13 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **À mi-chemin** de l'étude d'une langue, on la comprend à demi. Deux langues sœurs se comprennent à demi, comme mère et fille.
 
 
+#### 1.10 quinquies Lire, et les langues qu'on ne parle pas à tout le monde (V4-383)
+
+- **Une inscription a une langue.** Qui ne la lit pas n'en apprend que la langue : le reste ne quitte pas le serveur. On la recopie, et un scribe rend la copie. Une énigme garde toujours un autre chemin que la lecture.
+- **L'argot des voleurs** fait lire les marques qui mènent à une porte, et vaut un cran de confiance auprès de qui vit d'un trafic ou d'un vice (§6). **Le druidique** fait lire les marques des chemins : un danger qu'on évite, une source. **La langue des signes** dit sans bruit à qui la connaît : personne d'autre n'entend, personne ne dénonce (§9).
+- Aucun sort ne donne une langue secrète. Au réglage simple, rien de tout cela n'existe.
+- **En jeu depuis V4-383** : `src/core/rules/inscriptions.ts`, `src/core/rules/languesSecretes.ts`.
+
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 
 ### 1.11 La mort
