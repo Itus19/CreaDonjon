@@ -333,9 +333,9 @@ export async function faireVivreLesIntrigues(
   const vivierNu = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
   // V4-221 : et ce que le manque pèse sur chacun (condition `in_need`) ; V4-39 : et l'institution dont il est. Sans lecture de plus.
   const vivier: CastPool = { ...vivierNu, people: avecLesInstitutions(avecLeManque(avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens), settlement, vivierNu.siteId, manqueDesIntrigues(stored.map((s) => s.state))), settlement, vivierNu.siteId, materialized) };
-  // V4-51 : un artefact renommé, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
+  // V4-51, V4-410 : un artefact renommé ou un objet qui a son histoire, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
   const convoitise =
-    player && torts && !caughtUp && settlement.siteId && rancunes.resume?.artefacts?.length
+    player && torts && !caughtUp && settlement.siteId
       ? await convoitiseDuPersonnage(supabase, { player, carte: rancunes.carte, siteId: settlement.siteId, cityId: city.cityId, week: toWeek, gens: vivier.people, bloc: torts })
       : [];
   const mortsDatees = await mortsDesMaisons(supabase, { liens: famille.liens, calendar, toWeek });

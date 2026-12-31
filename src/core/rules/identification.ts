@@ -77,10 +77,13 @@ export const cacheQuelqueChose = (item: Pick<InventoryItem, "identified" | "made
  * reste, ni sa graine (elle le referait).
  */
 function recetteVue(made: ObjetFait): ObjetFait {
-  const { material, craft, traits, name, origin, maker, deeds } = made;
+  const { material, craft, traits, name, origin, maker, deeds, named, page, since } = made;
+  // V4-410 : ce qu'on a vécu avec lui se sait sans rien lire.
+  const vecus = made.read ? [] : (deeds ?? []).filter((d) => d.lived);
+  const vecu = { ...(named ? { named, ...(name ? { name } : {}) } : {}), ...(vecus.length > 0 ? { deeds: vecus } : {}), ...(page ? { page } : {}), ...(since !== undefined ? { since } : {}) };
   const inscription = made.read ? { ...(name ? { name } : {}), ...(origin ? { origin } : {}), ...(maker ? { maker } : {}), ...(deeds ? { deeds } : {}), read: true } : inscriptionNonLue(made) ? { read: false } : {};
   const [props, flaws] = [made.props?.filter((p) => p.known) ?? [], made.flaws?.filter((p) => p.known) ?? []];
-  return { material, craft, ...(traits ? { traits } : {}), ...(props.length > 0 ? { props } : {}), ...(flaws.length > 0 ? { flaws } : {}), ...inscription, seed: 0 };
+  return { material, craft, ...(traits ? { traits } : {}), ...(props.length > 0 ? { props } : {}), ...(flaws.length > 0 ? { flaws } : {}), ...vecu, ...inscription, seed: 0 };
 }
 
 /** La recette entière, tout reconnu et tout lu. */

@@ -6913,6 +6913,15 @@
         "assembled": "Assemblées",
         "assembledAide": "Chaque arme et chaque armure a sa matière, sa facture et parfois sa magie, selon qui la porte et la ville où elle est née. Les objets déjà trouvés ne changent pas."
       },
+      "eveils": {
+        "titre": "L'éveil des objets",
+        "none": "Jamais",
+        "noneAide": "Un objet garde ses hauts faits et prend un nom, sans rien y gagner.",
+        "rare": "Rare",
+        "rareAide": "Environ trois hauts faits sur cent éveillent une propriété dans l'objet qui les a vécus.",
+        "common": "Fréquent",
+        "commonAide": "Environ quinze hauts faits sur cent éveillent une propriété dans l'objet qui les a vécus."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",
@@ -7297,9 +7306,12 @@
       "prerequis": "Prérequis",
       "capacite": "Capacité",
       "provenance": "Provenance",
+      "histoire": "Histoire",
       "valeur": "Valeur"
     },
     "employee": "{n} sur {total}",
+    "an": "an {annee}",
+    "page": "Lire son histoire",
     "employeeAuMoins": "au moins {n} sur {total}",
     "plusEveils": "{n, plural, one {plus un éveil} other {plus # éveils}}",
     "eveil": "Éveil",

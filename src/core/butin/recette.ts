@@ -32,7 +32,14 @@ export const zObjetFait = z.strictObject({
    * dans ce qui part au navigateur : il y a une inscription, et on ne sait pas ce qu'elle dit.
    */
   read: z.boolean().optional(),
-  deeds: z.array(z.strictObject({ year: z.number().int(), kind: zCle, ref: z.string().min(1).max(160).optional() })).max(12).optional(),
+  /** V4-410 : ses hauts faits. `lived` : vécu par qui le porte, il se dit sans lire l'inscription. */
+  deeds: z.array(z.strictObject({ year: z.number().int(), kind: zCle, ref: z.string().min(1).max(160).optional(), lived: z.literal(true).optional() })).max(12).optional(),
+  /** V4-410 : son nom lui est venu d'un haut fait vécu ; on le connaît sans rien lire. */
+  named: z.literal(true).optional(),
+  /** Sa page dans le wiki, née de son premier haut fait. */
+  page: z.string().uuid().optional(),
+  /** L'année depuis laquelle la même personne le porte. */
+  since: z.number().int().optional(),
 });
 export type ObjetFait = z.infer<typeof zObjetFait>;
 

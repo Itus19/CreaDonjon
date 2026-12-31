@@ -6916,6 +6916,15 @@
         "assembled": "Assembled",
         "assembledAide": "Every weapon and armour has its material, its craftsmanship and sometimes its magic, depending on who carries it and the town it was made in. Items already found do not change."
       },
+      "eveils": {
+        "titre": "Item awakening",
+        "none": "Never",
+        "noneAide": "An item keeps its deeds and earns a name, and gains nothing else.",
+        "rare": "Rare",
+        "rareAide": "About three deeds in a hundred awaken a property in the item that lived them.",
+        "common": "Frequent",
+        "commonAide": "About fifteen deeds in a hundred awaken a property in the item that lived them."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",
@@ -7300,9 +7309,12 @@
       "prerequis": "Requirements",
       "capacite": "Capacity",
       "provenance": "Origin",
+      "histoire": "History",
       "valeur": "Value"
     },
     "employee": "{n} of {total}",
+    "an": "year {annee}",
+    "page": "Read its story",
     "employeeAuMoins": "at least {n} of {total}",
     "plusEveils": "{n, plural, one {plus one awakening} other {plus # awakenings}}",
     "eveil": "Awakening",

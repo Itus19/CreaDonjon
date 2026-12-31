@@ -125,9 +125,9 @@ export function manifester(item: InventoryItem, occasion: Occasion, tables: Tabl
   return { item: vue === made ? item : ({ ...item, made: vue } as InventoryItem), reconnues };
 }
 
-/** Porte-t-il une inscription (son nom, d'où il vient, qui l'a fait) qu'on n'a pas lue ? */
+/** Porte-t-il une inscription (son nom, d'où il vient, qui l'a fait, ses faits d'avant) qu'on n'a pas lue ? */
 export const inscriptionNonLue = (made: ObjetFait | undefined): boolean =>
-  made !== undefined && made.read !== true && (made.name !== undefined || made.origin !== undefined || made.maker !== undefined || (made.deeds?.length ?? 0) > 0);
+  made !== undefined && made.read !== true && ((made.name !== undefined && !made.named) || made.origin !== undefined || made.maker !== undefined || (made.deeds?.some((d) => !d.lived) ?? false));
 
 export const lireSonInscription = (made: ObjetFait): ObjetFait => ({ ...made, read: true });
 

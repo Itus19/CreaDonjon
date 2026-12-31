@@ -46,8 +46,8 @@ export function nomCourant(base: string, made: Pick<ObjetFait, "material" | "pro
   return [base, adjectif, matiere].filter(Boolean).join(" ");
 }
 
-/** Son nom propre se dit-il ? Il est écrit sur l'objet : il attend qu'on ait lu l'inscription (V4-407). */
-export const nomPropreConnu = (made: Pick<ObjetFait, "name" | "read">): string | null => (made.name && made.read === true ? made.name : null);
+/** Son nom propre se dit-il ? Il est écrit sur l'objet : il attend qu'on ait lu l'inscription (V4-407), sauf s'il l'a reçu dans notre main (V4-410). */
+export const nomPropreConnu = (made: Pick<ObjetFait, "name" | "read" | "named">): string | null => (made.name && (made.read === true || made.named) ? made.name : null);
 
 const A_UN_NOM: ReadonlySet<string> = new Set(["rare", "very_rare", "legendary"]);
 
@@ -58,6 +58,11 @@ const A_UN_NOM: ReadonlySet<string> = new Set(["rare", "very_rare", "legendary"]
 export function nomPropre(made: Pick<ObjetFait, "seed" | "props" | "flaws">, langue: Langue | null, tables: TablesDuButin = TABLES_DU_BUTIN): string | null {
   const rarete = rareteDe(made, tables);
   if (!rarete || !A_UN_NOM.has(rarete)) return null;
+  return nomDonne(made, langue);
+}
+
+/** Le nom qu'il prend, quelle que soit sa rareté : un haut fait le lui vaut (V4-410). */
+export function nomDonne(made: Pick<ObjetFait, "seed">, langue: Langue | null): string {
   const rng = new SeededRng(deriveSeed(made.seed >>> 0, "nom-propre"));
   return nommer(langue ?? langueTiree(rng), "people", rng);
 }

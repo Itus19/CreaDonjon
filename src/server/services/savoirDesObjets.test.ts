@@ -22,6 +22,7 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async
 vi.mock("@/src/core/schemas/blocks/settlement", () => ({ zSettlementBlockData: { safeParse: () => ({ success: true, data: { history_present: etat.langue ? { languages: { people: etat.langue } } : {} } }) } }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map([["longsword", "Épée longue"], ["dagger", "Dague"]]) }));
 
+vi.mock("@/src/server/services/hautsFaitsDObjet", () => ({ tenirLaPage: async () => null }));
 import { lireSurUnObjet } from "./inscriptionsDObjet";
 import { gesteDeSavoirSolo, noterLesManifestations, reconnaitreParLeSort } from "./savoirDesObjets";
 

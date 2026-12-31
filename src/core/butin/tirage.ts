@@ -60,7 +60,7 @@ function artisansDe(s: SourceDeButin): Provenance {
 const pointsDuNiveau = (niveau: number): number => Math.max(1, Math.round(niveau * 0.75));
 
 /** Toutes les façons de régler une propriété ou un défaut. */
-function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
+export function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
   return Object.entries(settings ?? {}).reduce<Reglages[]>((faits, [nom, options]) => faits.flatMap((f) => options.map((o) => ({ ...f, [nom]: o.value }))), [{}]);
 }
 

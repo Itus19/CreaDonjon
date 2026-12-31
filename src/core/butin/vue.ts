@@ -60,6 +60,10 @@ export interface VueDObjet {
   poidsLb: number | null;
   /** D'où il vient ; absent tant qu'on n'a pas lu son inscription. */
   origine: { ville: string | null; annee: number | null } | null;
+  /** V4-410 : ses hauts faits, du plus ancien au plus récent ; seulement ceux qu'on a vécus ou lus. */
+  histoire: { annee: number; genre: string; de: string | null }[];
+  /** Sa page dans le wiki. */
+  page: string | null;
 }
 
 export interface DonneesDeLaBase {
@@ -138,6 +142,8 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     valeurCp: base.prixCp === null ? null : valeurDe(item, base.prixCp, tables),
     poidsLb: base.poidsLb === null ? null : base.poidsLb * facteurDePoids(item, tables),
     origine: lireLOrigine(made.origin),
+    histoire: (made.deeds ?? []).map((d) => ({ annee: d.year, genre: d.kind, de: d.ref ?? null })),
+    page: made.page ?? null,
   };
 }
 

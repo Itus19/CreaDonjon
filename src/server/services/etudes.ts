@@ -269,7 +269,7 @@ async function lireDesInscriptions(supabase: TypedClient, p: Qui & { scene: Scen
   // V4-407 : celle d'un objet du sac, si la phrase le nomme ou s'il n'y a rien d'autre à lire en ville.
   if (geste !== "copier") {
     const surObjet = await lireSurUnObjet(supabase, {
-      entityId: pc, userId: p.callerId, rulesetId: p.fiche.rulesetId, texte: p.texte, seul: copies.length === 0 && villeDeLaScene(scene) !== null, lit: litIci(scene, pc, p.fiche), scribe: geste === "scribe",
+      worldId: p.worldId, campaignId: p.campaignId, entityId: pc, userId: p.callerId, rulesetId: p.fiche.rulesetId, texte: p.texte, seul: copies.length === 0 && villeDeLaScene(scene) !== null, lit: litIci(scene, pc, p.fiche), scribe: geste === "scribe",
       payer: async (langue) => {
         const ici = savoirsIci(scene);
         if (!ici || !lisibleIci(ici, langue)) return null;

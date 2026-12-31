@@ -9,6 +9,7 @@ import { npcGear } from "@/src/core/rules/npcGear";
 import type { FaconDeParler } from "@/src/i18n/presentsFr";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import type { SettlementBlockData, SettlementWealth } from "@/src/core/schemas/blocks/settlement";
+import { CHANCE_D_EVEIL, sacDUneFigure } from "@/src/core/butin/hautsFaits";
 import { assemblerLeSac, sacAAssembler } from "@/src/core/butin/sources";
 import { provenanceDeLaVille } from "@/src/core/butin/provenance";
 import type { ReglagesDuMonde } from "@/src/core/worldgen/reglagesDuMonde";
@@ -87,12 +88,14 @@ export async function giveNpcSheet(
  */
 export async function giveNpcGear(
   supabase: TypedClient,
-  params: { worldId: string; entityId: string; archetype?: string; seed: number; /** Sa ville, pour sa richesse et ce qu'on y fabrique ; `null` : on ne la connaît pas. */ ville: SettlementBlockData | null | undefined; callerId: string; butin?: ReglagesDuMonde["butin"] }
+  params: { worldId: string; entityId: string; archetype?: string; seed: number; /** Sa ville, pour sa richesse et ce qu'on y fabrique ; `null` : on ne la connaît pas. */ ville: SettlementBlockData | null | undefined; callerId: string; butin?: ReglagesDuMonde["butin"]; /** V4-410 : une figure de l'histoire ; son objet arrive avec ses faits. */ figure?: Parameters<typeof sacDUneFigure>[1]; eveils?: ReglagesDuMonde["eveils"] }
 ): Promise<{ ok: true; gear: InventoryBlockData } | { ok: false }> {
   const qui = params.archetype !== undefined ? { archetype: params.archetype } : {};
   const ordinaire = npcGear({ ...qui, seed: params.seed, wealth: params.ville?.wealth ?? DEFAULT_NPC_WEALTH });
   const butin = params.butin ?? (sacAAssembler(ordinaire) ? (await lireLesReglagesDuMonde(supabase, params.worldId))?.butin : undefined);
-  const gear = butin === "assembled" ? assemblerLeSac(ordinaire, { ...qui, provenance: provenanceDeLaVille(params.ville), graine: params.seed }) : ordinaire;
+  const provenance = provenanceDeLaVille(params.ville);
+  const tire = butin === "assembled" ? assemblerLeSac(ordinaire, { ...qui, provenance, graine: params.seed }) : ordinaire;
+  const gear = params.figure ? { ...tire, items: sacDUneFigure(tire.items, params.figure, { langue: provenance.langue, graine: params.seed, chance: CHANCE_D_EVEIL[params.eveils ?? "rare"] }) } : tire;
   const created = await createBlockWithData(supabase, {
     entityId: params.entityId,
     blockType: "inventory",

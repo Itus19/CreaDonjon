@@ -9,7 +9,7 @@ import { useOpenRuleLink } from "@/components/shell/useOpenRuleLink";
 import { useModalKeyboard } from "@/components/shared/useModalKeyboard";
 import type { LigneDeMagie, VueDObjet } from "@/src/core/butin/vue";
 import { chiffresDeLArme, chiffresDeLArmure, COULEUR_DE_RARETE, detailDeLArme, direLeBonus, kilos, type CarteDuSac } from "@/lib/ui/carteDeButin";
-import { FACTURE_LABELS_FR } from "@/src/i18n/butinFr";
+import { FACTURE_LABELS_FR, HAUTS_FAITS_FR } from "@/src/i18n/butinFr";
 import { formatCpFr } from "@/src/i18n/fr";
 
 /**
@@ -106,6 +106,27 @@ function Strate({ titre, children }: { titre: string; children: ReactNode }) {
   );
 }
 
+/** V4-410 (esquisse C) — les hauts faits d'un objet, un point par fait sur un trait vertical. */
+function Frise({ faits, t }: { faits: VueDObjet["histoire"]; t: T }) {
+  return (
+    <ol className="flex flex-col gap-1.5 border-l border-edge-strong pl-3">
+      {faits.map((f, i) => (
+        <li key={`${f.genre}-${f.annee}-${i}`} className="relative">
+          <span aria-hidden="true" className="absolute -left-[1.02rem] top-1.5 h-2 w-2 rounded-full bg-accent" />
+          <span className="text-xs text-ink-muted">{t("an", { annee: f.annee })}</span> {HAUTS_FAITS_FR.titre(f.genre, f.de ?? undefined)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PageDeLObjet({ worldSlug, id, t }: { worldSlug: string; id: string; t: T }) {
+  const ref = { kind: "entity" as const, id };
+  const puce = useReferenceChips(worldSlug, [ref]).get(refIdentity(ref));
+  if (!puce?.found) return null;
+  return <Link href={puce.href} className="text-xs underline-offset-2 hover:underline" style={{ color: "var(--link-entity)" }}>{t("page")}</Link>;
+}
+
 /** A — la fiche en strates : une ligne par étage de l'assemblage, dans l'ordre où l'objet s'est fait. */
 export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string; carte: CarteDuSac; force?: number }) {
   const t = useTranslations("butin");
@@ -162,6 +183,12 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
           </span>
         </Strate>
         {(provenance || v.inscription) && <Strate titre={t("strate.provenance")}><span className={provenance ? "" : "italic text-ink-muted"}>{provenance ?? t("inscription")}</span></Strate>}
+        {v.histoire.length > 0 && (
+          <Strate titre={t("strate.histoire")}>
+            <Frise faits={v.histoire} t={t} />
+            {v.page && <PageDeLObjet worldSlug={worldSlug} id={v.page} t={t} />}
+          </Strate>
+        )}
         {(v.valeurCp !== null || v.poidsLb !== null) && (
           <Strate titre={t("strate.valeur")}><span>{[...(v.valeurCp !== null ? [formatCpFr(v.valeurCp)] : []), ...(v.poidsLb ? [kilos(v.poidsLb)] : [])].join(" · ")}</span></Strate>
         )}

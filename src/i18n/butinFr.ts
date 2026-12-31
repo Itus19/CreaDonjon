@@ -1,3 +1,4 @@
+import type { HautFait } from "../core/butin/hautsFaits";
 import type { Facture } from "../core/butin/recette";
 import { nomCourant, nomPropreConnu } from "../core/plume/nomDObjet";
 import type { InventoryItem } from "../core/schemas/blocks/inventory";
@@ -57,4 +58,24 @@ export const PAGE_DE_PROPRIETE_FR = {
   nom: (nom: string, defaut: boolean): string => `${defaut ? "Défaut" : "Propriété"} d'objet : ${nom}`,
   bloc: "Ce qu'on en sait",
   texte: (texte: string, defaut: boolean): string => `${enPhrase(texte)}. ${defaut ? "Ce défaut" : "Cette propriété"} se reconnaît désormais au premier regard, sur tout objet qui ${defaut ? "l'a" : "la porte"}.`,
+} as const;
+
+/** V4-410 — les hauts faits d'un objet : sur sa fiche, sur sa page, et quand le moteur les annonce (specs §11). */
+const EN_TITRE: Record<HautFait | "engraved", (ref: string) => string> = {
+  engraved: (r) => `Une gravure : ${r || "un événement de l'histoire"}`,
+  slew: (r) => (r ? `A tué ${r}` : "A tué"),
+  foiled: (r) => (r ? `Affaire close : ${r}` : "Une affaire close"),
+  hallowed: (r) => `Une nuit sur une terre sacrée${r ? ` : ${r}` : ""}`,
+  blighted: (r) => `Une nuit sur une terre maudite${r ? ` : ${r}` : ""}`,
+  carried: (r) => `${r || "Dix"} ans au même poing`,
+  outlived: (r) => (r ? `A survécu à ${r}` : "A survécu à qui le portait"),
+  borne: (r) => (r ? `A appartenu à ${r}` : "A appartenu à quelqu'un dont l'histoire parle"),
+};
+export const HAUTS_FAITS_FR = {
+  titre: (kind: string, ref: string | undefined): string => (Object.hasOwn(EN_TITRE, kind) ? EN_TITRE[kind as keyof typeof EN_TITRE](ref ?? "") : "Un haut fait"),
+  dit: (p: { objet: string; titre: string; nomme: string | null; eveil: { nom: string; texte: string } | null }): string =>
+    `Haut fait de ${p.objet} : ${p.titre[0]!.toLocaleLowerCase("fr")}${p.titre.slice(1)}.${p.nomme ? ` L'objet a désormais un nom : ${p.nomme}.` : ""}${p.eveil ? ` Il s'éveille : ${p.eveil.nom} (${p.eveil.texte}).` : ""}`,
+  bloc: "Son histoire",
+  description: "Ce que c'est",
+  page: (nom: string): string => `${enPhrase(nom)}. Son nom et son histoire se racontent ici, à mesure qu'on les apprend.`,
 } as const;

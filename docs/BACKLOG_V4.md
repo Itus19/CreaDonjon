@@ -447,7 +447,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☑ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
 | [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☑ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
 | [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☑ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
-| [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☐ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
+| [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☑ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
 | [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☐ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |
 | [V4-412](backlog-v4/17-le-butin-assemble/412-enchanter-sertir-defaire-etudier.md) | ☐ | Opus | sans | Enchanter, c'est lancer un sort qui reste | — |
 | [V4-430](backlog-v4/17-le-butin-assemble/430-les-gemmes-de-la-mine-au-chaton.md) | ☐ | Opus | sans | Les gemmes, de la mine au chaton | — |

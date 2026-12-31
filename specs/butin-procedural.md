@@ -157,6 +157,20 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 
 `deeds` garde au plus douze faits. Un haut fait (tuer une créature nommée ou unique, clore une guerre ou une intrigue, une nuit sur une terre marquée, dix ans au même poing, survivre à qui le portait) donne un nom propre et une page du wiki, et tire une chance d'**éveil** : une propriété du fonds liée au fait, posée hors capacité (`awakened`). Rare, décidé par le moteur, borné à deux éveils par objet. Les objets des figures de l'histoire arrivent en partie avec leurs faits.
 
+Codé par V4-410 (`src/core/butin/hautsFaits.ts` pour les règles, `src/server/services/hautsFaitsDObjet.ts` pour les écrire) :
+
+| Clé | Ce qui s'est passé | Quand le moteur l'écrit |
+|---|---|---|
+| `slew` | a tué quelqu'un qui compte (un nom propre, une créature légendaire, la tête d'une bande) | à la fin du combat, sur l'arme du coup fatal porté par le personnage |
+| `foiled` | a servi à déjouer une affaire | quand l'affaire est close |
+| `hallowed`, `blighted` | a passé une nuit sur une terre sacrée ou maudite | au long repos, une fois par lieu |
+| `carried` | dix ans, puis vingt, au même poing | au repos ; `since` retient l'année où l'on a commencé à le porter |
+| `outlived` | a survécu à qui le portait | à la mort de cette personne |
+| `borne` | a été porté par une figure de l'histoire | au tirage de l'objet |
+
+- **La chance d'éveil** est le réglage de partie `eveils` : `none` (jamais), `rare` (30 pour mille hauts faits, par défaut), `common` (150 pour mille). Le tirage est fixe pour un objet et un fait : le refaire ne change rien. La propriété pèse 5 points au plus et vient du fonds.
+- **Ce qu'on a vécu se sait** (`lived`) : le fait, le nom qu'il donne et la page se voient sans lire d'inscription. Un fait d'avant reste gravé, donc caché, tant qu'on ne l'a pas lu ; la lecture complète la page.
+
 ## 12. Artefacts et panoplies
 
 Avec le réglage `assembled`, `natureDesArtefacts.ts` (V4-51) compose les pouvoirs d'un artefact dans le fonds, d'après qui l'a fait et pourquoi, au lieu de choisir des fiches par rareté ; les deux valeurs séparées (ce qu'il est, ce qu'on en dit) ne changent pas. Une **panoplie** réunit les objets d'une même figure ou d'un même ordre. Son effet d'ensemble **grandit avec le nombre de pièces portées** (demande de l'auteur) : un premier bonus à deux pièces, plus fort à chaque pièce de plus, entier quand elle est complète ; il s'écrit comme une propriété du fonds dont le réglage lit le nombre de pièces.

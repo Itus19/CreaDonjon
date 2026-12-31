@@ -134,6 +134,7 @@ import { premiereTournure } from "@/src/core/rules/actionsCommunes";
 import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
 import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { hautsFaitsDuRepos } from "@/src/server/services/hautsFaitsDObjet";
 import { gesteDeSavoirSolo, noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { identificationDuTourSolo, sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
@@ -2493,7 +2494,10 @@ async function appliquerLeTour(
     // V4-407 — ce qu'on porte se montre à chaque repos ; à la troisième fois, on le reconnaît.
     if (reposCourtFait || (reposApplique && sommeil?.repos === "applique" && !hantise?.tourmente)) {
       const montre = await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId, userId: params.callerId, occasion: "repos" });
-      if (montre.faits.length > 0) faitDIdentification = [faitDIdentification, ...montre.faits].filter(Boolean).join(" ");
+      // V4-410 — et le temps passe sur ce qu'on porte : dix ans au même poing, une nuit sur une terre marquée.
+      const vecus = await hautsFaitsDuRepos(supabase, { campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, sac: ctx.inventoryData, long: !reposCourtFait });
+      const dits = [...montre.faits, ...vecus];
+      if (dits.length > 0) faitDIdentification = [faitDIdentification, ...dits].filter(Boolean).join(" ");
     }
   } catch (e) {
     console.error("[V4-95] Identification du tour impossible", e);

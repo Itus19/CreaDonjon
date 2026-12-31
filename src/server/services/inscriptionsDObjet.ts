@@ -15,6 +15,7 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { itemLabel } from "@/src/server/services/characterActions";
+import { tenirLaPage } from "@/src/server/services/hautsFaitsDObjet";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import type { Database } from "@/src/types/database";
 
@@ -32,7 +33,7 @@ type Signe = InventoryItem & { made: ObjetFait };
  */
 export async function lireSurUnObjet(
   supabase: TypedClient,
-  p: { entityId: string; userId: string; rulesetId: string; texte: string; /** Rien d'autre à lire ici : la phrase peut taire l'objet. */ seul: boolean; lit: (l: LangueEcrite) => boolean; scribe: boolean; payer: (l: LangueEcrite) => Promise<number | false | null> },
+  p: { worldId?: string; campaignId?: string; entityId: string; userId: string; rulesetId: string; texte: string; /** Rien d'autre à lire ici : la phrase peut taire l'objet. */ seul: boolean; lit: (l: LangueEcrite) => boolean; scribe: boolean; payer: (l: LangueEcrite) => Promise<number | false | null> },
 ): Promise<string | null> {
   const sac = await loadInventory(supabase, p.entityId);
   const signes = (sac?.data.items ?? []).filter((i): i is Signe => inscriptionNonLue(i.made));
@@ -66,5 +67,7 @@ export async function lireSurUnObjet(
   if (!frais) return null;
   const ecrit = await writeInventory(supabase, frais, { ...frais.data, items: frais.data.items.map((i) => (i.id === item.id && i.made ? { ...i, made: lireSonInscription(i.made) } : i)) }, p.userId);
   if ("error" in ecrit) console.error("[V4-407] Inscription lue, mais non retenue dans le sac", item.id, ecrit.error);
+  // V4-410 : ce qu'on vient de lire s'ajoute à la page de l'objet, s'il en a une.
+  else if (item.made.page && p.campaignId && p.worldId) await tenirLaPage(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.userId, item: { ...item, made: lireSonInscription(item.made) }, base: ("ref" in item && item.ref.kind === "rule" ? noms[item.ref.key] : null) ?? "" });
   return `${paye === null ? "" : `${SAVOIR_FR.scribe(formatCpFr(paye))} `}${dit}`;
 }

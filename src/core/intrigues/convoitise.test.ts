@@ -6,7 +6,7 @@ import { natureDe, pretendantsDe } from "../worldgen/history/natureDesArtefacts"
 import { simulateHistory } from "../worldgen/history/simulate";
 import { catchUpCity } from "./catchUp";
 import { ceQuIlAFait } from "./approche";
-import { artefactsPortes, tortsDeLaConvoitise } from "./convoitise";
+import { artefactsPortes, tortsDeLaConvoitise, tortsDesObjetsNommes } from "./convoitise";
 import { notablesOfCity } from "./notables";
 import { DEFAULT_WRONGS_BLOCK_DATA, zWrong } from "./wrongs";
 
@@ -63,5 +63,17 @@ describe("la convoitise (V4-51)", () => {
       return out.changed.filter((c) => c.state.wrongId === torts[0]!.id).length;
     });
     expect(suites.some((n) => n > 0)).toBe(true);
+  });
+});
+
+describe("un objet nommé qui a survécu à qui le portait (V4-410)", () => {
+  const gens = world.sites.map((s) => notablesOfCity(s.settlement, cityId).people).find((g) => g.some((x) => x.archetype === "marchand_etabli"))!;
+  const p = { objets: [{ id: "made:7", faits: 2 }], cityId, week: 4, playerId: "pj", gens, bloc: DEFAULT_WRONGS_BLOCK_DATA, pris: [] };
+  it("une personne qui collectionne le veut, une seule fois ; un objet sans histoire ne se remarque pas", () => {
+    const torts = tortsDesObjetsNommes(p);
+    expect(torts).toHaveLength(1);
+    expect(zWrong.parse(torts[0])).toEqual(torts[0]);
+    expect(tortsDesObjetsNommes({ ...p, week: 9, bloc: { __v: 1, live: torts, past: [] } })).toEqual([]);
+    expect(tortsDesObjetsNommes({ ...p, objets: [{ id: "made:7", faits: 1 }] })).toEqual([]);
   });
 });
