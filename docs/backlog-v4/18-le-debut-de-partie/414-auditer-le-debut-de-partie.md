@@ -9,4 +9,4 @@ Thème : [18-le-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 
 **Dépend de.** rien.
 
-**Ce qui a été fait.** Lecture seule du code de `master` : dix constats (C1 à C10), trois profils, un chemin en cinq marches et un résumé. Rien de cliqué dans l'app.
+**Ce qui a été fait.** Lecture seule du code de `master` : dix constats (C1 à C10), trois profils, un chemin en cinq étapes et un résumé. Rien de cliqué dans l'app.

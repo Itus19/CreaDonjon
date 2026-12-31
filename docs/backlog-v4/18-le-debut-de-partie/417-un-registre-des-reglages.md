@@ -2,7 +2,7 @@
 
 Thème : [18-le-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Objectif.** Une seule liste dit, pour chaque réglage : où il vit, s'il est fixé à la création, son domaine, sa marche, son défaut par profil. L'écran de création et le volet « Réglages » la lisent ; un réglage nouveau s'y ajoute en une entrée.
+**Objectif.** Une seule liste dit, pour chaque réglage : où il vit, s'il est fixé à la création, son domaine, son étape, son défaut par profil. L'écran de création et le volet « Réglages » la lisent ; un réglage nouveau s'y ajoute en une entrée.
 
 **À faire.**
 - `src/core/campaigns/registreDesReglages.ts`, pur : une entrée par réglage de `tableSettings.ts`, `reglagesDuMonde.ts`, de la carte et du temps. Les schémas Zod existants restent la validation (règle 4).
