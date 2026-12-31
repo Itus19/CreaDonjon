@@ -1,4 +1,4 @@
-# ☐ V4-386 — Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☐ V4-387 — Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
