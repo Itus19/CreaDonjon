@@ -418,13 +418,58 @@ Aujourd'hui une langue ne sert qu'à nommer. On pose qui comprend qui, sans rien
 - **La langue de cour** est celle du peuple qui règne, qui n'est pas toujours celui de la ville (une ville conquise).
 - **La langue de culte** est celle de la ville où la religion est née (V4-52).
 
-**Un réglage du monde**, `langues` (§1.14) :
-- *simples* (par défaut) : tout le monde se comprend, comme aujourd'hui ; les langues ne font que colorer les noms et le récit.
-- *par peuple* : le personnage parle la langue de son peuple d'origine, la langue de commerce de sa région de départ, et une langue de plus par langue de règles de sa fiche, à choisir parmi celles du monde. Les langues de règles liées à une espèce (l'elfique, le nain) deviennent des langues savantes, attachées au peuple le plus ancien de cette espèce.
+**Un réglage du monde**, `langues` (§1.14), à trois crans depuis l'audit du 31 décembre (`docs/audit/2026-12-31-langues.md`, ADR 0216) :
+- *simples* (`simple`, par défaut) : tout le monde se comprend, comme aujourd'hui ; les langues ne font que colorer les noms et le récit.
+- *comme dans les règles* (`rules`, V4-376) : les langues sont celles des règles, rien n'est inventé. Le commun se parle partout ; chaque espèce parle la sienne entre soi ; les langues rares restent rares (§1.10 ter).
+- *nées du monde* (`peoples`) : le personnage parle la langue de son peuple d'origine, la langue de commerce de sa région de départ, et une langue de plus par langue de règles de sa fiche, à choisir parmi celles du monde. Les langues de règles liées à une espèce (l'elfique, le nain) deviennent des langues savantes, attachées au peuple le plus ancien de cette espèce. Dans l'histoire, ces langues vivent (§1.10 bis).
+
+**Une seule mécanique pour les deux crans qui comptent.** Ce qu'une langue coûte, qui parle quoi en face, l'interprète, la conversation, la lecture : le même code. Seule change la source de la liste des langues, les règles ou le monde.
 
 Ce qu'une langue qu'on ne parle pas coûte en ville, en réglage *par peuple* : le désavantage aux actions Influence et à qui « demande » quoi que ce soit, des prix du premier abord (pas de marchandage), les nouvelles et les coutumes apprises à moitié ; une langue fille ou la langue de commerce lèvent le désavantage sans tout rendre. Un interprète se loue (gages, V4-97). Apprendre une langue prend du temps de repos, d'autant moins qu'elle est parente d'une langue connue (choix maison : le SRD n'en dit rien). La pratique `foreign_tongue` dit ce que la ville pense d'entendre une autre langue chez elle.
 
-En jeu depuis V4-375 : `src/core/worldgen/parlers.ts` dit qui comprend qui, `src/core/rules/langues.ts` ce que cela coûte ; les nombres maison sont dans le ticket.
+En jeu depuis V4-375 : `src/core/worldgen/parlers.ts` dit qui comprend qui, `src/core/rules/langues.ts` ce que cela coûte ; les nombres maison sont dans le ticket. L'audit du 31 décembre 2026 (`docs/audit/2026-12-31-langues.md`) en a relevé les trous ; les trois sous-sections qui suivent les comblent.
+
+#### 1.10 bis Les langues vivent dans l'histoire (cran *nées du monde*, V4-380 et V4-381)
+
+Avant, une langue était son peuple, et rien ne bougeait en deux mille ans. On sépare les deux : **un peuple est une origine, une langue est ce qu'on parle à la maison**. Une ville conquise finit par parler la langue de qui la tient ; un peuple peut perdre la sienne.
+
+- **Ce qui est gardé** dans l'état de l'histoire : pour chaque ville, la part de ses gens dont chaque langue est celle du foyer (`parle[ville × langue]`) ; la liste des langues (au départ, une par peuple) ; le nombre de locuteurs de chacune au pas d'avant. Rien d'autre.
+- **Le pas** : tous les vingt ans (`PAS_DES_LANGUES`), jamais chaque année. C'est une couche de plus du pas annuel (`COUCHES`), placée après toutes celles qu'elle lit, qui ne tourne qu'au cran *nées du monde* ; aux deux autres crans l'histoire est identique à l'octet près.
+- **Qui arrive apporte sa langue** : la part d'un peuple qui grandit dans une ville y apporte la langue que ce peuple parle le plus dans le monde ; ce qui part s'en va au prorata.
+- **L'attrait d'une langue dans une ville** est une somme de cinq termes, tous lus sur des couches existantes : sa part chez les gens d'ici ; `cour` (c'est la langue la plus parlée dans la capitale de l'État qui tient la ville) ; `commerce` (la part du négoce de la ville fait avec des villes où elle est première, `sim/economie.ts`) ; `culte` (la part des fidèles dont c'est la langue de rite, V4-52) ; `école` (la ville a le savoir `writing`, tenu dans cette langue, §8.3). Poids maison : 1, 0,3, 0,2, 0,15, 0,15.
+- **La bascule** : à chaque pas, une part des locuteurs de chaque autre langue (0,08, choix maison) passe à la langue de plus fort attrait. Un facteur borné de 0,5 à 2 la freine ou la presse, lu sur les valeurs de la ville (§1.3) : `openness` presse, `ancestors` et `concord` freinent ; le jugement de `foreign_tongue` presse vers la langue des gens d'ici. Sous un centième de la ville, une langue s'y éteint.
+- **La force d'une langue** se déduit, sans rien garder : ses locuteurs, plus les villes où elle est de cour, de commerce, de culte ou d'école. Quatre crans : `dominant` (première d'une région de commerce au moins et en hausse), `established`, `receding` (en baisse depuis le pas d'avant), `dead`.
+- **Le journal** reçoit trois faits, chacun avec sa cause (le terme d'attrait le plus fort) : `language_shift` (la première langue d'une ville change), `language_born`, `language_died`.
+
+**Naître** (V4-381). Deux portes, et pas d'autre :
+- *une langue fille* : des villes dont la première langue n'a plus de chemin de route ouvert vers son foyer (la ville qui la parle le plus) depuis trois siècles parlent une langue nouvelle, fille de la première (`from`). Ses sons sont ceux de `langueFille` (`langue.ts`).
+- *un parler de port* : dans une ville de marché où deux langues tiennent chacune plus d'un tiers des gens depuis deux siècles, une langue naît des deux (`from` et `mix`) ; ses deux mères la comprennent à demi. Elle peut devenir la langue de commerce de sa région.
+
+**Mourir.** Une langue que plus aucune ville ne parle est morte (`dead`, avec son année). Elle reste : dans les livres des ruines des villes qui la parlaient à leur chute (`livresAnciens.ts`), dans le rite d'une foi née dans cette langue, et comme langue savante. Une langue de règles liée à une espèce s'attache à la langue **racine** du peuple le plus ancien de cette espèce, vivante ou morte.
+
+**Bornes.** Au plus deux fois le nombre de peuples de la carte, et soixante-quatre langues. Les noms de villes et de personnes ne changent pas : la langue de nommage d'un peuple (V4-37) reste la sienne. Un réglage mis en cours de partie vaut à partir de l'année suivante : chaque peuple part alors de sa langue.
+
+**Ce que le banc doit dire** (invariants, sur dix graines d'Anteau, mille ans) : toute ville fondée a une première langue ; entre la moitié et le double de langues vivantes par rapport aux peuples ; au plus deux naissances par siècle ; au moins une langue `dominant` et une `receding` au présent. Coût visé : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
+
+Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul d'une langue est le constat courant de la sociolinguistique (le modèle d'Abrams et Strogatz, 2003, en donne la forme la plus simple : on passe à la langue qui a le plus de locuteurs et de prestige ; cité de mémoire, à relire avant de régler). Les poids, le pas, les trois siècles et les deux siècles sont **à nous**.
+
+#### 1.10 ter Les langues des règles (cran *comme dans les règles*, V4-376)
+
+- **La liste** est celle du SRD 5.2.1, en données : dix langues courantes (le commun, la langue des signes commune, draconique, nain, elfique, géant, gnome, gobelin, halfelin, orc) et neuf rares (abyssal, céleste, langue des profondeurs, druidique, infernal, primordial, sylvestre, argot des voleurs, commun des profondeurs). Chacune dit son espèce d'origine quand elle en a une.
+- **Une ville** : le commun est sa langue de commerce et de cour ; la langue de ses gens est celle de l'espèce la plus nombreuse si elle en a une, sinon le commun ; les autres espèces qui y comptent ajoutent la leur.
+- **Une personne** parle le commun et la langue de son espèce ; une créature, ce que dit sa ligne « Langues » (V4-183, inchangé).
+- **Le personnage** parle les langues de sa fiche. Rien ne se tire.
+- **Ce que le commun permet** : tout (aucun désavantage, on marchande), sauf dans un hameau sans route d'une autre espèce, où l'on ne vous comprend qu'à demi. **Ce que la langue des gens d'ici ajoute** : on entend la voix du marché quand elle se tient dans cette langue (§9.2), et une confidence demande un cran de confiance de moins. Choix maison : le SRD ne dit rien de ce que fait une langue hors de la magie.
+- **Les langues rares** n'arrivent que par une créature, un livre, une inscription ou une aptitude (V4-383).
+
+#### 1.10 quater Qui parle quoi, en face (les deux crans, V4-377 à V4-379)
+
+- **Chaque personne a ses langues**, déduites à graine fixe, jamais gardées : celle du foyer (son peuple, ou son espèce) ; celle de commerce pour les métiers de la route et du comptoir (toujours) et une personne sur quatre dans une ville de mille âmes ; celle de cour pour qui tient une charge ; celle de rite pour le clergé ; celle des gens d'ici, à demi au moins, pour qui vient d'ailleurs. Une ligne « Langues » écrite sur sa fiche l'emporte.
+- **Deux échelles** : face à une personne nommée (un test social, une conversation, un comptoir), c'est elle qui compte (`comprisDe`) ; face à la foule (coutumes, nouvelles, bruits), c'est la ville (`comprisIci`).
+- **La conversation** : sans langue commune, aucun sujet ne passe ; restent les gestes sans mots d'une liste fermée (acheter au prix affiché, montrer, payer, saluer, désigner une direction). À demi, les sujets publics passent, pas les confidences. Ce qu'une personne dit dans une langue que le personnage ne comprend pas **n'est envoyé ni au récit ni à l'écran** (règle 5) : le moteur dit seulement qu'elle a parlé, et dans quelle langue.
+- **L'interprète est une personne** d'ici qui parle les deux langues, engagée aux gages (V4-97). Elle appartient à un groupe (§2) : quand le sujet touche l'intérêt de son groupe, sa traduction prend le biais de ce groupe (§9.4), et le personnage peut s'en apercevoir (Perspicacité passive contre sa Tromperie, lancée par le moteur). Devant elle, pas de confidence. Un compagnon qui parle la langue traduit sans biais, et les confidences passent.
+- **À mi-chemin** de l'étude d'une langue, on la comprend à demi. Deux langues sœurs se comprennent à demi, comme mère et fille.
+
 
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 
@@ -525,7 +570,7 @@ Ce qui est écrit l'emporte sur ce qui est calculé, partout : la loi, le manque
 | Réglage | Valeurs | Par défaut |
 |---|---|---|
 | `coutumes` | *discrètes* : le monde d'aujourd'hui (mœurs, usages de l'intime, loi de V4-47), rien de plus ne se juge · *vivantes* : tout ce que dit cette section | *discrètes* tant que V4-271 n'est pas éprouvé ; l'auteur décidera ensuite du défaut |
-| `langues` | *simples* · *par peuple* (§1.10) | *simples* |
+| `langues` | *simples* · *comme dans les règles* · *nées du monde* (§1.10) | *simples* |
 
 Passer de *vivantes* à *discrètes* en cours de partie ne perd rien : rien n'était gardé.
 

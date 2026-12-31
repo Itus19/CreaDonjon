@@ -1,0 +1,28 @@
+# ☐ V4-380 — La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Faire émerger les langues de la simulation : aujourd'hui une langue est son peuple et rien ne bouge en deux mille ans ; aucune langue n'est plus forte qu'une autre (`specs/societes.md` §1.10 bis, ADR 0216).
+
+**Lignes directrices** (Fable, 31 décembre, d'après l'audit `docs/audit/2026-12-31-langues.md`).
+1. Noyau pur, tests d'abord. **Une couche de plus** du pas annuel (`COUCHES`), qui ne tourne qu'au cran `peoples` et un an sur vingt (`PAS_DES_LANGUES`). Sa ligne entre dans la table des couches (`specs/histoire-du-monde.md` §31) avec son canal vers le jeu.
+2. État : `parle[ville × langue]` (la part de la ville dont c'est la langue du foyer), la liste des langues (une par peuple au départ), les locuteurs de chacune au pas d'avant. Rien d'autre.
+3. Qui arrive apporte sa langue : la part d'un peuple qui grandit dans une ville y apporte la langue que ce peuple parle le plus dans le monde.
+4. `attrait(langue, ville)` : cinq termes lus sur des couches existantes (part locale, cour, commerce, culte, école), poids 1 · 0,3 · 0,2 · 0,15 · 0,15 dans une table.
+5. La bascule : 0,08 des locuteurs des autres langues passe à la langue de plus fort attrait, fois un facteur borné de 0,5 à 2 lu sur `openness`, `ancestors`, `concord` et le jugement de `foreign_tongue`.
+6. `forceDeLaLangue` : déduite, quatre crans (`dominant`, `established`, `receding`, `dead`).
+7. Journal : `language_shift`, avec sa cause (le terme d'attrait le plus fort). Importance basse, pour ne pas noyer la chronique.
+8. `languesDuPresent` lit la couche : la langue des gens d'une ville est sa première langue, celle de commerce d'une région la plus pesée par le négoce, celle de cour la première de la capitale. La page de la ville (`history_present.languages`) garde sa forme.
+9. Un réglage mis en cours de partie part de « chaque peuple parle sa langue », l'année suivante.
+
+À ne pas faire : créer ou tuer une langue (V4-381) ; renommer une ville ou une personne ; faire converger les langues vers la carte (la carte n'en dit rien) ; donner à une langue un effet sur la stabilité ou la richesse.
+
+**Critères d'acceptation**
+- [ ] Aux crans `simple` et `rules`, l'histoire est identique à l'octet près (dix graines d'Anteau).
+- [ ] Sur dix graines, mille ans : toute ville fondée a une première langue ; au moins une langue `dominant` et une `receding` au présent ; au moins une ville conquise depuis trois siècles a changé de première langue.
+- [ ] Coût écrit dans le ticket : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
+- [ ] Le banc de partie entière (V4-262) passe.
+
+**Choix maison à valider** : le pas de vingt ans, les cinq poids, le taux de bascule.
+
+**Dépend de.** V4-375 ; le oui de l'auteur sur §1.10 bis (ce ticket change les histoires au cran `peoples`).
