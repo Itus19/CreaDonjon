@@ -336,6 +336,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - Les blocs du SRD servent tels quels (§6). Le **danger** d'un bloc se calcule de ses nombres (points de vie, CA, attaque, dégâts par round) et s'affiche en comparaison du personnage, jamais en niveau : combien de fois plus longtemps que la créature il tiendrait. Quatre fois : sans danger ; une fois et demie : à portée ; au-delà des deux tiers : à égalité ; au-delà du quart : danger ; en dessous : danger mortel *(à régler)*.
 - **Les créatures apprennent aussi** : l'âge d'une créature lui donne des heures par la même règle.
 - **L'assembleur** fabrique une créature à graine fixe, tous ses nombres venant de tables de règles : une base (bloc du ruleset) × un gabarit (ancien, jeune, mort-vivant, géant, corrompu, sacré) × un à trois traits d'élite (effets déjà connus du moteur) × l'histoire du lieu (faune, menaces, terres marquées).
+  Codé par V5-44 : la clé d'une créature assemblée est sa recette, sa fiche se refait à chaque lecture.
 - **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom ; c'est la pièce la plus lourde.
 
 ## 10. Ce que la spec ne tranche pas
