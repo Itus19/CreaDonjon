@@ -154,22 +154,26 @@ function aLaPlace(plan: TownPlan, libres: readonly Candidat[], place: PlanPoint)
  * V5-14 : `main` est ce que le MJ a retouché ; un lieu épinglé se sert avant tous les autres, et un
  * bâtiment posé à la main ne reçoit que lui (ou un lieu dont la place y est notée).
  */
-export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number, places: Readonly<Record<string, PlaceNotee>> = {}, main?: { epingles: ReadonlyMap<string, PlanPoint>; poses: ReadonlySet<string> }): Map<string, BatimentDuPlan> {
+export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number, places: Readonly<Record<string, PlaceNotee>> = {}, main?: { epingles: ReadonlyMap<string, BatimentDuPlan>; poses: ReadonlySet<string> }): Map<string, BatimentDuPlan> {
   const tous = candidats(plan);
   const pris = new Set<string>();
   const result = new Map<string, BatimentDuPlan>();
-  const servir = (placeDe: (id: string) => PlanPoint | undefined) => {
-    for (const lieu of lieux) {
-      const place = placeDe(lieu.id);
-      if (!place || result.has(lieu.id)) continue;
-      const c = aLaPlace(plan, tous.filter((x) => !pris.has(x.cle)), place);
-      if (!c) continue;
-      pris.add(c.cle);
-      result.set(lieu.id, { ward: c.ward, building: c.building });
-    }
-  };
-  if (main) servir((id) => main.epingles.get(id));
-  servir((id) => places[id]);
+  // Le MJ a montré ce bâtiment-là, même un de ceux que le tirage ne donne à personne ; rasé depuis, il ne vaut plus.
+  for (const { id } of lieux) {
+    const b = main?.epingles.get(id);
+    const cle = b && `${b.ward}:${b.building}`;
+    if (!cle || pris.has(cle) || (plan.wards[b.ward]?.buildings[b.building]?.length ?? 0) < 3) continue;
+    pris.add(cle);
+    result.set(id, b);
+  }
+  for (const lieu of lieux) {
+    const place = places[lieu.id];
+    if (!place || result.has(lieu.id)) continue;
+    const c = aLaPlace(plan, tous.filter((x) => !pris.has(x.cle)), place);
+    if (!c) continue;
+    pris.add(c.cle);
+    result.set(lieu.id, { ward: c.ward, building: c.building });
+  }
   for (const lieu of lieux) {
     if (result.has(lieu.id)) continue;
     const ordre = rangeur(lieu, plan, seed);

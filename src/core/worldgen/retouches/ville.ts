@@ -16,8 +16,8 @@ export interface PlanRetouche {
   orphelines: string[];
   /** Les bâtiments posés à la main : un lieu n'y entre que si on l'y épingle. */
   poses: ReadonlySet<string>;
-  /** Le point où chaque lieu est épinglé, par identifiant de page. Le dernier épinglage l'emporte. */
-  epingles: ReadonlyMap<string, PlanPoint>;
+  /** Le bâtiment où chaque lieu est épinglé, par identifiant de page. Le dernier épinglage l'emporte. */
+  epingles: ReadonlyMap<string, BatimentDuPlan>;
 }
 export const cleDuBatiment = (b: BatimentDuPlan) => `${b.ward}:${b.building}`;
 
@@ -68,7 +68,7 @@ type Mur = NonNullable<TownPlan["walls"]>[number];
 export function retoucherLePlan(tire: TownPlan, retouches: readonly RetoucheDeVille[]): PlanRetouche {
   const orphelines: string[] = [];
   const poses = new Set<string>();
-  const epingles = new Map<string, PlanPoint>();
+  const epingles = new Map<string, BatimentDuPlan>();
   if (retouches.length === 0) return { plan: tire, orphelines, poses, epingles };
 
   const quartiers = tire.wards.map((w) => ({ ...w, buildings: [...w.buildings] }));
@@ -82,10 +82,12 @@ export function retoucherLePlan(tire: TownPlan, retouches: readonly RetoucheDeVi
   for (const r of retouches) {
     let trouvee = true;
     switch (r.op) {
-      case "lieu-epingler":
-        trouvee = batimentAuPoint(plan, r.cible) !== null;
-        if (trouvee) epingles.set(r.valeur.entity.id, r.cible);
+      case "lieu-epingler": {
+        const b = batimentAuPoint(plan, r.cible);
+        trouvee = b !== null;
+        if (b) epingles.set(r.valeur.entity.id, b);
         break;
+      }
       case "batiment-ajouter": {
         if (quartiers.length === 0) {
           trouvee = false;

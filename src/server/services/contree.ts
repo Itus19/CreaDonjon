@@ -5,10 +5,11 @@ import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { CampagneDuVoyage } from "@/src/core/voyage/etat";
-import { retouchesDeContree } from "@/src/core/schemas/blocks/mapEdits";
+import { retouchesDeContree, type RetoucheDeContree } from "@/src/core/schemas/blocks/mapEdits";
 import { rangDe } from "@/src/core/worldgen/contree/cadre";
 import { retoucherLaContree, type ContreeRetouchee } from "@/src/core/worldgen/retouches/contree";
-import { avecLesHabitatsNotes, type Contree } from "@/src/core/worldgen/contree/assemblage";
+import { cellulesDeLaFenetre, fenetreAutour } from "@/src/core/worldgen/contree/fenetre";
+import { assembler, avecLesHabitatsNotes, type Contree } from "@/src/core/worldgen/contree/assemblage";
 import { campagneDuDepart, contreeDuDepart, lireLHabitat } from "@/src/core/worldgen/contree/campagne";
 import { tirerLaCellule, type TirageDeCellule } from "@/src/core/worldgen/contree/cellule";
 import type { Habitat } from "@/src/core/worldgen/contree/habitats";
@@ -103,6 +104,12 @@ async function preparer(supabase: TypedClient, carte: CarteDuMonde): Promise<Con
   };
 }
 
+/** Une retouche, et la ville sur la page de laquelle elle est rangée (`null` : la fiche de la frise). */
+export interface RetoucheRangee<R> {
+  siteId: string | null;
+  retouche: R;
+}
+
 /** Le pays de chaque case d'une contrée ; `null` : de l'eau, ou un monde sans ville placée. */
 export const paysDeLaCase = (garde: ContreeGardee, contree: Contree, c: { i: number; j: number }): string | null => {
   const n = contree.cellule[rangDe(contree.cadre, c.i, c.j)] ?? -1;
@@ -114,13 +121,19 @@ export const paysDeLaCase = (garde: ContreeGardee, contree: Contree, c: { i: num
  * de chaque pays de la fenêtre. Coût : une lecture des seuls blocs de retouches de ces pages. La RLS les réserve au MJ ;
  * en solo, la personne qui joue l'est de son monde, et la vue filtrée ne lui en dit que ce qu'elle connaît.
  */
-export async function contreeTelleQuelle(supabase: TypedClient, carte: CarteDuMonde, garde: ContreeGardee, tiree: Contree): Promise<ContreeRetouchee> {
+export async function contreeTelleQuelle(supabase: TypedClient, carte: CarteDuMonde, garde: ContreeGardee, tiree: Contree): Promise<ContreeRetouchee & { retouches: RetoucheRangee<RetoucheDeContree>[] }> {
   const contree = avecLesHabitatsNotes(tiree, habitatsDesPages(carte));
   const pays = new Set([...new Set(contree.cellule)].flatMap((n) => (n < 0 ? [] : (garde.monde.cellules[n]!.pays ?? []))));
-  const pages = carte.map.places.filter((p) => pays.has(p.siteId)).map((p) => p.entity.id);
-  if (pages.length === 0) return retoucherLaContree(contree, []);
-  const blocs = (await listBlocksByTypesForEntities(supabase, pages, ["map_edits"])).filter((b) => b.block_type === "map_edits");
-  return retoucherLaContree(contree, blocs.flatMap((b) => retouchesDeContree(retouchesDuBloc(b))));
+  const pages = new Map(carte.map.places.filter((p) => pays.has(p.siteId)).map((p) => [p.entity.id, p.siteId]));
+  const blocs = pages.size === 0 ? [] : (await listBlocksByTypesForEntities(supabase, [...pages.keys()], ["map_edits"])).filter((b) => b.block_type === "map_edits");
+  const retouches = blocs.flatMap((b) => retouchesDeContree(retouchesDuBloc(b)).map((retouche) => ({ siteId: pages.get(b.entity_id)!, retouche })));
+  return { ...retoucherLaContree(contree, retouches.map((r) => r.retouche)), retouches };
+}
+
+/** V5-14 — la contrée autour d'une case, telle qu'elle est. */
+export function contreeAutour(supabase: TypedClient, carte: CarteDuMonde, garde: ContreeGardee, c: { i: number; j: number }) {
+  const cadre = fenetreAutour({ x: c.i, y: c.j });
+  return contreeTelleQuelle(supabase, carte, garde, assembler(cadre, cellulesDeLaFenetre(garde.monde, cadre).map(garde.tirer)));
 }
 
 /** Les villages et les hameaux qui ont leur page, à la case que leur identifiant note. */
