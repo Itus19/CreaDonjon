@@ -8,6 +8,7 @@ import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "..
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
+import { PERTE_FR, PORTEUR_FR } from "../../../i18n/savoirsFr";
 import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
 import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
@@ -555,6 +556,15 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         visibility,
         scope: "detail",
       };
+    }
+    // V4-344 — un savoir qui passe, se perd ou revient.
+    if (event.kind === "knowledge_passed" || event.kind === "knowledge_lost" || event.kind === "knowledge_recovered") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const nom = TRACES[event.knowledge].nom;
+      const commun = { id: `history:${idOf(event)}`, date: yearDate(event.year), kind: "society" as const, visibility, scope: "detail" as const };
+      if (event.kind === "knowledge_passed") return { ...commun, title: `${nom} : un savoir arrive à ${ville}`, summary: `Il vient ${de(siteName.get(event.fromSiteId) ?? event.fromSiteId)} : ${PORTEUR_FR[event.carrier]}.` };
+      if (event.kind === "knowledge_lost") return { ...commun, title: `${nom} : un savoir se perd à ${ville}`, summary: PERTE_FR[event.reason] };
+      return { ...commun, title: `${nom} : un savoir retrouvé à ${ville}`, summary: `La ruine l'avait gardé depuis l'an ${event.since}.` };
     }
     // V4-338 — l'envers des lois : une rafle ou un procès, ce qui sort au jour, et les comptes que personne ne juge.
     if (event.kind === "crackdown" || event.kind === "coming_to_light" || event.kind === "shadow_feud") {

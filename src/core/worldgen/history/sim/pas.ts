@@ -41,6 +41,8 @@ import { enversInitial } from "./silence";
 import { foyersInitiaux } from "./foyers";
 import { LOIS_DE_FAMILLE, type LoiDeFamille } from "../../parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
+import { keeperDansLHistoire } from "./detenteurs";
+import type { Savoir } from "../../savoirs";
 import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
@@ -418,7 +420,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
-    travailReponses: travailReponses(monde),
+    travailReponses: { ...travailReponses(monde), ...(monde.savoirs === "alive" ? { detenteur: (st: WorldSimState, i: number, savoir: Savoir) => keeperDansLHistoire(st, monde, i, savoir) } : {}) },
     travailTerres: { plan: null },
     travailViolences: travailViolences(monde),
     travailServitude: travailServitude(monde),

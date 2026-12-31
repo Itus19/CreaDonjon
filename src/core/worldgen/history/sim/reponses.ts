@@ -8,11 +8,12 @@ import type { WorldSimState } from "./etat";
 import { idOf, type Cause, type SimEvent } from "./journal";
 import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
-import { melangerReligions, schismesDeLAnDernier } from "./religions";
+import { melangerReligions, religionPremiere, schismesDeLAnDernier } from "./religions";
 import { oubliDesSavoirs } from "./maisons";
-import { effetDesInstitutions } from "./societe";
+import { effetDesInstitutions, forceDe } from "./societe";
 import { compterLeScandale, jugementsDuPeuple } from "./scandales";
-import { estUnNouveauSavoir, estUnSavoir, peutTenir } from "../../savoirs";
+import { ANS_SANS_USAGE, estUnNouveauSavoir, estUnSavoir, peutTenir, portePar, type Keeper, type Porteur, type Savoir } from "../../savoirs";
+import { ADMISE, FORMES_DE_SERVITUDE } from "../../servitude";
 import { villeDuSavoirDe } from "./savoirs";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
@@ -47,6 +48,8 @@ export interface ReponsesSim {
   connues: number[];
   /** Ce que ses traces font à chaque facteur, par ville : relu de `traces` à chaque changement, absent de l'instantané. */
   facteurs: number[];
+  /** V4-344 — par ville morte, le savoir que sa ruine garde (rang, année de la ruine) ; au seul réglage `savoirs` vivant. */
+  ruines?: ([number, number] | null)[];
 }
 
 /** Une génération ne répond qu'une fois à un même genre de crise. */
@@ -84,6 +87,7 @@ const VILLES_NOMMEES = 20;
 
 const NC = CRISES.length;
 const ECRIT = CLES_DE_TRACES.indexOf("writing");
+const CAPTIFS = FORMES_DE_SERVITUDE.indexOf("war_captives");
 const NT = CLES_DE_TRACES.length;
 const RANG_DE = Object.fromEntries(CLES_DE_TRACES.map((k, r) => [k, r])) as Record<CleDeTrace, number>;
 
@@ -220,6 +224,8 @@ export interface TravailReponses {
   indiceDe: Map<string, number>;
   /** Le début de l'année dans le journal : la couche ne lit que ce que l'année a écrit. */
   debutDuJournal: number;
+  /** V4-344 — qui tient un savoir dans la ville `i` (`detenteurs.ts`) ; présent au seul réglage `savoirs` vivant. */
+  detenteur?: (state: WorldSimState, i: number, savoir: Savoir) => Keeper;
 }
 
 export function travailReponses(monde: MondeSim): TravailReponses {
@@ -231,6 +237,10 @@ function capitaleDe(state: WorldSimState, t: TravailReponses, e: number): number
   const s = state.states[e];
   return s === undefined ? -1 : (t.indiceDe.get(s.capitales[s.capitales.length - 1]?.[1] ?? s.capitalSiteId) ?? -1);
 }
+
+/** V4-344 — combien de fois un savoir a chassé un souvenir des huit places, par histoire ; hors de l'instantané. */
+const CHASSES = new WeakMap<WorldSimState, number>();
+export const souvenirsChasses = (state: WorldSimState): number => CHASSES.get(state) ?? 0;
 
 /** Pose une trace sur une ville : ravivée si elle l'avait, sinon ajoutée, en chassant ses contraires ; au-delà du plafond, la plus faible s'en va. */
 export function poser(state: WorldSimState, i: number, trace: number, force: number, year: number, crise: number, ailleurs: 0 | 1): void {
@@ -250,6 +260,8 @@ export function poser(state: WorldSimState, i: number, trace: number, force: num
   if (garde.length > TRACES_MAX) {
     let faible = 0;
     for (let q = 1; q < garde.length - 1; q++) if (garde[q][1] < garde[faible][1]) faible = q;
+    // V4-344 (§8.9) : un savoir qui chasse un souvenir des huit places, compté pour le banc.
+    if (SAVOIR[trace] && !SAVOIR[garde[faible][0]]) CHASSES.set(state, (CHASSES.get(state) ?? 0) + 1);
     garde.splice(faible, 1);
   }
   r.traces[i] = garde;
@@ -401,14 +413,122 @@ export function minoriteVisee(state: WorldSimState, monde: MondeSim, i: number):
 }
 
 /** Ce qu'une réponse fait sur l'instant, en plus de la trace qu'elle laisse. */
-function surLInstant(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, cle: CleDeTrace): void {
-  if (cle === "diaspora") partir(state, monde, i, PART_DE_L_EXIL, false);
-  else if (cle === "persecution") partir(state, monde, i, PART_CHASSEE, true, minoriteVisee(state, monde, i));
-  else if (cle === "conqueror_ways") {
+function surLInstant(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, cle: CleDeTrace, year: number, graine: number, emit: Emit, because: readonly string[]): void {
+  if (cle === "diaspora") {
+    const vers = partir(state, monde, i, PART_DE_L_EXIL, false);
+    // V4-344 : qui part emporte ce qu'il sait.
+    if (vers >= 0 && t.detenteur) porter(state, monde, t, i, vers, "exile", tirage(graine, i, 70), year, emit, because);
+  } else if (cle === "persecution") {
+    // V4-344 : le savoir que tenait le peuple chassé part avec lui ; on le lit avant qu'il ne parte.
+    const siens = t.detenteur ? state.reponses!.traces[i].filter((x) => SAVOIR[x[0]] && detenteurDe(state, t, i, x[0]) === "people") : [];
+    const vers = partir(state, monde, i, PART_CHASSEE, true, minoriteVisee(state, monde, i));
+    for (const x of siens) {
+      const savoir = CLES_DE_TRACES[x[0]] as Savoir;
+      if (vers >= 0) passer(state, monde, i, vers, x, year, "exile", emit, because);
+      oter(state, i, savoir);
+      emit({ kind: "knowledge_lost", year, knowledge: savoir, siteId: monde.siteIds[i], reason: "holders_left" }, { kind: "savoir", because: [...because] });
+    }
+  } else if (cle === "conqueror_ways") {
     const c = capitaleDe(state, t, state.politique.maitre[i] ?? -1);
-    if (c >= 0 && c !== i && state.sites[c].founded) melangerMoeurs(state, i, c, 1 - PART_DU_VAINQUEUR, PART_DU_VAINQUEUR);
+    if (c >= 0 && c !== i && state.sites[c].founded) {
+      melangerMoeurs(state, i, c, 1 - PART_DU_VAINQUEUR, PART_DU_VAINQUEUR);
+      // V4-344 : les vainqueurs apportent les savoirs de leur État.
+      if (t.detenteur) porter(state, monde, t, c, i, "conquest", 0, year, emit, because);
+    }
   }
 }
+
+// ——— V4-344 : les porteurs (`specs/societes.md` §8.4) ———————————————————————————
+
+/** La chance qu'un porteur fasse passer un savoir, quand il le peut (choix maison). */
+const CHANCE_DU_PORTEUR = 0.5;
+/**
+ * Une ville relit ses savoirs (l'école, le temple, ce qui ne sert plus) à son
+ * tour, une fois en vingt ans : le pas des réponses n'en porte qu'un quart.
+ * À son tour, la chance qu'une école ou un temple envoie un savoir au loin (choix maison).
+ */
+const TOURS_DES_SAVOIRS = 4;
+const CHANCE_DE_L_ECOLE = 0.5;
+const CHANCE_DU_TEMPLE = 0.4;
+/** Le temple cherche une ville de sa foi parmi tant, tirées d'un point de la carte. */
+const TEMPLES_CHERCHES = 20;
+
+/** Qui tient chaque savoir de chaque ville, lu une fois par année : hors de l'instantané. */
+const DETENTEURS = new WeakMap<WorldSimState, { annee: number; lu: Map<number, Keeper> }>();
+function detenteurDe(state: WorldSimState, t: TravailReponses, i: number, rang: number): Keeper {
+  let c = DETENTEURS.get(state);
+  if (c === undefined || c.annee !== state.year) DETENTEURS.set(state, (c = { annee: state.year, lu: new Map() }));
+  const cle = i * NT + rang;
+  let k = c.lu.get(cle);
+  if (k === undefined) c.lu.set(cle, (k = t.detenteur!(state, i, CLES_DE_TRACES[rang] as Savoir)));
+  return k;
+}
+/** Ce qu'un savoir retrouvé dans une ruine a de force. */
+const FORCE_RETROUVEE = 0.5;
+
+/** `j` reçoit de `i` le savoir `x` : s'il ne l'a pas, et s'il réunit ce qu'il exige. Écrit au journal ; `false` s'il ne prend pas. */
+function passer(state: WorldSimState, monde: MondeSim, i: number, j: number, x: TraceSim, year: number, porteur: Porteur, emit: Emit, because: readonly string[]): boolean {
+  const r = state.reponses!;
+  const savoir = CLES_DE_TRACES[x[0]] as Savoir;
+  if (!state.sites[j].founded || r.traces[j].some((y) => y[0] === x[0]) || !admiseIci(state, monde, j)(savoir)) return false;
+  poser(state, j, x[0], 0.6 * x[1] + 0.2, year, x[3], 1);
+  if (!r.traces[j].some((y) => y[0] === x[0])) return false;
+  emit({ kind: "knowledge_passed", year, knowledge: savoir, fromSiteId: monde.siteIds[i], siteId: monde.siteIds[j], carrier: porteur }, { kind: "savoir", because: [...because] });
+  return true;
+}
+
+/** Le savoir le plus vif de `i` que ce porteur peut porter à `j`, qui ne l'a pas ; et s'il passe (`u` sous la chance). */
+function porter(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, j: number, porteur: Porteur, u: number, year: number, emit: Emit, because: readonly string[]): boolean {
+  if (u >= CHANCE_DU_PORTEUR) return false;
+  const r = state.reponses!;
+  let mieux: TraceSim | undefined;
+  for (const x of r.traces[i]) {
+    if (!SAVOIR[x[0]] || x[1] < 0.4 || (mieux && x[1] <= mieux[1]) || r.traces[j].some((y) => y[0] === x[0])) continue;
+    if (portePar(porteur, detenteurDe(state, t, i, x[0]))) mieux = x;
+  }
+  return mieux !== undefined && passer(state, monde, i, j, mieux, year, porteur, emit, because);
+}
+
+/** Les porteurs que le journal de l'année met en route : une union, un pacte, des captifs. */
+function porteursDuJournal(state: WorldSimState, monde: MondeSim, t: TravailReponses, e: HistoryEvent, year: number, graine: number, emit: Emit): void {
+  if (e.kind === "pact_signed" && (e.pact === "marriage" || e.pact === "trade" || e.pact === "tutelage")) {
+    const porteur: Porteur = e.pact === "marriage" ? "marriage" : "pact";
+    const capitales = e.stateIds.map((id) => capitaleDe(state, t, state.states.findIndex((x) => x.id === id))).filter((c) => c >= 0);
+    for (const a of capitales) for (const b of capitales) if (a !== b) porter(state, monde, t, a, b, porteur, tirage(graine, a, 71 + (b % 7)), year, emit, [idOf(e)]);
+  } else if (e.kind === "town_taken") {
+    const i = t.indiceDe.get(e.siteId) ?? -1;
+    const v = state.states.findIndex((x) => x.id === e.toStateId);
+    const c = capitaleDe(state, t, v);
+    if (i < 0 || c < 0 || c === i || (state.servitude?.formes[v]?.[CAPTIFS] ?? 0) !== ADMISE) return;
+    porter(state, monde, t, i, c, "captives", tirage(graine, i, 79), year, emit, [idOf(e)]);
+  }
+}
+
+/** Ce que l'école et le temple d'une ville envoient au loin, au pas des traces. */
+function ecolesEtTemples(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, year: number, graine: number, emit: Emit): void {
+  if (tirage(graine, i, 80) < CHANCE_DE_L_ECOLE && forceDe(state, i, "school") > 0) {
+    // « On vient de loin y apprendre » : une ville à deux étapes au plus (choix maison pour « dix jours »).
+    const proches = [...new Set(monde.voisins[i].flatMap((j) => [j, ...monde.voisins[j]]))].filter((j) => j !== i);
+    const j = proches[Math.floor(tirage(graine, i, 81) * proches.length)];
+    if (j !== undefined) porter(state, monde, t, i, j, "school", 0, year, emit, []);
+  }
+  const rel = state.religions;
+  if (rel === undefined || tirage(graine, i, 82) >= CHANCE_DU_TEMPLE) return;
+  const x = state.reponses!.traces[i].find((y) => SAVOIR[y[0]] && y[1] >= 0.4 && detenteurDe(state, t, i, y[0]) === "clergy");
+  const foi = x === undefined ? -1 : religionPremiere(rel, i);
+  if (x === undefined || foi < 0) return;
+  // De temple en temple, même loin : la première ville de la même foi qui ne le sait pas, d'un point tiré de la carte.
+  const n = monde.siteIds.length;
+  const depart = Math.floor(tirage(graine, i, 83) * n);
+  for (let q = 0; q < Math.min(n, TEMPLES_CHERCHES); q++) {
+    const j = (depart + q) % n;
+    if (j === i || !state.sites[j].founded || state.reponses!.traces[j].some((y) => y[0] === x[0]) || religionPremiere(rel, j) !== foi) continue;
+    if (passer(state, monde, i, j, x, year, "temple", emit, [])) return;
+  }
+}
+
+/** Depuis quand ce qu'exige chaque savoir de chaque ville manque : hors de l'instantané (une histoire reprise recompte). */
+const SANS_USAGE = new WeakMap<WorldSimState, Map<number, number>>();
 
 /** Une société a-t-elle à répondre à cette crise ? `false` si la même génération l'a déjà eue à traverser. */
 function eprouver(r: ReponsesSim, i: number, c: number, year: number): boolean {
@@ -423,17 +543,37 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
   const r = state.reponses;
   if (r === undefined) return;
   const n = monde.siteIds.length;
-  // Une ville désertée emporte ses usages avec elle.
+  const vivants = t.detenteur !== undefined;
+  // Une ville désertée emporte ses usages avec elle ; au réglage `savoirs` vivant, sa ruine garde le plus vif de ses savoirs (§8.5).
   for (let i = 0; i < n; i++) {
     if (r.traces[i].length === 0 || state.sites[i].founded) continue;
+    if (vivants) {
+      let garde: TraceSim | undefined;
+      for (const x of r.traces[i]) if (SAVOIR[x[0]] && (!garde || x[1] > garde[1])) garde = x;
+      if (garde) (r.ruines ??= new Array<[number, number] | null>(n).fill(null))[i] = [garde[0], year];
+    }
     r.traces[i] = [];
     relireFacteurs(r, i);
+  }
+  // V4-344 (§8.6) : une ville refondée sur sa ruine y retrouve ce qu'elle gardait, si elle réunit ce qu'il exige.
+  if (vivants && r.ruines) {
+    for (let i = 0; i < n; i++) {
+      const ruine = r.ruines[i];
+      if (!ruine || !state.sites[i].founded) continue;
+      const savoir = CLES_DE_TRACES[ruine[0]] as Savoir;
+      if (!admiseIci(state, monde, i)(savoir)) continue;
+      r.ruines[i] = null;
+      if (r.traces[i].some((x) => x[0] === ruine[0])) continue;
+      poser(state, i, ruine[0], FORCE_RETROUVEE, year, 0, 1);
+      emit({ kind: "knowledge_recovered", year, knowledge: savoir, siteId: monde.siteIds[i], since: ruine[1] }, { kind: "savoir", because: [] });
+    }
   }
 
   // 1. Les crises que l'année a closes, dans l'ordre du journal ; ce que la couche écrit elle-même n'en est pas une.
   // V4-52 : un courant naît en fin d'année, après cette couche ; on y répond l'année suivante.
   for (const evenement of [...journal.slice(t.debutDuJournal), ...schismesDeLAnDernier(state, year, monde)]) {
-    if (evenement.kind === "exodus") parLExode(state, evenement, year, graine, monde, t);
+    if (evenement.kind === "exodus") parLExode(state, evenement, year, graine, monde, t, emit);
+    if (vivants) porteursDuJournal(state, monde, t, evenement, year, graine, emit);
     const epreuve = epreuveDe(evenement);
     if (epreuve === null) continue;
     const c = CRISES.indexOf(epreuve.crise);
@@ -447,7 +587,7 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
       const trace = RANG_DE[cle];
       const nouvelle = !r.traces[i].some((x) => x[0] === trace);
       poser(state, i, trace, 1, year, c, 0);
-      surLInstant(state, monde, t, i, cle);
+      surLInstant(state, monde, t, i, cle, year, graine, emit, [idOf(evenement)]);
       // Une réponse que la ville connaissait déjà la ravive, sans rien écrire.
       return nouvelle ? trace : null;
     };
@@ -496,11 +636,11 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
   }
 
   // 2. Tous les cinq ans : les traces s'usent, poussent les mœurs, et voyagent.
-  if ((year - state.startYear) % PAS_DES_TRACES === 0) vieillir(state, year, graine, monde, t);
+  if ((year - state.startYear) % PAS_DES_TRACES === 0) vieillir(state, year, graine, monde, t, emit);
 }
 
 /** Les gens d'un exode portent chez leurs hôtes un usage de leur région. */
-function parLExode(state: WorldSimState, e: Extract<HistoryEvent, { kind: "exodus" }>, year: number, graine: number, monde: MondeSim, t: TravailReponses): void {
+function parLExode(state: WorldSimState, e: Extract<HistoryEvent, { kind: "exodus" }>, year: number, graine: number, monde: MondeSim, t: TravailReponses, emit: Emit): void {
   const region = monde.regionIds.indexOf(e.regionId);
   if (region < 0) return;
   for (const id of e.toSiteIds) {
@@ -508,12 +648,12 @@ function parLExode(state: WorldSimState, e: Extract<HistoryEvent, { kind: "exodu
     if (j < 0 || !state.sites[j].founded || tirage(graine, j, 40) >= PAR_L_EXODE) continue;
     const sources = monde.regionVilles[region].filter((i) => i !== j && state.reponses!.traces[i].length > 0);
     const source = sources[Math.floor(tirage(graine, j, 41) * sources.length)];
-    if (source !== undefined) transmettre(state, monde, source, j, tirage(graine, j, 42), 0, 1, year);
+    if (source !== undefined) transmettre(state, monde, t, source, j, tirage(graine, j, 42), 0, 1, year, { porteur: "exile", emit, because: [idOf(e)] });
   }
 }
 
 /** `i` offre à `j` l'une de ses traces, prise au hasard ; `j` la prend d'autant plus qu'elle va à ses mœurs. */
-function transmettre(state: WorldSimState, monde: MondeSim, i: number, j: number, lequel: number, u: number, chance: number, year: number): void {
+function transmettre(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, j: number, lequel: number, u: number, chance: number, year: number, par?: { porteur: Porteur; emit: Emit; because: readonly string[] }): void {
   const r = state.reponses!;
   const offertes = r.traces[i];
   const x = offertes[Math.floor(lequel * offertes.length)];
@@ -525,10 +665,18 @@ function transmettre(state: WorldSimState, monde: MondeSim, i: number, j: number
   let gout = 1;
   if (state.moeurs) for (let a = 0; a < NB_AXES; a++) gout *= borner(1 + MOEURS[x[0]][a] * state.moeurs.villes[j * NB_AXES + a], 0.1, 2);
   if (u >= chance * gout) return;
+  // V4-344 (§8.4) : le voisinage ne porte que ce que tout le monde ou un métier sait, et le métier à demi-chance ; l'exil porte tout.
+  // Lu après le tirage : qui tient le savoir ne se demande que s'il allait passer.
+  if (t.detenteur && SAVOIR[x[0]] && par === undefined) {
+    const k = detenteurDe(state, t, i, x[0]);
+    if (!portePar("voisinage", k) || (k === "trade" && u >= (chance / 2) * gout)) return;
+  }
   poser(state, j, x[0], 0.6 * x[1] + 0.2, year, x[3], 1);
+  if (par && t.detenteur && SAVOIR[x[0]] && r.traces[j].some((y) => y[0] === x[0]))
+    par.emit({ kind: "knowledge_passed", year, knowledge: CLES_DE_TRACES[x[0]] as Savoir, fromSiteId: monde.siteIds[i], siteId: monde.siteIds[j], carrier: par.porteur }, { kind: "savoir", because: [...par.because] });
 }
 
-function vieillir(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReponses): void {
+function vieillir(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReponses, emit: Emit): void {
   const r = state.reponses!;
   const n = monde.siteIds.length;
   const p = state.population;
@@ -538,7 +686,8 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
   for (let i = 0; i < n; i++) {
     const liste = r.traces[i];
     if (liste.length === 0) continue;
-    const usure = PAS_DES_TRACES * USURE * (p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
+    // V4-344 (§8.5) : le doublement dans une ville dépeuplée repose sur une thèse contestée ; il vaut 1 au réglage `savoirs` vivant.
+    const usure = PAS_DES_TRACES * USURE * (t.detenteur === undefined && p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
     let oublie = false;
     const oubli = effetDesInstitutions(state, i, "savoirs") * oubliDesSavoirs(state, i);
     // V4-343 : l'écrit garde les autres savoirs de la ville (1 sans lui).
@@ -552,8 +701,10 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
       if (valeurs) for (const [a, v] of POUSSEES_VALEURS[x[0]]) valeurs[i * NB_NOUVELLES_VALEURS + a] = borner(valeurs[i * NB_NOUVELLES_VALEURS + a] + v * x[1], -1, 1);
     }
     if (oublie) r.traces[i] = liste.filter((x) => x[1] >= OUBLI);
+    if (t.detenteur && aSonTour(state, year, i)) sansUsage(state, monde, i, year, emit);
     relireFacteurs(r, i);
   }
+  if (t.detenteur) for (let i = 0; i < n; i++) if (state.sites[i].founded && r.traces[i].length > 0 && aSonTour(state, year, i)) ecolesEtTemples(state, monde, t, i, year, graine, emit);
   // Le voyage, ville par ville : une voisine tirée au hasard, puis la capitale. Une ville servie plus tôt dans la passe peut
   // déjà transmettre : une nouvelle va parfois plus loin en cinq ans.
   for (let j = 0; j < n; j++) {
@@ -564,7 +715,7 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
       const i = voisins[v];
       if (r.traces[i].length > 0) {
         const chance = VOYAGE * voisins.length * state.economie.ouverture[j] * (1 / (1 + monde.voisinsKm[j][v] / 50)) * (1 + 0.5 * (m?.[j * NB_AXES + 2] ?? 0));
-        transmettre(state, monde, i, j, tirage(graine, j, 51), tirage(graine, j, 52), Math.min(0.9, chance), year);
+        transmettre(state, monde, t, i, j, tirage(graine, j, 51), tirage(graine, j, 52), Math.min(0.9, chance), year);
       }
     }
     const e = state.politique.maitre[j] ?? -1;
@@ -574,6 +725,33 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     const lois = r.traces[c].filter((x) => LOI[x[0]] && x[1] >= 0.4 && !r.traces[j].some((y) => y[0] === x[0]));
     const loi = lois[Math.floor(tirage(graine, j, 54) * lois.length)];
     if (loi) poser(state, j, loi[0], LOI_FORCE * loi[1], year, loi[3], 1);
+  }
+}
+
+const aSonTour = (state: WorldSimState, year: number, i: number) => ((year - state.startYear) / PAS_DES_TRACES + i) % TOURS_DES_SAVOIRS === 0;
+
+/** V4-344 (§8.5) : un savoir dont ce qu'il exige manque depuis vingt ans ne sert plus, et s'efface, cause écrite. */
+function sansUsage(state: WorldSimState, monde: MondeSim, i: number, year: number, emit: Emit): void {
+  const r = state.reponses!;
+  const depuis = SANS_USAGE.get(state) ?? new Map<number, number>();
+  SANS_USAGE.set(state, depuis);
+  const admise = admiseIci(state, monde, i);
+  const perdus: number[] = [];
+  for (const x of r.traces[i]) {
+    if (!SAVOIR[x[0]]) continue;
+    const cle = i * NT + x[0];
+    if (admise(CLES_DE_TRACES[x[0]]!)) {
+      depuis.delete(cle);
+      continue;
+    }
+    const debut = depuis.get(cle) ?? year;
+    depuis.set(cle, debut);
+    if (year - debut >= ANS_SANS_USAGE) perdus.push(x[0]);
+  }
+  for (const rang of perdus) {
+    depuis.delete(i * NT + rang);
+    r.traces[i] = r.traces[i].filter((x) => x[0] !== rang);
+    emit({ kind: "knowledge_lost", year, knowledge: CLES_DE_TRACES[rang] as Savoir, siteId: monde.siteIds[i], reason: "unused" }, { kind: "savoir", because: [] });
   }
 }
 

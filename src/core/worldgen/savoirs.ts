@@ -199,3 +199,29 @@ export function langueDeLEcrit(v: { ecrit: Keeper | null; venuDAilleurs: boolean
   if (v.ecrit === "clergy") return "faith";
   return v.venuDAilleurs ? "state" : "people";
 }
+
+// ——— Comment un savoir voyage, se perd et revient (V4-344, §8.4 à §8.6) ——————————
+
+/** Les porteurs d'un savoir, hors du voisinage (qui ne s'écrit pas) ; le livre attend le jeu (V4-345). */
+export const PORTEURS = ["exile", "captives", "marriage", "pact", "school", "conquest", "temple"] as const;
+export type Porteur = (typeof PORTEURS)[number];
+
+/** Ce que chaque porteur peut porter (§8.4). */
+const CE_QUE_PORTE: Readonly<Record<Porteur | "voisinage", (k: Keeper) => boolean>> = {
+  voisinage: (k) => k === "everyone" || k === "trade",
+  exile: () => true,
+  captives: (k) => k === "trade" || k === "guild_secret",
+  marriage: (k) => k === "guild_secret",
+  pact: (k) => k === "state",
+  school: (k) => !estGarde(k),
+  conquest: (k) => k === "state",
+  temple: (k) => k === "clergy",
+};
+/** Ce porteur peut-il porter un savoir tenu ainsi ? Le voisinage ne porte que ce que tout le monde ou un métier sait. */
+export const portePar = (p: Porteur | "voisinage", k: Keeper): boolean => CE_QUE_PORTE[p](k);
+
+/** Pourquoi un savoir s'efface : il ne sert plus (ce qu'il exige manque depuis vingt ans), ou ceux qui le tenaient sont partis. */
+export const PERTES_DE_SAVOIR = ["unused", "holders_left"] as const;
+export type PerteDeSavoir = (typeof PERTES_DE_SAVOIR)[number];
+/** Ce qu'il exige manque depuis tant d'années : il ne sert plus. */
+export const ANS_SANS_USAGE = 20;

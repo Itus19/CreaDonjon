@@ -328,6 +328,9 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "institution_founded": return `${noms.ville(un ?? "")} s'est donné une institution nouvelle`;
     case "kinship_shift": return `les maisons de ${noms.ville(un ?? "")} ont changé d'usage`;
     case "labour_shift": return `on ne travaille plus de la même façon à ${noms.ville(un ?? "")}`;
+    case "knowledge_passed": return `un savoir est arrivé à ${noms.ville(un ?? "")}`;
+    case "knowledge_lost": return `un savoir s'est perdu à ${noms.ville(un ?? "")}`;
+    case "knowledge_recovered": return `un savoir perdu a été retrouvé à ${noms.ville(un ?? "")}`;
     case "crackdown": return `on a raflé et jugé, à ${noms.ville(un ?? "")}`;
     case "coming_to_light": return `ce qu'on cachait est sorti au jour, à ${noms.ville(un ?? "")}`;
     case "shadow_feud": return `on s'est réglé des comptes, à ${noms.ville(un ?? "")}`;
