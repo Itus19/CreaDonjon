@@ -8,7 +8,7 @@ Décision proposée : ADR 0219. Tickets : thème 18 du backlog V4 (V4-414 à 424
 
 ### 1.1 Le solo
 
-| Marche | Écran | Ce qu'on y règle | Où c'est gardé |
+| Étape | Écran | Ce qu'on y règle | Où c'est gardé |
 |---|---|---|---|
 | 1 | `/nouvelle-partie`, un seul écran long (`NouvellePartie.tsx`) | Le monde (nom, quatre départs : monde neuf tiré de la graine, monde vierge, copie d'un de mes mondes, carte Azgaar importée), la graine, les règles (**seulement pour un monde vierge**), trois réglages de carte, l'espèce de chaque peuple (**seulement pour une carte importée**), le calendrier et la date, l'âge du monde, d'où vient le présent, quatorze réglages de l'histoire, puis les contenus matures, le récit, la plume, la mort, la faim, le train de vie, les routes, les composantes, les intrigues, la destinée | Trois endroits : la carte du monde (`AbstractWorld`), le calendrier du monde, `campaigns.table_settings` |
 | 2 | `/m/…/joueur` puis `nouveau-personnage` | Un personnage tiré au sort (un par classe) ou l'assistant : nom, espèce, classe, historique, description | La fiche |
@@ -73,7 +73,7 @@ Le profil se **déduit** de ce que le ruleset contient et de ce que la base sait
 
 ## 4. Le chemin proposé
 
-Cinq marches, dans l'ordre des dépendances. Chaque marche a des défauts qui permettent de passer ; « Lancer » est offert dès la première.
+Cinq étapes, dans l'ordre des dépendances. Chaque étape a des défauts qui permettent de passer ; « Lancer » est offert dès la première.
 
 ```
 1. La façon de jouer ─▶ 2. Les règles ─▶ 3. Le monde ─▶ 4. Son histoire ─▶ 5. La partie ─▶ Résumé ─▶ Lancer
@@ -86,27 +86,27 @@ Cinq marches, dans l'ordre des dépendances. Chaque marche a des défauts qui pe
                                               (questionnaire, puis ouverture en solo)
 ```
 
-1. **La façon de jouer.** Solo, table, à distance. Elle retire des marches ce qui ne la concerne pas (la plume, la destinée et la mort définitive ne valent qu'en solo).
+1. **La façon de jouer.** Solo, table, à distance. Elle retire des étapes ce qui ne la concerne pas (la plume, la destinée et la mort définitive ne valent qu'en solo).
 2. **Les règles.** Le jeu de règles, puis le tableau des domaines avec leur source, déjà rempli par le profil. C'est ici que se voit « avec le SRD, les langues et le butin suivent les règles ».
 3. **Le monde.** Les quatre départs d'aujourd'hui, la graine, la carte. Rien n'y change, sinon que les règles sont déjà connues.
 4. **Son histoire.** L'âge du monde, les peuples et leur espèce (pris dans le ruleset de la partie, longévité réglable), puis ce que l'histoire simule, rangé par domaine. Les domaines confiés aux règles n'y montrent pas leurs réglages.
 5. **La partie.** Ce qui se change en jeu : difficulté, survie, récit, contenus matures, calendrier et date de départ.
 6. **Le résumé.** Deux colonnes : « fixé à la création » et « se change en jeu ». Un seul bouton, une seule écriture ; un échec se dit et rien n'est créé à moitié.
 
-La table prend le même chemin, plus court : les marches 3 et 4 peuvent se réduire à « monde vierge », comme aujourd'hui.
+La table prend le même chemin, plus court : les étapes 3 et 4 peuvent se réduire à « monde vierge », comme aujourd'hui.
 
 ## 5. Ce qu'il faut construire
 
 | Ordre | Ticket | Quoi |
 |---|---|---|
-| 1 | V4-415 (Fable) | La spec `specs/debut-de-partie.md` et les esquisses des cinq marches |
+| 1 | V4-415 (Fable) | La spec `specs/debut-de-partie.md` et les esquisses des cinq étapes |
 | 2 | V4-416 (Opus) | Le profil d'un jeu de règles et les domaines, dans le noyau |
 | 3 | V4-417 (Opus) | Un registre des réglages : où chacun vit, fixé ou non, son domaine, son défaut par profil |
 | 4 | V4-418 (Opus) | Choisir ses règles pour tout départ, carte générée et importée comprises |
 | 5 | V4-419 (Opus) | Les espèces des peuples lues dans le ruleset de la partie, longévité réglable |
 | 6 | V4-420 (Opus) | Les langues des règles lues dans le ruleset de la partie, cran par défaut selon le profil |
 | 7 | V4-421 (Opus) | Une seule écriture au lancement |
-| 8 | V4-422 (Sonnet) | L'écran en marches |
+| 8 | V4-422 (Sonnet) | L'écran en étapes |
 | 9 | V4-423 (Sonnet) | La table prend le même chemin ; une seule porte pour le solo |
 | 10 | V4-424 (Opus) | Créer un personnage sans classe (attend les tickets des règles sans classes) |
 
