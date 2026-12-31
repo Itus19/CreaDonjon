@@ -23,7 +23,7 @@ const GARDE_UN_LIVRE: Readonly<Partial<Record<GenreDeLieu, { chance: number; por
 };
 
 /** Le peuple dont le lieu garde les inscriptions ; `null` : la carte n'en dit rien. */
-function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): LangueEcrite | null {
+export function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): LangueEcrite | null {
   const peupleDe = (id: string | null) => (id === null ? null : ((world.freeSites ?? []).find((f) => f.id === id)?.cultureId ?? world.sites.find((s) => s.id === id)?.cultureId ?? null));
   // Une ruine dont la carte ne dit pas le peuple parlait comme la ville la plus proche.
   const cle = peupleDe(lieu.ruinSiteId) ?? peupleDe(lieu.anchorSiteId);

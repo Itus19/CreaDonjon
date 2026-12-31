@@ -7,7 +7,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Lignes directrices** (Fable, 30 décembre). Tests d'abord :
 1. `MECANISMES` (huit), chacun : son état, `estResolue(etat, solution)`.
 2. `solutionDe(lieu, niveau, mécanisme)` : tirée à graine fixe d'un fait (frise, généalogie, motif, calendrier) ; l'indice est ce fait.
-3. Les sources d'indice, dont l'inscription (lue par qui connaît la langue) et la légende déformée.
+3. Les sources d'indice, dont l'inscription (lue par qui connaît la langue : `lireLInscription`, V4-383) et la légende déformée.
 4. Le jet qui donne un indice de plus, deux au plus ; jamais la réponse ; pas de réussite automatique.
 5. Les cinq autres chemins et leur coût ; l'erreur qui déclenche un piège ou remet à zéro, jamais d'impasse.
 6. Les gestes sur le plan et les demandes : brancher sur les formes existantes.

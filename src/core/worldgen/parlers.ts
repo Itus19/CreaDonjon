@@ -10,6 +10,9 @@ import { z } from "zod";
 /** `simple` : tout le monde se comprend. `rules` : le commun, et la langue de chaque espèce (`languesDesRegles.ts`). `peoples` : chaque peuple a sa langue. */
 export const CRANS_DE_LANGUES = ["simple", "rules", "peoples"] as const;
 
+/** Faut-il comprendre pour lire, dans ce monde ? */
+export const lesLanguesComptent = (monde: { langues?: (typeof CRANS_DE_LANGUES)[number] | undefined }): boolean => monde.langues === "rules" || monde.langues === "peoples";
+
 /**
  * Une langue : la clé et le nom du peuple qui la parle, et le peuple dont il est
  * né. V4-381 : une langue née dans l'histoire a son propre nom ; `from` est sa
