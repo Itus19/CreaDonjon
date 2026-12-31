@@ -65,6 +65,11 @@ export const zRuleResource = z.object({
    * baguette, à l'aube). Absent : tout revient. Jamais au-delà du maximum. Facultatif, sans changer de version de bloc.
    */
   recharge_amount: zFormulaNode.optional(),
+  /**
+   * V5-30 : ce que rend un repos court à une ressource qui ne revient en entier qu'au repos long (la réserve de magie :
+   * autant de points que le niveau). Une formule sans dé, avec les mêmes noms que `max`.
+   */
+  short_rest_amount: zFormulaNode.optional(),
   /** V4-111 (brique A5) : dépenser la dernière charge fait lancer un dé ; à `at_most` ou moins, l'objet qui la porte est détruit. */
   last_charge: zLastCharge.optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */

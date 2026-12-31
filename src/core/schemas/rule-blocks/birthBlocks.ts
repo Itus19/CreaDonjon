@@ -42,6 +42,8 @@ export const zGiftBlockData = z
     missing_share: z.number().min(0).max(1).optional(),
     /** Les points de vie de plus ou de moins par niveau de Vigueur. */
     vigor_hp: z.number().int().min(-5).max(5).optional(),
+    /** V5-30 : les points de plus ou de moins par niveau, dans la réserve de qui canalise. */
+    channeling_points: z.number().int().min(-5).max(5).optional(),
     /** Sa longévité, rapportée à celle de son espèce. */
     lifespan: z.number().positive().max(10).optional(),
     /** V5-28 : ce qu'il change à la vieillesse ; `rust` : une compétence laissée un an sans pratique perd un niveau. */
