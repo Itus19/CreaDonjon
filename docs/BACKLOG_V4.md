@@ -317,13 +317,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
 | [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
 | [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
-| [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☐ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
+| [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
 | [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
 | [V4-270](backlog-v4/14-la-simulation-eprouvee/270-les-coutumes-dans-la-simulation.md) | ☑ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) | — |
 | [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☑ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
 | [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☑ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
-| [V4-273](backlog-v4/14-la-simulation-eprouvee/273-concevoir-le-fil-de-vie-des-personnes.md) | ☐ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance | — |
+| [V4-273](backlog-v4/14-la-simulation-eprouvee/273-concevoir-le-fil-de-vie-des-personnes.md) | ☑ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance | — |
 | [V4-274](backlog-v4/14-la-simulation-eprouvee/274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) | — |
 | [V4-275](backlog-v4/14-la-simulation-eprouvee/275-le-savoir-comme-monnaie.md) | ☑ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement | — |
 | [V4-276](backlog-v4/14-la-simulation-eprouvee/276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société | — |
@@ -341,7 +341,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-288](backlog-v4/14-la-simulation-eprouvee/288-concevoir-le-logement-et-le-prix-des-services.md) | ☑ | Fable | sans | Concevoir le logement et le prix des services : loyers, gages, nuitées et récompenses suivent la ville | — |
 | [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☑ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
 | [V4-290](backlog-v4/14-la-simulation-eprouvee/290-concevoir-la-guilde-d-aventure.md) | ☑ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde | — |
-| [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☐ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
+| [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☑ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
 | [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
 | [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
 | [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |

@@ -1,4 +1,4 @@
-# ☐ V4-273 — Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-273 — Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,7 +25,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-262 (le banc dira ce que coûte un rattrapage de saison aujourd'hui).
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 31 décembre).
 - `specs/vie-du-monde.md` §20 : qui a un fil (trois cercles, quarante par ville, quatre cents par partie) ; ce qu'il porte ; le pas à la saison, **rejoué** à graine fixe et non gardé.
 - La chaîne matérielle en six crans ; onze pentes (les sept existantes et quatre nouvelles, honnêtes, à seuil bas) ; la remontée, y compris par le personnage.
 - Dix événements de vie avec leur cause ; qui tient à qui et pourquoi ; huit gestes du personnage qui pèsent d'abord ; ce qui se voit à la revisite.

@@ -1,7 +1,7 @@
 # 0210 — Un donjon est un lieu d'aventure qui descend : niveaux tirés à l'entrée, énigmes vérifiées par le moteur
 
 **Date :** 2026-12-30
-**Statut :** proposée (V4-291). Prolonge l'ADR 0130 (plan à la demande) ; à lire avec V5-10 (les paliers).
+**Statut :** acceptée par l'auteur le 31 décembre 2026 (V4-291). Prolonge l'ADR 0130 (plan à la demande) ; à lire avec V5-10 (les paliers).
 
 ## Contexte
 

@@ -1,4 +1,4 @@
-# ☐ V4-291 — Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-291 — Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -33,7 +33,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-43, V4-240 (faits). À lire avec V4-290 et, en V5, V5-10 (les marches de la carte).
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 31 décembre).
 - `specs/histoire-du-monde.md` §32 : la profondeur déduite du genre et de l'histoire (un à six niveaux) ; un niveau, graphe de cinq à neuf salles tiré à graine fixe à l'entrée, seuls les écarts gardés ; la règle des paliers de V5-10 (un niveau est un Lieu, ses salles des Pièces), notée dans le ticket V5-10.
 - Vingt bâtisseurs de salle, le contenu d'après trois questions, cinq rôles par niveau.
 - Le danger (`mesuree`, la règle d'aujourd'hui, ou `monde`, avec des signes) ; le fond par genre ; une écologie à cinq rapports ; parler, payer, tromper.
