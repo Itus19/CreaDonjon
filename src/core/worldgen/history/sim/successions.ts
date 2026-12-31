@@ -1,3 +1,4 @@
+import { familleDuTrone } from "./vivants";
 import type { Decideur } from "../../sieges";
 import { enVeutA, garderRancune, oublierLesRancunes, quiPretend, quiRegne } from "./decideurs";
 import { CORPS_MAX } from "../../corps";
@@ -210,7 +211,7 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
 function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): void {
   // V4-49 : là où l'on arrange les unions, la famille cherche plus volontiers une alliance.
   const qui = quiRegne(state, o.monde, "marry", e, o.politique.capitale[e], year);
-  if (tirage(o.graine, e, 907) >= MARIAGE * facteurDesAlliances(intimeDe(state, o.politique.capitale[e], AXE_CHOIX)) * qui.facteur) return;
+  if (!qui.veut(MARIAGE * facteurDesAlliances(intimeDe(state, o.politique.capitale[e], AXE_CHOIX)), tirage(o.graine, e, 907))) return;
   const S = state.states.length;
   const relation = state.politique.relation;
   let b = -1;
@@ -252,6 +253,9 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
 
   // V4-268 : qui dispute le trône fait la crise plus ou moins probable.
   const pretend = quiPretend(state, o.monde, e, o.politique.capitale[e], year);
+  // La mort de qui régnait est le fait qui fonde sa prétention.
+  const dispute = (chance: number, rang: number): boolean => pretend.veut(chance * fragile, u(rang), [finDuRegne(state, e, year)]);
+  const famille = familleDuTrone(state, o.monde.personnes?.present, e, year);
   const crise = (raison: RaisonDeCrise): void => {
     let newLaw: LoiDeSuccession | null = null;
     if (o.loi === undefined && u(908) < LOI_CHANGEE) {
@@ -276,19 +280,20 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
   // Un pouvoir qui ne tenait qu'à une personne ne lui survit jamais sans crise.
   if (regime?.legitimacy_source === "person") return crise(loi === "election" ? "disputed_vote" : loi === "designation" ? "disputed_choice" : "rival_heirs");
   if (loi === "election" || loi === "designation") {
-    if (u(902) < CRISE[loi] * fragile * pretend.facteur) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
+    if (dispute(CRISE[loi], 902)) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
     return marier(state, e, year, trone, o);
   }
-  if (u(903) < (ELIGIBLES[trone.eligibles] === "all" ? SANS_HERITIER : SANS_HERITIER_FERME)) {
+  // V4-364 : près du personnage, l'héritage est une personne qui vit, ou qui n'est jamais née.
+  if (famille ? !famille.heritier : u(903) < (ELIGIBLES[trone.eligibles] === "all" ? SANS_HERITIER : SANS_HERITIER_FERME)) {
     if (unir(state, e, year, trone, o)) return;
-    if (u(904) < CRISE_SANS_HERITIER * fragile * pretend.facteur) return crise("no_heir");
+    if (dispute(CRISE_SANS_HERITIER, 904)) return crise("no_heir");
     return;
   }
   if (loi === "partition" && u(905) < PLUSIEURS) {
     if (u(911) < DIVISION && partager(state, e, year, trone, o)) return;
-    if (u(902) < CRISE.partition * fragile * pretend.facteur) return crise("rival_heirs");
-  } else if (loi === "primogeniture" && u(902) < CRISE.primogeniture * fragile * pretend.facteur) return crise("rival_heirs");
-  if (u(912) < ENFANT) {
+    if (dispute(CRISE.partition, 902)) return crise("rival_heirs");
+  } else if (loi === "primogeniture" && dispute(CRISE.primogeniture, 902)) return crise("rival_heirs");
+  if (famille ? famille.mineur : u(912) < ENFANT) {
     return ouvrirLeTrouble(state, e, year, trone, { genre: 0, depuis: year, jusqua: year + REGENCE_MIN + Math.floor(u(913) * REGENCE_ECART), raison: -1, regne: state.states[e].reignOrdinal - 1 }, null, o);
   }
   marier(state, e, year, trone, o);

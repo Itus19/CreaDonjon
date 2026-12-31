@@ -7,7 +7,7 @@ import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
-import { ontDesMobiles, RAISONS, siegeEnResume } from "../sieges";
+import { ontDesMobiles, personnesDecident, RAISONS, siegeEnResume } from "../sieges";
 import { signerLesUsurpations } from "./usurpations";
 import { releverLesMoeurs } from "./releveDesMoeurs";
 import { languesDuMonde } from "../langue";
@@ -507,7 +507,7 @@ export function chroniqueDe(carte: AbstractWorld, { sim: histoire, releve }: His
   // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const mondeFigures = mondeDesFigures(world, sim.state.states, lineages, langues, especesDuMonde(world), releve?.moeursDe(sim.monde.siteIds));
-  if (world.personnes === "decident") signerLesUsurpations(lineages, sim.journal, mondeFigures);
+  if (personnesDecident(world.personnes)) signerLesUsurpations(lineages, sim.journal, mondeFigures);
   const figures = figuresOf(
     sim.journal,
     mondeFigures,
@@ -560,7 +560,7 @@ export function chroniqueDe(carte: AbstractWorld, { sim: histoire, releve }: His
     figures,
     legends,
     climate,
-    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), ...(releve ? { seats: figures.flatMap((f) => (f.siege ? [siegeEnResume(f.id, f.siege)] : [])) } : {}), ...(world.personnes === "decident" ? { decided: figures.flatMap((f) => (f.raisons ?? []).map(([id, r]): [string, number] => [id, RAISONS.indexOf(r)])) } : {}), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), ...(releve ? { seats: figures.flatMap((f) => (f.siege ? [siegeEnResume(f.id, f.siege)] : [])) } : {}), ...(personnesDecident(world.personnes) ? { decided: figures.flatMap((f) => (f.raisons ?? []).map(([id, r]): [string, number] => [id, RAISONS.indexOf(r)])) } : {}), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
     wealth: richessesDuPresent(sim.state, sim.monde, world.presentLibre ? sim.state.population.pop : undefined),
     ...(world.presentLibre ? { world } : {}),
     pastStates,

@@ -24,6 +24,7 @@
     "apercu:contree": "tsx scripts/apercu-contree.ts",
     "apercu:partie": "node scripts/apercu-partie.mjs",
     "apercu:coherence": "tsx scripts/apercu-coherence.ts",
+    "apercu:present": "tsx scripts/apercu-present.ts",
     "banc:combats": "tsx scripts/banc-de-combats.ts",
     "plume:banc": "tsx scripts/plume-banc.ts",
     "apercu:budget": "esbuild scripts/apercu-coherence.ts --bundle --platform=node --alias:@=. --log-level=error --outfile=node_modules/.cache/apercu-budget.cjs && node node_modules/.cache/apercu-budget.cjs",

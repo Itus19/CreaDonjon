@@ -289,10 +289,11 @@ const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
   fonction_prise: "politique",
   fonction_perdue: "politique",
   decision_publique: "politique",
+  vie_de_cour: "politique",
   fondation: "fondations",
 };
 /** V4-293 — ce qu'on prend, perd, décide ou fonde se raconte, comme un haut fait. */
-const SE_RACONTENT: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["haut_fait", "fonction_prise", "fonction_perdue", "decision_publique", "fondation"]);
+const SE_RACONTENT: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["haut_fait", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour"]);
 
 export function familleOf(event: HistoryEvent): Famille {
   switch (event.kind) {

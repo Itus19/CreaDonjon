@@ -1,4 +1,4 @@
-import { garderRancune, quiPersecute } from "./decideurs";
+import { duCercle, garderRancune, quiPersecute } from "./decideurs";
 import { NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES } from "../../reponses";
 import { FORMES_DE_MARQUE, MARQUES_MAX, type FormeDeMarque } from "../../violence";
@@ -210,7 +210,7 @@ function massacres(state: WorldSimState, year: number, graine: number, monde: Mo
     if (state.violences!.marques[i].some((m) => m[1] === massacre && year - m[0] < GENERATION)) continue;
     const u = tirage(graine, i, 10);
     const chance = chanceDuMassacre({ persecution, accusation, ouverture: moeursDe(state, i, AXE_OUVERTURE) });
-    if (u >= chance * (monde.personnes ? 2 : 1)) continue;
+    if (!duCercle(monde, state.politique.maitre[i]) && u >= chance * (monde.personnes ? 2 : 1)) continue;
     // La minorité visée : la plus nombreuse après le premier peuple.
     const premier = premierPeuple(state, i);
     let visee = -1;
@@ -218,9 +218,8 @@ function massacres(state: WorldSimState, year: number, graine: number, monde: Mo
     // V4-268 : quelqu'un laisse faire, ou montre du doigt.
     const maitre = state.politique.maitre[i];
     const qui = quiPersecute(state, monde, maitre, maitre < 0 ? -1 : (t.indiceDe.get(state.states[maitre].capitales.at(-1)?.[1] ?? "") ?? -1), i, year, monde.peupleIds[visee] ?? null);
-    if (u >= chance * qui.facteur) continue;
     const part = visee < 0 ? 0 : p.parts[i * K + visee];
-    if (part < MINORITE_MIN) continue;
+    if (part < MINORITE_MIN || !qui.veut(chance, u, [idOf(e)])) continue;
     const tues = part * entre(MASSACRE_MORTS, tirage(graine, i, 11));
     const avant = p.pop[i];
     p.pop[i] *= 1 - tues;
@@ -252,7 +251,7 @@ function purge(state: WorldSimState, year: number, graine: number, monde: MondeS
   const forme = FORMES_DE_MARQUE.indexOf("purge");
   if (state.violences!.marques[i].some((m) => m[1] === forme && year - m[0] < GENERATION)) return;
   const qui = quiPersecute(state, monde, x, i, i, year);
-  if (tirage(graine, i, 20) >= chanceDeLaPurge({ pouvoirSansPartage: traceVive(state, i, "strong_rule", year), liberte: moeursDe(state, i, AXE_LIBERTE) }) * qui.facteur) return;
+  if (!qui.veut(chanceDeLaPurge({ pouvoirSansPartage: traceVive(state, i, "strong_rule", year), liberte: moeursDe(state, i, AXE_LIBERTE) }), tirage(graine, i, 20), [idOf(e)])) return;
   faites.add(x);
   const morts = entre(PURGE_MORTS, tirage(graine, i, 21));
   const avant = state.population.pop[i];
