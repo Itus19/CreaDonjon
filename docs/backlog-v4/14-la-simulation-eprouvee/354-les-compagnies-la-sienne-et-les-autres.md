@@ -35,7 +35,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 *Mesuré* (`jouerTourDesPnj`, base simulée, 200 tours, médiane) : 1,6 ms de calcul pour quatre adversaires et un personnage seul, **2,2 ms à quatre contre quatre** (95 % des tours sous 3,3 ms). Les écritures comptées ne changent pas : cinq par tour dans les deux cas. Aucun appel de modèle en plus. Le temps avec la vraie base n'est pas mesuré.
 
-*Corrigé au passage* : `jugementDuHautFait` lisait les convictions à l'envers de l'échelle des fiches (une personne attachée à l'honneur approuvait une escroquerie). **La même inversion reste** dans `rules/combatMinds.ts` et `intrigues/approche.ts` : à corriger à part, car `specs/intrigues.md` l'écrit aussi.
+*Corrigé au passage* : `jugementDuHautFait` lisait les convictions à l'envers de l'échelle des fiches (une personne attachée à l'honneur approuvait une escroquerie). La même inversion a été corrigée ensuite dans `rules/combatMinds.ts` (piller, vouloir survivre) et `intrigues/approche.ts` (pardonner un aveu).
 
 *Choix maison* : une compagnie libre part un jour sur quatre ; personne ne part le premier jour ; une affiche honorée n'est pas reclouée pendant 60 jours ; une compagnie perdue se cherche 90 jours ; les villes voisines comptent jusqu'à 60 km, trois au plus.
 

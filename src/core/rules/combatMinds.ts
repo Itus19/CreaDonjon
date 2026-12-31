@@ -11,8 +11,9 @@ import type { LiensEnvers } from "./combatCamps";
  * les dés du serveur (règle 8).
  *
  * Convention des pôles (specs/psyche-pnj.md §1.5) : -100 à 100, le signe
- * porte le pôle, le premier mot de la clé est le pôle positif
- * (`impulse_prudence` > 0 : impulsif ; `peace_force` > 0 : tient à la paix).
+ * porte le pôle. Caractère : le premier mot de la clé est le pôle positif
+ * (`impulse_prudence` > 0 : impulsif). Convictions : c'est le second
+ * (`peace_force` > 0 : croit à la force ; `wealth_honor` > 0 : à l'honneur).
  */
 
 export type ButDeCombat = "arreter" | "piller" | "defendre" | "survivre" | "vaincre";
@@ -57,11 +58,11 @@ const BONUS_ARCHETYPE: Record<string, number> = { garde: 2, malfrat: -1 };
 /** ADR 0122, point 1. L'ordre compte : la garde reste la garde, même prise pour cible. */
 export function butDeCombat(p: PsycheAuCombat): { but: ButDeCombat; protege: string | null } {
   if (p.archetype === "garde") return { but: "arreter", protege: null };
-  const egoiste = (p.poles.altruism_selfishness ?? 0) <= -SEUIL && (p.convictions.wealth_honor ?? 0) >= SEUIL;
+  const egoiste = (p.poles.altruism_selfishness ?? 0) <= -SEUIL && (p.convictions.wealth_honor ?? 0) <= -SEUIL;
   if (p.archetype === "malfrat" || egoiste) return { but: "piller", protege: null };
   if (p.id === p.cibleId) {
     const peur = p.envers[p.agresseurId]?.peur ?? 0;
-    return { but: peur >= SEUIL || (p.convictions.peace_force ?? 0) >= SEUIL ? "survivre" : "vaincre", protege: null };
+    return { but: peur >= SEUIL || (p.convictions.peace_force ?? 0) <= -SEUIL ? "survivre" : "vaincre", protege: null };
   }
   if (p.id === p.agresseurId) return { but: "vaincre", protege: null };
   return { but: "defendre", protege: p.camp === "defenseur" ? p.cibleId : p.agresseurId };
