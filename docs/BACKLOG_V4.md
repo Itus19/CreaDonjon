@@ -394,7 +394,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☐ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
 | [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
-| [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☐ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
+| [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 | [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |

@@ -1,5 +1,5 @@
 import type { CauseDeVie, FaitDeVie } from "@/src/core/worldgen/filDeVie";
-import type { EtatDeVie } from "@/src/core/worldgen/filDeVieEtat";
+import type { EtatDeVie, FaitGarde } from "@/src/core/worldgen/filDeVieEtat";
 
 /** V4-274 — les mots du fil de vie. Le nom porte la phrase : rien ne s'accorde. */
 
@@ -32,6 +32,7 @@ export function direLeFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause"
 function leFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause">, etat: Pick<EtatDeVie, "toit" | "absente">): string | null {
   switch (f.quoi) {
     case "death":
+      if (f.cause === "luck") return `La mort a emporté ${nom}.`;
       return f.cause === "age" ? `La vieillesse a emporté ${nom}.` : f.cause === "hunger" ? `La faim a emporté ${nom}.` : `La maladie a emporté ${nom}.`;
     case "departure":
       return etat.absente === "gang" ? `${nom} a pris la route avec une bande, à ce qu'on dit.` : avec(`${nom} a quitté la ville`, f.cause);
@@ -66,6 +67,22 @@ function leFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause">, etat: Pi
   }
 }
 
+const SAISONS_FR = ["printemps", "été", "automne", "hiver"] as const;
+/** « hiver 1243 », pour une saison comptée année × 4 + saison. */
+export const saisonDeVieFr = (saison: number): string => `${SAISONS_FR[((saison % 4) + 4) % 4]} ${Math.floor(saison / 4)}`;
+
+/**
+ * V4-361 — un fait déjà passé, tel que la page de la personne le garde : les
+ * mots du MJ s'il en a écrit, sinon la phrase du moteur, sans rien dire de son
+ * toit ni de sa peine d'aujourd'hui. `null` : cela se cache.
+ */
+export function raconterLeFaitDeVie(nom: string, f: Pick<FaitGarde, "quoi" | "cause" | "texte">, etat: Pick<EtatDeVie, "toit" | "absente">): string | null {
+  if (f.texte) return f.texte;
+  const quoi = f.quoi as FaitDeVie["quoi"];
+  if (quoi === "steal") return etat.absente === "prison" ? direLeFaitDeVie(nom, { quoi, cause: "luck" }, etat) : `${nom.charAt(0).toUpperCase()}${nom.slice(1)} a dormi en prison pour un vol.`;
+  return direLeFaitDeVie(nom, { quoi, cause: f.cause as CauseDeVie }, { toit: "rent", absente: etat.absente });
+}
+
 const DIT_AU_MJ: Partial<Record<FaitDeVie["quoi"], string>> = {
   borrow: "a dû emprunter, et le cache",
   take_bribe: "a accepté un pot-de-vin, et le cache",
@@ -75,8 +92,8 @@ const DIT_AU_MJ: Partial<Record<FaitDeVie["quoi"], string>> = {
 };
 
 /** Réservé au MJ : ce que cette personne a vécu depuis la dernière fois, ce qu'elle cache, et ce qu'elle doit au personnage. */
-export function phraseDuFil(nom: string, faits: readonly Pick<FaitDeVie, "quoi" | "cause">[], etat: EtatDeVie, aidee: boolean): string {
-  const dits = faits.map((f) => direLeFaitDeVie(nom, f, etat) ?? (DIT_AU_MJ[f.quoi] ? `${nom} ${DIT_AU_MJ[f.quoi]}.` : null)).filter((x): x is string => x !== null);
+export function phraseDuFil(nom: string, faits: readonly (Pick<FaitDeVie, "quoi" | "cause"> & { texte?: string })[], etat: EtatDeVie, aidee: boolean): string {
+  const dits = faits.map((f) => f.texte ?? direLeFaitDeVie(nom, f, etat) ?? (DIT_AU_MJ[f.quoi] ? `${nom} ${DIT_AU_MJ[f.quoi]}.` : null)).filter((x): x is string => x !== null);
   if (aidee) dits.push("L'aide du personnage a compté, et cette personne s'en souvient.");
   return dits.length === 0 ? "" : `Depuis leur dernière rencontre : ${dits.join(" ")} Cela se voit à sa mise et à son humeur ; ne le lui fais dire que si l'on en parle.`;
 }

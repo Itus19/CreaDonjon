@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { zViesSuivies, type ViesSuivies } from "@/src/core/worldgen/filDeVieEtat";
 import { sceneAGarder, zSceneState, type SceneState } from "@/src/core/rules/scene";
 
 type TypedClient = SupabaseClient<Database>;
@@ -34,6 +35,18 @@ export async function getSceneState(supabase: TypedClient, campaignId: string): 
     );
   }
   return parsed.data;
+}
+
+/** V4-361 — les seules vies suivies de la partie, sans le reste de la scène (la page d'une personne les lit à chaque ouverture, docs/QUOTAS.md). `null` : pas de scène, vies figées ou illisibles. */
+export async function getSceneLives(supabase: TypedClient, campaignId: string): Promise<ViesSuivies | null> {
+  const { data, error } = await supabase.from("scene_states").select("vies:state->vies").eq("campaign_id", campaignId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const brut: unknown = data?.vies ?? null;
+  if (brut === null) return null;
+  const lu = zViesSuivies.safeParse(brut);
+  if (lu.success) return lu.data;
+  console.error("Vies suivies illisibles", campaignId, lu.error.issues.slice(0, 3));
+  return null;
 }
 
 /**
