@@ -132,7 +132,7 @@ export function naitre(state: WorldSimState, year: number, monde: MondeSim, ouve
   let places = Math.min(NAISSANCES_PAR_SIECLE - l.liste.filter((x) => x.born !== undefined && x.born > year - 100).length, Math.min(2 * monde.peupleIds.length, LANGUES_MAX) - l.liste.length);
   if (places <= 0) return;
 
-  // Les pays mûrs pour une langue fille et les marchés mûrs pour une langue mêlée, le plus peuplé d'abord.
+  // Les pays mûrs pour une langue fille et les marchés mûrs pour une langue mêlée : les marchés d'abord, si rares qu'un pays coupé leur prendrait toujours la place, puis le plus peuplé.
   const mures = new Map<number, { ville: number; gens: number; x: number; y: number | null }>();
   for (const [i, x, an] of l.coupees) {
     if (year - an < ANS_COUPEE) continue;
@@ -146,7 +146,7 @@ export function naitre(state: WorldSimState, year: number, monde: MondeSim, ouve
   }
   for (const [i, x, y, an] of l.cotoient) if (year - an >= ANS_COTE_A_COTE) mures.set(-1 - i, { ville: i, gens: pop[i]!, x, y });
 
-  for (const { ville, x, y } of [...mures.values()].sort((p, q) => q.gens - p.gens || p.ville - q.ville)) {
+  for (const { ville, x, y } of [...mures.values()].sort((p, q) => Number(p.y === null) - Number(q.y === null) || q.gens - p.gens || p.ville - q.ville)) {
     if (places <= 0) return;
     if (y === null) {
       const nee = ajouterLaLangue(l, year, t, ville, x, null);
