@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { listerLesFoisEtLeurDoctrine } from "@/src/server/services/foiDuPersonnage";
-import CharacterCreatorWizard from "@/components/blocks/CharacterCreatorWizard";
+import { naissanceDuMonde } from "@/src/server/services/naissanceChoisie";
+import CreationDuMj from "@/components/blocks/CreationDuMj";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 
 /**
@@ -22,7 +23,7 @@ export default async function MjCreationPersonnagePage({
   const supabase = await createClient();
   const world = await getWorldBySlug(supabase, worldSlug);
   if (!world) notFound();
-  const fois = await listerLesFoisEtLeurDoctrine(supabase, world.id);
+  const [fois, naissance] = await Promise.all([listerLesFoisEtLeurDoctrine(supabase, world.id), naissanceDuMonde(supabase, world.id)]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,7 +34,7 @@ export default async function MjCreationPersonnagePage({
           Composez un personnage étape par étape en suivant les règles du monde, puis créez sa fiche.
         </p>
       </div>
-      <CharacterCreatorWizard worldSlug={worldSlug} worldId={world.id} foi={{ fois }} />
+      <CreationDuMj worldSlug={worldSlug} worldId={world.id} fois={fois} naissance={naissance} />
     </div>
   );
 }

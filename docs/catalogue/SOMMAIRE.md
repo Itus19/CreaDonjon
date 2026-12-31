@@ -102,7 +102,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (425 Ko, 32 sections)
+## OutilsMJ.dc.html (427 Ko, 33 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -121,7 +121,8 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `musique` | Musique | MusicBlockEditor.tsx · lib/ui/musique.ts | 15 |
 | `creature` | Fiche de créature | CreatureSheet.tsx · BouclierCA.tsx · EtatsEnCours.tsx · TuileCaracteristique.tsx · lib/ui/creature.ts | 23 |
 | `rencontres` | Rencontres : l'atelier et son budget | components/shell/EncounterBuilder.tsx · lib/ui/atelierRencontres.ts | 3 |
-| `creation` | Assistant de création de personnage | CharacterCreatorWizard.tsx · characterCreator/* · lib/ui/cheminCreation.ts | 67 |
+| `creation` | Assistant de création de personnage | CharacterCreatorWizard.tsx · characterCreator/* · lib/ui/cheminCreation.ts | 69 |
+| `creation-sans-classe` | Liste de sorts | components/blocks/CreationSansClasse.tsx · creationSansClasse/ | 7 |
 | `ecran-titre` | Écran-titre | app/login/EcranTitre.tsx · components/brand/CadreTitre.tsx · components/brand/LogoApp.tsx | 5 |
 | `accueil` | Accueil et personnalisation | HomeShell.tsx · AccueilHaut.tsx · NouveauMonde.tsx · HomeScreen.tsx · BackgroundPicker.tsx · PersonnalisationPanel.tsx | 28 |
 | `compte` | Compte | components/shell/PageCompte.tsx · AppInstalleeSection.tsx | 9 |

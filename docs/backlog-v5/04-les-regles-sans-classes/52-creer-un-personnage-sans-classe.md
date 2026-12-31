@@ -24,5 +24,5 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - Pas de bouton « Monter de niveau » pour une entité sans classe.
 
 **Limites**
-- Choisir son origine, son foyer et ses dons dans l'assistant est V5-26 : d'ici là, qui y crée une entité sans classe la crée sans heures, que le MJ accorde.
+- Choisir son origine, son foyer et ses dons : fait depuis par V5-26, sur son propre écran.
 - La création contre la vraie base n'a pas été essayée.

@@ -21,7 +21,7 @@ const NotebookWorkspace = dynamic(() => import("./notebook/NotebookWorkspace"));
 const SchedulingMjPanel = dynamic(() => import("./scheduling/SchedulingMjPanel"));
 const SessionJournalMjPanel = dynamic(() => import("./sessionJournal/SessionJournalMjPanel"));
 const ReglesActivesPanel = dynamic(() => import("@/components/rules/ReglesActivesPanel"));
-const CharacterCreatorWizard = dynamic(() => import("@/components/blocks/CharacterCreatorWizard"));
+const CreationDuMj = dynamic(() => import("@/components/blocks/CreationDuMj"));
 const PanneauDesAfflictions = dynamic(() => import("./afflictions/PanneauDesAfflictions"));
 const PanneauDuMilieu = dynamic(() => import("./milieu/PanneauDuMilieu"));
 
@@ -129,7 +129,7 @@ export default function MjToolWindowContent({ worldSlug, data }: { worldSlug: st
               Composez un personnage étape par étape en suivant les règles du monde, puis créez sa fiche.
             </p>
           </div>
-          <CharacterCreatorWizard worldSlug={worldSlug} worldId={data.worldId} foi={{ fois: data.fois }} />
+          <CreationDuMj worldSlug={worldSlug} worldId={data.worldId} fois={data.fois} naissance={data.naissance} />
         </div>
       );
 

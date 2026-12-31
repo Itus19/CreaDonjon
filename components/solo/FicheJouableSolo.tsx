@@ -788,7 +788,7 @@ export default function FicheJouableSolo({
       )}
 
       {pratique ? (
-        <div className="max-h-[45%] shrink-0 overflow-y-auto">
+        <div className="zone-defilante max-h-[45%] shrink-0">
           <CompetencesPratiquees
             worldSlug={worldSlug}
             vue={pratique}

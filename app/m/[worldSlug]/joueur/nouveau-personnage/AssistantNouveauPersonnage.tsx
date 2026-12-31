@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import CharacterCreatorWizard from "@/components/blocks/CharacterCreatorWizard";
 import type { FoiProposee } from "@/src/core/worldgen/foisDuMonde";
-import { createAndClaimCharacterAction, reclamerEtCreerFicheAction } from "./actions";
+import CreationSansClasse from "@/components/blocks/CreationSansClasse";
+import type { NaissanceProposee } from "@/src/server/services/naissanceChoisie";
+import { createAndClaimCharacterAction, creerMaNaissanceAction, reclamerEtCreerFicheAction } from "./actions";
 
 /**
  * L'assistant de la coquille joueuse (V3.1-83). Deux trajets, un seul retour
@@ -18,6 +20,7 @@ export default function AssistantNouveauPersonnage({
   pj,
   solo,
   foi,
+  naissance,
 }: {
   worldSlug: string;
   worldId: string;
@@ -26,10 +29,27 @@ export default function AssistantNouveauPersonnage({
   solo: boolean;
   /** V4-326 : les fois du monde, et celle que dit déjà la page d'un PJ ouvert. */
   foi: { fois: readonly FoiProposee[]; initiale?: string };
+  /** V5-26 : ce que propose un monde aux règles sans classes ; `null` : l'assistant ordinaire. */
+  naissance: NaissanceProposee | null;
 }) {
   const t = useTranslations("choixPersonnage");
   const router = useRouter();
   const retourAuChoix = () => router.push(`/m/${worldSlug}/joueur`);
+
+  if (naissance) {
+    return (
+      <CreationSansClasse
+        worldSlug={worldSlug}
+        proposee={naissance}
+        foi={foi}
+        nomInitial={pj?.name}
+        descriptionObligatoire={solo}
+        sansDescription={pj !== null}
+        onCreate={(slug, input) => creerMaNaissanceAction(slug, pj ? { ...input, ouvert: { entityId: pj.entityId, version: pj.version } } : input)}
+        onCancel={retourAuChoix}
+      />
+    );
+  }
 
   if (!pj) {
     return (

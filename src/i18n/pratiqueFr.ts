@@ -13,3 +13,7 @@ export const PROVENANCE_FR: Readonly<Record<ProvenanceDHeures, string>> = {
 
 /** 7,5 h ; 1 240 h ; 12 millions d'heures ne servent à personne : « 12 000 000 h ». */
 export const heuresFr = (h: number): string => `${h.toLocaleString("fr-FR", { maximumFractionDigits: h < 100 ? 1 : 0 })} h`;
+
+const CATEGORIE_DE_DON_FR: Readonly<Record<string, string>> = { apprendre: "Apprendre", corps: "Corps", "esprit-et-presence": "Esprit et présence", magie: "Magie", "liens-et-passe": "Liens et passé" };
+/** V5-26 — le rayon d'un don ou d'une tare ; celui qu'un ruleset invente garde son nom. */
+export const categorieDeDonFr = (cle: string): string => CATEGORIE_DE_DON_FR[cle] ?? familleFr(cle);
