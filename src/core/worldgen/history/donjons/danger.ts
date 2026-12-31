@@ -40,7 +40,7 @@ const DU_GENRE: Readonly<Record<GenreDeLieu, readonly [seuil: Rang, fond: Rang]>
 export function indiceDuNiveau(lieu: Pick<LieuDAventure, "genre">, rang: number, profondeur: number): Rang {
   const [seuil, fond] = DU_GENRE[lieu.genre];
   const reste = RANGS.length - 1 - seuil;
-  const ici = seuil + (profondeur - 1 > reste ? Math.floor(((rang - 1) * reste) / (profondeur - 1)) : rang - 1);
+  const ici = seuil + (profondeur > RANGS.length ? Math.floor(((rang - 1) * reste) / (profondeur - 1)) : rang - 1);
   return Math.min(RANGS.length - 1, rang > 1 && rang === profondeur ? Math.max(fond, ici) : ici) as Rang;
 }
 
