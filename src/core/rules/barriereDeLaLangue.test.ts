@@ -23,7 +23,7 @@ const de = (l: object | null, v: object = {}) => ecouteDe(scene(l), "pj", { id: 
 describe("ce qui passe", () => {
   it("rien, à demi, tout", () => {
     const rien = de({});
-    expect([rien, peutLuiParler(rien), saisitSesParoles(rien), saisitLesNuances(rien)]).toEqual([{ parle: "none", entend: "none", langue: vrien }, false, false, false]);
+    expect([rien, peutLuiParler(rien), saisitSesParoles(rien), saisitLesNuances(rien)]).toEqual([{ parle: "none", entend: "none", langue: vrien, par: null }, false, false, false]);
     const demi = de({ origine: fille });
     expect([peutLuiParler(demi), saisitSesParoles(demi), saisitLesNuances(demi)]).toEqual([true, true, false]);
     expect(saisitLesNuances(de({ origine: vrien }))).toBe(true);
