@@ -49,7 +49,23 @@ export const zMapGeometryBlockData = z
       state: z.array(z.string().min(1).nullable()),
       /** Voir `CELL_WATER`. */
       water: z.array(z.union([z.literal(0), z.literal(1), z.literal(2)])),
+      /** V5-9 — la température moyenne de l'année, en °C entiers. Absente d'une carte importée avant. */
+      temp: z.array(z.number().int().min(-60).max(60)).optional(),
+      /** V5-9 — la pluie, de 0 à 100 (l'échelle de `SettlementClimate.precipitation`). */
+      prec: z.array(z.number().int().min(0).max(100)).optional(),
     }),
+    /** V5-9 — ce qui donne la latitude, l'altitude et le vent de chaque cellule (`climatDe`), dit une fois pour la carte. */
+    climate: z
+      .object({
+        /** La latitude du bord nord, et l'étendue en latitude. */
+        latN: z.number().min(-90).max(90).optional(),
+        latT: z.number().min(0).max(180).optional(),
+        /** L'exposant qui fait d'une hauteur d'Azgaar une altitude en mètres. */
+        heightExponent: z.number().positive(),
+        /** Les vents dominants, du nord au sud : à cette latitude, le vent souffle vers `direction` (degrés, 0 au nord, 90 à l'est). */
+        winds: z.array(z.object({ latitude: z.number().min(-90).max(90), direction: z.number().int().min(0).max(359) })).max(40).optional(),
+      })
+      .optional(),
     /** Chaque rivière suit les centres de ses cellules ; `width` grandit avec le débit. */
     rivers: z.array(z.object({ cells: z.array(zIndex).min(2), width: z.number().positive() })),
     routes: z.array(z.object({ kind: z.enum(["road", "trail", "sea"]), points: z.array(zCoord).min(4) })),
@@ -65,8 +81,8 @@ export const zMapGeometryBlockData = z
     const { cells } = data;
     const cellCount = cells.vertices.length;
     if (cells.center.length !== cellCount * 2) issue("Chaque cellule a un centre");
-    for (const column of [cells.height, cells.biome, cells.state, cells.water]) {
-      if (column.length !== cellCount) issue("Les colonnes des cellules ont toutes la même longueur");
+    for (const column of [cells.height, cells.biome, cells.state, cells.water, cells.temp, cells.prec]) {
+      if (column && column.length !== cellCount) issue("Les colonnes des cellules ont toutes la même longueur");
     }
     if (cells.vertices.some((loop) => loop.some((v) => v >= vertexCount))) issue("Une cellule renvoie à un sommet inconnu");
     if (data.coasts.some((c) => c.vertices.some((v) => v >= vertexCount))) issue("Une côte renvoie à un sommet inconnu");

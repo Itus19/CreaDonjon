@@ -1,3 +1,4 @@
+import { altitudeDeLaHauteur, pluieDAzgaar, temperatureDAzgaar } from "../climatDeLaCarte";
 import { lieuDe, metiersDe, RESSOURCES, ressourcesDe, type Lieu, type Ressource } from "../milieu";
 import { z } from "zod";
 import { richesseDeLaTaille } from "../history/sim/economie";
@@ -332,6 +333,12 @@ function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures 
 /** Un volcan menace les villes à moins de tant de kilomètres. */
 const VOLCANO_REACH_KM = 150;
 
+/** L'exposant des hauteurs d'une carte, écrit en nombre ou en texte selon la version ; 2 à défaut, comme chez Azgaar. */
+export function exposantDeHauteur(brut: unknown): number {
+  const n = Number(brut ?? 2);
+  return Number.isFinite(n) && n > 0 ? n : 2;
+}
+
 /**
  * V3.2-187 — le climat de la cellule d'une ville, tel que la carte le donne
  * (specs/meteo.md §3, ME-7) : faits de la carte, rien de calculé ensuite.
@@ -342,14 +349,12 @@ function climateOf(map: AzgaarExport, b: { cell: number; y: number }): Settlemen
   const grid = cell?.g === undefined ? undefined : map.grid?.cells[cell.g];
   if (!cell || !grid) return undefined;
   const climate: SettlementClimate = {};
-  if (grid.temp !== undefined) climate.mean_temp_c = Math.max(-60, Math.min(60, grid.temp));
-  // Azgaar compte les précipitations par centaines de millimètres : 20 (2 000 mm) et plus, c'est la forêt pluvieuse.
-  if (grid.prec !== undefined) climate.precipitation = Math.max(0, Math.min(100, Math.round(grid.prec * 5)));
+  if (grid.temp !== undefined) climate.mean_temp_c = temperatureDAzgaar(grid.temp);
+  if (grid.prec !== undefined) climate.precipitation = pluieDAzgaar(grid.prec);
   const coords = map.mapCoordinates;
   if (coords && map.info.height) climate.latitude = Math.round((coords.latN - (b.y / map.info.height) * coords.latT) * 10) / 10;
   if (cell.h !== undefined) {
-    const exponent = Number(map.settings.heightExponent ?? 2);
-    climate.elevation_m = cell.h < 20 ? 0 : Math.min(9000, Math.round(Math.pow(cell.h - 18, Number.isFinite(exponent) ? exponent : 2)));
+    climate.elevation_m = altitudeDeLaHauteur(cell.h, exposantDeHauteur(map.settings.heightExponent));
   }
   if (cell.t !== undefined) climate.coastal = cell.t === 1;
   return Object.keys(climate).length === 0 ? undefined : climate;

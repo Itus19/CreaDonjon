@@ -4,6 +4,8 @@ const WORLD_LINK_KINDS = ["road", "trail", "sea"] as const;
 import { CRANS_DU_TRAFIC } from "../worldgen/history/sim/crans";
 import { GENRES_DE_BANDE } from "../worldgen/bandes";
 import { GENRES_DE_PASSAGE } from "../worldgen/passages";
+import { zSettlementClimate } from "../weather/climate";
+import { BIOMES } from "../worldgen/biomes";
 import { PACES, TRAVEL_TERRAINS } from "./terrain";
 
 /**
@@ -64,6 +66,12 @@ export const zTronconDeVoyage = z.object({
       to: z.object({ biome: z.string().min(1).max(64), climate: z.record(z.string(), z.unknown()).optional(), seed: z.number().int() }),
     })
     .optional(),
+  /**
+   * V5-9 — les pays traversés, lus de la carte au départ et figés pour le
+   * trajet : à partir de `km`, le biome et le climat de l'endroit. Absent : une
+   * carte sans climat par cellule, où le ciel reste celui de la ville proche.
+   */
+  etapes: z.array(z.object({ km: z.number().nonnegative(), biome: z.enum(BIOMES), climate: zSettlementClimate })).min(1).max(12).optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
   /**
