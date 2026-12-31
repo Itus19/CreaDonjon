@@ -1,3 +1,4 @@
+import { zCatastropheVecue, type CatastropheVecue } from "./catastrophe";
 import { zRegistreDuSavoir, type RegistreDuSavoir } from "../reputation/savoirVendu";
 import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
@@ -712,6 +713,8 @@ export interface SceneState {
    * première rencontre), les villes dont il a la version, et le jour de leur mort.
    */
   uniques?: Record<string, UniqueConnue>;
+  /** V5-41 — les villes qu'un sort démesuré a frappées, par ville de la carte, tant que l'histoire du monde n'a pas récrit leur page (`catastrophe.ts`). Secret du MJ. */
+  catastrophes?: Record<string, CatastropheVecue>;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -1142,6 +1145,7 @@ export const zSceneState = z.object({
   bandeCroisee: z.object({ id: z.string().min(1).max(200), chef: z.string().min(1).max(120), effectif: z.number().int().min(0), repaire: z.string().min(1).max(300), creatures: z.array(z.string().min(1).max(64)).min(1).max(16), chefId: z.string().min(1).max(64).optional() }).optional(),
   chefsDeBande: z.record(z.string(), z.object({ entityId: z.string().min(1).max(64), nom: z.string().min(1).max(120) })).optional(),
   uniques: z.record(z.string().max(200), z.object({ entityId: z.string().min(1).max(64), cle: z.string().min(1).max(120).optional(), villes: z.array(z.string().min(1).max(160)).max(200), morte: z.number().int().optional() })).optional(),
+  catastrophes: z.record(z.string().max(200), zCatastropheVecue).optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   hantises: z
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))

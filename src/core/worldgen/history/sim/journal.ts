@@ -292,9 +292,10 @@ const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
   vie_de_cour: "politique",
   fondation: "fondations",
   puissance_vaincue: "catastrophes",
+  catastrophe: "catastrophes",
 };
 /** V4-293 — ce qu'on prend, perd, décide ou fonde se raconte, comme un haut fait. */
-const SE_RACONTENT: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["haut_fait", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour", "puissance_vaincue"]);
+const SE_RACONTENT: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["haut_fait", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour", "puissance_vaincue", "catastrophe"]);
 
 export function familleOf(event: HistoryEvent): Famille {
   switch (event.kind) {
@@ -621,7 +622,7 @@ function rompt(event: HistoryEvent): boolean {
 export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): number {
   if (event.kind === "war" && event.imposed) return IMPORTANCE_MAX;
   // V4-220 — un fait de la partie : ce qu'il a changé, jamais assez pour être su partout (`IMPORTANCE_PUBLIQUE`).
-  if (event.kind === "played_fact") return event.fact === "haut_fait" ? 6 : Math.round((2 + 4 * Math.min(1, Math.abs(event.force))) * 100) / 100;
+  if (event.kind === "played_fact") return event.fact === "haut_fait" || event.fact === "catastrophe" ? 6 : Math.round((2 + 4 * Math.min(1, Math.abs(event.force))) * 100) / 100;
   // V4-214 — un chemin compte par ses deux bouts, jamais plus : une route de plus ne vaut pas une ville prise.
   if (event.kind === "road_built" || event.kind === "road_lost") {
     const deux = event.siteIds.every((id) => ctx?.estCapitale(id));
