@@ -206,3 +206,8 @@ export function faitsDesChocs(regime: Pick<RegimeBlockData, "shocks">, siteId: s
     force === 0 ? [] : [{ id: idDeFait("choc_de_regime", quand.annee, `${siteId}:${agregat}`), genre: "choc_de_regime" as const, ...quand, ville: siteId, agregat, force, source: "vie_du_monde" as const }]
   );
 }
+
+/** V4-360 — le personnage a vaincu ce qui creusait un grand donjon ; `source` : le fait de sa venue. */
+export function faitDUnePuissance(p: { quand: QuandDuFait; source: string; ville: string; nom: string; lieu: string }): FaitQuiPese {
+  return { id: idDeFait("puissance_vaincue", p.quand.annee, p.source), genre: "puissance_vaincue", ...p.quand, ville: p.ville, puissance: p.source, force: 1, source: "personnage", titre: `${p.nom} tombe au fond de son donjon (${p.lieu})`.slice(0, 300) };
+}

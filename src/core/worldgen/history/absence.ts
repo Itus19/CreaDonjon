@@ -14,7 +14,7 @@ import type { Chronicle, HistoryEvent } from "./simulate";
 import { chronicleToTimelineEntries } from "./timeline";
 import type { WorldSimState } from "./sim/etat";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
-import { importanceOf, seRaconte, toHistoryEvent, visibiliteApres, type SimEvent } from "./sim/journal";
+import { idOf, importanceOf, seRaconte, toHistoryEvent, visibiliteApres, type SimEvent } from "./sim/journal";
 import type { FaitQuiPese } from "./sim/faits";
 import { avancerDesAnnees } from "./sim/pas";
 import { indexerMonde } from "./sim/monde";
@@ -23,6 +23,9 @@ import { finishCatastrophes } from "./sim/catastrophes";
 import { finishRecoltes } from "./sim/recoltes";
 import { finishGuerres } from "./sim/guerres";
 import { presentDeLaSimulation } from "./sim/resume";
+import { avecLesGrandsDonjons, venuesDesGrandsDonjons } from "./grandDonjon";
+import { lieuEnResume } from "./lieuxAventure";
+import { lieuxDuResume } from "./pagesDesLieux";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { notesDeCause, sift } from "./sim/tamis";
 
@@ -250,6 +253,10 @@ export function vivreLAbsence(p: {
   const journal = events.filter((e) => e.kind !== "ruler_death");
   const tamis = { startYear: debut, presentYear: Math.max(debut + 1, p.jusquA), etatsDeLaCarte: [...etatsDeLaCarte], citesDeLaCarte: p.world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id) };
   const gardes = sift(journal, tamis, Math.max(FRISE_MIN, annees * FRISE_PAR_AN));
+  const present = presentApres(mondeDeLaPartie, state, events);
+  // V4-360 : la venue de qui creuse un grand donjon se raconte toujours.
+  const venues = venuesDesGrandsDonjons(present.powers);
+  if (venues.size > 0) journal.forEach((e, k) => void (e.kind === "power_rise" && venues.has(idOf(e)) && !gardes.includes(k) && gardes.push(k)));
   const notes = notesDeCause(journal, gardes, p.jusquA);
   // V4-220 : ce que la partie a changé se raconte toujours, sans passer au tamis.
   const racontes = [...gardes.map((i) => journal[i]!).filter((e) => e.kind !== "played_fact"), ...events.filter(seRaconte), ...finsDeLaCarte, ...enCours].sort((a, b) => a.year - b.year);
@@ -282,7 +289,7 @@ export function vivreLAbsence(p: {
     maitres,
     autresEtats,
     trones: tronesApres(events, loisDesTrones(state)),
-    present: presentApres(mondeDeLaPartie, state, events),
+    present,
     ecartGlobalC: Math.round(state.climat.global * 100) / 100,
     changementsDeMaitre,
     decisions: decisionsDuPresent(state, events),
@@ -427,7 +434,7 @@ export function fusionnerEntrees(existantes: readonly TimelineEntry[], nouvelles
  * et la stabilité lue par `presentDe` suivent le dernier). Le reste (fléaux,
  * sommets, royaumes disparus) reste celui d'avant le présent.
  */
-export function resumeApres(resume: HistorySummary, absence: Pick<AbsenceDuMonde, "present" | "ecartGlobalC" | "changementsDeMaitre">): HistorySummary {
+export function resumeApres(resume: HistorySummary, absence: Pick<AbsenceDuMonde, "present" | "ecartGlobalC" | "changementsDeMaitre" | "world">): HistorySummary {
   const nouveaux = new Map(absence.changementsDeMaitre.map((c) => [c.siteId, c]));
   const towns = resume.towns.map((t): HistorySummary["towns"][number] => {
     const c = nouveaux.get(t[0]);
@@ -435,7 +442,10 @@ export function resumeApres(resume: HistorySummary, absence: Pick<AbsenceDuMonde
     const masters = [...t[2], [c.year, c.stateId] as [number, string | null]].slice(-400);
     return [t[0], t[1], masters, t[3], t[4], t[5], t[6], t[7], t[8]];
   });
-  return { ...resume, climate: { ...resume.climate, globalAnomalyC: absence.ecartGlobalC }, towns, present: absence.present };
+  // V4-360 : un grand donjon creusé depuis est un lieu de plus ; celui dont la puissance n'est plus reste où il est.
+  const grands = venuesDesGrandsDonjons(absence.present.powers).size > 0;
+  const places = grands ? avecLesGrandsDonjons(lieuxDuResume(resume), { world: absence.world, powers: absence.present.powers, ruins: resume.ruins }).map(lieuEnResume) : resume.places;
+  return { ...resume, climate: { ...resume.climate, globalAnomalyC: absence.ecartGlobalC }, towns, present: absence.present, ...(places ? { places } : {}) };
 }
 
 function liste(noms: readonly string[]): string {

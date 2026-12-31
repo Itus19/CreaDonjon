@@ -7,7 +7,7 @@ import {
   accordDEnEtre, accordPourPostuler, accueillir, apresLaCotisation, cotisationDue, fonder, jugerLaQuete, jugerUnGeste, natureDeLaQuete, partDUnDepart, perdreDesMembres, placer, pourTous, retirer, vivreEnCompagnie,
   type Candidat, type Compagnie, type Membre,
 } from "@/src/core/rules/compagnie";
-import { candidatsPour, cellesQuiRentrent, compagniesDe, entente, estIci, noterPerdue, prendreDesAffiches, retrouver, type CompagnieDIci } from "@/src/core/rules/compagniesRivales";
+import { candidatsPour, cellesQuiRentrent, compagniesDe, entente, estIci, niveauDeLaSource, noterPerdue, prendreDesAffiches, retrouver, type CompagnieDIci } from "@/src/core/rules/compagniesRivales";
 import { SANS_RIVALES, type PartieEnCours, type Rivales } from "@/src/core/rules/rivales";
 import { gesteDeCompagnie, type GesteDeCompagnie } from "@/src/core/rules/gestesDeCompagnie";
 import { heritiersPossibles } from "@/src/core/rules/heritage";
@@ -512,7 +512,7 @@ async function vivreLesAutres(t: Tour): Promise<void> {
   const intrigues = blocs.flatMap((b) => (b.block_type === "intrigue" ? (zIntrigueBlockData.safeParse(b.data).data ?? []) : []));
   // Ce que le personnage tient en main au comptoir n'est plus au tableau.
   const affiches = (await lireLeTableau(t.supabase, { worldId: t.p.worldId, campaignId: t.p.campaignId, callerId: t.p.callerId, playerEntityId: t.p.playerEntityId, scene: t.scene, quetes, affaires: { intrigues, menaces } }, ici)).filter((a) => !enAttente.has(a.quete.title));
-  const lieuDe = (a: Affiche) => (a.genre === "survey" ? a.source : a.affaire?.genre === "menace" ? menaces.find((m) => m.seed === a.affaire!.seed)?.siteId : undefined);
+  const lieuDe = (a: Affiche) => (a.genre === "survey" ? (niveauDeLaSource(a.source)?.page ?? a.source) : a.affaire?.genre === "menace" ? menaces.find((m) => m.seed === a.affaire!.seed)?.siteId : undefined);
   let suite = prendreDesAffiches(r, { cityId: ville, graine, jour: t.jour, compagnies: await compagniesDIci(t, ici), affiches, lieuDe });
   // Les maisons voisines envoient aussi les leurs, contre ce qui menace tout le pays.
   const duPays = affiches.filter((a) => a.genre === "threat" || a.genre === "bounty_band");

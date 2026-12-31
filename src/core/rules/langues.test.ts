@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesTenues, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci, traducteurDe } from "./langues";
+import { ceQuIlComprend, comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesTenues, languesAChoisir, niveauDansLaLangue, niveauxDesLangues, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci, traducteurDe } from "./langues";
+import { porteeDeLaParole } from "./languesDUnePersonne";
+import { heuresPour } from "./pratique";
 import type { SceneState } from "./scene";
 import { comprend, parlersDIci, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -192,5 +194,35 @@ describe("apprendre et dire", () => {
     const p = paroleDesLangues("Je connais la langue du peuple d'Ael'or depuis l'enfance.");
     expect(p?.quoi === "connait" && langueNommee([vrien, elfe], p.nom)).toEqual(elfe);
     for (const x of ["Je parle à l'interprète.", "Je parle de la langue des Vriens.", "Je prends une chambre pour 3 jours."]) expect(paroleDesLangues(x), x).toBeNull();
+  });
+});
+
+describe("sans classes, une langue a un niveau (V5-48)", () => {
+  const heures = (n: Record<string, number>) => ({ heures: Object.fromEntries(Object.entries(n).map(([k, x]) => [k, heuresPour(x)])) });
+  const page: ParlersDeVille = { people: elfe, others: [fille] } as ParlersDeVille;
+  it("Persuasion 10 en Elfique 3 se joue à +3 ; au-dessus, la langue ne retient plus rien", () => {
+    expect(porteeDeLaParole(scene(page, heures({ "c-elfe": 3 })), pc, null, 10)).toEqual({ plafond: 3, retire: 7 });
+    expect(porteeDeLaParole(scene(page, heures({ "c-elfe": 12 })), pc, null, 10).retire).toBe(0);
+  });
+  it("avec des classes, rien ne plafonne et la langue se parle ou non", () => {
+    expect(porteeDeLaParole(scene(page), pc, null, 10)).toEqual({ plafond: null, retire: 0 });
+    expect(ceQuIlComprend(scene(page), pc, elfe)).toBe("none");
+    expect(niveauxDesLangues(scene(page), pc)).toBeNull();
+    expect(languesConnues(scene(page), pc)?.map((l) => l.key)).toEqual(["c-grane"]);
+  });
+  it("on se débrouille au niveau 3, on parle au niveau 6", () => {
+    const a = (n: number) => comprisIci(scene(page, heures({ "c-elfe": n })), pc);
+    expect([2, 3, 5, 6].map(a)).toEqual(["none", "half", "half", "fluent"]);
+  });
+  it("la maternelle vaut 9, une langue de même souche la moitié", () => {
+    const s = scene(page, heures({}));
+    expect([granois, fille, elfe].map((l) => niveauDansLaLangue(s, pc, l))).toEqual([9, 4, 0]);
+    // Née ailleurs, dans une langue déjà comptée : la ville de départ ne lui en suppose pas une autre.
+    expect(niveauDansLaLangue(scene(page, heures({ "c-vrie": 9 })), pc, granois)).toBe(0);
+  });
+  it("un interprète porte la parole jusqu'au niveau 5, un sort la libère", () => {
+    const forfait = { interprete: { cityId: "v", jusqua: 20 } };
+    expect(porteeDeLaParole(scene(page, { ...heures({}), ...forfait }), pc, null, 10).plafond).toBe(5);
+    expect(porteeDeLaParole(scene(page, { ...heures({}), sort: "speaks" }), pc, null, 10).plafond).toBeNull();
   });
 });

@@ -98,6 +98,11 @@ const JOURS_REJOUES = 14;
 const CHANCE_DE_PARTIR = 4;
 /** Jusqu'où une compagnie regarde au-dessus de son rang. */
 const AUDACE: Readonly<Record<Maniere, number>> = { prudent: -1, venal: 0, loyal: 0, reckless: 1, devout: 0 };
+/** V4-360 : l'affiche d'un niveau de grand donjon a pour source la page du lieu, puis son rang (`page#3`) ; `null` : toute autre affiche. */
+export const niveauDeLaSource = (source: string): { page: string; niveau: number } | null => {
+  const m = /^(.+)#(\d+)$/.exec(source);
+  return m ? { page: m[1]!, niveau: Number(m[2]) } : null;
+};
 /** Ce qui se prend sans y laisser sa vie, et que l'on ne raconte pas. */
 const SANS_DANGER: ReadonlySet<GenreDAffiche> = new Set(["survey", "gather", "delivery", "guard", "missing", "inquiry", "escort"]);
 
@@ -150,7 +155,7 @@ const RECHERCHES = 90;
 
 /** Les parties dont l'échéance est venue, et leur issue. Le service en tire ce que le monde y gagne ou y perd. */
 export function cellesQuiRentrent(r: Rivales, p: { graine: number; jour: number }): { rivales: Rivales; issues: { partie: PartieEnCours; issue: IssueDeLaPrise }[] } {
-  const issues = r.parties.filter((x) => x.fin <= p.jour).map((partie) => ({ partie, issue: issueDeLaQuetePrise({ graine: deriveSeed(p.graine, partie.compagnie, partie.source, partie.depuis), compagnie: partie.rang, quete: partie.rangDeLaQuete, sansDanger: SANS_DANGER.has(partie.genre) }) }));
+  const issues = r.parties.filter((x) => x.fin <= p.jour).map((partie) => ({ partie, issue: issueDeLaQuetePrise({ graine: deriveSeed(p.graine, partie.compagnie, partie.source, partie.depuis), compagnie: partie.rang, quete: partie.rangDeLaQuete, sansDanger: SANS_DANGER.has(partie.genre) && niveauDeLaSource(partie.source) === null }) }));
   const vieilles = r.perdues.filter((x) => p.jour - x.depuis >= RECHERCHES);
   if (issues.length === 0 && vieilles.length === 0) return { rivales: r, issues };
   const faites = issues.filter((x) => x.issue === "succeeded").map((x) => ({ source: x.partie.source, jusqua: p.jour + REPOS_DE_L_AFFICHE, par: { nom: x.partie.nom, rang: x.partie.rang } }));

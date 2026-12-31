@@ -63,7 +63,15 @@ Une action crédite ses heures à sa compétence principale, et **un quart** à 
 
 ### 2.5 Les langues
 
-Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se débrouiller, 4 lire et écrire, 6 couramment, 9 comme quelqu'un du pays, 12 textes anciens. La langue maternelle commence à 9. **Parler une langue étrangère plafonne la parole** : une compétence de Parole ne compte pas plus haut que le niveau de la langue employée. Langues de même souche : moitié du meilleur niveau dans la souche. À accorder avec ce que V4-377 et V4-383 gardent déjà pour chaque personne.
+Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se débrouiller, 4 lire et écrire, 6 couramment, 9 comme quelqu'un du pays, 12 textes anciens. La langue maternelle commence à 9. **Parler une langue étrangère plafonne la parole** : une compétence de Parole ne compte pas plus haut que le niveau de la langue employée. Langues de même souche : moitié du meilleur niveau dans la souche. 
+
+**Dans le code** (V5-48, `src/core/rules/langues.ts`) :
+
+- Les heures d'une langue sont dans la pratique, sous `language:<clé>`. La scène en garde une copie, relue à chaque tour, comme elle le fait déjà des langues de la fiche. Sans cette copie (un jeu de règles à classes), une langue se parle ou non, comme avant.
+- Sans heures comptées, la langue maternelle vaut 9, une langue de la fiche ou du commerce 6, une langue apprise en ville 4 *(à régler)*.
+- On se comprend à demi dès le niveau 3, tout à fait au niveau 6 ; on lit dès le niveau 4.
+- Le plafond de la parole remplace le désavantage de V4-375, sauf quand on ne sait pas un mot. Un compagnon qui traduit le lève ; un interprète payé le porte à 5 *(à régler)*.
+- Une journée de leçon de langue vaut huit heures auprès de quelqu'un du pays (niveau 9). On s'y entraîne aussi, là où on l'entend (§3.3).
 
 ### 2.6 Les paliers de techniques
 
@@ -100,7 +108,15 @@ Une seule fiche pour tous les styles. Le MJ peut toujours accorder des heures, u
 
 ### 3.3 S'entraîner comme activité longue
 
-Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur avance le calendrier, crédite, prélève le train de vie (V4-97) et les gages, et rattrape le monde comme après un voyage. Un événement proche peut interrompre. À fondre avec les études de V4-345 (`rules/etudes.ts`), qui comptent aujourd'hui en jours fixes.
+Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur avance le calendrier, crédite, prélève le train de vie (V4-97) et les gages, et rattrape le monde comme après un voyage. Un événement proche peut interrompre. Les études de V4-345 (`rules/etudes.ts`) gardent leurs jours fixes avec les règles de 2024 ; sans classes, elles servent aux savoirs du monde, et les langues suivent V5-48.
+
+**Dans le code** (V5-29, `src/core/rules/entrainement.ts`, `src/server/services/entrainement.ts`) :
+
+- « Je m'entraîne à l'arc avec Odile pendant dix jours » : la phrase dit quoi, avec qui ou dans quel livre, et combien de temps. Un tour fait 90 jours au plus, 30 avec la faim et la soif.
+- **Une personne présente** enseigne jusqu'à son niveau, qui est celui de ses heures. Elle demande le prix d'une journée de vie modeste ; une amie ne demande rien ; une ennemie refuse, sauf si du renom dépensé a ouvert sa porte (V4-275).
+- **« Un maître »** sans nom se trouve en ville, jusqu'au niveau que permet sa taille : 2 à cent personnes, 4 à mille, 6 à dix mille, 9 au plus *(à régler)*.
+- **Un livre** est un objet du sac (`manual` : compétence, niveau, langue), ou les rayons d'une ville qui a une école, au même niveau que ses maîtres. À partir du niveau 7, c'est un traité *(à régler)*.
+- L'entraînement s'arrête quand la source n'a plus rien à apprendre, quand la bourse ne paie plus, ou la veille d'une échéance : un impôt, un appel aux armes, un prêt.
 
 ## 4. Le temps et la vieillesse
 
@@ -117,6 +133,15 @@ Les âges sont des **parts de la longévité de l'espèce** (réglée au début 
 **Jet de vieillesse** : `d20 + Vigueur` contre DD 10, +1 par tranche d'âge franchie. Échec : **un niveau perdu** dans une compétence du corps tirée au sort (fond hors Volonté, armes, Corps). On retire des heures, on ne garde pas un malus. Savoirs, parole, magie et Volonté ne baissent jamais.
 
 **Espèce « sans âge »** (demande de l'auteur, monde à la Frieren) : aucun jet, aucune mort naturelle. La courbe suffit à la borner : mille ans de pratique à plein temps donnent le niveau 28, dix mille ans le niveau 34.
+
+**Dans le code** (V5-28, `src/core/rules/vieillir.ts`) :
+
+- Le corps, c'est Vigueur, Réflexes, Puissance, et toute compétence qu'un livre n'enseigne pas loin (`book_max` sur sa fiche).
+- Les tranches franchies ajoutent 1 (maturité), 2 (vieillesse) ou 3 (grand âge) au DD ; un échec ramène la compétence au niveau d'en dessous.
+- Le jour de la première journée jouée fixe l'âge ; ensuite l'horloge de la scène compte les années pleines (`practice.aged`). Une entité pétrifiée ne s'use pas.
+- À la table, le MJ fait passer les années (`years`, sur la même route que les heures) ; le calendrier du monde n'use personne, et la mort reste sa décision.
+- Belle vieillesse, Vieillesse précoce (une tranche plus tôt, sans avancer la mort) et Mémoire courte sont le champ `aging` d'un don.
+- Pendant les années d'absence avant une relève, un PNJ qui a des heures vieillit ainsi ; les autres gardent le risque de leur âge (V5-47 leur donnera des compétences).
 
 ## 5. Naître : dons, tares, origine, foyer
 

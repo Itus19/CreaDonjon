@@ -11,6 +11,7 @@ import { fichesDesTypes, type FicheDeMonstre, type TypeDeMenace } from "../../th
 import { deriveSeed } from "../seed";
 import type { AbstractWorld } from "../world";
 import { artefactDuResume, type Artefact } from "./artefacts";
+import { DE_LA_PUISSANCE, puissanceAuFond, puissanceDuLieu } from "./grandDonjon";
 import { legendeDuResume } from "./legendes";
 import { deNom, lieuDuResume, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
 import { langueDuLieu, livreDuLieu, nomDuLivre } from "./livresAnciens";
@@ -265,7 +266,10 @@ export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume:
   const rng = new SeededRng(deriveSeed(world.seed, "history:lieu", lieu.id));
   const cultureId = peupleDuLieu(lieu, world);
   const peuple = cultureId === null ? null : (world.cultures.find((c) => c.id === cultureId)?.name ?? null);
-  const occupant = tirer(rng, g.occupants);
+  const tire = tirer(rng, g.occupants);
+  // V4-360 : un grand donjon n'est jamais désert à son entrée.
+  const creusePar = puissanceDuLieu(lieu);
+  const occupant = creusePar && tire === "personne" ? DE_LA_PUISSANCE[creusePar] : tire;
   const pieces = [g.pieces[0]!, ...plusieurs(rng, g.pieces.slice(1), 1 + rng.nextInt(g.pieces.length - 1))];
   const restes = plusieurs(rng, g.restes, 1 + rng.nextInt(3));
   // Un lieu habité a déjà son danger : il est piégé moins souvent qu'un lieu vide.
@@ -275,13 +279,16 @@ export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume:
 
 const titreDuFait = (lieu: LieuDAventure, frise: readonly TimelineEntry[]): string | null => frise.find((e) => e.id === `history:${lieu.factId}`)?.title ?? null;
 
+/** V4-360 — ce qui fait un grand donjon, à la place de ce qui a vidé les autres lieux. */
+const CREUSE = "Elle creuse sous le pays depuis sa venue, toujours plus bas, et repeuple ce qu'on vide ; elle se tient au fond.";
+
 /** La section « Histoire » du lieu (réservée au MJ) : la vérité, que le récit joue sans la dire. */
 export function histoireDuLieu(lieu: LieuDAventure, c: ContenuDuLieu, frise: readonly TimelineEntry[], presentYear: number): LigneHistoire[] {
   const g = GABARITS[lieu.genre];
   const lignes: LigneHistoire[] = [];
   if (c.batisseurs) lignes.push({ year: lieu.year, text: `Bâti par le peuple ${deNom(c.batisseurs)}${c.inscriptions ? ` ; les inscriptions sont ${estUneLangueDesRegles(c.inscriptions.key) ? dansSaLangue(c.inscriptions) : "dans sa langue"}` : ""}.` });
   const titre = titreDuFait(lieu, frise);
-  lignes.push({ year: lieu.year, text: `${titre ? `${titre}. ` : ""}${g.vide}` });
+  lignes.push({ year: lieu.year, text: `${titre ? `${titre}. ` : ""}${puissanceDuLieu(lieu) ? CREUSE : g.vide}` });
   for (const a of c.artefacts) lignes.push({ year: a.year, text: `Y est resté : ${a.name}.` });
   lignes.push({ year: presentYear, text: OCCUPANT_FR[c.occupant] });
   return lignes;
@@ -297,7 +304,7 @@ export function infoboxDuLieu(lieu: LieuDAventure, c: ContenuDuLieu, ville: stri
     entries: [
       { label: ETIQUETTE_DU_LIEU, value: GABARITS[lieu.genre].genre },
       { label: "Le plus près", value: `${ville}, à ${lieu.km} km` },
-      { label: "Vide depuis", value: `L'an ${lieu.year}` },
+      { label: puissanceDuLieu(lieu) ? "Creusé depuis" : "Vide depuis", value: `L'an ${lieu.year}` },
       ...(c.batisseurs ? [{ label: "Bâti par", value: c.batisseurs }] : []),
       { label: "Depuis", value: OCCUPANT_FR[c.occupant] },
     ],
@@ -355,9 +362,11 @@ export function ceQuOnEnDit(lieu: LieuDAventure, c: ContenuDuLieu, p: { world: A
   const decale = legende ? Math.max(1, age - legende.decalage) : erreur === "siecle" ? Math.max(1, Math.round(age * (rng.nextInt(2) === 0 ? 0.4 : 2.5))) : age;
   const dieu = legende?.religionId ? (p.world.religions ?? []).find((r) => r.id === legende.religionId)?.name : undefined;
   const cause = dieu ? ` ; on y voit la colère ${deNom(dieu)}` : legende && legende.grossi >= 3 ? " ; on parle de milliers de morts" : "";
+  // V4-360 : d'un grand donjon, on dit d'abord ce qui y descend et ce qui en remonte.
+  const grand = puissanceDuLieu(lieu) === null ? null : puissanceAuFond(lieu, p.resume) ? "personne n'en a vu le fond, et ce qu'on en remonte se vend en ville" : "ce qui le creusait n'y est plus";
   const morceaux = [
     `${lieu.name}, à ${lieu.km} km ${deNom(p.ville)}`,
-    `${GENRE_DIT[lieu.genre]}, ${ilYA(decale)}${cause}`,
+    grand ? `on y creuse depuis plus longtemps qu'on ne s'en souvient${cause} ; ${grand}` : `${GENRE_DIT[lieu.genre]}, ${ilYA(decale)}${cause}`,
     `et ${RUMEUR_EXACTE[erreur === "occupant" ? autre : c.occupant]}`,
   ];
   return { texte: `${morceaux[0]} : ${morceaux[1]}, ${morceaux[2]}.`, exact };

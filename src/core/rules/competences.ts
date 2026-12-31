@@ -2,7 +2,7 @@ import type { SkillBlockData, SkillCore } from "../schemas/rule-blocks/blocks";
 import type { EquipmentCondition } from "../schemas/rule-blocks/primitives";
 import type { Ability, Skill } from "./abilities";
 import { modsDeLaFiche, weaponAttackAbility } from "./action";
-import { crediter, niveauDe, type CompetenceApprise, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "./pratique";
+import { crediter, langueDeLaCle, niveauDe, type CompetenceApprise, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "./pratique";
 
 /**
  * V5-20 à V5-22 (`specs/regles-sans-classes.md` §2 et §6, ADR 0221) — les
@@ -82,7 +82,8 @@ export function lecteurDeCompetences(catalogue: CatalogueDeCompetences, heures: 
 /** Ce que la pratique lit sur la fiche : la compétence de fond nommée par sa clé dans CE ruleset. */
 export function competenceApprise(catalogue: CatalogueDeCompetences, key: string): CompetenceApprise | null {
   const c = catalogue.find((x) => x.key === key);
-  if (!c) return null;
+  // V5-48 : une langue du monde se pratique sans fiche ; elle ne travaille aucun fond.
+  if (!c) return langueDeLaCle(key) !== null ? { key } : null;
   const fond = c.trains ? catalogue.find((x) => x.core === c.trains) : undefined;
   return { key: c.key, ...(fond ? { trains: fond.key } : {}), ...(c.book_max !== undefined ? { bookMax: c.book_max } : {}) };
 }

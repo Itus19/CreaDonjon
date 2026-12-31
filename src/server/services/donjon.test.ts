@@ -10,6 +10,7 @@ import { BUDGET_SRD, lieux, profond, resume } from "@/src/core/worldgen/history/
 import { enigmeDuNiveau } from "@/src/core/worldgen/history/donjons/enigmes";
 import { niveauDe, type Niveau } from "@/src/core/worldgen/history/donjons/niveau";
 import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
+import { niveauVivant } from "@/src/core/worldgen/history/donjons/vie";
 import { piecesDuNiveau } from "@/src/i18n/donjonsFr";
 import { clesDeLEnigme } from "@/src/i18n/enigmesFr";
 
@@ -63,7 +64,7 @@ vi.mock("@/src/server/services/blocks", () => ({
     return { ok: true };
   },
 }));
-vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => ({ rulesetId: "r" }) }));
+vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => ({ rulesetId: "r", worldId: "w" }) }));
 vi.mock("@/src/server/services/carteDuMonde", () => ({
   retenirSurLaCarte: async (_s: unknown, p: { deja: (m: GeneratedWorldBlockData) => boolean; changer: (m: GeneratedWorldBlockData) => GeneratedWorldBlockData }) => {
     const carte = base.blocs.find((b) => b.id === "carte")!;
@@ -134,6 +135,7 @@ vi.mock("@/src/server/services/narrationScene", () => ({
 vi.mock("@/src/server/services/pagesDesRecits", () => ({ preuveDuLieu: async () => [] }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
 vi.mock("@/src/server/services/pieges", () => ({ frapperAvecLePiege: async () => (base.pieges++, ["Le piège frappe."]) }));
+vi.mock("@/src/server/services/worlds", async () => ({ getCalendar: async () => (await import("@/src/core/calendar/startDate")).startCalendar("gregorian", { mode: "exact", month: 1, day: 1 }, 1200, 1) }));
 vi.mock("@/src/server/services/rules", () => ({ listRuleEntryBlocksByKeys: async (_s: unknown, _w: string, cles: string[]) => Object.fromEntries(cles.map((k) => [k, [{ blockType: "gear", data: { cost: { value: 5, unit: "gp" } } }]])) }));
 
 const { apresLeCombatDuDonjon, arriverDansUnLieu, tourDansLeDonjon } = await import("./donjon");
@@ -147,10 +149,10 @@ const ici = { worldId: "w", campaignId: "c", callerId: "u", pcEntityId: "pj", lo
 const tour = (text: string, detail: unknown = {}) => tourDansLeDonjon(supabase, { ...ici, text, detail, ctx: { inventoryData: { items: base.sac } } as never });
 const jet = (action_id: string, total: number, verdict: "success" | "fail" = "success") => ({ intent: { kind: "skill_check", action_id }, check: { total, dc: 10, verdict } });
 const pieces = (page: string): Room[] => (base.blocs.find((b) => b.entity_id === page && b.block_type === "rooms")?.data as { rooms: Room[] } | undefined)?.rooms ?? [];
-const finir = async (morts: string[], gagne = true) => {
+const finir = async (morts: string[], gagne = true): Promise<string[]> => {
   const presents = new Set(base.combats.at(-1)!);
   base.scene = { ...base.scene!, activeCombatId: null, present: base.scene!.present.filter((x) => !morts.includes(x.entityId)) };
-  await apresLeCombatDuDonjon(supabase, { campaignId: "c", callerId: "u", gagne, presents, morts: new Set(morts) });
+  return apresLeCombatDuDonjon(supabase, { campaignId: "c", callerId: "u", gagne, presents, morts: new Set(morts) });
 };
 /** Joue un pas ; si l'on tombe sur quelqu'un, le combat se gagne, et le pas se rejoue. */
 const passer = async (text: string): Promise<string[]> => {
@@ -159,10 +161,10 @@ const passer = async (text: string): Promise<string[]> => {
   await finir(base.combats.at(-1)!);
   return r.faits;
 };
-const poser = (l: Lieu, world: object = monde) => {
+const poser = (l: Lieu, world: object = monde, history: object = resume) => {
   choisi.lieux = [l];
   base.blocs = [
-    { id: "carte", entity_id: "frise", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: { __v: 1, world, places: [], factions: [], history: resume, placePages: [{ placeId: l.id, entity: { kind: "entity", id: "lieu" } }] } },
+    { id: "carte", entity_id: "frise", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: { __v: 1, world, places: [], factions: [], history, placePages: [{ placeId: l.id, entity: { kind: "entity", id: "lieu" } }] } },
     { id: "infobox", entity_id: "lieu", block_type: "infobox", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: {} },
   ];
 };
@@ -527,5 +529,60 @@ describe("la main du MJ sur le lieu (V4-359)", () => {
     donjon({ depth: "beaucoup" });
     await arriver();
     expect(base.scene!.niveau).toMatchObject({ rang: 1 });
+  });
+});
+
+describe("le fond d'un grand donjon (V4-360)", () => {
+  // Deux niveaux, écrits par le MJ : le fond d'un grand donjon, sans en descendre vingt.
+  const main = { __v: 1 as const, depth: 2, bottom: null, doors: [] };
+  const essais = lieux.flatMap((l) => Array.from({ length: 12 }, (_, k) => ({ ...l, id: `${l.id}:grand`, genre: "antre" as const, factId: `power_rise:${300 + k}:${l.anchorSiteId}:dragon`, year: 300 + k })));
+  const avecElle = (l: Lieu) => ({ ...resume, present: { ...resume.present!, powers: [[l.anchorSiteId, 0, 0, l.year, "Vharzul", [], l.anchorSiteId]] } });
+  const salleDuChef = (l: Lieu) => {
+    const n = niveauDe({ ...l, main }, 2, { world: monde, resume })!;
+    const r = avecElle(l) as typeof resume;
+    const v = niveauVivant({ lieu: { ...l, main }, rang: 2, world: monde, resume: r, ecarts: [], jour: 10, niveaux: [3], alentour: { menaces: [], bande: false } })!;
+    const g = v.groupes.find((x) => x.id === "n2-g0");
+    const k = n.salles.findIndex((_, i) => piecesDuNiveau(n)[i]!.id === g?.salle);
+    return { n, k };
+  };
+  const grand = essais.find((l) => {
+    const n = niveauDe({ ...l, main }, 1, { world: monde, resume })!;
+    const { n: fond, k } = salleDuChef(l);
+    return n.descentes.some((d) => d.acces === "open" && route(n, d.salle)) && k > 0 && route(fond, k);
+  })!;
+  const auFond = async () => {
+    poser(grand, monde, avecElle(grand));
+    base.blocs.push({ id: "donjon", entity_id: "lieu", block_type: "dungeon", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 3, data: main });
+    base.fiches = true;
+    await arriver();
+    const n = niveauDe({ ...grand, main }, 1, { world: monde, resume })!;
+    await aller(n, n.descentes.find((d) => d.acces === "open" && route(n, d.salle))!.salle);
+    const descente = await tour("Je descends");
+    if (descente?.combat) await finir(base.combats.at(-1)!);
+    expect(base.scene!.niveau).toMatchObject({ rang: 2 });
+    const { n: fond, k } = salleDuChef(grand);
+    for (const s of route(fond, k)!) {
+      if (salle() === noms(fond)[s]) continue;
+      const r = await tour(`Je vais dans ${noms(fond)[s]!.toLowerCase()}`);
+      if (s === k) return base.combats.at(-1)!;
+      if (r?.combat) await finir(base.combats.at(-1)!);
+    }
+    return expect.unreachable("personne au fond");
+  };
+
+  it("celle qui le creuse y attend sous son nom ; elle vaincue, le récit le dit et l'histoire l'apprendra", async () => {
+    const elle = await auFond();
+    expect(base.noms.get(elle[0]!)).toBe("Vharzul");
+    expect(base.scene!.faitsQuiPesent ?? []).toEqual([]);
+    const phrases = await finir(elle);
+    expect(phrases).toHaveLength(1);
+    expect(phrases[0]).toContain("Vharzul");
+    expect(base.scene!.faitsQuiPesent).toMatchObject([{ genre: "puissance_vaincue", puissance: grand.factId, ville: grand.anchorSiteId, source: "personnage" }]);
+  });
+
+  it("en fuite, elle vit encore : ni phrase, ni fait", async () => {
+    const elle = await auFond();
+    expect(await finir(elle.slice(1))).toEqual([]);
+    expect(base.scene!.faitsQuiPesent ?? []).toEqual([]);
   });
 });

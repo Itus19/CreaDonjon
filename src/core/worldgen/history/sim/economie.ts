@@ -11,6 +11,7 @@ import { facteurDeServitude } from "./servitude";
 import { blocusDesLigues } from "./maisons";
 import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
+import { REVENU_D_UN_GRAND_DONJON, vitDUnGrandDonjon } from "./grandsDonjons";
 import { commerceTenu } from "./puissances";
 
 /**
@@ -295,6 +296,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
     // V4-215 : la foire rapporte.
     if (foires !== undefined && foires[i] !== null) t.revenus[i] *= REVENU_DE_FOIRE;
+    // V4-360 : ce que les compagnies remontent du grand donjon se vend dans sa ville.
+    if (vitDUnGrandDonjon(state, i)) t.revenus[i] *= REVENU_D_UN_GRAND_DONJON;
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }

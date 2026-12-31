@@ -120,4 +120,24 @@ describe("les faits du tableau", () => {
     expect(affiches.find((a) => a.genre === "escort")).toMatchObject({ source: `accord:grain:${ORSENE}` });
     expect(affiches.find((a) => a.genre === "delivery")).toMatchObject({ source: `lien:${MIRA}:${SOEUR}`, confie: "Pli cacheté pour Ysaut" });
   });
+
+  it("V4-360 — le grand donjon : un niveau de plus que le personnage n'est descendu, jusqu'à la fin de ce qui le creuse", async () => {
+    const pages = await import("@/src/core/worldgen/history/pagesDesLieux");
+    const lieu = { id: "lieu:7:b", genre: "antre", name: "Antre de Vharzul", anchorSiteId: "b", km: 5, factId: "power_rise:100:b:dragon", year: 100, stateId: null, ruinSiteId: null };
+    vi.spyOn(pages, "lieuxDuResume").mockReturnValue([lieu] as never);
+    const avec = (powers: unknown[]) => ({
+      world: { seed: 1, sites: [{ id: "b", name: "Brumeval", stateId: "e", settlement: settlement({}), river: false }], links: [], cultures: [], freeSites: [] },
+      history: { present: { powers } },
+      siteDeLaPage: new Map([[BRUMEVAL, "b"]]),
+    });
+    monde = avec([["b", 0, 0, 100, "Vharzul", [], "b"]]);
+    const affiches = async (rang: number) => (await lire({ scene: { ...scene(), ...(rang ? { donjons: { [lieu.id]: { [rang]: { changes: [] } } } } : {}) } as unknown as SceneState })).filter((a) => a.genre === "survey");
+    expect((await affiches(0)).map((a) => [a.source, a.rang])).toEqual([[`${PAGE_DU_LIEU}#1`, 2]]);
+    expect((await affiches(7)).map((a) => a.source)).toEqual([`${PAGE_DU_LIEU}#8`]);
+    expect(await affiches(20)).toEqual([]);
+    // Elle n'y est plus : la ville ne paie plus ; c'est un lieu comme un autre.
+    vi.spyOn(pages, "contenuDuLieu").mockReturnValue({ occupant: "personne" } as never);
+    monde = avec([]);
+    expect((await affiches(7)).map((a) => a.source)).toEqual([PAGE_DU_LIEU]);
+  });
 });

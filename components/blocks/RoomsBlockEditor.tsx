@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import EmptyState from "@/components/shell/EmptyState";
 import { BoutonPetit, ChampTexte } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
+import ImporterUnDonjon from "./ImporterUnDonjon";
 import { ajouterPiece } from "@/src/core/rules/rooms";
 import { ROOM_EXPOSURES, type Room, type RoomExposure, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 
@@ -39,17 +41,27 @@ function ChoixExposition({ libelle, valeur, defaut, onChange }: { libelle: strin
  * ME-4 : chaque pièce dit ce que la météo y atteint (dedans, à l'abri,
  * dehors), et l'espace principal du lieu aussi. Le solo s'en sert pour que
  * la pluie ne tombe pas dans la taverne.
+ *
+ * V5-63 : « Importer un donjon » ajoute les salles d'un fichier, après un aperçu.
  */
 export default function RoomsBlockEditor({ data, onChange }: { data: RoomsBlockData; onChange: (d: RoomsBlockData) => void }) {
   const majPiece = (i: number, piece: Room) => onChange({ ...data, rooms: remplacerA(data.rooms, i, piece) });
   const ajouter = () => onChange(ajouterPiece(data, { name: "Nouvelle pièce", description: "" }));
+  const [importe, setImporte] = useState(false);
+  const importer = <BoutonPetit onClick={() => setImporte(true)}>Importer un donjon</BoutonPetit>;
+  const apercu = importe && <ImporterUnDonjon data={data} onChange={onChange} onFermer={() => setImporte(false)} />;
 
   if (data.rooms.length === 0) {
-    return (
+    return apercu || (
       <EmptyState
         title="Aucune pièce décrite"
         description="Les espaces de ce lieu : la cuisine, les chambres, la cave. En partie solo, une pièce visitée s'ajoute aussi ici."
-        action={<BoutonPetit onClick={ajouter}>Ajouter une pièce</BoutonPetit>}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <BoutonPetit onClick={ajouter}>Ajouter une pièce</BoutonPetit>
+            {importer}
+          </div>
+        }
       />
     );
   }
@@ -85,9 +97,12 @@ export default function RoomsBlockEditor({ data, onChange }: { data: RoomsBlockD
           </label>
         </div>
       ))}
-      <div>
-        <BoutonPetit onClick={ajouter}>Ajouter une pièce</BoutonPetit>
-      </div>
+      {apercu || (
+        <div className="flex flex-wrap gap-2">
+          <BoutonPetit onClick={ajouter}>Ajouter une pièce</BoutonPetit>
+          {importer}
+        </div>
+      )}
       <ChoixExposition
         libelle="Météo dans l'espace principal du lieu, hors des pièces"
         valeur={data.main_exposure}

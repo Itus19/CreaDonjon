@@ -451,10 +451,15 @@ export const infligerReserveSchema = z.object({
 
 /** V5-20 : ce que le MJ accorde, par compétence : des heures (négatives, il en retire), ou un niveau. */
 const zCompetence = z.string().min(1).max(120);
-export const practiceGrantSchema = z.object({
+export const practiceGrantSchema = z
+  .object({
   campaignId: campaignIdField,
   grants: z
     .array(z.union([z.object({ key: zCompetence, hours: z.number().finite().min(-1e12).max(1e12) }).strict(), z.object({ key: zCompetence, level: z.number().int().min(0).max(60) }).strict()]))
     .min(1)
-    .max(100),
-});
+    .max(100)
+    .optional(),
+  /** V5-28 : des années que le MJ fait passer ; le corps s'use, les heures accordées comptent d'abord. */
+  years: z.number().int().min(1).max(1_000).optional(),
+})
+  .refine((b) => b.grants !== undefined || b.years !== undefined, "Rien à accorder.");

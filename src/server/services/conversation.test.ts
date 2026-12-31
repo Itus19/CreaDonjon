@@ -4,6 +4,7 @@ import { aQuiParle, demandeDuTravail } from "@/src/core/rules/quetesDuTour";
 import { SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
 import { accentsDuMonde, type Accent } from "@/src/core/plume/accents";
 import type { VoixEcrites } from "@/src/core/plume/voix";
+import { defaultRuntimeState } from "@/src/core/schemas/runtimeState";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
@@ -88,6 +89,10 @@ let ecrits: { bourse: Record<string, number>[]; hautsFaits: { kind: string; vict
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listSecretFacetDiscoveries: async () => facettes }));
 vi.mock("@/src/server/repos/pcDeeds", () => ({ listPcDeeds: async () => actes }));
 vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => ({}) }));
+const sansClasses = { oui: false, heures: {} as Record<string, number> };
+vi.mock("@/src/server/services/memoireDesRegles", async (original) => ({ ...(await original<object>()), rulesetDeLaCampagne: async () => "regles" }));
+vi.mock("@/src/server/services/competencesDuRuleset", () => ({ competencesDuRuleset: async () => (sansClasses.oui ? [] : null) }));
+vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { ...defaultRuntimeState(), practice: { hours: sansClasses.heures } } }) }));
 vi.mock("@/src/server/services/fabrication", () => ({ recetteADonner: async (_s: unknown, p: { connues: string[] }) => (p.connues.includes("potion-of-climbing") ? null : { cle: "potion-of-climbing", nom: "Potion d'escalade" }) }));
 vi.mock("@/src/server/services/hautsFaits", () => ({ ecrireHautsFaits: async (_s: unknown, p: { sessionEventId: string }, faits: typeof ecrits.hautsFaits) => (expect(p.sessionEventId).toBe("tour"), ecrits.hautsFaits.push(...faits), faits.length) }));
 vi.mock("@/src/server/services/intrigues", () => ({ eclairerLesTorts: async (_s: unknown, p: { apprend: string; auteur: string }) => (ecrits.torts.push({ apprend: p.apprend, auteur: p.auteur }), 1) }));
@@ -578,6 +583,24 @@ describe("le savoir comme monnaie (V4-275)", () => {
     expect(r.texte).toContain("Potion d'escalade");
     expect(scene.savoir).toMatchObject({ recettes: ["potion-of-climbing"], depenses: [{ personne: CORVIN, quoi: "recette", cout: 3 }] });
     expect((await dire("…", { npcId: CORVIN, cle: "ask-recette" })).pourLeMj).toEqual({ marche: { issue: "plafond" } });
+  });
+
+  it("sans classes, cinq de renom ouvrent une leçon, de qui a quelque chose à apprendre (V5-29)", async () => {
+    maitreArtisan();
+    const savoir = { ventes: [{ fait: "fact-nouvelle-1", groupe: `metiers:${VILLE}`, heure: 1, renom: 9 }], depenses: [], recettes: [] };
+    scene = { ...scene, savoir };
+    const proposees = async () => (await cles(CORVIN, "ask")).sujets.map((x) => x.cle);
+    expect(await proposees()).not.toContain("ask-lecon");
+    sansClasses.oui = true;
+    try {
+      expect(await proposees()).toContain("ask-lecon");
+      expect((await dire("…", { npcId: CORVIN, cle: "ask-lecon" })).pourLeMj).toEqual({ marche: { issue: "rien" } });
+      sansClasses.heures = { "t-forge": 400 };
+      await dire("…", { npcId: CORVIN, cle: "ask-lecon" });
+      expect(scene.savoir?.depenses).toMatchObject([{ personne: CORVIN, quoi: "lecon", cout: 5 }]);
+    } finally {
+      sansClasses.oui = false;
+    }
   });
 
   it("une adresse fait connaître un lieu de la ville ; demander sans que rien n'existe ne coûte rien", async () => {

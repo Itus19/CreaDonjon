@@ -1141,7 +1141,7 @@ La ville du siège prend l'effet entier, le reste de la région 70 %. Aucun chif
 La couche `puissances` passe après les mœurs et avant les réponses : ce qu'elle écrit peut appeler une réponse la même année.
 
 - **Elle s'installe** (`power_rise`) quand un fait du journal l'attire ; ce fait est sa cause. Une région n'en a qu'une à la fois, et souffle un siècle après son départ. Le monde en porte au plus une pour soixante villes : plus il y en a, moins il en vient.
-- **Elle dure** dix ans au moins, puis chaque année peut être la dernière : une cinquantaine d'années en moyenne pour une puissance hostile, un bon siècle pour les autres.
+- **Elle dure** dix ans au moins, puis chaque année peut être la dernière : une cinquantaine d'années en moyenne pour une puissance hostile, un bon siècle pour les autres ; cinq fois plus pour qui creuse un grand donjon (§32.9).
 - **Elle finit** (`power_end`) tuée, endormie ou partie. On tue d'autant mieux une puissance hostile que le royaume a le goût des armes et que la magie y est connue. Une région sans plus personne la fait partir.
 
 ### 26.3 La magie dans la société
@@ -1669,6 +1669,8 @@ Un lieu à dizaines de niveaux, dont une ville entière vit. Il est **possible, 
 - **Ce qu'il coûte** : rien tant qu'on n'y entre pas. Chaque niveau visité tient en quelques centaines d'octets d'écarts : trente niveaux fouillés, moins de vingt kilo-octets avec la partie. L'effet sur la ville voisine change l'histoire simulée : il attend le banc V4-262.
 - **Sa fin** est possible : la puissance vaincue, le lieu cesse de se repeupler, et la ville qui en vivait décline par les règles qui existent.
 
+**Dans le code** (V4-360, `history/grandDonjon.ts` et `sim/grandsDonjons.ts`). La cause est toujours une puissance encore en place : une source de magie seule ne creuse pas. Dix niveaux pour un mage, vingt pour un dragon ou un fiélon, trente pour un seigneur des morts ; un gardien ne creuse pas. La plus ancienne puissance prend la place libre, sans aucun tirage ; elle finit cinq fois plus lentement et cesse de vider son pays. Un niveau vidé se repeuple en un mois, quel que soit `repeuplement` ; le fond, où elle se tient sous son nom, jamais. La tuer est un fait qui pèse sur l'année suivante (V4-220). Sur Anteau, la ville qui en vit a 3 % d'habitants et 11 % de richesse de plus que sans lui, et une maison d'aventure 80 années sur cent. Un « grand donjon » naît avec la venue de la puissance (`power_rise`) : la frise et les nouvelles la disent déjà, il n'y a pas d'événement de plus.
+
 ### 32.10 Les réglages du monde
 
 Six réglages. Chacun a pour défaut le comportement d'aujourd'hui.
@@ -1677,7 +1679,7 @@ Six réglages. Chacun a pour défaut le comportement d'aujourd'hui.
 |---|---|---|
 | `profondeur` | `plats` (un niveau) · `ordinaires` (trois au plus) · `profonds` (la table du §32.2 entière) | `plats` |
 | `lieuxProfonds`, leur fréquence | `rares` (un lieu sur quatre prend sa profondeur) · `ordinaires` (un sur deux) · `nombreux` (tous) | sans objet tant que `profondeur` vaut `plats` |
-| `grand_donjon` | `aucun` · `un` par monde · `plusieurs` (un par grande terre, trois au plus) | `aucun` |
+| `grandDonjon` | `aucun` · `un` par monde · `plusieurs` (un par grande terre, trois au plus) | `aucun` |
 | `letalite` | `mesuree` · `monde` | `mesuree` |
 | `enigmes` | `aucune` · `quelques` (un niveau sur trois) · `nombreuses` (une par niveau) | `aucune` |
 | `repeuplement` | `jamais` · `lent` (une année) · `vif` (une saison) | `jamais` |
@@ -1728,7 +1730,7 @@ La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux si
 
 - **Le poids.** Dans l'histoire et l'instantané : **rien de plus** (la profondeur se déduit). Avec la partie : les écarts des niveaux visités, quelques centaines d'octets par niveau. Un niveau se tire à l'entrée ; son tirage prend 0,06 ms en médiane, 2,1 ms au pire (V4-356, Anteau, 950 niveaux).
 - **Aucune couche nouvelle** (V4-261). Rien de gardé qui se recalcule (règle 16).
-- **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon, qui attend le banc V4-262).
+- **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon).
 
 **Les sources.** Le budget de rencontre, les pièges, les sorts et le poids porté sont ceux des règles (SRD 5.2.1) ; le ruleset n'a pas de table de trésor (V4-357). Les jeux et la méthode des cinq salles sont cités de mémoire. Les nombres de niveaux, de salles et les délais de repeuplement sont des **choix maison**, non mesurés.
 

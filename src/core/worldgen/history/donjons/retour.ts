@@ -3,7 +3,7 @@ import type { Ecart } from "../../../rules/donjonsEtat";
 import { JOURS_PAR_SAISON } from "../../../fonctions/fonction";
 import type { Rang } from "../../../rules/rangs";
 import type { Rivales } from "../../../rules/rivales";
-import { REPOS_DE_L_AFFICHE } from "../../../rules/compagniesRivales";
+import { niveauDeLaSource, REPOS_DE_L_AFFICHE } from "../../../rules/compagniesRivales";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { ThreatKind } from "../../../threats/threats";
 import { GENRES_DE_BANDE } from "../../bandes";
@@ -35,6 +35,8 @@ export const alentourDe = (lieu: LieuDAventure, resume: HistorySummary, menaces:
 });
 
 const DE_LA_MENACE: Readonly<Record<ThreatKind, OccupantVivant>> = { risen_dead: "morts", lair: "monstres", spreading_cult: "adeptes", cursed_place: "morts", blight: "vases" };
+/** V4-360 — ce que la puissance d'un grand donjon ramène dans un niveau vidé : un mois (choix maison). */
+const DELAI_D_UN_GRAND = 30;
 const DELAI = { lent: 4 * JOURS_PAR_SAISON, vif: JOURS_PAR_SAISON } as const;
 
 /** Les salles où l'on va sans rien ouvrir ni trouver, l'entrée comprise. */
@@ -49,23 +51,27 @@ function sallesOuvertes(niveau: Niveau): Set<number> {
  * `niveau` : avec ses écarts. Ce qui est derrière une porte que personne n'a
  * ouverte reste scellé : rien ne s'y installe.
  */
-export function repeuplementDuNiveau(p: { niveau: Niveau; groupes: readonly Groupe[]; ecarts: readonly Ecart[]; jour: number; repeuplement: AbstractWorld["repeuplement"]; alentour: Alentour; graine: number }): { groupe: Groupe; depuis: number } | null {
+export function repeuplementDuNiveau(p: { niveau: Niveau; groupes: readonly Groupe[]; ecarts: readonly Ecart[]; jour: number; repeuplement: AbstractWorld["repeuplement"]; alentour: Alentour; graine: number; /** V4-360 : qui peuple ce grand donjon ; `vaincue` : plus personne. */ puissance?: OccupantVivant | "vaincue" | null }): { groupe: Groupe; depuis: number } | null {
   const reglage = p.repeuplement ?? "jamais";
   const partis = p.ecarts.filter((e) => e.kind === "occupant");
   // Un niveau où rien ne vivait n'a pas été vidé ; un niveau où il reste quelqu'un non plus.
-  if (reglage === "jamais" || p.groupes.length === 0 || !p.groupes.every((g) => partis.some((e) => e.room === g.salle))) return null;
+  if ((reglage === "jamais" && !p.puissance) || p.groupes.length === 0 || !p.groupes.every((g) => partis.some((e) => e.room === g.salle))) return null;
+  // V4-360 : la puissance vaincue, plus rien ne revient ; et personne ne prend sa place au fond.
+  if (p.puissance === "vaincue" || (p.puissance && p.niveau.fond)) return null;
   const vide = Math.max(...partis.map((e) => e.day));
-  const saison = Math.floor((p.jour - vide) / DELAI[reglage]);
+  const delai = p.puissance ? DELAI_D_UN_GRAND : DELAI[reglage as keyof typeof DELAI];
+  const saison = Math.floor((p.jour - vide) / delai);
   if (saison < 1) return null;
   const rng = new SeededRng(deriveSeed(p.graine, "donjon:retour", p.niveau.lieuId, p.niveau.rang, saison));
   const venus: (OccupantVivant | null)[] = [...p.alentour.menaces.map((m) => DE_LA_MENACE[m]), ...(p.alentour.bande ? (["brigands"] as const) : [])];
   // La faune d'alentour, ou personne : à défaut de menace, un niveau sur deux reste vide.
+  if (p.puissance) venus.push(p.puissance, p.puissance);
   venus.push("monstres", ...(venus.length === 0 ? [null] : []));
   const occupant = venus[rng.nextInt(venus.length)]!;
   if (occupant === null) return null;
   const ouvertes = [...sallesOuvertes(p.niveau)].filter((k) => k !== 0 || p.niveau.salles.length === 1 || p.niveau.liens.length === 0);
   const salle = p.niveau.salles[ouvertes[rng.nextInt(ouvertes.length)] ?? 0]!;
-  return { groupe: { id: `n${p.niveau.rang}-r${saison}`, occupant, salle: salle.id }, depuis: vide + saison * DELAI[reglage] };
+  return { groupe: { id: `n${p.niveau.rang}-r${saison}`, occupant, salle: salle.id }, depuis: vide + saison * delai };
 }
 
 // ——— Les autres compagnies ———
@@ -83,7 +89,7 @@ export interface Passage {
 export function passagesDesCompagnies(r: Rivales | undefined, page: string): Passage[] {
   if (!r) return [];
   return [
-    ...r.faites.flatMap((f) => (f.source === page && f.par ? [{ nom: f.par.nom, rang: f.par.rang, jour: f.jusqua - REPOS_DE_L_AFFICHE, perdue: null }] : [])),
+    ...r.faites.flatMap((f) => ((niveauDeLaSource(f.source)?.page ?? f.source) === page && f.par ? [{ nom: f.par.nom, rang: f.par.rang, jour: f.jusqua - REPOS_DE_L_AFFICHE, perdue: null }] : [])),
     ...r.perdues.flatMap((x) => (x.ou === page ? [{ nom: x.nom, rang: x.rang, jour: x.depuis, perdue: x.membre }] : [])),
   ];
 }

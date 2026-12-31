@@ -159,6 +159,8 @@ const ENTRE_SOI = ({ langue: l, parlee, interdite }: { langue: Parler; parlee: b
 export function lignesDesLangues(p: {
   connues: readonly Parler[];
   aChoisir: number;
+  /** V5-48 : sans classes, le niveau de chaque langue entendue ou connue. */
+  niveaux?: readonly { langue: Parler; niveau: number }[] | undefined;
   ici: { nom: string; langue: Parler; compris: Comprehension; entreSoi: { langue: Parler; parlee: boolean; interdite?: true } | null; inconnues: readonly { langue: Parler; jours: number }[]; interprete: { cp: number } | { jours: number } | { nom: string; cp: number; traduit: boolean } | { ami: string } | null; libre: boolean };
 }): LigneDeLangue[] {
   const { ici } = p;
@@ -172,7 +174,7 @@ export function lignesDesLangues(p: {
     : ` Quelqu'un qui parle les deux langues demande ${formatCpFr(i.cp)} par jour.`;
   const gestesDInterprete: LigneDeLangue["gestes"] = i === null || "ami" in i ? [] : "cp" in i && !("nom" in i) ? [{ cle: "interprete", phrase: "J'engage un interprète." }] : [{ cle: "remercier", phrase: "Je remercie mon interprète." }];
   return [
-    { texte: `Tu parles ${enumere(uniques.map(laLangue))}.${p.aChoisir > 0 ? ` Tu en as appris ${p.aChoisir === 1 ? "une autre" : `${p.aChoisir} autres`} autrefois : tu ${p.aChoisir === 1 ? "la" : "les"} reconnaîtras en l'entendant.` : ""}`, gestes: [] },
+    { texte: `${p.niveaux ? `Tes langues : ${p.niveaux.map((x) => `${x.langue.name}, niveau ${x.niveau}`).join(" ; ")}.` : `Tu parles ${enumere(uniques.map(laLangue))}.`}${p.aChoisir > 0 ? ` Tu en as appris ${p.aChoisir === 1 ? "une autre" : `${p.aChoisir} autres`} autrefois : tu ${p.aChoisir === 1 ? "la" : "les"} reconnaîtras en l'entendant.` : ""}`, gestes: [] },
     {
       ville: ici.nom,
       texte: `${ici.entreSoi && ici.compris === "fluent" ? ENTRE_SOI(ici.entreSoi) : `On parle ici ${laLangue(ici.langue)}. ${TU_COMPRENDS[ici.compris](ici.langue)}`}${qui}`,

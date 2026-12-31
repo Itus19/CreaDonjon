@@ -7,6 +7,7 @@ import { ageFromCharacter, lifeDatesFromCharacter } from "@/src/core/genealogy/l
 import {
   faitsDeLAbsence,
   joursDAbsence,
+  MORTS_MAX,
   phraseDUneMortPendantLAbsence,
   phraseDUneNaissance,
   sceneApresLAbsence,
@@ -16,12 +17,16 @@ import {
   type PersonneDuMonde,
 } from "@/src/core/rules/annees";
 import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { donsPortes } from "@/src/core/rules/dons";
+import { regler } from "@/src/core/rules/vieillir";
 import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
 import { viesDesEspeces } from "./longevites";
+import { jeuDeNaissance } from "./competencesDuRuleset";
+import { rulesetDeLaCampagne } from "./memoireDesRegles";
 import { givenName } from "@/src/core/worldgen/history/lineages";
 import { languesDesEtats } from "@/src/core/worldgen/langue";
-import { viesDesEtats } from "@/src/core/worldgen/longevite";
+import { VIE_DE_REFERENCE, viesDesEtats } from "@/src/core/worldgen/longevite";
 import { langueDuLieu } from "@/src/core/rules/sceneLife";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
@@ -101,7 +106,25 @@ export async function laisserPasserLesAnnees(
     const espece = (ficheDe.get(id)?.data as { species?: { kind?: string; key?: string } | null } | null | undefined)?.species;
     return espece?.kind === "rule" ? (espece.key ?? null) : null;
   };
-  const vies = await viesDesEspeces(supabase, p.worldId, candidats.flatMap((id) => cleDe(id) ?? []));
+  const [vies, rulesetId] = await Promise.all([viesDesEspeces(supabase, p.worldId, candidats.flatMap((id) => cleDe(id) ?? [])), rulesetDeLaCampagne(supabase, p.campaignId)]);
+  const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
+  // V5-28 : sans classes, qui a des heures vieillit comme le personnage, par ses jets ; les autres gardent le risque de leur âge.
+  const vecus = jeu
+    ? etats.flatMap((e) => {
+        const etat = zRuntimeState.safeParse(e.state).data;
+        const data = ficheDe.get(e.entity_id)?.data ?? null;
+        const age = data ? ageFromCharacter(data, aujourdhui) : null;
+        if (!etat?.practice || age === null || dejaMorts.has(e.entity_id) || petrifies.has(e.entity_id)) return [];
+        const espece = cleDe(e.entity_id) ?? "";
+        const portes = (data as { gifts?: { key: string; of?: string }[] }).gifts ?? [];
+        const dons = donsPortes(jeu.dons, [...(jeu.donsDesEspeces[espece] ?? []).map((key) => ({ key })), ...portes]);
+        const jour = p.scene.time.day;
+        const avant = { ...etat.practice, aged: etat.practice.aged ?? { age: Math.floor(age), day: jour } };
+        const r = regler(avant, { id: e.entity_id, graine, vie: (vies.get(espece) ?? 1) * VIE_DE_REFERENCE, dons, catalogue: jeu.competences }, { ageConnu: age, jour: jour + jours, joursParAn: yearLength(calendrier) || 365 });
+        return [{ id: e.entity_id, age: avant.aged.age, r }];
+      })
+    : [];
+  const vieillis = new Map(vecus.map((v) => [v.id, v]));
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
     .map((id) => {
@@ -109,11 +132,18 @@ export async function laisserPasserLesAnnees(
       // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
       const classes = (data as { classes?: unknown } | null)?.classes;
       const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}), ...(vieillis.has(id) ? { sansMortDeLAge: true } : {}) };
     });
 
   // 1. Les morts.
-  const morts = tirerLesMorts({ personnes, mois: p.mois, graine, depuisJour: p.scene.time.day });
+  const tires = tirerLesMorts({ personnes, mois: p.mois, graine, depuisJour: p.scene.time.day });
+  const deVieillesse = vecus.flatMap(({ id, age, r }) => (r?.mort != null ? [{ id, moisDeLaMort: Math.min(p.mois, Math.max(1, (r.mort - age) * 12)) }] : []));
+  // Qui meurt deux fois meurt à la première.
+  const morts = [...new Map([...tires, ...deVieillesse].sort((a, b) => b.moisDeLaMort - a.moisDeLaMort).map((m) => [m.id, m])).values()].slice(0, MORTS_MAX);
+  const partis = new Set(morts.map((m) => m.id));
+  for (const { id, r } of vecus.slice(0, MORTS_MAX)) {
+    if (r && !partis.has(id)) await applyRuntimeStateChange(supabase, { entityId: id, campaignId: p.campaignId, patch: { practice: r.pratique }, note: "Les années de l'absence", actor: "system" });
+  }
   for (const mort of morts) {
     const date = sceneCalendarDate(jourDuMois(mort.moisDeLaMort), calendrier);
     await applyRuntimeStateChange(supabase, { entityId: mort.id, campaignId: p.campaignId, patch: { death_saves: { success: 0, fail: 3 } }, note: "Décès pendant l'absence", actor: "system" });

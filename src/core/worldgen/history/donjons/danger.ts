@@ -3,7 +3,8 @@ import { encounterBudget, encounterCost, generateRandomEncounter } from "../../.
 import { RANGS, type Rang } from "../../../rules/rangs";
 import { difficulteTiree } from "../../../voyage/rencontre";
 import { SeededRng } from "../../../dice/rng";
-import type { FicheDeMonstre } from "../../../threats/creatures";
+import { fichesDesTypes, type FicheDeMonstre, type TypeDeMenace } from "../../../threats/creatures";
+import type { GenreDePuissance } from "../../puissances";
 import { deriveSeed } from "../../seed";
 import type { AbstractWorld } from "../../world";
 import type { GenreDeLieu, LieuDAventure } from "../lieuxAventure";
@@ -32,10 +33,14 @@ const DU_GENRE: Readonly<Record<GenreDeLieu, readonly [seuil: Rang, fond: Rang]>
   antre: [2, 5],
 };
 
-/** Le rang de danger d'un niveau, d'après le genre du lieu et sa profondeur : chaque niveau en vaut un de plus. */
+/**
+ * Le rang de danger d'un niveau, d'après le genre du lieu et sa profondeur : chaque niveau en vaut un de plus. V4-360 : un lieu
+ * plus profond qu'il n'y a de rangs les étale jusqu'à son fond, pour qu'on y descende d'abord à sa mesure.
+ */
 export function indiceDuNiveau(lieu: Pick<LieuDAventure, "genre">, rang: number, profondeur: number): Rang {
   const [seuil, fond] = DU_GENRE[lieu.genre];
-  const ici = seuil + rang - 1;
+  const reste = RANGS.length - 1 - seuil;
+  const ici = seuil + (profondeur > RANGS.length ? Math.floor(((rang - 1) * reste) / (profondeur - 1)) : rang - 1);
   return Math.min(RANGS.length - 1, rang > 1 && rang === profondeur ? Math.max(fond, ici) : ici) as Rang;
 }
 
@@ -81,21 +86,31 @@ export const CREATURES_MAX = 8;
 const fichesDe = <F extends FicheDeMonstre>(occupant: Occupant, plafond: number, fiches: readonly F[]): F[] =>
   occupant === "brigands" ? fiches.filter((f) => f.xp > 0 && f.challengeRating <= plafond && HORS_LA_LOI.has(f.key)).sort((a, b) => a.challengeRating - b.challengeRating || (a.key < b.key ? -1 : 1)) : creaturesDuLieu(occupant, plafond, fiches);
 
+const TYPE_DE_LA_PUISSANCE: Readonly<Partial<Record<GenreDePuissance, TypeDeMenace>>> = { dragon: "dragon", undead_lord: "undead", fiend: "fiend" };
+/** Un mage hors du commun est une personne : seule sa fiche le dit. */
+const MAGES: ReadonlySet<string> = new Set(["mage", "archmage"]);
+const laPuissance = <F extends FicheDeMonstre>(genre: GenreDePuissance, plafond: number, fiches: readonly F[]): F[] => {
+  const type = TYPE_DE_LA_PUISSANCE[genre];
+  return type ? fichesDesTypes([type], plafond, fiches) : fiches.filter((f) => MAGES.has(f.key) && f.challengeRating <= plafond).sort((a, b) => a.challengeRating - b.challengeRating);
+};
+
 /**
  * Les créatures d'un groupe, prises aux fiches du ruleset : jamais au-dessus
  * du plafond, jamais au-delà du budget des règles. Vide si le ruleset n'a rien
  * qui tienne, ou pas de table de budget.
  */
-export function creaturesDuGroupe<F extends FicheDeMonstre>(p: { occupant: Occupant; danger: Danger; fiches: readonly F[]; table: readonly EncounterBudgetRow[] | null; graine: number }): { fiche: F; combien: number }[] {
+export function creaturesDuGroupe<F extends FicheDeMonstre>(p: { occupant: Occupant; danger: Danger; fiches: readonly F[]; table: readonly EncounterBudgetRow[] | null; graine: number; /** V4-360 : la puissance qui mène ce groupe, au fond d'un grand donjon. */ puissance?: GenreDePuissance }): { fiche: F; combien: number }[] {
   const { danger, table } = p;
   if (!table || danger.niveaux.length === 0 || danger.niveaux.some((n) => !table.some((r) => r.level === n))) return [];
   const budget = encounterBudget(danger.niveaux, danger.palier, table);
+  // V4-360 : celle qui creuse, telle que le ruleset la donne ; la plus forte qui tienne dans le budget.
+  const elle = p.puissance && laPuissance(p.puissance, danger.plafond, p.fiches).filter((f) => f.xp <= budget).at(-1);
   const possibles = fichesDe(p.occupant, danger.plafond, p.fiches).filter((f) => f.xp <= budget);
-  if (possibles.length === 0) return [];
+  if (possibles.length === 0) return elle ? [{ fiche: elle, combien: 1 }] : [];
   const rng = new SeededRng(deriveSeed(p.graine, "creatures"));
   const aLaMesure = possibles.filter((f) => f.challengeRating > danger.plancher);
   // Au réglage « monde », qui mène le groupe est à la mesure du lieu ; à défaut, ce que le ruleset a de plus fort.
-  const mene = danger.plancher === 0 ? possibles[rng.nextInt(possibles.length)]! : aLaMesure.length > 0 ? aLaMesure[rng.nextInt(aLaMesure.length)]! : possibles.at(-1)!;
+  const mene = elle ? elle : danger.plancher === 0 ? possibles[rng.nextInt(possibles.length)]! : aLaMesure.length > 0 ? aLaMesure[rng.nextInt(aLaMesure.length)]! : possibles.at(-1)!;
   // Ceux qui le suivent sont de sa trempe : pas une nuée de homoncules derrière un golem.
   const trempe = possibles.filter((f) => f.challengeRating >= mene.challengeRating / PART_DE_LA_SUITE);
   const suite = trempe[rng.nextInt(trempe.length)]!;
@@ -104,10 +119,12 @@ export function creaturesDuGroupe<F extends FicheDeMonstre>(p: { occupant: Occup
   let total = 1;
   for (const { entryKey, count } of generateRandomEncounter(reste, [...new Map([mene, suite].map((f) => [f.key, { entryKey: f.key, xp: f.xp }])).values()], rng)) {
     const pris = Math.min(count, CREATURES_MAX - total);
+    // V4-360 : elle a une suite, mais pas de double.
+    if (pris > 0 && entryKey === elle?.key) continue;
     if (pris > 0) compte.set(entryKey, (compte.get(entryKey) ?? 0) + pris);
     total += Math.max(0, pris);
   }
-  return [...compte].map(([key, combien]) => ({ fiche: possibles.find((f) => f.key === key)!, combien }));
+  return [...compte].map(([key, combien]) => ({ fiche: key === elle?.key ? elle : possibles.find((f) => f.key === key)!, combien }));
 }
 
 /** Une créature qui pense assez pour vouloir quelque chose, et le dire (choix maison ; les bêtes des règles sont à 3 au plus). */

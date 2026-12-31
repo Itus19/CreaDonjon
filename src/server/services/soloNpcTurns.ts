@@ -8145,7 +8145,7 @@ async function jouerTourDesPnjSansSelles(
   if (fini && scene.niveau) {
     try {
       const entites = lignes.filter((l) => l.entity_id !== null);
-      await apresLeCombatDuDonjon(supabase, { campaignId: params.campaignId, callerId: params.callerId, gagne, presents: new Set(entites.map((l) => l.entity_id!)), morts: new Set(entites.filter((l) => (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!)) });
+      faits.push(...(await apresLeCombatDuDonjon(supabase, { campaignId: params.campaignId, callerId: params.callerId, gagne, presents: new Set(entites.map((l) => l.entity_id!)), morts: new Set(entites.filter((l) => (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!)) })));
     } catch (e) {
       // Le combat est déjà clos : au retour, le niveau n'en saura rien.
       console.error("Combat dans un donjon sans suite", e);

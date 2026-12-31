@@ -1,4 +1,4 @@
-# ☐ V5-28 — Les âges de la vie et le jet de vieillesse · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-28 — Les âges de la vie et le jet de vieillesse · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -12,10 +12,18 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une humaine de 60 ans fait un jet par an, un elfe de 60 ans aucun (test).
-- [ ] Un échec ne touche jamais un savoir ni la Volonté (test).
-- [ ] Une espèce sans âge ne fait aucun jet sur mille ans (test).
+- [x] Une humaine de 60 ans fait un jet par an, un elfe de 60 ans aucun (test).
+- [x] Un échec ne touche jamais un savoir ni la Volonté (test).
+- [x] Une espèce sans âge ne fait aucun jet sur mille ans (test).
 
 **Dépend de.** V5-20, V4-419.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026)
+- `src/core/rules/vieillir.ts` : les âges en parts de la longévité, le jet, la perte d'un niveau du corps, la mort au grand âge, à graine fixe. `src/server/services/vieillir.ts` le branche au tour solo (au changement de jour) ; le récit dit ce que l'année a pris.
+- L'enfance et la vieillesse changent la vitesse d'apprentissage du corps.
+- Trois dons de la liste de l'auteur jouent désormais : Belle vieillesse, Vieillesse précoce, Mémoire courte.
+- À la table, le MJ fait passer des années par la route des heures accordées. Aucune migration : `practice.aged` vit dans l'état de jeu.
+
+**Limites**
+- Le bouton du MJ attend l'écran de la fiche (V5-27) ; les langues de l'enfance, V5-48.
+- Les PNJ sans heures gardent le risque d'avant jusqu'à V5-47.

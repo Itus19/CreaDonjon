@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SPACE_METRES, SIDES } from "../../worldgen/spacePlan";
 
 /**
  * V3.2-19 — bloc « Pièces » d'un lieu : les espaces d'un bâtiment (la
@@ -21,6 +22,11 @@ import { z } from "zod";
 export const ROOM_EXPOSURES = ["outdoor", "sheltered", "indoor"] as const;
 export type RoomExposure = (typeof ROOM_EXPOSURES)[number];
 
+export const PIECES_MAX = 40;
+export const VOISINES_MAX = 8;
+export const PORTES_D_UNE_PIECE = 16;
+const zIdDePiece = z.string().regex(/^[a-z0-9-]{1,60}$/);
+
 export const zRoom = z.object({
   /** Stable, dérivé du nom à la création : la scène désigne la pièce par lui. */
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),
@@ -40,14 +46,21 @@ export const zRoom = z.object({
   kind: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
   /** V5-13 — l'étage (0 : le rez-de-chaussée, -1 : la cave) et les pièces voisines, par identifiant : ce que le bâtiment ne doit pas deviner. Facultatifs, sans changer `__v`. */
   floor: z.number().int().min(-3).max(6).optional(),
-  next_to: z.array(z.string().regex(/^[a-z0-9-]{1,60}$/)).max(8).optional(),
+  next_to: z.array(zIdDePiece).max(VOISINES_MAX).optional(),
+  /**
+   * V5-63 — ses dimensions en mètres et ses portes, quand la page les dit (un donjon importé) : le mur, et la distance
+   * depuis son bout nord ou ouest. `@lieu` : l'espace principal. Elles l'emportent sur le tirage et sur le bâtiment.
+   * Facultatives, sans changer `__v`.
+   */
+  size: z.object({ w: z.number().min(1).max(MAX_SPACE_METRES), d: z.number().min(1).max(MAX_SPACE_METRES) }).optional(),
+  doors: z.array(z.object({ to: z.union([z.literal("@lieu"), zIdDePiece]), side: z.enum(SIDES), at: z.number().min(0).max(MAX_SPACE_METRES) })).max(PORTES_D_UNE_PIECE).optional(),
 });
 export type Room = z.infer<typeof zRoom>;
 
 export const zRoomsBlockData = z
   .object({
     __v: z.literal(1),
-    rooms: z.array(zRoom).max(40),
+    rooms: z.array(zRoom).max(PIECES_MAX),
     /** ME-4 — l'exposition de l'espace principal du lieu, hors de toute pièce. Absente : déduite (`exposureHere`). */
     main_exposure: z.enum(ROOM_EXPOSURES).optional(),
   })
