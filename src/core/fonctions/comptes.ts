@@ -44,6 +44,8 @@ export interface CompteDeSaison {
   recettes: LigneDeCompte[];
   couts: LigneDeCompte[];
   incidents: Incident[];
+  /** Ce qui aurait dû rentrer et n'est pas rentré : un loyer, une saison creuse. */
+  manqueCp: number;
   soldeCp: number;
   caisse: Caisse;
 }
@@ -134,6 +136,9 @@ function baseDe(f: Fonction, v: VilleDesFonctions): Base {
   }
 }
 
+/** Ce que la chose vaut par saison, avant tout ce qu'on y décide : ce dont son prix se tire (§12.3). */
+export const valeurDeSaison = (f: Fonction, v: VilleDesFonctions): number => Math.round(baseDe(f, v).recettes.reduce((n, l) => n + l.cp, 0));
+
 // ——— Ce qui peut arriver ————————————————————————————————————————————————————————
 
 interface Risque {
@@ -208,5 +213,5 @@ export function compteDeSaison(f: Fonction, t: Titulaire, v: VilleDesFonctions, 
   const vaut = somme(base.recettes);
   const impot = v.impot && base.assiettes.includes(v.impot.base) ? touche * PART_DE_L_IMPOT * v.impot.tort : 0;
   const couts = arrondies([...base.couts.map((l) => ({ ...l, cp: l.cp * (l.quoi === "gifts" ? 1 : d.couts) })), { quoi: "tax", cp: impot }, { quoi: "loss", cp: vaut * enPlus }]);
-  return { recettes, couts, incidents, soldeCp: touche - somme(couts), caisse: CAISSES[f.genre] };
+  return { recettes, couts, incidents, manqueCp: Math.max(0, Math.round(total) - touche), soldeCp: touche - somme(couts), caisse: CAISSES[f.genre] };
 }

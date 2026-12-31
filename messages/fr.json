@@ -2685,6 +2685,10 @@
       "titre": "Ta tenue et l'usage",
       "gestes": { "undress": "Te dévêtir", "lighten": "T'alléger", "dress": "Te rhabiller", "cover_head": "Couvrir ta tête", "veil": "Te voiler", "bare_head": "Découvrir ta tête", "sheathe": "Ranger tes armes", "arm": "Reprendre tes armes", "ask": "Demander les coutumes", "accept_rite": "Accepter", "decline_rite": "Décliner" }
     },
+    "biens": {
+      "titre": "Ce que tu possèdes",
+      "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors" }
+    },
     "credit": {
       "titre": "Ce que tu dois",
       "gestes": { "rendre": "Rembourser", "demander": "Demander qui prête" }

@@ -199,6 +199,13 @@ export const zLogis = z.object({
 });
 export type Logis = z.infer<typeof zLogis>;
 
+/** Avant V4-294, un logis se gardait au site de la carte et non à la ville : personne ne l'y retrouvait. On lui rend sa ville quand le personnage y est. */
+export function aSaVille(l: Logis | undefined, ici: { cityId: string | null; siteId?: string }): Logis | undefined {
+  const vraie = (id: string) => (ici.cityId && ici.siteId && id === ici.siteId ? ici.cityId : id);
+  if (!l || (vraie(l.cityId) === l.cityId && !l.biens?.some((b) => vraie(b.cityId) !== b.cityId))) return l;
+  return { ...l, cityId: vraie(l.cityId), ...(l.biens ? { biens: l.biens.map((b) => ({ ...b, cityId: vraie(b.cityId) })) } : {}) };
+}
+
 export function sInstaller(p: { cityId: string; toit: GenreDeToit; quartier: WardKind; ville: VilleDesServices | null; jour: number; arriereCp?: number }): Logis {
   return { cityId: p.cityId, toit: p.toit, quartier: p.quartier, parMoisCp: loyerDe(p), prochaine: p.jour + JOURS_DU_LOYER, impayes: 0, arriereCp: p.arriereCp ?? 0 };
 }

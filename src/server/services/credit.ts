@@ -1,22 +1,23 @@
 import "server-only";
 import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { BETES_DE_SOMME } from "@/src/core/economie/negoce";
+import { bienASaisir } from "@/src/core/fonctions/posseder";
+import { villeDesFonctions } from "@/src/core/fonctions/ville";
 import { gageDuJour, villeDesServices } from "@/src/core/economie/services";
 import { aInteret, betesASaisir, creancierNomme, emprunter, enCachette, nouveauCredit, offresDePret, paroleDeCredit, passerLesEcheances, preter, rembourser, saisieDuJour, sommeDite, termeDit, type Debiteur, type Demande } from "@/src/core/rules/credit";
 import type { Credit } from "@/src/core/rules/creditEtat";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, villeDeLaScene } from "@/src/core/rules/sceneLife";
-import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { conditionDe, graineDeLaCondition } from "@/src/core/worldgen/condition";
 import { dettesDeCorpsAdmises, statutDeLUsure } from "@/src/core/worldgen/credit";
 import { travailDeLaPage } from "@/src/core/worldgen/travailEnVille";
 import { valeurDe } from "@/src/core/worldgen/valeurs";
+import { phraseDeSaisie } from "@/src/i18n/biensFr";
 import { CREDIT_FR, lignesDuCredit, phraseDeLaSuiteDuCredit, phraseDesOffres, type LigneDeCredit } from "@/src/i18n/creditFr";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -24,6 +25,8 @@ import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { itemLabel, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
+import { presentNomme } from "@/src/server/services/biens";
+import { poserLesTenues } from "@/src/server/services/registreDesBiens";
 import { modifierLeSac, rangerUneLigne } from "@/src/server/services/inventoryActions";
 import { bouger, lireLaBourse, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
@@ -103,7 +106,10 @@ export async function vivreSesPrets(supabase: TypedClient, p: QuiJoue & { scene:
   const bourse = echu ? await lireLaBourse(supabase, p) : 0;
   // §5.9 : la bourse ne suffit pas, on prend les bêtes ; ce qu'on en tire au-delà de la dette lui reste.
   const saisies = echu && ici ? betesASaisir(sesBetes(p.fiche), saisieDuJour(avant, { jour, cityId: ici.cityId }) - bourse) : [];
-  const tireCp = saisies.reduce((s, b) => s + b.cp, 0);
+  const betesCp = saisies.reduce((s, b) => s + b.cp, 0);
+  // V4-294 : les bêtes ne suffisent pas non plus, on prend un bien d'ici.
+  const bien = echu && ici ? bienASaisir(scene.fonctions?.[pc] ?? [], villeDesFonctions(ici.ville), ici.cityId, saisieDuJour(avant, { jour, cityId: ici.cityId }) - bourse - betesCp) : null;
+  const tireCp = betesCp + (bien?.cp ?? 0);
   const r = passerLesEcheances(avant, {
     jour,
     cityId: ici?.cityId ?? null,
@@ -135,7 +141,8 @@ export async function vivreSesPrets(supabase: TypedClient, p: QuiJoue & { scene:
         { kind: "escroquerie", gravity: "mineur", victimId: null, victimeTemoin: false, phrase: "n'a pas rendu l'argent qu'on lui avait prêté" },
       ]);
   }
-  return { scene: poser(scene, pc, r.credit), faits: [...(saisies.length > 0 ? [note(CREDIT_FR.betes(saisies))] : []), ...r.suites.map((s) => note(phraseDeLaSuiteDuCredit(s)))] };
+  const sansLeBien = bien ? poserLesTenues(scene, pc, (scene.fonctions?.[pc] ?? []).filter((t) => t !== bien.tenue), [bien.tenue]) : scene;
+  return { scene: poser(sansLeBien, pc, r.credit), faits: [...(saisies.length > 0 ? [note(CREDIT_FR.betes(saisies))] : []), ...(bien ? [note(phraseDeSaisie(bien.tenue.fonction, bien.cp))] : []), ...r.suites.map((s) => note(phraseDeLaSuiteDuCredit(s)))] };
 }
 
 const simple = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -154,15 +161,6 @@ function gageNomme(sac: Sac, texte: string): Demande["gage"] | "sans_valeur" {
   return prix ? { ligne: objet.ligne, nom: objet.nom, valeurCp: prix.cp } : "sans_valeur";
 }
 
-/** La personne présente que la phrase nomme, et ce qu'elle pense du personnage. */
-async function presentNomme(supabase: TypedClient, p: QuiJoue & { scene: SceneState; texte: string }): Promise<{ id: string; nom: string } | null> {
-  const ids = presentsIci(p.scene).map((x) => x.entityId).filter((id) => id !== p.pcEntityId);
-  if (ids.length === 0) return null;
-  const gens = await listEntitiesByIds(supabase, ids);
-  const id = npcNomme(p.texte, gens);
-  const cible = gens.find((g) => g.id === id);
-  return cible ? { id: cible.id, nom: cible.name } : null;
-}
 
 async function repondraitDeLui(supabase: TypedClient, p: QuiJoue & { scene: SceneState }, id: string): Promise<boolean> {
   const [a] = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [id], targetEntityId: p.pcEntityId });

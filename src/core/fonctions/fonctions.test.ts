@@ -146,7 +146,7 @@ describe("ce que la loi du lieu exige (§12.3)", () => {
     expect(quoi("owner", "house", "ours", trone, { parLaVoie: true })).toEqual([]);
   });
   it("un métier fermé demande d'y être reçu, une charge d'y venir par la voie du régime", () => {
-    const ferme = { ...ville, secteurs: { workshops: { retient: 0.3, entry: "guild_closed" as const } } };
+    const ferme = { ...ville, secteurs: { workshops: { retient: 0.3, entry: "guild_closed" as const, owner: "guild" as const } } };
     expect(quoi("keeper", "workshop", "ours", ferme)).toEqual(["metier"]);
     expect(quoi("keeper", "workshop", "ours", ferme, { metiers: new Set(["workshops"]) })).toEqual([]);
     expect(quoi("office", "judge", "ours")).toEqual(["voie"]);

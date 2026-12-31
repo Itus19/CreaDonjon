@@ -8,7 +8,7 @@ import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
 import { finirLesJoursDeVie, logementPaye, trainDeVieDuJour } from "@/src/core/rules/trainDeVie";
-import { gitePaye, payerLeLogis, porteOuverte } from "@/src/core/economie/logement";
+import { aSaVille, gitePaye, payerLeLogis, porteOuverte } from "@/src/core/economie/logement";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { tablesDIci } from "@/src/core/economie/services";
 import { payerLesGages } from "@/src/core/rules/gages";
@@ -58,7 +58,8 @@ export async function comptesDeLaVie(
   let scene = params.scene;
   const jour = scene.time.day;
   const engages = scene.gages?.[params.entityId] ?? [];
-  const logis = scene.logis?.[params.entityId];
+  const logis = aSaVille(scene.logis?.[params.entityId], { cityId: villeDeLaScene(scene), siteId: scene.life?.settlement.siteId });
+  if (logis && logis !== scene.logis?.[params.entityId]) scene = { ...scene, logis: { ...scene.logis, [params.entityId]: logis } };
 
   // Coupé, le train de vie ne garde rien : rallumé plus tard, il repart du jour même.
   let etat = params.palier ? (scene.trainDeVie?.[params.entityId] ?? trainDeVieDuJour(params.jourAvant, params.palier)) : null;

@@ -12,6 +12,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listAllAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { insertRelation, listRelationsForEntity } from "@/src/server/repos/relations";
 import { createBlock, updateBlockContent } from "@/src/server/services/blocks";
+import { transmettreLesPossessions } from "@/src/server/services/heritageDesBiens";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { airsDeFamille, poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
@@ -85,6 +86,12 @@ export async function recevoirHeritage(
 
   const objets = await transmettreLesBiens(supabase, params);
   if (objets !== null) faits.push(dire({ sorte: "biens_recus", cible, mesures: { quantite: objets } }));
+
+  // V4-294 : ses murs, sa terre, ses parts, selon la coutume du lieu ; un nouveau venu n'en reçoit rien.
+  if (params.lien) {
+    const parents = await listerHeritiers(supabase, params);
+    faits.push(...(await transmettreLesPossessions(supabase, { ...params, enfants: parents.filter((h) => h.lien === "enfant").map((h) => h.id) })));
+  }
 
   const avis = await listAllAttitudesTowardTarget(supabase, { campaignId: params.campaignId, targetEntityId: params.defuntId });
   for (const a of avis) {

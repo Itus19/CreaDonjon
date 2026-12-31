@@ -2858,6 +2858,8 @@ Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le
 | **Le perdre** | saisie pour dette (§5.8), confiscation (une peine, un changement de régime), sinistre (les catastrophes de l'histoire), guerre (la ville prise), expropriation (la loi `enclosure`) |
 | **À la mort** | il passe selon l'héritage **du lieu** (§4, l'axe `inheritance`) : la relève du personnage hérite si la coutume la désigne ; sinon elle reçoit ce que la coutume lui laisse, et peut contester |
 
+**Précisions (V4-294).** En jeu : `src/core/fonctions/posseder.ts`. Le registre (`fonctions`, dans la scène) est la vérité ; le logis (§10.6) s'y accorde : louer, vendre ou perdre la maison où l'on vit met dehors. Un impayé porte toujours sa cause, lue d'abord sur la ville, puis sur le loyer demandé, puis sur la condition de qui loue (`causeDeLImpaye`). Un bien vide deux ans est occupé ; un bien qui doit depuis un an est saisi et vendu à moitié prix. À la relève, chaque bien suit la coutume de sa ville (`biensHerites`). La loi du lieu vaut aussi pour la maison qu'on achète pour y loger.
+
 ### 12.4 Appartenir
 
 Sept portes. Chacune dit ce qu'il faut, ce que cela donne, et ce que cela oblige.

@@ -3,7 +3,7 @@ import type { WardKind } from "../worldgen/ville/quartiers";
 import { idDeFait, VILLES_D_UNE_FONDATION, type FaitQuiPese } from "../worldgen/history/sim/faits";
 import type { OccupantPlaceType } from "../worldgen/occupants";
 import type { GenreDeSiege } from "../worldgen/sieges";
-import { compteDeSaison, graineDeSaison, type CompteDeSaison, type Talent } from "./comptes";
+import { CAISSES, compteDeSaison, graineDeSaison, type CompteDeSaison, type Talent } from "./comptes";
 import { FONCTIONS_MAX, SAISONS_PAR_AN, zFonction, type Fonction, type FonctionTenue, type GenreDeFonction, type Objet } from "./fonction";
 import type { VilleDesFonctions } from "./ville";
 
@@ -100,27 +100,44 @@ export interface SaisonsComptees {
   bourseCp: number;
 }
 
+export interface PourCompter {
+  saison: number;
+  ville: VilleDesFonctions;
+  /** La graine de la ville : la même pour un PNJ d'ici. */
+  graine: number;
+  talent: Talent;
+}
+
 /**
- * Les saisons entières passées depuis la dernière fois, comptées quand le
- * personnage est en ville : la première après son départ, il l'avait préparée ;
- * les suivantes, personne ne s'en est occupé. Ce que la bourse ne couvre pas
- * reste dû, et se paie d'abord la fois d'après.
+ * Les saisons entières passées depuis la dernière fois : la première après son
+ * départ, il l'avait préparée ; les suivantes, personne ne s'en est occupé.
  */
-export function rattraper(t: FonctionTenue, p: { saison: number; bourseCp: number; ville: VilleDesFonctions; graine: number; talent: Talent }): SaisonsComptees {
-  const n = p.saison - t.aCompter;
-  if (n <= 0) return { tenue: t, comptes: [], bourseCp: 0 };
-  const comptes = Array.from({ length: Math.min(n, SAISONS_RATTRAPEES) }, (_, k) => compteDeSaison(t.fonction, { talent: p.talent, absence: k }, p.ville, graineDeSaison(p.graine, t.fonction, t.aCompter + k)));
-  const solde = comptes.reduce((s, c) => s + c.soldeCp, 0);
-  const caisse = comptes[0]!.caisse;
-  // Le trésor d'un État vit déjà dans son histoire (§7.3) : rien n'en passe par ici.
-  if (caisse === "treasury") return { tenue: { ...t, aCompter: p.saison }, comptes, bourseCp: 0 };
+export const saisonsPassees = (t: FonctionTenue, p: PourCompter): CompteDeSaison[] =>
+  Array.from({ length: Math.min(Math.max(0, p.saison - t.aCompter), SAISONS_RATTRAPEES) }, (_, k) => compteDeSaison(t.fonction, { talent: p.talent, absence: k }, p.ville, graineDeSaison(p.graine, t.fonction, t.aCompter + k)));
+
+/**
+ * Où va ce solde. Ce que la bourse ne couvre pas reste dû, et se paie d'abord
+ * la fois d'après. Le trésor d'un État vit déjà dans son histoire (§7.3) :
+ * rien n'en passe par ici.
+ */
+export function regler(t: FonctionTenue, p: { saison: number; bourseCp: number; soldeCp: number }): { tenue: FonctionTenue; bourseCp: number } {
+  const suite = { ...t, aCompter: p.saison };
+  const caisse = CAISSES[t.fonction.genre];
+  if (caisse === "treasury") return { tenue: suite, bourseCp: 0 };
   if (caisse === "coffer") {
-    const coffre = t.coffreCp + solde - t.duCp;
-    return { tenue: { ...t, aCompter: p.saison, coffreCp: Math.max(0, coffre), duCp: Math.max(0, -coffre) }, comptes, bourseCp: 0 };
+    const coffre = t.coffreCp + p.soldeCp - t.duCp;
+    return { tenue: { ...suite, coffreCp: Math.max(0, coffre), duCp: Math.max(0, -coffre) }, bourseCp: 0 };
   }
-  const net = solde - t.duCp;
+  const net = p.soldeCp - t.duCp;
   const bourseCp = Math.max(net, -Math.max(0, p.bourseCp));
-  return { tenue: { ...t, aCompter: p.saison, duCp: bourseCp - net }, comptes, bourseCp };
+  return { tenue: { ...suite, duCp: bourseCp - net }, bourseCp };
+}
+
+/** Compter puis régler, quand le personnage est dans la ville de la fonction. */
+export function rattraper(t: FonctionTenue, p: PourCompter & { bourseCp: number }): SaisonsComptees {
+  const comptes = saisonsPassees(t, p);
+  if (comptes.length === 0) return { tenue: t, comptes, bourseCp: 0 };
+  return { comptes, ...regler(t, { ...p, soldeCp: comptes.reduce((s, c) => s + c.soldeCp, 0) }) };
 }
 
 // ——— Les faits qui pèsent (§12.13) ————————————————————————————————————————————————
