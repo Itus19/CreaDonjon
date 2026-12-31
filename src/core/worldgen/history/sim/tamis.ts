@@ -295,6 +295,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis qu'on y a changé de langue, en ${cause.year}`;
     case "language_born":
       return `depuis qu'une langue y est née, en ${cause.year}`;
+    case "language_law":
+      return `depuis la loi de ${cause.year} sur les langues`;
+    case "language_revived":
+      return `depuis qu'une langue interdite s'y reparle, en ${cause.year}`;
     case "language_died":
       return `depuis qu'une langue s'est éteinte, en ${cause.year}`;
     case "labour_shift":

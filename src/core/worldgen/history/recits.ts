@@ -330,6 +330,8 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "kinship_shift": return `les maisons de ${noms.ville(un ?? "")} ont changé d'usage`;
     case "language_shift": return `on ne parle plus la même langue à ${noms.ville(un ?? "")}`;
     case "language_born": return "une langue nouvelle est née";
+    case "language_law": return `${etat} a changé de loi sur les langues`;
+    case "language_revived": return `une langue longtemps interdite se reparle à ${noms.ville(un ?? "")}`;
     case "language_died": return "une langue s'est éteinte";
     case "labour_shift": return `on ne travaille plus de la même façon à ${noms.ville(un ?? "")}`;
     case "knowledge_passed": return `un savoir est arrivé à ${noms.ville(un ?? "")}`;

@@ -25,7 +25,7 @@ import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
-import type { Parler, ParlersDeVille } from "../parlers";
+import { POLITIQUES_DES_LANGUES, type Parler, type ParlersDeVille } from "../parlers";
 import { LIGUES } from "../corps";
 
 /** V4-338 — ce que la page garde de l'envers de sa ville : la garde payée, les rafles récentes ; rien d'autre, le reste se déduit. */
@@ -392,8 +392,10 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
   if (!people) return null;
   const foi = resume.present?.faiths?.find((f) => f[0] === siteId)?.[1][0];
   const [trade, court, cult] = [deCle(l.trade, regionId), deCle(l.courts, maitre), deCle(l.cults, foi && resume.present?.creeds?.[foi[0]]?.[0])];
+  const loi = l.laws?.find((x) => x[0] === maitre)?.[1];
   return {
     people,
+    ...(loi === undefined ? {} : { policy: POLITIQUES_DES_LANGUES[loi]! }),
     ...(others.length > 0 ? { others: others.slice(0, 6) } : {}),
     ...(groupe ? partsDuGroupe(groupe, siteId) : {}),
     ...(court ? { court } : {}),

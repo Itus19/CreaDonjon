@@ -1,4 +1,4 @@
-import { FORCES_DE_LANGUE } from "../../worldgen/parlers";
+import { FORCES_DE_LANGUE, POLITIQUES_DES_LANGUES } from "../../worldgen/parlers";
 import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
 import { CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX } from "../../worldgen/corps";
 import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
@@ -258,6 +258,8 @@ export const zHistoryPresent = z.object({
       strength: z.array(zRang(FORCES_DE_LANGUE)).max(500).optional(),
       /** V4-382 — en troisième, la part de chaque langue ville par ville, un chiffre chacune (en dixièmes, 9 au plus). Absente d'un groupe d'une seule langue. */
       towns: z.array(z.tuple([z.array(zRangDePeuple).min(1).max(7), z.array(zId).max(5_000), z.string().regex(/^\d+$/).max(35_000).optional()])).max(5_000).optional(),
+      /** V4-425 — ce que chaque État fait des langues de ses gens, en rang ; un État absent laisse faire. */
+      laws: z.array(z.tuple([zId, zRang(POLITIQUES_DES_LANGUES)])).max(2_000).optional(),
       /** V4-381 — les ruines où l'on parlait en dernier autre chose que la langue du peuple que la carte y met : `[langue, villes]`. */
       ruins: z.array(z.tuple([zRangDePeuple, z.array(zId).max(5_000)])).max(500).optional(),
     })
