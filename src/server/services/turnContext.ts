@@ -3,7 +3,7 @@ import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { direLInterdit } from "@/src/i18n/enversFr";
 import { OU_CELA_VIT } from "@/src/i18n/milieuxFr";
 import { secretDeLEnvers } from "@/src/core/rules/secretDeLEnvers";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, secretDuPouvoir, secretDeLaDiplomatie, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, secretDuPouvoir, secretDeLaDiplomatie, type SceneNews, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesTraces, secretDeLaViolence, secretDeLaSociete, secretDeLaCondition, secretDeLIntime, secretDesCoutumes } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -52,6 +52,7 @@ import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets } from "@/src/core/intrigues/contact";
 import { manqueDesIntrigues } from "@/src/core/intrigues/manque";
+import { coutumesVivantes } from "@/src/core/worldgen/coutumesEnVille";
 import { usagesDeLIntime } from "@/src/core/worldgen/intime";
 import { fichesIntimes } from "@/src/server/services/intime";
 import { aisanceApparente } from "@/src/core/worldgen/condition";
@@ -1044,7 +1045,9 @@ export async function buildSoloTurnContext(
         fichesIntimes(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsIntimes, unions, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
       )
     : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDuPouvoir(scene), ...secretDeLaDiplomatie(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDeLEnvers(scene, params.playerEntityId, { interdit: direLInterdit, ou: OU_CELA_VIT }), ...secretDesNouvelles(scene), ...violence, ...temoins];
+  // V4-271 : ce que les gens d'ici portent et tiennent pour l'usage ; le réglage n'est lu que là où les coutumes vivent.
+  const usagesDIci = coutumesVivantes(scene?.life?.settlement) ? secretDesCoutumes(scene, await scenesIntimes(), pnjDIci) : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...usagesDIci, ...intime, ...manque, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDuPouvoir(scene), ...secretDeLaDiplomatie(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaSociete(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDeLEnvers(scene, params.playerEntityId, { interdit: direLInterdit, ou: OU_CELA_VIT }), ...secretDesNouvelles(scene), ...violence, ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const { rooms, currentRoom, plan } = await decorDeLaScene(supabase, { scene, locationPage, townName: locationEntity?.name ?? null, moveTargets, npcs, ...params });
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);

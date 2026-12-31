@@ -401,18 +401,18 @@ export async function getTonguesForWorld(supabase: TypedClient, worldId: string)
 }
 
 /** V4-277 — Les réglages de l'histoire d'un monde généré, sans le reste du bloc : quelques octets. `null` pour un monde sans carte, ou pour qui ne peut pas la lire (RLS). */
-export async function getWorldSettingsRaw(supabase: TypedClient, worldId: string): Promise<{ politique: Json | null; diplomatie: Json | null; parente: Json | null; guilde: Json | null; travail: Json | null; savoirs: Json | null; services: Json | null; ombre: Json | null; finances: Json | null; parole: Json | null } | null> {
+export async function getWorldSettingsRaw(supabase: TypedClient, worldId: string): Promise<{ politique: Json | null; diplomatie: Json | null; parente: Json | null; guilde: Json | null; travail: Json | null; savoirs: Json | null; services: Json | null; ombre: Json | null; finances: Json | null; parole: Json | null; coutumes: Json | null } | null> {
   const { data, error } = await supabase
     .from("blocks")
-    .select("politique:data->world->politique, diplomatie:data->world->diplomatie, parente:data->world->parente, guilde:data->world->guilde, travail:data->world->travail, savoirs:data->world->savoirs, services:data->world->services, ombre:data->world->ombre, finances:data->world->finances, parole:data->world->parole, entities!inner(world_id, deleted_at)")
+    .select("politique:data->world->politique, diplomatie:data->world->diplomatie, parente:data->world->parente, guilde:data->world->guilde, travail:data->world->travail, savoirs:data->world->savoirs, services:data->world->services, ombre:data->world->ombre, finances:data->world->finances, parole:data->world->parole, coutumes:data->world->coutumes, entities!inner(world_id, deleted_at)")
     .eq("block_type", "generated_world")
     .eq("entities.world_id", worldId)
     .is("entities.deleted_at", null)
     .order("created_at")
     .limit(1);
   if (error) throw new Error(error.message);
-  const ligne = (data as unknown as { politique: Json | null; diplomatie: Json | null; parente: Json | null; guilde: Json | null; travail: Json | null; savoirs: Json | null; services: Json | null; ombre: Json | null; finances: Json | null; parole: Json | null }[] | null)?.[0];
-  return ligne ? { politique: ligne.politique, diplomatie: ligne.diplomatie, parente: ligne.parente, guilde: ligne.guilde, travail: ligne.travail, savoirs: ligne.savoirs, services: ligne.services, ombre: ligne.ombre, finances: ligne.finances, parole: ligne.parole } : null;
+  const ligne = (data as unknown as { politique: Json | null; diplomatie: Json | null; parente: Json | null; guilde: Json | null; travail: Json | null; savoirs: Json | null; services: Json | null; ombre: Json | null; finances: Json | null; parole: Json | null; coutumes: Json | null }[] | null)?.[0];
+  return ligne ? { politique: ligne.politique, diplomatie: ligne.diplomatie, parente: ligne.parente, guilde: ligne.guilde, travail: ligne.travail, savoirs: ligne.savoirs, services: ligne.services, ombre: ligne.ombre, finances: ligne.finances, parole: ligne.parole, coutumes: ligne.coutumes } : null;
 }
 
 /**

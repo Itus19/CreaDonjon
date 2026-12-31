@@ -27,6 +27,9 @@ const SEUILS = [-0.55, -0.15, 0.15, 0.45, 0.75, 1.05] as const;
 /** L'écart propre à chaque ville, de part et d'autre. */
 const ECART_LOCAL = 0.15;
 
+/** V4-271 — le réglage de monde `coutumes` : `simple` (discrètes), rien de plus ne se juge ; `alive` (vivantes), les gens voient et jugent en partie. */
+export const CRANS_DE_COUTUMES = ["simple", "alive"] as const;
+
 export type FamilleDePratique = "sang" | "parole" | "corps" | "table" | "morts" | "hote" | "temps";
 /** Les délits de coutume (§1.4), ajoutés à la fin de `DELITS`. */
 export type DelitDeCoutume = "indecency" | "perjury" | "forbidden_fare" | "outrage_to_dead" | "breach_of_hospitality";
@@ -126,7 +129,10 @@ export type Pratique = keyof typeof PRATIQUES;
 export const CLES_DE_PRATIQUES = Object.keys(PRATIQUES) as Pratique[];
 
 /** Ce qu'une ville porte, pour juger : ses valeurs, ses traces, son climat et son lieu. */
-export type VilleQuiJuge = Pick<SettlementBlockData, "seed" | "biome" | "climate" | "history_present">;
+export type VilleQuiJuge = Pick<SettlementBlockData, "seed" | "biome" | "climate" | "history_present"> & Pick<Partial<SettlementBlockData>, "customs">;
+
+/** V4-271 — la réprobation au cœur d'un cran, pour un jugement que le MJ a écrit. */
+const AU_COEUR: Record<Cran, number> = { due: -0.7, accepted: -0.35, private: 0, frowned: 0.3, shunned: 0.6, punished: 0.88, unthinkable: 1.2 };
 
 const RUDES = new Set(["hot_desert", "cold_desert", "tundra", "glacier"]);
 const froidDe = (v: VilleQuiJuge): number => froidDeLaTemperature(v.climate?.mean_temp_c);
@@ -196,6 +202,8 @@ export function jugeDeLaVille(ville: VilleQuiJuge): JugeLeger {
 
 /** La réprobation d'une pratique pesée par ses valeurs dans cette ville (sans ce qu'en disent la loi ou la servitude). */
 export function reprobation(pratique: Pratique, ville: VilleQuiJuge): number {
+  const ecrit = ville.customs?.crans?.[pratique];
+  if (ecrit) return AU_COEUR[ecrit];
   return reprobationLegere(pratique, jugeDeLaVille(ville), bruitDeLaCoutume(ville.seed, pratique));
 }
 
@@ -221,6 +229,8 @@ export function cranDeLaReprobation(r: number, permis: readonly Cran[] = ORDINAI
 
 /** Le jugement d'une pratique par ses seules valeurs (une pratique « lue ailleurs » le prend dans `jugementDesCoutumes.ts`). */
 export function jugementPropre(pratique: Pratique, ville: VilleQuiJuge): Cran {
+  const ecrit = ville.customs?.crans?.[pratique];
+  if (ecrit) return ecrit;
   const def: PratiqueDef = PRATIQUES[pratique];
   return cranDeLaReprobation(reprobation(pratique, ville), def.crans ?? ORDINAIRES);
 }
