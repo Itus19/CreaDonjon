@@ -1,13 +1,6 @@
-import PlayerRulesSidebar from "@/components/rules/PlayerRulesSidebar";
-import TwoPaneReaderLayout from "@/components/shell/TwoPaneReaderLayout";
+import LivreDuJoueur from "../LivreDuJoueur";
 
-/**
- * Onglet Regles (retour utilisateur 31 août) : meme disposition a deux
- * volets que l'onglet Wiki (`../wiki/layout.tsx`) — sommaire etroit et
- * persistant + fiche centrale a `max-w-[70ch]`, "exactement la
- * presentation du wiki public" appliquee ici a la liste des regles plutot
- * qu'aux entites.
- */
+/** Onglet Règles : le même livre que le Wiki, section « Règles » ouverte (V4-391). */
 export default async function JoueurReglesLayout({
   children,
   params,
@@ -16,11 +9,9 @@ export default async function JoueurReglesLayout({
   params: Promise<{ worldSlug: string }>;
 }) {
   const { worldSlug } = await params;
-
-  return <TwoPaneReaderLayout
-      sidebar={<PlayerRulesSidebar worldSlug={worldSlug} sommaire />}
-      recents={{ worldSlug, espace: "joueur-regles" }}
-    >
+  return (
+    <LivreDuJoueur worldSlug={worldSlug} recents="joueur-regles">
       {children}
-    </TwoPaneReaderLayout>;
+    </LivreDuJoueur>
+  );
 }

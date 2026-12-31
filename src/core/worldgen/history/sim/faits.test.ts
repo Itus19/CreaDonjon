@@ -90,6 +90,13 @@ describe("appliquer les faits à l'histoire (§13.8)", () => {
     expect(apres(0, 12).journal).toEqual([]);
   });
 
+  it("une charge prise entre au journal et ne change rien d'autre ; une maison, l'histoire n'en sait rien (V4-293)", () => {
+    const charge = appliquer([fait("fonction_prise", 1), fait("fondation", 3), fait("decision_publique", 1)]);
+    expect(charge.state).toEqual(present);
+    expect(charge.journal).toHaveLength(3);
+    expect(appliquer([fait("fonction_perdue", 0), fait("fondation", 2)]).journal).toEqual([]);
+  });
+
   it("chaque fait appliqué entre au journal avec sa cause", () => {
     const { journal } = appliquer([fait("reserves_detruites", 0.5), fait("choc_de_regime", -30, { agregat: "prosperity", source: "vie_du_monde" })]);
     expect(journal).toEqual([

@@ -4,7 +4,7 @@ import type { Exigence, Keeper, Savoir } from "@/src/core/worldgen/savoirs";
 import type { SavoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import { pluriel } from "@/src/i18n/devoirsFr";
 import { formatCpFr } from "@/src/i18n/fr";
-import { demanderLaLangue, laLangue } from "@/src/i18n/languesFr";
+import { dansSaLangue, demanderLaLangue, laLangue } from "@/src/i18n/languesFr";
 import { KEEPER_FR, LANGUE_DE_L_ECRIT_FR, LETTRES_FR } from "@/src/i18n/savoirsFr";
 
 /**
@@ -98,13 +98,19 @@ export const ETUDES_FR = {
   commence: (l: Omit<Lecon, "faits">) => `Le personnage commence à apprendre ${ceQuOnApprend(l.quoi)}, ${CHEZ[l.par]} : ${dixSemaines(l.jours, l.prixCp)}, chaque journée passée dans cette ville.`,
   abandonne: (l: Lecon) => `Le personnage laisse là ses leçons : ${ceQuOnApprend(l.quoi)} attendra.`,
   pasDeLivre: "Le personnage n'a pas de livre ancien à lire.",
-  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit dans ${laLangue(l)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : l.dead !== undefined ? LANGUE_MORTE : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
+  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit ${dansSaLangue(l)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : l.dead !== undefined ? LANGUE_MORTE : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
   livreMuet: "Le temps a mangé les pages : on n'y lit plus rien de suivi.",
   dejaLu: "Le personnage a déjà lu ce livre.",
   acheteurInconnu: "Personne ici ne lit : le livre n'y vaut rien.",
   livreVendu: (nom: string, cp: number) => `On prend le livre au personnage (${nom}) pour ${formatCpFr(cp)}.`,
+  inscriptionIllisible: (l: LangueEcrite) => `Les inscriptions sont ${dansSaLangue(l)}, que le personnage ne lit pas. Il peut les recopier, et faire lire sa copie là où l'on trouve un scribe.`,
+  inscriptionCopiee: (lieu: string, l: LangueEcrite) => `Le personnage recopie les inscriptions (${lieu}), ${dansSaLangue(l)}, sans les comprendre.`,
+  inscriptionBanale: "Les inscriptions ne disent que des noms et des prières : rien qu'on ne sache déjà.",
+  pasDeCopie: "Le personnage n'a recopié aucune inscription.",
+  copieRendue: (cp: number) => `Un scribe d'ici rend la copie en une journée, pour ${formatCpFr(cp)}.`,
+  copieMorte: (l: LangueEcrite) => `La copie est ${dansSaLangue(l)}. ${LANGUE_MORTE}`,
   scribeInconnu: "Personne ici ne lit : aucun scribe à payer.",
-  langueMorte: (l: LangueEcrite) => `Le livre est écrit dans ${laLangue(l)}. ${LANGUE_MORTE}`,
+  langueMorte: (l: LangueEcrite) => `Le livre est écrit ${dansSaLangue(l)}. ${LANGUE_MORTE}`,
   bourseDuScribe: (cp: number) => `Le scribe demande ${formatCpFr(cp)}, et le personnage ne les a pas.`,
   scribePaye: (cp: number) => `Un scribe d'ici rend le livre page à page, pour ${formatCpFr(cp)}.`,
   luUnSavoir: (s: Savoir) => `C'est un traité ${deSavoir(s)}. Une ville qui réunirait ce qu'il demande pourrait le faire renaître.`,
@@ -152,7 +158,7 @@ export interface LivreDuSac {
   venteCp: number | null;
 }
 
-export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: string; savoirs: readonly SavoirIci[]; lettres: Pick<SavoirsDeLaPage, "lettres" | "langue">; jours: number; langues: readonly LangueEcrite[]; prixLangueCp: number } | null; livres: readonly LivreDuSac[]; villeDe: (id: string) => string }): LigneDuSavoir[] {
+export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: string; savoirs: readonly SavoirIci[]; lettres: Pick<SavoirsDeLaPage, "lettres" | "langue">; jours: number; langues: readonly LangueEcrite[]; prixLangueCp: number } | null; livres: readonly LivreDuSac[]; copies?: readonly { nom: string; langue: LangueEcrite; lisible: boolean; scribeCp: number | null }[]; villeDe: (id: string) => string }): LigneDuSavoir[] {
   const { etudes: e, ici, livres } = p;
   const lignes: LigneDuSavoir[] = [];
   const l = e?.lecon;
@@ -173,6 +179,11 @@ export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: stri
     const offre = x.venteCp !== null && lu?.kind !== "knowledge" ? ` On t'en donnerait ici ${formatCpFr(x.venteCp)}.` : "";
     lignes.push({ texte: `${x.nom}. ${suite}${offre}`, gestes });
   }
+  for (const c of p.copies ?? [])
+    lignes.push({
+      texte: `Inscriptions recopiées (${c.nom}), ${dansSaLangue(c.langue)}. ${c.lisible ? "Tu sais les lire." : c.scribeCp !== null ? `Tu ne les lis pas ; un scribe d'ici les rendrait pour ${formatCpFr(c.scribeCp)}.` : "Tu ne les lis pas."}`,
+      gestes: c.lisible ? [{ cle: "lire", phrase: "Je lis les inscriptions." }] : c.scribeCp !== null ? [{ cle: "scribe", phrase: "Je fais traduire les inscriptions par un scribe." }] : [],
+    });
   if (!ici) return lignes;
   const libre = !l;
   const connus = new Set(e?.savoirs.map((s) => s.savoir));

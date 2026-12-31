@@ -129,7 +129,7 @@ const modifier = (patch: Partial<GeneratedWorldBlockData>) => {
     ou.data = { ...(ou.data as object), [k]: v };
   }
 };
-const entrer = (locationId: string) => entrerDansLeLieu(supabase, { worldId: "w", campaignId: "c", callerId: "u", pcEntityId: "pj", locale: "fr", pcLevel: 3, perceptionPassive: 12, locationId });
+const entrer = (locationId: string, lit = true) => entrerDansLeLieu(supabase, { worldId: "w", campaignId: "c", callerId: "u", pcEntityId: "pj", locale: "fr", pcLevel: 3, perceptionPassive: 12, locationId, saitLire: () => lit });
 
 beforeEach(() => {
   base.blocs = [{ id: "carte", entity_id: "frise", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: { __v: 1, world: MONDE_ESSAI, places: [], factions: [], history: resume } }];

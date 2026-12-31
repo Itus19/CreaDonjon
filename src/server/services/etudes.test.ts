@@ -12,7 +12,7 @@ import { savoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import type { Database } from "@/src/types/database";
 
 /** V4-345 — la base est simulée : la bourse, le sac, la carte ; les villes sont de vraies pages, le monde a une vraie histoire. Les trois histoires du §8.9, de bout en bout. */
-const base = { bourse: 0, sac: null as InventoryBlockData | null, scene: null as SceneState | null, fiche: null as unknown, pris: [] as string[], gestes: [] as { kind: string; placeId: string }[], pages: {} as Record<string, unknown>, comprend: false, carte: null as unknown };
+const base = { bourse: 0, sac: null as InventoryBlockData | null, scene: null as SceneState | null, fiche: null as unknown, pris: [] as string[], gestes: [] as { kind: string; placeId: string }[], pages: {} as Record<string, unknown>, comprend: false, carte: null as unknown, preuves: 0 };
 const nom = (id: string) => ({ brumeval: "Brumeval", marenque: "Marenque" })[id] ?? id;
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene }));
@@ -25,7 +25,8 @@ vi.mock("@/src/server/services/fabrication", () => ({ recetteADonner: async () =
 vi.mock("@/src/server/services/hautsFaits", () => ({ ecrireHautsFaits: async (_s: unknown, p: { placeId: string }, faits: { kind: string }[]) => void base.gestes.push(...faits.map((f) => ({ kind: f.kind, placeId: p.placeId }))) }));
 vi.mock("@/src/server/services/justice", () => ({ prisDansLOmbre: async (_s: unknown, p: { delit: string; scene: SceneState }) => (base.pris.push(p.delit), { scene: p.scene }) }));
 vi.mock("@/src/server/services/lieuxAlentour", () => ({ lireLaCarte: async () => base.carte }));
-vi.mock("@/src/server/services/lieuxAventure", () => ({ lieuDUneChronique: async () => "Une tour, au nord." }));
+vi.mock("@/src/server/services/lieuxAventure", () => ({ lieuDUneChronique: async () => "Une tour, au nord.", pageConnue: (map: { placePages?: { placeId: string; entity: { id: string } }[] }, l: { id: string }) => map.placePages?.find((x) => x.placeId === l.id)?.entity.id ?? null }));
+vi.mock("@/src/server/services/pagesDesRecits", () => ({ preuveDuLieu: async () => (base.preuves++, ["Les traces sur place disent ce qui s'est passé : la famine."]) }));
 vi.mock("@/src/server/services/maisonDuPersonnage", () => ({ lireLaBourse: async () => base.bourse, bouger: async (_s: unknown, _p: unknown, cp: number) => ((base.bourse += cp), true) }));
 vi.mock("@/src/server/services/sacEcriture", () => ({ loadInventory: async () => (base.sac ? { data: base.sac } : null), writeInventory: async (_s: unknown, _sac: unknown, data: InventoryBlockData) => ((base.sac = data), {}) }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => ({ entityId: "pj", worldId: "w" }) }));
@@ -63,7 +64,7 @@ const minuit = (s: SceneState, jour: number) => vivreDeSesEtudes(client, { ...qu
 const etudes = (s: SceneState): Etudes => zSceneState.shape.etudes.parse(s.etudes)!.pj!;
 const sac = (items: InventoryBlockData["items"]): InventoryBlockData => ({ __v: 1, items, containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
 
-beforeEach(() => void Object.assign(base, { bourse: 0, sac: null, scene: null, fiche: null, pris: [], gestes: [], pages: { brumeval: BRUMEVAL }, comprend: false, carte: { map: { world: monde, history: histoire, places: [] } } }));
+beforeEach(() => void Object.assign(base, { bourse: 0, sac: null, scene: null, fiche: null, pris: [], gestes: [], pages: { brumeval: BRUMEVAL }, comprend: false, preuves: 0, carte: { map: { world: monde, history: histoire, places: [] } } }));
 
 describe("les trois histoires du §8.9, avec un personnage (V4-345)", () => {
   it("un secret de guilde qui s'en va : reçu, il l'apprend en cinquante jours, le porte à Marenque, et Brumeval finit par le savoir", async () => {
@@ -187,5 +188,32 @@ describe("lire, apprendre une langue, et la carte (V4-345)", () => {
     expect(lignes).not.toMatch(/charpente|shipwrights/);
     base.scene = enVille(null, "brumeval", page([], {}, { knowledge: undefined }), 100);
     expect(await lireTonSavoir(client, { campaignId: "c", userId: "u", locale: "fr" })).toEqual([]);
+  });
+});
+
+describe("les inscriptions d'un lieu (V4-383)", () => {
+  const vrien = { key: "c-vrie", name: "Vriens" };
+  const parle = (cle: string, s: SceneState): SceneState => ({ ...s, langues: { pj: { origine: { key: cle, name: cle }, choisies: [], regles: [], dites: [] } } }) as unknown as SceneState;
+  const devant = (cle: string) => parle(cle, { ...emptyScene("la-ruine", { day: 10, hour: 9, minute: 0 }) } as SceneState);
+  const auCran = (langues: "peoples" | "simple") => (base.carte = { map: { world: { ...monde, langues }, history: histoire, placePages: [{ placeId: ruine.id, entity: { id: "la-ruine" } }], places: [] } });
+  it("sans en lire la langue, rien n'en est lu ni dit ; on les recopie, et un scribe rend la copie", async () => {
+    auCran("peoples");
+    const vu = await dire(devant("c-vrie"), "Je lis les inscriptions.");
+    expect(vu.faits.join()).toContain("ne lit pas");
+    expect([vu.faits.join().includes("famine"), base.preuves]).toEqual([false, 0]);
+    const copie = await dire(devant("c-vrie"), "Je recopie les inscriptions.");
+    expect(etudes(copie.scene).copies).toEqual([{ from: ruine.id, nom: ruine.name, language: { key: "c-1", name: "Skips" } }]);
+    base.bourse = 1_000;
+    const ville = { ...TEMPLE, history_present: { ...TEMPLE.history_present!, languages: { people: vrien } } };
+    const rendue = await dire(parle("c-vrie", enVille(copie.scene, "port", ville, 12, { locationId: "place" })), "Je fais traduire les inscriptions par un scribe.");
+    expect(rendue.faits.join()).toContain("famine");
+    expect(base.bourse).toBeLessThan(1_000);
+    expect(etudes(rendue.scene).copies).toEqual([]);
+  });
+  it("qui en parle la langue les lit sur place ; au réglage simple, le moteur n'en dit rien de plus", async () => {
+    auCran("peoples");
+    expect((await dire(devant("c-1"), "Je lis les inscriptions.")).faits.join()).toContain("famine");
+    auCran("simple");
+    expect((await dire(devant("c-vrie"), "Je lis les inscriptions.")).faits).toEqual([]);
   });
 });

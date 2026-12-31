@@ -6,6 +6,7 @@ import { ouvrirLaPartie } from "../../src/server/services/ouverture";
 import { listSceneChoices } from "../../src/server/services/soloScene";
 import { POST as importer } from "../../app/api/worlds/import/route";
 import { PATCH as poserLeCalendrier } from "../../app/api/worlds/[worldSlug]/calendar/route";
+import { PATCH as reglerLeMonde } from "../../app/api/worlds/[worldSlug]/reglages-du-monde/route";
 import { PUT as poserLesReglages } from "../../app/api/campaigns/[campaignId]/table-settings/route";
 import { POST as passerLaMain } from "../../app/api/campaigns/[campaignId]/solo/releve/route";
 import { clientDuBanc } from "./base";
@@ -26,6 +27,8 @@ export interface DepartDeLaPartie {
   mois: number;
   jour: number;
   especes: Parameters<typeof especesChoisies>[1];
+  /** V4-274 — les réglages du monde à changer avant de jouer ; vide : tout au défaut. */
+  reglages: Record<string, string>;
 }
 
 const envoyer = async (route: unknown, methode: string, corps: unknown, params: Record<string, string>): Promise<Record<string, unknown>> => {
@@ -43,6 +46,7 @@ export async function creerLaPartie(d: DepartDeLaPartie, userId: string): Promis
   const world = { id: cree.world.id, slug: cree.world.slug };
   const campaignId = cree.campaign.id;
   await envoyer(poserLeCalendrier, "PATCH", calendrierDeLaPartie({ calendrier: "gregorian", depart: { mode: "exact", month: d.mois, day: d.jour }, annee: summary.presentYear }, d.graine), { worldSlug: world.slug });
+  if (Object.keys(d.reglages).length > 0) await envoyer(reglerLeMonde, "PATCH", d.reglages, { worldSlug: world.slug });
   await envoyer(poserLesReglages, "PUT", { recit: { cran: "aucun" } }, { campaignId });
 
   const personnage = await creerPersonnageTire(clientDuBanc(), { worldId: world.id, worldSlug: world.slug, campaignId, locale: "fr", userId }, d.classe, 0);

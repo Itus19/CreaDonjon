@@ -1,4 +1,4 @@
-# ☐ V4-382 — Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V4-382 — Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,7 +15,17 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : envoyer au client une langue que le personnage n'a pas entendue (règle 5) ; garder en base ce qui se déduit du résumé.
 
 **Critères d'acceptation**
-- [ ] Une langue entendue a sa page ; une langue jamais entendue n'en a pas.
-- [ ] La planche du catalogue est à jour.
+- [x] Une langue entendue a sa page ; une langue jamais entendue n'en a pas.
+- [x] La planche du catalogue est à jour.
 
 **Dépend de.** V4-380 pour la force et l'histoire ; V4-376 pour le cran `rules`.
+
+**Fait** (31 décembre).
+- Trois esquisses, avec un exemple simple et un exemple riche ; la A est codée : pastille, parenté, villes en tableau soigné, histoire en frise.
+- Bloc `language`, sans migration, écrit à la première venue dans une ville (`pagesDesLangues.ts`). Il ne garde que des souvenirs ; tout le reste se relit dans le monde, borné par `pageDUneLangue.ts` avant l'envoi (règle 5).
+- La page d'une ville dit les langues qu'on y a entendues et la part de chacune ; le bloc Ville du MJ les dit toutes.
+- Une partie déjà commencée rattrape la ville où l'on est au tour suivant.
+- La copie d'un monde pour une nouvelle partie laisse ces pages, et un lien de partage ne les montre pas.
+- Une langue née ou morte dans l'histoire (V4-381) dit ses deux mères, l'année où elle est née et celle où plus aucune ville ne la parlait.
+
+**Mesuré** à Anteau, mille ans, deux graines : la part de chaque langue, ville par ville, ajoute 0,6 ko au résumé des langues (9,1 ko pour une cible de 10).

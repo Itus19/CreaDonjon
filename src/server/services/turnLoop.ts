@@ -157,7 +157,8 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
-import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
+import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -189,6 +190,7 @@ import { reposDit } from "@/src/server/services/reposDit";
 import { dire, faitsRecueillis, lePersonnage, recevoir, recueillir } from "@/src/server/services/recueilDesFaits";
 import { noterLesFaitsDuTour } from "@/src/server/services/faitsQuiPesent";
 import { retenirLesGestes } from "@/src/server/services/gestesDuTour";
+import { suivreLesVies } from "@/src/server/services/viesDesGens";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { lotsDuTrafic } from "@/src/core/economie/marcheNoir";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
@@ -1186,6 +1188,8 @@ async function appliquerLeTour(
   // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
   // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
   const actesVus: ActeVu[] = [];
+  // V4-274 : ce que le personnage vient de prendre sans être vu.
+  let derobesDuTour: { id: string; objet: string | null }[] = [];
   // V4-271 : une ville vient d'apprendre qu'il ne rend pas ce qu'il doit.
   let defautDeCredit = false;
   if (scene && record.eventId) {
@@ -1211,7 +1215,7 @@ async function appliquerLeTour(
     // V4-23 — ce que le personnage vient de faire à quelqu'un, lu sur la phrase et sur le résultat. Un jet de dégâts ou
     // d'initiative (`choiceKind` nul) reprend une phrase déjà lue : seuls les soins y comptent. Best-effort aussi.
     try {
-      const { actes } = await retenirLesGestes(supabase, {
+      const { actes, derobes } = await retenirLesGestes(supabase, {
         worldId: ctx.worldId,
         campaignId: params.campaignId,
         sessionEventId: record.eventId,
@@ -1225,6 +1229,7 @@ async function appliquerLeTour(
       });
       // V4-47 — la loi du lieu répond aussi à ces gestes-là (un vol manqué, des menaces).
       actesVus.push(...actes);
+      derobesDuTour = derobes ?? [];
     } catch (erreur) {
       console.error("Gestes du personnage impossibles à retenir", erreur);
     }
@@ -1679,6 +1684,10 @@ async function appliquerLeTour(
         const etudes = await vivreDeSesEtudes(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, callerId: params.callerId });
         scene = etudes.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...etudes.faits];
+        // V4-293 — la saison de ce qu'il tient ici, avant les échéances de ce qu'il doit.
+        const fonctions = await vivreDeSesFonctions(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
+        scene = fonctions.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...fonctions.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
@@ -2033,6 +2042,13 @@ async function appliquerLeTour(
         console.error("Coutumes du lieu non suivies", e);
       }
     }
+    // V4-274 — les vies des gens d'ici : ce que le personnage leur a fait, et qui il rencontre.
+    try {
+      scene = await suivreLesVies(supabase, { worldId: ctx.worldId, pcEntityId: params.entityId, scene, interlocuteur: echange?.npcId ?? null, actes: { actes: actesVus, trade: record.detail.trade, service: record.detail.service, derobes: derobesDuTour } });
+    } catch (e) {
+      // Le tour passe d'abord : la rencontre se notera au suivant.
+      console.error("Vies des gens non suivies", e);
+    }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     // V4-196 — une mimique touchée se révèle : elle prend corps, ouvre le combat et tient le personnage Agrippé.
     if (mimiqueTouchee) {
@@ -2176,6 +2192,7 @@ async function appliquerLeTour(
           pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
           perceptionPassive: ctx.sheet.passives.perception.value,
           locationId: scene.locationId,
+          saitLire: litIci(scene, params.entityId, ctx),
         });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
         if (surgie.creatures.length > 0) embuscade = surgie.combat;

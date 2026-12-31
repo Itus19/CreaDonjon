@@ -216,6 +216,7 @@
     "choisirEntite": "Choose an entity in the sidebar, or create a new one from the button below."
   },
   "lecteur": {
+    "regles": "Rules",
     "titreMonde": "World",
     "titreWiki": "Wiki",
     "titreRegles": "Rules",
@@ -2409,6 +2410,17 @@
         "all_year": "all year"
       }
     },
+    "langue": {
+      "mere": "Born of",
+      "fille": "Gave birth to",
+      "ou": "Where you heard it",
+      "yEst": "What it is there today",
+      "premiereFois": "First time",
+      "histoire": "Its history, where you have been",
+      "langues": "Languages heard here",
+      "an": "Year {annee}",
+      "jour": "day {jour}"
+    },
     "coursConnus": {
       "vide": "Nothing learnt about prices here.",
       "denree": "Good",
@@ -4409,6 +4421,7 @@
       "moeurs": "Customs",
       "unions": "Couples and unions",
       "savoirs": "Knowledge",
+      "langues": "Languages",
       "traces": "Laws and customs",
       "ressources": "Resources",
       "terre": "Land",
@@ -6479,6 +6492,13 @@
         "simpleAide": "Each town has its ways and laws, but nobody judges what your character wears or does.",
         "alive": "Alive",
         "aliveAide": "You see how people dress and what they celebrate. Breaking a custom draws looks, a scandal or the guard, depending on the town."
+      },
+      "vies": {
+        "titre": "People you meet",
+        "figees": "Frozen",
+        "figeesAide": "Nothing happens to them between two visits.",
+        "vivantes": "Living",
+        "vivantesAide": "Their lives move on every season: a famine, a loss, a wedding, a lost position. What your character did to them counts first, and their temperament decides how they behave. When you return to town, you hear what has changed. Takes effect from the next season."
       },
       "personnes": {
         "titre": "Figures of history",

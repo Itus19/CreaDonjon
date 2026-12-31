@@ -118,6 +118,8 @@ import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generate
 import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
+import { LanguageBlock } from "@/components/blocks/LanguageView";
+import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
 import KnownPricesView from "@/components/blocks/KnownPricesView";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import { PlaceFindsBlock, SpeciesBlock } from "@/components/blocks/NatureViews";
@@ -182,6 +184,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   known_prices: "Cours connus",
   species: "Espèce",
   place_finds: "Trouvailles",
+  language: "Langue",
   rooms: "Pièces",
   settlement: "Ville",
   regime: "Régime",
@@ -368,6 +371,9 @@ export function BlockDataEditor({
       return <SpeciesBlock data={block.data as SpeciesBlockData} worldSlug={worldSlug} />;
     case "place_finds":
       return <PlaceFindsBlock data={block.data as PlaceFindsBlockData} worldSlug={worldSlug} />;
+    case "language":
+      // V4-382 : écrit quand le personnage entend une langue ; il se lit, il ne s'édite pas.
+      return <LanguageBlock data={block.data as LanguageBlockData} worldSlug={worldSlug} />;
     case "price_list":
       return <PriceListBlockEditor data={block.data as PriceListBlockData} onChange={(d) => onChange(d)} blockId={block.id} />;
     case "settlement": {

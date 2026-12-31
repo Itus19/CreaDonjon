@@ -28,7 +28,9 @@ import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
+import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
 import { zEtudes, type Etudes } from "./etudesEtat";
+import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { zLanguesDuPersonnage, type LanguesDuPersonnage } from "./languesEtat";
 import { zBruits, type Bruits } from "./bruitsEtat";
 import { zMetier, type Metier } from "./metierEtat";
@@ -608,12 +610,16 @@ export interface SceneState {
   metiers?: Record<string, Metier>;
   /** V4-345 (`specs/societes.md` §8.8) : par personnage, sa leçon, les savoirs et les langues qu'il a appris, ceux qu'il a portés ailleurs. */
   etudes?: Record<string, Etudes>;
+  /** V4-274 — les vies qui avancent (réglage de monde `vies`) ; absent : chacun reste une photographie. */
+  vies?: ViesSuivies;
   langues?: Record<string, LanguesDuPersonnage>;
   bruits?: Bruits;
   /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
   credits?: Record<string, Credit>;
   /** V4-271 : ce que les villes ont relevé du personnage, et qui l'a reçu comme hôte. */
   coutumes?: Record<string, CoutumesDuPersonnage>;
+  /** V4-293 (`specs/societes.md` §12.2) : par personnage, ce qu'il tient et ce qu'il y a décidé ; jamais un compte (`fonctions/`). */
+  fonctions?: Record<string, FonctionTenue[]>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-354 — la compagnie de chaque personnage, quand il en a une (`compagnie.ts`). */
@@ -1051,12 +1057,14 @@ export const zSceneState = z.object({
   devoirs: z.record(z.string(), zDevoirs).optional(),
   metiers: z.record(z.string(), zMetier).optional(),
   etudes: z.record(z.string(), zEtudes).optional(),
+  vies: zViesSuivies.optional(),
   /** V4-375 : les langues de chaque personnage, l'interprète loué, et les villes dont on lui a dit la langue. */
   langues: z.record(z.string(), zLanguesDuPersonnage).optional(),
   /** V4-348 : les bruits lancés dans la partie, avec leur auteur et leur vérité ; jamais envoyé au client. */
   bruits: zBruits.optional(),
   credits: z.record(z.string(), zCredit).optional(),
   coutumes: z.record(z.string(), zCoutumesDuPersonnage).optional(),
+  fonctions: z.record(z.string(), zFonctionsTenues).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-354 : la compagnie de chaque personnage, et les autres. */
@@ -1461,3 +1469,6 @@ export function saisonDeLaSimulation(jour: number, calendar: CalendarConfig): { 
   if (saison === "winter") return { annee, saison: avant <= longueur / 2 ? 0 : 3 };
   return { annee, saison: saison === "spring" ? 0 : saison === "summer" ? 1 : 2 };
 }
+
+/** V4-274 — la scène telle que la base la garde : `zSceneState` la relit entière. */
+export const sceneAGarder = (scene: SceneState): unknown => (scene.vies ? { ...scene, vies: rangerLesVies(scene.vies) } : scene);

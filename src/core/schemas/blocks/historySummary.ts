@@ -256,7 +256,8 @@ export const zHistoryPresent = z.object({
       scholarly: z.array(z.tuple([z.string().min(1).max(60), zRangDePeuple])).max(12),
       /** V4-380 — le rang de la force de chaque langue de `peoples`, et ce qu'on parle dans chaque ville, la première d'abord : `[langues, villes]` ; le groupe sans ville est celui de toutes les villes que la liste ne nomme pas. Absents d'un résumé plus ancien : une ville y parle comme ses peuples. */
       strength: z.array(zRang(FORCES_DE_LANGUE)).max(500).optional(),
-      towns: z.array(z.tuple([z.array(zRangDePeuple).min(1).max(7), z.array(zId).max(5_000)])).max(5_000).optional(),
+      /** V4-382 — en troisième, la part de chaque langue ville par ville, un chiffre chacune (en dixièmes, 9 au plus). Absente d'un groupe d'une seule langue. */
+      towns: z.array(z.tuple([z.array(zRangDePeuple).min(1).max(7), z.array(zId).max(5_000), z.string().regex(/^\d+$/).max(35_000).optional()])).max(5_000).optional(),
       /** V4-381 — les ruines où l'on parlait en dernier autre chose que la langue du peuple que la carte y met : `[langue, villes]`. */
       ruins: z.array(z.tuple([zRangDePeuple, z.array(zId).max(5_000)])).max(500).optional(),
     })

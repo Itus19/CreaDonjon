@@ -30,6 +30,9 @@ import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais 
 import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import { connaitLaSecrete, dangerAnnonce, sourceMarquee } from "@/src/core/rules/languesSecretes";
+import { lesLanguesComptent } from "@/src/core/worldgen/parlers";
+import { MARQUES_DRUIDIQUES_FR } from "@/src/i18n/languesFr";
 import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { betesDuPays, phraseDesTraces, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
@@ -294,6 +297,7 @@ export async function preparerLaRoute(
     return parBout.get(cle) ?? null;
   };
   const faitsImprevus: string[] = [];
+  const druidique = lesLanguesComptent(carte.map.world) && connaitLaSecrete(scene.langues?.[p.pcEntityId], "druidic");
   /** V4-315 — ce que le carnet retiendra du jour. */
   let marque: string | undefined;
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
@@ -306,9 +310,18 @@ export async function preparerLaRoute(
     const tenue = tenueDeLaRoute(bande);
     const pays = betesIci(t, kmFaits);
     const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(tenue ? { tenue } : {}), ...(t.trafic ? { trafic: traficDuJour(t, fin.day, annee) } : {}), passages: passagesDuTroncon(t, fin.day, annee).map((x) => x.genre), ...(pays ? { betes: pays.betes.facteur } : {}) } });
-    if (!tire) return null;
+    if (!tire) {
+      if (druidique && t.kind !== "sea" && sourceMarquee(graine, { cle: cleDeRoute(t), jour: fin.day, heure: fin.hour })) faitsImprevus.push(imprevuDit(MARQUES_DRUIDIQUES_FR.source));
+      return null;
+    }
     const type = typeImprevu(tire.key);
     if (!type) return null;
+    // V4-383 : des marques, gravées par d'autres, préviennent qui lit le druidique.
+    const annonce = druidique ? dangerAnnonce(tire) : null;
+    if (annonce) {
+      faitsImprevus.push(imprevuDit(MARQUES_DRUIDIQUES_FR[annonce]));
+      return null;
+    }
     if (tire.genre === "signe") {
       faitsImprevus.push(imprevuDit((pays ? phraseDesTraces(pays.contree, tire.seed, terreDe(pays.contree)) : null) ?? type.phrase));
       return null;

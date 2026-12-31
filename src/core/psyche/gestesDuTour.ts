@@ -224,6 +224,13 @@ function effetDe(g: GesteLu, s: SituationDuGeste): EffetDeGeste | null {
   return (issue === "reussi" ? regle.reussi : issue === "rate" ? regle.rate : regle.sansJet) ?? null;
 }
 
+/** V4-274 — ce que le personnage vient de prendre à quelqu'un sans être vu : personne ne s'en souvient, mais la chose manque. */
+export function derobesDuTour(s: SituationDuGeste): { id: string; objet: string | null }[] {
+  return lireLesGestes(s.phrase)
+    .filter((g) => (g.geste === "voler" || g.geste === "escroquer") && s.jet?.skill === GESTES_FR[g.geste].test && s.jet?.issue === "reussi")
+    .flatMap((g) => viser(g, s).slice(0, 1).map((id) => ({ id, objet: g.objet })));
+}
+
 /** Ce que les gestes du tour changent chez ceux qui les ont vus. */
 export function gestesDuTour(s: SituationDuGeste): GesteDuTour[] {
   const parId = new Map(s.presents.map((p) => [p.id, p]));

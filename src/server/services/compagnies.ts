@@ -186,7 +186,7 @@ async function lireLesFiches(t: Tour, ids: readonly string[]): Promise<Map<strin
   const life = t.scene.life && t.scene.life.locationId === t.scene.locationId ? t.scene.life : null;
   return new Map(
     fichesDeCondition(ids.map((entityId) => ({ entityId, age: ages.get(entityId) ?? null })), blocs, new Map()).map((f) => {
-      const vu = life ? conditionDuPnj(life, t.jour, f) : null;
+      const vu = life ? conditionDuPnj(life, t.jour, f, t.scene.vies) : null;
       const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.entity_id === f.entityId && b.block_type === "statblock")?.data).data;
       return [
         f.entityId,
