@@ -2242,6 +2242,33 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "vies": {
+      "titre": "Ce qui lui est arrivé",
+      "mjTitre": "Fils de vie (MJ)",
+      "personne": "La partie ne suit encore la vie de personne : cela vient en rencontrant des gens.",
+      "qui": "Personne concernée",
+      "quoi": "Ce qui lui arrive",
+      "texte": "en tes mots (facultatif)",
+      "dit": "le personnage le sait",
+      "cache": "caché",
+      "noter": "noter",
+      "retirer": "retirer",
+      "illisible": "Les fils de vie n'ont pas pu être lus.",
+      "echec": "Le fait n'a pas pu être enregistré.",
+      "sansReponse": "Le serveur n'a pas répondu.",
+      "faits": {
+        "wedding": "des noces",
+        "birth": "une naissance",
+        "bereavement": "un deuil",
+        "illness": "une maladie",
+        "injury": "une blessure",
+        "promotion": "une place meilleure",
+        "ruin": "la ruine",
+        "departure": "un départ",
+        "return": "un retour",
+        "death": "la mort"
+      }
+    },
     "causes": "D'où ça vient : {causes}",
     "questionDuTest": {
       "titre": "Quel test ?",

@@ -50,5 +50,5 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
 
   // Le fond du wiki ne sert pas dans le volet : on ne l'envoie pas.
-  return NextResponse.json({ entity: detail.entity, blocks: detail.blocks, relations: detail.relations, portraitLayout: detail.portraitLayout, npcView: detail.npcView, psycheView: detail.psycheView, lawsView: detail.lawsView, languesView: detail.languesView }, { status: 200 });
+  return NextResponse.json({ entity: detail.entity, blocks: detail.blocks, relations: detail.relations, portraitLayout: detail.portraitLayout, npcView: detail.npcView, psycheView: detail.psycheView, lifeView: detail.lifeView, lawsView: detail.lawsView, languesView: detail.languesView }, { status: 200 });
 }

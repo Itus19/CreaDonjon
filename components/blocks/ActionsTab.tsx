@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import type { ResourcesBlockData } from "@/src/core/schemas/blocks/resources";
@@ -384,15 +385,11 @@ export default function ActionsTab({
   });
 
   const armesTenues = equippedWeapons.flatMap((item) => {
-    const ref = itemRef(item);
-    const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+    const weapon = armeDuSac(weaponByKey, item);
     return weapon ? [weapon] : [];
   });
   const deDuMoine = mainsNues && artsMartiauxPermis(armesTenues) ? mainsNues.de : null;
-  const legeres = equippedWeapons.filter((item) => {
-    const ref = itemRef(item);
-    return ref?.kind === "rule" && weaponByKey[ref.key]?.properties.includes("light") === true;
-  }).length;
+  const legeres = equippedWeapons.filter((item) => armeDuSac(weaponByKey, item)?.properties.includes("light") === true).length;
 
   function geste(g: GesteColonne, delta: number) {
     if ("tracker" in g) onChangeResource(g.tracker, delta);
@@ -421,7 +418,7 @@ export default function ActionsTab({
           armesTenues={equippedWeapons.map((item) => {
             const ref = itemRef(item);
             const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
-            const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+            const weapon = armeDuSac(weaponByKey, item);
             return { id: item.id, nom: nomDeLigne(item, chip), distance: weapon?.isRanged ?? true };
           })}
           armesDuSac={inventaire.flatMap((item) => {
@@ -479,7 +476,7 @@ export default function ActionsTab({
       {/* L'attaque en plus de la propriété Légère se fait avec une AUTRE arme Légère : il en faut deux en main. */}
       {equippedWeapons.map((item) => {
         const ref = itemRef(item);
-        const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+        const weapon = armeDuSac(weaponByKey, item);
         // Botte disponible (V2-G1, retour utilisateur) : purement informatif —
         // annonce que la botte de cette arme est debloquee tant qu'elle reste
         // maitrisee, mais son EFFET (jet, poussee, chute...) reste a resoudre

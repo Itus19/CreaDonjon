@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { rouille } from "@/src/core/butin/objetAssemble";
 import type { Database } from "@/src/types/database";
-import { objetDeMetal } from "@/src/core/rules/armesEtArmures";
+import { objetDeMetal } from "@/src/core/rules/metal";
 import { corrosionApres, objetVisParLesAntennes, type ObjetRongeable } from "@/src/core/rules/declencheursDeMonstre";
 import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { serverRng } from "@/src/server/services/rng";
@@ -23,9 +24,9 @@ type TypedClient = SupabaseClient<Database>;
 export async function objetsRongeablesDe(supabase: TypedClient, entityId: string, rulesetId: string | null, locale: Locale): Promise<{ sac: LoadedInventory; objets: ObjetRongeable[] } | null> {
   const sac = await loadInventory(supabase, entityId);
   if (!sac) return null;
-  // Portés ou tenus (équipés) ; un objet magique (fiche posée, `magic`) n'est pas visé, ni ce qui n'est pas de métal.
+  // Portés ou tenus (équipés) ; un objet magique (fiche posée, `magic`) n'est pas visé, ni ce qui n'est pas de métal, ni (V4-401) une matière qui ne rouille pas.
   const lignes = sac.data.items.flatMap((i) => {
-    if (i.equipped !== true || i.magic || !("ref" in i) || i.ref.kind !== "rule") return [];
+    if (i.equipped !== true || i.magic || !rouille(i) || !("ref" in i) || i.ref.kind !== "rule") return [];
     const metal = objetDeMetal(i.ref.key);
     return metal ? [{ i, key: i.ref.key, metal }] : [];
   });

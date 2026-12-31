@@ -2241,6 +2241,33 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "vies": {
+      "titre": "What happened to them",
+      "mjTitre": "Life threads (GM)",
+      "personne": "The game follows nobody's life yet: that comes with meeting people.",
+      "qui": "Person concerned",
+      "quoi": "What happens to them",
+      "texte": "in your words (optional)",
+      "dit": "the character knows",
+      "cache": "hidden",
+      "noter": "add",
+      "retirer": "remove",
+      "illisible": "The life threads could not be read.",
+      "echec": "The fact could not be saved.",
+      "sansReponse": "The server did not answer.",
+      "faits": {
+        "wedding": "a wedding",
+        "birth": "a birth",
+        "bereavement": "a bereavement",
+        "illness": "an illness",
+        "injury": "an injury",
+        "promotion": "a better position",
+        "ruin": "ruin",
+        "departure": "a departure",
+        "return": "a return",
+        "death": "death"
+      }
+    },
     "causes": "Where it comes from: {causes}",
     "questionDuTest": {
       "titre": "Which check?",

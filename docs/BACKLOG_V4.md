@@ -394,7 +394,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☑ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
 | [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
-| [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☐ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
+| [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 | [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
@@ -438,7 +438,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-389](backlog-v4/15-la-plume-du-moteur/389-ecrire-les-tournures-de-l-intime.md) | ☐ | Fable | sans | Écrire les tournures de l'intime, aux trois tons | — |
 | [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☑ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-400](backlog-v4/17-le-butin-assemble/400-concevoir-le-butin-assemble.md) | ☑ | Fable | sans | Concevoir le butin assemblé : base, matière, facture, propriétés, provenance | — |
-| [V4-401](backlog-v4/17-le-butin-assemble/401-la-recette-sur-la-ligne-du-sac.md) | ☐ | Opus | sans | Un objet a une matière et une facture, et ça se sent en jeu | — |
+| [V4-401](backlog-v4/17-le-butin-assemble/401-la-recette-sur-la-ligne-du-sac.md) | ☑ | Opus | sans | Un objet a une matière et une facture, et ça se sent en jeu | — |
 | [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☐ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
 | [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☐ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
 | [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☐ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
