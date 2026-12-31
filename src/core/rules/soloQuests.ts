@@ -1,3 +1,4 @@
+import { EFFECTIF_MIN, pertesEnAttente, type Pertes } from "../worldgen/history/sim/territoires";
 import type { QuestBlockData, QuestCheck, QuestGrant, QuestObjective, QuestReward } from "../schemas/blocks/quest";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
 import type { GameTime } from "./scene";
@@ -230,9 +231,14 @@ export interface ContexteDEtape {
   menacesDetruites: ReadonlySet<number>;
   /** Les graines des intrigues déjouées, ou privées de qui les menait. */
   intriguesDejouees: ReadonlySet<number>;
+  /** V4-353 : ce que le personnage a fait aux bandes, qui attend le pas annuel de l'histoire. */
+  pertesDesBandes: readonly Pertes[];
+  /** V4-353 : la ville où il se trouve (sa page) ; `null` sur la route. */
+  ville: string | null;
+  jour: number;
 }
 
-export const RIEN_A_CONSTATER: ContexteDEtape = { objets: [], morts: new Set(), lieux: [], parleA: new Set(), dons: [], menacesDetruites: new Set(), intriguesDejouees: new Set() };
+export const RIEN_A_CONSTATER: ContexteDEtape = { objets: [], morts: new Set(), lieux: [], parleA: new Set(), dons: [], menacesDetruites: new Set(), intriguesDejouees: new Set(), pertesDesBandes: [], ville: null, jour: 0 };
 
 const nommeDans = (objet: string, voulu: string) => cle(objet).includes(cle(voulu));
 
@@ -256,13 +262,21 @@ function estConstate(o: QuestObjective, c: QuestCheck, giverId: string | null, c
       return ctx.menacesDetruites.has(c.seed);
     case "intrigue_foiled":
       return ctx.intriguesDejouees.has(c.seed);
+    case "band_broken": {
+      const { effectif, chefsTues } = pertesEnAttente(c.band, c.strength, ctx.pertesDesBandes);
+      return chefsTues > 0 || effectif < EFFECTIF_MIN;
+    }
+    case "convoy_arrived":
+      return ctx.ville === c.entity_id;
+    case "guard_held":
+      return ctx.ville === c.entity_id && ctx.jour >= c.day;
   }
 }
 
 /**
  * V4-24 — Les étapes que les faits de ce tour cochent, jamais la parole du
  * récit. Dans l'ordre de la quête, avec deux règles :
- * - « revenir en parler à Mira » attend que ce que le moteur vérifie avant soit
+ * - « revenir en parler à Mira », ou revenir en ville rendre compte, attend que ce que le moteur vérifie avant soit
  *   fait : saluer Mira en partant ne rend pas compte ;
  * - une fin emporte le chemin : l'objet remis a forcément été trouvé, et une
  *   affaire finie n'a plus d'étapes ouvertes avant elle.
@@ -280,7 +294,7 @@ export function etapesConstatees(data: QuestBlockData, ctx: ContexteDEtape): str
     const c = o.check;
     if (o.done || !c || !estConstate(o, c, data.giver?.kind === "entity" ? data.giver.id : null, ctx)) return;
     const avant = data.objectives.slice(0, i);
-    if (c.kind === "talked_to" && avant.some((x) => x.check && !faites.has(x.id))) return;
+    if ((c.kind === "talked_to" || c.kind === "convoy_arrived") && avant.some((x) => x.check && !faites.has(x.id))) return;
     if (c.kind === "threat_destroyed" || c.kind === "intrigue_foiled") avant.forEach(cocher);
     if (c.kind === "item_given") avant.filter((x) => x.check?.kind === "have_item" && nommeDans(x.check.name, c.name)).forEach(cocher);
     cocher(o);

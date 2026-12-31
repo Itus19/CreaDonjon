@@ -42,6 +42,7 @@ const DORES: [FaitADire, string][] = [
   [{ sorte: "edits_expliques", texte: "Le sel est taxé." }, "On lui dit aussi ce que l'État règle du commerce. Le sel est taxé."],
   [{ sorte: "entendu", acteur: yse, texte: "On a crié au marché." }, "Le personnage surprend ces mots, qu'Ysé dit à d'autres : « On a crié au marché. »"],
   [{ sorte: "quete_offerte", acteur: yse, moyen: quete, texte: "Aller voir ; Revenir" }, "Ysé confie une tâche au personnage, « Le puits » : Aller voir ; Revenir. La carte de la quête attend la réponse : le personnage n'a encore rien accepté, et aucune somme n'est dite."],
+  [{ sorte: "guilde", texte: "Le personnage reçoit sa plaque." }, "Le personnage reçoit sa plaque."],
   [{ sorte: "annonce_lue", moyen: quete, texte: "Aller voir ; Revenir" }, "Le personnage lit une annonce, « Le puits » : Aller voir ; Revenir. La carte de la quête attend la réponse : rien n'est encore accepté."],
   [{ sorte: "refus_de_confier", acteur: yse }, "Ysé ne veut rien confier au personnage."],
   [{ sorte: "rien_a_confier", acteur: yse }, "Ysé n'a pas de tâche à confier au personnage aujourd'hui."],

@@ -163,7 +163,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-350](350-le-logement.md) | ☑ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
 | [V4-351](351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☑ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
 | [V4-352](352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☑ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
-| [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
+| [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☑ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
 | [V4-354](354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
 | [V4-355](355-la-guilde-en-jeu.md) | ☐ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
 | [V4-356](356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☐ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |

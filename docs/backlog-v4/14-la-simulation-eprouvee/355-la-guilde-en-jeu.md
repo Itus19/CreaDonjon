@@ -11,6 +11,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 4. Le réglage `guilde` : l'écran est fait (V4-277, V4-352) ; reste ce que `mercenary` change en jeu (spec §11.3).
 5. Les trois jeux de libellés de rang.
 6. Là où le pouvoir interdit la guilde (`statutDansLEtat`, V4-352), l'histoire a fermé la maison : ce qu'il en reste se lit ici, un panneau sous le manteau (spec §11.2).
+7. Laissé par V4-353 : appliquer `droitsDuRang` (la porte sans taxe, le crédit au coffre, le lit à la salle, le rachat des dépouilles), et le choix du jeu de libellés.
 
 Esquisses d'abord (trois propositions), puis l'esquisse recommandée est codée sans attendre. Catalogue de l'interface mis à jour. Jamais d'émoji.
 

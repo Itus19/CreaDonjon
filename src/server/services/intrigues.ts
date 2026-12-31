@@ -1644,6 +1644,29 @@ export async function contrecarrerIntrigueDeQuete(
   return true;
 }
 
+/** Note sur l'intrigue la quête qui en est née : elle n'en ouvre qu'une. Relevé pour « Annuler ce tour ». */
+async function noterLaQuete(supabase: TypedClient, p: { sessionId: string; callerId: string }, row: BlockRow, data: IntrigueState, questBlockId: string): Promise<void> {
+  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data });
+  const saved = await updateBlockContent(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: { ...data, questBlockId },
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Quête née d'une intrigue non notée sur son bloc", row.id, saved.reason);
+}
+
+/** V4-353 — la quête qu'un tableau vient d'offrir sur cette intrigue. Coût : une lecture, une écriture. */
+export async function lierLIntrigue(supabase: TypedClient, p: { worldId: string; sessionId: string; callerId: string; seed: number; questBlockId: string }): Promise<void> {
+  for (const row of await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue")) {
+    const lue = zIntrigueBlockData.safeParse(row.data);
+    if (lue.success && lue.data.seed === p.seed && lue.data.status === "active" && !lue.data.questBlockId) return noterLaQuete(supabase, p, row, lue.data, p.questBlockId);
+  }
+}
+
 /**
  * V3.2-112 — Le personnage vient de découvrir l'indice d'une intrigue : le
  * moteur ouvre une offre de quête liée, une annonce sans donneur
@@ -1685,17 +1708,7 @@ export async function ouvrirQuetesDIntrigue(
       console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
       continue;
     }
-    await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
-    const saved = await updateBlockContent(supabase, {
-      id: row.id,
-      expectedVersion: row.version,
-      display: row.display,
-      data: { ...parsed.data, questBlockId: offre.blockId },
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      changedBy: p.callerId,
-    });
-    if (!saved.ok) console.error("Quête née d'une intrigue non notée sur son bloc", row.id, saved.reason);
+    await noterLaQuete(supabase, p, row, parsed.data, offre.blockId);
     facts.push(faitDePiste(offre.title));
   }
   // V4-240 : un indice qui n'est d'aucune intrigue est peut-être celui d'une menace.
@@ -1759,17 +1772,7 @@ export async function demanderDeLAide(
     console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
     return null;
   }
-  await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
-  const saved = await updateBlockContent(supabase, {
-    id: row.id,
-    expectedVersion: row.version,
-    display: row.display,
-    data: { ...parsed.data, questBlockId: offre.blockId },
-    visibilityLevel: "gm",
-    visibilityScopeId: null,
-    changedBy: p.callerId,
-  });
-  if (!saved.ok) console.error("Demande d'aide non notée sur le bloc de l'intrigue", row.id, saved.reason);
+  await noterLaQuete(supabase, p, row, parsed.data, offre.blockId);
   return { donneur: seeker.npcName, title: offre.title, etapes: offre.etapes };
 }
 

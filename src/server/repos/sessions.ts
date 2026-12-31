@@ -131,16 +131,16 @@ export async function listJournalDesQuetes(supabase: TypedClient, sessionId: str
     const requete = supabase
       .from("session_events")
       .select(
-        "id, session_id, seq, kind, actor, actor_user_id, created_at, quest_offer:payload->quest_offer, quest_change:payload->quest_change, quest_negotiation:payload->quest_negotiation, undo_turn:payload->undo_turn"
+        "id, session_id, seq, kind, actor, actor_user_id, created_at, quest_offer:payload->quest_offer, quest_change:payload->quest_change, quest_negotiation:payload->quest_negotiation, guild_change:payload->guild_change, undo_turn:payload->undo_turn"
       )
       .eq("session_id", sessionId)
       .in("kind", ["world_update", "system"])
-      .or("payload->quest_offer.not.is.null,payload->quest_change.not.is.null,payload->quest_negotiation.not.is.null,payload->undo_turn.not.is.null");
+      .or("payload->quest_offer.not.is.null,payload->quest_change.not.is.null,payload->quest_negotiation.not.is.null,payload->guild_change.not.is.null,payload->undo_turn.not.is.null");
     const { data, error } = await (apres === null ? requete.gte("seq", depuis) : requete.gt("seq", apres)).order("seq", { ascending: true }).limit(PAGE);
     if (error) throw new Error(error.message);
     return data;
   });
-  return lignes.map(({ quest_offer, quest_change, quest_negotiation, undo_turn, ...e }) => ({ ...e, payload: sansLesVides({ quest_offer, quest_change, quest_negotiation, undo_turn }) }));
+  return lignes.map(({ quest_offer, quest_change, quest_negotiation, guild_change, undo_turn, ...e }) => ({ ...e, payload: sansLesVides({ quest_offer, quest_change, quest_negotiation, guild_change, undo_turn }) }));
 }
 
 /** Les champs présents seulement : l'absent d'un événement revient `null` d'une lecture champ par champ. */

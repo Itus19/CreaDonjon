@@ -1,6 +1,9 @@
 import "server-only";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { splitCp } from "@/src/core/rules/tradeIntent";
+import { afficheDeLaQuete, afficheDeLOffre, echeanceDe, suiteAuRegistre, type AfficheAuJournal } from "@/src/core/rules/registreDeGuilde";
+import { RANGS } from "@/src/core/rules/rangs";
+import { GUILDE_FR, nomDuRang } from "@/src/i18n/tableauFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { phraseDeLaPromesse } from "@/src/i18n/maisonFr";
 import { lireLaBourseDuDonneur, payerOuDevoir } from "@/src/server/services/recompenseDue";
@@ -84,6 +87,14 @@ export type OffreDeQuete = { kind: "nouvelle"; quete: NouvelleQueteProposee } | 
 /** V3.2-116 — la graine d'une quête dans une partie : son titre (unique dans le monde, `deja_connue`). Même quête, même budget. */
 const graineDeQuete = (campaignId: string, title: string) => deriveSeed(0, campaignId, normalizeForMatching(title.trim()));
 
+/** V4-353 — ce que le tableau d'une maison ajoute à une offre : ce qui va au journal, et la somme affichée, en pièces d'or. */
+export interface OffreAffichee {
+  guilde: AfficheAuJournal;
+  primePo: number;
+  /** Ce que la carte dit de la récompense : la somme, le rang, la caution, le délai. */
+  surLaCarte: string;
+}
+
 export type OffrirQueteResultat = { ok: true; blockId: string; title: string; etapes: string[] } | { ok: false; raison: RefusDeQuete | "interdit" | "sans_scene" | "introuvable" | "donneur_non_ancre" };
 
 export const journal = (rows: Awaited<ReturnType<typeof listJournalDesQuetes>>): JournalEvent[] =>
@@ -101,7 +112,7 @@ async function niveauDuPersonnage(supabase: TypedClient, entityId: string): Prom
   return Math.max(1, parsed?.success ? parsed.data.classes.reduce((s, c) => s + c.level, 0) : 1);
 }
 
-async function ecrireEvenement(supabase: TypedClient, params: { sessionId: string; callerId: string; actor: "system" | "player"; payload: Record<string, unknown> }): Promise<string> {
+export async function ecrireEvenement(supabase: TypedClient, params: { sessionId: string; callerId: string; actor: "system" | "player"; payload: Record<string, unknown> }): Promise<string> {
   const event = await insertSessionEvent(supabase, {
     sessionId: params.sessionId,
     seq: await nextEventSeq(supabase, params.sessionId),
@@ -127,7 +138,7 @@ async function ecrireEvenement(supabase: TypedClient, params: { sessionId: strin
  */
 export async function offrirQuete(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete; /** Le nom sous lequel le personnage connaît qui la confie ; sinon celui de sa fiche. */ nomDuDonneur?: string }
+  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete; /** Le nom sous lequel le personnage connaît qui la confie ; sinon celui de sa fiche. */ nomDuDonneur?: string; affiche?: OffreAffichee }
 ): Promise<OffrirQueteResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
   const scene = await getSceneState(supabase, params.campaignId);
@@ -169,10 +180,10 @@ export async function offrirQuete(
   }
 
   // V3.2-116 : le budget du donneur, tiré une fois. Une annonce affiche sa somme ; un donneur la garde secrète, à négocier.
-  const budget = budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
+  const budget = params.affiche?.primePo ?? budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
   const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.playerEntityId));
   const brute = construireQueteProposee(valide, { giverId, rewards: xp, newId: () => crypto.randomUUID() });
-  const data = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget) : brute;
+  const data = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget > 0 ? budget : null) : brute;
   const entity = await createEntity(supabase, { worldId: params.worldId, createdBy: params.callerId, name: valide.title, entityKind: "quest", aliases: [] });
   const cree = await createBlock(supabase, { entityId: entity.id, blockType: "quest", label: valide.title, visibilityLevel: "public", visibilityScopeId: null, createdBy: params.callerId });
   if (!cree.ok) return { ok: false, raison: "interdit" };
@@ -205,7 +216,7 @@ export async function offrirQuete(
 /** La carte de l'offre dans le fil : ce que la personne qui joue lit avant de répondre. La quête entre au Wiki, elle en a entendu parler. */
 async function poserLaCarte(
   supabase: TypedClient,
-  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData; budget: number; stakes: QuestStakes; nomDuDonneur?: string }
+  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData; budget: number; stakes: QuestStakes; nomDuDonneur?: string; affiche?: OffreAffichee }
 ): Promise<void> {
   const giverId = params.data.giver?.kind === "entity" ? params.data.giver.id : null;
   const [giver] = giverId && !params.nomDuDonneur ? await listEntitiesByIds(supabase, [giverId]) : [];
@@ -221,17 +232,18 @@ async function poserLaCarte(
         title: params.title,
         giver_name: giverId ? (params.nomDuDonneur ?? giver?.name ?? null) : null,
         objectives: params.data.objectives.map((o) => o.text),
-        reward_text: recompenses.length > 0 ? recompenses.join(" · ") : null,
+        reward_text: params.affiche ? params.affiche.surLaCarte : recompenses.length > 0 ? recompenses.join(" · ") : null,
         // V3.2-116 — secret du MJ : ce que le donneur peut payer. Le fil ne le lit jamais (`mapQuestOffer`).
         budget_po: params.budget,
         stakes: params.stakes,
+        ...(params.affiche ? { guild: params.affiche.guilde } : {}),
       },
     },
   });
   await discoverEntity(supabase, { campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, level: "known", sourceEventId: params.sessionEventId });
 }
 
-export type ReponseResultat = { ok: true; fait: string } | { ok: false; raison: "interdit" | "aucune_offre" | "pas_en_attente" | "conflit" };
+export type ReponseResultat = { ok: true; fait: string; suites?: string[] } | { ok: false; raison: "interdit" | "aucune_offre" | "pas_en_attente" | "conflit" };
 
 /**
  * La personne qui joue répond à une offre : par le bouton de la carte
@@ -240,15 +252,19 @@ export type ReponseResultat = { ok: true; fait: string } | { ok: false; raison: 
  * le changement entre dans ce tour, et « Annuler ce tour » le défait.
  * Rend le fait que la narration reçoit.
  *
+ * V4-353 : une affiche demande sa caution ; sans elle, la quête n'est pas
+ * confiée et l'offre attend toujours.
+ *
  * Coût : la campagne, le journal de la séance, le bloc ; une écriture du
- * bloc pour une acceptation ; un événement.
+ * bloc pour une acceptation ; un événement ; pour une affiche, le sac.
  */
 export async function repondreAOffreDeQuete(
   supabase: TypedClient,
-  params: { campaignId: string; sessionId: string; callerId: string; decision: "accept" | "refuse"; blockId: string | null }
+  params: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; decision: "accept" | "refuse"; blockId: string | null }
 ): Promise<ReponseResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
-  const enAttente = offresEnAttente(journal(await listJournalDesQuetes(supabase, params.sessionId)));
+  const events = journal(await listJournalDesQuetes(supabase, params.sessionId));
+  const enAttente = offresEnAttente(events);
   const offre = params.blockId ? enAttente.find((o) => o.blockId === params.blockId) : enAttente.at(-1);
   if (!offre) return { ok: false, raison: "aucune_offre" };
 
@@ -258,17 +274,33 @@ export async function repondreAOffreDeQuete(
   const reponse = repondreALOffre(avant.data, params.decision);
   if (!reponse.ok) return reponse;
 
+  const affiche = params.decision === "accept" ? afficheDeLOffre(events, bloc.id) : null;
+  const caution = affiche?.deposit_cp ?? 0;
+  const suites: string[] = [];
+  if (affiche && (caution > 0 || affiche.entrusts)) {
+    // La caution sort et l'objet confié entre d'un seul geste : jamais l'un sans l'autre.
+    const depot = await echanger(supabase, params, { give: enMonnaie(caution), receive: affiche.entrusts ? [{ kind: "item", item: { label: affiche.entrusts }, qty: 1 }] : [] });
+    if (depot === "court") return { ok: true, fait: dire({ sorte: "guilde", texte: GUILDE_FR.cautionManque(formatCpFr(caution)) }) };
+    if (depot === "raté") return { ok: false, raison: "conflit" };
+    if (caution > 0) suites.push(dire({ sorte: "guilde", texte: GUILDE_FR.caution(formatCpFr(caution)) }));
+    if (affiche.entrusts) suites.push(dire({ sorte: "guilde", texte: GUILDE_FR.pli(affiche.entrusts) }));
+  }
+
   if (params.decision === "accept") {
+    const echeance = affiche ? echeanceDe(affiche) : undefined;
     const ecrit = await updateBlockContent(supabase, {
       id: bloc.id,
       expectedVersion: bloc.version,
       display: bloc.display,
-      data: reponse.data,
+      data: echeance ? { ...reponse.data, deadline: echeance } : reponse.data,
       visibilityLevel: bloc.visibility_level,
       visibilityScopeId: bloc.visibility_scope_id,
       changedBy: params.callerId,
     });
-    if (!ecrit.ok) return { ok: false, raison: ecrit.reason === "forbidden" ? "interdit" : "conflit" };
+    if (!ecrit.ok) {
+      if (caution > 0) await echanger(supabase, params, { give: [], receive: enMonnaie(caution) });
+      return { ok: false, raison: ecrit.reason === "forbidden" ? "interdit" : "conflit" };
+    }
   }
 
   const title = offre.title || ((bloc.display as { label?: string } | null)?.label ?? "");
@@ -279,11 +311,50 @@ export async function repondreAOffreDeQuete(
     actor: "player",
     payload: {
       note: acceptee ? `Quête acceptée : ${title}` : `Quête refusée : ${title}`,
-      quest_change: { block_id: bloc.id, entity_id: bloc.entity_id, title, from: avant.data.state, to: reponse.data.state, decision: acceptee ? "accepted" : "refused" },
+      quest_change: { block_id: bloc.id, entity_id: bloc.entity_id, title, from: avant.data.state, to: reponse.data.state, decision: acceptee ? "accepted" : "refused", ...(affiche ? { guild: affiche } : {}) },
       ...(acceptee ? { quest_before: { block_id: bloc.id, data: avant.data } } : {}),
     },
   });
-  return { ok: true, fait: dire({ sorte: acceptee ? "quete_acceptee" : "quete_refusee", moyen: { cle: "", nom: title } }) };
+  return { ok: true, fait: dire({ sorte: acceptee ? "quete_acceptee" : "quete_refusee", moyen: { cle: "", nom: title } }), ...(suites.length > 0 ? { suites } : {}) };
+}
+
+const enMonnaie = (cp: number) => splitCp(cp).map((c) => ({ kind: "coins" as const, coin: c.coin, amount: c.amount }));
+
+/** Un échange avec le sac du personnage : `court`, il n'a pas de quoi. */
+async function echanger(supabase: TypedClient, p: { campaignId: string; callerId: string; playerEntityId: string }, trade: Parameters<typeof applyTrade>[1]["trade"]): Promise<"fait" | "court" | "raté"> {
+  const system = await readCurrencySystemForEntity(supabase, { entityId: p.playerEntityId, campaignId: p.campaignId });
+  const res = await applyTrade(supabase, { entityId: p.playerEntityId, trade, actorUserId: p.callerId, system });
+  if ("missing" in res) return "court";
+  if (!("error" in res)) return "fait";
+  console.error("Échange de quête non fait", res.error);
+  return "raté";
+}
+
+/**
+ * V4-353 — l'issue d'une quête prise au tableau, vue du comptoir : la caution
+ * rendue ou perdue, le rang gagné, l'épreuve qui s'ouvre, la mise à l'épreuve.
+ * Le rang n'est écrit nulle part : il se relit du journal. Une quête qui ne
+ * vient pas d'un tableau ne dit rien.
+ *
+ * Coût : le journal des quêtes, à la fin d'une quête seulement ; le sac pour rendre une caution.
+ */
+async function issueAuComptoir(
+  supabase: TypedClient,
+  p: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; blockId: string; to: "succeeded" | "failed" | "abandoned"; /** Lu avant que l'issue ne soit écrite. */ events: readonly JournalEvent[] }
+): Promise<{ rendu: string | null; suites: string[] }> {
+  const affiche = afficheDeLaQuete(p.events, p.blockId);
+  if (!affiche) return { rendu: null, suites: [] };
+  const caution = affiche.deposit_cp > 0 ? formatCpFr(affiche.deposit_cp) : null;
+  const reussie = p.to === "succeeded";
+  const rendu = caution && reussie && (await echanger(supabase, p, { give: [], receive: enMonnaie(affiche.deposit_cp) })) === "fait" ? GUILDE_FR.cautionRendue(caution) : null;
+  const { avant, apres } = suiteAuRegistre(p.events, p.playerEntityId, p);
+  const textes = [
+    ...(caution && !reussie ? [GUILDE_FR.cautionPerdue(caution)] : []),
+    ...(apres.rang > avant.rang ? [GUILDE_FR.monte(nomDuRang(RANGS[apres.rang]!.cle))] : []),
+    ...(apres.epreuveOuverte !== null && apres.epreuveOuverte !== avant.epreuveOuverte ? [GUILDE_FR.epreuve(nomDuRang(RANGS[apres.epreuveOuverte]!.cle))] : []),
+    ...(apres.aLEpreuve && !avant.aLEpreuve ? [GUILDE_FR.aLEpreuve] : []),
+  ];
+  return { rendu, suites: textes.map((texte) => dire({ sorte: "guilde", texte })) };
 }
 
 /** Y a-t-il une offre en attente ? Lu seulement quand la phrase ressemble à une réponse : une lecture du journal. */
@@ -407,7 +478,7 @@ async function remettreLesRecompenses(supabase: TypedClient, params: { campaignI
   return remis;
 }
 
-export type EtapeResultat = { ok: true; fait: string; reussie: boolean } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" | "conflit" };
+export type EtapeResultat = { ok: true; fait: string; reussie: boolean; /** V4-353 : ce que la guilde en dit. */ suites?: string[] } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" | "conflit" };
 
 /**
  * V3.2-95, V4-24 — coche des étapes d'une quête : le moteur vient d'en
@@ -427,6 +498,7 @@ export async function cocherDansLaQuete(
   const cochee = cocherEtapes(quete.data, params.objectiveIds);
   if (!cochee.ok) return cochee;
   const title = titreDe(quete.bloc);
+  const events = cochee.reussie ? journal(await listJournalDesQuetes(supabase, params.sessionId)) : [];
   const faites = quete.data.objectives.filter((o) => params.objectiveIds.includes(o.id)).map((o) => o.text);
   const ecrit = await changerLaQuete(supabase, {
     sessionId: params.sessionId,
@@ -446,7 +518,9 @@ export async function cocherDansLaQuete(
   const remis = await remettreLesRecompenses(supabase, commun);
   const cadeau = await offrirUnCadeau(supabase, commun);
   if (cadeau) remis.push(cadeau);
-  return { ok: true, fait: dire({ sorte: "quete_reussie", moyen: { cle: "", nom: title }, ...(remis.length > 0 ? { texte: remis.join(", ") } : {}) }), reussie: true };
+  const { rendu, suites } = await issueAuComptoir(supabase, { ...params, blockId: quete.bloc.id, to: "succeeded", events });
+  if (rendu) remis.push(rendu);
+  return { ok: true, fait: dire({ sorte: "quete_reussie", moyen: { cle: "", nom: title }, ...(remis.length > 0 ? { texte: remis.join(", ") } : {}) }), reussie: true, ...(suites.length > 0 ? { suites } : {}) };
 }
 
 /**
@@ -459,8 +533,8 @@ export async function cocherDansLaQuete(
  */
 export async function abandonnerQueteParLaPhrase(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; phrase: string }
-): Promise<{ ok: true; fait: string } | { ok: false; raison: "interdit" | "aucune_visee" | "conflit" }> {
+  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; phrase: string }
+): Promise<{ ok: true; fait: string; suites?: string[] } | { ok: false; raison: "interdit" | "aucune_visee" | "conflit" }> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
   const enCours = await quetesEnCours(supabase, params.worldId);
   const blockId = queteVisee(
@@ -471,8 +545,12 @@ export async function abandonnerQueteParLaPhrase(
   const abandon = quete ? abandonnerQuete(quete.data) : null;
   if (!quete || !abandon?.ok) return { ok: false, raison: "aucune_visee" };
   const title = titreDe(quete.bloc);
+  const events = journal(await listJournalDesQuetes(supabase, params.sessionId));
   const ecrit = await changerLaQuete(supabase, { sessionId: params.sessionId, callerId: params.callerId, actor: "player", bloc: quete.bloc, avant: quete.data, apres: abandon.data, note: `Quête abandonnée : ${title}` });
-  return ecrit ? { ok: true, fait: dire({ sorte: "quete_abandonnee", moyen: { cle: "", nom: title } }) } : { ok: false, raison: "conflit" };
+  if (!ecrit) return { ok: false, raison: "conflit" };
+  const fait = dire({ sorte: "quete_abandonnee", moyen: { cle: "", nom: title } });
+  const { suites } = await issueAuComptoir(supabase, { ...params, blockId: quete.bloc.id, to: "abandoned", events });
+  return { ok: true, fait, ...(suites.length > 0 ? { suites } : {}) };
 }
 
 /**
@@ -483,7 +561,7 @@ export async function abandonnerQueteParLaPhrase(
  * Coût, à chaque tour : les quêtes du monde (une requête). Seulement s'il
  * y en a en cours : la scène (l'heure), et l'état de jeu de chaque donneur.
  */
-export async function constaterLesEchecs(supabase: TypedClient, params: { worldId: string; campaignId: string; sessionId: string; callerId: string }): Promise<string[]> {
+export async function constaterLesEchecs(supabase: TypedClient, params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string }): Promise<string[]> {
   const enCours = await quetesEnCours(supabase, params.worldId);
   if (enCours.length === 0) return [];
   const scene = await getSceneState(supabase, params.campaignId);
@@ -495,6 +573,7 @@ export async function constaterLesEchecs(supabase: TypedClient, params: { worldI
     const raison = maintenant ? echecDeLaQuete(quete.data, { donneurMort, maintenant }) : donneurMort ? "donneur_mort" : null;
     if (!raison) continue;
     const title = titreDe(quete.bloc);
+    const events = journal(await listJournalDesQuetes(supabase, params.sessionId));
     const ecrit = await changerLaQuete(supabase, {
       sessionId: params.sessionId,
       callerId: params.callerId,
@@ -505,8 +584,10 @@ export async function constaterLesEchecs(supabase: TypedClient, params: { worldI
       note: `Quête échouée : ${title}`,
       detail: { reason: raison },
     });
-    if (ecrit) faits.push(dire({ sorte: raison === "donneur_mort" ? "quete_perdue_donneur_mort" : "quete_perdue_delai", moyen: { cle: "", nom: title } }));
-    else console.error("Échec de quête non écrit (conflit)", quete.bloc.id);
+    if (ecrit) {
+      faits.push(dire({ sorte: raison === "donneur_mort" ? "quete_perdue_donneur_mort" : "quete_perdue_delai", moyen: { cle: "", nom: title } }));
+      faits.push(...(await issueAuComptoir(supabase, { ...params, blockId: quete.bloc.id, to: "failed", events })).suites);
+    } else console.error("Échec de quête non écrit (conflit)", quete.bloc.id);
   }
   return faits;
 }

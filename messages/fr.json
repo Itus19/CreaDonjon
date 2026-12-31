@@ -2784,6 +2784,13 @@
       "nonApplique": "Non appliqué : {raison}",
       "voirChangements": "Voir dans l'onglet Changements"
     },
+    "guilde": {
+      "rangs": {
+        "letters": { "rank_1": "E", "rank_2": "D", "rank_3": "C", "rank_4": "B", "rank_5": "A", "rank_6": "S", "rank_7": "SS" },
+        "metals": { "rank_1": "Fer", "rank_2": "Cuivre", "rank_3": "Bronze", "rank_4": "Argent", "rank_5": "Or", "rank_6": "Mithral", "rank_7": "Adamantium" },
+        "names": { "rank_1": "Novice", "rank_2": "Sous serment", "rank_3": "De confiance", "rank_4": "D'expérience", "rank_5": "De maîtrise", "rank_6": "D'exception", "rank_7": "De légende" }
+      }
+    },
     "offreQuete": {
       "titre": "Quête proposée",
       "donneePar": "Confiée par {nom}",

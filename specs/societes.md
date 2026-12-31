@@ -2491,20 +2491,20 @@ Douze genres, fermés. Chacun dit le fait dont il sort et comment le moteur cons
 
 | Genre | Le fait du moteur | Qui paie | Constaté par |
 |---|---|---|---|
-| `bounty_band` une bande sur une route | une bande (V4-216) qui touche la ville | la ville, une guilde marchande | **à créer** `band_broken` |
+| `bounty_band` une bande sur une route | une bande (V4-216) qui touche la ville | la ville, une guilde marchande | `band_broken` |
 | `threat` un fléau, un repaire | une menace active (V4-240), au rang de son étape | la ville (réponse `bounty`), un temple | `threat_destroyed` |
-| `escort` un convoi à mener | un approvisionnement négocié (§3.7), une route peu sûre (V4-289) | qui vend ou qui achète | **à créer** `convoy_arrived` |
+| `escort` un convoi à mener | un approvisionnement négocié (§3.7), une route peu sûre (V4-289) | qui vend ou qui achète | `convoy_arrived` |
 | `survey` un lieu à reconnaître | un lieu d'aventure connu et non visité (V4-43, V4-291) | la guilde, une école, une maison | `reach_location`, puis `talked_to` au retour |
 | `hunt` une bête | une espèce dangereuse du biome (V4-71 à 76), un dégât aux troupeaux | des gens de la terre, pauvrement | `have_item` (la preuve) |
 | `gather` une plante, un minerai, une pièce de bête | une denrée rare ici et présente dans un biome à portée (V4-77 à 81) | un atelier, une personne qui soigne | `item_given` |
 | `missing` une personne disparue | un tort ou une disparition (V4-235, `intrigues/wrongs.ts`) | la maison de la personne | `talked_to`, `reach_location` ou `npc_dead` |
 | `inquiry` une enquête | une intrigue en cours (V3.2-112) dont une victime a les moyens | la victime | `intrigue_foiled` |
 | `delivery` un pli, un objet à porter | un lien entre deux personnes de deux villes (famille, dette, négoce) | l'expéditeur | `item_given` |
-| `guard` une garde à tenir | une foire, un pèlerinage (V4-215), une noce de grande maison | qui reçoit | l'échéance passée sans le tort redouté |
+| `guard` une garde à tenir | une foire, un pèlerinage (V4-215), une noce de grande maison | qui reçoit | `guard_held` |
 | `rescue` une compagnie perdue | une quête prise par une autre compagnie et dont l'échéance est passée sans retour (§11.8) | la guilde | `talked_to` (vivants), ou `have_item` (les plaques) |
 | `call` l'appel d'urgence | une menace à l'étape des routes coupées ou du lieu perdu, un siège, un fléau | la ville ou l'État, sur son trésor | selon le fait ; tous les rangs sont appelés |
 
-Deux vérifications sont à créer (`band_broken`, `convoy_arrived`) ; les autres existent.
+Trois vérifications sont créées par V4-353 : `band_broken`, `convoy_arrived`, et `guard_held` pour la garde (être encore en ville au dernier jour) ; les autres existent.
 
 - **L'échéance** est celle du fait : une menace passe à l'étape suivante à sa date, un convoi part tel jour. Passé ce jour, l'affiche tombe et le monde a continué.
 - **Le prix** est la bourse du commanditaire (§10.5), moins la part de la guilde. Une ville au trésor vide affiche une prime qu'elle ne paiera pas : c'est dit par le registre à qui sait le lire (rang C), et c'est une dette si l'on y va quand même.

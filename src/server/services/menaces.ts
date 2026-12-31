@@ -286,14 +286,22 @@ export async function apresLeCombatDeLaMenace(
 
 type OffreDeMenace = { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string };
 
+const noterLaQuete = (supabase: TypedClient, p: { campaignId: string; sessionId: string; callerId: string }, m: MenaceLue, questBlockId: string) =>
+  ecrireLEtat(supabase, { callerId: p.callerId, block: m.block, state: { ...m.state, questBlockId }, releve: releveDuTour(supabase, p) });
+
+/** V4-353 — la quête qu'un tableau vient d'offrir contre cette menace. Coût : une lecture, une écriture. */
+export async function lierLaMenace(supabase: TypedClient, p: { worldId: string; campaignId: string; sessionId: string; callerId: string; seed: number; questBlockId: string }): Promise<void> {
+  const m = await menaceSansQuete(supabase, p.worldId, p.seed);
+  if (m) await noterLaQuete(supabase, p, m, p.questBlockId);
+}
+
 async function offrirEtNoter(supabase: TypedClient, p: OffreDeMenace, m: MenaceLue, offre: Parameters<typeof offrirQuete>[1]["offre"], nomDuDonneur?: string): Promise<{ title: string; etapes: string[] } | null> {
   const res = await offrirQuete(supabase, { ...p, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}) });
   if (!res.ok) {
     console.warn(`Offre de quête de menace refusée par le moteur (${res.raison})`);
     return null;
   }
-  const releve = releveDuTour(supabase, p);
-  await ecrireLEtat(supabase, { callerId: p.callerId, block: m.block, state: { ...m.state, questBlockId: res.blockId }, releve });
+  await noterLaQuete(supabase, p, m, res.blockId);
   return { title: res.title, etapes: res.etapes };
 }
 
