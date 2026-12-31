@@ -15,6 +15,22 @@ const SECTEUR_FR: Readonly<Record<Secteur, readonly [string, boolean]>> = {
   trade: ["le négoce", false],
 };
 
+/** Le nom d'un secteur, seul, pour un champ. */
+export const NOM_DE_SECTEUR: Readonly<Record<Secteur, string>> = { land: "La terre", wilds: "Le bois, l'eau et la pâture", mines: "Les mines et les carrières", workshops: "Les ateliers", trade: "Le négoce" };
+
+/** Le lien au travail, en deux ou trois mots, pour un champ. */
+export const NOM_DU_LIEN: Readonly<Record<Bond, string>> = {
+  own_account: "à son compte",
+  household: "en famille",
+  bonded: "par la main asservie",
+  tenancy: "à part de fruits",
+  apprenticeship: "en apprentissage",
+  wage: "à gages",
+  putting_out: "à la pièce",
+  cooperative: "en commun",
+  service_due: "en journées dues",
+};
+
 export const OWNER_FR: Readonly<Record<Owner, string>> = {
   self: "à qui y travaille",
   house: "aux maisons",

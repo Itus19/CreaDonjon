@@ -2656,6 +2656,10 @@
       "titre": "Tes devoirs",
       "gestes": { "payer": "Payer", "travailler": "Faire les journées", "servir": "Te présenter", "remplacant": "Payer quelqu'un à ta place", "quitter": "Partir", "engager": "T'engager" }
     },
+    "metier": {
+      "titre": "Ton travail",
+      "gestes": { "embaucher": "T'embaucher", "exercer": "Exercer ton métier", "piece": "Prendre un ouvrage", "commune": "Donner tes journées", "entrer": "Demander l'entrée", "quitter": "Quitter", "secours": "Demander du secours" }
+    },
     "milieux": {
       "titre": "Tes milieux",
       "gestes": {
@@ -4379,6 +4383,11 @@
       "marqueDeLaTerre": "Terre marquée",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
+      "travail": "Travail",
+      "travailAQui": "{secteur} : à qui",
+      "travailComment": "Comment on y travaille",
+      "selonLHistoire": "Selon l'histoire ({valeur})",
+      "secours": "Secours",
       "servitude": "Servitude",
       "classes": "Classes",
       "alliances": "Alliances et ligues",

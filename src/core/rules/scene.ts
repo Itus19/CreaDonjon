@@ -27,6 +27,7 @@ import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "
 import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
+import { zMetier, type Metier } from "./metierEtat";
 import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { zLogis, type Logis } from "../economie/logement";
@@ -598,6 +599,8 @@ export interface SceneState {
   milieux?: Record<string, Milieux>;
   /** V4-342 (`specs/societes.md` §7.8) : par personnage, son impôt, l'appel aux armes, son engagement. */
   devoirs?: Record<string, Devoirs>;
+  /** V4-334 (`specs/societes.md` §5.11) : par personnage, son travail, les métiers et les communes qui l'ont reçu, son dernier secours. */
+  metiers?: Record<string, Metier>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-354 — la compagnie de chaque personnage, quand il en a une (`compagnie.ts`). */
@@ -1033,6 +1036,7 @@ export const zSceneState = z.object({
   logis: z.record(z.string(), zLogis).optional(),
   milieux: z.record(z.string(), zMilieux).optional(),
   devoirs: z.record(z.string(), zDevoirs).optional(),
+  metiers: z.record(z.string(), zMetier).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-354 : la compagnie de chaque personnage, et les autres. */

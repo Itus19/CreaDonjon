@@ -26,7 +26,7 @@ const POUR_QUOI: Readonly<Record<FinancesDeVille["base"], string>> = {
   trades: "pour son métier",
 };
 const EN_QUOI: Readonly<Record<FinancesDeVille["form"], string>> = { coin: "", kind: ", à payer en nature ou pour sa valeur", labour: "" };
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 export function phraseDuPercepteur(f: FinancesDeVille, impot: NonNullable<Devoirs["impot"]>, jour: number): string {
   const delai = `Il a ${pluriel(Math.max(0, impot.limite - jour), "jour")} pour s'en acquitter.`;
