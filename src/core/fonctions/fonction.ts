@@ -1,0 +1,131 @@
+import { z } from "zod";
+import { QUARTIERS } from "../economie/logement";
+
+/**
+ * V4-293 (`specs/societes.md` §12.2, ADR 0213) — une fonction : ce qu'une
+ * personne **tient**, un bien, une affaire, des gens, un corps, une charge.
+ * Neuf, fermées. Ce module dit ce qu'est une fonction et ce qu'on y décide ;
+ * `comptes.ts` la fait tourner, `registre.ts` dit qui la tient.
+ *
+ * Module PUR ; la scène part au navigateur : rien de lourd ici.
+ */
+
+export const FONCTIONS = ["household", "owner", "keeper", "employer", "company", "master", "office", "lord", "ruler"] as const;
+export type GenreDeFonction = (typeof FONCTIONS)[number];
+
+/** Ce qu'on tient au juste, selon le genre : le bien, l'affaire, la charge, le corps. */
+export const OBJETS = {
+  household: ["home"],
+  owner: ["house", "land", "shop", "ship", "herd", "shares"],
+  keeper: ["inn", "store", "workshop"],
+  employer: ["people"],
+  company: ["band"],
+  master: ["guild", "temple", "school", "counter", "refuge"],
+  office: ["judge", "guard", "collector", "council"],
+  lord: ["fief"],
+  ruler: ["state", "regency"],
+} as const satisfies Record<GenreDeFonction, readonly string[]>;
+export type ObjetDe<G extends GenreDeFonction> = (typeof OBJETS)[G][number];
+export type Objet = ObjetDe<GenreDeFonction>;
+
+/** Ce qu'un cran change au compte : la part des recettes, celle des coûts, celle des risques. 1 : rien. */
+export interface EffetDeLevier {
+  recettes?: number;
+  couts?: number;
+  risques?: number;
+}
+type Levier = Readonly<Record<string, EffetDeLevier>>;
+
+/**
+ * Les leviers qui se **règlent**, une liste fermée par fonction ; le premier
+ * cran est ce qui vaut tant qu'on n'a rien décidé. Ce qui se **fait** une fois
+ * (vendre, embaucher, juger, déclarer la guerre) est un geste, pas un réglage :
+ * il vit dans la règle de sa fonction. Les nombres sont des choix maison.
+ */
+export const LEVIERS = {
+  household: {
+    gifts: { none: {}, share: { couts: 1 } },
+  },
+  owner: {
+    use: { let: {}, live: { recettes: 0, risques: 0.5 }, empty: { recettes: 0 } },
+    rent: { usual: {}, low: { recettes: 0.75, risques: 0.5 }, high: { recettes: 1.25, risques: 2 } },
+    upkeep: { usual: {}, none: { couts: 0, risques: 2 }, good: { couts: 1.5, risques: 0.5 } },
+  },
+  keeper: {
+    price: { usual: {}, low: { recettes: 0.9, risques: 0.5 }, high: { recettes: 1.15, risques: 1.75 } },
+    stock: { usual: {}, lean: { recettes: 0.9, couts: 0.6 }, full: { recettes: 1.1, couts: 1.5 } },
+  },
+  employer: {
+    wages: { usual: {}, low: { couts: 0.8, risques: 3 }, high: { couts: 1.2, risques: 0.4 } },
+    conditions: { usual: {}, hard: { recettes: 1.1, risques: 2 }, kind: { recettes: 0.95, risques: 0.5 } },
+  },
+  company: {
+    contracts: { usual: {}, safe: { recettes: 0.7, risques: 0.4 }, bold: { recettes: 1.4, risques: 2 } },
+    split: { equal: {}, leader_double: { risques: 1.25 }, wages: { risques: 1.25 }, common_chest: { risques: 0.75 } },
+  },
+  master: {
+    admission: { usual: {}, open: { recettes: 1.15, risques: 1.25 }, closed: { recettes: 0.85, risques: 1.25 } },
+    dues: { usual: {}, low: { recettes: 0.7, risques: 0.5 }, high: { recettes: 1.3, risques: 2 } },
+  },
+  office: {
+    hand: { fair: {}, lenient: { risques: 1.25 }, harsh: { risques: 1.5 } },
+    favours: { refused: {}, taken: { recettes: 1.3, risques: 3 } },
+  },
+  lord: {
+    local_tax: { usual: {}, low: { recettes: 0.7, risques: 0.4 }, high: { recettes: 1.3, risques: 2.5 } },
+    labour_due: { usual: {}, none: { recettes: 0.9, risques: 0.7 }, heavy: { recettes: 1.1, risques: 1.75 } },
+    guard: { usual: {}, few: { couts: 0.7, risques: 1.5 }, many: { couts: 1.4, risques: 0.7 } },
+  },
+  ruler: {
+    tax: { usual: {}, low: { recettes: 0.7, risques: 0.4 }, high: { recettes: 1.3, risques: 2.5 } },
+    spending: { usual: {}, spare: { couts: 0.7, risques: 1.5 }, generous: { couts: 1.3, risques: 0.6 } },
+  },
+} as const satisfies Record<GenreDeFonction, Readonly<Record<string, Levier>>>;
+
+/** Le cran qui vaut tant qu'on n'a rien décidé : le premier de la liste. */
+export const leviersDe = (genre: GenreDeFonction): Readonly<Record<string, Levier>> => LEVIERS[genre];
+export const cranDe = (f: Pick<Fonction, "genre" | "decisions">, levier: string): string => f.decisions[levier] ?? Object.keys(leviersDe(f.genre)[levier] ?? {})[0] ?? "";
+
+const zDecisions = z.record(z.string().max(20), z.string().max(20));
+
+/** Une fonction, qui que ce soit qui la tienne. */
+export const zFonction = z
+  .object({
+    /** Stable : deux fonctions au même endroit ne se confondent pas. */
+    id: z.string().min(1).max(160),
+    genre: z.enum(FONCTIONS),
+    objet: z.string().min(1).max(20),
+    nom: z.string().min(1).max(120),
+    cityId: z.string().min(1).max(160),
+    quartier: z.enum(QUARTIERS),
+    /** Combien de gens elle compte : les membres, les personnes employées, les familles d'une terre, les âmes d'un fief. */
+    gens: z.number().int().min(0).max(10_000_000),
+    decisions: zDecisions,
+  })
+  .refine((f) => (OBJETS[f.genre] as readonly string[]).includes(f.objet), { message: "ce genre de fonction ne tient pas cela" })
+  .refine((f) => Object.entries(f.decisions).every(([l, c]) => Object.hasOwn(leviersDe(f.genre), l) && Object.hasOwn(leviersDe(f.genre)[l]!, c)), { message: "une décision hors des leviers de la fonction" });
+export type Fonction = z.infer<typeof zFonction>;
+
+/** Combien de saisons valent une année. */
+export const SAISONS_PAR_AN = 4;
+export const JOURS_PAR_SAISON = 90;
+
+/**
+ * Ce que le personnage tient, gardé avec la partie (champ facultatif de la
+ * scène, sans migration ; « Annuler ce tour » le défait). Aucun compte n'est
+ * gardé : ils se recalculent (règle 16). Ce qui reste dû et ce que contient un
+ * coffre ne se recalculent pas : c'est de l'argent, comme une bourse.
+ */
+export const zFonctionTenue = z.object({
+  fonction: zFonction,
+  /** La saison (`année × 4 + saison`) où il l'a prise. */
+  depuis: z.number().int(),
+  /** La prochaine saison à compter : jusque-là, tout est réglé, et il était là. */
+  aCompter: z.number().int(),
+  duCp: z.number().int().min(0),
+  coffreCp: z.number().int().min(0),
+});
+export type FonctionTenue = z.infer<typeof zFonctionTenue>;
+/** Quatre biens au plus (V4-351), et de quoi tenir le reste. */
+export const FONCTIONS_MAX = 20;
+export const zFonctionsTenues = z.array(zFonctionTenue).max(FONCTIONS_MAX);
