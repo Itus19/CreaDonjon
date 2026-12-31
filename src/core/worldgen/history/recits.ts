@@ -123,7 +123,7 @@ const genreDe = (factId: string) => factId.split(":")[0]!;
 const cites = (factId: string) => factId.split(/[:+>]/).slice(2);
 
 const SUJET_DU_GENRE: Readonly<Record<string, SujetDeRecit>> = {
-  war_end: "guerre", town_taken: "guerre", uprising: "guerre", tax_revolt: "guerre", servile_revolt: "guerre",
+  war_end: "guerre", town_taken: "guerre", uprising: "guerre", tax_revolt: "guerre", servile_revolt: "guerre", mutiny: "guerre",
   schism: "foi", state_religion: "foi", faith: "foi",
   epidemic: "fleau", famine: "fleau", drought: "fleau", flood: "fleau", storm: "fleau", earthquake: "fleau", locusts: "fleau", eruption: "fleau", fire: "fleau", exodus: "fleau", ruin: "fleau",
   state_birth: "royaume", abolition: "royaume", servitude_restored: "royaume", state_fall: "royaume", treaty: "royaume", capital_moved: "royaume", refounding: "royaume", independence: "royaume", rallying: "royaume",
@@ -316,6 +316,7 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "rallying": return `${noms.ville(un ?? "")} s'est donné des maîtres`;
     case "state_religion": return `${etat} a changé de foi`;
     case "tax_revolt": return `l'impôt a soulevé le peuple ${deLEtat}`;
+    case "mutiny": return `les soldats ${deLEtat} se sont mutinés pour leur solde`;
     case "servile_revolt": return `les esclaves de ${noms.ville(un ?? "")} se sont soulevés`;
     case "pact_signed": return un === "supply" ? `${leNom(noms.etat(trois ?? ""))} a promis des convois à ${leNom(noms.etat(deux ?? ""))}` : `${leNom(noms.etat(deux ?? ""))} et ${leNom(noms.etat(trois ?? ""))} ${un === "defence" ? "ont juré de se défendre l'un l'autre" : un === "truce" ? "ont juré la trêve" : "se sont donné parole"}`;
     case "pact_broken": return un === "supply" ? `les convois ${deNom(noms.etat(trois ?? ""))} n'arrivent plus chez ${leNom(noms.etat(deux ?? ""))}` : `le pacte ${deNom(noms.etat(deux ?? ""))} et ${deNom(noms.etat(trois ?? ""))} n'a pas tenu`;

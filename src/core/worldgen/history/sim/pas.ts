@@ -38,7 +38,9 @@ import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { lireLaParente, stepParente, travailParente, type TravailParente } from "./parente";
+import { financesInitiales } from "./coffres";
 import { stepEnvers } from "./envers";
+import { compterLesRefugies, depenser } from "./finances";
 import { enversInitial } from "./silence";
 import { foyersInitiaux } from "./foyers";
 import { LOIS_DE_FAMILLE, type LoiDeFamille } from "../../parente";
@@ -168,7 +170,10 @@ export function rappelerLeSouverain(state: WorldSimState, monde: MondeSim, e: nu
   return true;
 }
 
-const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailParente, loiDeSuccession, emit, effets }) => {
+/** V4-341 : un règne qu'un coup de force a fini dit lequel. */
+const renverse = (coup: string | undefined): Cause | undefined => (coup === undefined ? undefined : { kind: "contestation", because: [coup] });
+
+const regnes: Step = (state, year, { world, monde, travailPolitique, travailContestations, travailGuerres, travailParente, loiDeSuccession, emit, effets }) => {
   const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}), ...(monde.parente === "alive" ? { filiation: (i) => lireLaParente(state, monde, travailParente, i, year, travailPolitique.enGuerre).parente.descent } : {}) };
   if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
   const rng = rngOf(world.seed, "regnes", year);
@@ -179,12 +184,12 @@ const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuer
     // V4-220 : un souverain mort en jeu finit son règne ici, par la même porte qu'une mort de l'histoire.
     const tue = effets.souverains.get(e);
     // V4-344 (§8.7) : là où la magie est courante, la cour tente de rappeler son souverain ; la succession ne s'ouvre qu'à l'échec ou au refus.
-    if (s.reignEnd === year && !tue && monde.savoirs === "alive" && rappelerLeSouverain(state, monde, e, year, world.seed)) {
+    if (s.reignEnd === year && !tue && !travailContestations.coups.has(e) && monde.savoirs === "alive" && rappelerLeSouverain(state, monde, e, year, world.seed)) {
       emit({ kind: "ruler_raised", year, stateId: s.id, rulerOrdinal: s.reignOrdinal, siteId: s.capitales.at(-1)![1] }, { kind: "savoir", because: [] });
       continue;
     }
     if (s.reignEnd === year || tue) {
-      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue);
+      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue ?? renverse(travailContestations.coups.get(e)));
       s.reignOrdinal += 1;
       s.reignEnd = null;
       // V4-44 : la loi du royaume dit qui hérite, et ce que cela coûte.
@@ -218,7 +223,9 @@ const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, a
   relierLesGreniers(state, effets.greniers, monde);
 };
 
-const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
+// V4-341 : là où les finances vivent, chaque État tient ses comptes d'après son impôt, son armée et ses postes.
+const economie: Step = (state, year, { monde, travailEconomie, travailPolitique: tp, avecRecoltes, emit }) =>
+  stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes, state.finances ? (e, m) => depenser(state, year, monde, tp, e, m, emit) : undefined);
 
 // V4-214 : ce que le trafic de l'année laisse sur les chemins ; après l'économie (le volume) et la population (les passages).
 const routes: Step = (state, year, { world, monde, travailEconomie, travailPopulation: t, emit }) =>
@@ -381,6 +388,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("moeurs") && monde.parente === "alive") state.foyers = foyersInitiaux(monde.siteIds.length);
   if (actives.has("politique") && monde.diplomatie === "alive") state.diplomatie = diplomatieInitiale();
   if (actives.has("violences") && monde.ombre === "alive") state.envers = enversInitial();
+  if (actives.has("politique") && actives.has("economie") && monde.finances === "alive") state.finances = financesInitiales();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -551,6 +559,8 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   }
   // V4-277 : l'année finie, ses faits déplacent les régimes.
   if (actives.has("politique")) stepRegimes(state, year, ctx.monde, ctx.travailContestations, ctx.travailPolitique, ctx.journal, debut, ctx.emit);
+  // V4-341 : et ses violences ont jeté des gens sur les routes, que leur ville d'accueil compte.
+  compterLesRefugies(state, year, ctx.travailContestations, ctx.journal, debut);
   state.year = year + 1;
 }
 
@@ -631,6 +641,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   // V4-338 : le réglage de l'envers change en cours de partie comme les autres.
   if (monde.ombre === "alive") state.envers ??= enversInitial();
   else delete state.envers;
+  // V4-341 : de même pour les finances ; éteintes, le trésor reprend ses comptes d'avant.
+  if (monde.finances === "alive") state.finances ??= financesInitiales();
+  else delete state.finances;
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

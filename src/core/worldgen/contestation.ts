@@ -1,3 +1,4 @@
+import { cransDeLImpot, type ImpotRessenti } from "./depense";
 import type { FormeDeSociete, Groupe } from "./groupes";
 import type { Emprise, Regime } from "./regimeAxes";
 import { effetsSur, ECHELLES_DE_LOI, normeHeurtee, type EffetsDeLoi, type Loi } from "./lois";
@@ -26,6 +27,9 @@ const PAR_L_ORGANISATION = 0.5;
 const PAR_L_OUVERTURE = 0.05;
 const PAR_L_EXEMPLE = 0.03;
 
+/** Un tort léger (un seul cran perdu, sans norme violée ni attente déçue) ne fait descendre personne dans la rue : on supplie, et c'est tout. */
+const TORT_LEGER = 0.3;
+
 const borner = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Ce qu'une ville donne à peser. Tout va de 0 à 1, sauf les valeurs. */
@@ -43,18 +47,23 @@ export interface MesuresDeContestation {
   exemple: boolean;
   /** V4-330 : la ville compte bien des gens sans conjoint ou sans part d'héritage ; qui travaille y risque plus volontiers. */
   sansAttaches?: boolean;
+  /** V4-341 : ce que l'État rend de l'impôt, et qui le perçoit ; absent là où les finances sont simples. */
+  impot?: ImpotRessenti;
 }
 
 /** Ce que la loi ôte, de 0 à 1 ; ce qu'elle donne d'un côté ne rachète pas ce qu'elle prend de l'autre. */
 export const cransPerdus = (e: EffetsDeLoi): number => ECHELLES_DE_LOI.reduce((n, k) => n + Math.max(0, -e[k]), 0);
 
 /** Le tort qu'une loi fait à un groupe, de 0 à 1 ; 0 pour qui n'y perd rien, quoi qu'il en pense. */
-export function tortDe(l: Loi, g: Groupe, m: Pick<MesuresDeContestation, "valeurs" | "declin">): number {
-  const perdu = cransPerdus(effetsSur(l, g));
+export function tortDe(l: Loi, g: Groupe, m: Pick<MesuresDeContestation, "valeurs" | "declin" | "impot">): number {
+  const pris = cransPerdus(effetsSur(l, g));
+  const perdu = l.sorte === "fiscal" && m.impot ? cransDeLImpot(pris, g, m.impot) : pris;
   if (perdu === 0) return 0;
   const norme = normeHeurtee(l);
   const violee = norme !== null && (m.valeurs[rangDeValeur(norme)] ?? 0) >= VALEUR_HAUTE;
-  return borner(perdu / CRANS_D_UN_TORT_ENTIER + (violee ? NORME_VIOLEE : 0) + (m.declin ? ATTENTE_DECUE : 0));
+  const tort = borner(perdu / CRANS_D_UN_TORT_ENTIER + (violee ? NORME_VIOLEE : 0) + (m.declin ? ATTENTE_DECUE : 0));
+  // V4-341 : d'un impôt supportable, on se plaint sans en faire une affaire.
+  return l.sorte === "fiscal" && tort < TORT_LEGER ? 0 : tort;
 }
 
 /** Grief = dureté vécue × illégitimité (Epstein). */
@@ -124,8 +133,6 @@ export const CHUTE_SOUDAINE = 0.1;
 const GARDE_ZELEE = 0.55;
 export const seCache = (degre: number, zele: number): boolean => zele >= GARDE_ZELEE && degre <= SUPPLIQUE;
 
-/** Un tort léger (un seul cran perdu, sans norme violée ni attente déçue) ne fait descendre personne dans la rue : on supplie, et c'est tout. */
-const TORT_LEGER = 0.3;
 /** Le plus haut degré : sans rangs, on raille puis on part ; entre maisons, le tort finit devant les aînés, pas dans la rue. */
 export const degreMax = (forme: FormeDeSociete, tort: number): number => (forme === "bands" || tort < TORT_LEGER ? SUPPLIQUE : forme === "lineages" ? GREVE : REVOLTE);
 /** Une supplique restée sans réponse tant d'années s'oublie. */
@@ -140,7 +147,8 @@ export function degreSuivant(degre: number, c: { agit: boolean; chute: number; m
 
 // ——— Les issues —————————————————————————————————————————————————————————————
 
-export const ISSUES = ["conceded", "withdrawn", "bought", "repressed", "charter", "secession", "departure"] as const;
+/** `coup` (V4-341) : le pouvoir tombe, et c'est son armée qui le prend. */
+export const ISSUES = ["conceded", "withdrawn", "bought", "repressed", "charter", "secession", "departure", "coup"] as const;
 export type Issue = (typeof ISSUES)[number];
 
 /** Entre combien de mains la loi doit passer : plus il y en a, moins elle bouge, dans un sens comme dans l'autre. */
@@ -189,6 +197,9 @@ export interface MomentDeLIssue {
   adoucissable: boolean;
   /** Une voisine où aller, plus accueillante. */
   peutPartir: boolean;
+  /** V4-341 : c'est l'armée qui conteste, et elle n'obéit pas d'abord à qui règne ; `solde`, c'est sa solde qu'elle réclame. */
+  armee?: boolean;
+  solde?: boolean;
 }
 
 /** La chance par an que le pouvoir réponde : une seule main répond vite, une assemblée prend un à trois ans. */
@@ -204,6 +215,10 @@ const POUVOIR_FAIBLE = 0.5;
  */
 export function issueDe(m: MomentDeLIssue, u: number, v: number): Exclude<Issue, "secession"> | null {
   if (m.degre < SUPPLIQUE || u >= REPONSE / (1 + 0.25 * (mainsDe(m.regime) - 1))) return null;
+  // V4-341 (§7.5) : l'armée lésée d'un pouvoir qu'on ne croit plus juste le renverse.
+  if (m.armee && m.degre >= EMEUTE && m.legitimite < POUVOIR_FAIBLE) return "coup";
+  // Une solde se verse ou ne se verse pas : ni garde ni charte ne la remplacent.
+  if (m.solde) return null;
   const ceder = (): Issue => (m.adoucissable && v < 0.5 ? "conceded" : "withdrawn");
   const issue = ((): Issue | null => {
     // Qui a voix porte son grief au vote : la loi tombe ou s'adoucit, sans que personne descende dans la rue. Sous une main qui mobilise, le vote est vide.

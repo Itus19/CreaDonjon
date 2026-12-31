@@ -4,7 +4,7 @@ import type { HistoryEvent } from "../simulate";
 import * as Co from "./couches";
 import type { CorpsSim } from "./corps";
 import type { WorldSimState } from "./etat";
-import { forceDe } from "./guerres";
+import { forceDeLEtat } from "./guerres";
 import { eventId, type Cause } from "./journal";
 import { finirUnCorps, fonderUnCorps } from "./maisons";
 import type { MondeSim } from "./monde";
@@ -155,7 +155,7 @@ export function stepDroit(state: WorldSimState, year: number, graine: number, mo
   }
 
   function lePlusFort(etats: readonly number[]): number {
-    const force = (e: number) => forceDe(tp.pop[e]!, state.economie.tresor[e]!, state.states[e]!.stabilite);
+    const force = (e: number) => forceDeLEtat(state, e, tp.pop[e]!);
     return etats.reduce((a, b) => (force(b) > force(a) ? b : a));
   }
 }

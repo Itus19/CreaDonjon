@@ -9,7 +9,7 @@ import {
 import { CLES_DE_TRACES } from "../../reponses";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import { intimeDe, PAS_DES_VALEURS } from "./moeurs";

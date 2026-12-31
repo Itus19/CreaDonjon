@@ -277,6 +277,10 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `après la banqueroute de ${cause.year}`;
     case "tax_revolt":
       return `après la révolte fiscale de ${cause.year}`;
+    case "mutiny":
+      return `après la mutinerie de ${cause.year}`;
+    case "usage_lost":
+      return `depuis que le pouvoir ne paie plus, en ${cause.year}`;
     case "servile_revolt":
       return `après la révolte d'esclaves de ${cause.year}`;
     case "abolition":
