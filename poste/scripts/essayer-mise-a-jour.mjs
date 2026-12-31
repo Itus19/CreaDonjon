@@ -8,7 +8,7 @@
  *   2. la bonne version se télécharge, s'installe et redémarre.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -71,6 +71,15 @@ const site = createServer((demande, reponse) => {
 await new Promise((pret) => site.listen(0, "127.0.0.1", pret));
 writeFileSync(join(installe, "resources", "app-update.yml"), `provider: generic\nurl: http://127.0.0.1:${site.address().port}\nupdaterCacheDirName: creadonjon-poste-updater\n`);
 
+/** Une photo de l'écran, gardée avec l'action : ce que voit la personne pendant l'installation. */
+function photographier(nom) {
+  const sortie = join(POSTE, "photos");
+  mkdirSync(sortie, { recursive: true });
+  const commande = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $e=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $e.Width,$e.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($e.Location,[System.Drawing.Point]::Empty,$e.Size); $i.Save('${join(sortie, nom)}')`;
+  execFileSync("powershell", ["-NoProfile", "-Command", commande]);
+}
+const ecranOuvert = () => execFileSync("tasklist", ["/FI", "IMAGENAME eq ecran-installation.exe", "/NH"], { encoding: "utf8" }).includes("ecran-installation");
+
 const lancer = () => spawn(exe, [], { env: { ...process.env, POSTE_DOSSIER: dossier }, stdio: "ignore", detached: true }).unref();
 
 lancer();
@@ -82,8 +91,14 @@ await attendre(3000);
 annonce = bonne;
 lancer();
 exiger(await jusqua(() => journal().includes("mise à jour : téléchargée et vérifiée"), 90), `la version ${version} se télécharge`);
+exiger(await jusqua(() => journal().includes("mise à jour : installation"), 30), "l'installation commence");
+await attendre(5000);
+exiger(ecranOuvert() && !journal().includes(`CreaDonjon ${version} démarre`), "l'écran-titre reste visible pendant l'installation");
+photographier("installation.png");
 exiger(await jusqua(() => journal().includes(`CreaDonjon ${version} démarre`), 120), `la version ${version} s'installe et redémarre seule`);
 exiger(await jusqua(() => journal().split(`CreaDonjon ${version} démarre`).at(-1).includes("fenêtre ouverte"), 60), "elle s'ouvre");
+exiger(await jusqua(() => !ecranOuvert(), 5), "l'écran d'installation se referme quand l'app est là");
+photographier("rouverte.png");
 fermerTout();
 site.close();
 console.log(`\nJournal :\n${journal()}`);

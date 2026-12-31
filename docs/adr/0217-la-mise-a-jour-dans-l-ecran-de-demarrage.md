@@ -25,6 +25,6 @@ Deux fenêtres de Windows posaient des questions après l'ouverture : hors du st
 ## Conséquences
 
 - Le lancement qui suit une fusion attend le téléchargement (143 Mo au plus, souvent moins : seuls les blocs changés sont repris).
-- L'installation prend une bonne minute, fenêtre fermée (67 s mesurées sous Windows) : l'écran l'annonce avant de se fermer.
+- L'installation prend une bonne minute, app fermée (67 s mesurées sous Windows) : l'ADR 0220 garde l'écran-titre visible pendant ce temps.
 - La première ouverture d'une page dans l'app lit ses fichiers à ce moment-là.
 - Le gain sur le poste de l'auteur, où l'antivirus contrôle chaque fichier, se lira dans son journal.

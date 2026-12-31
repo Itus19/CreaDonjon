@@ -6,6 +6,7 @@ import { CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ec
 import { environnementDuServeur } from "../noyau/environnement";
 import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine } from "./cleMachine";
+import { garderLEcran, lacherLEcran } from "./ecranDInstallation";
 import { brancher, creerFenetre, montrerDemarrage, montrerLApp, preparerSession, type Geste } from "./fenetre";
 import { noter, noterErreur, ouvrirJournal } from "./journal";
 import { mettreAJourAvantDOuvrir } from "./miseAJour";
@@ -122,7 +123,11 @@ async function demarrer(malgreLaBase = false): Promise<void> {
 /** La mise à jour d'abord (ADR 0217), puis l'app. Une panne de la première n'empêche jamais la seconde. */
 async function lancer(): Promise<void> {
   try {
-    const issue = await mettreAJourAvantDOuvrir(dossier, etape, new Promise((rendre) => (passer = rendre)));
+    await etape(DEMARRAGE);
+    lacherLEcran();
+    const issue = await mettreAJourAvantDOuvrir(dossier, etape, new Promise((rendre) => (passer = rendre)), async () => {
+      if (fenetre) await garderLEcran(fenetre);
+    });
     if (issue.suite === "installe") return;
     avis = issue.avis;
   } catch (erreur) {
