@@ -15,6 +15,7 @@ import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, langueDuLieu,
 import { faconDeParler } from "@/src/core/rules/presentsDuTour";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
+import { vecuDeLaScene } from "@/src/server/services/viesDesPnj";
 import { giveNpcGear, giveNpcSheet, giveNpcSpeech } from "@/src/server/services/npcSheet";
 import { insertRelation } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
@@ -194,6 +195,7 @@ export async function promoteSketch(
     ...(sketch.fiche !== undefined ? { fiche: sketch.fiche } : {}),
     seed: ownSeed,
     callerId: params.callerId,
+    ...(seed !== null ? vecuDeLaScene(scene, seed) : {}),
   });
   if (!sheet.ok) console.warn(`Pas de fiche allégée pour une personne ancrée (${sheet.reason})`);
   // V3.2-48 : son équipement et sa bourse, selon la richesse de la ville.

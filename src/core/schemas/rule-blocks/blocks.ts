@@ -748,6 +748,8 @@ export const zSkillBlockData = z.object({
   /** Le niveau au-delà duquel un livre n'apprend plus rien (les armes, le corps : 3). */
   book_max: z.number().int().min(0).max(100).optional(),
   techniques: z.array(zTechnique).max(40).optional(),
+  /** V5-47 : les débuts des métiers qui en vivent (« forger »), comme sur une origine. */
+  trades: z.array(z.string().min(2).max(40)).max(40).optional(),
 });
 export type SkillBlockData = z.infer<typeof zSkillBlockData>;
 
