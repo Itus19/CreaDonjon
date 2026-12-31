@@ -1,6 +1,7 @@
 import { nomDeLaBande } from "@/src/i18n/bandesFr";
 import { SeededRng } from "../dice/rng";
 import { cranDuRapport, rapportDeVie, villeDesServices } from "../economie/services";
+import { toitDansLaVille, type GenreDeToit } from "../economie/logement";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { PalierDeVie } from "../rules/servicesSrd";
 import type { PersonalityBlockData } from "../schemas/blocks/personality";
@@ -38,6 +39,8 @@ export interface Condition {
   travail: "steady" | "precarious" | "none";
   /** La substance qui lui manque (V4-218) ; `null` : aucune, ou aucune qui se fasse sentir. */
   dependance: { enManque: boolean } | null;
+  /** V4-350 — où elle dort ; absent dans un monde où les services sont restés simples. */
+  toit?: GenreDeToit;
   /** Son statut servile (V4-219) ; `null` : libre, sans rien de plus à dire. */
   statut: StatutDUnePersonne | null;
 }
@@ -148,8 +151,10 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   const guilde = ville.history_present?.society?.institutions.some((x) => x.key === "merchant_guild" || x.key === "craft_guilds") ?? true;
   const envers: Creancier = uEnvers < 0.5 || (uEnvers < 0.75 && !guilde) ? "person" : uEnvers < 0.75 ? "guild" : uEnvers < 0.9 ? "temple" : "state";
   const travail = tenue || p.chef || !p.archetype || !A_LA_JOURNEE.has(p.archetype) ? "steady" : uTravail < SANS_TRAVAIL[aisance] ? "none" : "precarious";
+  const toit = toitDansLaVille({ seed: p.seed, archetype: p.archetype, adulte, rang: cran(aisance), institution: ville.history_present?.services !== undefined && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null, tenue: statut === "enslaved", ruinee: p.ruinee === true }, ville);
   return {
     aisance,
+    ...(toit ? { toit } : {}),
     dette: endettee ? { poids: p.ruinee || uPoids < 0.4 ? "heavy" : "light", envers } : null,
     faim: famine && cran(aisance) < cran("enough"),
     travail,
@@ -165,7 +170,7 @@ const PRESSION_D_AISANCE: Record<Aisance, number> = { destitute: 60, poor: 30, e
 /** Le manque en un nombre, de 0 à 100, jamais montré. */
 export function pression(c: Condition): number {
   const dette = c.dette === null ? 0 : c.dette.poids === "heavy" ? 20 : 10;
-  return Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0));
+  return Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.toit === "street" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0));
 }
 
 /** À partir de là, une personne est « dans le besoin » : la condition `in_need` des intrigues, et ce que le récit remarque. */
@@ -335,7 +340,7 @@ const liste = (mots: readonly string[], lien: string): string => (mots.length < 
 
 /** Ce qui se voit de quelqu'un : à ses habits, à ses joues, à ses mains vides. */
 export function conditionVisible(c: Condition): string {
-  return `${liste([DE_L_AISANCE[c.aisance], ...(c.faim ? ["a faim"] : []), ...(c.travail === "none" ? ["cherche du travail"] : [])], "et")}`;
+  return `${liste([DE_L_AISANCE[c.aisance], ...(c.faim ? ["a faim"] : []), ...(c.travail === "none" ? ["cherche du travail"] : []), ...(c.toit === "street" ? ["dort dehors"] : [])], "et")}`;
 }
 
 /**

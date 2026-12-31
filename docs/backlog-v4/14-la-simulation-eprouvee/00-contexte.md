@@ -160,7 +160,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-347](347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
 | [V4-348](348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
 | [V4-349](349-le-facteur-des-services-et-le-gage-du-jour.md) | ☑ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
-| [V4-350](350-le-logement.md) | ☐ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
+| [V4-350](350-le-logement.md) | ☑ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
 | [V4-351](351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
 | [V4-352](352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☑ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
 | [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |

@@ -19,7 +19,7 @@ import type { Marche } from "./prix";
  * Toutes les bornes sont des choix maison. Module PUR.
  */
 
-export const SERVICES = ["lodging", "meal", "lifestyle", "bath", "stable", "passage"] as const;
+export const SERVICES = ["lodging", "meal", "lifestyle", "bath", "stable", "passage", "rent"] as const;
 export type Service = (typeof SERVICES)[number];
 export const TERMES = ["wealth", "size", "food", "crowd", "ward"] as const;
 export type Terme = (typeof TERMES)[number];
@@ -32,6 +32,8 @@ export const TERMES_DU_SERVICE: Readonly<Record<Service, readonly Terme[]>> = {
   bath: ["wealth", "size", "ward"],
   stable: ["wealth", "food", "crowd"],
   passage: ["wealth", "crowd"],
+  /** Un loyer ne suit pas le prix du pain (V4-350). */
+  rent: ["wealth", "size", "ward"],
 };
 
 type Bornes = readonly [min: number, max: number];
