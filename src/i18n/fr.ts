@@ -492,6 +492,14 @@ export const DEPLACEMENT_FR = {
   invitations: ["suis-moi", "suivez-moi", "suis moi", "suivez moi", "accompagne-moi", "accompagnez-moi", "m'accompagner", "me suivre", "nous accompagner", "nous suivre", "viens avec moi", "venez avec moi"],
 } as const;
 
+/** V4-359 — les mots de la marche dans un niveau de lieu d'aventure, en plus de ceux du déplacement ; sans accents. */
+export const MARCHE_FR = {
+  ...DEPLACEMENT_FR,
+  descendre: ["je descends", "je descend", "je redescends", "on descend", "on redescend", "nous descendons", "descendre", "redescendre", "plus bas"],
+  remonter: ["je monte", "je remonte", "on monte", "on remonte", "nous montons", "nous remontons", "monter", "remonter"],
+  avancer: ["j'avance", "on avance", "nous avancons", "avancer", "je continue", "on continue", "continuer", "j'explore", "on explore", "explorer", "plus loin", "la suite du niveau"],
+} as const;
+
 export const TRADE_VERBS_FR: TradeVerb[] = [
   {
     direction: "buy",

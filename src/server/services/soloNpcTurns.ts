@@ -230,6 +230,7 @@ import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePl
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
+import { apresLeCombatDuDonjon } from "@/src/server/services/donjon";
 import { apresLeCombatDeLaBande } from "@/src/server/services/bandes";
 import { apresLeCombatDeLaMenace } from "@/src/server/services/menaces";
 import { apresLeCombatDesBetes } from "@/src/server/services/traque";
@@ -8136,6 +8137,16 @@ async function jouerTourDesPnjSansSelles(
     } catch (e) {
       // Le combat est déjà clos : la menace garde son étape.
       console.error("Combat contre une menace sans suite", e);
+    }
+  }
+  // V4-359 : dans un niveau de donjon, ce qui est mort n'y vit plus, et ce qui a fui s'en souvient.
+  if (fini && scene.niveau) {
+    try {
+      const entites = lignes.filter((l) => l.entity_id !== null);
+      await apresLeCombatDuDonjon(supabase, { campaignId: params.campaignId, callerId: params.callerId, gagne, presents: new Set(entites.map((l) => l.entity_id!)), morts: new Set(entites.filter((l) => (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!)) });
+    } catch (e) {
+      // Le combat est déjà clos : au retour, le niveau n'en saura rien.
+      console.error("Combat dans un donjon sans suite", e);
     }
   }
   // V4-216 : ce que le combat a coûté à la bande de cette route.

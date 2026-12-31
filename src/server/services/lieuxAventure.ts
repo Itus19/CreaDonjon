@@ -62,7 +62,7 @@ type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
  * bloc de la page d'arrivée ; le reste ne se lit qu'à la première entrée.
  */
 
-const bloc = (p: { entityId: string; type: string; label: string; data: unknown; ordre: number; visibilite: "gm" | "public"; userId: string }): Bloc => ({
+export const bloc = (p: { entityId: string; type: string; label: string; data: unknown; ordre: number; visibilite: "gm" | "public"; userId: string }): Bloc => ({
   entityId: p.entityId,
   blockType: p.type,
   display: defaultBlockDisplay(p.type as Parameters<typeof defaultBlockDisplay>[0], p.label) as unknown as Json,
@@ -194,10 +194,10 @@ export async function repondreSurLesLieux(supabase: TypedClient, p: { worldId: s
   return dit ? { facts: [dit.phrase], sceneARelire: true } : { facts: [], sceneARelire: false };
 }
 
-const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
+export const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
 
 /** La page est-elle celle d'un lieu d'aventure ? Lu sur son infobox. */
-function estUnLieu(blocs: readonly { block_type: string; data: unknown }[]): boolean {
+export function estUnLieu(blocs: readonly { block_type: string; data: unknown }[]): boolean {
   return blocs.some((b) => {
     if (b.block_type !== "infobox") return false;
     const lu = zInfoboxBlockData.safeParse(b.data);

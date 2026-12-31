@@ -1,5 +1,5 @@
 import { SeededRng } from "../../../dice/rng";
-import type { ThingQuality } from "../../../rules/fineDc";
+import { thingDc, thingLabelFr, type ThingKind, type ThingQuality } from "../../../rules/fineDc";
 import type { LangueEcrite } from "../../../rules/etudesEtat";
 import { CRANS_D_EAU, FORME_DU_MECANISME, MECANISMES, motSimple, type Choix, type FamilleDOffrande, type Mecanisme, type Solution } from "../../../rules/mecanismes";
 import { etatDuResume, figureDuResume, villeDuResume } from "../../../schemas/blocks/historySummary";
@@ -360,7 +360,7 @@ export const SORTS_DE_PASSAGE = [
 export const SORT_DE_TRADUCTION = { cle: "comprehend-languages", niveau: 1 } as const;
 
 export type AutreChemin =
-  /** Du bruit : le niveau est alerté. Un jet de Force, ou des dégâts à la porte. */
+  /** Du bruit : le niveau est alerté. Un jet de Force. */
   | { genre: "force"; qualite: ThingQuality<"forcible"> }
   /** Du temps ; un échec vaut une erreur au mécanisme. */
   | { genre: "pick"; qualite: ThingQuality<"lock">; minutes: number }
@@ -371,15 +371,25 @@ export type AutreChemin =
   | { genre: "someone"; groupe: string; besoin: Besoin };
 
 const MINUTES_POUR_CROCHETER = 10;
+const PORTES = ["flimsy", "sturdy", "reinforced"] as const;
+const SERRURES = ["simple", "good", "master"] as const;
 /** La solidité suit la profondeur (choix maison) : ce qu'on descend chercher est mieux fermé. */
 const solidite = (rang: number): 0 | 1 | 2 => (rang === 1 ? 0 : rang <= 4 ? 1 : 2);
+
+/** Ce que la phrase vise est-il la porte de la salle, et non un coffre qui s'y trouve ? */
+export const estLaPorte = (chose: { kind: ThingKind; noun: string }): boolean => chose.kind !== "wall" && ["porte", "serrure", "verrou", "cadenas"].includes(chose.noun);
+/** Le DD de la porte d'un niveau, le même que celui que l'écran annonce. */
+export function ddDeLaPorte(rang: number, kind: "lock" | "forcible"): { label: string; dc: number } {
+  const qualite = kind === "lock" ? SERRURES[solidite(rang)] : PORTES[solidite(rang)];
+  return { label: thingLabelFr(kind, qualite), dc: thingDc(kind, qualite) };
+}
 
 /** Les autres chemins de cette porte. Les trois premiers genres n'en dépendent de rien : il y en a toujours. */
 export function autresChemins(niveau: Niveau, enigme: Pick<Enigme, "porte">, groupes: readonly (Pick<Groupe, "id"> & { besoin: Besoin | null })[] = []): AutreChemin[] {
   const s = solidite(niveau.rang);
   const chemins: AutreChemin[] = [
-    { genre: "force", qualite: (["flimsy", "sturdy", "reinforced"] as const)[s] },
-    { genre: "pick", qualite: (["simple", "good", "master"] as const)[s], minutes: MINUTES_POUR_CROCHETER },
+    { genre: "force", qualite: PORTES[s] },
+    { genre: "pick", qualite: SERRURES[s], minutes: MINUTES_POUR_CROCHETER },
     { genre: "magic", sorts: SORTS_DE_PASSAGE },
   ];
   const autour = detour(niveau, enigme.porte);

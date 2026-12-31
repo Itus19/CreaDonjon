@@ -29,7 +29,7 @@ import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
-import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
+import { FLANERIE_FR, MARCHE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
 import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -143,7 +143,10 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { posOf } from "@/src/server/services/zonesLecture";
 import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
-import { entrerDansLeLieu } from "@/src/server/services/lieuxAventure";
+import { niveauIci, type NiveauCourant } from "@/src/core/rules/donjonsEtat";
+import { estUnPas } from "@/src/core/worldgen/history/donjons/marche";
+import { EN_JEU_FR } from "@/src/i18n/donjonsFr";
+import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, type QuiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
@@ -791,6 +794,18 @@ async function attaqueEncorePossible(
   return null;
 }
 
+/** V4-359 : ce qu'un lieu d'aventure doit savoir de qui y entre. */
+const quiDescend = (params: { campaignId: string; callerId: string; entityId: string; locale: Locale }, ctx: CharacterActionContext, scene: SceneState): QuiDescend => ({
+  worldId: ctx.worldId,
+  campaignId: params.campaignId,
+  callerId: params.callerId,
+  pcEntityId: params.entityId,
+  locale: params.locale,
+  pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+  perceptionPassive: ctx.sheet.passives.perception.value,
+  saitLire: litIci(scene, params.entityId, ctx),
+});
+
 /** V4-303 : tout ce que le tour dit passe par un recueil, qui en garde les faits typés. */
 const applyResolvedTurn: typeof appliquerLeTour = (...p) => recueillir(() => appliquerLeTour(...p));
 
@@ -1285,6 +1300,9 @@ async function appliquerLeTour(
   let appatSuivi: { lanceurId: string; complices: string[]; dejoue: boolean } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
+  // V4-359 : le niveau de donjon où ce tour commence, et ce que le tour y a fait.
+  let niveau: NiveauCourant | null = null;
+  let donjon: TourDeDonjon | null = null;
   // V4-240 : sur une route où une menace rôde, ce sont ses créatures qui surgissent, d'après leur fiche.
   const surgirSurLaRoute = ({ menaceId, ...r }: Parameters<typeof faireSurgirLaRencontre>[1] & { menaceId?: string }) =>
     r.genre === "menace" ? (menaceId ? faireSurgirLaMenace(supabase, { ...r, blockId: menaceId, aLaSource: false }) : Promise.resolve({ faits: [], creatures: [], noms: [], combat: false })) : faireSurgirLaRencontre(supabase, r);
@@ -1493,7 +1511,14 @@ async function appliquerLeTour(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
+      // V4-359 : dans un niveau de donjon, on marche de salle en salle par ses passages (`donjon.ts`, une fois la scène écrite).
+      niveau = niveauIci(scene);
+      if (niveau && niveau.rang > 1 && route?.minutes === null && !sceneBefore?.voyage) {
+        route = null;
+        faitsDuPlan.push(EN_JEU_FR.dAbordRemonter);
+      }
+      const pasDansLeNiveau = niveau !== null && estUnPas(params.text, MARCHE_FR);
+      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null && (niveau === null || niveau.written === true)) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId });
         } catch (e) {
@@ -1503,7 +1528,7 @@ async function appliquerLeTour(
       }
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
-      const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
+      const trajet = pasDansLeNiveau ? "piece" : deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
       const minutes = echange?.minutes ?? fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
@@ -2125,6 +2150,22 @@ async function appliquerLeTour(
         console.error("Esquisse de pièce non ancrée", e);
       }
     }
+    // V4-359 — un pas, une porte, une fouille, un mécanisme ou une prise dans un niveau de donjon. Aucune lecture quand la phrase n'y touche pas.
+    if (niveau && !sceneDeplacee && !scene.activeCombatId && !versLieu && toucheLeNiveau(niveau, scene, { text: params.text, detail: record.detail })) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        donjon = await tourDansLeDonjon(supabase, { ...quiDescend(params, ctx, scene), text: params.text, detail: record.detail, ctx, ...(sessionId ? { sessionId } : {}) });
+        if (donjon) {
+          faitsDuPlan = [...faitsDuPlan, ...donjon.faits];
+          embuscade = embuscade || donjon.combat;
+          sceneDeplacee = donjon.bouge;
+          scene = (await getSceneState(supabase, params.campaignId)) ?? scene;
+        }
+      } catch (e) {
+        // Le tour passe d'abord : le niveau reste comme il était.
+        console.error("Tour dans un donjon non joué", e);
+      }
+    }
     // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
     if (route && route.minutes !== null && scene) {
       const campement = { locationId: scene.locationId, name: CAMPEMENT, description: "Un feu de camp au bord du chemin.", anchored: false };
@@ -2178,7 +2219,7 @@ async function appliquerLeTour(
   }
 
   // V4-240 — le personnage vient d'entrer dans la ruine où une menace a sa source : ses créatures la défendent.
-  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !embuscade && !scene.activeCombatId && !route?.rencontre) {
+  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !donjon && !embuscade && !scene.activeCombatId && !route?.rencontre) {
     try {
       const surgie = await defendreLaSource(supabase, {
         worldId: ctx.worldId,
@@ -2201,19 +2242,9 @@ async function appliquerLeTour(
     // V4-43 — un lieu d'aventure : la première fois, ce qu'on y voit et ce qui y est caché naissent, et ce qui l'occupe se défend.
     if (!embuscade) {
       try {
-        const surgie = await entrerDansLeLieu(supabase, {
-          worldId: ctx.worldId,
-          campaignId: params.campaignId,
-          callerId: params.callerId,
-          pcEntityId: params.entityId,
-          locale: params.locale,
-          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
-          perceptionPassive: ctx.sheet.passives.perception.value,
-          locationId: scene.locationId,
-          saitLire: litIci(scene, params.entityId, ctx),
-        });
+        const surgie = await arriverDansUnLieu(supabase, { ...quiDescend(params, ctx, scene), locationId: scene.locationId });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
-        if (surgie.creatures.length > 0) embuscade = surgie.combat;
+        embuscade = surgie.combat;
       } catch (e) {
         console.error("Lieu d'aventure non ouvert à l'arrivée", e);
       }

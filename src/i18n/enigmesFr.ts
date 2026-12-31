@@ -202,7 +202,7 @@ export const indicesDuJet = (e: Enigme, trouves: readonly CompetenceDEnigme[], n
 function cheminEnMots(c: AutreChemin): string {
   switch (c.genre) {
     case "force":
-      return `Forcer : ${thingLabelFr("forcible", c.qualite)}, Force DD ${thingDc("forcible", c.qualite)}, ou des coups sur la porte. Tout le niveau l'entendra.`;
+      return `Forcer : ${thingLabelFr("forcible", c.qualite)}, Force DD ${thingDc("forcible", c.qualite)}. Tout le niveau l'entendra.`;
     case "pick":
       return `Démonter ou crocheter : ${thingLabelFr("lock", c.qualite)}, outils de voleur, DD ${thingDc("lock", c.qualite)}, ${c.minutes} minutes. Un échec vaut une mauvaise réponse.`;
     case "detour":

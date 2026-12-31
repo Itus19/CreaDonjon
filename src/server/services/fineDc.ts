@@ -7,6 +7,9 @@ import { dcForTier } from "@/src/core/rules/checkDifficulty";
 import { sousFormeGazeuse } from "@/src/core/rules/formeGazeuse";
 import { MIN_DC, drawThingQuality, fineDc, hasteInText, readThing, taskOf, thingDc, thingLabelFr, type CheckTask, type FineDcResult, type FineDcScene } from "@/src/core/rules/fineDc";
 import { pieceCourante } from "@/src/core/rules/scene";
+import { niveauIci } from "@/src/core/rules/donjonsEtat";
+import { ddDeLaRecherche } from "@/src/core/rules/mecanismes";
+import { ddDeLaPorte, estLaPorte } from "@/src/core/worldgen/history/donjons/enigmes";
 import { cleDObjet, minutesAbsolues, ouvertureSansMagie } from "@/src/core/rules/objetDuMonde";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
@@ -50,10 +53,13 @@ export async function ddFinDuTest(
   const task = taskOf(params.check, thing?.kind ?? null);
 
   let base: { label: string; dc: number } | null = null;
+  // V4-359 : dans un niveau de donjon, la porte a sa solidité, et chercher a la même difficulté qu'il y ait quelque chose ou non.
+  const niveau = scene ? niveauIci(scene) : null;
   if (task === "search" || task === "look") {
     const cache = await ddDesChosesCachees(supabase, { campaignId: params.campaignId, actorEntityId: params.ctx.entityId, targetId: params.targetId, text: params.text });
     // ADR 0147 §6 : la base s'appelle « fouille », qu'une chose soit cachée ou non.
     if (cache !== null) base = { label: "fouille", dc: cache };
+    else if (niveau && !niveau.written && !params.targetId) base = { label: "fouille", dc: ddDeLaRecherche(niveau.rang) };
     else if (params.tier) base = { label: "fouille", dc: dcForTier(params.tier) };
   }
   // V4-116 (G1) : la chose qu'un sort a touchée — déverrouillée (Déblocage), rien ne résiste ; sous Verrou magique,
@@ -69,6 +75,8 @@ export async function ddFinDuTest(
     if (ouverture === "verrou_magique") return { impossible: "magic_lock", label: `${thing.noun} sous verrou magique` };
     if (ouverture === "libre") base = { label: `${thing.noun} déverrouillée`, dc: MIN_DC };
   }
+  if (!base && niveau?.puzzle && params.check.actionId === "history") base = { label: "énigme", dc: ddDeLaRecherche(niveau.rang) };
+  if (!base && niveau?.door && thing && thing.kind !== "wall" && estLaPorte(thing)) base = ddDeLaPorte(niveau.rang, thing.kind);
   if (!base && thing && scene) {
     const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
     const seed = deriveSeed(life?.settlement.seed ?? 0, scene.locationId, pieceCourante(scene) ?? "", thing.kind, thing.noun);
