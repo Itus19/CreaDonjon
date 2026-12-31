@@ -571,6 +571,31 @@ function voisinePlusProche(
   return proche;
 }
 
+/** Une ville dont plus personne n'habite les murs : son événement, sa date, sa cause. */
+export function tomberEnRuine(
+  state: WorldSimState,
+  i: number,
+  year: number,
+  cause: NonNullable<WorldSimState["population"]["dernierFleau"][number]>,
+  emit: (event: HistoryEvent) => void,
+): void {
+  const p = state.population;
+  const site = state.sites[i];
+  emit({
+    kind: "ruin",
+    year,
+    siteId: site.id,
+    stateId: site.stateId,
+    reason: cause,
+    foundedYear: p.fondeeEn[i],
+  });
+  p.pop[i] = 0;
+  p.ruinee[i] = year;
+  p.causeDeRuine[i] = cause;
+  site.founded = false;
+  retenirFleau(state.fleaux[i], [year, "ruin", 1]);
+}
+
 export function stepPopulation(
   state: WorldSimState,
   year: number,
@@ -729,21 +754,7 @@ export function stepPopulation(
           Math.max(1, total);
       p.pop[vers] = total;
     }
-    const site = state.sites[i];
-    const cause = p.dernierFleau[i] ?? "declin";
-    emit({
-      kind: "ruin",
-      year,
-      siteId: site.id,
-      stateId: site.stateId,
-      reason: cause,
-      foundedYear: p.fondeeEn[i],
-    });
-    p.pop[i] = 0;
-    p.ruinee[i] = year;
-    p.causeDeRuine[i] = cause;
-    site.founded = false;
-    retenirFleau(state.fleaux[i], [year, "ruin", 1]);
+    tomberEnRuine(state, i, year, p.dernierFleau[i] ?? "declin", emit);
   }
 
   // 5. La mémoire : la population la plus haute et son année.

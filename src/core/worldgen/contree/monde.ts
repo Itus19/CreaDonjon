@@ -117,7 +117,12 @@ const memo = <C, V>(f: (c: C) => V) => {
 /** Un tronçon posé dans un sens fixe : par ses deux bouts, sans regarder qui le demande. */
 const ordonner = (a: PointKm, b: PointKm): [PointKm, PointKm, boolean] => (a.x < b.x || (a.x === b.x && a.y <= b.y) ? [a, b, false] : [b, a, true]);
 
-export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer): MondeDeLaContree {
+/**
+ * `tire` (V5-14) : la carte d'avant les retouches du MJ. Les pays et leurs
+ * ruraux se partagent sur elle : une ville ajoutée ou déplacée vit au pays de
+ * ses voisines, et aucun village déjà vu ne change de place à cause d'elle.
+ */
+export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer, tire?: { geo: Pick<MapGeometryBlockData, "sites" | "routes">; sites: MondeAIndexer["sites"] }): MondeDeLaContree {
   const km = geo.kmPerUnit / COORD_SCALE;
   const { cells } = geo;
   const n = cells.height.length;
@@ -192,15 +197,20 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
     }
   };
 
-  const sites = new Map(monde.sites.map((s) => [s.id, s]));
-  const villes = new Map<string, VilleDuMonde>();
-  for (const s of geo.sites) {
-    const site = sites.get(s.id);
-    if (!site) continue;
-    const p = { x: s.x * km, y: s.y * km };
-    const { settlement } = site;
-    villes.set(s.id, { ...p, id: s.id, name: site.name, population: site.mapPopulation ?? settlement.population, biome: settlement.biome, cultureId: site.cultureId, resources: settlement.resources, port: settlement.townFeatures?.port === true, cellule: celluleEn(p) });
-  }
+  const placer = (places: MapGeometryBlockData["sites"], sitesDuMonde: MondeAIndexer["sites"]) => {
+    const sites = new Map(sitesDuMonde.map((s) => [s.id, s]));
+    const out = new Map<string, VilleDuMonde>();
+    for (const s of places) {
+      const site = sites.get(s.id);
+      if (!site) continue;
+      const p = { x: s.x * km, y: s.y * km };
+      const { settlement } = site;
+      out.set(s.id, { ...p, id: s.id, name: site.name, population: site.mapPopulation ?? settlement.population, biome: settlement.biome, cultureId: site.cultureId, resources: settlement.resources, port: settlement.townFeatures?.port === true, cellule: celluleEn(p) });
+    }
+    return out;
+  };
+  const villes = placer(geo.sites, monde.sites);
+  const villesTirees = tire ? placer(tire.geo.sites, tire.sites) : villes;
 
   // Les voies de la carte, tronçon par tronçon ; leur genre est celui que la simulation leur donne aujourd'hui (V4-214).
   const routes = geo.routes.flatMap((r) => {
@@ -213,8 +223,8 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
     const [p, q] = ordonner(a, b);
     return [p.x, p.y, q.x, q.y].map((v) => Math.round(v / km)).join(",");
   };
-  for (const r of routes) for (const p of r.points) {
-    const c = celluleEn(p);
+  for (const r of tire?.geo.routes ?? geo.routes) for (let k = 0; r.kind !== "sea" && k < r.points.length; k += 2) {
+    const c = celluleEn({ x: r.points[k]! * km, y: r.points[k + 1]! * km });
     if (c >= 0) cellules[c]!.voie = true;
   }
   const froisserLaVoie = memo((cle: string) => {
@@ -243,7 +253,7 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
   });
 
   // Le pays d'une ville : les cellules de terre dont elle est la plus proche. Deux villes dans une même cellule se partagent son pays.
-  const liste = [...villes.values()];
+  const liste = [...villesTirees.values()];
   const pays = new Map<string, number[]>();
   for (const c of cellules) {
     if (c.eau !== CELL_WATER.land || liste.length === 0) continue;
@@ -256,7 +266,7 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
     const hote = pays.has(v.id) ? v.id : (cellules[v.cellule]?.pays ?? null);
     if (hote) citadins.set(hote, (citadins.get(hote) ?? 0) + v.population);
   }
-  for (const [id, siennes] of pays) partagerLesRuraux(siennes.map((c) => cellules[c]!), villes.get(id)!, citadins.get(id) ?? 0);
+  for (const [id, siennes] of pays) partagerLesRuraux(siennes.map((c) => cellules[c]!), villesTirees.get(id)!, citadins.get(id) ?? 0);
 
   const rivieres = geo.rivers.flatMap((r, k) =>
     r.cells.slice(1).map((vers, t) => {

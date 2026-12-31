@@ -77,8 +77,11 @@ export async function rattraperLaVilleDeLaScene(
   if (!fiche) return scene;
   // V4-285 : le monde rassemblé de ses trois blocs, et la frise, en une lecture.
   const { carte, blocs } = await lireLeMondeEtSesBlocs(supabase, fiche.id, ["timeline"]);
-  if (!carte?.map.simulation) return scene;
-  const g = carte.map;
+  // V5-14 : la simulation vit sur la carte tirée, jamais sur celle que le MJ a retouchée.
+  if (!carte?.tire.simulation) return scene;
+  const g = carte.tire;
+  // V5-14 : une ville ajoutée par le MJ n'a pas d'histoire à rattraper.
+  if (!g.world.sites.some((s) => s.id === siteId)) return scene;
   const simulation = g.simulation!;
 
   let instantane;

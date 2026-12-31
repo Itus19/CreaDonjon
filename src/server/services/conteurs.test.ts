@@ -114,7 +114,7 @@ describe("demander une histoire (V4-45)", () => {
   it("les traces sur place tranchent", async () => {
     await demander("Bran, parle-moi de la guerre");
     const lieu = lieuxDuResume(resume)[0]!;
-    const faits = await preuveDuLieu(supabase, { worldId: "w", campaignId: "c", userId: "u", carte: { timelineId: "frise", block: carte() as never, pages: null, saison: null, map: donnees() }, lieu });
+    const faits = await preuveDuLieu(supabase, { worldId: "w", campaignId: "c", userId: "u", carte: { timelineId: "frise", block: carte() as never, pages: null, saison: null, map: donnees(), tire: donnees(), retouches: { bloc: null, edits: [], orphelines: [], places: new Map(), retirees: new Set() } }, lieu });
     expect(faits[0]).toContain("Morts : 120 d'un côté, 900 de l'autre.");
     expect(lisible("page-1")).toContain("Selon les traces sur place (Vieux donjon)");
   });

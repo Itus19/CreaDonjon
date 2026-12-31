@@ -28,11 +28,14 @@ type TypedClient = SupabaseClient<Database>;
  */
 async function noterLesPlaces(supabase: TypedClient, ville: VilleDuLieu, userId: string): Promise<Record<string, PlaceNotee>> {
   const { bloc, settlement } = ville;
-  const notees = settlement.places ?? {};
-  if (!settlement.site) return notees;
+  if (!settlement.site) return settlement.places ?? {};
   const espaces = espacesDesRues(ville.plan);
-  const neuves = [...ville.batiments].filter(([id]) => !notees[id]).map(([id, b]) => [id, placeANoter(ville.plan, espaces, b)] as const);
-  if (neuves.length === 0) return notees;
+  const { epingles } = ville.main;
+  // V5-14 : une épingle du MJ l'emporte et ne se note pas : la retirer rend au lieu la place qu'il avait.
+  const epinglees = Object.fromEntries([...ville.batiments].filter(([id]) => epingles.has(id)).map(([id, b]) => [id, placeANoter(ville.plan, espaces, b)] as const));
+  const notees = settlement.places ?? {};
+  const neuves = [...ville.batiments].filter(([id]) => !notees[id] && !epingles.has(id)).map(([id, b]) => [id, placeANoter(ville.plan, espaces, b)] as const);
+  if (neuves.length === 0) return { ...notees, ...epinglees };
   const places = Object.fromEntries([...Object.entries(notees), ...neuves].slice(0, PLACES_NOTEES_MAX));
   try {
     const ecrit = await updateBlockContent(supabase, {
@@ -48,7 +51,7 @@ async function noterLesPlaces(supabase: TypedClient, ville: VilleDuLieu, userId:
   } catch (e) {
     console.error("Places des lieux non notées", ville.townId, e);
   }
-  return places;
+  return { ...places, ...epinglees };
 }
 
 /**

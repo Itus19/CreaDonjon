@@ -9,6 +9,9 @@ import { foiEcrite } from "@/src/core/worldgen/lieuxDeCulte";
 import { besoinDuLieu } from "@/src/core/worldgen/lieu/emboitement";
 import { zRoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
+import { retouchesDeVille } from "@/src/core/schemas/blocks/mapEdits";
+import { retoucherLePlan, type PlanRetouche } from "@/src/core/worldgen/retouches/ville";
+import { retouchesDuBloc } from "@/src/server/services/carteDuMonde";
 import { batimentsDesLieux, type BatimentDuPlan } from "@/src/core/worldgen/ville/lieuxDuPlan";
 import { planDeVille, type TownPlan } from "@/src/core/worldgen/ville/planDeVille";
 import { vueDeVilleConnue, type LieuDeVille, type VueDeVille } from "@/src/core/worldgen/ville/vueDeVille";
@@ -37,6 +40,9 @@ export interface VilleDuLieu {
   plan: TownPlan;
   lieux: LieuDeVille[];
   batiments: Map<string, BatimentDuPlan>;
+  /** V5-14 : ce que le MJ a retouché, et le bloc qui le garde. */
+  main: PlanRetouche;
+  blocDesRetouches: BlockRow | null;
 }
 
 /**
@@ -52,10 +58,10 @@ export interface VilleDuLieu {
 export async function lireLaVille(supabase: TypedClient, params: { locationId: string; edges: PartOfEdge[] }): Promise<VilleDuLieu | null> {
   const { edges } = params;
   const chain = placeChain(params.locationId, edges);
-  const blocks = await listBlocksByTypesForEntities(supabase, chain, ["settlement"]);
-  const townId = chain.find((id) => blocks.some((b) => b.entity_id === id));
+  const blocks = await listBlocksByTypesForEntities(supabase, chain, ["settlement", "map_edits"]);
+  const townId = chain.find((id) => blocks.some((b) => b.entity_id === id && b.block_type === "settlement"));
   if (!townId) return null;
-  const bloc = blocks.find((b) => b.entity_id === townId)!;
+  const bloc = blocks.find((b) => b.entity_id === townId && b.block_type === "settlement")!;
   const settlement = zSettlementBlockData.safeParse(bloc.data);
   if (!settlement.success) return null;
 
@@ -82,8 +88,11 @@ export async function lireLaVille(supabase: TypedClient, params: { locationId: s
       const pieces = siens.filter((b) => b.block_type === "rooms").flatMap((b) => zRoomsBlockData.safeParse(b.data).data?.rooms ?? []);
       return { id: e.id, name: e.name, type, ...(foi ? { foi } : {}), ...(aUnSite ? { besoin: besoinDuLieu(type, pieces) } : {}) };
     });
-  const plan = planDeVille(settlement.data);
-  return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, bloc, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed, settlement.data.places) };
+  // V5-14 : les retouches du MJ par-dessus le plan tiré, dans la même lecture que la ville ; un lieu épinglé se sert le premier.
+  const blocDesRetouches = blocks.find((b) => b.entity_id === townId && b.block_type === "map_edits") ?? null;
+  const main = retoucherLePlan(planDeVille(settlement.data), retouchesDeVille(retouchesDuBloc(blocDesRetouches)));
+  const { plan } = main;
+  return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, bloc, plan, lieux, main, blocDesRetouches, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed, settlement.data.places, main) };
 }
 
 /**

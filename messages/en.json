@@ -7042,6 +7042,190 @@
     "fleaux": "plagues",
     "caseSiecle": "Century {siecle}: {fondations} foundings, {guerres} wars, {chutes} falls, {fleaux} plagues"
   },
+  "retouches": {
+    "outil": "Map",
+    "mode": "Editing mode. Nothing is sent to players until they know the place.",
+    "pinceaux": "Brushes",
+    "pied": "The original draw is never changed: removing an edit brings it back.",
+    "echec": "The map did not answer. Try again.",
+    "lecture": "Reading the map…",
+    "aucune": "Nothing has been edited here.",
+    "inconnu": "a place that is gone",
+    "place": "Spot chosen",
+    "orpheline": "The place is gone: this edit cannot be seen.",
+    "jour": "day {jour}",
+    "retirer": "Remove",
+    "retirerCela": "Remove: {quoi}",
+    "reposer": "Place again",
+    "sansPage": "{nom} has no page yet. Its plan is drawn once it has one; the page is born hidden, like the others.",
+    "creerLaPage": "Create its page",
+    "sansLieu": "No location page to pin: create its page in the wiki first.",
+    "sansLieuEnVille": "No place belongs to this town in the wiki.",
+    "fil": {
+      "titre": "Where you are editing",
+      "monde": "World",
+      "contree": "Country: {nom}"
+    },
+    "liste": {
+      "monde": "World edits",
+      "contree": "Country edits",
+      "ville": "Town edits"
+    },
+    "sens": {
+      "titre": "Place or remove",
+      "poser": "Place",
+      "retirer": "Remove"
+    },
+    "pinceau": {
+      "ville": "Town",
+      "lien": "Path between towns",
+      "lieu": "Adventure site",
+      "biome": "Biome",
+      "hauteur": "Height",
+      "renommer": "Rename",
+      "deplacer": "Move",
+      "retirer": "Remove",
+      "habitat": "Village or hamlet",
+      "sol": "Terrain",
+      "chemin": "Path",
+      "pont": "Bridge or ford",
+      "epingler": "Pin a place",
+      "batiment": "Building",
+      "mur": "Wall",
+      "porte": "Gate",
+      "raser": "Demolish"
+    },
+    "consigne": {
+      "monde": {
+        "ville": "Touch the land where the town is founded, then name it.",
+        "lien": "Touch the two towns this path connects.",
+        "lieu": "Touch the land where this site stands, then name it.",
+        "biome": "Drag over the land to repaint. Two fingers move the map.",
+        "hauteur": "Drag over the land to raise or lower: 20 at the water's edge, 100 at the summit.",
+        "renommer": "Touch a town, then write its new name.",
+        "deplacer": "Touch a town, then where to put it.",
+        "retirer": "Touch the town to remove. Ruins will remain."
+      },
+      "contree": {
+        "habitat": "Touch the square for this village or hamlet.",
+        "sol": "Drag over the squares to repaint.",
+        "chemin": "Drag along the path.",
+        "pont": "Touch a river square.",
+        "epingler": "Choose a location page, then touch its square.",
+        "renommer": "Touch an adventure site, then write its new name.",
+        "deplacer": "Touch an adventure site, then its new square.",
+        "retirer": "Touch what you want to remove."
+      },
+      "ville": {
+        "epingler": "Choose a place, then touch the building it stands in.",
+        "batiment": "Touch the spot for this building.",
+        "mur": "Touch the points of the wall, one after the other.",
+        "porte": "Touch a wall where the gate opens.",
+        "raser": "Touch the building to demolish."
+      }
+    },
+    "aRetirer": {
+      "rien": "There is nothing to remove here.",
+      "lieu": "{nom}",
+      "epingle": "{nom}, pinned here",
+      "habitat": "The village or hamlet on this square",
+      "passage": "The bridge or ford on this square",
+      "chemin": "The path on this square"
+    },
+    "reglage": {
+      "nom": "Name",
+      "population": "Inhabitants",
+      "lien": "Path",
+      "genre": "Kind",
+      "biome": "Biome",
+      "hauteur": "Height",
+      "metier": "Lives from",
+      "sol": "Terrain",
+      "page": "Place",
+      "choisir": "Choose…",
+      "largeur": "Width (m)",
+      "profondeur": "Depth (m)",
+      "angle": "Angle (°)"
+    },
+    "lien": {
+      "road": "Road",
+      "trail": "Trail",
+      "sea": "Sea route"
+    },
+    "lieu": {
+      "ville_morte": "Dead town",
+      "tombeau": "Tomb",
+      "forteresse": "Fortress",
+      "lazaret": "Lazaretto",
+      "mine": "Mine",
+      "temple": "Temple",
+      "village": "Abandoned village",
+      "camp": "Camp",
+      "antre": "Lair"
+    },
+    "habitat": {
+      "village": "Village",
+      "hameau": "Hamlet"
+    },
+    "sol": {
+      "champ": "Field",
+      "pature": "Pasture",
+      "verger": "Orchard",
+      "bois": "Wood",
+      "lande": "Heath",
+      "marais": "Marsh",
+      "roche": "Rock",
+      "sable": "Sand",
+      "neige": "Snow"
+    },
+    "passage": {
+      "pont": "Bridge",
+      "gue": "Ford"
+    },
+    "op": {
+      "ville-ajouter": "Town added",
+      "ville-retirer": "Town removed",
+      "ville-deplacer": "Town moved",
+      "ville-renommer": "Town renamed",
+      "lien-ajouter": "Path drawn",
+      "lien-retirer": "Path erased",
+      "lieu-ajouter": "Adventure site added",
+      "lieu-retirer": "Adventure site removed",
+      "lieu-deplacer": "Adventure site moved",
+      "lieu-renommer": "Adventure site renamed",
+      "biome-peindre": "Biome repainted",
+      "hauteur-peindre": "Height repainted",
+      "habitat-ajouter": "Settlement added",
+      "habitat-retirer": "Settlement removed",
+      "sol-peindre": "Terrain repainted",
+      "chemin-ajouter": "Path drawn",
+      "chemin-retirer": "Path erased",
+      "passage-ajouter": "Crossing placed",
+      "passage-retirer": "Crossing removed",
+      "lieu-epingler": "Place pinned",
+      "batiment-ajouter": "Building added",
+      "batiment-raser": "Building demolished",
+      "mur-ajouter": "Wall added",
+      "mur-retirer": "Wall torn down",
+      "porte-ajouter": "Gate opened",
+      "porte-retirer": "Gate walled up"
+    },
+    "detail": {
+      "ajoutee": "{nom}, {population, number} inhabitants",
+      "renommee": "{avant} becomes {nom}",
+      "lien": "From {a} to {b}, {km} km",
+      "entre": "Between {a} and {b}",
+      "cellules": "{n, plural, one {# land} other {# lands}}",
+      "cases": "{n, plural, one {# square} other {# squares}}",
+      "sol": "{sol}, {n, plural, one {# square} other {# squares}}"
+    },
+    "legende": {
+      "contree": "The whole country as it is: you also see what players do not know. One square is a kilometre; touch a town to open its plan.",
+      "ville": "The whole plan: light buildings hold a place, the others do not yet.",
+      "plan": "Plan of {nom}",
+      "echelle": "100 m"
+    }
+  },
   "carteADate": {
     "curseur": "Map year",
     "an": "year {annee}",

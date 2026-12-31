@@ -67,7 +67,7 @@ export interface ClimatDuPoint {
 }
 
 /** La cellule d'un point. Les cellules d'Azgaar sont celles de Voronoï : le centre le plus proche est le bon. */
-function celluleDe(geo: Geometrie, p: PointDeCarte): number {
+export function celluleDe(geo: Geometrie, p: PointDeCarte): number {
   const { center } = geo.cells;
   let mieux = -1;
   let d = Infinity;

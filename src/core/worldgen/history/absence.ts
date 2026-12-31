@@ -1,3 +1,4 @@
+import { tomberEnRuine } from "./sim/population";
 import type { PouvoirEcrit } from "../politiqueEnVille";
 import { ecrireLePouvoir, type EditEcrit } from "./sim/contestations";
 import type { Cause } from "./sim/journal";
@@ -126,7 +127,9 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles, emit:
   for (const [siteId, pop] of wiki.populations ?? []) {
     const i = indice.get(siteId);
     if (i === undefined || !state.sites[i]!.founded) continue;
-    if (Math.round(state.population.pop[i]!) !== pop) state.population.pop[i] = pop;
+    // V5-14 : une ville vidée par le MJ tombe tout de suite. Sans cela, des migrants la repeuplaient dans l'année.
+    if (pop === 0) tomberEnRuine(state, i, state.year, "declin", emit);
+    else if (Math.round(state.population.pop[i]!) !== pop) state.population.pop[i] = pop;
   }
   for (const [siteId, stateId] of wiki.maitres ?? []) {
     const i = indice.get(siteId);

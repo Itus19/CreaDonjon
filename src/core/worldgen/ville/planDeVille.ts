@@ -59,6 +59,8 @@ export interface TownPlan {
   /** V5-13 : les ponts, d'une rive à l'autre ; les quais du port et du fleuve. */
   readonly bridges: readonly (readonly [PlanPoint, PlanPoint])[];
   readonly quays: readonly (readonly PlanPoint[])[];
+  /** V5-14 : les murs que le MJ a ajoutés, avec leurs portes. Absent : le plan tel que tiré. */
+  readonly walls?: readonly { readonly line: readonly PlanPoint[]; readonly gates: readonly PlanPoint[] }[];
 }
 
 /** Ce que le plan lit du bloc `settlement`. */

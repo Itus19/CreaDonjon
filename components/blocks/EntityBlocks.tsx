@@ -126,6 +126,7 @@ import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
+import { retouchesDuMonde, type MapEditsBlockData } from "@/src/core/schemas/blocks/mapEdits";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
@@ -200,6 +201,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   world_season: "Saison du monde",
   traps: "Pièges",
   dungeon: "Donjon",
+  map_edits: "Retouches de la carte",
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
   wrongs: "Torts",
@@ -420,7 +422,7 @@ export function BlockDataEditor({
       const monde = mondeBrutDesBlocs(siblings.map((b) => ({ block_type: b.blockType, data: b.data }))) as GeneratedWorldBlockData | undefined;
       return (
         <div className="flex flex-col gap-2">
-          {monde && <CarteDuMondeMj geometry={geo} generated={monde} />}
+          {monde && <CarteDuMondeMj geometry={geo} generated={monde} edits={retouchesDuMonde(siblings.find((b) => b.blockType === "map_edits")?.data as MapEditsBlockData | undefined)} worldSlug={worldSlug} />}
           <p className="text-sm text-ink-soft">
             {geo.cells.vertices.length} cellules, {geo.rivers.length} rivières, {geo.routes.length} routes. Les joueurs n&apos;en voient que ce que leur personnage connaît.
           </p>
@@ -687,6 +689,8 @@ export function BarreAjoutBloc({
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
               type !== "map_geometry" &&
+              // V5-14 : la première retouche faite sur la carte crée le sien.
+              type !== "map_edits" &&
               // V4-285 : les pages et la saison du monde naissent avec lui.
               type !== "world_pages" &&
               type !== "world_season" &&
@@ -942,7 +946,7 @@ export default function EntityBlocks({
 
   // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
   // V4-235 : la mémoire des torts d'une ville est une donnée du moteur, sans vue pour l'instant. V4-240 : une menace aussi.
-  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs" && b.blockType !== "threat").sort(
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs" && b.blockType !== "threat" && b.blockType !== "map_edits").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");
