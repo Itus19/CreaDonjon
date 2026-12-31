@@ -19,7 +19,7 @@ describe("la vie d'une figure, remontée depuis les faits (V4-362)", () => {
     expect(apres.events).toEqual(avant.events);
     expect(apres.instantane).toEqual(avant.instantane);
     expect(apres.lineages).toEqual(avant.lineages);
-    expect(avant.summary.seats).toBeUndefined();
+    expect(avant.summary?.seats).toBeUndefined();
   });
 
   it("une vie va de la naissance à la mort, dans l'ordre, et ne perd aucun fait", () => {
