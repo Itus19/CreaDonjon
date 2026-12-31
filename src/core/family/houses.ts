@@ -1,3 +1,4 @@
+import type { ManiereDeLaVoie, VoieDUnEnfant } from "./naissances";
 import { AGE_ADULTE } from "./ages";
 import type { CalculFamilial, Foyer, Genre, KinLink, Proche, RelationEcrite } from "./family";
 import { heritiersDe, type RegleDHeritage } from "./heritage";
@@ -56,6 +57,9 @@ export interface MembreDeMaison {
   genre?: Genre;
   horsUnion?: true;
   adopte?: true;
+  /** V4-387 — par quelle voie cet enfant est venu, et comment. */
+  voie?: VoieDUnEnfant;
+  maniere?: ManiereDeLaVoie;
 }
 
 /**
@@ -231,6 +235,8 @@ export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: str
     ...(p.genre ? { genre: p.genre } : {}),
     ...(p.horsUnion ? { horsUnion: true as const } : {}),
     ...(p.adopte ? { adopte: true as const } : {}),
+    ...(p.voie ? { voie: p.voie } : {}),
+    ...(p.maniere ? { maniere: p.maniere } : {}),
   });
   const chef = calc.familleDe(m.chefId);
   const foyers: Record<string, MembreDeMaison[]> = { [m.chefId]: chef.proches.map(enMembre) };

@@ -39,7 +39,7 @@ export async function especesDeLaBase(supabase: TypedClient): Promise<EspeceDePe
       const t = traductions.get(f.id);
       const traits = traitsDe((t?.blocks as Record<string, unknown> | undefined)?.species_traits) ?? especes.get(f.entry_key);
       const vie = anneesDeVie(traits?.lifespan);
-      return vie === null ? [] : [{ key: f.entry_key, name: t?.name ?? f.entry_key, lifespan: vie, adult: ageAdulte(vie, traits?.adult_age) }];
+      return vie === null ? [] : [{ key: f.entry_key, name: t?.name ?? f.entry_key, lifespan: vie, adult: ageAdulte(vie, traits?.adult_age), ...(traits?.births ? { births: traits.births } : {}) }];
     })
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }

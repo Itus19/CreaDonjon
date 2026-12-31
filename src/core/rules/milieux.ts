@@ -179,7 +179,7 @@ export function delitDuBan(ban: string): Delit {
     case "love":
       return "forbidden_union";
     case "custom":
-      return cle.startsWith("trade_") ? "smuggling" : ((PRATIQUES[cle as Pratique] as PratiqueDef | undefined)?.delit ?? "indecency");
+      return cle.startsWith("trade_") || cle === "prevent_birth" || cle === "end_pregnancy" ? "smuggling" : ((PRATIQUES[cle as Pratique] as PratiqueDef | undefined)?.delit ?? "indecency");
     // Couvrir qui la loi cherche : le délit de qui soustrait quelqu'un à la garde.
     case "dissent":
     case "people":
@@ -216,6 +216,8 @@ const MOTS: readonly { ban: RegExp; mot: RegExp; discret?: true }[] = [
   { ban: /^flight:/, mot: /\b(fugitifs?|fugitives?|passeu(?:r|se)s?|en fuite|evade(?:e|s|es)?|filieres?)\b/ },
   { ban: /^(?:faith|current):/, mot: /\b(cultes?|fois?|fideles|croyants?|rites?)\b/, discret: true },
   { ban: /^people:/, mot: /\b(peuples?|minorite|communaute)\b/, discret: true },
+  { ban: /^custom:(?:prevent_birth|end_pregnancy)$/, mot: /\b(guerisseu(?:r|se)s?|sages?-femmes?|herboristes?|remedes?|faiseuses? d'anges?)\b/, discret: true },
+  { ban: /^custom:(?:entrust|abandon)_child$/, mot: /\b(nourrices?|enfants? (?:trouve|abandonne|confie|laisse)s?|orphelin\w*)\b/, discret: true },
   { ban: /^goods:|^custom:trade_/, mot: /\b(contreband\w*|marche (?:noir|clandestin)|sous le manteau)\b/ },
 ];
 

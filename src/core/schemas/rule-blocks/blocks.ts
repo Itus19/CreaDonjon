@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACONS_DE_NAITRE } from "../../worldgen/longevite";
 import { upgradeBlockData } from "./blockVersions";
 import { zFormulaNode, zLocalized, zModifier, zQuantity, zReference, zAura, zPatch } from "./primitives";
 import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterRules";
@@ -727,6 +728,8 @@ export const zSpeciesTraitsBlockData = z.object({
   lifespan: z.string().optional(),
   /** V4-41 : l'âge adulte, en années ; absent, un cinquième de la vie. */
   adult_age: z.number().int().min(1).max(5_000).optional(),
+  /** V4-387 : ce que ses naissances ont de particulier ; absent, rien. */
+  births: z.enum(FACONS_DE_NAITRE).optional(),
   traits: z.array(zReference),
 });
 export type SpeciesTraitsBlockData = z.infer<typeof zSpeciesTraitsBlockData>;

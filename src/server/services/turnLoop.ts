@@ -154,6 +154,7 @@ import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/s
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
+import { suivreLesEnfants } from "@/src/server/services/enfantsDuPersonnage";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
@@ -2007,9 +2008,11 @@ async function appliquerLeTour(
         const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
         // V4-296 — qui il embauche à la saison, renvoie, paie mieux ou moins.
         const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
-        const intime = await suivreLIntime(supabase, { ...qui, scene: gens.scene });
+        // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: gens.scene }) : { scene: gens.scene, faits: [] };
+        const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...enfants.faits, ...intime.faits);
         // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;
@@ -2020,10 +2023,10 @@ async function appliquerLeTour(
         faitsDeLaJustice.push(...pouvoir.faits);
         // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
         // V4-345 — ce qu'il apprend, lit ou transmet : ces phrases-là nomment un savoir, un livre ou une leçon.
-        const savoir = maison.faits.length + logis.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
+        const savoir = maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
-        if (maison.faits.length + logis.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
+        if (maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);

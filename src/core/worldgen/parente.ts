@@ -89,6 +89,10 @@ export const TERRES_DE_VILLE = ["short", "enough", "ample"] as const;
 export type TerreDeVille = (typeof TERRES_DE_VILLE)[number];
 
 const zAnnees = z.number().int().nonnegative();
+/** V4-387 — le réglage du monde « un enfant par un rite » ; `none` par défaut. */
+export const CRANS_DES_RITES = ["none", "rare", "common"] as const;
+export type CranDesRites = (typeof CRANS_DES_RITES)[number];
+
 /**
  * Ce que la page d'une ville ne sait pas trouver seule, copié de l'histoire :
  * des faits, jamais un axe. Un fait absent est le cas ordinaire.
@@ -103,6 +107,8 @@ export const zFaitsDeParente = z.object({
   laws: z.object({ one_spouse: zAnnees, equal_shares: zAnnees, entail: zAnnees, no_bride_price: zAnnees }).partial().optional(),
   /** V4-332 : la part des possédants lue sur le travail (§5.4), en centièmes ; absente d'un monde où le travail est resté simple. */
   owners: z.number().int().min(0).max(100).optional(),
+  /** V4-387 : le réglage du monde « un enfant par un rite » ; absent : aucun. */
+  rites: z.enum(["rare", "common"]).optional(),
 });
 export type FaitsDeParente = z.infer<typeof zFaitsDeParente>;
 

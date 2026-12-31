@@ -3,6 +3,7 @@ import { accoler, deNom } from "@/src/core/plume/accord";
 import { PALIER_LIBELLE_FR } from "@/src/core/rules/trainDeVie";
 import { vuDeLAutre, type TermesDeLUnion } from "@/src/core/family/unionEnJeu";
 import type { Dette, HeritageRecu, MaisonDuPersonnage, Proposition, SuiteDeMaison, Toit } from "@/src/core/rules/maisonDuPersonnage";
+import { lignesDesEnfants, phraseDeLArrivee, phraseDeLaSollicitation } from "./enfantsFr";
 import type { Parente } from "@/src/core/worldgen/parente";
 
 /**
@@ -107,6 +108,8 @@ export function phraseDeLaSuite(s: SuiteDeMaison): string {
         : s.cause === "absence"
           ? `Le personnage est resté loin trop longtemps : ${chez(s.toit)} a donné sa place.`
           : `Trois fois le personnage a manqué à sa part : ${chez(s.toit)} lui ferme sa porte.`;
+    case "enfant_arrive":
+      return phraseDeLArrivee(s.enfant);
     case "dette_reclamee":
       return `La maison ${deNom(s.dette.nom)} réclame les ${formatCpFr(s.dette.resteCp)} que le personnage lui doit depuis un an.`;
     case "dette_rendue":
@@ -157,6 +160,7 @@ export const phraseDeLaContestation = (nom: string, gagne: number | null): strin
   gagne === null ? `On a écouté le personnage contester l'héritage ${deNom(nom)}, et l'usage l'a emporté : rien ne change.` : `On donne raison au personnage sur l'héritage ${deNom(nom)} : une part égale lui revient, ${formatCpFr(gagne)}. La maison ne l'oubliera pas.`;
 
 export function phraseDeLaProposition(p: Proposition, pj: string): string {
+  if (p.genre === "carry" || p.genre === "give") return phraseDeLaSollicitation(p, pj);
   if (p.genre === "adoption") return `${p.nom}, qui n'a pas d'enfant, propose d'adopter ${pj}. Cela ouvre un nom, un toit et un héritage ; cela lie aussi : les querelles de cette maison deviendraient les siennes. Au personnage d'accepter ou de refuser.`;
   const echange = p.termes ? ` ${phraseDeLEchange(p.termes, { demande: p.nom, demandee: pj })}.` : "";
   return `${p.nom} demande ${pj} en mariage${p.seconde ? ", comme second conjoint" : ""}.${echange} Au personnage d'accepter ou de refuser ; un refus n'aura pas de suite.`;
@@ -167,15 +171,25 @@ export const phraseDeLAdoption = (nom: string, pj: string): string => `${nom} ad
 
 /** Une ligne de « Ta maison », et les phrases qu'elle propose au champ « Que fais-tu ? ». */
 export interface LigneDeMaison {
-  sorte: "proposition" | "annonce" | "demande" | "dette" | "service" | "toit" | "conjoint" | "heritage";
+  sorte: "proposition" | "annonce" | "demande" | "dette" | "service" | "toit" | "conjoint" | "heritage" | "enfant";
   texte: string;
-  gestes: { cle: "accepter" | "refuser" | "demander" | "celebrer" | "travailler" | "payer" | "rembourser" | "contester"; phrase: string }[];
+  gestes: { cle: "accepter" | "refuser" | "demander" | "celebrer" | "travailler" | "payer" | "rembourser" | "contester" | "nommer" | "renoncer"; phrase: string }[];
 }
 
 /** Ce que l'écran « Ta maison » montre : ce qui attend une réponse d'abord. `cityId` : là où se tient la scène. */
-export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | null; noms: ReadonlyMap<string, string>; unions: readonly { avec: string; mariage: boolean }[] }): LigneDeMaison[] {
+export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | null; jour: number; noms: ReadonlyMap<string, string>; unions: readonly { avec: string; mariage: boolean }[] }): LigneDeMaison[] {
   const out: LigneDeMaison[] = [];
   for (const x of [...m.propositions].reverse()) {
+    if (x.genre === "carry" || x.genre === "give") {
+      const prix = x.accord?.prixCp ?? 0;
+      const quoi = x.genre === "carry" ? "porter l'enfant" : "donner pour l'enfant";
+      out.push({
+        sorte: "proposition",
+        texte: `${x.nom} te demande de ${quoi} de sa maison${prix > 0 ? `, contre ${formatCpFr(prix)} : la moitié à l'accord, le reste à l'arrivée de l'enfant` : ", par amitié"}.`,
+        gestes: [{ cle: "accepter", phrase: `J'accepte de ${quoi} ${deNom(x.nom)}.` }, { cle: "refuser", phrase: `Je refuse de ${quoi} ${deNom(x.nom)}.` }],
+      });
+      continue;
+    }
     const quoi = x.genre === "adoption" ? `l'adoption ${accoler("que ", x.nom)} me propose` : `l'union ${accoler("que ", x.nom)} me propose`;
     const echange = x.termes ? ` ${phraseVueDeToi(vuDeLAutre(x.termes), x.nom)}.` : "";
     out.push({
@@ -213,6 +227,7 @@ export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | nu
     const nom = nomDe(u.avec);
     if (nom && !(promise && u.avec === m.annonce?.avec)) out.push({ sorte: "conjoint", texte: u.mariage ? `Mariage avec ${nom}.` : `Vie commune avec ${nom}.`, gestes: [] });
   }
+  out.push(...lignesDesEnfants(m.enfants ?? [], p.jour));
   for (const h of m.heritages) {
     const recu = h.recuCp > 0 ? `${formatCpFr(h.recuCp)} reçus` : h.droit === "place" ? "ta place dans la maison" : "rien ne t'est revenu";
     out.push({ sorte: "heritage", texte: `Héritage ${deNom(h.nom)} : ${recu}.`, gestes: h.cityId === p.cityId && !h.conteste && (h.droit === "passed" || h.droit === "share") ? [{ cle: "contester", phrase: `Je conteste l'héritage ${deNom(h.nom)}.` }] : [] });

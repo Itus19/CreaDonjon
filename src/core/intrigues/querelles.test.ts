@@ -11,7 +11,7 @@ import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { HOUSE_TEMPLATES } from "./gabaritsDeMaison";
 import { templateByKey } from "./gabaritsDeSuite";
 import { startIntrigue, thwartIntrigue, zIntrigueState, type IntrigueState } from "./progress";
-import { declencheursDeMaison, faitsDeMaison, guerresDeLaVille, issueDeLaQuerelle, regneDe, reporterSurLesMaisons, type FaitsDeMaison, type MaisonsDuRattrapage } from "./querelles";
+import { declencheursDeMaison, declencheursDuPersonnage, faitsDeMaison, guerresDeLaVille, issueDeLaQuerelle, regneDe, reporterSurLesMaisons, type FaitsDeMaison, type MaisonsDuRattrapage } from "./querelles";
 import { MAISONS_ESSAI, MAISON_DE_CHACUN, MINEURS_ESSAI, TROIS_MAISONS, VIVIER_TROIS_MAISONS } from "./vivierEssai";
 import { DEFAULT_WRONGS_BLOCK_DATA, zWrongsBlockData, type Wrong, type WrongsBlockData } from "./wrongs";
 
@@ -49,8 +49,8 @@ function rattraper(over: Partial<CityCatchUpInput> = {}) {
 }
 
 describe("les gabarits de maison", () => {
-  it("sont huit, hors de la banque tirée au sort, et trouvés par leur clé", () => {
-    expect(HOUSE_TEMPLATES).toHaveLength(8);
+  it("sont onze, hors de la banque tirée au sort, et trouvés par leur clé", () => {
+    expect(HOUSE_TEMPLATES).toHaveLength(11);
     for (const t of HOUSE_TEMPLATES) {
       expect(t.opensOn?.length).toBeGreaterThan(0);
       expect(INTRIGUE_TEMPLATES.some((x) => x.key === t.key)).toBe(false);
@@ -216,6 +216,31 @@ describe("l'enfant caché et la branche déshéritée", () => {
     expect(cles(CORVAULT, mort("mahaut"))).toContain("desherite_qui_revient");
     const d = declencheursDeMaison(CORVAULT, faits({ ruines: new Map([["mahaut", 10]]) }), 12, { maisons: SEULES }).find((x) => x.templateKey === "desherite_qui_revient")!;
     expect(d.roles).toEqual({ desherite: "garin", chef: "mahaut" });
+  });
+});
+
+describe("les enfants venus autrement (V4-387)", () => {
+  const avecEnfant = (e: Partial<MaisonDetaillee["foyers"][string][number]>): MaisonDetaillee => ({ ...CORVAULT, desherites: [], foyers: { ...CORVAULT.foyers, mahaut: CORVAULT.foyers.mahaut!.map((x) => (x.id === "lucan" ? { ...x, ...e } : x)) } });
+  it("le rang d'un enfant unique que la ville ne reconnaît pas se conteste à la mort du chef", () => {
+    expect(cles(avecEnfant({}), mort("mahaut"))).not.toContain("rang_conteste");
+    const m = avecEnfant({ voie: "carried", maniere: "gift", horsUnion: true });
+    const d = declencheursDeMaison(m, mort("mahaut"), 12, { maisons: SEULES }).find((x) => x.templateKey === "rang_conteste")!;
+    expect(d.roles).toEqual({ contestataire: "eudes", enfant: "lucan" });
+    expect(cles(avecEnfant({ voie: "carried", maniere: "gift" }), mort("mahaut"))).not.toContain("rang_conteste");
+  });
+  it("qui a donné revient quand l'enfant a vingt ans", () => {
+    const m = avecEnfant({ voie: "donor", age: 19, naissance: 40 });
+    expect(cles(m, faits(), 11)).toEqual([]);
+    expect(cles(m, faits(), 12)).toEqual(["donneur_revient"]);
+    expect(cles(m, faits(), 60)).toEqual([]);
+  });
+  it("pour le personnage : un contrat se dédit plus souvent qu'un don, et jamais deux fois", () => {
+    const combien = (contrat: boolean) => declencheursDuPersonnage(Array.from({ length: 1_000 }, (_, i) => ({ id: `e${i}`, parentId: "pj", avecId: "mira", voie: "carried" as const, contrat, semaine: 10 })), faits(), 12).length;
+    expect(combien(true)).toBeGreaterThan(150);
+    expect(combien(false)).toBeLessThan(120);
+    const donne = [{ id: "e", parentId: "pj", avecId: "loic", voie: "donor" as const, contrat: false, semaine: 0 }];
+    expect(declencheursDuPersonnage(donne, faits(), 1_041)).toMatchObject([{ templateKey: "donneur_revient", roles: { donneur: "loic", parent: "pj" } }]);
+    expect(declencheursDuPersonnage(donne, { ...faits(), ouverts: new Set(["donneur_revient|e"]) }, 1_041)).toEqual([]);
   });
 });
 

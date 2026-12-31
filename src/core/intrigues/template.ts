@@ -39,7 +39,7 @@ export type RoleKind = (typeof ROLE_KINDS)[number];
  * âge atteint, une ruine, un tort entre maisons alliées, une défaite de
  * l'État, une guerre de l'histoire finie. Jamais un dé nu.
  */
-export const HOUSE_TRIGGERS = ["death", "coming_of_age", "ruin", "wrong", "defeat", "war"] as const;
+export const HOUSE_TRIGGERS = ["death", "coming_of_age", "ruin", "wrong", "defeat", "war", "birth"] as const;
 export type HouseTrigger = (typeof HOUSE_TRIGGERS)[number];
 
 /** Un intervalle de −100 à +100 ; une borne absente ne limite pas. */

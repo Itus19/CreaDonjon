@@ -7,7 +7,9 @@ import LienRegle from "@/components/rules/LienRegle";
 import type { SpeciesTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { PREFIXE_NOUVELLE, type NouvelleAptitude } from "@/src/core/rules/editeurDeFiche";
 import { TAILLES, TAILLES_FR, type Taille } from "@/src/core/rules/tailles";
+import { FACONS_DE_NAITRE } from "@/src/core/worldgen/longevite";
 import { CREATURE_TYPE_LABELS_FR } from "@/src/i18n/fr";
+import { FACON_DE_NAITRE_FR } from "@/src/i18n/naissancesFr";
 import { useContexteEditeur, type PropsEditeurDeBloc } from "@/components/rules/editeur/contexte";
 import { ChampNombre, Pastille } from "@/components/rules/editeur/Pastilles";
 
@@ -129,6 +131,17 @@ export default function BlocEspece({ data, onChange, onErreurs }: PropsEditeurDe
             else if (Number.isInteger(n) && n >= 1 && n <= 5000) maj({ ...d, adult_age: n });
           }}
           className={`${champ} w-28`}
+        />
+      </label>
+
+      <label className="flex flex-col gap-1 text-xs text-ink-soft">
+        {t("naissances")}
+        <Dropdown
+          value={d.births ?? ""}
+          options={[{ value: "", label: t("naissancesOrdinaires") }, ...FACONS_DE_NAITRE.map((f) => ({ value: f, label: FACON_DE_NAITRE_FR[f] }))]}
+          onChange={(v) => maj(sans("births", FACONS_DE_NAITRE.find((f) => f === v)))}
+          aria-label={t("naissances")}
+          triggerClassName="w-56 rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none"
         />
       </label>
 

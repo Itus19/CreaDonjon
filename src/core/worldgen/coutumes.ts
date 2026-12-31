@@ -52,6 +52,8 @@ export interface PratiqueDef {
   rude?: number;
   /** Les crans qu'elle peut atteindre ; absent : de « admis » à « puni ». */
   crans?: readonly Cran[];
+  /** V4-387 — une affaire de foyer : ni scandale entre villes, ni point de doctrine. L'histoire déjà vécue ne la lit pas. */
+  duFoyer?: true;
   ailleurs?: Ailleurs;
   delit?: DelitDeCoutume;
 }
@@ -124,6 +126,11 @@ export const PRATIQUES = P({
   skip_feast: { famille: "temps", base: -0.1, poids: { concord: 0.3, merriment: 0.3, freedom: -0.3 } },
   // — Ajoutée par la parenté (V4-328, §4.2) : s'unir hors de son peuple ou de son espèce —
   wed_outsider: { famille: "hote", base: 0, poids: { openness: -0.4, purity: 0.3, kinship: 0.3 } },
+  // — Limiter les naissances (V4-387, §4.6 bis) : la limite de l'État les fait admettre, la prime les fait rejeter —
+  prevent_birth: { famille: "corps", base: -0.1, poids: { piety: 0.3, kinship: 0.3, freedom: -0.3, knowledge: -0.3 }, traces: { birth_law: -0.4, birth_reward: 0.2, chaste_orders: 0.1 }, crans: AVEC_LE_DU, duFoyer: true },
+  end_pregnancy: { famille: "corps", base: 0.2, poids: { piety: 0.4, kinship: 0.3, freedom: -0.4, purity: 0.2 }, traces: { birth_law: -0.5, birth_reward: 0.3 }, duFoyer: true },
+  entrust_child: { famille: "hote", base: -0.15, poids: { mutual_aid: -0.4, kinship: 0.4 }, traces: { birth_law: -0.1 }, duFoyer: true },
+  abandon_child: { famille: "hote", base: 0.6, poids: { kinship: 0.3, mutual_aid: 0.3, piety: 0.2 }, traces: { birth_law: -0.3 }, crans: JUSQU_A_L_EFFROI, duFoyer: true },
 });
 export type Pratique = keyof typeof PRATIQUES;
 export const CLES_DE_PRATIQUES = Object.keys(PRATIQUES) as Pratique[];

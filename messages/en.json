@@ -749,6 +749,8 @@
         "fourchetteAide": "Range (\"about 4–7 feet tall\")",
         "longevite": "Lifespan",
         "ageAdulte": "Adult age, in years",
+        "naissances": "Births",
+        "naissancesOrdinaires": "Ordinary",
         "traits": "Traits",
         "nomTrait": "Trait name",
         "texteTrait": "Trait text",
@@ -2670,6 +2672,8 @@
         "refuser": "Decline",
         "demander": "Propose",
         "celebrer": "Hold the wedding",
+        "nommer": "Give a name",
+        "renoncer": "Give up",
         "travailler": "Work",
         "payer": "Pay",
         "rembourser": "Pay the debt",
@@ -6479,6 +6483,15 @@
         "simpleAide": "People marry and inherit much the same everywhere.",
         "alive": "Living",
         "aliveAide": "Who inherits, where couples live and who runs the house depend on each town, and change with it."
+      },
+      "rites": {
+        "titre": "A child through a rite",
+        "none": "None",
+        "noneAide": "A couple who cannot have a child adopts one, turns to someone else, or goes without.",
+        "rare": "Rare",
+        "rareAide": "A temple sometimes grants a child to a well-off house, through a rite people remember.",
+        "common": "Common",
+        "commonAide": "Temples give children to couples who ask; nobody is surprised."
       },
       "travail": {
         "titre": "Work",
