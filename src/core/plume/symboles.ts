@@ -105,7 +105,7 @@ export const SYMBOLES_DU_COMBAT = {
   pc_garde: COUP_RECU,
   coup: ["@qui", "@cible", "@arme"],
   coup_garde: ["@qui", "@cible", "@arme"],
-  /** Ce que fait le coup, sans son sujet : « mord profond ». */
+  /** Ce que fait le coup, sans son sujet, mais complet : « laisse une blessure profonde ». */
   blesse: [],
   /** Ce que fait celui qui le prend, sans son sujet : « accuse le coup ». */
   encaisse: [],

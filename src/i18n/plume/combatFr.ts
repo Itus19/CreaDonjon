@@ -7,6 +7,8 @@ import type { SymboleDuCombat } from "@/src/core/plume/symboles";
  * - une tournure ne chiffre rien : le total, la CA et les dégâts se lisent dessous ;
  * - aucune partie du corps : rien dans l'état du jeu ne la donne. « Garde »,
  *   « coup », « plaie » suffisent ;
+ * - un fragment (`blesse`, `encaisse`) est complet sans son sujet : jamais un verbe qui attend
+ *   un complément (« entame un peu »), ni un effet sans nom (« se fait sentir », « compte ») ;
  * - une chute n'est pas une mort : seul le symbole `mort` tue ;
  * - le sang ne se montre qu'au réglage de violence crue (condition `crue`) ;
  * - « [ta|votre|sa] garde » : les trois personnes du récit, dans un symbole `pc_…` seulement.
@@ -435,11 +437,11 @@ export const COMBAT: readonly Lot<SymboleDuCombat>[] = [
   { lot: "coup-pare", symbole: "coup", si: ["pare"], textes: ["{nom:cible} pare le coup {de:qui}.", "{nom:qui} allait toucher ; {nom:cible} réagit à temps.", "La parade {de:cible} arrête {nom:qui}.", "{nom:cible} arrête le coup {de:qui} au dernier moment.", "Parade juste : {nom:cible} détourne l'attaque {de:qui}.", "Le coup {de:qui} y était ; {nom:cible} réagit.", "{nom:cible} trouve la parade qu'il fallait contre {nom:qui}.", "L'attaque {de:qui} passait, sans le réflexe {de:cible}.", "{nom:cible} bloque le coup {de:qui}, qui allait porter.", "La réaction {de:cible} arrête {nom:qui}.", "Le coup {de:qui} bute sur la parade {de:cible}.", "{nom:cible} réagit, et {nom:qui} ne touche pas."] },
 
   // --- la gravité, d'après la part des points de vie : jamais de sujet, jamais d'accord ---------------
-  { lot: "blesse-egratignure", symbole: "blesse", si: ["part_pv:egratignure"], textes: ["n'entame presque rien", "ne laisse qu'une éraflure", "ne fait qu'effleurer", "pique, sans plus", "ne pèse pas lourd", "laisse une marque, rien de plus"] },
-  { lot: "blesse-leger", symbole: "blesse", si: ["part_pv:leger"], textes: ["laisse une plaie légère", "fait mal, sans gravité", "entame un peu", "se fait sentir", "laisse une trace cuisante", "blesse, mais peu"] },
-  { lot: "blesse-serieux", symbole: "blesse", si: ["part_pv:serieux"], textes: ["mord profond", "laisse une vraie blessure", "fait très mal", "porte durement", "entame pour de bon", "coûte cher"] },
-  { lot: "blesse-terrible", symbole: "blesse", si: ["part_pv:terrible"], textes: ["ouvre une blessure terrible", "fait des ravages", "frappe avec une violence rare", "change le cours du combat", "laisse une plaie qui comptera longtemps", "aurait pu tout finir"] },
-  { lot: "blesse", symbole: "blesse", textes: ["fait mal", "blesse", "ne reste pas sans effet", "porte", "laisse sa marque", "fait son effet", "entame", "touche pour de bon", "compte", "laisse une plaie", "fait des dégâts", "laisse des traces"] },
+  { lot: "blesse-egratignure", symbole: "blesse", si: ["part_pv:egratignure"], textes: ["ne laisse qu'une égratignure", "ne laisse qu'une éraflure", "s'arrête à une écorchure", "fait à peine mal", "laisse une douleur vite passée", "laisse une marque, rien de plus"] },
+  { lot: "blesse-leger", symbole: "blesse", si: ["part_pv:leger"], textes: ["laisse une plaie légère", "fait mal, sans gravité", "laisse une blessure légère", "laisse une douleur sourde", "laisse une trace cuisante", "blesse légèrement"] },
+  { lot: "blesse-serieux", symbole: "blesse", si: ["part_pv:serieux"], textes: ["laisse une blessure profonde", "laisse une vraie blessure", "fait très mal", "blesse durement", "blesse sérieusement", "laisse une blessure qui pèsera"] },
+  { lot: "blesse-terrible", symbole: "blesse", si: ["part_pv:terrible"], textes: ["ouvre une blessure terrible", "fait des ravages", "frappe avec une violence rare", "laisse une blessure très grave", "laisse une plaie qui comptera longtemps", "blesse presque à mort"] },
+  { lot: "blesse", symbole: "blesse", textes: ["fait mal", "blesse", "laisse une blessure", "cause une blessure", "laisse sa marque", "laisse une douleur vive", "fait vraiment mal", "blesse pour de bon", "fait une blessure nette", "laisse une plaie", "fait des dégâts", "laisse des traces"] },
   { lot: "blesse-crue", symbole: "blesse", si: ["crue", "grave", "sanglant"], textes: ["fait jaillir le sang", "ouvre une plaie qui saigne à flots", "déchire et ressort rouge", "laisse le sang couler jusqu'au sol"] },
   { lot: "blesse-fire", symbole: "blesse", si: ["degats:fire", "grave"], textes: ["brûle cruellement", "laisse une brûlure profonde", "brûle à en couper le souffle"] },
   { lot: "blesse-fire-peu", symbole: "blesse", si: ["degats:fire", "benin"], textes: ["roussit au passage", "chauffe plus qu'il ne faudrait", "laisse une brûlure sans gravité"] },
