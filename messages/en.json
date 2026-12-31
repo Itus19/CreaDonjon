@@ -247,6 +247,16 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "devoilement": {
+      "titre": "What the table sees",
+      "histoire": "Story",
+      "fiche": "Stat block",
+      "texte": "Story to tell the table…",
+      "enregistre": "Saved.",
+      "erreur": "Not saved, try again.",
+      "cache": "Hidden from the table.",
+      "visible": "Visible to the table."
+    },
     "creature": {
       "ca": "AC",
       "pv": "HP",
