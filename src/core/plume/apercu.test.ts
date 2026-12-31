@@ -27,4 +27,10 @@ describe("le tour d'exemple des réglages de la plume (V4-316)", () => {
     }
     expect(avec({}).causes).toEqual([]);
   });
+
+  it("les trois crans de violence donnent trois combats, et le réglage coupé vaut le cran sobre (V4-390)", () => {
+    const de = (violence_crue: boolean, ton_violence: "modest" | "romantic" | "raw") => avec({ violence_crue, ton_violence }).combat;
+    expect(distincts([de(true, "modest"), de(true, "romantic"), de(true, "raw")])).toBe(3);
+    expect(de(false, "raw")).toBe(de(true, "modest"));
+  });
 });

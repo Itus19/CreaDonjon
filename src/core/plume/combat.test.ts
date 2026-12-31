@@ -22,7 +22,7 @@ const coup = (acteur: Ref, cible: Ref, total: number, ca: number, plus: Partial<
   sorte: "coup", acteur, cible, moyen: { cle: "slashing", nom: "Hache" }, issue: total >= ca ? "reussite" : "echec", texte: "…", ...plus,
   mesures: { total, dd: ca, ...plus.mesures },
 });
-const dire = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => direLeCombat({ graine: 7, tour: "t1", personne: "tu", crue: false, faits: fs, ...plus });
+const dire = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => direLeCombat({ graine: 7, tour: "t1", personne: "tu", violence: "modest", faits: fs, ...plus });
 /** Tous les textes qu'une situation peut rendre, à graine variable. */
 const tous = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => new Set(Array.from({ length: 200 }, (_, i) => dire(fs, { ...plus, tour: `t${i}` })?.texte ?? "-"));
 
@@ -146,10 +146,10 @@ describe("Le tour de combat raconté", () => {
   });
 
   it("le sang ne se montre qu'au réglage de violence crue, et sur une créature qui saigne", () => {
-    const f = (saigne: boolean) => faits(coup(BRAN, AUBE, 20, 15, { circonstances: saigne ? ["saigne"] : [], mesures: { total: 20, dd: 15, degats: 20, part_pv: 0.6 } }));
+    const f = (saigne: boolean) => faits(coup(BRAN, LOUP, 20, 15, { circonstances: saigne ? ["saigne"] : [], mesures: { total: 20, dd: 15, degats: 20, part_pv: 0.6 } }));
     expect([...tous(f(true))].join(" ")).not.toMatch(/sang|saigne/);
-    expect([...tous(f(false), { crue: true })].join(" ")).not.toMatch(/sang|saigne/);
-    expect([...tous(f(true), { crue: true })].join(" ")).toMatch(/sang|saigne/);
+    expect([...tous(f(false), { violence: "romantic" })].join(" ")).not.toMatch(/sang|saigne/);
+    expect([...tous(f(true), { violence: "romantic" })].join(" ")).toMatch(/sang|saigne/);
   });
 
   it("se dit aux trois personnes, sans crochet ni accolade", () => {

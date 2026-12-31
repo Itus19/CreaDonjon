@@ -141,6 +141,9 @@ function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: st
   return repli;
 }
 
+/** Ce qui se lira après une case : une case simple y est déjà remplie, « {lui:x} {atteinte} » s'élide sur « ouvre ». */
+const suiteDe = (reste: string, cases: NonNullable<Demande<string>["cases"]>) => reste.replace(/^(\s*)\{([a-z_]+)\}/, (tel, blanc: string, cle: string) => (cases[cle] === undefined ? tel : `${blanc}${cases[cle]}`));
+
 function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S>, profondeur: number): Developpee | null {
   const tournures = [t.id];
   // Un seul passage : une accolade venue d'un nom écrit à la main n'est jamais développée.
@@ -158,7 +161,7 @@ function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S
       tournures.push(...dedans.tournures);
       texte += ouvrir(dedans.texte);
     } else if (estAccordee(cle)) {
-      const valeur = accorder(cle, d, d.lexique, t.texte.slice(lu));
+      const valeur = accorder(cle, d, d.lexique, suiteDe(t.texte.slice(lu), d.cases ?? {}));
       if (valeur === null) return null;
       // « {cod:x} entaille » : un pronom élidé se colle à son verbe.
       if (valeur.endsWith("'") && t.texte[lu] === " ") lu++;

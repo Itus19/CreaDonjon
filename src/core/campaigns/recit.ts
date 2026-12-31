@@ -67,6 +67,10 @@ export const MATURE_CONTENTS = {
 } as const;
 export type MatureContent = keyof typeof MATURE_CONTENTS;
 
+/** V4-390 — Ce que la plume montre d'un contenu mature. Éteint, il force le cran sobre : l'issue sans le détail. */
+export type CranDeViolence = MatureTone;
+export const cranDeViolence = (r: Pick<RecitSettings, "violence_crue" | "ton_violence">): CranDeViolence => (r.violence_crue ? r.ton_violence : "modest");
+
 export interface RecitSettings {
   /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. */
   cran: RecitCran;

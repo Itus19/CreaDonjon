@@ -1,4 +1,4 @@
-# ☐ V4-390 — La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve · `L` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable, dans V4-314)
+# ☑ V4-390 — La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve · `L` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable, dans V4-314)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,8 +17,19 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - Le même réglage vaut pour les thèmes durs que la plume raconte déjà (maladie, faim, torture d'une loi de ville) : recenser, puis brancher.
 
 **Critères d'acceptation**
-- [ ] Un coup mortel à l'épée et un coup mortel à la masse ne donnent jamais la même zone ni les mêmes mots au cran cru (test).
-- [ ] Aucune tournure ne nomme une partie du corps que la créature n'a pas (test sur un serpent, un oiseau, une vase).
-- [ ] Les trois crans donnent trois textes pour le même coup ; réglage éteint, jamais de sang ni d'organe (test).
-- [ ] Un cadavre trouvé se décrit d'après sa cause, et la deuxième visite ne le redit pas (test).
-- [ ] La page de lecture a un combat à chaque cran.
+- [x] Un coup mortel à l'épée et un coup mortel à la masse ne donnent jamais la même zone ni les mêmes mots au cran cru (test).
+- [x] Aucune tournure ne nomme une partie du corps que la créature n'a pas (test sur un serpent, un oiseau, une vase).
+- [x] Les trois crans donnent trois textes pour le même coup ; réglage éteint, jamais de sang ni d'organe (test).
+- [x] Un cadavre trouvé se décrit d'après sa cause, et la deuxième visite ne le redit pas (test).
+- [x] La page de lecture a un combat à chaque cran.
+
+**Ce qui a été fait** (31 décembre 2026, aucune migration)
+
+- **La zone** (`src/core/plume/anatomie.ts`). Neuf formes de corps, lues sur la fiche (nom, puis type) ; pour chacune, les zones d'un coup mortel et celles d'un coup grave, par type d'arme. La lame et la masse n'ont aucune zone mortelle en commun. La zone n'est pas écrite dans le fait : elle se recalcule du coup, à graine fixe (règle 16), et donne donc la même réponse au récit et sur le corps retrouvé. Une vase, une nuée ou une forme inconnue n'ont pas de zone : la plume dit seulement « le corps lacéré ».
+- **La mise à mort.** Quand la plaie est connue, la chute la dit toujours (« Il s'effondre, le poitrail transpercé »). Le personnage et les siens, qui se relèveront peut-être, tombent sur une blessure grave et non mortelle ; la zone mortelle attend le fait `mort`.
+- **Ce qui reste.** À la fin d'un combat, la scène garde les corps et les blessures graves (`scene.blessures`, 24 au plus, 40 jours). Un blessé montre sa plaie à la première vue et à la revoyure, tant que ses points de vie sont à la moitié ou moins. Un corps se décrit une fois, d'après sa cause et son âge ; en ville, on l'emporte dans la journée. Pas de cicatrice : aucune règle n'en garde.
+- **Les lieux d'aventure.** Un lieu tenu par des monstres, des morts, des brigands ou une vase garde un corps une fois sur deux, tué par ce qui l'occupe.
+- **Les crans.** `cranDeViolence` lit `ton_violence` ; `violence_crue` éteint vaut `modest`. L'écran des réglages montre le combat d'exemple au cran choisi.
+- **Les thèmes durs.** Recensés : seules la peine publique et la faim d'une ville (`violenceEnVille.ts`) et les événements du jour (`events.ts`) avaient une version crue. Leur ton `modest` les tait maintenant, comme en combat. Les usages qu'une crise a laissés suivent `themes_durs` depuis V4-241 : rien à y changer.
+
+Le combat raconté lit deux requêtes de plus quand un coup grave est à montrer, et rien au cran sobre (`docs/QUOTAS.md`).

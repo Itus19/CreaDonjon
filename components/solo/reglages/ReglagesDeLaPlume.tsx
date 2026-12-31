@@ -88,10 +88,10 @@ function Apercu({ recit }: { recit: Reglages }) {
     };
   }, [boite]);
 
-  const { personne, registre_plume, richesse_plume, voix, causes_plume } = recit;
+  const { personne, registre_plume, richesse_plume, voix, causes_plume, violence_crue, ton_violence } = recit;
   const exemple = useMemo(
-    () => (ecrire && ecrire !== "echec" ? ecrire.fn({ personne, registre_plume, richesse_plume, voix, causes_plume }) : null),
-    [ecrire, personne, registre_plume, richesse_plume, voix, causes_plume],
+    () => (ecrire && ecrire !== "echec" ? ecrire.fn({ personne, registre_plume, richesse_plume, voix, causes_plume, violence_crue, ton_violence }) : null),
+    [ecrire, personne, registre_plume, richesse_plume, voix, causes_plume, violence_crue, ton_violence],
   );
 
   return (
@@ -103,6 +103,7 @@ function Apercu({ recit }: { recit: Reglages }) {
             <p className="text-sm leading-relaxed text-ink">{exemple.scene}</p>
             {exemple.causes.length > 0 && <CausesDuDetail causes={exemple.causes} />}
           </div>
+          <p className="text-sm leading-relaxed text-ink">{exemple.combat}</p>
           <p className="text-sm italic leading-relaxed text-ink-soft">
             {`${exemple.replique.qui} : «\u00a0${exemple.replique.texte}\u00a0»${exemple.replique.incise ? ` ${exemple.replique.incise}` : ""}`}
           </p>

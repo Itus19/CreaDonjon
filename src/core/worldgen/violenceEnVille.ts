@@ -188,7 +188,9 @@ export function phraseDeLaViolence(v: ViolenceDeLaVille): string {
 // ——— Sobrement, ou sans détour ——————————————————————————————————————————
 
 /** Les deux réglages de la partie qui décident de ce qui se montre (`src/core/campaigns/recit.ts`). */
-export type ReglagesDeViolence = Pick<RecitSettings, "violence_crue" | "themes_durs">;
+export type ReglagesDeViolence = Pick<RecitSettings, "violence_crue" | "themes_durs"> & Partial<Pick<RecitSettings, "ton_violence" | "ton_durs">>;
+/** V4-390 : au ton pudique, un contenu allumé ne montre pas plus que l'issue. */
+const montre = (allume: boolean, ton: RecitSettings["ton_violence"] | undefined): boolean => allume && ton !== "modest";
 export const TOUT_SOBRE: ReglagesDeViolence = { violence_crue: false, themes_durs: false };
 
 /**
@@ -203,7 +205,7 @@ interface Fait {
   dur: string;
 }
 export function direLeFait(f: Fait, r: ReglagesDeViolence): string {
-  return [f.sobre, r.violence_crue ? f.cru : "", r.themes_durs ? f.dur : ""].filter((t) => t !== "").join(" ");
+  return [f.sobre, montre(r.violence_crue, r.ton_violence) ? f.cru : "", montre(r.themes_durs, r.ton_durs) ? f.dur : ""].filter((t) => t !== "").join(" ");
 }
 
 const NOMMER = "Le récit nomme ces violences comme un fait du passé et ne les met jamais en scène.";

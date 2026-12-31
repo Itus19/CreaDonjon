@@ -38,10 +38,10 @@ const SANS_GESTE = new Set(["unconscious", "paralyzed", "petrified", "stunned", 
 /** Un compagnon, un familier ou un mort-vivant suit son maître : ce n'est pas un habitant qui vaque. */
 const SUIVENT = new Set(["familier", "compagnon", "mort-anime"]);
 
-/** Les présents de la pièce, hors ce qui suit un maître et hors les assommés. */
+/** Les présents de la pièce, hors ce qui suit un maître, hors les assommés et les morts. */
 export function quiPeutParler(scene: SceneState, playerEntityId: string): string[] {
   return presentsIci(scene)
-    .filter((x) => x.entityId !== playerEntityId && !SUIVENT.has(x.disposition ?? "") && !(scene.assommes ?? []).some((a) => a.entityId === x.entityId))
+    .filter((x) => x.entityId !== playerEntityId && !SUIVENT.has(x.disposition ?? "") && !(scene.assommes ?? []).some((a) => a.entityId === x.entityId) && !(scene.blessures ?? []).some((b) => b.mort && b.id === x.entityId))
     .map((x) => x.entityId);
 }
 

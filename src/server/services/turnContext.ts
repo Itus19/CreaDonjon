@@ -21,7 +21,7 @@ import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worl
 import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest } from "@/src/core/ai/turnContext";
 import { contexteConteuse, contexteQuestionMj } from "@/src/core/ai/conteuse";
 import { CRANS_DU_RECIT, type SectionDuCran } from "@/src/core/ai/cransDuRecit";
-import type { CranConte } from "@/src/core/campaigns/recit";
+import { cranDeViolence, type CranConte } from "@/src/core/campaigns/recit";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
@@ -1071,7 +1071,7 @@ export async function buildSoloTurnContext(
   const incompris = scene ? npcs.filter((n) => presents.incompris.has(n.id) || (!realNpcs.some((r) => r.id === n.id) && !saisitSesParoles(ecouteDe(scene, params.playerEntityId, { id: n.id })))) : [];
   const addressedIsQuestion = estQuestionDirecte(params.playerAction) && !incompris.some((n) => n.id === addressedNpcId);
   const quests: TurnContextQuest[] = allQuests.filter((q) => q.data.state === "in_progress").map((q) => ({ title: q.label, openObjectives: q.data.objectives.filter((o) => !o.done).map((o) => o.text) }));
-  const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => (await recit()).violence_crue }) : [];
+  const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => cranDeViolence(await recit()) !== "modest" }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
