@@ -315,7 +315,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☑ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☑ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
 | [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
-| [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
+| [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☑ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
 | [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
@@ -342,7 +342,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☑ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
 | [V4-290](backlog-v4/14-la-simulation-eprouvee/290-concevoir-la-guilde-d-aventure.md) | ☑ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde | — |
 | [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☑ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
-| [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
+| [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☑ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
 | [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
 | [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
@@ -403,6 +403,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☐ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |
 | [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☐ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |
+| [V4-387](backlog-v4/14-la-simulation-eprouvee/387-les-naissances.md) | ☐ | Opus | sans | Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement (lignes directrices : Fable) | V4-262 (en partie) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☑ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |

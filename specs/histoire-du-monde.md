@@ -1959,7 +1959,7 @@ Aucune n'est mesurée : les tailles sont celles des tickets, et le nombre d'év�
 | Risque | un monde qui se vide ou se fige : tenu par les fourchettes du §34.5 | le même, plus des débuts d'histoire jamais réglés | le plus faible ; mais les deux derniers siècles restent en partie pliés |
 | Ce que l'on gagne | les deux derniers siècles sont vrais | de même, et un monde sans État « de naissance » | peu |
 
-**On recommande A.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
+**L'auteur a retenu A le 31 décembre.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
 
 ### 34.4 Ce que l'écran doit redessiner
 
