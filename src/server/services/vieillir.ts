@@ -42,10 +42,10 @@ function vieDeLEspece(supabase: TypedClient, worldId: string, espece: string | u
 }
 
 /** Ce que son âge change à l'apprentissage de cette compétence ; 1 tant que ses années n'ont jamais été comptées. */
-export async function facteurDuTemps(supabase: TypedClient, qui: Pick<CharacterActionContext, "worldId" | "speciesKey" | "competences">, pratique: PratiqueGardee | undefined, c: Pick<CompetenceDuJeu, "core" | "book_max">): Promise<number> {
-  if (!pratique?.aged || !qui.competences || !duCorps(c)) return 1;
+export async function facteurDuTemps(supabase: TypedClient, qui: Pick<CharacterActionContext, "worldId" | "speciesKey" | "competences">, pratique: PratiqueGardee | undefined, c: Pick<CompetenceDuJeu, "core" | "book_max"> | "langue"): Promise<number> {
+  if (!pratique?.aged || !qui.competences || (c !== "langue" && !duCorps(c))) return 1;
   const vie = longeviteSousDons(await vieDeLEspece(supabase, qui.worldId, qui.speciesKey), qui.competences.dons);
-  return facteurDeLAge(ageDeLaVie(pratique.aged.age, vie), { corps: true, langue: false });
+  return facteurDeLAge(ageDeLaVie(pratique.aged.age, vie), { corps: c !== "langue", langue: c === "langue" });
 }
 
 /** Les points de vie suivent la Vigueur perdue : on n'en garde jamais plus que le nouveau maximum. */

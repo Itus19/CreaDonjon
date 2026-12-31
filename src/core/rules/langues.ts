@@ -7,7 +7,7 @@ import { JOURS_D_UNE_LANGUE } from "./etudes";
 import { enRoute } from "./compagnie";
 import type { GroupeQuiTraduit, LanguesDuPersonnage } from "./languesEtat";
 import { LE_COMMUN, parlerDesRegles } from "./languesDesRegles";
-import { niveauDe } from "./pratique";
+import { cleDeLangue, langueDeLaCle, niveauDe } from "./pratique";
 import type { SceneState } from "./scene";
 import { villeDeLaScene } from "./sceneLife";
 import { presentsIci } from "./scenePresence";
@@ -47,8 +47,79 @@ const selonLesRegles = (l: LanguesDuPersonnage): boolean => l.origine.key === LE
 /** Ses langues, quand elles valent encore : le réglage a pu changer depuis, et un peuple du monde n'est pas une langue des règles. */
 export const languesTenues = (l: LanguesDuPersonnage | undefined, page: ParlersDeVille): LanguesDuPersonnage | null => (l && selonLesRegles(l) === (page.rules === 1) ? l : null);
 
-/** Toutes les langues qu'il parle ; `null` là où tout le monde se comprend. En route, sans ville autour, celles qu'on lui sait. */
+/** Avec des classes, on parle une langue ou non. Sans classes (V5-48), à partir du niveau où elle se parle couramment. */
 export function languesConnues(scene: SceneState | null | undefined, pc: string): Parler[] | null {
+  const dites = languesDites(scene, pc);
+  if (!scene || !dites || !compteSesLangues(scene, pc)) return dites;
+  const page = pageDesLangues(scene);
+  const vues = new Set<string>();
+  return [...dites, ...(page ? parlersDIci(page) : [])].filter((l) => !vues.has(l.key) && vues.add(l.key) && niveauDansLaLangue(scene, pc, l) >= PARLER_COURAMMENT);
+}
+
+/** V5-48 (`specs/regles-sans-classes.md` §2.5) — les paliers d'une langue : se débrouiller, puis la parler couramment. */
+export const SE_DEBROUILLER = 3;
+export const PARLER_COURAMMENT = 6;
+/** Sans heures comptées : la maternelle, une langue de sa fiche ou du commerce, une langue apprise en ville *(choix maison)*. */
+const NIVEAU_SANS_HEURES = { maternelle: 9, connue: 6, etudiee: 4 } as const;
+/** Un interprète qu'on paie fait passer les mots, pas les nuances : la parole n'y dépasse pas ce niveau. */
+const NIVEAU_D_UN_INTERPRETE = 5;
+
+/** Ses langues ont-elles un niveau (un jeu de règles sans classes) ? */
+export const compteSesLangues = (scene: SceneState, pc: string): boolean => scene.langues?.[pc]?.heures !== undefined;
+
+/** À quel niveau il parle et lit cette langue, sans classes : le sien, ou la moitié du meilleur d'une langue de même souche. `Infinity` là où tout le monde se comprend. `heures` : sa pratique, quand l'appel l'a sous la main. */
+export function niveauDansLaLangue(scene: SceneState, pc: string, langue: Pick<Parler, "key" | "name"> & Partial<Parler>, pratique?: Readonly<Record<string, number>>): number {
+  const dites = languesDites(scene, pc);
+  if (!dites) return Infinity;
+  const heures = pratique ?? Object.fromEntries(Object.entries(scene.langues?.[pc]?.heures ?? {}).map(([k, h]) => [cleDeLangue(k), h]));
+  const etudiees = new Set((scene.etudes?.[pc]?.langues ?? []).map((l) => l.key));
+  // La maternelle comptée à la naissance l'emporte sur celle que la ville de départ lui suppose.
+  const neeAilleurs = Object.entries(heures).some(([k, h]) => langueDeLaCle(k) !== null && niveauDe(h) >= NIVEAU_SANS_HEURES.maternelle);
+  const propre = (key: string): number => {
+    const comptees = heures[cleDeLangue(key)];
+    if (comptees !== undefined) return niveauDe(comptees);
+    if (dites[0]?.key === key) return neeAilleurs && key !== LE_COMMUN.key ? 0 : NIVEAU_SANS_HEURES.maternelle;
+    if (etudiees.has(key)) return NIVEAU_SANS_HEURES.etudiee;
+    return dites.some((l) => l.key === key) ? NIVEAU_SANS_HEURES.connue : 0;
+  };
+  const page = pageDesLangues(scene);
+  const ici = page ? parlersDIci(page) : [];
+  const entiere = ici.find((x) => x.key === langue.key) ?? langue;
+  const voisines = [...dites, ...ici].filter((l) => l.key !== langue.key && parentes(l, entiere)).map((l) => propre(l.key));
+  return Math.max(propre(langue.key), Math.floor(Math.max(0, ...voisines) / 2));
+}
+
+/** Ses langues et leur niveau, la mieux sue d'abord ; `null` avec des classes. */
+export function niveauxDesLangues(scene: SceneState, pc: string): { langue: Parler; niveau: number }[] | null {
+  if (!compteSesLangues(scene, pc)) return null;
+  const page = pageDesLangues(scene);
+  const toutes = new Map([...(page ? parlersDIci(page) : []), ...(languesDites(scene, pc) ?? [])].map((l) => [l.key, l]));
+  return [...toutes.values()].map((langue) => ({ langue, niveau: niveauDansLaLangue(scene, pc, langue) })).filter((x) => x.niveau > 0).sort((a, b) => b.niveau - a.niveau);
+}
+
+/** Ce qu'un niveau fait comprendre. */
+const comprisAuNiveau = (n: number): Comprehension => (n >= PARLER_COURAMMENT ? "fluent" : n >= SE_DEBROUILLER ? "half" : "none");
+
+/**
+ * V5-48 — jusqu'où la parole porte quand on emploie une de ces langues : le
+ * niveau de la meilleure, ou de qui traduit. `null` : rien ne plafonne (des
+ * classes, un sort, un monde où tout le monde se comprend).
+ */
+export function plafondDeLaParole(scene: SceneState | null | undefined, pc: string, langues: readonly Parler[]): number | null {
+  if (!scene || !compteSesLangues(scene, pc) || scene.langues?.[pc]?.sort === "speaks" || langues.length === 0) return null;
+  const direct = Math.max(...langues.map((l) => niveauDansLaLangue(scene, pc, l)));
+  const par = traducteurDe(scene, pc, langues.map((l) => l.key));
+  const porte = Math.max(direct, par === null ? 0 : par.sorte === "compagnon" ? Infinity : NIVEAU_D_UN_INTERPRETE);
+  return porte === Infinity ? null : porte;
+}
+/** Le même plafond face à la foule d'ici : on lui parle la langue de la rue, ou le commun des règles. */
+export function plafondFaceALaFoule(scene: SceneState | null | undefined, pc: string): number | null {
+  const page = pageDesLangues(scene);
+  return page && !scene!.voyage ? plafondDeLaParole(scene, pc, [languePublique(page), ...(page.rules && !page.isolated ? [LE_COMMUN] : [])]) : null;
+}
+
+/** Toutes les langues dont sa fiche et sa vie disent quelque chose ; `null` là où tout le monde se comprend. En route, sans ville autour, celles qu'on lui sait. */
+function languesDites(scene: SceneState | null | undefined, pc: string): Parler[] | null {
   const page = pageDesLangues(scene);
   const gardees = scene?.langues?.[pc];
   const l = page ? (languesTenues(gardees, page) ?? languesDeDepart(scene!.life!.settlement, null)) : gardees;
@@ -58,21 +129,6 @@ export function languesConnues(scene: SceneState | null | undefined, pc: string)
   // V4-381 : une langue savante morte ne s'entend nulle part ; il la sait quand même.
   const mortes = (page?.scholarly ?? []).flatMap((s): Parler[] => (s.dead !== undefined && s.name !== undefined && savantes.has(s.key) ? [{ key: s.key, name: s.name, dead: s.dead }] : []));
   return [l.origine, ...(l.commerce ? [l.commerce] : []), ...l.choisies, ...(scene.etudes?.[pc]?.langues ?? []), ...(page ? parlersDIci(page).filter((x) => savantes.has(x.key)) : []), ...mortes];
-}
-
-/** V5-29 — la compétence qui garde les heures d'une langue, dans un jeu de règles sans classes. */
-export const cleDeLaLangue = (cle: string): string => `language:${cle}`;
-/** Sans heures comptées : la maternelle, une langue de sa fiche, une langue apprise en ville *(choix maison)*. */
-const NIVEAU_SANS_HEURES = { maternelle: 9, connue: 6, etudiee: 4 } as const;
-/** À quel niveau il parle et lit cette langue ; `Infinity` là où tout le monde se comprend. */
-export function niveauDansLaLangue(scene: SceneState, pc: string, langue: Pick<Parler, "key">, heures: Readonly<Record<string, number>>): number {
-  const connues = languesConnues(scene, pc);
-  if (!connues) return Infinity;
-  const comptees = heures[cleDeLaLangue(langue.key)];
-  if (comptees !== undefined) return niveauDe(comptees);
-  if (connues[0]?.key === langue.key) return NIVEAU_SANS_HEURES.maternelle;
-  if (scene.etudes?.[pc]?.langues.some((l) => l.key === langue.key)) return NIVEAU_SANS_HEURES.etudiee;
-  return connues.some((l) => l.key === langue.key) ? NIVEAU_SANS_HEURES.connue : 0;
 }
 
 /** Combien de langues de sa fiche ne nomment encore aucun peuple du monde. */
@@ -135,6 +191,7 @@ const etudieeAMoitie = (scene: SceneState, pc: string, langue: Parler): boolean 
 
 /** Ce qu'il comprend de cette langue : par celles qu'il parle, ou par celle qu'il apprend. */
 export function ceQuIlComprend(scene: SceneState, pc: string, langue: Parler): Comprehension {
+  if (compteSesLangues(scene, pc)) return comprisAuNiveau(niveauDansLaLangue(scene, pc, langue));
   const c = comprend(langue, languesConnues(scene, pc) ?? []);
   return c === "none" && etudieeAMoitie(scene, pc, langue) ? "half" : c;
 }

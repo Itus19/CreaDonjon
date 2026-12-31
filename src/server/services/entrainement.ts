@@ -4,15 +4,16 @@ import type { Database } from "@/src/types/database";
 import { avantLEcheance, competenceDite, JOURS_MAX_AVEC_LA_FAIM, JOURS_MAX_D_ENTRAINEMENT, langueRequise, NIVEAU_D_UN_TRAITE, niveauDeLaVille, niveauLisible, paroleDEntrainement, sEntrainer, type CommentSEntrainer } from "@/src/core/rules/entrainement";
 import { prixDeLaLecon } from "@/src/core/rules/etudes";
 import { SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
-import { niveauDansLaLangue, pageDesLangues } from "@/src/core/rules/langues";
-import { HEURES_PAR_JOUR, niveauDe, type SourceDHeures } from "@/src/core/rules/pratique";
+import { langueNommee, niveauDansLaLangue, pageDesLangues } from "@/src/core/rules/langues";
+import { languesDuPresent } from "@/src/core/rules/languesDUnePersonne";
+import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, type SourceDHeures } from "@/src/core/rules/pratique";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
 import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { villeDuPresent } from "@/src/core/worldgen/groupes";
-import { languePublique } from "@/src/core/worldgen/parlers";
+import { languePublique, parlersDIci } from "@/src/core/worldgen/parlers";
 import { ENTRAINEMENT_FR, type AvecQuoi } from "@/src/i18n/entrainementFr";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -49,6 +50,8 @@ interface Source {
 }
 type Params = { ctx: CharacterActionContext; scene: SceneState; texte: string; campaignId: string; callerId: string };
 
+/** Ce qu'enseigne qui parle une langue du pays, ou à demi (§2.5). */
+const NIVEAU_DE_QUI_PARLE = { fluent: 9, half: 4 } as const;
 const PRIX_D_UNE_LECON = prixDeLaLecon("master", SERVICES_SRD.trainDeVieCp.modeste);
 
 /** Une personne présente : son niveau est celui de ses heures, et son attitude dit si elle veut bien. */
@@ -57,7 +60,8 @@ async function aupresDe(supabase: TypedClient, p: Params, qui: { id: string; nom
     getRuntimeState(supabase, qui.id, p.campaignId),
     listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [qui.id], targetEntityId: p.ctx.entityId }),
   ]);
-  const level = niveauDe(zRuntimeState.safeParse(etat?.state).data?.practice?.hours[key] ?? 0);
+  const parlee = languesDuPresent(p.scene, { id: qui.id }).find((l) => cleDeLangue(l.parler.key) === key);
+  const level = parlee ? NIVEAU_DE_QUI_PARLE[parlee.force] : niveauDe(zRuntimeState.safeParse(etat?.state).data?.practice?.hours[key] ?? 0);
   if (level === 0) return ENTRAINEMENT_FR.rienDElle(qui.nom, quoi);
   const axe = (attitudes[0]?.axes as Record<string, unknown> | null | undefined)?.friendship_hostility;
   const amitie = typeof axe === "number" ? axe : 0;
@@ -70,7 +74,7 @@ async function aupresDe(supabase: TypedClient, p: Params, qui: { id: string; nom
 /** Un livre du sac qui en traite, sinon ceux de la ville. */
 function dansUnLivre(p: Params, key: string, quoi: string, heures: Readonly<Record<string, number>>): Source | string {
   const { ctx, scene } = p;
-  const lit = (langue: { key: string }) => niveauDansLaLangue(scene, ctx.entityId, langue, heures);
+  const lit = (langue: { key: string; name: string }) => niveauDansLaLangue(scene, ctx.entityId, langue, heures);
   const livres = (ctx.inventoryData?.items ?? []).flatMap((i) => (i.manual?.skill === key && i.qty > 0 ? [{ nom: itemLabel(i, ctx.ruleNameByKey), ...i.manual }] : [])).sort((a, b) => b.level - a.level);
   const lisible = livres.find((l) => lit(l.language) >= langueRequise(l.level));
   if (lisible) return { source: { kind: "book", level: lisible.level }, avec: { sorte: "livre", nom: lisible.nom }, prixCp: 0 };
@@ -92,7 +96,8 @@ async function trouverLaSource(supabase: TypedClient, p: Params, comment: Commen
   const personne = await presentNomme(supabase, { campaignId: p.campaignId, worldId: ctx.worldId, pcEntityId: ctx.entityId, pcName: ctx.entityName, callerId: p.callerId, sessionEventId: null, scene, texte: p.texte });
   if (personne) return aupresDe(supabase, p, personne, key, quoi);
   if (comment === "seul") return { source: { kind: "alone" }, avec: { sorte: "seul" }, prixCp: 0 };
-  const level = villeDeLaScene(scene) ? niveauDeLaVille(scene.life?.settlement.population ?? 0) : 0;
+  // Une langue qu'on entend ici a toujours quelqu'un pour l'enseigner.
+  const level = langueDeLaCle(key) !== null ? NIVEAU_DE_QUI_PARLE.fluent : villeDeLaScene(scene) ? niveauDeLaVille(scene.life?.settlement.population ?? 0) : 0;
   return level > 0 ? { source: { kind: "teacher", level }, avec: { sorte: "maitre" }, prixCp: PRIX_D_UNE_LECON } : ENTRAINEMENT_FR.pasDeMaitre(quoi);
 }
 
@@ -118,9 +123,12 @@ export async function tourDEntrainement(supabase: TypedClient, p: Params & { min
   if (scene.activeCombatId) return rien(ENTRAINEMENT_FR.combat);
   if (scene.voyage) return rien(ENTRAINEMENT_FR.route);
   const { catalogue } = ctx.competences;
-  const key = competenceDite(p.texte, catalogue, armesDuSac(ctx));
+  const page = pageDesLangues(scene);
+  // V5-48 : la langue nommée passe devant une compétence du même nom ; elle s'apprend là où on l'entend.
+  const langue = page ? langueNommee(parlersDIci(page), p.texte) : null;
+  const key = langue ? cleDeLangue(langue.key) : competenceDite(p.texte, catalogue, armesDuSac(ctx));
   if (!key) return rien(ENTRAINEMENT_FR.quoi);
-  const quoi = catalogue.find((c) => c.key === key)!.name;
+  const quoi = langue ? langue.name : catalogue.find((c) => c.key === key)!.name;
   if (dejaPris(scene, ctx.entityId)) return rien(ENTRAINEMENT_FR.pris);
 
   const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });

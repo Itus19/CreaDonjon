@@ -63,7 +63,15 @@ Une action crédite ses heures à sa compétence principale, et **un quart** à 
 
 ### 2.5 Les langues
 
-Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se débrouiller, 4 lire et écrire, 6 couramment, 9 comme quelqu'un du pays, 12 textes anciens. La langue maternelle commence à 9. **Parler une langue étrangère plafonne la parole** : une compétence de Parole ne compte pas plus haut que le niveau de la langue employée. Langues de même souche : moitié du meilleur niveau dans la souche. À accorder avec ce que V4-377 et V4-383 gardent déjà pour chaque personne.
+Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se débrouiller, 4 lire et écrire, 6 couramment, 9 comme quelqu'un du pays, 12 textes anciens. La langue maternelle commence à 9. **Parler une langue étrangère plafonne la parole** : une compétence de Parole ne compte pas plus haut que le niveau de la langue employée. Langues de même souche : moitié du meilleur niveau dans la souche. 
+
+**Dans le code** (V5-48, `src/core/rules/langues.ts`) :
+
+- Les heures d'une langue sont dans la pratique, sous `language:<clé>`. La scène en garde une copie, relue à chaque tour, comme elle le fait déjà des langues de la fiche. Sans cette copie (un jeu de règles à classes), une langue se parle ou non, comme avant.
+- Sans heures comptées, la langue maternelle vaut 9, une langue de la fiche ou du commerce 6, une langue apprise en ville 4 *(à régler)*.
+- On se comprend à demi dès le niveau 3, tout à fait au niveau 6 ; on lit dès le niveau 4.
+- Le plafond de la parole remplace le désavantage de V4-375, sauf quand on ne sait pas un mot. Un compagnon qui traduit le lève ; un interprète payé le porte à 5 *(à régler)*.
+- Une journée de leçon de langue vaut huit heures auprès de quelqu'un du pays (niveau 9). On s'y entraîne aussi, là où on l'entend (§3.3).
 
 ### 2.6 Les paliers de techniques
 

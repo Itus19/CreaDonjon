@@ -4,7 +4,7 @@ import { AMES_D_UNE_VILLE_DE_NEGOCE, METIERS_DE_CHARGE, METIERS_DE_LA_FOI, METIE
 import { deriveSeed } from "../worldgen/seed";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { nomsDesLangues, languesNommees } from "./influence";
-import { ceQuIlComprend, languesConnues, nommeLaLangue, pageDesLangues, passePar, traducteurDe, type Traducteur } from "./langues";
+import { ceQuIlComprend, languesConnues, nommeLaLangue, pageDesLangues, passePar, plafondDeLaParole, plafondFaceALaFoule, traducteurDe, type Traducteur } from "./langues";
 import { LE_COMMUN, estUneLangueAjoutee, langueDesRegles, parlerDesRegles, parlerDuPeuple, SRD_LANGUAGES } from "./languesDesRegles";
 import type { SceneState } from "./scene";
 import { gensDevantLui, gensDuLieu, graineCalculee } from "./sceneLife";
@@ -156,6 +156,19 @@ export function traducteurEntre(scene: SceneState, pc: string, v: VisDansLaScene
 export function comprisDe(scene: SceneState | null | undefined, pc: string, v: VisDansLaScene): Comprehension | null {
   if (!scene || scene.voyage || !pageDesLangues(scene) || !languesConnues(scene, pc)) return null;
   return entre(scene, pc, languesDuPresent(scene, v));
+}
+
+/**
+ * V5-48 — jusqu'où porte sa parole, sans classes : face à cette personne, le
+ * niveau de la meilleure langue qu'elle parle vraiment ; face à la foule
+ * (`null`), celui de la langue de la rue. `parole` : le niveau de la compétence
+ * jouée ; `retire` : ce que la langue lui prend.
+ */
+export function porteeDeLaParole(scene: SceneState | null | undefined, pc: string, v: VisDansLaScene | null, parole: number): { plafond: number | null; retire: number } {
+  const siennes = scene && !scene.voyage && v ? languesDuPresent(scene, v) : [];
+  const bien = siennes.filter((l) => l.force === "fluent");
+  const plafond = v ? plafondDeLaParole(scene, pc, (bien.length > 0 ? bien : siennes).map((l) => l.parler)) : plafondFaceALaFoule(scene, pc);
+  return { plafond, retire: plafond === null ? 0 : Math.max(0, parole - plafond) };
 }
 
 /** Se fait-il comprendre de qui tient le comptoir ? La personne présente qui le comprend le mieux ; `null` : personne ne le tient, ou la question ne se pose pas. */

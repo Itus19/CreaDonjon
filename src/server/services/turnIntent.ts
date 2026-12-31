@@ -101,7 +101,7 @@ import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
 import { comprisIci } from "@/src/core/rules/langues";
-import { comprisDe } from "@/src/core/rules/languesDUnePersonne";
+import { comprisDe, porteeDeLaParole } from "@/src/core/rules/languesDUnePersonne";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
@@ -1846,7 +1846,13 @@ export async function proposeIntentRequest(
     // V4-377 : face à une personne nommée, c'est elle qui comprend, ou non ; face à la foule, la ville.
     const visee = target?.source === "scene" && target.id.startsWith("entity:") ? target.id.slice("entity:".length) : null;
     const compris = visee ? comprisDe(scene, params.entityId, { id: visee, langues: influence?.kind === "test" ? influence.langues : null }) : comprisIci(scene, params.entityId);
-    if (scene && !scene.activeCombatId && compris === "none") {
+    // V5-48 : sans classes, la parole ne porte pas plus haut que le niveau de la langue employée ; ce plafond tient lieu de désavantage tant qu'il reste quelques mots.
+    const { plafond, retire } = porteeDeLaParole(scene, params.entityId, visee ? { id: visee, langues: influence?.kind === "test" ? influence.langues : null } : null, ctx.competences?.lecteur.test(choice.actionId).level ?? 0);
+    if (retire > 0 && !scene?.activeCombatId) {
+      basis.modifier -= retire;
+      basis.what = `${basis.what} (la langue manque : sa parole ne vaut ici que ${plafond})`;
+    }
+    if (scene && !scene.activeCombatId && compris === "none" && !(plafond !== null && plafond > 0)) {
       basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "disadvantage");
       basis.what = `${basis.what} (${visee ? `aucune langue commune avec ${target!.label}` : `on parle ici une langue que ${ctx.entityName} ne comprend pas`} : désavantage)`;
     }

@@ -1733,7 +1733,7 @@ async function appliquerLeTour(
         scene = travail.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
         // V4-345 — la leçon du jour.
-        const etudes = await vivreDeSesEtudes(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, callerId: params.callerId });
+        const etudes = await vivreDeSesEtudes(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, callerId: params.callerId, fiche: ctx });
         scene = etudes.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...etudes.faits];
         // V4-293 — la saison de ce qu'il tient ici, avant les échéances de ce qu'il doit.

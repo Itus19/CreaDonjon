@@ -114,3 +114,14 @@ describe("s'entraîner sans aide", () => {
     expect(await jouer("Je m'entraîne à l'arc pendant dix jours", { ctx: avecClasses })).toBeNull();
   });
 });
+
+describe("apprendre une langue (V5-48)", () => {
+  it("dix jours avec quelqu'un du pays, là où on l'entend : 160 heures de cette langue", async () => {
+    present = null;
+    const settlement = { population: 500, history_present: { languages: { people: { key: "c-elfe", name: "Ael'or" } } } };
+    const enVille = scene({ life: { locationId: "clairiere", cityId: "v", settlement }, langues: { pj: { origine: { key: "c-vrie", name: "Vriens" }, choisies: [], regles: [], dites: [], heures: {} } } } as unknown as Partial<SceneState>);
+    const r = await jouer("Je prends des leçons d'Ael'or avec un maître pendant dix jours", { scene: enVille });
+    expect(etat.practice?.hours["language:c-elfe"]).toBe(160);
+    expect(r?.faits[0]).toContain("Ael'or : 160 h gagnées");
+  });
+});
