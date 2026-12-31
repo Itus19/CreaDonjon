@@ -420,26 +420,53 @@ export async function getWorldSettingsRaw(supabase: TypedClient, worldId: string
 
 /**
  * V4-326 — Les fois au présent du monde généré et ce que chaque ville en
- * pratique, sans le reste du bloc : 25 ko pour Anteau. Le présent vit dans
+ * pratique, sans le reste du bloc : 32 ko pour Anteau, doctrines comprises (V4-384). Le présent vit dans
  * `world_season` (ADR 0215), ou dans la carte d'un monde rangé à l'ancienne.
  * `null` pour un monde sans histoire, ou pour qui ne peut pas la lire (RLS).
  */
-export async function getFaithsForWorld(supabase: TypedClient, worldId: string): Promise<{ creeds: Json | null; faiths: Json | null } | null> {
+export async function getFaithsForWorld(supabase: TypedClient, worldId: string): Promise<{ creeds: Json | null; faiths: Json | null; doctrines: Json | null } | null> {
   const lire = async (type: "world_season" | "generated_world", chemin: string) => {
     const { data, error } = await supabase
       .from("blocks")
-      .select(`creeds:data->${chemin}->creeds, faiths:data->${chemin}->faiths, entities!inner(world_id, deleted_at)`)
+      .select(`creeds:data->${chemin}->creeds, faiths:data->${chemin}->faiths, doctrines:data->${chemin}->doctrines, entities!inner(world_id, deleted_at)`)
       .eq("block_type", type)
       .eq("entities.world_id", worldId)
       .is("entities.deleted_at", null)
       .order("created_at")
       .limit(1);
     if (error) throw new Error(error.message);
-    return (data as unknown as { creeds: Json | null; faiths: Json | null }[] | null)?.[0] ?? null;
+    return (data as unknown as { creeds: Json | null; faiths: Json | null; doctrines: Json | null }[] | null)?.[0] ?? null;
   };
   const saison = await lire("world_season", "present");
   const lu = saison ?? (await lire("generated_world", "history->present"));
-  return lu ? { creeds: lu.creeds, faiths: lu.faiths } : null;
+  return lu ? { creeds: lu.creeds, faiths: lu.faiths, doctrines: lu.doctrines } : null;
+}
+
+/**
+ * V4-384 — de quoi déduire les doctrines d'un monde dont le présent n'en garde
+ * pas (histoire d'avant ce ticket) : ses religions, ses langues et les mœurs de
+ * ses villes. Une ou deux lectures, 75 ko environ pour Anteau : à la création
+ * d'un personnage seulement, jamais dans un tour de jeu. `null` sans carte lisible (RLS).
+ */
+export async function getOldFaithSourcesForWorld(supabase: TypedClient, worldId: string): Promise<{ seed: Json; religions: Json; tongues: Json; present: Record<string, Json | null> } | null> {
+  const CLES = ["creeds", "faiths", "mores", "intimates", "ancestry"] as const;
+  const lire = async (type: "world_season" | "generated_world", champs: string) => {
+    const { data, error } = await supabase
+      .from("blocks")
+      .select(`${champs}, entities!inner(world_id, deleted_at)`)
+      .eq("block_type", type)
+      .eq("entities.world_id", worldId)
+      .is("entities.deleted_at", null)
+      .order("created_at")
+      .limit(1);
+    if (error) throw new Error(error.message);
+    return (data as unknown as Record<string, Json | null>[] | null)?.[0] ?? null;
+  };
+  const presentDe = (chemin: string) => CLES.map((k) => `${k}:data->${chemin}->${k}`).join(", ");
+  const [monde, saison] = await Promise.all([lire("generated_world", "seed:data->world->seed, religions:data->world->religions, tongues:data->history->tongues"), lire("world_season", presentDe("present"))]);
+  if (!monde) return null;
+  const lu = saison ?? (await lire("generated_world", presentDe("history->present")));
+  return { seed: monde.seed ?? null, religions: monde.religions ?? null, tongues: monde.tongues ?? null, present: Object.fromEntries(CLES.map((k) => [k, lu?.[k] ?? null])) };
 }
 
 export interface WorldBlockRow extends BlockRow {

@@ -212,7 +212,7 @@ describe("les religions de la carte (V3.2-199)", () => {
         cells: carte.pack.cells.map((c) => ({ ...c, religion: c.i === 1 ? 1 : c.i === 3 ? 2 : 0 })),
         religions: [
           { i: 0, name: "No religion" },
-          { i: 1, name: "Ordre du Soleil", type: "Organized", culture: 1, center: 1 },
+          { i: 1, name: "Ordre du Soleil", type: "Organized", culture: 1, center: 1, form: "Monotheism", deity: "Tresey, The Sun" },
           { i: 2, name: "Esprits", type: "Folk", culture: 2, center: 3 },
           { i: 3, name: "Retirée", type: "Cult", removed: true },
         ],
@@ -221,7 +221,7 @@ describe("les religions de la carte (V3.2-199)", () => {
     const monde = azgaarToAbstractWorld(zAzgaarExport.parse(avec));
     expect(() => zAbstractWorld.parse(monde)).not.toThrow();
     expect(monde.religions).toEqual([
-      { id: "r-1", name: "Ordre du Soleil", kind: "organized", cultureId: "c-1", centerSiteId: "b-1" },
+      { id: "r-1", name: "Ordre du Soleil", kind: "organized", cultureId: "c-1", centerSiteId: "b-1", form: "Monotheism", deity: "Tresey, The Sun" },
       { id: "r-2", name: "Esprits", kind: "folk", cultureId: null, centerSiteId: "b-2" },
     ]);
     expect(monde.sites.find((s) => s.name === "Hornver")?.religionId).toBe("r-1");

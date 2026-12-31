@@ -30,6 +30,8 @@ export const PRATIQUE_FR: Record<Pratique, string> = {
 /** Les mêmes, quand la partie ne veut pas de contenus matures. */
 const SOBRE: Partial<Record<Pratique, string>> = { public_nudity: "sortir sans s'habiller", nude_bathing: "se baigner comme les gens d'ici", eat_sapient: "manger ce qu'on ne mange pas", animate_dead: "relever un corps", torture_show: "punir en public" };
 const enMots = (p: Pratique, mature: boolean): string => (mature ? undefined : SOBRE[p]) ?? PRATIQUE_FR[p];
+/** Une pratique dite sans rien de cru : pour un écran qui ne connaît pas le réglage de la partie. */
+export const pratiqueSobre = (p: Pratique): string => enMots(p, false);
 const Maj = (s: string): string => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
 
 export const CRAN_FR: Record<Cran, string> = { due: "attendu", accepted: "admis", private: "affaire privée", frowned: "mal vu", shunned: "mis au ban", punished: "puni", unthinkable: "impensable" };

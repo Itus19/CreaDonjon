@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foisDuMonde, foiTiree, infoboxAvecLaFoi } from "./foisDuMonde";
+import { doctrinesDAvant, foisDuMonde, foiTiree, infoboxAvecLaFoi } from "./foisDuMonde";
 
 const creeds = [
   ["r1", "Culte du Soleil", null, []],
@@ -54,5 +54,27 @@ describe("infoboxAvecLaFoi", () => {
   it("ne demande aucune écriture quand rien ne change", () => {
     expect(infoboxAvecLaFoi(boite, "Culte du Soleil")).toBeNull();
     expect(infoboxAvecLaFoi(null, "")).toBeNull();
+  });
+});
+
+describe("doctrinesDAvant (V4-384)", () => {
+  const ancien = {
+    seed: 7,
+    religions: [{ id: "r1", name: "Culte du Soleil", kind: "organized", cultureId: null, centerSiteId: null }],
+    tongues: null,
+    present: { creeds, faiths, mores: { towns: [["a", [0, 0, 0, 0, 0, 9]], ["b", [0, 0, 0, 0, 0, -9]]], peoples: [] }, intimates: null, ancestry: null },
+  };
+  it("déduit les doctrines d'une histoire qui n'en gardait pas : un courant prie les dieux de sa mère", () => {
+    const d = doctrinesDAvant(ancien)!;
+    expect(d).toHaveLength(3);
+    expect(d[1]!.gods).toEqual(d[0]!.gods);
+    expect(d[2]!.gods).not.toEqual(d[0]!.gods);
+    const fois = foisDuMonde({ creeds, faiths, doctrines: d });
+    expect(fois.every((f) => f.doctrine !== undefined)).toBe(true);
+    expect(fois.some((f) => f.nom === "Culte interdit")).toBe(false);
+  });
+  it("ne casse rien devant un monde illisible", () => {
+    expect(doctrinesDAvant(null)).toBeUndefined();
+    expect(doctrinesDAvant({ ...ancien, religions: null })).toBeUndefined();
   });
 });

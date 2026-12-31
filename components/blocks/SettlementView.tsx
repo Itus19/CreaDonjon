@@ -1,5 +1,6 @@
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "@/src/i18n/financesFr";
 import { phraseDuSecours, phraseDuTravail } from "@/src/i18n/travailFr";
+import { doctrineDeLaFoi } from "@/src/i18n/doctrineFr";
 import { phraseDesLettres } from "@/src/i18n/etudesFr";
 import { phraseDuSavoir } from "@/src/i18n/savoirsFr";
 import { savoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
@@ -13,6 +14,7 @@ import { portraitsDe } from "@/src/core/worldgen/portraits";
 import { CRAN_FR, phraseDeLaTenueDIci, phrasesDesFetesUneAUne, PRATIQUE_FR, traitsDesValeurs } from "@/src/i18n/coutumesFr";
 import { phrasesDeLaSingularite, PORTRAIT_FR } from "@/src/i18n/cultureFr";
 import { useTranslations } from "next-intl";
+import DoctrineDeLaFoi from "@/components/blocks/DoctrineDeLaFoi";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { phrasesDesUsages, usagesDeLIntime } from "@/src/core/worldgen/intime";
@@ -111,6 +113,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const commerce = politiquesDeLaVille(data);
   const fois = data.history_present?.faiths ?? [];
   const marques = data.history_present?.scars ?? [];
+  const doctrines = new Map(fois.map((f) => [f.id, doctrineDeLaFoi(f)]));
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -260,6 +263,14 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
                     · {t(`foiStatuts.${f.status}`)}
                     {f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}
                   </span>
+                  {doctrines.get(f.id) && (
+                    <details>
+                      <summary className="cursor-pointer text-xs text-ink-muted hover:text-ink">{t("doctrine")}</summary>
+                      <div className="py-1">
+                        <DoctrineDeLaFoi doctrine={doctrines.get(f.id)!} />
+                      </div>
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>

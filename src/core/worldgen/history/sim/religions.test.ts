@@ -196,5 +196,9 @@ describe("les courants (V4-52)", () => {
       for (const [rang] of fois) expect(present.creeds![rang]).toBeDefined();
     }
     expect(present.creeds!.some((c) => c[2] !== null && c[3].length >= 2)).toBe(true);
+    // V4-384 : une doctrine par foi, au même rang, et un courant prie les dieux de sa religion mère.
+    expect(present.doctrines).toHaveLength(present.creeds!.length);
+    const rangDeLaMere = present.creeds!.findIndex((c) => c[2] === null);
+    for (const [k, c] of present.creeds!.entries()) if (c[2] === present.creeds![rangDeLaMere]![1]) expect(present.doctrines![k]!.gods).toEqual(present.doctrines![rangDeLaMere]!.gods);
   });
 });
