@@ -2687,7 +2687,7 @@
     },
     "langues": {
       "titre": "Tes langues",
-      "gestes": { "interprete": "Engager un interprète", "connait": "Je la parle déjà", "apprendre": "L'apprendre" }
+      "gestes": { "interprete": "Engager un interprète", "remercier": "Te passer de ses services", "connait": "Je la parle déjà", "apprendre": "L'apprendre" }
     },
     "bruits": {
       "titre": "Tes bruits",

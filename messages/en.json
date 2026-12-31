@@ -2686,7 +2686,7 @@
     },
     "langues": {
       "titre": "Your languages",
-      "gestes": { "interprete": "Hire an interpreter", "connait": "I already speak it", "apprendre": "Learn it" }
+      "gestes": { "interprete": "Hire an interpreter", "remercier": "Let them go", "connait": "I already speak it", "apprendre": "Learn it" }
     },
     "bruits": {
       "titre": "Your rumours",

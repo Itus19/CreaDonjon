@@ -1,4 +1,4 @@
-# ☐ V4-379 — L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-379 — L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,8 +15,20 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : garder une version traduite ; faire de l'interprète une combattante ; ajouter un écran.
 
 **Critères d'acceptation**
-- [ ] Un interprète du groupe des marchands adoucit une nouvelle qui nuit aux marchands, et la même nouvelle passe entière par un compagnon.
-- [ ] Devant l'interprète, la couche « réservée » reste fermée.
-- [ ] Une partie en cours avec un interprète au forfait garde ses jours payés.
+- [x] Un interprète du groupe des marchands adoucit une nouvelle qui nuit aux marchands, et la même nouvelle passe entière par un compagnon.
+- [x] Devant l'interprète, la couche « réservée » reste fermée.
+- [x] Une partie en cours avec un interprète au forfait garde ses jours payés.
 
 **Dépend de.** V4-377, V4-378.
+
+**Ce qui a été fait** (31 décembre 2026). Aucune migration.
+- **Engager** : « J'engage un interprète », ou « J'engage Mabelle comme interprète ». La personne nommée d'abord, sinon quelqu'un devant le personnage qui parle les deux langues, sinon une personne tirée à graine fixe (page, fiche, affaires). Rien n'est payé d'avance : ses gages (2 po par jour, au prix de la ville) tombent chaque soir avec ceux de V4-97 ; impayée, elle s'en va. Elle suit le personnage.
+- **Qui traduit** : `traducteurDe` (`src/core/rules/langues.ts`). La personne est présente, parle la langue demandée et une langue du personnage. Compagnon : tout passe. Interprète : à demi, sans confidence.
+- **Son intérêt** : `src/core/rules/traduction.ts` dit quels genres de nouvelle servent ou blessent les marchands, le pouvoir et la foi ; la tournure vient de `src/i18n/barriereFr.ts`. Une vue calculée : la phrase vraie reste au moteur et au MJ.
+- **S'en apercevoir** : sa Tromperie contre l'Intuition passive ; le fait dit qu'on arrange, jamais ce qu'on a arrangé.
+- **La carte** « Tes langues » nomme l'interprète, dit ses gages, propose de l'engager ou de la remercier, et nomme le compagnon qui traduit.
+- **Anciennes parties** : un forfait payé garde ses jours, sans nom et sans biais.
+
+**Coût** : à l'engagement, trois lectures et, si la personne est tirée, la création de sa page ; une lecture de fiches la première fois qu'un compagnon arrive dans une ville où l'on parle une langue. Rien ensuite, rien au réglage simple.
+
+**Choix maison** : qui a appris une langue d'ici l'a apprise par le commerce, la cour ou le rite, et penche de ce côté ; un compagnon garde les langues du jour où on l'a entendu la première fois ; là où l'on n'entend aucune langue que le personnage parle, il n'y a pas d'interprète. `versionPar` lit un événement de l'histoire : pour une nouvelle du présent, le même biais se lit dans une table par genre.

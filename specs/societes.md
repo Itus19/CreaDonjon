@@ -425,7 +425,7 @@ Aujourd'hui une langue ne sert qu'à nommer. On pose qui comprend qui, sans rien
 
 **Une seule mécanique pour les deux crans qui comptent.** Ce qu'une langue coûte, qui parle quoi en face, l'interprète, la conversation, la lecture : le même code. Seule change la source de la liste des langues, les règles ou le monde.
 
-Ce qu'une langue qu'on ne parle pas coûte en ville, en réglage *par peuple* : le désavantage aux actions Influence et à qui « demande » quoi que ce soit, des prix du premier abord (pas de marchandage), les nouvelles et les coutumes apprises à moitié ; une langue fille ou la langue de commerce lèvent le désavantage sans tout rendre. Un interprète se loue (gages, V4-97). Apprendre une langue prend du temps de repos, d'autant moins qu'elle est parente d'une langue connue (choix maison : le SRD n'en dit rien). La pratique `foreign_tongue` dit ce que la ville pense d'entendre une autre langue chez elle.
+Ce qu'une langue qu'on ne parle pas coûte en ville, en réglage *par peuple* : le désavantage aux actions Influence et à qui « demande » quoi que ce soit, des prix du premier abord (pas de marchandage), les nouvelles et les coutumes apprises à moitié ; une langue fille ou la langue de commerce lèvent le désavantage sans tout rendre. Un interprète se paie à la journée (gages, V4-97 et V4-379). Apprendre une langue prend du temps de repos, d'autant moins qu'elle est parente d'une langue connue (choix maison : le SRD n'en dit rien). La pratique `foreign_tongue` dit ce que la ville pense d'entendre une autre langue chez elle.
 
 En jeu depuis V4-375 : `src/core/worldgen/parlers.ts` dit qui comprend qui, `src/core/rules/langues.ts` ce que cela coûte ; les nombres maison sont dans le ticket. L'audit du 31 décembre 2026 (`docs/audit/2026-12-31-langues.md`) en a relevé les trous ; les trois sous-sections qui suivent les comblent.
 
@@ -471,6 +471,7 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **L'interprète est une personne** d'ici qui parle les deux langues, engagée aux gages (V4-97). Elle appartient à un groupe (§2) : quand le sujet touche l'intérêt de son groupe, sa traduction prend le biais de ce groupe (§9.4), et le personnage peut s'en apercevoir (Perspicacité passive contre sa Tromperie, lancée par le moteur). Devant elle, pas de confidence. Un compagnon qui parle la langue traduit sans biais, et les confidences passent.
 - **En jeu depuis V4-377** : `src/core/rules/languesDUnePersonne.ts`.
 - **En jeu depuis V4-378** : `src/core/rules/barriereDeLaLangue.ts` ; sans langue commune, rien ne se tire de ce que la personne aurait dit.
+- **En jeu depuis V4-379** : `traducteurDe` (`src/core/rules/langues.ts`) et `src/core/rules/traduction.ts`. Là où l'on n'entend aucune langue que le personnage parle, personne ne peut lui servir d'interprète.
 - **À mi-chemin** de l'étude d'une langue, on la comprend à demi. Deux langues sœurs se comprennent à demi, comme mère et fille.
 
 

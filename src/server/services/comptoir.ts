@@ -427,7 +427,7 @@ export async function rumeurDePrixALArrivee(supabase: TypedClient, p: { worldId:
     },
   });
   if (!phrase) return scene;
-  return { ...scene, life: { ...life, news: [...life.news, { id: `prix-${siteId}-${jour}`, name: phrase, change: "event" as const, told: false }] } };
+  return { ...scene, life: { ...life, news: [...life.news, { id: `prix-${siteId}-${jour}`, name: phrase, change: "event" as const, told: false, genre: "prix" }] } };
 }
 
 /**

@@ -3,22 +3,37 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { gageDuJour } from "@/src/core/economie/services";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { AMES_D_UN_INTERPRETE, comprisIci, joursDeLaLangue, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, paroleDesLangues, villeDite } from "@/src/core/rules/langues";
-import type { LanguesDuPersonnage } from "@/src/core/rules/languesEtat";
-import type { SceneState } from "@/src/core/rules/scene";
-import { villeDeLaScene } from "@/src/core/rules/sceneLife";
+import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, paroleDesLangues, traducteurDe, villeDite } from "@/src/core/rules/langues";
+import { npcNomme } from "@/src/core/ai/npcAddressed";
+import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
+import { enRoute } from "@/src/core/rules/compagnie";
+import { engagementDInterprete, ENGAGES_MAX, SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
+import type { GroupeQuiTraduit, LanguesDuPersonnage } from "@/src/core/rules/languesEtat";
+import { languesDuPresent } from "@/src/core/rules/languesDUnePersonne";
+import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { METIERS_DE_CHARGE, METIERS_DE_LA_FOI, METIERS_DE_LA_ROUTE } from "@/src/core/worldgen/metiersQuiParlent";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { enterScene, removeSketch, type SceneState } from "@/src/core/rules/scene";
+import { ancrerPersonneCalculee, archetypeCalcule, gensDevantLui, graineCalculee, langueDuLieu, villeDeLaScene } from "@/src/core/rules/sceneLife";
+import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { rangDeCran } from "@/src/core/worldgen/coutumes";
 import { coutumesVivantes } from "@/src/core/worldgen/coutumesEnVille";
 import { jugementDeLaPratique } from "@/src/core/worldgen/jugementDesCoutumes";
-import { comprend, parlersDIci } from "@/src/core/worldgen/parlers";
+import { comprend, parlersDIci, type Parler } from "@/src/core/worldgen/parlers";
 import { phraseDeLaCoutume } from "@/src/i18n/coutumesFr";
 import { LANGUES_FR, lignesDesLangues, type LigneDeLangue } from "@/src/i18n/languesFr";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
-import { bouger, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
+import type { QuiJoue } from "@/src/server/services/maisonDuPersonnage";
+import { giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
+import { promoteToEntity } from "@/src/server/services/promotion";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { Database } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
@@ -30,7 +45,9 @@ type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
  * règles vivent dans `rules/langues.ts`, l'état dans la scène : « Annuler ce
  * tour » le remet. Rien n'arrive dans un monde où tout le monde se comprend.
  *
- * Coût (docs/QUOTAS.md) : aucune lecture ; la bourse quand il engage un interprète.
+ * Coût (docs/QUOTAS.md) : aucune lecture ; en engageant un interprète, trois
+ * (les présents, leurs fiches, leur attitude), et les écritures de sa page s'il
+ * faut le tirer ; une lecture par personne qui le suit, une seule fois.
  */
 
 const note = (texte: string): string => dire({ sorte: "note", texte });
@@ -45,7 +62,8 @@ function selonLaFiche(l: LanguesDuPersonnage, fiche: Fiche): LanguesDuPersonnage
 }
 
 export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scene: SceneState; fiche: Fiche; texte: string }): Promise<Suite> {
-  const { scene, pcEntityId: pc } = p;
+  const { pcEntityId: pc } = p;
+  let { scene } = p;
   const cityId = villeDeLaScene(scene);
   const ville = scene.life?.settlement;
   const page = ville?.history_present?.languages;
@@ -55,7 +73,7 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
   const depart = connu ?? languesDeDepart(ville, p.fiche.speciesKey ?? null);
   if (!depart) return { scene, faits: [], repondu: false };
   const avec = (l: LanguesDuPersonnage): SceneState => ({ ...scene, langues: { ...(scene.langues ?? {}), [pc]: l } });
-  let l = selonLaFiche(depart, p.fiche);
+  let l = await langueDeLaSuite(supabase, scene, pc, selonLaFiche(depart, p.fiche));
   const faits: string[] = [];
   if (!connu) faits.push(note(LANGUES_FR.depart(page.rules ? (languesConnues(avec(l), pc) ?? []) : [l.origine, ...(l.commerce && l.commerce.key !== l.origine.key ? [l.commerce] : [])])));
 
@@ -73,24 +91,129 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
 
   const parole = paroleDesLangues(p.texte);
   if (parole) {
-    const r = parole.quoi === "interprete" ? await engagerUnInterprete(supabase, p, { l, cityId, avec, jours: parole.jours }) : reconnaitre(l, avec(l), pc, parole.nom);
+    const r: Reponse = parole.quoi === "interprete" ? await engagerUnInterprete(supabase, p, { l, cityId, texte: p.texte }) : parole.quoi === "remercie" ? remercier(scene, pc, l) : reconnaitre(l, avec(l), pc, parole.nom);
     l = r.l;
+    if (r.scene) scene = r.scene;
     faits.push(note(r.texte));
   }
   return { scene: JSON.stringify(l) === JSON.stringify(connu) ? scene : avec(l), faits, repondu: parole !== null };
 }
 
-type Reponse = { l: LanguesDuPersonnage; texte: string };
+type Reponse = { l: LanguesDuPersonnage; texte: string; scene?: SceneState };
 
-async function engagerUnInterprete(supabase: TypedClient, p: QuiJoue & { scene: SceneState }, x: { l: LanguesDuPersonnage; cityId: string; avec: (l: LanguesDuPersonnage) => SceneState; jours: number }): Promise<Reponse> {
-  const { l, cityId } = x;
-  if (comprisIci(x.avec(l), p.pcEntityId) === "fluent") return { l, texte: LANGUES_FR.interpreteInutile };
-  if (p.scene.life!.settlement.population < AMES_D_UN_INTERPRETE) return { l, texte: LANGUES_FR.interpreteAbsent };
-  const cp = gageDuJour(servicesDeLaScene(p.scene), true) * x.jours;
-  if (!(await bouger(supabase, p, -cp))) return { l, texte: LANGUES_FR.bourse(cp) };
-  const jour = p.scene.time.day;
-  const depuis = l.interprete?.cityId === cityId && l.interprete.jusqua >= jour ? l.interprete.jusqua + 1 : jour;
-  return { l: { ...l, interprete: { cityId, jusqua: depuis + x.jours - 1 } }, texte: LANGUES_FR.interprete(x.jours, cp) };
+/** Les langues de qui le suit, fixées à la première ville où on les entend. Une lecture de fiches, une fois par personne. */
+async function langueDeLaSuite(supabase: TypedClient, scene: SceneState, pc: string, l: LanguesDuPersonnage): Promise<LanguesDuPersonnage> {
+  const suivent = [...enRoute(scene.compagnies?.[pc]).map((m) => m.entityId), ...(scene.gages?.[pc] ?? []).filter((e) => e.tache === "traduire").map((e) => e.entityId)].filter((id) => !l.suite?.[id]);
+  if (suivent.length === 0) return l;
+  const lignes = await lignesDesFiches(supabase, suivent);
+  return { ...l, suite: { ...l.suite, ...Object.fromEntries(suivent.map((id) => [id, { langues: cellesQuElleParle(scene, id, lignes.get(id)) }])) } };
+}
+
+async function lignesDesFiches(supabase: TypedClient, ids: readonly string[]): Promise<Map<string, string | undefined>> {
+  const blocs = ids.length > 0 ? await listBlocksByTypesForEntities(supabase, [...ids], ["statblock"]) : [];
+  return new Map(blocs.map((b) => [b.entity_id, zStatblockBlockData.safeParse(b.data).data?.languages]));
+}
+
+const cellesQuElleParle = (scene: SceneState, id: string, ligne?: string): Parler[] => languesDuPresent(scene, { id, langues: ligne }).flatMap((l) => (l.force === "fluent" ? [l.parler] : []));
+
+interface Candidate {
+  id: string;
+  nom: string;
+  langues: Parler[];
+  groupe: GroupeQuiTraduit | null;
+}
+
+/** Les personnes devant lui, hors celles qui tiennent le lieu ou le suivent déjà. Trois lectures, au moment d'engager. */
+async function gensAEngager(supabase: TypedClient, p: QuiJoue & { scene: SceneState }): Promise<{ candidates: Candidate[]; hostiles: ReadonlySet<string> }> {
+  const { scene, pcEntityId: pc } = p;
+  const lieu = new Map(gensDevantLui(scene).map((o) => [o.entityId ?? `calc-${o.seed}`, o]));
+  const pris = new Set([pc, ...(scene.gages?.[pc] ?? []).map((e) => e.entityId), ...enRoute(scene.compagnies?.[pc]).map((m) => m.entityId)]);
+  const libre = (id: string) => !pris.has(id) && !["head", "staff"].includes(lieu.get(id)?.role ?? "");
+  const reels = presentsIci(scene).map((x) => x.entityId).filter(libre);
+  const [pages, lignes, attitudes] = await Promise.all([
+    reels.length > 0 ? listEntitiesByIds(supabase, reels) : [],
+    lignesDesFiches(supabase, reels),
+    reels.length > 0 ? listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: reels, targetEntityId: pc }) : [],
+  ]);
+  const gens = [...pages.filter((e) => e.entity_kind === "character").map((e) => ({ id: e.id, nom: e.name })), ...esquissesIci(scene).filter((s) => libre(s.id)).map((s) => ({ id: s.id, nom: s.name }))];
+  return {
+    candidates: gens.map((g) => ({ ...g, langues: cellesQuElleParle(scene, g.id, lignes.get(g.id)), groupe: groupeDuMetier(lieu.get(g.id)?.archetype ?? null) })),
+    hostiles: new Set(attitudes.flatMap((a) => (((axesDepuisJson(a.axes) ?? {}).friendship_hostility ?? 0) <= SEUIL_D_HOSTILITE ? [a.source_entity_id] : []))),
+  };
+}
+
+const groupeDuMetier = (metier: string | null): GroupeQuiTraduit | null =>
+  metier === null ? null : METIERS_DE_LA_FOI.has(metier) ? "faith" : METIERS_DE_CHARGE.has(metier) ? "power" : METIERS_DE_LA_ROUTE.has(metier) ? "merchants" : null;
+
+/**
+ * V4-379 — une personne d'ici qui parle les deux langues : quelqu'un qu'il a
+ * devant lui, sinon une personne que le moteur tire, avec sa page. Rien n'est
+ * payé d'avance : ses gages tombent chaque soir (`gages.ts`), et elle le suit.
+ */
+async function engagerUnInterprete(supabase: TypedClient, p: QuiJoue & { scene: SceneState }, x: { l: LanguesDuPersonnage; cityId: string; texte: string }): Promise<Reponse> {
+  const { l } = x;
+  const pc = p.pcEntityId;
+  const avec = { ...p, scene: { ...p.scene, langues: { ...(p.scene.langues ?? {}), [pc]: l } } };
+  const { scene } = avec;
+  const page = scene.life!.settlement.history_present!.languages!;
+  if (comprisIci(scene, pc) === "fluent") return { l, texte: LANGUES_FR.interpreteInutile };
+  const deja = traducteurDe(scene, pc, [page.people.key]);
+  if (deja?.sorte === "interprete") return { l, texte: LANGUES_FR.interpreteDeja(deja.nom!) };
+  const gages = scene.gages?.[pc] ?? [];
+  if (gages.length >= ENGAGES_MAX) return { l, texte: LANGUES_FR.troupeComplete };
+  const connues = new Set((languesConnues(scene, pc) ?? []).map((k) => k.key));
+  const { candidates, hostiles } = await gensAEngager(supabase, avec);
+  const lesDeux = (c: Candidate) => c.langues.some((k) => k.key === page.people.key) && c.langues.some((k) => connues.has(k.key));
+  const nommee = candidates.find((c) => c.id === npcNomme(x.texte.replace(/interpr[eè]te/gi, " "), candidates.map((k) => ({ id: k.id, name: k.nom }))));
+  if (nommee && !lesDeux(nommee)) return { l, texte: LANGUES_FR.neParlePasLesDeux(nommee.nom) };
+  if (nommee && hostiles.has(nommee.id)) return { l, texte: LANGUES_FR.refuseDeTraduire(nommee.nom) };
+  const trouvee = nommee ?? candidates.find((c) => lesDeux(c) && !hostiles.has(c.id)) ?? null;
+  const commune = langueDUnInterprete(scene, pc);
+  if (!trouvee && !commune) return { l, texte: LANGUES_FR.interpreteAbsent };
+  const qui = trouvee ?? { id: null, nom: "", langues: [page.people, commune!], groupe: groupeDeLaLangue(page, commune!.key) };
+  const venue = await faireVenir(supabase, avec, qui);
+  if (!venue) return { l, texte: LANGUES_FR.interpreteAbsent };
+  const engagement = engagementDInterprete({ entityId: venue.id, nom: venue.nom, jour: scene.time.day, ville: servicesDeLaScene(scene) });
+  return {
+    l: { ...l, suite: { ...l.suite, [venue.id]: { langues: qui.langues.slice(0, 12), ...(qui.groupe ? { groupe: qui.groupe } : {}) } } },
+    scene: { ...venue.scene, gages: { ...(venue.scene.gages ?? {}), [pc]: [...gages, engagement] } },
+    texte: LANGUES_FR.interprete(venue.nom, engagement.parJourCp),
+  };
+}
+
+/** Une personne du wiki est déjà là ; une silhouette ou une personne tirée reçoit sa page, sa fiche et son nom. */
+async function faireVenir(supabase: TypedClient, p: QuiJoue & { scene: SceneState }, qui: Omit<Candidate, "id"> & { id: string | null }): Promise<{ id: string; nom: string; scene: SceneState } | null> {
+  const { scene } = p;
+  const esquisse = scene.sketches.find((s) => s.id === qui.id);
+  if (qui.id !== null && !esquisse) return { id: qui.id, nom: qui.nom, scene };
+  const calculee = esquisse ? graineCalculee(esquisse.id) : null;
+  const seed = calculee ?? deriveSeed(await readGameSeed(supabase, p.campaignId), "interprete", esquisse?.id ?? `${villeDeLaScene(scene)}:${scene.time.day}`);
+  const tire = figurantDeSecours(seed, langueDuLieu(scene));
+  const nom = esquisse?.trueName ?? tire.name;
+  const archetype = (calculee === null ? esquisse?.archetype : archetypeCalcule(scene, calculee)) ?? "voyageur";
+  const page = await promoteToEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: nom, entityKind: "character", visibilityLevel: "public", visibilityScopeId: null, blocks: [{ label: "Description", text: `Interprète, ${esquisse?.trait ?? tire.trait}` }] });
+  if (!page.ok) {
+    console.error("Page de l'interprète non créée", page.reason);
+    return null;
+  }
+  const commun = { entityId: page.entity.id, archetype, seed, callerId: p.callerId };
+  const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...commun });
+  if (!fiche.ok) console.warn(`Pas de fiche allégée pour un interprète (${fiche.reason})`);
+  const affaires = await giveNpcGear(supabase, { ...commun, wealth: scene.life?.settlement.wealth ?? "correcte" });
+  if (!affaires.ok) console.warn("Pas d'équipement pour un interprète");
+  const entree = enterScene(esquisse ? removeSketch(scene, esquisse.id) : scene, { entityId: page.entity.id, zone: "near", ...(esquisse?.room !== undefined ? { room: esquisse.room } : {}) });
+  return { id: page.entity.id, nom, scene: calculee === null ? entree : ancrerPersonneCalculee(entree, { sketchId: esquisse!.id, entityId: page.entity.id }) };
+}
+
+/** Il se passe de son interprète ; un forfait en cours s'arrête aussi. */
+function remercier(scene: SceneState, pc: string, l: LanguesDuPersonnage): Reponse {
+  const gages = scene.gages?.[pc] ?? [];
+  const partent = gages.filter((e) => e.tache === "traduire");
+  if (partent.length === 0 && !l.interprete) return { l, texte: LANGUES_FR.pasDInterprete };
+  const { interprete: _fini, suite, ...reste } = l;
+  void _fini;
+  const garde = Object.fromEntries(Object.entries(suite ?? {}).filter(([id]) => !partent.some((e) => e.entityId === id)));
+  return { l: { ...reste, ...(suite ? { suite: garde } : {}) }, scene: { ...scene, gages: { ...(scene.gages ?? {}), [pc]: gages.filter((e) => e.tache !== "traduire") } }, texte: LANGUES_FR.remercie(partent.map((e) => e.nom)) };
 }
 
 /** Il dit parler une langue d'ici de longue date : une par langue de règles libre de sa fiche. */
@@ -114,8 +237,9 @@ export async function lireTesLangues(supabase: TypedClient, p: { campaignId: str
   const compris = comprisIci(scene, pc);
   const l = scene && page ? languesTenues(scene.langues?.[pc], page) : null;
   if (!scene || !cityId || !page || !compris || !l) return [];
-  const loue = l.interprete?.cityId === cityId && l.interprete.jusqua >= scene.time.day ? l.interprete.jusqua - scene.time.day : null;
-  const offert = compris !== "fluent" && scene.life!.settlement.population >= AMES_D_UN_INTERPRETE;
+  const par = traducteurDe(scene, pc, [page.people.key]);
+  const paye = (scene.gages?.[pc] ?? []).find((e) => e.tache === "traduire");
+  const offert = compris !== "fluent" && langueDUnInterprete(scene, pc) !== null;
   return lignesDesLangues({
     connues: languesConnues(scene, pc) ?? [],
     aChoisir: languesAChoisir(l, page),
@@ -125,7 +249,7 @@ export async function lireTesLangues(supabase: TypedClient, p: { campaignId: str
       compris,
       entreSoi: langueEntreSoi(scene, pc),
       inconnues: languesDIciAApprendre(scene, pc).map((langue) => ({ langue, jours: joursDeLaLangue(scene, pc, langue) })),
-      interprete: loue !== null ? { jours: loue } : offert ? { cp: gageDuJour(servicesDeLaScene(scene), true) } : null,
+      interprete: par?.sorte === "compagnon" ? { ami: par.nom! } : paye ? { nom: paye.nom, cp: paye.parJourCp, traduit: par?.sorte === "interprete" } : par ? { jours: l.interprete!.jusqua - scene.time.day } : offert ? { cp: gageDuJour(servicesDeLaScene(scene), true) } : null,
       libre: scene.etudes?.[pc]?.lecon === undefined,
     },
   });

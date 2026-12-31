@@ -9,6 +9,7 @@ import type { Database } from "@/src/types/database";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
 import type { KnowledgeFact } from "@/src/core/rules/npcKnowledge";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
+import { fonder } from "@/src/core/rules/compagnie";
 import { emptyScene, zSceneState, type SceneState } from "@/src/core/rules/scene";
 import { DEFAULT_PRICE_LIST_BLOCK_DATA } from "@/src/core/schemas/blocks/priceList";
 
@@ -627,6 +628,41 @@ describe("la barrière de la langue (V4-378)", () => {
     for (let i = 0; i < 3; i++) issues.push((await dire("…", { npcId: BRAN, cle: "place" })).pourLeMj.couche);
     expect(issues).toContain("ouverte");
     expect(issues.every((c) => c === "ouverte" || c === null)).toBe(true);
+  });
+  const traduit = (x: { compagnon: boolean }) => {
+    const [vrien, loin] = [{ key: "c-vrie", name: "Vriens" }, { key: "c-loin", name: "Orants" }];
+    parler({ suite: { [ODON]: { langues: [vrien, loin], ...(x.compagnon ? {} : { groupe: "merchants" }) } } });
+    const qui = { entityId: ODON, nom: "Odon" };
+    scene = {
+      ...scene,
+      present: [{ entityId: BRAN, zone: "near", lastActedAt: 0 }, { entityId: ODON, zone: "near", lastActedAt: 0 }],
+      life: { ...scene.life!, news: [{ id: "disette", entityId: null, name: "Le blé manque au marché.", change: "event", told: false, genre: "disette" }] },
+      ...(x.compagnon
+        ? { compagnies: { [PJ]: { ...fonder({ jour: 1, heure: 0, nom: "Les Trois Clés" }), membres: [{ ...qui, rang: 0, loyaute: 0.8, duCp: 0, place: "with", depuis: 1, compteJusqua: 1 }] } } }
+        : { gages: { [PJ]: [{ ...qui, tache: "traduire", parJourCp: 200, depuis: 3, payeJusqua: 3 }] } }),
+    } as unknown as SceneState;
+    presents = [personne(BRAN, "L'aubergiste", { ressenti: { trust_distrust: 90, friendship_hostility: 90 } })];
+  };
+  it("l'interprète des marchands adoucit ce qui leur nuit, et l'Intuition passive peut le voir ; rien ne se confie (V4-379)", async () => {
+    traduit({ compagnon: false });
+    de20 = 20;
+    const r = await dire("…", { npcId: BRAN, cle: "news" });
+    expect(r.texte).toContain("rien de grave");
+    expect(r.texte).not.toContain("n'a pas traduit");
+    expect(r.pourLeMj).toMatchObject({ couche: "ouverte", traduction: { par: ODON, groupe: "merchants", effet: "wounds" } });
+    traduit({ compagnon: false });
+    de20 = 2;
+    expect((await dire("…", { npcId: BRAN, cle: "news" })).texte).toContain("Odon n'a pas traduit");
+    for (let i = 0; i < 3; i++) expect(["ouverte", null]).toContain((await dire("…", { npcId: BRAN, cle: "place" })).pourLeMj.couche);
+  });
+  it("un compagnon passe la même nouvelle entière, et les confidences (V4-379)", async () => {
+    traduit({ compagnon: true });
+    const r = await dire("…", { npcId: BRAN, cle: "news" });
+    expect(r.texte).toContain("blé manque");
+    expect(r.texte).not.toContain("rien de grave");
+    const couches: unknown[] = [];
+    for (let i = 0; i < 3; i++) couches.push((await dire("…", { npcId: BRAN, cle: "place" })).pourLeMj.couche);
+    expect(couches.some((c) => c !== "ouverte" && c !== null)).toBe(true);
   });
   it("un sort de langues ouvre tout", async () => {
     parler({ sort: "speaks" });

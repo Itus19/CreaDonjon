@@ -85,6 +85,8 @@ export interface SceneNews {
   /** V3.2-34 : `event`, un événement de la ville que le personnage a vu ; `name` porte alors sa phrase. */
   change: "arrive" | "leave" | "event";
   told: boolean;
+  /** V4-379 : le genre d'événement (`events.ts`), pour savoir qui la nouvelle sert ou blesse. */
+  genre?: string;
 }
 
 export interface SceneLife {
@@ -131,7 +133,7 @@ export const zSceneLife = z.object({
   quartiers: z.object({ ici: z.enum(QUARTIERS).nullable(), ville: z.array(z.enum(QUARTIERS)).max(QUARTIERS.length) }).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
-    .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
+    .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean(), genre: z.string().min(1).max(60).optional() }))
     .max(NEWS_KEPT),
 });
 
@@ -817,7 +819,7 @@ export function vivreLesHeures(scene: SceneState, life: SceneLife, depuis: { day
       agenda = [...agenda, { who: { seed: qui }, kind: "prison", placeId: null, startsAt: ev.day * 24 + ev.hour, endsAt: fin, reason: "arrêté·e après un crime vu" }];
     }
   }
-  const nouvelles: SceneNews[] = vus.map((ev) => ({ id: ev.id, name: eventPhrase(ev), change: "event", told: false }));
+  const nouvelles: SceneNews[] = vus.map((ev) => ({ id: ev.id, name: eventPhrase(ev), change: "event", told: false, genre: ev.key }));
   return { ...scene, life: { ...life, agenda: agendaUtile(agenda, scene.time), news: [...life.news, ...nouvelles].slice(-NEWS_KEPT) } };
 }
 
