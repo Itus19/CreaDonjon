@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { cleMagique } from "@/src/core/rules/identification";
-import { artefactsPortes, tortsDeLaConvoitise } from "@/src/core/intrigues/convoitise";
+import { objetsConvoites } from "@/src/core/butin/hautsFaits";
+import { artefactsPortes, tortsDeLaConvoitise, tortsDesObjetsNommes } from "@/src/core/intrigues/convoitise";
 import type { Wrong } from "@/src/core/intrigues/wrongs";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -130,7 +131,13 @@ export async function convoitiseDuPersonnage(
 ): Promise<Wrong[]> {
   const [bloc] = await listBlocksByTypesForEntities(supabase, [p.player], ["inventory"]);
   const sac = bloc ? zInventoryBlockData.safeParse(bloc.data) : null;
-  const portes = sac?.success ? artefactsPortes(sac.data) : [];
+  if (!sac?.success) return [];
+  const artefacts = tortsDesArtefacts(p, artefactsPortes(sac.data));
+  // V4-410 : un objet nommé qui a survécu à qui le portait attire aussi les regards.
+  return [...artefacts, ...tortsDesObjetsNommes({ ...p, playerId: p.player, objets: objetsConvoites(sac.data.items), pris: artefacts.map((t) => t.victimId) })];
+}
+
+function tortsDesArtefacts(p: Parameters<typeof convoitiseDuPersonnage>[1], portes: readonly string[]): Wrong[] {
   if (portes.length === 0) return [];
   const carte = zGeneratedWorldBlockData.safeParse(p.carte);
   if (!carte.success || !carte.data.history) {

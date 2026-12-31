@@ -288,7 +288,7 @@ export async function prendreCeQuOnATrouve(
   const connues = (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [scene.locationId], userId: p.callerId })).get(scene.locationId) ?? new Set<string>();
   const trouves = lu.data.items.filter((i) => connues.has(`item:${i.id}`) && !connues.has(`taken:${i.id}`));
   if (trouves.length === 0) return [];
-  const nommes = await nameInventoryItems(supabase, { world: p.world, locale: p.locale, items: trouves.map((i) => ({ id: i.id, qty: i.qty, ...("ref" in i ? { ref: i.ref } : { label: i.label }), ...(i.artefact ? { artefact: i.artefact } : {}) })) });
+  const nommes = await nameInventoryItems(supabase, { world: p.world, locale: p.locale, items: trouves.map((i) => ({ id: i.id, qty: i.qty, ...("ref" in i ? { ref: i.ref, ...(i.made ? { made: i.made } : {}), ...(i.identified !== undefined ? { identified: i.identified } : {}) } : { label: i.label }), ...(i.artefact ? { artefact: i.artefact } : {}) })) });
   const phrase = ` ${normalizeForMatching(p.text)} `;
   const pris = prendTout(p.text) ? nommes : nommes.filter((n) => motsDuNom(n.name).some((m) => phrase.includes(` ${m} `)));
   if (pris.length === 0) return [];
@@ -317,7 +317,7 @@ export async function prendreCeQuOnATrouve(
 
 type Prise = { campaignId: string; callerId: string; entityId: string; provenance: { locationId: string; jour: number } };
 
-/** Les restes ordinaires entrent dans le sac. `false` : rien n'est écrit. */
+/** Les restes ordinaires entrent dans le sac, un objet assemblé avec sa recette. `false` : rien n'est écrit. */
 async function rangerLesTrouvailles(supabase: TypedClient, p: Prise & { items: readonly InventoryItem[] }): Promise<boolean> {
   const systeme = await readCurrencySystemForEntity(supabase, { entityId: p.entityId, campaignId: p.campaignId });
   const recu = await applyTrade(supabase, {

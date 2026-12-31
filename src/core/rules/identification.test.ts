@@ -199,7 +199,7 @@ describe("un objet assemblé inconnu (V4-404)", () => {
 
   it("ne dit que sa matière, sa facture et ce qu'on y a reconnu", () => {
     const vue = ligneVueParLeJoueur(ligne, new Map());
-    expect(vue.made).toEqual({ material: "steel", craft: "fine", props: [{ key: "precision", set: { tier: 1 }, known: true }], seed: 0 });
+    expect(vue.made).toEqual({ material: "steel", craft: "fine", props: [{ key: "precision", set: { tier: 1 }, known: true }], read: false, seed: 0 });
     expect(JSON.stringify(vue)).not.toMatch(/fire|noisy|Marn|town|42/);
   });
 
@@ -212,6 +212,18 @@ describe("un objet assemblé inconnu (V4-404)", () => {
     // Le navigateur renvoie la ligne qu'il a vue : la vraie recette revient.
     const sac = (i: InventoryItem) => ({ __v: 1 as const, items: [i], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
     expect(remettreLesSecrets(sac(ligne), sac({ ...vue, equipped: true })).items[0]).toEqual({ ...ligne, equipped: true });
+    // V4-407 : on le porte sans le connaître ; et le moteur, qui en connaît la graine, écrit ce qu'on vient d'y reconnaître.
+    expect(gardeLesInconnus(sac(ligne), sac({ ...ligne, equipped: true })).items[0]!.equipped).toBe(true);
+    const appris = { ...ligne, made: { ...made, flaws: [{ key: "noisy", known: true as const }] } };
+    expect(remettreLesSecrets(sac(ligne), sac(appris)).items[0]).toEqual(appris);
+  });
+
+  it("identifié mais pas lu, il garde son inscription quand le navigateur renvoie le sac", () => {
+    const lu = { id: "a", qty: 1, ref: { kind: "rule" as const, key: "longsword" }, made: { ...recetteConnue(made), read: undefined } } as InventoryItem;
+    const sac = (i: InventoryItem) => ({ __v: 1 as const, items: [i], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
+    const vue = ligneVueParLeJoueur(lu, new Map());
+    expect(JSON.stringify(vue)).not.toMatch(/Marn|town|42/);
+    expect(remettreLesSecrets(sac(lu), sac({ ...vue, qty: 2 })).items[0]).toEqual({ ...lu, qty: 2 });
   });
 
   it("s'étudie, ne se goûte pas, et entre inconnu dans un sac", () => {

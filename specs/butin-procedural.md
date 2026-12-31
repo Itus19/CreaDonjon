@@ -138,9 +138,9 @@ Codé par V4-404 (`src/core/butin/tirage.ts`, `sources.ts`). Le niveau de qui po
 
 Trois gestes, qui étendent V4-95 :
 
-- **Jauger** (le métier de la base ; l'outil sous D&D 2024) : matière, facture, traits de facture.
-- **Reconnaître** (Arcanes, DD 10 + le poids) : une propriété à la fois ; `known` passe à vrai sur la ligne. Une propriété reconnue une fois l'est sur tout objet futur : le savoir est gardé avec le personnage (une page « propriété » du wiki de la partie, découverte). Une propriété qui s'est manifestée trois fois est reconnue sans jet.
-- **Lire** (la langue de l'inscription) : le nom et la provenance.
+- **Jauger** (le métier de la base ; l'outil sous D&D 2024, DD 10) : matière, facture, traits de facture, et combien de choses restent à reconnaître. La matière et la facture se voient sans jauger : les chiffres du sac les disent.
+- **Reconnaître** (Arcanes, DD 10 + le poids) : une propriété à la fois ; `known` passe à vrai sur la ligne. Une propriété reconnue une fois l'est sur tout objet futur : le savoir est gardé avec le personnage (`lore`, dans son sac), et la propriété a sa page dans le wiki de la partie, découverte. Une propriété qui s'est manifestée trois fois est reconnue sans jet : à une touche, ou à un repos pour ce qui joue sans cesse. En passant, une propriété par jour ; une heure de repos les tente toutes. À la table, l'étude garde la règle du SRD.
+- **Lire** (la langue du peuple de la ville d'origine, ou un scribe d'ici contre paiement) : le nom et la provenance (`read`).
 
 Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une propriété inconnue » ; ses effets constants jouent.
 
@@ -149,11 +149,27 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 - **Fabriquer** étend V4-89 (`rules/fabrication.ts`) : le plan d'ouvrage gagne la matière et les traits choisis ; le dernier jour lance `factureDuJet`. Les jours et le coût se multiplient par la valeur de la matière.
 - **Commander** (codé par V4-408, en solo) : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai, payé d'avance ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases. Chaque métier d'une ville a son atelier, de niveau fixe ; il promet la facture d'un 10 au dé.
 - Ces deux gestes ne jouent que dans un monde au réglage « assemblés ». Un ouvrage raté se reprend du début, la moitié de la matière rachetée. Une matière qui ne s'achète pas (dépouille, matière altérée) vient du sac.
+- **Acheter à l'étal** (codé par V4-409, en solo) : au marché, des pièces de plusieurs mains ; dans un atelier, celles d'une seule, du métier que dit son enseigne et au niveau que promettent ses commandes. Deux à six pièces selon la taille de la ville, tirées une fois par mois de jeu, chacune unique. L'ouvrage suit le cours de sa matière (V4-85) : le fer renchérit là où il manque, et une matière en pénurie ou interdite quitte l'étal. Une pièce enchantée est reconnue de qui la vend ; elle se paie 1,2 fois son estimation, jamais moins que celle-ci, si bien que la revendre à un connaisseur ne rapporte rien. Ni légendaire, ni ouvrage de maître dans un hameau.
+- **Revendre** : un objet assemblé dont on n'a pas reconnu la magie se reprend au prix de son ouvrage ; reconnu, il entre dans le marché des connaisseurs (V4-102) à sa rareté calculée.
 - **Enchanter, sertir, défaire, étudier** (V4-412) attendent la grammaire des sorts : enchanter, c'est lancer le sort avec la durée permanente (poids + 6 points, sous le plafond de la plus faible compétence engagée ; au-delà, un rituel). Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
 
 ## 11. L'objet gagne une histoire
 
 `deeds` garde au plus douze faits. Un haut fait (tuer une créature nommée ou unique, clore une guerre ou une intrigue, une nuit sur une terre marquée, dix ans au même poing, survivre à qui le portait) donne un nom propre et une page du wiki, et tire une chance d'**éveil** : une propriété du fonds liée au fait, posée hors capacité (`awakened`). Rare, décidé par le moteur, borné à deux éveils par objet. Les objets des figures de l'histoire arrivent en partie avec leurs faits.
+
+Codé par V4-410 (`src/core/butin/hautsFaits.ts` pour les règles, `src/server/services/hautsFaitsDObjet.ts` pour les écrire) :
+
+| Clé | Ce qui s'est passé | Quand le moteur l'écrit |
+|---|---|---|
+| `slew` | a tué quelqu'un qui compte (un nom propre, une créature légendaire, la tête d'une bande) | à la fin du combat, sur l'arme du coup fatal porté par le personnage |
+| `foiled` | a servi à déjouer une affaire | quand l'affaire est close |
+| `hallowed`, `blighted` | a passé une nuit sur une terre sacrée ou maudite | au long repos, une fois par lieu |
+| `carried` | dix ans, puis vingt, au même poing | au repos ; `since` retient l'année où l'on a commencé à le porter |
+| `outlived` | a survécu à qui le portait | à la mort de cette personne |
+| `borne` | a été porté par une figure de l'histoire | au tirage de l'objet |
+
+- **La chance d'éveil** est le réglage de partie `eveils` : `none` (jamais), `rare` (30 pour mille hauts faits, par défaut), `common` (150 pour mille). Le tirage est fixe pour un objet et un fait : le refaire ne change rien. La propriété pèse 5 points au plus et vient du fonds.
+- **Ce qu'on a vécu se sait** (`lived`) : le fait, le nom qu'il donne et la page se voient sans lire d'inscription. Un fait d'avant reste gravé, donc caché, tant qu'on ne l'a pas lu ; la lecture complète la page.
 
 ## 12. Artefacts et panoplies
 

@@ -2562,6 +2562,14 @@
       "charge": "You carry {portee} kg out of {capacite} kg.",
       "tropCharge": "You carry {portee} kg out of {capacite} kg: too much to take the road."
     },
+    "etal": {
+      "aria": "Craftspeople's pieces for sale here",
+      "pastille": "The stall",
+      "pastilleAtelier": "The workshop",
+      "aide": "The work of local craftspeople. What is sold does not come back; the stall is restocked every month.",
+      "acheter": "Buy",
+      "ecrire": "Write the purchase: {objet}, {prix}"
+    },
     "sansRecit": {
       "bandeau": "No narration · engine facts",
       "lieu": "The place",
@@ -6908,6 +6916,15 @@
         "assembled": "Assembled",
         "assembledAide": "Every weapon and armour has its material, its craftsmanship and sometimes its magic, depending on who carries it and the town it was made in. Items already found do not change."
       },
+      "eveils": {
+        "titre": "Item awakening",
+        "none": "Never",
+        "noneAide": "An item keeps its deeds and earns a name, and gains nothing else.",
+        "rare": "Rare",
+        "rareAide": "About three deeds in a hundred awaken a property in the item that lived them.",
+        "common": "Frequent",
+        "commonAide": "About fifteen deeds in a hundred awaken a property in the item that lived them."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",
@@ -7269,6 +7286,9 @@
     "harmonise": "attuned",
     "eveille": "awakened",
     "peutEtre": "Something is still to be recognised",
+    "inscription": "An inscription, not read yet",
+    "lire": "Read the inscription",
+    "lirePhrase": "Je lis l'inscription sur l'objet : {nom}.",
     "portee": "Worn",
     "ouvrir": "See the card of {nom}",
     "fiche": "Where each number comes from",
@@ -7289,9 +7309,12 @@
       "prerequis": "Requirements",
       "capacite": "Capacity",
       "provenance": "Origin",
+      "histoire": "History",
       "valeur": "Value"
     },
     "employee": "{n} of {total}",
+    "an": "year {annee}",
+    "page": "Read its story",
     "employeeAuMoins": "at least {n} of {total}",
     "plusEveils": "{n, plural, one {plus one awakening} other {plus # awakenings}}",
     "eveil": "Awakening",

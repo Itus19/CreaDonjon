@@ -4,6 +4,8 @@ import type { Database } from "@/src/types/database";
 import { connaisseursDuMonde, moisDuJour, PART_A_LA_VENTE } from "@/src/core/economie/connaisseurs";
 import type { ConnaisseurConnu } from "@/src/core/economie/memoire";
 import { emptyScene, enterScene, type SceneState } from "@/src/core/rules/scene";
+import { valeurDe } from "@/src/core/butin/objetAssemble";
+import { rareteDe } from "@/src/core/butin/rarete";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { interpretTrade, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
@@ -89,6 +91,19 @@ describe("ce que vaut ici un objet magique", () => {
     const ailleurs = (await lire(enVille(), [EPEE])).items[0]!.resaleCp!;
     expect(ailleurs === 750 || (ailleurs >= 2_000 && ailleurs <= 6_300)).toBe(true);
     expect((await lire({ ...enVille(), present: [] }, [EPEE])).vue!.objets[0]!.phraseVendre).toBeNull();
+  });
+
+  it("V4-409 : la rareté d'un objet assemblé se calcule et se paie ; tant qu'on ne l'a pas reconnu, il n'est pas du nombre", async () => {
+    const made = { material: "iron", craft: "fine", props: [{ key: "strike_fire", set: { tier: 2 }, known: true }], seed: 3 };
+    const FAITE = { id: "i-epee", ref: { kind: "rule", key: "epee" }, made, qty: 1 } as unknown as InventoryItem;
+    const chez = await lire(avec(enVille(), [quelquun(0, { gout: "arms" })]), [FAITE]);
+    const rarete = rareteDe(FAITE.made!);
+    expect(rarete).not.toBeNull();
+    expect(chez.vue!.objets[0]!.estimation).toBe(valeurDe(FAITE, 15 * PO));
+    expect(chez.items[0]!.resaleCp).toBeLessThanOrEqual(valeurDe(FAITE, 15 * PO));
+    const cachee = await lire(avec(enVille(), [quelquun(0, { gout: "arms" })]), [{ ...FAITE, identified: false }]);
+    expect(cachee.vue!.objets).toEqual([]);
+    expect(cachee.items[0]!.resaleCp).toBe(750);
   });
 
   it("sans jet réussi ni connaisseur, l'estimation n'est nulle part dans ce qui part au navigateur", async () => {

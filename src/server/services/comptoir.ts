@@ -1,6 +1,6 @@
 import "server-only";
 import { comprisIci } from "@/src/core/rules/langues";
-import { valeurDe } from "@/src/core/butin/objetAssemble";
+import { denreeDeLObjet, valeurDeLOuvrage } from "@/src/core/butin/objetAssemble";
 import { comprisAuComptoir } from "@/src/core/rules/languesDUnePersonne";
 import { LANGUES_FR } from "@/src/i18n/languesFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -129,8 +129,10 @@ export async function commerceDIci(
     const cle = cleDeRegle(item);
     const cost = cle ? p.costByKey[cle] : null;
     const prix = cost ? itemCostPrice({ value: cost.quantity, unit: cost.unit }) : null;
-    return prix ? valeurDe(item, priceCp(prix)) : null;
+    // V4-409 : l'ouvrage seul ; la magie se paie chez qui s'y connaît (`connaisseurs.ts`), et ne se devine pas au prix.
+    return prix ? valeurDeLOuvrage(item, priceCp(prix)) : null;
   };
+  const familleDe = (item: InventoryItem): FamilleDeDenree | null => cueilli(item)?.famille ?? (item.made && cleDeRegle(item) ? denreeDeLObjet(item.made, cleDeRegle(item)!) : null);
   const utile = siteId !== null && (tenu || p.items.some((i) => prixDe(i) !== null));
   const marches = utile ? await marchesDe(supabase, p.worldId) : null;
   const commerce = marches && scene && siteId ? commerceVuDIci(marches, scene, siteId) : null;
@@ -144,7 +146,7 @@ export async function commerceDIci(
       terms: lot ? [name, ...termesDuLotFr(lot)] : name ? [name] : [],
       qty: item.qty,
       ...(lot ? { lot } : {}),
-      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(cueilli(item)?.famille ? { famille: cueilli(item)!.famille } : {}) }, scene, commerce, siteId, ouvert, manteau, contact: contact !== null }),
+      ...reventeIci({ objet: { ruleKey: cleDeRegle(item), prixCp: prixDe(item), lot, ...(familleDe(item) ? { famille: familleDe(item)! } : {}) }, scene, commerce, siteId, ouvert, manteau, contact: contact !== null }),
     };
   });
   if (!scene || !siteId || !tenu || !marches || !commerce) return { offers: [], items, comptoir: null };
