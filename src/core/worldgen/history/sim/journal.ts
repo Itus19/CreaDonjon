@@ -232,6 +232,9 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.siteId);
     case "language_shift":
       return eventId(event.kind, event.year, event.siteId);
+    case "language_born":
+    case "language_died":
+      return eventId(event.kind, event.year, event.language.key);
     case "labour_shift":
       return eventId(event.kind, event.year, `${event.siteId}:${event.sector}`);
     case "knowledge_passed":
@@ -367,6 +370,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "kinship_shift":
     case "labour_shift":
     case "language_shift":
+    case "language_born":
+    case "language_died":
     case "knowledge_passed":
     case "knowledge_lost":
     case "knowledge_recovered":
@@ -413,6 +418,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "kinship_shift":
     case "labour_shift":
     case "language_shift":
+    case "language_born":
+    case "language_died":
     case "knowledge_lost":
     case "knowledge_recovered":
       return { etats: [], villes: [event.siteId] };
@@ -604,6 +611,8 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
   // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
   if (event.kind === "kinship_shift" || event.kind === "labour_shift" || event.kind === "language_shift" || event.kind === "knowledge_passed" || event.kind === "knowledge_lost" || event.kind === "knowledge_recovered") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
+  // V4-381 — une langue née ou morte est l'affaire du monde : il n'y en a pas deux par siècle.
+  if (event.kind === "language_born" || event.kind === "language_died") return 1.5;
   // V4-338 : ce que la loi cachait est l'affaire de sa ville ; ce qui sort au jour après des générations se retient mieux.
   if (event.kind === "crackdown" || event.kind === "shadow_feud") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.3;
   if (event.kind === "coming_to_light") return Math.round(((ctx?.estCapitale(event.siteId) ? 1.5 : ctx?.estCite(event.siteId) ? 1 : 0.5) + Math.min(1.5, (event.year - event.since) / 40)) * 100) / 100;

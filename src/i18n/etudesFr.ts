@@ -84,6 +84,9 @@ export function nomDuLivreLu(r: NonNullable<Livre["read"]>, recette?: string): s
   return r.kind === "recipe" ? `Livre de recettes ancien${recette ? ` (${recette})` : ""}` : "Chronique ancienne";
 }
 
+/** V4-381 — une langue que plus aucune ville ne parle. */
+const LANGUE_MORTE = "Plus personne ne la parle : il faudrait une école, ou un temple qui prie encore dans cette langue.";
+
 export const ETUDES_FR = {
   rienIci: "Personne ici ne tient de savoir qui vaille qu'on s'y arrête.",
   pasDeCeSavoir: "Personne ici ne sait enseigner cela.",
@@ -95,12 +98,13 @@ export const ETUDES_FR = {
   commence: (l: Omit<Lecon, "faits">) => `Le personnage commence à apprendre ${ceQuOnApprend(l.quoi)}, ${CHEZ[l.par]} : ${dixSemaines(l.jours, l.prixCp)}, chaque journée passée dans cette ville.`,
   abandonne: (l: Lecon) => `Le personnage laisse là ses leçons : ${ceQuOnApprend(l.quoi)} attendra.`,
   pasDeLivre: "Le personnage n'a pas de livre ancien à lire.",
-  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit dans ${laLangue(l)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
+  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit dans ${laLangue(l)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : l.dead !== undefined ? LANGUE_MORTE : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
   livreMuet: "Le temps a mangé les pages : on n'y lit plus rien de suivi.",
   dejaLu: "Le personnage a déjà lu ce livre.",
   acheteurInconnu: "Personne ici ne lit : le livre n'y vaut rien.",
   livreVendu: (nom: string, cp: number) => `On prend le livre au personnage (${nom}) pour ${formatCpFr(cp)}.`,
   scribeInconnu: "Personne ici ne lit : aucun scribe à payer.",
+  langueMorte: (l: LangueEcrite) => `Le livre est écrit dans ${laLangue(l)}. ${LANGUE_MORTE}`,
   bourseDuScribe: (cp: number) => `Le scribe demande ${formatCpFr(cp)}, et le personnage ne les a pas.`,
   scribePaye: (cp: number) => `Un scribe d'ici rend le livre page à page, pour ${formatCpFr(cp)}.`,
   luUnSavoir: (s: Savoir) => `C'est un traité ${deSavoir(s)}. Une ville qui réunirait ce qu'il demande pourrait le faire renaître.`,

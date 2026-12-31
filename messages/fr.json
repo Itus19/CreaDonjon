@@ -6427,8 +6427,18 @@
     },
     "histoire": {
       "titre": "L'histoire du monde",
-      "aideDepart": "Ce que l'histoire simule. Plus elle en simule, plus son calcul est long ; tout se change en cours de partie.",
+      "aideDepart": "Ce que l'histoire simule. Plus elle en simule, plus son calcul est long ; sauf mention contraire, tout se change en cours de partie.",
       "aideEnCours": "Vaut dès l'année suivante : le passé ne se réécrit pas.",
+      "present": {
+        "titre": "Le monde d'aujourd'hui",
+        "histoire": "Né de l'histoire",
+        "histoireAide": "Les siècles simulés décident des frontières, des États et des villes d'aujourd'hui. Ce choix ne se change plus ensuite.",
+        "carte": "Celui de la carte",
+        "carteAide": "L'histoire finit sur les frontières de la carte générée : ses derniers siècles sont arrangés pour y arriver. Ce choix ne se change plus ensuite.",
+        "rejoue": "Le monde est prêt. Une première histoire laissait un monde vidé, figé ou en plein chaos : celle-ci est l'essai {essais}.",
+        "repli": "Le monde est prêt. Les {essais} histoires essayées laissaient un monde vidé, figé ou en plein chaos : ses frontières d'aujourd'hui sont donc celles de la carte.",
+        "entrer": "Entrer dans la partie"
+      },
       "politique": {
         "titre": "Le pouvoir et les lois",
         "simple": "Simple",
@@ -6541,6 +6551,8 @@
     }
   },
   "calculHistoire": {
+    "recommence": "Ce monde finissait vidé, figé ou en plein chaos : l'histoire recommence (essai {essai} sur {sur}).",
+    "presentDeLaCarte": "Aucun essai n'a convenu : l'histoire finit sur les frontières de la carte.",
     "aria": "Avancement de l'histoire du monde",
     "debut": "Le monde naît…",
     "siecle": "Siècle {siecle} sur {sur}, an {annee}",

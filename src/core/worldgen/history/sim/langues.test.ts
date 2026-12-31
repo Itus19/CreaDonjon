@@ -13,7 +13,7 @@ import { avancerDesAnnees, avancerDUnAn, runSimulation, type Simulation } from "
 
 const carte: AbstractWorld = { ...azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarteClimat())), seed: 3 };
 const vivant = (w: AbstractWorld): AbstractWorld => ({ ...w, langues: "peoples" });
-const sansLangues = ({ state, journal }: Simulation) => ({ state: { ...state, langues: undefined }, journal: journal.filter((e) => e.kind !== "language_shift") });
+const sansLangues = ({ state, journal }: Simulation) => ({ state: { ...state, langues: undefined }, journal: journal.filter((e) => !e.kind.startsWith("language_")) });
 
 /** Un monde fini dont on règle à la main les langues d'une ville, à une année où la couche passe. */
 function banc() {
@@ -27,7 +27,7 @@ function banc() {
   state.reponses = undefined;
   state.population.fondeeEn[i] = 0;
   const t = travailLangues(world, monde);
-  const eco = { debut: monde.debutLiens, volume: new Float64Array(monde.debutLiens[monde.siteIds.length]!) };
+  const eco = { debut: monde.debutLiens, volume: new Float64Array(monde.debutLiens[monde.siteIds.length]!), ouvertureLien: new Float64Array(monde.debutLiens[monde.siteIds.length]!).fill(1) };
   const dits: Extract<HistoryEvent, { kind: "language_shift" }>[] = [];
   const pas = () => stepLangues(state, 340, monde, eco, t, (e) => void (e.kind === "language_shift" && dits.push(e)));
   return { state, monde, l, i, pas, dits };
@@ -39,7 +39,7 @@ describe("la couche des langues", () => {
     for (const world of [MONDE_ESSAI, carte]) {
       const simple = runSimulation(world, { years: 400 });
       expect(simple.state.langues).toBeUndefined();
-      expect(simple.journal.some((e) => e.kind === "language_shift")).toBe(false);
+      expect(simple.journal.some((e) => e.kind.startsWith("language_"))).toBe(false);
       expect(sansLangues(runSimulation(vivant(world), { years: 400 }))).toEqual(sansLangues(simple));
     }
   });

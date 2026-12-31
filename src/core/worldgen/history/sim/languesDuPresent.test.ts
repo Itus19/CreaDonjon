@@ -38,6 +38,19 @@ describe("les langues au présent", () => {
     }
   });
 
+  it("V4-381 : le groupe sans nom de ville dit les autres villes ; la page garde les deux mères et l'année de la mort", () => {
+    const avec = histoire({ ...MONDE_ESSAI, langues: "peoples" });
+    const l = avec.present!.languages!;
+    expect(l.towns!.filter(([, ids]) => ids.length === 0)).toHaveLength(1);
+    const peoples: typeof l.peoples = [["c-grane", "Granois", null, null, 300], ["c-vrie", "Vriens", null], ["langue:2", "Vorane", "c-grane", "c-vrie"]];
+    const resume = { ...avec, present: { ...avec.present!, languages: { ...l, peoples, strength: [3, 1, 0], towns: [[[2, 1], []]] as typeof l.towns, scholarly: [["elvish", 0]] as typeof l.scholarly } } };
+    expect(zHistorySummary.safeParse(resume).success).toBe(true);
+    const page = presentPourLaVille(presentDe("v-ostral", resume, "")!).languages!;
+    expect(page.people).toEqual({ key: "langue:2", name: "Vorane", from: "c-grane", mix: "c-vrie" });
+    expect(page.scholarly).toEqual([{ rule: "elvish", key: "c-grane", name: "Granois", dead: 300 }]);
+    expect(zParlersDeVille.safeParse(page).success).toBe(true);
+  });
+
   it("un résumé d'avant la couche des langues : une ville y parle comme ses peuples", () => {
     const avec = histoire({ ...MONDE_ESSAI, langues: "peoples" });
     const { towns: _t, strength: _s, ...avant } = avec.present!.languages!;

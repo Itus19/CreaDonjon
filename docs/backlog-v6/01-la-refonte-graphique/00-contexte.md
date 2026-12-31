@@ -27,3 +27,15 @@ Audit : [`docs/audit/2026-12-30-interface-et-esthetique.md`](../../audit/2026-12
 - **30 décembre 2026** : ce chantier est le backlog V6 (le V5 porte la carte).
 - **30 décembre 2026, après lecture des esquisses** : le grimoire est écarté ; le wiki publié change peu ; « la scène d'abord » lui plaît, à condition de tenir pour le MJ (deux temps, mener et préparer : audit §5).
 - À poser : la direction (audit §5 et §8), le nom affiché, la vitesse et les petits défauts avant le V6.
+
+## Décisions de l'auteur (30 et 31 décembre 2026)
+
+- **La direction retenue est « le récit au centre »** (la scène d'abord). Le grimoire et « les cartes sur la table » sont écartés ; « le verre minéral resserré » n'est pas retenu.
+- **Le wiki publié reste tel qu'il est aujourd'hui.** La refonte n'y touche pas.
+- **En solo et à la table, la fiche reste visible à droite**, avec les actions possibles.
+- **Les jauges circulaires sont gardées**, notamment pour les points de vie ; pas de retour aux barres horizontales.
+- **Les ascenseurs sont fins et discrets**, jamais ceux du navigateur par défaut.
+- **L'écran suit la fenêtre**, celle de l'app installée comprise : le récit et la saisie ne bougent pas, le journal, puis la fiche et les présents, puis le rail se replient dans cet ordre.
+- **Le fond de scène sera l'image du lieu** (V6-21).
+- **Une maquette dit ce qui est décidé et ce qui est du remplissage**, à chaque envoi.
+- Les maquettes jouables (solo, table, MJ, wiki de travail) sont dans les fichiers du projet, dossier `refonte-graphique/`.

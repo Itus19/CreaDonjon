@@ -32,3 +32,8 @@ export function casesDeLaFrise(avancements: readonly MessageDAvancement[]): Case
     return { siecle: k + 1, comptes, hauteurs };
   });
 }
+
+/** V4-266 — un avancement de plus ; quand l'histoire recommence (un autre essai), la frise repart de rien. */
+export function suivre(avant: readonly MessageDAvancement[], m: MessageDAvancement): MessageDAvancement[] {
+  return avant.at(-1)?.essai === m.essai ? [...avant, m] : [m];
+}

@@ -316,7 +316,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☑ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
 | [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
 | [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☑ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
-| [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
+| [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☑ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
 | [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |
@@ -398,7 +398,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☑ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
 | [V4-379](backlog-v4/14-la-simulation-eprouvee/379-l-interprete-est-une-personne.md) | ☑ | Opus | sans | L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) |
 | [V4-380](backlog-v4/14-la-simulation-eprouvee/380-la-couche-langues-de-l-histoire.md) | ☑ | Opus | sans | La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) |
-| [V4-381](backlog-v4/14-la-simulation-eprouvee/381-naissance-et-mort-des-langues.md) | ☐ | Opus | sans | Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) |
+| [V4-381](backlog-v4/14-la-simulation-eprouvee/381-naissance-et-mort-des-langues.md) | ☑ | Opus | sans | Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) |
 | [V4-382](backlog-v4/14-la-simulation-eprouvee/382-les-langues-au-wiki.md) | ☐ | Sonnet | sans | Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) |
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☐ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |

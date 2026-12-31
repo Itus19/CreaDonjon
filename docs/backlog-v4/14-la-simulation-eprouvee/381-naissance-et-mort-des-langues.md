@@ -1,4 +1,4 @@
-# ☐ V4-381 — Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-381 — Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,11 +17,31 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : créer un peuple (un peuple reste une origine) ; changer un nom de ville ou de personne ; tirer une naissance au dé sans condition lue sur le monde.
 
 **Critères d'acceptation**
-- [ ] Aux crans `simple` et `rules`, l'histoire est identique à l'octet près.
-- [ ] Sur dix graines, mille ans : entre la moitié et le double de langues vivantes par rapport aux peuples ; au moins une langue née et une langue morte sur l'ensemble des dix.
-- [ ] Un livre d'une ruine est dans une langue morte dans une histoire au moins, et un scribe ne le traduit que là où quelqu'un la lit.
-- [ ] Coût écrit dans le ticket, sous les cibles de V4-380.
+- [x] Aux crans `simple` et `rules`, l'histoire est identique à l'octet près.
+- [x] Sur dix graines, mille ans : entre la moitié et le double de langues vivantes par rapport aux peuples ; au moins une langue née et une langue morte sur l'ensemble des dix.
+- [x] Un livre d'une ruine est dans une langue morte dans une histoire au moins, et un scribe ne le traduit que là où quelqu'un la lit.
+- [x] Coût écrit dans le ticket, sous les cibles de V4-380.
 
 **Choix maison validés le 31 décembre** : trois siècles, deux siècles, le tiers, les bornes.
 
 **Dépend de.** V4-380.
+
+**Ce qui a été fait.** Noyau pur, tests d'abord (`sim/naissancesDeLangues.test.ts`), à la fin du pas de vingt ans de V4-380 :
+- `sim/naissancesDeLangues.ts` : `mourir` puis `naitre`. Aucun dé, sauf les sons du nom, à graine fixe. L'état gagne, par langue, son année de naissance, son année de mort et son foyer ; et deux listes courtes : les villes coupées du foyer de leur langue, et les marchés à deux langues, chacune avec l'année où cela a commencé.
+- *Langue fille* : seuls les chemins **de terre** relient. Un sentier effacé, une guerre, un blocus coupent ; la mer ne relie pas. Une route rouverte efface les années de séparation. Tout le pays coupé change de langue ensemble.
+- *Parler de port* (`mix`) : un port, ou une ville de 2 000 âmes. La langue née prend la moitié des deux camps. `langueMelee` tresse les deux jeux de sons.
+- *Mort* : une langue qui a vécu et qu'aucune ville ne parle plus. Un peuple dont la langue est morte ne la ramène pas : il parle celle d'une voisine.
+- Bornes : deux fois les peuples, soixante-quatre langues, deux naissances par siècle. Quand la place manque, le pays ou le marché le plus peuplé passe d'abord (choix maison).
+- `language_born` et `language_died` au journal et sur la frise. Une langue née se dit « la langue Vorane », pas « la langue du peuple de Vorane ».
+- Les livres : une ruine garde la dernière langue qu'on y parlait, et le livre dit si elle est morte (`dead`). Un scribe ne rend une langue morte que là où la foi d'ici s'y récite et où l'on sait lire, ou dans une école ; on ne l'apprend que là aussi.
+- Les langues savantes : le personnage qui sait l'elfique le sait même si plus aucune ville ne le parle.
+
+**Mesuré** sur dix graines d'Anteau, mille ans : aux crans `simple` et `rules`, histoires identiques à l'octet près, et au cran `peoples` tout le reste de l'histoire aussi. Quatorze langues naissent dans chaque histoire, une ou deux meurent ; de 21 à 26 langues vivantes pour 14 peuples. Quatre histoires sur dix ont au moins un livre de ruine dans une langue morte. Coût de la couche entière : 2,8 % du temps de l'histoire en moyenne sur les dix (cible 3 %), de 2,3 à 3,5 % selon la graine ; 7,8 à 9,1 ko au résumé (cible 10) ; ≈ 34 à 38 ko à l'instantané (≈ 9 ko compressé).
+
+Banc de partie (dix jours sur Anteau, deux mille ans, langues `peoples`, savoirs `alive`) : deux passages, mêmes faits montrés.
+
+**À savoir.**
+- Le temps est juste sous la cible en moyenne ; trois graines sur dix la passent (3,2, 3,2 et 3,5 %). La mesure bouge d'un quart de point d'un essai à l'autre.
+- À Anteau, la borne de deux naissances par siècle est atteinte à chaque siècle : la carte a une vingtaine de pays que la terre ne relie pas, et tous finissent par y avoir droit. Les plus peuplés passent d'abord, donc les derniers siècles font naître des langues d'une ou deux villes. Compter la mer comme un chemin n'y change presque rien (essayé sur quatre graines).
+- Les parlers de port naissent dans les tests, pas sur les dix graines : les pays coupés, plus peuplés, prennent les places.
+- Trouvé au banc, présent avant ce ticket : une guerre à douze États donnait un identifiant de plus de 200 caractères, et la partie ne se créait pas. Une seule borne (`zIdDeFait`) vaut maintenant partout où cet identifiant est cité.

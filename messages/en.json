@@ -6428,6 +6428,16 @@
       "titre": "The world's history",
       "aideDepart": "What history simulates. The more it simulates, the longer it takes to compute; everything can be changed during play.",
       "aideEnCours": "Takes effect from the next year: the past is never rewritten.",
+      "present": {
+        "titre": "Today's world",
+        "histoire": "Born of history",
+        "histoireAide": "The simulated centuries decide today's borders, states and towns. This choice cannot be changed later.",
+        "carte": "As on the map",
+        "carteAide": "History ends on the borders of the generated map: its last centuries are arranged to get there. This choice cannot be changed later.",
+        "rejoue": "The world is ready. A first history left it emptied, frozen or in chaos: this one is attempt {essais}.",
+        "repli": "The world is ready. The {essais} histories we tried left it emptied, frozen or in chaos, so today's borders are those of the map.",
+        "entrer": "Enter the game"
+      },
       "politique": {
         "titre": "Power and laws",
         "simple": "Simple",
@@ -6540,6 +6550,8 @@
     }
   },
   "calculHistoire": {
+    "recommence": "This world ended up emptied, frozen or in chaos: history starts again (attempt {essai} of {sur}).",
+    "presentDeLaCarte": "No attempt worked: history ends on the borders of the map.",
     "aria": "World history progress",
     "debut": "The world is born…",
     "siecle": "Century {siecle} of {sur}, year {annee}",

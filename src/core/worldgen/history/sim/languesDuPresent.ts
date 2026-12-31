@@ -32,10 +32,16 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
   const t = travailEconomie(state, monde);
   calculerCommerce(state, present, monde, t);
   const negoce = new Map<number, Map<number, number>>();
+  const ruines = new Map<number, string[]>();
   const parListe = new Map<string, [number[], string[]]>();
   monde.siteIds.forEach((id, i) => {
     const premiere = l.parle[i]![0]?.[0];
-    if (!state.sites[i]!.founded || premiere === undefined) return;
+    if (premiere === undefined) return;
+    if (!state.sites[i]!.founded) {
+      // V4-381 : une ruine dont la dernière langue n'était pas celle que son peuple dit.
+      if (premiere !== monde.peuple[i]) ruines.set(premiere, [...(ruines.get(premiere) ?? []), id]);
+      return;
+    }
     // Une ville sans route pèse un peu : une région coupée de tout garde une langue de commerce.
     let volume = 1e-6;
     for (let v = 0; v < monde.voisins[i]!.length; v++) volume += t.volume[t.debut[i]! + v]!;
@@ -69,16 +75,22 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
     return ancien ? [[langue, rang.get(ancien.id)!]] : [];
   });
 
+  // Le groupe le plus nombreux ne nomme pas ses villes : une ville que la liste tait en est.
+  const groupes = [...parListe.values()];
+  const commun = groupes.reduce((a, b) => (b[1].length > a[1].length ? b : a), groupes[0]!);
+  const towns = groupes.map((g): [number[], string[]] => (g === commun ? [g[0], []] : g));
+
   const deCommerce = new Set(trade.map(([, k]) => k));
   const strength = elan(state, l).map((e, k): ForceDeLangue => (e === "silent" ? "dead" : e === "falling" ? "receding" : e === "rising" && deCommerce.has(k) ? "dominant" : "established"));
 
   return {
-    peoples: l.liste.map((x) => [x.key, x.name, x.from ?? null]),
+    peoples: l.liste.map((x) => (x.dead !== undefined ? [x.key, x.name, x.from ?? null, x.mix ?? null, x.dead] : x.mix ? [x.key, x.name, x.from ?? null, x.mix] : [x.key, x.name, x.from ?? null])),
     strength: strength.map((f) => FORCES_DE_LANGUE.indexOf(f)),
     trade,
     courts,
     cults,
     scholarly,
-    towns: [...parListe.values()],
+    towns,
+    ...(ruines.size > 0 ? { ruins: [...ruines] } : {}),
   };
 }

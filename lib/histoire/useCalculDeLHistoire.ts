@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DemandeDeCalcul, MessageDAvancement } from "@/src/core/worldgen/history/calculEnFond";
+import { suivre } from "./friseDuCalcul";
 import { calculerLHistoire, CalculAnnule, type CalculEnCours } from "./calculerLHistoire";
 
 /**
@@ -26,7 +27,7 @@ export function useCalculDeLHistoire() {
       annuler();
       setAvancements([]);
       setEnCours(true);
-      const c = calculerLHistoire(demande, (m) => setAvancements((avant) => [...avant, m]));
+      const c = calculerLHistoire(demande, (m) => setAvancements((avant) => suivre(avant, m)));
       calcul.current = c;
       try {
         return await c.resultat;

@@ -1,4 +1,4 @@
-# ☐ V4-266 — Un monde généré vit son histoire sans convergence (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-266 — Un monde généré vit son histoire sans convergence (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,19 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 **À faire.** Au minimum : un drapeau du monde abstrait (`presentLibre`), la couche `convergence` sautée, le présent écrit par l'histoire (maîtres, capitales, populations), la carte redessinée d'après lui, le banc de cohérence joué dans les deux modes.
 
 **Critères d'acceptation**
-- [ ] Une carte importée garde exactement son histoire d'avant (même journal, test).
-- [ ] Une carte générée : aucun événement de règlement dans les dix dernières années, et les fourchettes du banc tenues.
-- [ ] La carte affichée montre les frontières de l'histoire.
+- [x] Une carte importée garde exactement son histoire d'avant (même journal, test).
+- [x] Une carte générée : aucun événement de règlement dans les dix dernières années, et les fourchettes du banc tenues.
+- [x] La carte affichée montre les frontières de l'histoire.
 
 **Dépend de.** V4-265 et le choix de l'auteur.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026, sans migration ; l'écran « Nouvelle partie » essayé dans un navigateur sans base, pas de vraie partie)
+- **Compté d'abord, sur Anteau** : 90 événements de règlement dans les dix dernières années d'une histoire de 300 ans (67 traités, 19 chutes d'États, 4 capitales déplacées), 11 à 2 000 ans (8 traités, 3 capitales).
+- **Le drapeau** `presentLibre` : demandé par l'écran pour une carte générée, jamais lu dans un fichier. Absent, le journal et l'instantané d'Anteau sont identiques à l'octet près à ceux d'avant, à 300 et 2 000 ans.
+- **Le présent** (`history/mondeDuPresent.ts`) : États, capitales, villes, populations, foi et ruines viennent de l'histoire ; les pages du wiki naissent de lui. Les terres et les routes restent celles de la carte.
+- **La carte** : chaque cellule va au maître de la ville vivante la plus proche (`frontieres.ts`, partagé avec la carte d'une année passée). Qui joue ne voit que les ruines connues.
+- **Les sept contrôles** (`sim/coherence/present.ts`), dans les deux modes. Trois bornes réglées sur dix cartes générées et dix graines d'Anteau : voir `specs/histoire-du-monde.md` §34.5. La plus nette : un monde libre a bien plus d'États que la carte générée (31 à 125, dont beaucoup de cités) ; on juge le morcellement, pas le double.
+- **Le garde-fou** (`history/histoireDuMonde.ts`) : trois graines, puis la convergence ; l'écran le dit. Au réglage simple, aucun des dix mondes n'en a besoin ; avec tous les réglages vivants, deux sur dix demandent un second essai.
+- **Le réglage** « Le monde d'aujourd'hui » : « Né de l'histoire » d'office, ou « Celui de la carte ».
+- **Trois écarts à la conception**, notés au §34.6 : les guerres datées de la carte, le glissement des terres et l'immortalité des États de la carte s'arrêtent aussi.
+- **Reste** : le sentier d'une ville née de l'histoire compte pour le voyage mais ne se dessine pas. Cent États font beaucoup de petites cités : c'est le taux de naissance des États qui le décide, et il ne bouge pas ici.

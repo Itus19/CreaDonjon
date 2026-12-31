@@ -25,5 +25,6 @@ La couche de convergence fait retomber l'histoire sur le présent de la carte (c
 ## Conséquences
 
 - Les histoires des mondes générés changent ; rien d'autre.
-- Les bornes du banc sont à régler sur dix graines ; rien n'est mesuré.
+- Les bornes du banc sont réglées le 31 décembre sur dix cartes générées et dix graines d'Anteau (`specs/histoire-du-monde.md` §34.5). « Au plus le double des États de la carte » est remplacé par « au plus un État pour cinq villes vivantes » : l'histoire part de plus d'États que la carte n'en montre, et aucun taux ne devait bouger.
+- Au présent libre, les guerres datées de la carte, le glissement des terres vers ses tailles et l'immortalité de ses États s'arrêtent aussi : ils supposaient son présent.
 - Les pages du wiki d'un monde généré naissent du présent de l'histoire.

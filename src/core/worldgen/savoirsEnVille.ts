@@ -2,6 +2,7 @@ import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { formeDeSociete, villeDuPresent, type FormeDeSociete } from "./groupes";
 import { fertiliteDe, lieuDe } from "./milieu";
 import { estUnSavoir, keeperDe, langueDeLEcrit, lettres, CHAMPS_MINIMUM, COMMERCE_MINIMUM, type Keeper, type LangueDeLEcrit, type Lettres, type Savoir, type VilleDuDetenteur, type VilleDuSavoir } from "./savoirs";
+import type { Parler, ParlersDeVille } from "./parlers";
 import { MAGIE_CONNUE } from "./puissances";
 import { CRISES, TRACES_MAX } from "./reponses";
 import type { Owner, Secteur } from "./travail";
@@ -68,6 +69,10 @@ function lire(s: SettlementBlockData): SavoirsDeLaPage | null {
 export const peupleDIci = (s: SettlementBlockData): string | null => [...(s.history_present?.ancestry?.peoples ?? [])].sort((a, b) => b.share - a.share)[0]?.key ?? null;
 /** Un scribe, une école ou des clercs peuvent-ils rendre ici ce qui est écrit dans cette langue ? */
 export const seTraduitIci = (l: SavoirsDeLaPage): boolean => l.lettres !== "none" || l.ecole;
+
+/** V4-381 — et ce livre-ci ? Une langue morte ne se lit plus que dans une école, ou là où la foi d'ici s'y récite et où l'on sait lire. */
+export const seLitIci = (l: SavoirsDeLaPage, langues: ParlersDeVille | undefined, langue: Pick<Parler, "key" | "dead">): boolean =>
+  langue.dead === undefined ? seTraduitIci(l) : l.ecole || (l.lettres !== "none" && langues?.cult?.key === langue.key);
 
 /** Ce que la ville réunit, d'après sa page et ce que la carte seule en dit (la rivière, les villes de son État). */
 export function villeDuSavoirDeLaPage(s: SettlementBlockData, carte: { riviere: boolean; villesDeLEtat: number }): VilleDuSavoir {
