@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import CarteAGestes from "@/components/solo/CarteAGestes";
+import FenetreDuPouvoir from "@/components/solo/TableauDuPouvoir";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { useLectureDuVolet } from "@/components/solo/useLectureDuVolet";
 import type { VueDeCharge } from "@/src/server/services/charges";
@@ -71,7 +72,7 @@ function Compte({ compte }: { compte: NonNullable<VueDeCharge["compte"]> }) {
 }
 
 /** L'écran d'une fonction : ce qui attend, le compte, les décisions que chaque système propose déjà, et qui s'en occupe. */
-export function EcranDeCharge({ charge }: { charge: VueDeCharge }) {
+export function EcranDeCharge({ charge, peser }: { charge: VueDeCharge; /** V4-300 : ouvre le tableau des décisions. */ peser?: () => void }) {
   const t = useTranslations("solo.charges");
   const tBiens = useTranslations("solo.biens");
   const tGens = useTranslations("solo.gens");
@@ -92,6 +93,9 @@ export function EcranDeCharge({ charge }: { charge: VueDeCharge }) {
         </ul>
       )}
       {charge.compte ? <Compte compte={charge.compte} /> : <p className="px-1 text-sm text-ink-muted">{charge.ici ? t("sansCompte") : t("loin", { ville: charge.ville })}</p>}
+      {charge.ici && peser && !charge.aVoir.includes("taken") && (
+        <button type="button" onClick={peser} className="self-start rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover">{t("peser")}</button>
+      )}
       <CarteAGestes titre={t("decisions")} lignes={charge.biens} geste={(c) => tBiens(`gestes.${c}`)} />
       <CarteAGestes titre={t("decisions")} lignes={charge.commerce} geste={(c) => tCommerce(c)} />
       <CarteAGestes titre={t("decisions")} lignes={charge.gens} geste={(c) => tGens(`gestes.${c}`)} />
@@ -132,6 +136,7 @@ export default function VoletCharges({ campaignId }: { campaignId: string }) {
   const t = useTranslations("solo.charges");
   const { heure } = useSoloContexte();
   const [ouverte, setOuverte] = useState<string | null>(null);
+  const [pese, setPese] = useState(false);
   const etat = useLectureDuVolet<{ charges: VueDeCharge[] }>(`/api/campaigns/${campaignId}/solo/charges`, heure ? `${heure.day}:${heure.hour}:${heure.minute}` : null);
 
   if (etat.statut !== "pret") return <p className="text-sm text-ink-muted">{t(etat.statut)}</p>;
@@ -145,7 +150,8 @@ export default function VoletCharges({ campaignId }: { campaignId: string }) {
           <span aria-hidden="true">← </span>
           {t("retour")}
         </button>
-        <EcranDeCharge charge={charge} />
+        <EcranDeCharge charge={charge} peser={() => setPese(true)} />
+        {pese && <FenetreDuPouvoir url={`/api/campaigns/${campaignId}/solo/charges/tableau?id=${encodeURIComponent(charge.id)}`} onFermer={() => setPese(false)} />}
       </div>
     );
   return <ListeDesCharges charges={charges} ouvrir={setOuverte} />;

@@ -59,10 +59,10 @@ const pageDIci = (scene: SceneState): Ici | null => {
   const cityId = villeDeLaScene(scene);
   return cityId && scene.life ? { cityId, ville: scene.life.settlement } : null;
 };
-const estLaCapitale = (scene: SceneState, cityId: string): boolean => scene.delaisDeNouvelles?.cityId === cityId && scene.delaisDeNouvelles.trone === 0;
+export const estLaCapitale = (scene: SceneState, cityId: string): boolean => scene.delaisDeNouvelles?.cityId === cityId && scene.delaisDeNouvelles.trone === 0;
 const GENRE: Readonly<Record<Charge, Fonction["genre"]>> = { council: "office", judge: "office", guard: "office", collector: "office", fief: "lord", state: "ruler" };
 /** La charge publique que c'est ; `null` : une maison, un commerce, une régence. */
-const chargeDe = (t: FonctionTenue): Charge | null => (CHARGES as readonly string[]).includes(t.fonction.objet) && GENRE[t.fonction.objet as Charge] === t.fonction.genre ? (t.fonction.objet as Charge) : null;
+export const chargeDe = (t: FonctionTenue): Charge | null => (CHARGES as readonly string[]).includes(t.fonction.objet) && GENRE[t.fonction.objet as Charge] === t.fonction.genre ? (t.fonction.objet as Charge) : null;
 /** Celle qui fait la loi le plus haut, d'abord. */
 const lesCharges = (tenues: readonly FonctionTenue[], cityId: string): { t: FonctionTenue; charge: Charge }[] =>
   tenues.flatMap((t) => {
@@ -81,7 +81,7 @@ const retenir = (scene: SceneState, annee: number, fait: FaitQuiPese | null): Sc
 type Qui = Pick<QuiJoue, "campaignId" | "worldId" | "pcEntityId" | "callerId" | "pcName">;
 type Quand = { annee: number; saison: number };
 
-async function sonRenom(supabase: TypedClient, p: Pick<Qui, "campaignId" | "worldId" | "pcEntityId">, scene: SceneState): Promise<number> {
+export async function sonRenom(supabase: TypedClient, p: Pick<Qui, "campaignId" | "worldId" | "pcEntityId">, scene: SceneState): Promise<number> {
   const r = await lireLaReserveDeRumeurs(supabase, { ...p, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles, scene });
   return r ? renomIci(r.ville) : 0;
 }

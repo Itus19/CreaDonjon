@@ -128,6 +128,8 @@ Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 d
 
 **« Mes charges » (V4-299, 31 décembre)** : le volet lit `/api/campaigns/:id/solo/charges` **à son ouverture**, puis après un tour s'il est resté ouvert (l'heure du jeu change) ; jamais en sondage. L'entrée du rail dépend d'un oui déjà lu avec la scène. Pas de fichier de plus : la lecture vit dans `components/solo/useLectureDuVolet.ts`, que « Ta réputation » partage désormais.
 
+**« Peser les décisions » et « Qui gouverne ici » (V4-300, 31 décembre)** : une lecture au clic, jamais au chargement ni en sondage ; relue après un tour si la fenêtre est restée ouverte. Même ordre de coût qu'une ouverture de « Mes charges ». Le crochet est le même, sans fichier de plus.
+
 **L'écran de fin (ADR 0124, V3.2-78, 28 novembre)** : `components/solo/EcranDeFin.tsx` lit `/api/campaigns/:id/solo/fin` **seulement quand le personnage meurt** (l'écran s'ouvre alors), puis, la première fois, `POST …/fin/epilogue` (un appel d'IA par mort, gardé au journal ensuite). Aucune lecture au rendu d'une partie en cours, aucun sondage. Cas « à la demande ». Un fichier de plus. Revenir avant le coup fatal relit la fiche et le fil, sans `router.refresh()`.
 
 **L'agenda du MJ (V3.2-32, 29 novembre)** : `components/solo/AgendaMj.tsx` lit `/api/solo/agenda` **seulement quand le MJ ouvre le panneau de scène** (le composant n'existe pas avant). Une requête, aucun sondage ; noter ou retirer une ligne met à jour la liste locale (C5). Cas « à l'ouverture ». Un fichier de plus. Le jeu lui-même n'en a pas besoin : la scène garde l'agenda utile (`scene.life.agenda`), lu avec la vie du lieu au changement de lieu.
