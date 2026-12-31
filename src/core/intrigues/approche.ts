@@ -137,16 +137,16 @@ export interface PorteurDeLaFace {
   valeurs?: Partial<Record<WorldviewPoleKey, number>>;
 }
 
-/** Au-dessus de ce pôle de clémence (`mercy_justice`), un aveu suffit (§13.3). */
+/** Au-delà de cette clémence, un aveu suffit (§13.3). */
 export const CLEMENCE = 30;
 
 /**
  * Le porteur pardonne-t-il un aveu ? Sa clémence (`mercy_justice`) quand on
- * connaît ses convictions ; sinon, son empathie (`empathy_hardness`), même seuil.
+ * connaît ses convictions (sur une fiche, la miséricorde est du côté négatif) ; sinon, son empathie (`empathy_hardness`), même seuil.
  */
 export function pardonneLAveu(porteur: PorteurDeLaFace): boolean {
-  const clemence = porteur.valeurs?.mercy_justice;
-  return (clemence ?? porteur.poles.empathy_hardness ?? 0) > CLEMENCE;
+  const justice = porteur.valeurs?.mercy_justice;
+  return (justice === undefined ? (porteur.poles.empathy_hardness ?? 0) : -justice) > CLEMENCE;
 }
 /** Au-dessous de ce pôle de dureté (`empathy_hardness`), une mort ne se rachète pas (§13.2). */
 const DURETE = -30;

@@ -287,7 +287,7 @@ Liste fermée (`WRONG_ANSWERS`) : `avenge`, `seek_author`, `complain`, `demand_r
 
 | Statut | Quand |
 |---|---|
-| `repaired` | Une réparation a été acceptée (le prix payé, l'aveu reçu par un porteur de `mercy_justice` > 30, le bien rendu) |
+| `repaired` | Une réparation a été acceptée (le prix payé, l'aveu reçu par un porteur de `mercy_justice` < -30 (côté miséricorde), le bien rendu) |
 | `avenged` | La réponse a abouti. Elle écrit à son tour un tort, de rang supérieur, dans l'autre sens |
 | `orphaned` | L'auteur est mort d'autre chose : le poids tombe au tiers. Un tort `legendaire` se reporte sur la maison de l'auteur (§16.3) |
 | `faded` | Le poids du premier porteur est passé sous 0,2, ou le bloc a débordé |
@@ -342,7 +342,7 @@ Ces étapes sont des événements de scène imposés par l'intrigue : elles ne p
 | Geste | Effet |
 |---|---|
 | Réparer | Le prix se calcule : le train de vie de la victime (V4-97) sur une durée fixée par la gravité (un mois, un an, dix ans). Accepté d'après la psyché du porteur ; le tort devient `repaired` |
-| Avouer | Le porteur entre dans `knownBy` ; un porteur de `mercy_justice` > 30 peut s'en tenir là, un autre choisit sa réponse en sachant |
+| Avouer | Le porteur entre dans `knownBy` ; un porteur de `mercy_justice` < -30 (côté miséricorde) peut s'en tenir là, un autre choisit sa réponse en sachant |
 | Mentir | Un jet que le moteur choisit (Tromperie contre Perspicacité) ; réussi, la recherche repart de zéro avec un malus |
 | Fuir la ville | L'intrigue attend. Une prime voyage comme une rumeur (`specs/reputation.md` §3.2) ; aucune poursuite de ville en ville pour l'instant |
 | Tuer le vengeur | Un nouveau tort `death`, de rang supérieur, porté par ceux qui restent |
@@ -358,7 +358,7 @@ Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la r
 - **Renommée.** La bande de renommée du personnage dans la ville (`specs/reputation.md` §3) entre dans le calcul de puissance du §13.2.
 - **Les approches**, par gabarit de suite : `vengeance_de_sang` (on se renseigne : signe ; on l'épie : filature, Perception passive DD 14 ; embuscade : face), `represailles` (préparatifs : signe ; affront : face), `plainte` (plainte et témoins : signes ; jugement : face), `prix_du_sang` (demande : face), `chantage` (lettre : signe ; premier paiement : face). Une filature qu'il ne remarque pas ne se dit pas.
 - **La face** arrête l'intrigue : elle ne se dénoue jamais hors de la scène. Le porteur entre dans la scène, la scène retient `confrontation`, et la réponse se lit dans la phrase du tour suivant, par une liste fermée de tournures (`reponseALaFace`), comme le racket des brigands. Une embuscade n'attend pas : le combat s'ouvre, surpris si sa Perception passive est sous 14. Quitter le lieu sans répondre, c'est se dérober ; à la deuxième dérobade, c'est un refus. Absent de la ville, il est attendu : l'étape ne court pas.
-- **Les réponses** : payer débite la bourse si le porteur accepte l'argent (une vengeance de sang pour un mort ne s'achète pas auprès d'un porteur dur ou vengeur) ; une bourse trop maigre ne note rien. Avouer suffit devant un porteur clément (`mercy_justice` > 30, à défaut `empathy_hardness` > 30). Mentir : Tromperie contre DD 12 ; réussi, la recherche repart avec un malus (chance divisée par deux). On ne ment pas au maître chanteur. Refuser : la demande échoue (la rancune s'alourdit), l'affront est rendu, le jugement reste pendant (la loi vient avec V4-47), le maître chanteur parle (les porteurs savent). Une issue ne frappe jamais le personnage hors de la scène (ni geôle, ni ruine sur le papier).
+- **Les réponses** : payer débite la bourse si le porteur accepte l'argent (une vengeance de sang pour un mort ne s'achète pas auprès d'un porteur dur ou vengeur) ; une bourse trop maigre ne note rien. Avouer suffit devant un porteur clément (`mercy_justice` < -30 (côté miséricorde), à défaut `empathy_hardness` > 30). Mentir : Tromperie contre DD 12 ; réussi, la recherche repart avec un malus (chance divisée par deux). On ne ment pas au maître chanteur. Refuser : la demande échoue (la rancune s'alourdit), l'affront est rendu, le jugement reste pendant (la loi vient avec V4-47), le maître chanteur parle (les porteurs savent). Une issue ne frappe jamais le personnage hors de la scène (ni geôle, ni ruine sur le papier).
 - **Le prix de la réparation** : le train de vie de la victime (palier tiré de son archétype, `modeste` par défaut) multiplié par 30 jours (`marquant`), 365 (`grave`) ou 3 650 (`legendaire`). Validé par l'auteur le 24 décembre 2026.
 - **Annuler le tour** retire le haut fait par `source_event_id`, remet le bloc `wrongs` par son relevé et la réponse notée sur l'intrigue par `intrigue_before`.
 - **La famille de la victime** : une victime sans proche écrit en reçoit un par le calcul de V4-238 (`liensDeFamille`, ancrée sur chaque habitant du vivier), le même pour la même graine ; un proche calculé porte le tort et peut ouvrir la suite. Il prend une page en entrant en jeu, par le chemin des notables, avant de venir au personnage.

@@ -23,7 +23,8 @@ describe("butDeCombat (ADR 0122, point 1)", () => {
 
   it("le malfrat, ou un égoïste qui préfère la richesse à l'honneur, veut piller", () => {
     expect(butDeCombat(base({ id: "m", archetype: "malfrat" })).but).toBe("piller");
-    expect(butDeCombat(base({ id: "e", poles: { altruism_selfishness: -50 }, convictions: { wealth_honor: 40 } })).but).toBe("piller");
+    expect(butDeCombat(base({ id: "e", poles: { altruism_selfishness: -50 }, convictions: { wealth_honor: -40 } })).but).toBe("piller");
+    expect(butDeCombat(base({ id: "e", poles: { altruism_selfishness: -50 }, convictions: { wealth_honor: 40 } })).but).not.toBe("piller");
   });
 
   it("celui qui entre pour un ami le défend : la cible côté défense, l'agresseur côté attaque", () => {
@@ -33,7 +34,8 @@ describe("butDeCombat (ADR 0122, point 1)", () => {
 
   it("la cible qui craint son agresseur ou tient à la paix veut survivre ; sinon elle veut vaincre", () => {
     expect(butDeCombat(base({ id: "mabelle", envers: { pj: { peur: 40 } } })).but).toBe("survivre");
-    expect(butDeCombat(base({ id: "mabelle", convictions: { peace_force: 50 } })).but).toBe("survivre");
+    expect(butDeCombat(base({ id: "mabelle", convictions: { peace_force: -50 } })).but).toBe("survivre");
+    expect(butDeCombat(base({ id: "mabelle", convictions: { peace_force: 50 } })).but).toBe("vaincre");
     expect(butDeCombat(base({ id: "mabelle" }))).toEqual({ but: "vaincre", protege: null });
   });
 
