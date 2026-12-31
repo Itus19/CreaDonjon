@@ -141,7 +141,7 @@ describe("la couche des langues", () => {
     const e = { kind: "language_shift", year: 200, siteId: "v-berton", from: { key: "c-vrie", name: "Vriens" }, to: { key: "c-grane", name: "Granois" }, reason: "court", importance: 0.2 } as const;
     const [ligne] = chronicleToTimelineEntries({ startYear: 0, presentYear: 354, events: [e] } as never, MONDE_ESSAI);
     expect(ligne!.title).toBe("On change de langue à Berton");
-    expect(ligne!.summary).toContain("la langue du peuple Vriens");
+    expect(ligne!.summary).toContain("la langue du peuple de Vriens");
     expect(ligne!.summary).toContain("C'est la langue de qui gouverne.");
   });
 });

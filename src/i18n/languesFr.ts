@@ -49,7 +49,7 @@ const RAISON_FR: Readonly<Record<RaisonDeLangue, string>> = {
   school: "C'est la langue dans laquelle on y apprend à écrire.",
 };
 
-export const phraseDuChangementDeLangue = (e: { from: Pick<Parler, "name">; to: Pick<Parler, "name">; reason: RaisonDeLangue }): string => `On y parlait surtout ${laLangue(e.from)} ; on y parle désormais surtout ${laLangue(e.to)}. ${RAISON_FR[e.reason]}`;
+export const phraseDuChangementDeLangue = (e: { from: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name">; reason: RaisonDeLangue }): string => `On y parlait surtout ${laLangue(e.from)} ; on y parle désormais surtout ${laLangue(e.to)}. ${RAISON_FR[e.reason]}`;
 
 // ——— La carte « Tes langues » ——————————————————————————————————————————————————
 
