@@ -33,7 +33,7 @@ export async function jouerLesAttaquesEnRetour(
     const a = posDe(moi);
     const b = posDe(cible);
     const coup = await jetAuPassageDuPj(supabase, {
-      campaignId: p.campaignId,
+      callerId: p.callerId, campaignId: p.campaignId,
       locale: p.locale,
       entityId: r.actorId,
       label: moi.label,

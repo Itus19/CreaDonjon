@@ -3,7 +3,7 @@ import { npcSaveActionFromText } from "./actionsDeSauvegarde";
 import { effetDEtatsDuSort } from "./npcSpells";
 import { reveilleParUneAction } from "./durableEffects";
 import { rollBonus } from "./sheet";
-import { objetDeMetal } from "./armesEtArmures";
+import { objetDeMetal } from "./metal";
 import { vitesseDeVol } from "./npcPlanMoves";
 import { resolveEffectList, type EffectNode } from "./triggers";
 import {

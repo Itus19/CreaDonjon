@@ -206,7 +206,7 @@ export async function danserALaTable(
   // V4-197 (Frappes agiles, esquisse A) : la frappe à mains nues sur l'ennemi, d'abord, au contact, avant l'écart.
   const faitsDeFrappe: string[] = [];
   if (p.choix.frapper && p.ctx.sheet.agileStrikes === true) {
-    const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.reacteur.label, cible: { label: p.source.label, ac: p.source.ac }, frappeAgile: true, ...(p.tableDice ? { tableDice: p.tableDice } : {}) });
+    const coup = await jetAuPassageDuPj(supabase, { callerId: p.userId, campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.reacteur.label, cible: { label: p.source.label, ac: p.source.ac }, frappeAgile: true, ...(p.tableDice ? { tableDice: p.tableDice } : {}) });
     faitsDeFrappe.push(coup.phrase);
     if (coup.degats > 0) {
       const { changes } = await applyResolvedEffects(supabase, {

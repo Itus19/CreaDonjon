@@ -146,7 +146,7 @@ export async function declencherALaTable(
       degats = jet.touche !== false ? jet.degats : 0;
     } else if (tient.entity_id) {
       const loin = tient.pos_x !== null && tient.pos_y !== null && cible.pos_x !== null && cible.pos_y !== null && distance({ x: Number(tient.pos_x), y: Number(tient.pos_y) }, { x: Number(cible.pos_x), y: Number(cible.pos_y) }) > CONTACT_METRES + 0.01;
-      const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: tient.entity_id, label: tient.label, cible: { label: cible.label, ac: cible.ac }, preparee: { distance: loin } });
+      const coup = await jetAuPassageDuPj(supabase, { callerId: params.userId, campaignId: params.campaignId, locale: params.locale, entityId: tient.entity_id, label: tient.label, cible: { label: cible.label, ac: cible.ac }, preparee: { distance: loin } });
       if (coup.sansArme) return { ok: true, faits: [coup.phrase] };
       faits.push(coup.phrase);
       degats = coup.degats;

@@ -3,7 +3,7 @@ import { histoireDuMonde, type PresentDuMonde } from "../history/histoireDuMonde
 import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
-import { avecLesEspeces } from "./peuples";
+import { avecLesEspeces } from "./especesDesPeuples";
 import { avecLesReglages, type ReglagesDuMonde } from "../reglagesDuMonde";
 import type { EspeceDePeuple } from "../longevite";
 import type { AbstractWorld } from "../world";

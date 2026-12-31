@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
+import { armureDeLaLigne, objetAssemble } from "@/src/core/butin/objetAssemble";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CurrencySystem } from "@/src/core/rules/currency";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import type { FicheAvecOptions } from "@/src/core/rules/optionsAuJet";
-import { characterSheet, choixParRegle, fabriqueTenu, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
+import { characterSheet, choixParRegle, fabriqueTenu, leMeilleurSeul, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
 import { routeSkillChoices } from "@/src/core/rules/skillChoiceRouting";
 import { armorAcModifier, mapChosenSkillModifiers, type ArmorData, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { asiApplies, asiModifiers, parseAsiChoice, withImplicitAsiFeat } from "@/src/core/rules/abilityScoreImprovement";
@@ -186,18 +187,21 @@ export function useCharacterSheetContext(
         // AG-19 : un artéfact agit par son bloc « Objet équipable », comme côté serveur.
         const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
         if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
-        const armor = ref?.kind === "rule" ? equipment[ref.key] : null;
+        const armorBrute = ref?.kind === "rule" ? equipment[ref.key] : null;
+        const armor = armorBrute ? armureDeLaLigne(armorBrute, item) : null;
         // V4-59 (ADR 0157) : la fiche magique posée sur la base, sinon celle de l'objet — comme côté serveur.
         const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
         const magie = cleMagique ? objetsMagiques[cleMagique] : undefined;
         const source = `item:${item.id}`;
+        // V4-401 : la matière, la facture et les traits d'un objet assemblé, comme côté serveur.
+        const assemble = objetAssemble(item, { source, label: itemLabel(item), arme: ref?.kind === "rule" ? (weaponByKey[ref.key] ?? null) : null, armure: armor !== null });
         return {
           key: item.id,
           label: itemLabel(item),
           equipped: item.equipped ?? false,
           modifiers: [
             ...(armor ? [armorAcModifier(armor, dexMod, source, itemLabel(item))] : []),
-            ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, itemLabel(item), 6) : []),
+            ...leMeilleurSeul([...(assemble?.modifiers ?? []), ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, itemLabel(item), 6) : [])], () => true),
           ],
           // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
           ...(armor ? { armorCategory: armor.category } : {}),
@@ -206,7 +210,7 @@ export function useCharacterSheetContext(
           ...fabriqueTenu(item),
         };
       }),
-    [inventory, equipment, dexMod, artefacts, objetsMagiques]
+    [inventory, equipment, weaponByKey, dexMod, artefacts, objetsMagiques]
   );
 
   // V3.1-116 : les choix accordés, résolus ici avec les réponses du

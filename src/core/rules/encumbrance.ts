@@ -1,4 +1,5 @@
 import { SKILLS, SKILL_ABILITIES, type Ability } from "./abilities";
+import { facteurDePoids } from "../butin/objetAssemble";
 import type { Modifier } from "./sheet";
 import type { InventoryItem } from "../schemas/blocks/inventory";
 import type { EncumbranceRules } from "../schemas/rule-blocks/characterRules";
@@ -124,7 +125,7 @@ export function totalCarriedWeight(items: readonly InventoryItem[], weightByKey:
   for (const item of items) {
     const ref = (item as { ref?: { kind: "rule"; key: string } }).ref;
     const unitWeight = ref ? (weightByKey[ref.key] ?? 0) : ((item as { weight?: { value: number } }).weight?.value ?? 0);
-    total += unitWeight * item.qty;
+    total += unitWeight * item.qty * facteurDePoids(item);
   }
   return total;
 }
@@ -176,7 +177,7 @@ export function poidsPorteAvecContenants(
 ): { total: number; surcharges: string[] } {
   const poidsDe = (item: InventoryItem) => {
     const ref = (item as { ref?: { kind: "rule"; key: string } }).ref;
-    return (ref ? (weightByKey[ref.key] ?? 0) : ((item as { weight?: { value: number } }).weight?.value ?? 0)) * item.qty;
+    return (ref ? (weightByKey[ref.key] ?? 0) : ((item as { weight?: { value: number } }).weight?.value ?? 0)) * item.qty * facteurDePoids(item);
   };
   const parId = new Map(items.map((i) => [i.id, i]));
   const sansPoids = new Set<string>();

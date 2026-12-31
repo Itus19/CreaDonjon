@@ -1,5 +1,7 @@
 import "server-only";
 import { ref } from "@/src/core/plume/fait";
+import { casserLArme } from "@/src/server/services/casseDArme";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { allongeDesArmesTenues, armesEnMain } from "@/src/core/rules/armesEtArmures";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -24,6 +26,8 @@ export async function jetAuPassageDuPj(
   supabase: TypedClient,
   p: {
     campaignId: string;
+    /** V4-401 : qui agit, pour écrire le sac quand l'arme se brise. */
+    callerId: string;
     locale: Locale;
     entityId: string;
     label: string;
@@ -48,9 +52,8 @@ export async function jetAuPassageDuPj(
   if (horsDAllonge && p.retour?.contactSeulement) return { phrase: `${p.cible.label} est hors d'allonge de ${p.label} : pas d'attaque en retour.`, degats: 0, sansArme: true };
   const aDistance = p.preparee?.distance === true || horsDAllonge;
   const auContact = (i: (typeof items)[number]) => {
-    const ref = "ref" in i ? i.ref : null;
-    const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-    return arme !== null && arme !== undefined && arme.isRanged === aDistance;
+    const arme = armeDuSac(ctx.weaponByKey, i);
+    return arme !== null && arme.isRanged === aDistance;
   };
   const arme = p.frappeAgile ? undefined : (items.find((i) => auContact(i) && tenuEnMain(i)) ?? items.find((i) => auContact(i) && i.equipped === true));
   // V4-67 : hors d'allonge, sans arme à distance, l'action préparée ne peut rien.
@@ -65,6 +68,7 @@ export async function jetAuPassageDuPj(
   let echec = false;
   let nom: string;
   let degats = 0;
+  let casse: string | null = null;
   // V4-386 : la plume dit « entaille », « perce » ou « meurtrit » d'après l'arme.
   let typeDuCoup = "bludgeoning";
   // V4-172 : sans arme au contact, un moine frappe à mains nues au dé d'Arts martiaux (une arme pour le moteur).
@@ -79,6 +83,7 @@ export async function jetAuPassageDuPj(
     nom = jet.weaponLabel;
     const tenue = armeDuPersonnage(ctx, itemId);
     typeDuCoup = "error" in tenue ? "" : (tenue.weapon.damageType ?? "").toLowerCase();
+    casse = (await casserLArme(supabase, { ctx, callerId: p.callerId, itemId, naturel }))?.fait ?? null;
     if (attackVerdict(jet.attack, ca) !== "miss") {
       const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
@@ -108,7 +113,7 @@ export async function jetAuPassageDuPj(
   return {
     phrase: enFait(
       `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (${p.retour.cause ?? "attaque en retour"})` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
-      (touche ? ` Dégâts : ${degats}.` : "")
+      (touche ? ` Dégâts : ${degats}.` : "") + (casse ? ` ${casse}` : "")
     ),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
@@ -125,8 +130,7 @@ export async function aUneArmeADistance(supabase: TypedClient, p: { campaignId: 
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) return false;
   return (ctx.inventoryData?.items ?? []).some((i) => {
-    const ref = "ref" in i ? i.ref : null;
-    const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    const arme = armeDuSac(ctx.weaponByKey, i);
     return arme?.isRanged === true && (tenuEnMain(i) || i.equipped === true);
   });
 }

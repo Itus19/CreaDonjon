@@ -1,5 +1,7 @@
 import "server-only";
 import { ref } from "@/src/core/plume/fait";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
+import { facteurDeValeur } from "@/src/core/butin/objetAssemble";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
@@ -1821,6 +1823,9 @@ function etatsDe(state: Json | null): string[] {
   return Array.isArray(conditions) ? conditions.filter((c): c is string => typeof c === "string") : [];
 }
 
+/** V4-401 : la matière et la facture d'un objet assemblé changent ce qu'il vaut. */
+const valeurEnPo = (prix: number | null, item: InventoryItem): number | null => (prix === null ? null : prix * facteurDeValeur(item));
+
 /** Le prix unitaire d'un objet de règle en pièces d'or, s'il est connu (sinon on ne juge pas sa valeur). */
 function prixEnPo(ctx: CharacterActionContext, cle: string | null): number | null {
   const cout = cle ? ctx.costByKey[cle] : null;
@@ -1848,7 +1853,7 @@ async function composanteExigee(
   if (reglages === "not_found" || !reglages.solo_costly_components) return null;
   const objets = (ctx.inventoryData?.items ?? []).map((item) => {
     const cle = "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
-    return { id: item.id, nom: `${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`, qty: item.qty, valeurPo: prixEnPo(ctx, cle) };
+    return { id: item.id, nom: `${cle ?? ""} ${itemLabel(item, ctx.ruleNameByKey)}`, qty: item.qty, valeurPo: valeurEnPo(prixEnPo(ctx, cle), item) };
   });
   const trouve = trouverComposante(couteuse, objets);
   if (!trouve) return "manquante";

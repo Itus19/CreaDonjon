@@ -1,5 +1,6 @@
 import { azgaarFileToWorldExportAvecInstantane } from "../../src/core/worldgen/azgaar/toWorldExport";
-import { choixDOffice, especesChoisies, peuplesDeLaCarte } from "../../src/core/worldgen/azgaar/peuples";
+import { choixDOffice, especesChoisies } from "../../src/core/worldgen/azgaar/especesDesPeuples";
+import { peuplesDeLaCarte } from "../../src/core/worldgen/azgaar/peuples";
 import { calendrierDeLaPartie } from "../../lib/solo/nouvellePartie";
 import { creerPersonnageTire } from "../../src/server/services/personnagesTires";
 import { ouvrirLaPartie } from "../../src/server/services/ouverture";

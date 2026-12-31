@@ -1,4 +1,6 @@
 import type { Ability, Skill } from "./abilities";
+import type { ObjetFait } from "../butin/recette";
+import { bonusDeCachette } from "../butin/objetAssemble";
 
 /**
  * V3.2-50 (ADR 0118 §5) — Ce qu'un jet réussi sur un PNJ fait découvrir.
@@ -36,7 +38,7 @@ export type RevealCheck = { kind: "skill"; key: Skill } | { kind: "ability"; key
 /** Juste ce qu'il faut savoir du PNJ : combien d'actions et de traits, quels objets. */
 export interface RevealNpc {
   sheet: { actions: number; traits: number } | null;
-  gear: { items: readonly { id: string; equipped?: boolean; concealed?: boolean; conceal_dc?: number }[] } | null;
+  gear: { items: readonly { id: string; equipped?: boolean; concealed?: boolean; conceal_dc?: number; made?: ObjetFait }[] } | null;
   /** V3.2-81 — ses signes distinctifs dissimulés (paragraphes de description), avec leur difficulté. */
   marks?: readonly { id: string; dc: number }[];
 }
@@ -79,7 +81,7 @@ export function facetsRevealedByCheck(params: { check: RevealCheck; total: numbe
   const keys = facets.flatMap((facet): string[] => {
     const { sheet, gear } = params.npc;
     if (facet === "concealed") {
-      const objets = gear ? gear.items.filter((i) => i.concealed === true && params.total >= (i.conceal_dc ?? DEFAULT_CONCEAL_DC)).map((i) => `item:${i.id}`) : [];
+      const objets = gear ? gear.items.filter((i) => i.concealed === true && params.total >= (i.conceal_dc ?? DEFAULT_CONCEAL_DC) + bonusDeCachette(i)).map((i) => `item:${i.id}`) : [];
       const signes = (params.npc.marks ?? []).filter((m) => params.total >= m.dc).map((m) => `mark:${m.id}`);
       return [...objets, ...signes];
     }
