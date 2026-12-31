@@ -26,6 +26,8 @@ export const ENTRY_TYPES = [
   // V5-25 : un don ou une tare, et une origine, ajoutés de même.
   "gift",
   "origin",
+  // V5-44 : un gabarit ou un trait d'élite de créature, ajouté de même.
+  "creature_template",
 ] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -63,4 +65,5 @@ export const REQUIRED_BLOCKS: Partial<Record<EntryType, string[]>> = {
   skill: ["skill"],
   gift: ["gift"],
   origin: ["origin"],
+  creature_template: ["creature_template"],
 };

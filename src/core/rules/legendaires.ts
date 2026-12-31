@@ -363,7 +363,7 @@ export function regenerationDesTraits(traits: readonly TraitLu[]): Regeneration 
       label: t.name.trim(),
       brique: { when: "turn_start", kind: "heal", amount: { op: "num", value: Number(pv[1]) }, ...(types.length > 0 ? { unless_damaged_by: types } : {}) },
       revientDeZero: /dies only if it starts its turn with 0 hit points|ne meurt que s'il commence son tour à 0/i.test(x),
-      auMoinsUnPv: /if it has at least 1 hit point|s'il a au moins 1 point de vie/i.test(x),
+      auMoinsUnPv: /if it has at least 1 hit point|(?:s'il|si elle) a au moins 1 point de vie/i.test(x),
     };
   }
   return null;
