@@ -147,7 +147,7 @@ Ce que le personnage apprend se donne ou se vend à qui le cherche ; le renom ga
 - **Le renom** (`renomAupresDe`) ne se stocke pas (règle 16) : les ventes, plus les hauts faits envers les siens, moins ce qui est dépensé.
 - **« Demander une faveur »** : une adresse (1), un secret du groupe (2), une recette (3), faire classer une affaire (3). Une même personne n'accorde jamais plus de 5 en tout.
 - **Une recette** est un objet magique commun ou peu commun : le personnage en trouve alors toujours les matières chez un marchand. Elle ne dispense ni des outils, ni de la maîtrise, ni du temps.
-- **Un enseignement** (coût 5) n'existe qu'au noyau : les règles de 2024 ne prévoient pas d'apprentissage auprès d'un maître. Il attend les règles sans classes de l'auteur ; le rite d'accueil attend V4-269.
+- **Un enseignement** (coût 5) se demande dans un jeu de règles sans classes (V5-29) : la personne enseigne ensuite ce qu'elle sait sans rien demander, même si elle n'aimait pas le personnage. Avec les règles de 2024, la demande ne paraît pas ; le rite d'accueil attend V4-269.
 
 Le registre (`scene_states.state.savoir` : ventes, dépenses, recettes) part avec la scène : « Annuler ce tour » le rend, et il disparaît à la mort du personnage.
 

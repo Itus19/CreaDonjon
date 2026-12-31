@@ -44,6 +44,8 @@ export const zGiftBlockData = z
     vigor_hp: z.number().int().min(-5).max(5).optional(),
     /** Sa longévité, rapportée à celle de son espèce. */
     lifespan: z.number().positive().max(10).optional(),
+    /** V5-28 : ce qu'il change à la vieillesse ; `rust` : une compétence laissée un an sans pratique perd un niveau. */
+    aging: z.object({ advantage: z.literal(true).optional(), early: z.literal(true).optional(), rust: z.literal(true).optional() }).strict().optional(),
     /** Les fiches avec lesquelles il ne se prend pas. */
     excludes: zCles.optional(),
   })

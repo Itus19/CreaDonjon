@@ -1,4 +1,5 @@
 import "server-only";
+import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { zWrongsBlockData, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
@@ -28,13 +29,16 @@ import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/
 import { listSecretFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { insertNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import { listPcDeeds } from "@/src/server/repos/pcDeeds";
+import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { competencesDuRuleset } from "@/src/server/services/competencesDuRuleset";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { weekOfDay } from "@/src/server/services/effetsDIntrigue";
 import { recetteADonner } from "@/src/server/services/fabrication";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
 import { eclairerLesTorts } from "@/src/server/services/intrigues";
 import { changeCurrency } from "@/src/server/services/inventoryActions";
+import { rulesetDeLaCampagne } from "@/src/server/services/memoireDesRegles";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -161,6 +165,18 @@ function acheteurDe(m: MondeDuMarche): Acheteur {
   };
 }
 
+/** V5-29 : s'entraîne-t-on dans ce jeu de règles ? (La chaîne du ruleset est relue, le reste tient cinq minutes en mémoire.) */
+export async function enseigneIci(supabase: TypedClient, p: Pick<QuiVend, "campaignId">): Promise<boolean> {
+  const rulesetId = await rulesetDeLaCampagne(supabase, p.campaignId);
+  return rulesetId !== null && (await competencesDuRuleset(supabase, rulesetId)) !== null;
+}
+
+/** Sans une heure de pratique, elle n'aurait rien à enseigner : le renom ne se dépense pas pour rien. */
+async function saitQuelqueChose(supabase: TypedClient, campaignId: string, id: string): Promise<boolean> {
+  const etat = await getRuntimeState(supabase, id, campaignId);
+  return Object.keys(zRuntimeState.safeParse(etat?.state).data?.practice?.hours ?? {}).length > 0;
+}
+
 export async function lireLeMarche(supabase: TypedClient, p: QuiVend, m: MondeDuMarche): Promise<Marche> {
   const pages = m.connues.filter((e) => e.kind === "event" || e.kind === "location").map((e) => e.id);
   const ids = [...new Set([...pages, ...(m.cityId ? [m.cityId] : [])])];
@@ -187,14 +203,15 @@ export function sujetsDuMarche(marche: Marche): ("offer" | "ask")[] {
 }
 
 /** La liste qui s'ouvre sous l'un des deux ; `null` : il n'y a rien à montrer. */
-export function sousListe(cle: "offer" | "ask", marche: Marche): { sujets: Sujet[]; note: string } | null {
+export function sousListe(cle: "offer" | "ask", marche: Marche, lecons: boolean): { sujets: Sujet[]; note: string } | null {
   if (cle === "offer") {
     const vendus = new Set(marche.registre.ventes.map((v) => v.fait));
     return marche.faits.length === 0 ? null : { note: NOTE_DE_L_OFFRE_FR, sujets: marche.faits.slice(0, 12).map((f) => ({ cle: f.cle, libelle: f.libelle, etat: vendus.has(f.cle) ? "aborde" : "neuf" })) };
   }
   const avec = renoms(marche);
   if (avec.length === 0) return { sujets: [], note: RIEN_A_DEMANDER_FR };
-  const cles = Object.keys(DEMANDES_FR) as CleDeDemande[];
+  // Une leçon ne se demande que dans un jeu de règles où l'on s'entraîne.
+  const cles = (Object.keys(DEMANDES_FR) as CleDeDemande[]).filter((c) => c !== "ask-lecon" || lecons);
   return { note: noteDuRenom(avec.map((x) => ({ nom: x.groupe.nom, renom: x.renom }))), sujets: cles.map((c) => ({ cle: c, libelle: `${DEMANDES_FR[c]} (${COUT_DES_DEMANDES[c.slice(4) as SorteDeDemande]} de renom)`, etat: "neuf" })) };
 }
 
@@ -357,7 +374,7 @@ async function ceQuElleDonne(supabase: TypedClient, p: EnJeu, m: MondeDuMarche, 
       return recette ? { dit: ACCORDS_FR.recette(recette.nom), suite: SUITES_FR.recette(recette.nom), surLaScene: (s) => ({ ...s, savoir: retenirLaRecette(s.savoir ?? REGISTRE_VIDE, recette.cle) }) } : null;
     }
     case "lecon":
-      // Les règles de D&D 2024 n'ouvrent aucun apprentissage auprès d'un maître : la brique attend celles de l'auteur.
-      return null;
+      // V5-29 : la dépense notée ouvre sa porte ; l'entraînement la relit. Sans classes seulement, et de qui a quelque chose à apprendre.
+      return m.present.aUneFiche && (await enseigneIci(supabase, p)) && (await saitQuelqueChose(supabase, p.campaignId, m.present.id)) ? { dit: ACCORDS_FR.lecon } : null;
   }
 }

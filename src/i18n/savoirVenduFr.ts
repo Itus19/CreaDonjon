@@ -18,6 +18,7 @@ export const DEMANDES_FR = {
   "ask-recette": "Une recette",
   "ask-adresse": "Une adresse",
   "ask-service": "Faire classer mon affaire",
+  "ask-lecon": "Qu'on m'enseigne ce qu'on sait",
 } as const;
 
 export const noteDuRenom = (groupes: readonly { nom: string; renom: number }[]): string => `Ton renom : ${groupes.map((g) => `${g.nom}, ${g.renom}`).join(" ; ")}. Aucun tour n'est passé.`;
@@ -42,6 +43,7 @@ export const ACCORDS_FR = {
   secret_faction: (texte: string) => `Cela ne sort pas d'ici. ${texte}`,
   secret_tort: (victime: string) => `On cherche encore qui a fait du tort à cette personne : ${victime}. Un nom vaudrait cher.`,
   adresse: (lieu: string) => `Il y a une porte que peu de gens connaissent. Le nom à retenir : ${lieu}.`,
+  lecon: "Tu as fait assez pour les miens. Viens quand tu veux : je t'apprendrai ce que je sais.",
   service: "L'affaire est classée. La garde a mieux à faire.",
   recette: (objet: string) => `Voici comment cela se fait, et chez qui trouver de quoi. L'objet : ${objet}.`,
 };

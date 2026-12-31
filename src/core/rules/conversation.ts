@@ -21,11 +21,11 @@ import { AU_SUJET_FR, SUJETS_FIXES_FR } from "@/src/i18n/conversationFr";
 export const SUJETS_FIXES = ["self", "job", "place", "news", "trade", "quest", "me", "family", "offer", "ask"] as const;
 export type SujetFixe = (typeof SUJETS_FIXES)[number];
 /** V4-275 : ce qu'on demande contre du renom (`savoirVendu.ts`). */
-export type CleDeDemande = "ask-secret" | "ask-recette" | "ask-adresse" | "ask-service";
+export type CleDeDemande = "ask-secret" | "ask-recette" | "ask-adresse" | "ask-service" | "ask-lecon";
 export type CleDeSujet = SujetFixe | `ent-${string}` | CleDeFait | CleDeDemande;
 
 /** La clé reçue de l'écran : un sujet fixe, une entité du wiki, un fait à vendre ou une demande (V4-275). */
-export const CLE_DE_SUJET = /^(?:self|job|place|news|trade|quest|me|family|offer|ask|ask-(?:secret|recette|adresse|service)|fact-[a-z]{1,12}-[0-9a-f-]{1,36}|ent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+export const CLE_DE_SUJET = /^(?:self|job|place|news|trade|quest|me|family|offer|ask|ask-(?:secret|recette|adresse|service|lecon)|fact-[a-z]{1,12}-[0-9a-f-]{1,36}|ent-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export const entiteDuSujet = (cle: CleDeSujet): string | null => (cle.startsWith("ent-") ? cle.slice(4) : null);
 

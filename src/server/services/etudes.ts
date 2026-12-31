@@ -6,7 +6,8 @@ import { affaireDuDelit, retenirLAffaire } from "@/src/core/reputation/justice";
 import { REGISTRE_VIDE, retenirLaRecette } from "@/src/core/reputation/savoirVendu";
 import { formeDeSociete, villeDuPresent } from "@/src/core/worldgen/groupes";
 import { estUneLangueDesRegles, LE_COMMUN } from "@/src/core/rules/languesDesRegles";
-import { joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
+import { LIRE_UN_LIVRE } from "@/src/core/rules/entrainement";
+import { compteSesLangues, niveauDansLaLangue, joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
 import {
   abandonner, apprendreLeSavoir, commencer, enseignantsDe, JOURS_DU_SCRIBE, JOURS_D_UN_LIVRE, JOURS_D_UN_SAVOIR, lApprennent, nouvellesEtudes, parLEcole, parleDUneLangue, paroleDuSavoir, passerLesLecons, primeDuSavoir, prixDeLaLecon,
@@ -15,6 +16,7 @@ import {
 import type { Etudes, LangueEcrite, Livre } from "@/src/core/rules/etudesEtat";
 import { lireLInscription, paroleDesInscriptions, type ParoleDesInscriptions } from "@/src/core/rules/inscriptions";
 import { lesLanguesComptent } from "@/src/core/worldgen/parlers";
+import { cleDeLangue } from "@/src/core/rules/pratique";
 import { nomDOutil } from "@/src/core/rules/fabrication";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -45,6 +47,7 @@ import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { lieuDUneChronique, pageConnue } from "@/src/server/services/lieuxAventure";
 import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
 import { bouger, lireLaBourse, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
+import { apprendreDesJours } from "@/src/server/services/pratique";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
@@ -66,7 +69,7 @@ const poser = (scene: SceneState, pc: string, e: Etudes): SceneState => ({ ...sc
 const modeste = SERVICES_SRD.trainDeVieCp.modeste;
 
 /** Ses journées sont prises : un emploi, le service, la corvée, une dette. */
-const dejaPris = (scene: SceneState, pc: string): boolean => {
+export const dejaPris = (scene: SceneState, pc: string): boolean => {
   const d = scene.devoirs?.[pc];
   return scene.metiers?.[pc]?.emploi !== undefined || d?.service !== undefined || d?.impot?.enCours === true || enServitude(scene, pc);
 };
@@ -123,17 +126,23 @@ export function rejouerLesSavoirsPortes(scene: SceneState): SceneState {
 }
 
 /** Chaque minuit passé : la leçon du jour. Coût (docs/QUOTAS.md) : rien sans leçon ; sinon la bourse, et une révision du sac quand la leçon se paie. */
-export async function vivreDeSesEtudes(supabase: TypedClient, p: { scene: SceneState; campaignId: string; pcEntityId: string; callerId: string }): Promise<Reponse> {
+export async function vivreDeSesEtudes(supabase: TypedClient, p: { scene: SceneState; campaignId: string; pcEntityId: string; callerId: string; /** Sa fiche, là où les leçons de langue donnent des heures (V5-48). */ fiche?: CharacterActionContext }): Promise<Reponse> {
   const { scene, pcEntityId: pc } = p;
   const e = scene.etudes?.[pc];
   if (!e?.lecon || e.jour >= scene.time.day || scene.activeCombatId) return { scene, faits: [] };
   const r = passerLesLecons(e, { jour: scene.time.day, cityId: villeDeLaScene(scene), pris: dejaPris(scene, pc), bourseCp: e.lecon.prixCp > 0 ? await lireLaBourse(supabase, p) : 0 });
   // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
   if (r.payeCp > 0 && !(await bouger(supabase, p, -r.payeCp))) return { scene, faits: [] };
+  // V5-48 : sans classes, chaque journée de leçon de langue vaut huit heures auprès de quelqu'un du pays.
+  const { quoi, faits: avant, jours } = e.lecon;
+  const passees = r.suite?.quoi === "appris" ? jours - avant : r.suite?.quoi === "avance" ? r.suite.jours : 0;
+  if (p.fiche?.competences && quoi.genre === "langue" && passees > 0) await apprendreDesJours(supabase, p.fiche, { key: cleDeLangue(quoi.langue.key), source: { kind: "teacher", level: NIVEAU_DU_PAYS }, jours: passees, depuis: scene.time.day - passees });
   return { scene: poser(scene, pc, r.etudes), faits: r.suite ? [note(phraseDeLaLecon(r.suite, nomDOutil))] : [] };
 }
 
 type Qui = QuiJoue & { fiche: Fiche };
+/** « Comme quelqu'un du pays » (§2.5). */
+const NIVEAU_DU_PAYS = 9;
 
 /**
  * Ce que le personnage dit de ce qu'il apprend, lit ou transmet. Coût : rien si
@@ -165,6 +174,8 @@ function direCeQuiSApprend(ici: Ici, qui: QuiApprend): string {
 
 /** Sait-il lire cette langue ? Là où chaque peuple a la sienne (V4-375), celles qu'il parle ; ailleurs, celle d'ici et celles qu'il a apprises. */
 function litLaLangue(p: { scene: SceneState; pc: string; ici: Ici | null; comprend: boolean }, langue: LangueEcrite): boolean {
+  // V5-48 : sans classes, on lit une langue à partir du niveau 4.
+  if (compteSesLangues(p.scene, p.pc)) return p.comprend || niveauDansLaLangue(p.scene, p.pc, langue) >= LIRE_UN_LIVRE;
   const parlees = languesConnues(p.scene, p.pc);
   // V4-376 : au cran des règles, la langue d'un peuple (un livre trouvé avant de changer le réglage) n'existe plus : c'est du commun.
   if (parlees?.[0]?.key === LE_COMMUN.key && !estUneLangueDesRegles(langue.key)) return true;

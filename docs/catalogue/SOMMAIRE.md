@@ -197,7 +197,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (197 Ko, 25 sections)
+## WikiVisuel.dc.html (199 Ko, 25 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -214,7 +214,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `cours-connus` | Bloc Cours connus | blocks/KnownPricesView.tsx · src/core/schemas/blocks/knownPrices.ts | 2 |
 | `nature` | Blocs Espèce et Trouvailles | blocks/NatureViews.tsx · blocks/PlanteDuSac.tsx · src/core/schemas/blocks/nature.ts | 12 |
 | `langue` | Bloc Langue, et les langues d'une ville | blocks/LanguageView.tsx · src/core/schemas/blocks/language.ts · src/server/services/pagesDesLangues.ts | 6 |
-| `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
+| `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · blocks/ImporterUnDonjon.tsx · src/core/rules/rooms.ts | 5 |
 | `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/plan/CalquePieges.tsx et BarresDePeinture.tsx (outil « Pièges ») | 4 |
 | `bloc-donjon` | Bloc Donjon (MJ seul) | blocks/DungeonBlockEditor.tsx · V4-359 | 3 |
 | `magie-du-lieu` | Bloc Magie du lieu (MJ seul) | blocks/WorldMagicBlockEditor.tsx · lib/ui/magieDuLieuApi.ts · /api/campaigns/[id]/magie-du-lieu | 7 |

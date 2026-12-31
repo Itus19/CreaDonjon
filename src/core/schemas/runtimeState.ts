@@ -258,10 +258,13 @@ export const zRuntimeState = z.object({
     .object({
       hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)),
       day: z.object({ key: z.string().min(1).max(60), hours: z.number().min(0).max(24) }).optional(),
+      /** V5-28 : l'âge et le jour où ses années ont été comptées pour la dernière fois ; `hours`, ses heures ce jour-là (tare qui rouille). */
+      aged: z.object({ age: z.number().int().min(0).max(100_000), day: z.number().finite(), hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)).optional() }).optional(),
     })
     .optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
+export type PratiqueGardee = NonNullable<RuntimeState["practice"]>;
 
 export function defaultRuntimeState(): RuntimeState {
   return {

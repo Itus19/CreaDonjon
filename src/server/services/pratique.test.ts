@@ -12,6 +12,7 @@ vi.mock("server-only", () => ({}));
 let etat: RuntimeState;
 let ecritures: { patch: unknown; note: string; actor: string }[] = [];
 let admin = true;
+let pas = 1;
 let fiche: CharacterActionContext | null;
 vi.mock("./characterActions", () => ({
   getOrInitializeRuntimeState: async () => ({ state: etat }),
@@ -26,6 +27,10 @@ vi.mock("./runtimeState", () => ({
 }));
 vi.mock("./permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("./sessions", () => ({ getOrOpenSessionForCampaign: async () => "seance" }));
+vi.mock("./vieillir", () => ({
+  facteurDuTemps: async () => pas,
+  anneesAccordees: async (_s: unknown, _c: unknown, e: RuntimeState, ans: number) => (ans > 100 ? null : { patch: { practice: { ...e.practice, aged: { age: 40 + ans, day: 0 } } }, dit: "Le corps en garde la marque." }),
+}));
 vi.mock("./worlds", () => ({ getCalendar: async () => ({ currentDate: { year: 12, month: 3, day: 4 } }) }));
 vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ id: "pj", world_id: "monde" }) }));
 
@@ -45,6 +50,7 @@ beforeEach(() => {
   etat = defaultRuntimeState();
   ecritures = [];
   admin = true;
+  pas = 1;
   fiche = sansClasses();
 });
 
@@ -83,6 +89,11 @@ describe("un jet du solo apprend", () => {
     await apprendreDuTour(supabase, lente, attaque(20, 12));
     expect(etat.practice?.hours["t-hache"]).toBe(0.5);
   });
+  it("l'âge pèse sur ce qu'un jet apprend (V5-28)", async () => {
+    pas = 0.5;
+    await apprendreDuTour(supabase, sansClasses(), attaque(20, 12));
+    expect(etat.practice?.hours["t-hache"]).toBe(0.5);
+  });
   it("à la table, la journée est celle du calendrier du monde", async () => {
     const table = sansClasses();
     delete table.jourDeJeu;
@@ -99,6 +110,14 @@ describe("le MJ accorde", () => {
       competences: [{ key: "t-ombre", hours: 480, level: 7 }, { key: "t-hache", hours: 480, level: 7 }],
     });
     expect(ecritures).toEqual([expect.objectContaining({ actor: "gm", note: "Pratique accordée par le MJ : Ombre +480 h, Haches niveau 7" })]);
+  });
+  it("des années, après les heures ; une fiche sans âge est refusée (V5-28)", async () => {
+    const annees = (n: number) => accorderDesHeures(supabase, { entityId: "pj", campaignId: "c", callerId: "mj", locale: "fr", octrois: [{ key: "t-ombre", hours: 480 }], annees: n });
+    expect(await annees(200)).toEqual({ ok: false, reason: "age_inconnu" });
+    expect(ecritures).toEqual([]);
+    expect(await annees(10)).toMatchObject({ ok: true, annees: "Le corps en garde la marque.", competences: [{ level: 7 }] });
+    expect(etat.practice).toMatchObject({ hours: { "t-ombre": 480 }, aged: { age: 50 } });
+    expect(ecritures[0]!.note).toBe("Pratique accordée par le MJ : Ombre +480 h · Années passées : 10. Le corps en garde la marque.");
   });
   it("refuse qui ne mène pas le monde, une compétence inconnue, un ruleset à classes : rien n'est écrit", async () => {
     expect(await demande([{ key: "t-autre", hours: 1 }])).toEqual({ ok: false, reason: "competence_inconnue" });
