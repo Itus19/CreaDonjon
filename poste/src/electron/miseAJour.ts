@@ -7,7 +7,7 @@ import { DELAI_DE_REPONSE_MS, mettreAJour, type Issue } from "../noyau/miseAJour
 import { noter, noterErreur } from "./journal";
 
 /** Le temps de lire « l'app se rouvre seule » avant que la fenêtre disparaisse. */
-const LECTURE_MS = 1500;
+const LECTURE_MS = 3000;
 
 /**
  * V4-6 (ADR 0189, ADR 0217) — branche la mise à jour sur `electron-updater`,
