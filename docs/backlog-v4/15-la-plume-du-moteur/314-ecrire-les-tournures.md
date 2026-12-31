@@ -138,3 +138,5 @@ Le soutenu reste au-dessus de la cible. Les plus relus y sont encore la lumière
 L'auteur a relevé « L'attaque du loup atteint son but et entame un peu » : entame un peu quoi ? Dix-huit fins de phrase de blessure attendaient un complément ou ne nommaient pas leur effet (« entame », « se fait sentir », « porte », « compte », « coûte cher »). Elles sont remplacées, à la même place dans leur lot, par des fins complètes (« laisse une blessure légère », « laisse une douleur sourde »). Les registres âpre et soutenu n'avaient qu'une ou deux fins par gravité, relues sans cesse : 42 de plus. La règle est ajoutée en tête de `combatFr.ts`. Dire qui est blessé et si le coup tranche, perce ou écrase demande une case que le moteur ne donne pas : ticket V4-386.
 
 **Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 6.
+
+**À enrichir après V4-386.** Les lots `blesse-<slashing|piercing|bludgeoning>-<gravité>` ont six textes chacun (trois dans les registres) : en viser douze. Chacun écrit sa cible, `{lui:cible}` ou `{cod:cible}`, et reste dans les mots de son type (test `combat.test.ts`).

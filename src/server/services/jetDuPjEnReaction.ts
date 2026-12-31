@@ -9,7 +9,7 @@ import type { Locale } from "@/src/i18n/request";
 import { tenuEnMain } from "@/src/core/rules/composantes";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { unarmedStrike, UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
-import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, mainsNuesEnArme } from "@/src/server/services/characterActions";
+import { armeDuPersonnage, resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, mainsNuesEnArme } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
 import { rngDeLaTable, type DeSaisi } from "@/src/core/dice/deLaTable";
 
@@ -65,6 +65,8 @@ export async function jetAuPassageDuPj(
   let echec = false;
   let nom: string;
   let degats = 0;
+  // V4-386 : la plume dit « entaille », « perce » ou « meurtrit » d'après l'arme.
+  let typeDuCoup = "bludgeoning";
   // V4-172 : sans arme au contact, un moine frappe à mains nues au dé d'Arts martiaux (une arme pour le moteur).
   const itemId = arme?.id ?? (!aDistance && mainsNuesEnArme(ctx) ? UNARMED_ACTION_ID : null);
   if (itemId) {
@@ -75,6 +77,8 @@ export async function jetAuPassageDuPj(
     critique = jet.attack.isCritical;
     echec = jet.attack.isCriticalFail;
     nom = jet.weaponLabel;
+    const tenue = armeDuPersonnage(ctx, itemId);
+    typeDuCoup = "error" in tenue ? "" : (tenue.weapon.damageType ?? "").toLowerCase();
     if (attackVerdict(jet.attack, ca) !== "miss") {
       const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
@@ -98,7 +102,7 @@ export async function jetAuPassageDuPj(
     issue === null
       ? texte
       : dire({
-          sorte: "coup", texte, issue, acteur: ref(p.entityId, p.label, { estLePersonnage: true }), cible: ref(p.cible.label, p.cible.label), moyen: { cle: "", nom },
+          sorte: "coup", texte, issue, acteur: ref(p.entityId, p.label, { estLePersonnage: true }), cible: ref(p.cible.label, p.cible.label), moyen: { cle: typeDuCoup, nom },
           mesures: { total, de: naturel, ...(ca !== null ? { dd: ca } : {}), ...(touche ? { degats } : {}) }, ...(aDistance ? { circonstances: ["tir" as const] } : {}),
         });
   return {

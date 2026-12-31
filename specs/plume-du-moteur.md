@@ -224,6 +224,7 @@ Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gard�
 
 - **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom se lit tel qu'il est écrit, sans rien stocker : son article dit son genre et son nombre (« Le Fanal », « une rousse ») ; sans article, son premier mot s'il est au lexique (« Auberge du Pont ») ; sinon le genre de la fiche. L'initiale se déduit de l'orthographe et d'une liste de h aspirés.
 - **Élision et contraction** : `le`, `la`, `de`, `que`, `ne`, `je`, `se` devant voyelle ou h muet ; `à le` → `au`, `de les` → `des`, etc.
+- **Le pronom devant son verbe** (V4-386) : `{lui:x}` (« lui », « leur », « te », « vous ») et `{cod:x}` (« le », « la », « l' », « les », « te », « vous »), élidés devant ce qui suit. Un genre inconnu refuse « le » et « la », jamais « lui » ni « l' ».
 - **Adjectifs et participes** : quatre formes au lexique, plus la forme neutre choisie par le projet (point médian) quand le genre est `n`.
 - **Verbes** : présent, imparfait, passé composé. Le récit est au présent (comme le texte de scène d'aujourd'hui) ; l'imparfait et le passé composé servent aux rappels (§10) et aux résumés. Les verbes réguliers se conjuguent par règle, les irréguliers sont listés au lexique.
 - **La personne du récit** : `tu`, `vous` ou `il` pour le personnage ; une case `{nom:x}` dont `x` est le personnage rend le bon pronom et accorde le verbe.

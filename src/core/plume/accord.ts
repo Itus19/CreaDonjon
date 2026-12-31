@@ -175,6 +175,18 @@ export const pronom = (x: Accordable): string | null => x.personne ?? (PRONOMS[x
  */
 export const auNeutreSiInconnu = (x: Accordable): Accordable => (x.genre === "inconnu" ? { ...x, genre: "n" } : x);
 
+/**
+ * Le pronom devant son verbe (V4-386), avec ce qui l'en sépare : « lui », « te », « vous » (`lui`) ; « le », « la »,
+ * « l' » (`cod`). `suite` : ce que la tournure écrit après. Élidé, il se passe du genre ; sinon un genre inconnu rend `null`.
+ */
+export function complement(op: "lui" | "cod", x: Accordable, suite: string): string | null {
+  const elide = sElide(suite.trimStart());
+  if (x.personne) return x.personne === "tu" ? (elide ? "t'" : "te") : "vous";
+  if (op === "lui") return x.nombre === "p" ? "leur" : "lui";
+  if (x.nombre === "p") return "les";
+  return elide ? "l'" : x.genre === "m" ? "le" : x.genre === "f" ? "la" : null;
+}
+
 // --- le verbe ------------------------------------------------------------------------
 
 export const TEMPS = ["present", "imparfait", "passe"] as const;
@@ -245,7 +257,7 @@ export function conjuguer(verbe: string, temps: Temps, x: Accordable, lexique: L
 
 // --- les cases d'une tournure ----------------------------------------------------------
 
-export const OPERATIONS = ["nom", "il", "le", "un", "de", "a", "adj", "v", "chiffre"] as const;
+export const OPERATIONS = ["nom", "il", "le", "un", "de", "a", "adj", "v", "chiffre", "lui", "cod"] as const;
 /** Une case accordée, « {de:lieu} », « {v.passe:arriver:x} » : ses morceaux ; `null` si elle est mal écrite. */
 export interface CaseAccordee {
   op: (typeof OPERATIONS)[number];
@@ -266,7 +278,7 @@ export function lireLaCase(corps: string): CaseAccordee | null {
 }
 /** Une tournure qui a besoin du genre de quelqu'un ; son symbole doit en avoir une autre, qui s'en passe. */
 export function veutLeGenre(c: CaseAccordee, lexique: Lexique = LEXIQUE): boolean {
-  if (c.op === "il") return true;
+  if (c.op === "il" || c.op === "cod") return true;
   if (c.op === "adj") return lexique.adjectifs[c.mot!] !== c.mot;
   return c.op === "v" && c.temps === "passe" && (/^(?:se |s')/.test(c.mot!) || lexique.verbes[c.mot!]?.etre === true);
 }
@@ -275,8 +287,8 @@ export interface Donnees {
   noms?: Readonly<Record<string, Accordable>>;
   cases?: Readonly<Record<string, string>>;
 }
-/** Le texte d'une case accordée. `null` : la tournure ne convient pas, la grammaire en prend une autre. */
-export function accorder(corps: string, d: Donnees, lexique: Lexique = LEXIQUE): string | null {
+/** Le texte d'une case accordée ; `suite`, ce qui la suit. `null` : la tournure ne convient pas, la grammaire en prend une autre. */
+export function accorder(corps: string, d: Donnees, lexique: Lexique = LEXIQUE, suite = ""): string | null {
   const c = lireLaCase(corps);
   if (!c) return null;
   if (c.op === "chiffre") {
@@ -298,6 +310,9 @@ export function accorder(corps: string, d: Donnees, lexique: Lexique = LEXIQUE):
       return avecDe(x);
     case "a":
       return avecA(x);
+    case "lui":
+    case "cod":
+      return complement(c.op, x, suite);
     case "adj":
       return Object.hasOwn(lexique.adjectifs, c.mot!) ? accorderLAdjectif(c.mot!, lexique.adjectifs[c.mot!]!, x.genre, x.nombre) : null;
     case "v":

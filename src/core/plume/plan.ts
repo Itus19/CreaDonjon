@@ -190,6 +190,20 @@ export function attaqueDe(phrase: string, noms: readonly string[] = []): string 
   return MEME_ATTAQUE[mot] ?? mot;
 }
 
+/** Les mots qui s'entendent : cinq lettres ou plus, ramenés à leur racine, et « coup ». Un nom repris n'en est pas un. */
+const PETITS_MOTS = new Set(["contre", "encore", "presque", "quand", "comme", "cette", "autre", "avant", "après", "juste", "toute", "aussi", "alors"]);
+function motsForts(texte: string, noms: readonly string[]): string[] {
+  const sans = noms.reduce((t, n) => (n === "" ? t : t.replaceAll(n.toLocaleLowerCase("fr"), " ")), texte.toLocaleLowerCase("fr"));
+  return (sans.match(/\p{L}+/gu) ?? []).filter((m) => m === "coup" || (m.length >= 5 && !PETITS_MOTS.has(m))).map((m) => m.slice(0, 6));
+}
+/** V4-386 : ce que la phrase redit du tour ; se redire elle-même (« le coup… le coup… », deux deux-points) pèse double. */
+export function redites(dejaEcrites: readonly string[], phrase: string, noms: readonly string[]): number {
+  const forts = motsForts(phrase, noms);
+  const lus = new Set(dejaEcrites.flatMap((p) => motsForts(p, noms)));
+  const deuxPoints = phrase.split(/[.!?]/).some((p) => p.split(" : ").length > 2);
+  return forts.reduce((n, m, i) => n + (forts.indexOf(m) < i ? 2 : lus.has(m) ? 1 : 0), deuxPoints ? 2 : 0);
+}
+
 const mots = (s: string) => s.match(/[\p{L}\p{N}]+(?:[-·][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 const LONGUE = 20;
 const COURTE = 12;
