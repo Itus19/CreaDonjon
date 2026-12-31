@@ -2039,7 +2039,7 @@ async function appliquerLeTour(
     }
     // V4-274 — les vies des gens d'ici : ce que le personnage leur a fait, et qui il rencontre.
     try {
-      scene = await suivreLesVies(supabase, { worldId: ctx.worldId, pcEntityId: params.entityId, scene, actes: { actes: actesVus, trade: record.detail.trade, service: record.detail.service, derobes: derobesDuTour } });
+      scene = await suivreLesVies(supabase, { worldId: ctx.worldId, pcEntityId: params.entityId, scene, interlocuteur: echange?.npcId ?? null, actes: { actes: actesVus, trade: record.detail.trade, service: record.detail.service, derobes: derobesDuTour } });
     } catch (e) {
       // Le tour passe d'abord : la rencontre se notera au suivant.
       console.error("Vies des gens non suivies", e);

@@ -225,10 +225,10 @@ export function poserLaVie(
 /** V4-274 — le lieu, tel que les vies suivies l'ont laissé : qui n'y travaille plus, qui n'est plus en ville. */
 function avecLesVies(life: SceneLife, scene: SceneState): SceneLife {
   if (!scene.vies && !life.workers.some((w) => w.lost)) return life;
-  const siens = new Set([...life.workers.map((w) => w.entityId), ...life.agenda.flatMap((l) => ("entityId" in l.who ? [l.who.entityId] : []))]);
+  const siens = new Set([...(scene.vies?.gens ?? []).filter((v) => v.lieu === life.locationId).map((v) => v.id), ...life.workers.map((w) => w.entityId), ...life.agenda.flatMap((l) => ("entityId" in l.who ? [l.who.entityId] : []))]);
   const etats = agendaDesVies(scene.vies, enHeures(scene.time), siens);
   // Les états d'abord : une personne qui a quitté la ville ne vient pas à son rendez-vous.
-  return { ...life, workers: travailleursApres(life.workers, scene.vies), agenda: [...etats, ...life.agenda.filter((l) => !vientDuFil(l))].slice(0, AGENDA_KEPT) };
+  return { ...life, workers: travailleursApres(life.workers, scene.vies, life.locationId), agenda: [...etats, ...life.agenda.filter((l) => !vientDuFil(l))].slice(0, AGENDA_KEPT) };
 }
 
 /** V4-274 — les vies de la ville viennent d'avancer : la présence suit, sans qu'on voie personne sortir. */
@@ -510,8 +510,12 @@ export function conditionDuPnj(life: SceneLife, day: number, f: Omit<FicheDeCond
     ...ageDeCondition(f.age, place?.people ?? null, life),
   };
   const condition = conditionDe(personne, life.settlement);
-  // V4-274 : sa vie a avancé depuis la rencontre ; ce qu'elle est devenue l'emporte sur la photographie.
-  const vie = vies?.gens.find((v) => v.id === f.entityId);
+  return apresSaVie({ personne, condition }, f.entityId, life, vies);
+}
+
+/** V4-274 : sa vie a avancé depuis la rencontre ; ce qu'elle est devenue l'emporte sur la photographie. */
+function apresSaVie({ personne, condition }: { personne: PersonneDeCondition; condition: Condition }, id: string, life: SceneLife, vies: ViesSuivies | undefined): { personne: PersonneDeCondition; condition: Condition } {
+  const vie = vies?.gens.find((v) => v.id === id);
   if (!vie) return { personne, condition };
   const etat = filDe(vie, vie.depuis, { ville: life.settlement, maux: [] }).etat;
   return { personne: { ...personne, archetype: etat.metier ?? personne.archetype }, condition: conditionDuFil(condition, etat) };
@@ -524,7 +528,7 @@ export function rangDuPresent(scene: SceneState, p: { id: string; archetype: str
   const graine = graineCalculee(p.id);
   const place = graine === null ? undefined : attachesDuLieu(life, scene.time.day).find((o) => o.seed === graine);
   const calculee = place ? personneDuLieu(place, life) : { seed: graine ?? 0, archetype: p.archetype };
-  const { personne, condition } = graine === null ? conditionDuPnj(life, scene.time.day, { entityId: p.id, age: null, archetype: p.archetype }, scene.vies) : { personne: calculee, condition: conditionDe(calculee, life.settlement) };
+  const { personne, condition } = graine === null ? conditionDuPnj(life, scene.time.day, { entityId: p.id, age: null, archetype: p.archetype }, scene.vies) : apresSaVie({ personne: calculee, condition: conditionDe(calculee, life.settlement) }, p.id, life, scene.vies);
   const { aisance } = condition;
   return { classe: classeDeLaPersonne(personneDeSociete(personne, life.settlement), aisance), aisance, archetype: personne.archetype };
 }
@@ -546,7 +550,7 @@ export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (Fic
     .filter((o) => !o.entityId && vus.has(occupantId(o)))
     .map((o) => {
       const personne = { ...personneDuLieu(o, life), enManque: enManque.has(occupantId(o)) };
-      return { name: vus.get(occupantId(o)) || occupantLabel(o), personne, condition: conditionDe(personne, life.settlement), psyche: psycheCalculee(o.seed) };
+      return { name: vus.get(occupantId(o)) || occupantLabel(o), ...apresSaVie({ personne, condition: conditionDe(personne, life.settlement) }, occupantId(o), life, scene.vies), psyche: psycheCalculee(o.seed) };
     });
   const duWiki = pnj.map((f) => ({ name: f.name, psyche: f.psyche, ...conditionDuPnj(life, scene.time.day, { ...f, enManque: enManque.has(f.entityId) }, scene.vies) }));
   return [...duWiki, ...calcules]
@@ -956,6 +960,15 @@ export function archetypeCalcule(scene: SceneState, seed: number): string | null
   return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
 }
 
+/** V4-274 — une personne calculée que l'on retrouvera à sa place (qui tient le lieu, qui y travaille, qui y a ses habitudes), et sa condition ; `null` : de passage, ou pas d'ici. */
+export function personneQuiReste(scene: SceneState, id: string): { personne: PersonneDeCondition; condition: Condition } | null {
+  const life = scene.life;
+  const o = life && life.locationId === scene.locationId ? attachesDuLieu(life, scene.time.day).find((x) => !x.entityId && occupantId(x) === id) : undefined;
+  if (!life || !o || !(o.role === "head" || o.role === "staff" || o.role === "regular")) return null;
+  const personne = personneDuLieu(o, life);
+  return { personne, condition: conditionDe(personne, life.settlement) };
+}
+
 /** Les gens attachés au lieu de la scène aujourd'hui, avec leur peuple et leur archétype (V4-45) ; vide sans vie du lieu. */
 export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
@@ -989,6 +1002,8 @@ export function ancrerPersonneCalculee(scene: SceneState, params: { sketchId: st
       workers: [...life.workers.filter((w) => w.entityId !== params.entityId), { entityId: params.entityId, seed }],
       computed: life.computed.map((c) => (c.id === params.sketchId ? { ...c, id: params.entityId } : c)),
     },
+    // V4-274 : la vie que la partie lui suivait devient celle de sa page ; son nom se lira au tour suivant.
+    ...(scene.vies ? { vies: { ...scene.vies, gens: scene.vies.gens.map((v) => (v.id === params.sketchId ? { ...v, id: params.entityId, lieu: undefined } : v)) } } : {}),
   };
 }
 

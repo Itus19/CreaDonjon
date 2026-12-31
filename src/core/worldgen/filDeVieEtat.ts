@@ -60,6 +60,10 @@ export type EtatDeVie = z.infer<typeof zEtatDeVie>;
 export const zVieSuivie = z.object({
   id: zCle,
   nom: z.string().min(1).max(160),
+  /** Une personne calculée, connue sans son nom : `nom` porte ce que l'on voit d'elle. */
+  sansNom: z.literal(true).optional(),
+  /** Le lieu d'une personne sans page (`calc-<graine>`) : sa place n'existe que là. */
+  lieu: zCle.optional(),
   /** La page de sa ville. */
   ville: zCle,
   seed: z.number().int().min(0).max(0xffffffff),

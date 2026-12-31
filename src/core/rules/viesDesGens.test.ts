@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
+import { direLeFaitDeVie, nomDeLaVie } from "../../i18n/filDeVieFr";
 import type { VieSuivie } from "../worldgen/filDeVieEtat";
 import { attachedPeople } from "../worldgen/occupants";
 import { emptyScene, enterScene, zSceneState, type SceneState } from "./scene";
-import { conditionDuPnj, poserLaVie, presenceApresLesVies } from "./sceneLife";
-import { avancerLesVies, gestesDuTourSurLesVies, mauxDeLaVille, peserSurLesVies, rencontrer, secretDesVies, VIES_VIDES } from "./viesDesGens";
+import { ancrerPersonneCalculee, conditionDuPnj, poserLaVie, presenceApresLesVies } from "./sceneLife";
+import { avancerLesVies, gestesDuTourSurLesVies, mauxDeLaVille, nommerLesVies, peserSurLesVies, rencontrer, secretDesVies, VIES_VIDES } from "./viesDesGens";
 
 const SITE = "v-1";
 const AUBERGE = "auberge";
@@ -21,7 +22,7 @@ function scene(gens: number, vies = true): SceneState {
   s = poserLaVie(s, { placeType: "inn", settlement: ville(), workers: Array.from({ length: gens }, (_, k) => ({ entityId: id(k + 1) })), cityId: "ville" });
   return { ...s, visitesDesVilles: { [SITE]: { quand: QUAND, population: 8_000, maitre: "Personne", famine: false, malade: false, murailles: false, fleaux: [] } }, ...(vies ? { vies: VIES_VIDES } : {}) };
 }
-const avec = (s: SceneState, k: number, plus: Partial<VieSuivie>): SceneState => ({ ...s, vies: { ...s.vies!, gens: s.vies!.gens.map((v) => (v.id === id(k) ? { ...v, ...plus } : v)) } });
+const avecVie = (s: SceneState, qui: string, plus: Partial<VieSuivie>): SceneState => ({ ...s, vies: { ...s.vies!, gens: s.vies!.gens.map((v) => (v.id === qui ? { ...v, ...plus } : v)) } });
 const revenir = (s: SceneState, saisons: number, settlement = ville()) => avancerLesVies(s, { ville: "ville", settlement, quand: QUAND + saisons });
 const foule = (n: number) => rencontrer(scene(1), Array.from({ length: n }, (_, k) => fiche(k + 1)));
 
@@ -62,6 +63,47 @@ describe("les vies que la partie suit (V4-274)", () => {
     expect(s.vies!.gens).toHaveLength(40);
     expect(s.vies!.gens.some((v) => v.id === id(1))).toBe(true);
     expect(s.vies!.gens.some((v) => v.id === id(119))).toBe(true);
+  });
+});
+
+describe("une personne sans page, connue par sa seule place", () => {
+  const compter = (s: SceneState) => attachedPeople(ville(), { type: "inn", key: AUBERGE }, 10, s.life!.workers);
+  const cuisine = compter(scene(0)).find((o) => o.role === "head")!;
+  const calc = `calc-${cuisine.seed}`;
+  const connue = () => rencontrer(scene(0), [{ entityId: calc, name: "aubergiste, d'âge mûr", age: null, archetype: null, psyche: PSYCHE }]);
+
+  it("on lui a parlé : elle entre, avec son lieu ; quelqu'un de passage n'entre pas", () => {
+    expect(connue().vies!.gens[0]).toMatchObject({ id: calc, seed: cuisine.seed, lieu: AUBERGE, sansNom: true });
+    expect(rencontrer(scene(0), [{ ...fiche(1), entityId: "calc-12345" }]).vies!.gens).toEqual([]);
+  });
+
+  it("partie, sa place est reprise par quelqu'un d'autre ; ailleurs, rien ne bouge", () => {
+    const s = connue();
+    const parti = presenceApresLesVies(avecVie(s, calc, { depart: { ...s.vies!.gens[0]!.depart, absente: "left" } }));
+    expect(compter(parti).some((o) => o.seed === cuisine.seed)).toBe(false);
+    expect(compter(parti)).toHaveLength(compter(s).length);
+    const ailleurs = avecVie(parti, calc, { lieu: "forge" });
+    expect(presenceApresLesVies(ailleurs).life!.workers).toEqual([]);
+  });
+
+  it("ruinée, on la croise encore, sans page et sans place", () => {
+    const s = connue();
+    const apres = presenceApresLesVies(avecVie(s, calc, { depart: { ...s.vies!.gens[0]!.depart, metier: "journalier" }, faits: [{ saison: QUAND, quoi: "ruin", cause: "you", dit: false }] }));
+    const elle = compter(apres).find((o) => o.seed === cuisine.seed)!;
+    expect(elle.role).toBe("regular");
+    expect(elle.entityId).toBeUndefined();
+  });
+
+  it("quand elle dit qui elle est, sa vie passe à sa page, puis prend son nom", () => {
+    const ancree = ancrerPersonneCalculee(connue(), { sketchId: calc, entityId: id(9) });
+    expect(ancree.vies!.gens).toHaveLength(1);
+    expect(ancree.vies!.gens[0]).toMatchObject({ id: id(9), sansNom: true });
+    const nommee = nommerLesVies(ancree, new Map([[id(9), "Odile Ferrant"]])).vies!.gens[0]!;
+    expect([nommee.nom, nommee.sansNom, nommee.lieu]).toEqual(["Odile Ferrant", undefined, undefined]);
+  });
+
+  it("sans son nom, la nouvelle dit qui l'on a vu", () => {
+    expect(direLeFaitDeVie(nomDeLaVie(connue().vies!.gens[0]!), { quoi: "departure", cause: "poverty" }, { toit: "rent", absente: "left" })).toBe("Une personne que tu connais (aubergiste, d'âge mûr) a quitté la ville, faute d'argent.");
   });
 });
 
@@ -112,7 +154,7 @@ describe("le retour en ville", () => {
 
   it("qui est parti n'est plus au comptoir, et quelqu'un d'autre a pris sa place", () => {
     const s = rencontrer(scene(1), [fiche(1)]);
-    const parti = presenceApresLesVies(avec(s, 1, { depart: { ...s.vies!.gens[0]!.depart, absente: "left" } }));
+    const parti = presenceApresLesVies(avecVie(s, id(1), { depart: { ...s.vies!.gens[0]!.depart, absente: "left" } }));
     expect(parti.present.some((p) => p.entityId === id(1))).toBe(false);
     expect(parti.life!.workers[0]!.lost).toBe("gone");
     const aLAuberge = (x: SceneState) => attachedPeople(ville(), { type: "inn", key: AUBERGE }, 10, x.life!.workers);

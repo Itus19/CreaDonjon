@@ -21,8 +21,15 @@ const PARCE_QUE: Readonly<Record<CauseDeVie, string>> = {
 };
 const avec = (phrase: string, cause: CauseDeVie): string => `${phrase}${PARCE_QUE[cause] ? `, ${PARCE_QUE[cause]}` : ""}.`;
 
+/** Comment on parle de cette personne : son nom, ou ce que l'on a vu d'elle. */
+export const nomDeLaVie = (v: { nom: string; sansNom?: true }): string => (v.sansNom ? `une personne que tu connais (${v.nom})` : v.nom);
+
 /** Ce qui est arrivé, en une phrase ; `null` : cela ne se dit pas à qui joue. */
 export function direLeFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause">, etat: Pick<EtatDeVie, "toit" | "absente">): string | null {
+  const phrase = leFaitDeVie(nom, f, etat);
+  return phrase === null ? null : phrase.charAt(0).toUpperCase() + phrase.slice(1);
+}
+function leFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause">, etat: Pick<EtatDeVie, "toit" | "absente">): string | null {
   switch (f.quoi) {
     case "death":
       return f.cause === "age" ? `La vieillesse a emporté ${nom}.` : f.cause === "hunger" ? `La faim a emporté ${nom}.` : `La maladie a emporté ${nom}.`;

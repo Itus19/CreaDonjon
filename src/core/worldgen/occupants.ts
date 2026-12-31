@@ -485,7 +485,7 @@ export function attachedPeople(settlement: SettlementBlockData, place: OccupantP
     people.push(personFrom(settlement, "regular", rank, placeDe(deriveSeed(city, here, "regular", rank)), { trade: null, archetype: null, pool: template.regulars.pool }, { [template.kind]: here }));
   }
   for (const w of tous) {
-    if (w.lost === "regular") people.push({ ...personFrom(settlement, "regular", 0, w.seed ?? deriveSeed(city, "personne", w.entityId), { trade: null, archetype: "journalier" }, { [template.kind]: here }), entityId: w.entityId });
+    if (w.lost === "regular") people.push({ ...personFrom(settlement, "regular", 0, w.seed ?? deriveSeed(city, "personne", w.entityId), { trade: null, archetype: "journalier" }, { [template.kind]: here }), ...(/^calc-/.test(w.entityId) ? {} : { entityId: w.entityId }) });
   }
 
   const visitors: { role: "lodger" | "passing"; count: number; maxDays: number; pool: ArchetypePool; places: Partial<Record<PlaceKind, string>> }[] = [

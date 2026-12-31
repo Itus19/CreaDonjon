@@ -1,13 +1,13 @@
 import { aPlat } from "../psyche/gestesDuTour";
 import type { DeedGravity, DeedKind } from "../reputation/natures";
-import { direLeFaitDeVie, phraseDuFil } from "../../i18n/filDeVieFr";
+import { direLeFaitDeVie, nomDeLaVie, phraseDuFil } from "../../i18n/filDeVieFr";
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { conditionDe, ligneRouge, PENTES, type PsycheDeCondition } from "../worldgen/condition";
 import { departDuFil, estCache, filDe, poidsDuFait, type FaitDeVie } from "../worldgen/filDeVie";
 import { FAITS_GARDES, VIES_PAR_PARTIE, VIES_PAR_VILLE, type GesteSurUneVie, type Mal, type VieSuivie, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { nEstPlusLa } from "../worldgen/viesDansLeLieu";
 import type { SceneState } from "./scene";
-import { conditionDuPnj, villeDeLaScene, type FicheDeCondition } from "./sceneLife";
+import { conditionDuPnj, graineCalculee, personneQuiReste, villeDeLaScene, type FicheDeCondition } from "./sceneLife";
 
 /**
  * V4-274 (specs/vie-du-monde.md §20) — les vies que la partie suit : qui y
@@ -58,13 +58,18 @@ export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition
   const nouvelles = fiches
     .filter((f) => !connus.has(f.entityId) && !suivis.has(f.entityId))
     .flatMap((f): VieSuivie[] => {
-      const { personne, condition } = conditionDuPnj(life, scene.time.day, f);
+      // Une personne sans page n'est suivie que si on la retrouvera à sa place.
+      const sansPage = graineCalculee(f.entityId) !== null;
+      const lue = sansPage ? personneQuiReste(scene, f.entityId) : conditionDuPnj(life, scene.time.day, f);
+      if (!lue) return [];
+      const { personne, condition } = lue;
       const figee = condition.statut === "enslaved" || personne.archetype === null || personne.archetype === "voyageur";
       const ordinaire = departDuFil(conditionDe(personne, sansFamine(life.settlement)), personne.archetype);
       const psyche = psycheUtile(f.psyche);
       return [{
         id: f.entityId,
         nom: f.name.slice(0, 160) || "Cette personne",
+        ...(sansPage ? { sansNom: true as const, lieu: life.locationId } : {}),
         ville,
         seed: personne.seed,
         ...(personne.chef ? { chef: true as const } : {}),
@@ -81,6 +86,13 @@ export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition
       }];
     });
   return nouvelles.length === 0 ? scene : { ...scene, vies: { ...vies, gens: dansLesPlafonds([...vies.gens, ...nouvelles], ville) } };
+}
+
+/** Des personnes connues sans leur nom ont maintenant une page : la suite se dira avec lui. */
+export function nommerLesVies(scene: SceneState, noms: ReadonlyMap<string, string>): SceneState {
+  const { vies } = scene;
+  if (!vies?.gens.some((v) => v.sansNom && noms.has(v.id))) return scene;
+  return { ...scene, vies: { ...vies, gens: vies.gens.map((v) => (v.sansNom && noms.has(v.id) ? { ...v, nom: noms.get(v.id)!.slice(0, 160) || v.nom, sansNom: undefined } : v)) } };
 }
 
 /** Au-delà des plafonds, les vies les moins récentes redeviennent calculées ; jamais celles de qui est mort ou loin, qui reviendrait par oubli. */
@@ -210,8 +222,8 @@ export function avancerLesVies(scene: SceneState, p: { ville: string; settlement
     const fil = filDe(v, p.quand, { ville: p.settlement, maux });
     // Les gestes et la mort en jeu comptent déjà dans le départ ; un fait par genre suffit à raconter une absence.
     const lourds = [...fil.faits].sort((a, b) => poidsDuFait(b) - poidsDuFait(a) || b.saison - a.saison);
-    const dit = lourds.find((f) => !estCache(f) && poidsDuFait(f) >= 2 && !(f.quoi === "departure" && fil.etat.absente === null) && direLeFaitDeVie(v.nom, f, fil.etat) !== null);
-    if (dit) nouvelles.push({ v, f: dit, phrase: direLeFaitDeVie(v.nom, dit, fil.etat)! });
+    const dit = lourds.find((f) => !estCache(f) && poidsDuFait(f) >= 2 && !(f.quoi === "departure" && fil.etat.absente === null) && direLeFaitDeVie(nomDeLaVie(v), f, fil.etat) !== null);
+    if (dit) nouvelles.push({ v, f: dit, phrase: direLeFaitDeVie(nomDeLaVie(v), dit, fil.etat)! });
     const faits = [...v.faits, ...fil.faits.map((f) => ({ saison: f.saison, quoi: f.quoi, cause: f.cause, dit: false }))];
     return { ...v, ...age, depuis: p.quand, depart: fil.etat, gestes: [], faits: faits.slice(-FAITS_GARDES), ...(fil.aidee || v.aidee ? { aidee: true as const } : {}) };
   });
