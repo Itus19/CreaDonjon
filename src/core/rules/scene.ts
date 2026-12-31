@@ -56,6 +56,7 @@ import {
   type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
   CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
+import { zIntimeEnScene, type IntimeEnScene } from "../psyche/avances";
 import { BLESSURES_MAX, zBlessureLaissee, type BlessureLaissee } from "../plume/anatomie";
 import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
@@ -281,6 +282,8 @@ export interface SceneState {
   betes?: BetesDeLaScene;
   /** V4-390 : les corps et les blessures graves que les combats ont laissés, pour les décrire quand on les revoit. */
   blessures?: BlessureLaissee[];
+  /** V4-388 : la nuit ouverte, l'avance qui attend une réponse, les refus du jour. Facultatif, sans changer `__v`. */
+  intime?: IntimeEnScene;
   /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
   carcasses?: Carcasse[];
   /** V4-77 : le pays où chaque personnage a commencé ; il en reconnaît les plantes communes. Facultatif, sans changer `__v`. */
@@ -834,6 +837,7 @@ export const zSceneState = z.object({
   marcheNoirCherche: zRechercheDuMarcheNoir.optional(),
   betes: zBetesDeLaScene.optional(),
   blessures: z.array(zBlessureLaissee).max(BLESSURES_MAX).optional(),
+  intime: zIntimeEnScene.optional(),
   carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
   terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
   room: z

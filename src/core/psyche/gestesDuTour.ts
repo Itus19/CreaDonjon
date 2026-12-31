@@ -5,7 +5,6 @@ import type { Skill } from "../rules/abilities";
 import { RESSENTIS_PAR_TOUR, type RessentiPropose } from "./ressentiDuGeste";
 import {
   ENTREPRENDRE_FR,
-  GESTES_DU_PERSONNAGE,
   GESTES_FR,
   MOTS_SACRES_FR,
   OBJET_PAR_DEFAUT_FR,
@@ -29,8 +28,8 @@ import {
  * sûr. Module PUR.
  */
 
-export interface GesteLu {
-  geste: GesteDuPersonnage;
+export interface GesteLu<G extends string = GesteDuPersonnage> {
+  geste: G;
   /** Ce que la phrase dit rendre, offrir ou voler, à la deuxième personne (« sa bourse »). */
   objet: string | null;
   /** Où commence la suite du verbe, et où finit la proposition, dans la phrase. */
@@ -65,21 +64,6 @@ export const PAS_ENCORE = new RegExp(`${AVANT_JE}(?:${PAS_ENCORE_FR.map(echapper
 export const AUTRE_SUJET = /^(?:il|elle|on|tu|nous|vous|ils|elles|qui|que|qu'|ce|c')(?![\p{L}-])/u;
 export const ENTREPRENDRE = `(?:${ENTREPRENDRE_FR.map(echapper).join("|")})\\s*`;
 
-interface Forme {
-  geste: GesteDuPersonnage;
-  terme: TermeDeGeste;
-}
-const formes = (cle: "present" | "infinitif"): { regle: string; par: Map<string, Forme> } => {
-  const par = new Map(GESTES_DU_PERSONNAGE.flatMap((geste) => GESTES_FR[geste].termes.map((terme) => [terme[cle], { geste, terme }] as const)));
-  return { regle: alternative([...par.keys()]), par };
-};
-const PRESENT = formes("present");
-const INFINITIF = formes("infinitif");
-/** « (je) lui rends » ; « (je) vais lui rendre ». Rien d'autre que des pronoms entre « je » et le verbe : « ne » l'arrête. */
-const VERBE = new RegExp(`^(?:(?<c1>${CLITIQUES})(?<present>${PRESENT.regle})|${ENTREPRENDRE}(?<c2>${CLITIQUES})(?<infinitif>${INFINITIF.regle}))`, "u");
-/** « Rendre sa bourse à Bram », en tête de phrase. */
-const VERBE_NU = new RegExp(`^(?<c2>${CLITIQUES})(?<infinitif>${INFINITIF.regle})`, "u");
-
 const DETERMINANT = /^(?:\s*)((?:le|la|les|un|une|des|du|sa|son|ses|ma|mon|mes|leur|leurs|cette|ce|cet|ces|toutes?|tous)\s+|l'\s*)/u;
 /** Ce qui ferme le groupe : « sa bourse | à Bram », « la bague | de Mira » reste « la bague ». */
 const FIN_D_OBJET = /\s+(?:a|au|aux|de|du|des|d'|avec|sans|pour|sur|sous|dans|en|et|devant|discretement|vers|qui|que|tout|toute|apres|avant|par)(?:\s|$)|\s+[dq]'/u;
@@ -110,11 +94,41 @@ function pronomDe(clitiques: string, suite: string, sorte: "indirect" | "tous"):
   return null;
 }
 
-/** Les gestes qu'annonce la phrase, dans l'ordre ; deux au plus. */
-export function lireLesGestes(phrase: string): GesteLu[] {
+/** Un lexique fermé : pour chaque geste, ses termes et le pronom qui désigne la personne. */
+export type LexiqueDeGestes<G extends string> = Readonly<Record<G, { termes: readonly TermeDeGeste[]; pronom: "indirect" | "tous" }>>;
+
+/** V4-388 : la même lecture prudente pour plusieurs lexiques, celui des gestes ordinaires et celui de l'intime. */
+export function lecteurDeGestes<G extends string>(lexique: LexiqueDeGestes<G>): (phrase: string) => GesteLu<G>[] {
+  const formes = (cle: "present" | "infinitif") => {
+    const par = new Map((Object.keys(lexique) as G[]).flatMap((geste) => lexique[geste].termes.map((terme) => [terme[cle], { geste, terme }] as const)));
+    return { regle: alternative([...par.keys()]), par };
+  };
+  const present = formes("present");
+  const infinitif = formes("infinitif");
+  return (phrase) =>
+    lire(phrase, {
+      lexique,
+      present: present.par,
+      infinitif: infinitif.par,
+      // « (je) lui rends » ; « (je) vais lui rendre ». Rien d'autre que des pronoms entre « je » et le verbe : « ne » l'arrête.
+      verbe: new RegExp(`^(?:(?<c1>${CLITIQUES})(?<present>${present.regle})|${ENTREPRENDRE}(?<c2>${CLITIQUES})(?<infinitif>${infinitif.regle}))`, "u"),
+      // « Rendre sa bourse à Bram », en tête de phrase.
+      verbeNu: new RegExp(`^(?<c2>${CLITIQUES})(?<infinitif>${infinitif.regle})`, "u"),
+    });
+}
+
+interface Lecteur<G extends string> {
+  lexique: LexiqueDeGestes<G>;
+  present: ReadonlyMap<string, { geste: G; terme: TermeDeGeste }>;
+  infinitif: ReadonlyMap<string, { geste: G; terme: TermeDeGeste }>;
+  verbe: RegExp;
+  verbeNu: RegExp;
+}
+
+function lire<G extends string>(phrase: string, l: Lecteur<G>): GesteLu<G>[] {
   const originale = phrase.normalize("NFC");
   const plate = sansParoles(aPlat(originale));
-  const lus: GesteLu[] = [];
+  const lus: GesteLu<G>[] = [];
   for (const p of plate.matchAll(/[^.!?;…\n]+[.!?;…\n]*/gu)) {
     // Une question ne fait rien.
     if (p[0].includes("?")) continue;
@@ -132,24 +146,27 @@ export function lireLesGestes(phrase: string): GesteLu[] {
         corps = sujet.index + sujet[0].length;
       } else if (AUTRE_SUJET.test(segment.trimStart())) je = false;
       const corpsTexte = segment.slice(corps);
-      const v = je ? VERBE.exec(corpsTexte) : premiere ? VERBE_NU.exec(corpsTexte) : null;
+      const v = je ? l.verbe.exec(corpsTexte) : premiere ? l.verbeNu.exec(corpsTexte) : null;
       if (!je && v) je = true;
       premiere = false;
       if (!v) continue;
       const { c1, present, c2, infinitif } = v.groups!;
-      const forme = present !== undefined ? PRESENT.par.get(present) : INFINITIF.par.get(infinitif!);
+      const forme = present !== undefined ? l.present.get(present) : l.infinitif.get(infinitif!);
       if (!forme) continue;
       const suite = corpsTexte.slice(v[0].length);
       const { geste, terme } = forme;
       if (terme.sauf?.some((x) => suite.trimStart().startsWith(x))) continue;
       if (terme.sacre && !new RegExp(`(?<!\\p{L})(?:${alternative(MOTS_SACRES_FR)})`, "u").test(suite)) continue;
       const debut = base + corps + v[0].length;
-      if (lus.some((l) => l.geste === geste)) continue;
-      lus.push({ geste, objet: objetDe(originale.slice(debut, debut + suite.length), suite), debut, fin: debut + suite.length, pronom: pronomDe(c1 ?? c2 ?? "", suite, GESTES_FR[geste].pronom) });
+      if (lus.some((x) => x.geste === geste)) continue;
+      lus.push({ geste, objet: objetDe(originale.slice(debut, debut + suite.length), suite), debut, fin: debut + suite.length, pronom: pronomDe(c1 ?? c2 ?? "", suite, l.lexique[geste].pronom) });
     }
   }
   return lus.slice(0, 2);
 }
+
+/** Les gestes qu'annonce la phrase, dans l'ordre ; deux au plus. */
+export const lireLesGestes = lecteurDeGestes(GESTES_FR);
 
 export type IssueDuJet = "reussi" | "rate" | null;
 
@@ -193,16 +210,25 @@ export interface GesteDuTour {
 }
 
 function viser(g: GesteLu, s: SituationDuGeste): string[] {
-  const noms = s.presents.flatMap((p) => p.noms.map((name) => ({ id: p.id, name })));
-  const phrase = s.phrase.normalize("NFC");
-  const nomme = npcNomme(phrase.slice(g.debut, g.fin), noms);
+  const nomme = quiEstNomme(g, s);
   if (nomme) return [nomme];
   if (GESTES_FR[g.geste].test && s.jet?.cibleId && s.presents.some((p) => p.id === s.jet!.cibleId)) return [s.jet.cibleId];
   // Qui s'excuse le fait devant quelqu'un ; tout autre geste sans nom ni pronom vise peut-être une chose.
   if (g.pronom === null && g.geste !== "excuser" && !(g.geste === "offrir" && s.don)) return [];
+  return parLePronom(g, s);
+}
+
+type Regard = Pick<SituationDuGeste, "phrase" | "precedentes"> & { presents: readonly Pick<TemoinDuGeste, "id" | "noms">[] };
+const nomsDe = (s: Regard) => s.presents.flatMap((p) => p.noms.map((name) => ({ id: p.id, name })));
+
+/** La personne que la suite du verbe nomme ; `null` : personne. */
+export const quiEstNomme = (g: Pick<GesteLu, "debut" | "fin">, s: Regard): string | null => npcNomme(s.phrase.normalize("NFC").slice(g.debut, g.fin), nomsDe(s));
+
+/** Qui reprend « lui », « les » : la dernière personne nommée, sinon la seule qui soit là. */
+export function parLePronom(g: Pick<GesteLu, "debut" | "pronom">, s: Regard): string[] {
   if (g.pronom === "plusieurs") return s.presents.map((p) => p.id);
-  for (const avant of [phrase.slice(0, g.debut), ...s.precedentes]) {
-    const dernier = dernierNomme(avant, noms);
+  for (const avant of [s.phrase.normalize("NFC").slice(0, g.debut), ...s.precedentes]) {
+    const dernier = dernierNomme(avant, nomsDe(s));
     if (dernier) return [dernier];
   }
   return s.presents.length === 1 ? [s.presents[0]!.id] : [];

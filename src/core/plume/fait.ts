@@ -27,6 +27,8 @@ export const CIRCONSTANCES = ["plein_soleil", "piege_declenche", "a_terre",
   "tir", "sort", "pare", "abri", "bouclier", "armure", "saigne", "deja_blesse", "a_zero", "mort", "allie", "retenu",
   /** La route (V4-315). */
   "en_mer",
+  /** L'intime (V4-388) : le geste vient de l'autre et attend une réponse ; le personnage a répondu à ce geste ; il arrête. */
+  "propose", "repond", "arrete",
   /** Le repos (V4-315) : pris en chemin, à la belle étoile. */
   "dehors"] as const;
 export type Circonstance = (typeof CIRCONSTANCES)[number];
@@ -71,6 +73,8 @@ export const MESURES = Object.keys(COURTES) as Mesure[];
 export interface CorpsDuFait {
   acteur?: Ref;
   cible?: Ref;
+  /** Une troisième personne prise dans le même fait (V4-388). */
+  autre?: Ref;
   /** Une compétence, une arme, un sort, un geste. */
   moyen?: { cle: string; nom: string };
   issue?: Issue;
@@ -142,6 +146,7 @@ const zRange = z.object({
       p: z.number().int().optional(),
       a: z.number().int().optional(),
       c: z.number().int().optional(),
+      b: z.number().int().optional(),
       m: z.tuple([z.string(), z.string()]).optional(),
       i: z.enum(ISSUES).optional(),
       n: z.record(z.string(), z.number()).optional(),
@@ -188,7 +193,7 @@ export function rangerLesFaits(types: readonly FaitNarrable[], phrases: readonly
     gardes.push(t.id);
     const n = t.mesures ? (sansVide(Object.fromEntries(MESURES.map((m) => [COURTES[m], t.mesures![m]]))) as Record<string, number>) : undefined;
     return sansVide({
-      s: t.sorte, p, a: personne(t.acteur), c: personne(t.cible), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
+      s: t.sorte, p, a: personne(t.acteur), c: personne(t.cible), b: personne(t.autre), m: t.moyen ? ([t.moyen.cle, t.moyen.nom] as [string, string]) : undefined, i: t.issue, n,
       l: t.lien ? ([t.lien.vers, t.lien.sorte] as [string, NonNullable<FaitNarrable["lien"]>["sorte"]]) : undefined,
       o: t.circonstances?.length ? [...t.circonstances] : undefined, h: t.chiffres, e: t.seuil, w: t.sauvegarde,
       // La ligne entière est déjà dans l'événement, au rang `p` : on ne l'écrit pas deux fois (V4-313).
@@ -224,7 +229,7 @@ export function relireLesFaits(brut: unknown): (FaitNarrable & { phrase: number 
     const circonstances = (x.o ?? []).filter((c): c is Circonstance => (CIRCONSTANCES as readonly string[]).includes(c));
     return [
       sansVide({
-        id: String(rang), sorte: x.s, acteur: personne(x.a), cible: personne(x.c), moyen: x.m && { cle: x.m[0], nom: x.m[1] }, issue: x.i,
+        id: String(rang), sorte: x.s, acteur: personne(x.a), cible: personne(x.c), autre: personne(x.b), moyen: x.m && { cle: x.m[0], nom: x.m[1] }, issue: x.i,
         mesures: mesuresRelues(x.n), lien: x.l && { vers: x.l[0], sorte: x.l[1] },
         circonstances: circonstances.length > 0 ? circonstances : undefined, chiffres: x.h, seuil: x.e, sauvegarde: x.w, texte: x.q, phrase: x.p ?? null,
       }),

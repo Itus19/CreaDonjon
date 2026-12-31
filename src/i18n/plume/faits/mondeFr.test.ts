@@ -38,6 +38,8 @@ const DORES: [FaitADire, string][] = [
   [{ sorte: "trafic_vu_denonce" }, "Quelqu'un a vu l'échange, et la garde est prévenue."],
   [{ sorte: "contrebande_saisie", texte: "Sel, Soie" }, "La garde saisit la marchandise interdite : Sel, Soie."],
   [{ sorte: "loi_expliquee", texte: "Le vol coûte une amende." }, "On explique au personnage la loi d'ici. Le vol coûte une amende."],
+  [{ sorte: "intime", texte: "Mira accueille l'avance d'Aube (le baiser)." }, "Mira accueille l'avance d'Aube (le baiser)."],
+  [{ sorte: "intime_jalousie", texte: "Bran a tout vu." }, "Bran a tout vu."],
   [{ sorte: "vie_de_maison", texte: "La maison de Mira réclame 3 po." }, "La maison de Mira réclame 3 po."],
   [{ sorte: "edits_expliques", texte: "Le sel est taxé." }, "On lui dit aussi ce que l'État règle du commerce. Le sel est taxé."],
   [{ sorte: "entendu", acteur: yse, texte: "On a crié au marché." }, "Le personnage surprend ces mots, qu'Ysé dit à d'autres : « On a crié au marché. »"],

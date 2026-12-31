@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOURNURES, TOURNURES_DU_COMBAT, TOURNURES_DU_PERSONNAGE, TOURNURES_DU_TEMPS_LONG } from "@/src/i18n/plume";
+import { TOURNURES, TOURNURES_DE_L_INTIME, TOURNURES_DU_COMBAT, TOURNURES_DU_PERSONNAGE, TOURNURES_DU_TEMPS_LONG } from "@/src/i18n/plume";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
 import { MOTS_EN_SITUATION } from "@/src/i18n/plume/motsEnSituationFr";
 import { REGISTRES_DU_RECIT, type RegistreDuRecit } from "../campaigns/recit";
@@ -10,7 +10,7 @@ import { fait, ref, type FaitNarrable } from "./fait";
 import type { Lot } from "./grammaire";
 import { jouerLEssai } from "./partieDEssai";
 import { longueurVisee } from "./plan";
-import { SYMBOLES, SYMBOLES_DU_COMBAT, SYMBOLES_DU_TEMPS_LONG } from "./symboles";
+import { SYMBOLES, SYMBOLES_DE_L_INTIME, SYMBOLES_DU_COMBAT, SYMBOLES_DU_TEMPS_LONG } from "./symboles";
 import { direLeTempsLong } from "./tempsLong";
 import { verifierLesTournures } from "./verifier";
 
@@ -18,6 +18,7 @@ const TONS = ["apre", "soutenu"] as const;
 const FAMILLES: readonly [readonly Lot<string>[], readonly string[]][] = [
   [TOURNURES, Object.keys(SYMBOLES)],
   [TOURNURES_DU_COMBAT, Object.keys(SYMBOLES_DU_COMBAT)],
+  [TOURNURES_DE_L_INTIME, Object.keys(SYMBOLES_DE_L_INTIME)],
   [TOURNURES_DU_TEMPS_LONG, Object.keys(SYMBOLES_DU_TEMPS_LONG)],
 ];
 /** Ce qui n'a pas de ton à soi : une réplique suit le niveau de langue de qui parle ; une touche prend le ton de ses mots. */

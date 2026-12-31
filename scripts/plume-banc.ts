@@ -7,18 +7,22 @@
 // Lancement :
 //   npm run plume:banc                                   trois cents heures, les vingt situations les plus pauvres
 //   npm run plume:banc -- toutes                         toutes les situations sous leur cible (la commande de V4-314)
-//   npm run plume:banc -- page [fichier.html] [graine] [sobre|apre|soutenu]   cent tours, deux combats et le même combat aux trois crans de violence à lire d'un coup, pour juger du ton
+//   npm run plume:banc -- page [fichier.html] [graine] [sobre|apre|soutenu]   cent tours, deux combats et le même combat aux trois crans de violence et une liaison aux trois tons, à lire d'un coup, pour juger du ton
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CIBLES, compterLesMoules, jugerLesCibles, lesPlusPauvres, lireLaPartie, pourCent, TOURS_PAR_HEURE } from "../src/core/plume/banc";
 import { REGISTRES_DU_RECIT } from "../src/core/campaigns/recit";
 import { jouerLEssai } from "../src/core/plume/partieDEssai";
+import { nuitDEssai } from "../src/core/plume/intimeDEssai";
 import { jouerLesCombats } from "../src/core/plume/combatDEssai";
 import { TOURNURES, TOURNURES_DU_COMBAT } from "../src/i18n/plume";
 
 /** V4-390 : le même combat aux trois crans, à lire côte à côte. */
 const CRANS_DE_VIOLENCE = [["modest", "sobre"], ["romantic", "romancé"], ["raw", "cru"]] as const;
+
+/** V4-388 : la même liaison aux trois tons. */
+const TONS_DE_L_INTIME = [["modest", "pudique"], ["romantic", "romancé"], ["raw", "cru"]] as const;
 
 const HEURES = 300;
 const COMBATS = 30;
@@ -53,7 +57,7 @@ function banc(combien: number) {
 
 function page(chemin: string, g: number) {
   const net = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const partie = [...jouerLEssai(g, 100, registre), ...jouerLesCombats(g, 2, registre), ...CRANS_DE_VIOLENCE.flatMap(([cran, nom]) => jouerLesCombats(g, 1, registre, cran, true).map((t) => ({ ...t, lieu: `Le même combat, violence au cran ${nom}` })))];
+  const partie = [...jouerLEssai(g, 100, registre), ...jouerLesCombats(g, 2, registre), ...CRANS_DE_VIOLENCE.flatMap(([cran, nom]) => jouerLesCombats(g, 1, registre, cran, true).map((t) => ({ ...t, lieu: `Le même combat, violence au cran ${nom}` }))), ...TONS_DE_L_INTIME.flatMap(([cran, nom]) => nuitDEssai(g, cran, registre).map((t) => ({ ...t, lieu: `La même liaison, au ton ${nom}` })))];
   const muets = partie.filter((t) => !t.texte && !t.replique).length;
   const lignes = partie.map((t, i) => {
     const titre = i === 0 || partie[i - 1]!.lieu !== t.lieu ? `<h2>${net(t.lieu)}</h2>` : "";
