@@ -134,3 +134,13 @@ describe("deux peuples partis des mêmes valeurs, séparés mille ans — V4-270
     expect(differentes.length).toBeGreaterThan(0);
   });
 });
+
+describe("la vérité contrainte juge la torture plus durement (V4-344, §8.7)", () => {
+  it("+0,2 de réprobation, là où la magie est courante au réglage vivant", () => {
+    const v = ville();
+    const avec = { ...v, history_present: { ...v.history_present!, magic: "known" as const, knowledge: 1 as const } };
+    const sans = { ...v, history_present: { ...v.history_present!, magic: "known" as const } };
+    expect(reprobation("torture_truth", avec) - reprobation("torture_truth", sans)).toBeCloseTo(0.2, 6);
+    expect(reprobation("raise_dead", avec)).toBe(reprobation("raise_dead", sans));
+  });
+});

@@ -250,6 +250,8 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return { regency: "sous une régence", crisis: "pendant une crise de succession", partition: `après le partage du royaume en ${cause.year}`, union: `après l'union des couronnes en ${cause.year}`, marriage: `par un mariage de ${cause.year}` }[cause.outcome];
     case "ruler_death":
       return "à la fin d'un règne";
+    case "ruler_raised":
+      return `depuis que la magie a rappelé un souverain, en ${cause.year}`;
     case "power_rise":
       return `sous ${cause.name}, venu en ${cause.year}`;
     case "power_end":

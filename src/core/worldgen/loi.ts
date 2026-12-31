@@ -1,5 +1,6 @@
 import { clamp } from "../psyche/apply";
-import { jugementDuDelit, type DelitDeCoutume } from "./coutumes";
+import { jugementDuDelit, jugementPropre, type DelitDeCoutume } from "./coutumes";
+import { magieCouranteDeLaVille, RAPPEL_PERMIS } from "./savoirs";
 import { raisonDuZele, zeleDuTrone } from "./troneEnVille";
 import type { DeedKind } from "../reputation/natures";
 import { SeededRng } from "../dice/rng";
@@ -53,6 +54,10 @@ export interface LoiDeLaVille {
   privilege: Privilege;
   /** V4-325 : pourquoi elle est plus zélée qu'à l'ordinaire, en fin de phrase ; absent sans trouble au trône. */
   raisonDuZele?: string;
+  /** V4-344 (§8.7) : la magie courante y éprouve les témoignages ; qui vit richement n'y achète plus son jugement. */
+  veriteContrainte?: true;
+  /** V4-344 : la peine du meurtre d'une victime qu'on a rappelée, celle des coups, là où rappeler un mort n'est pas mis au ban. */
+  meurtreDuRappele?: Peine;
 }
 
 interface DelitDef {
@@ -192,8 +197,12 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
   const zele = clamp(0.5 + (0.35 * jour.grip) / 100 + (traces.has("strong_rule") ? 0.15 : 0) + (traces.has("inquisition") ? 0.05 : 0) + zeleDuTrone(trone) + (finances?.garrison ? ZELE_D_UNE_GARNISON : 0) - (gardeSansSolde ? GARDE_SANS_SOLDE : 0) - 0.2 * Math.max(0, corruption - 0.5), 0.1, 0.95);
   const raison = finances?.garrison ? "la ville est occupée, et la garnison du vainqueur double les rondes" : raisonDuZele(trone);
   // Une charte protège tout le monde du pouvoir, donc personne n'est au-dessus d'elle.
-  const privilege: Privilege = traces.has("charter") || traces.has("council") ? "none" : corruption >= 0.6 ? "rich" : axe("freedom") <= -0.3 ? "nobles" : "none";
-  return { peines, amendesCp, zele, corruption, privilege, ...(raison ? { raisonDuZele: raison } : {}) };
+  const brut: Privilege = traces.has("charter") || traces.has("council") ? "none" : corruption >= 0.6 ? "rich" : axe("freedom") <= -0.3 ? "nobles" : "none";
+  // V4-344 (§8.7) : la vérité contrainte fait tomber le privilège de l'argent ; celui de la naissance ne tient pas au témoignage (choix maison).
+  const courante = magieCouranteDeLaVille(ville);
+  const privilege: Privilege = courante && brut === "rich" ? "none" : brut;
+  const rappel = courante && RAPPEL_PERMIS.has(jugementPropre("raise_dead", ville));
+  return { peines, amendesCp, zele, corruption, privilege, ...(raison ? { raisonDuZele: raison } : {}), ...(courante ? { veriteContrainte: true as const } : {}), ...(rappel ? { meurtreDuRappele: peines.assault } : {}) };
 }
 
 // ——— Dire la loi, en mots ———————————————————————————————————————————————
@@ -230,7 +239,9 @@ export function phraseDeLaGarde(loi: LoiDeLaVille): string {
   const zele = loi.zele >= 0.65 ? "La garde est zélée" : loi.zele <= 0.4 ? "La garde regarde ailleurs plus souvent qu'à son tour" : "La garde fait son travail, sans plus";
   const argent = gardeAchetable(loi) ? "et se laisse acheter" : "et ne se laisse pas acheter";
   const qui = loi.privilege === "rich" ? " ; qui vit richement échappe à la justice" : loi.privilege === "nobles" ? " ; la noblesse échappe à la justice" : "";
-  return `${zele} ${argent}${qui}${loi.raisonDuZele ? ` ; ${loi.raisonDuZele}` : ""}.`;
+  const verite = loi.veriteContrainte ? " ; les témoignages s'y éprouvent par la magie" : "";
+  const rappel = loi.meurtreDuRappele ? ` ; tuer quelqu'un qu'on rappelle ensuite se juge comme des coups (${PEINE_EN_MOTS[loi.meurtreDuRappele]})` : "";
+  return `${zele} ${argent}${qui}${verite}${rappel}${loi.raisonDuZele ? ` ; ${loi.raisonDuZele}` : ""}.`;
 }
 
 // ——— Ce que le personnage en sait ————————————————————————————————————————

@@ -1,6 +1,7 @@
 import { bruitDeLaCoutume, CLES_DE_PRATIQUES, CRANS, froidDeLaTemperature, ORDINAIRES, PRATIQUES, rangBrutDeLaReprobation, rudeDuLieu, type Cran, type Pratique } from "../../coutumes";
 import { graineDesMorts, maniereDueLegere } from "../../jugementDesCoutumes";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
+import { magieCourante, SURCROIT_DE_LA_TORTURE } from "../../savoirs";
 import { deriveSeed } from "../../seed";
 import { NB_NOUVELLES_VALEURS, rangDeValeur, VALEURS } from "../../valeurs";
 import type { WorldSimState } from "./etat";
@@ -127,6 +128,14 @@ function lire(state: WorldSimState, i: number, valeursDuPeuple?: ArrayLike<numbe
 }
 
 /** Juge dans `out`, à partir de `debut`, ce que `lire` vient de lire de la ville `i`, avec la manière due du peuple `peuple`. */
+/** V4-344 (§8.7) : la ville que `lire` vient de lire contraint la vérité par sa magie ; la torture pour savoir y est jugée plus durement. */
+let veriteIci = false;
+const RANG_TORTURE = JUGEES.indexOf("torture_truth");
+const BANNIE = CLES_DE_TRACES.indexOf("magic_ban");
+function lireLaVerite(state: WorldSimState, monde: MondeSim, i: number): void {
+  veriteIci = monde.savoirs === "alive" && magieCourante(state.puissances?.magie[i] ?? 0, TRACES_LUES[BANNIE] === 1);
+}
+
 function juger(monde: MondeSim, i: number, peuple: number, out: Uint8Array, debut: number): void {
   const valeurs = VALEURS_LUES;
   const froid = froidDeLaTemperature(monde.T[i]);
@@ -146,7 +155,7 @@ function juger(monde: MondeSim, i: number, peuple: number, out: Uint8Array, debu
       r += c.poids[q]! * (Number.isNaN(seuil) ? v : Math.max(0, v - seuil));
     }
     for (let q = 0; q < c.traces.length; q++) if (TRACES_LUES[c.traces[q]![0]] === 1) r += c.traces[q]![1];
-    r = r + c.froid * froid + c.rude * rude + bruits[i * JUGEES.length + k]!;
+    r = r + c.froid * froid + c.rude * rude + bruits[i * JUGEES.length + k]! + (veriteIci && k === RANG_TORTURE ? SURCROIT_DE_LA_TORTURE : 0);
     out[debut + k] = rangPermis(rangBrutDeLaReprobation(r), c.permis);
   }
 }
@@ -180,6 +189,7 @@ function tableauDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year:
   if (cache.annee[i] === decennie) return cache.juges;
   cache.annee[i] = decennie;
   lire(state, i);
+  lireLaVerite(state, monde, i);
   juger(monde, i, monde.peuple[i]!, cache.juges, i * P);
   return cache.juges;
 }
@@ -195,6 +205,7 @@ export function jugementsDuPeuple(state: WorldSimState, monde: MondeSim, i: numb
   if (!vp || k >= monde.peupleIds.length) return null;
   const out = new Uint8Array(P);
   lire(state, i, vp.slice(k * NB_NOUVELLES_VALEURS, (k + 1) * NB_NOUVELLES_VALEURS));
+  lireLaVerite(state, monde, i);
   juger(monde, i, k, out, 0);
   return out;
 }
