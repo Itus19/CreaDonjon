@@ -65,7 +65,7 @@ describe("V4-301 — un PNJ choisit parmi les leviers de sa fonction", () => {
     expect(Math.max(...achats)).toBeLessThanOrEqual(3);
     expect(cent.some((k) => de(k, ["owner:mur"]).veut === "owner:mur")).toBe(true);
     // Là où les murs ne se vendent pas, personne n'en rachète.
-    expect(cent.every((k) => gererJusqua({ ...vie("noble", {}, 4), seed: k }, { depuis: 100, jusqua: 108, psyche: toute({ bonte: -40, argent: 60 }), ville: ville({ landlord: "commons" }), marche: null, commerce: null, convoites: [] }).gestion!.murs === undefined)).toBe(true);
+    expect(cent.every((k) => gererJusqua({ ...vie("noble", {}, 4), seed: k }, { depuis: 100, jusqua: 108, psyche: toute({ bonte: -40, argent: 60 }), ville: ville({ landlord: "commons" }), marche: null, commerce: null, convoites: [] }).gestion === null)).toBe(true);
   });
 
   it("les caractères se répartissent : ni tout le monde âpre, ni tout le monde bon", () => {
